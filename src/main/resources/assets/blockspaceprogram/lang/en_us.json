@@ -171,6 +171,7 @@
   "flight.blockspaceprogram.stage_failed": "Stage separation failed. Try again.",
   "docking.blockspaceprogram.connection": "Connection %s links part %s port %s to part %s port %s.",
   "docking.blockspaceprogram.no_ship": "Take the controls of a flying ship to operate its docking ports.",
+  "docking.blockspaceprogram.not_owner": "Changing another owner's docking ports requires permission level 2.",
   "docking.blockspaceprogram.no_connections": "The ship has no docking connections.",
   "docking.blockspaceprogram.no_connection": "There is no docking connection with that number.",
   "docking.blockspaceprogram.released": "Released docking connection %s.",

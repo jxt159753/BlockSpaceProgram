@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import org.jetbrains.annotations.Nullable;
 
-/** Players operate their current ship's ports. Operators may also address an uncrewed ship. */
+/** Pilots can inspect docking links. Owners and operators can change them. */
 final class ShipDockingCommands {
     private ShipDockingCommands() {}
 
@@ -61,6 +61,9 @@ final class ShipDockingCommands {
         if (flight == null) {
             return error(source, "no_ship");
         }
+        if (!canModify(source, flight)) {
+            return error(source, "not_owner");
+        }
         flight.armDocking();
         source.sendSuccess(() -> Component.translatable("docking.blockspaceprogram.armed"), false);
         return 1;
@@ -70,11 +73,19 @@ final class ShipDockingCommands {
         if (flight == null) {
             return error(source, "no_ship");
         }
+        if (!canModify(source, flight)) {
+            return error(source, "not_owner");
+        }
         if (!flight.releaseDocking(index)) {
             return error(source, "no_connection");
         }
         source.sendSuccess(() -> Component.translatable("docking.blockspaceprogram.released", index + 1), false);
         return 1;
+    }
+
+    private static boolean canModify(CommandSourceStack source, SableShipFlight flight) {
+        var player = source.getPlayer();
+        return source.hasPermission(2) || player != null && player.getUUID().equals(flight.owner());
     }
 
     private static int error(CommandSourceStack source, String key) {

@@ -1,0 +1,155 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check tag and prepare release notes
+        id: release
+        shell: bash
+        run: |
+          version=$(sed -n 's/^mod_version=//p' gradle.properties)
+          if [[ -z "$version" || "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match mod_version=$version."
+            exit 1
+          fi
+
+          release_type=$(sed -n 's/^release_type=//p' gradle.properties)
+          case "$release_type" in
+            alpha|beta|release) ;;
+            *) echo "::error::release_type must be alpha, beta or release."; exit 1 ;;
+          esac
+
+          project_id=$(sed -n 's/^modrinth_project_id=//p' gradle.properties)
+          if [[ -z "$project_id" ]]; then
+            echo "::error::Set modrinth_project_id in gradle.properties before tagging a release."
+            exit 1
+          fi
+
+          notes="$RUNNER_TEMP/release-notes.md"
+          awk -v heading="## $version" '
+            $0 == heading { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > "$notes"
+          if ! grep -q '[^[:space:]]' "$notes"; then
+            echo "::error::CHANGELOG.md must contain a non-empty section headed '## $version'."
+            exit 1
+          fi
+
+          mod_id=$(sed -n 's/^mod_id=//p' gradle.properties)
+          {
+            echo "version=$version"
+            echo "type=$release_type"
+            echo "project_id=$project_id"
+            echo "jar=build/libs/$mod_id-$version.jar"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Build with Gradle
+        run: ./gradlew build --no-daemon
+
+      - name: Publish the JAR to Modrinth and GitHub Releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          MODRINTH_PROJECT_ID: ${{ steps.release.outputs.project_id }}
+          VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_TYPE: ${{ steps.release.outputs.type }}
+          JAR: ${{ steps.release.outputs.jar }}
+        run: |
+          if [[ -z "$MODRINTH_TOKEN" || ! -s "$JAR" ]]; then
+            echo "::error::Publishing requires MODRINTH_TOKEN and the built JAR at $JAR."
+            exit 1
+          fi
+
+          notes="$RUNNER_TEMP/release-notes.md"
+          filename=$(basename "$JAR")
+          title="$GITHUB_REF_NAME"
+          prerelease=()
+          if [[ "$RELEASE_TYPE" != release ]]; then
+            title="$title ($RELEASE_TYPE)"
+            prerelease=(--prerelease)
+          fi
+
+          # Keep the GitHub release private until Modrinth has the same JAR.
+          if draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null); then
+            gh release download "$GITHUB_REF_NAME" --pattern "$filename" --output "$RUNNER_TEMP/github.jar"
+            if ! cmp -s "$JAR" "$RUNNER_TEMP/github.jar"; then
+              echo "::error::The existing GitHub release contains a different JAR."
+              exit 1
+            fi
+          else
+            gh release create "$GITHUB_REF_NAME" "$JAR" --verify-tag --draft \
+              --title "$title" --notes-file "$notes" "${prerelease[@]}"
+            draft=true
+          fi
+
+          modrinth_api() {
+            curl --silent --show-error --user-agent "$GITHUB_REPOSITORY (GitHub Actions)" \
+              --header "Authorization: $MODRINTH_TOKEN" "$@"
+          }
+
+          api=https://api.modrinth.com/v2
+          response="$RUNNER_TEMP/modrinth-version.json"
+          status=$(modrinth_api --output "$response" --write-out '%{http_code}' \
+            "$api/project/$MODRINTH_PROJECT_ID/version/$VERSION")
+          case "$status" in
+            200)
+              hash=$(sha512sum "$JAR" | cut -d ' ' -f 1)
+              if ! jq -e --arg hash "$hash" --arg filename "$filename" \
+                'any(.files[]; .primary and .filename == $filename and .hashes.sha512 == $hash)' "$response" >/dev/null; then
+                echo "::error::The existing Modrinth version contains a different JAR."
+                exit 1
+              fi
+              ;;
+            404)
+              payload="$RUNNER_TEMP/modrinth-upload.json"
+              jq -n --arg project "$MODRINTH_PROJECT_ID" --arg name "$title" --arg version "$VERSION" \
+                --arg type "$RELEASE_TYPE" --rawfile changelog "$notes" '{
+                  project_id: $project,
+                  name: $name,
+                  version_number: $version,
+                  version_type: $type,
+                  changelog: $changelog,
+                  game_versions: ["1.21.1"],
+                  loaders: ["neoforge"],
+                  dependencies: [
+                    {project_id: "T9PomCSv", version_id: "fg9dTRz9", dependency_type: "optional"},
+                    {project_id: "gu7yAYhd", dependency_type: "optional"}
+                  ],
+                  featured: false,
+                  status: "listed",
+                  environment: "client_and_server",
+                  file_parts: ["jar"],
+                  primary_file: "jar"
+                }' > "$payload"
+              modrinth_api --fail-with-body --form "data=<$payload" \
+                --form "jar=@$JAR" "$api/version" > "$response" || { cat "$response"; exit 1; }
+              ;;
+            *) echo "::error::Reading the Modrinth version failed (HTTP $status)."; exit 1 ;;
+          esac
+          jq -er '"Modrinth version ID: " + .id' "$response"
+
+          if [[ "$draft" == true ]]; then
+            gh release edit "$GITHUB_REF_NAME" --draft=false
+          fi
