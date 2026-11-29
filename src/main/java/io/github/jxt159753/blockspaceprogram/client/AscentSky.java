@@ -14,8 +14,10 @@ final class AscentSky {
 
     static float cloudOpacity(double altitude, double cloudAltitude, double viewDistance, double atmosphereTop) {
         if (!Double.isFinite(cloudAltitude) || atmosphereTop <= 0) return 0;
-        double end = Math.min(cloudAltitude + viewDistance, atmosphereTop * 0.95);
-        double start = Math.min(cloudAltitude, end - Math.min(viewDistance, atmosphereTop * 0.25));
+        double span = Math.min(viewDistance, Math.max(16, cloudAltitude));
+        // Close to a cloud face, a few blocks of travel can move it across the whole view.
+        double end = Math.min(cloudAltitude + span / 6, atmosphereTop * 0.95);
+        double start = Math.min(cloudAltitude - 0.75 * span, end - Math.min(span, atmosphereTop * 0.25));
         return 1 - smooth((altitude - start) / (end - start));
     }
 
