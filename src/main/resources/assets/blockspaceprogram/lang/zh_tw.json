@@ -63,6 +63,7 @@
   "block.blockspaceprogram.baking_table.connector_size": "座標 %s 的零件介面在可用比例下皆不符合尺寸規格。",
   "assembly.blockspaceprogram.parts": "零件 %s / %s",
   "assembly.blockspaceprogram.part_number": "零件 #%s",
+  "assembly.blockspaceprogram.part_label": "%1$s · %2$s",
   "assembly.blockspaceprogram.preview_size": "介面 %s × %s 格",
   "assembly.blockspaceprogram.stack": "堆疊",
   "assembly.blockspaceprogram.surface": "表面",

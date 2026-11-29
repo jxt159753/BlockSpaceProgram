@@ -5,6 +5,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.AssemblyMenu;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.Action;
 import io.github.jxt159753.blockspaceprogram.assembly.ParachuteDeployment;
+import io.github.jxt159753.blockspaceprogram.assembly.PartPose;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipPlacement;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipRcs;
@@ -22,6 +23,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.MenuAccess;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -75,8 +78,6 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     @Nullable
     private StageAction dragged;
     private int dragRevision;
-    @Nullable
-    private AssemblyViewport.Hit hover;
 
     AssemblyScreen(AssemblyMenu menu, Inventory inventory, Component title) {
         super(title);
@@ -136,9 +137,16 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         var source = source(part);
         boolean world = menu.isWorldAssembly();
         var frame = viewport.frame(design);
-        hover = viewport.pick(frame, design, mouseX, mouseY);
-        var request = world ? null : request(design, frame, hover, source);
+        var hover = viewport.pick(frame, design, mouseX, mouseY);
+        boolean showPorts = !world && stackMode;
+        int marker = showPorts && hover != null ? viewport.stackMarker(design, hover, frame) : -1;
+        var request = world ? null : request(design, hover, source, marker);
         var preview = request == null || part == null ? null : ShipPlacement.place(design, part, request);
+        List<ShipDesign.Node> incoming = previewNodes(design, part, preview);
+        String placementError = preview == null ? null : preview.error();
+        if (!world && part != null && hover != null && request == null) {
+            placementError = source == null ? "source" : "target";
+        }
 
         graphics.fill(0, 0, width, height, 0xF4111721);
         graphics.fill(0, 0, width, 24, 0xFF263247);
@@ -148,20 +156,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         Component count = text("parts", partCount, maximumParts);
         graphics.drawString(font, count, width - LEFT - font.width(count), 8, partCount > maximumParts ? OVER_LIMIT : MUTED);
         graphics.drawString(font, text("stages"), stageLeft + 1, TOOLS_Y + 6, WHITE);
-        viewport.render(graphics, frame, design, preview == null ? design : preview.design(), hover, !world && stackMode);
-        if (design.nodes().isEmpty() && !world) {
-            graphics.drawCenteredString(font, text("first_part"), (LEFT + stageLeft - 6) / 2, (VIEW_TOP + viewBottom) / 2, WHITE);
-        } else if (hover != null) {
-            var hull = design.nodes().get(hover.node()).hull();
-            Component label = hull == null ? text("part_number", hover.node() + 1) : text("hull_blocks", hull.size());
-            graphics.drawString(font, label, LEFT + 5, VIEW_TOP + 5, WHITE);
-            if (preview != null && preview.error() == null && request.partMarker() >= 0) {
-                var connector = part.connectors().get(request.partMarker());
-                graphics.drawString(font, text("preview_size", connector.width() * part.scale(),
-                        connector.height() * part.scale()), LEFT + 5, VIEW_TOP + 16, WHITE);
-            }
-        }
-        drawStatus(graphics, preview);
+        viewport.render(graphics, frame, design, incoming, placementError == null, hover, showPorts, marker, !world && !stackMode);
         drawStages(graphics, mouseY);
         if (world) {
             double maximumMass = menu.maximumMass();
@@ -188,6 +183,11 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             symmetryButton.setMessage(Component.literal(symmetry + "×"));
             updateBlueprintButtons();
         }
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, AssemblyViewport.OVERLAY_Z);
+        drawViewportHints(graphics, design, hover, part, request, !incoming.isEmpty());
+        drawStatus(graphics, placementError);
+        graphics.pose().popPose();
         if (!menu.readOnly()) {
             addStage.active = (!world || !design.nodes().isEmpty()) && design.stageCount() < ShipDesign.MAX_STAGES;
             removeStage.active = design.stageCount() > 1 && design.lastStageEmpty();
@@ -209,21 +209,83 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {}
 
-    private void drawStatus(GuiGraphics graphics, @Nullable ShipPlacement.Result preview) {
+    private static List<ShipDesign.Node> previewNodes(ShipDesign design, @Nullable BakedPart part,
+            @Nullable ShipPlacement.Result preview) {
+        if (preview == null) {
+            return List.of();
+        }
+        if (preview.error() == null) {
+            return preview.design().nodes().subList(design.nodes().size(), preview.design().nodes().size());
+        }
+        if (preview.candidate() != null) {
+            return List.of(preview.candidate());
+        }
+        return design.nodes().isEmpty() && part != null ? List.of(new ShipDesign.Node(part, PartPose.ROOT, -1)) : List.of();
+    }
+
+    private void drawViewportHints(GuiGraphics graphics, ShipDesign design, @Nullable AssemblyViewport.Hit hit,
+            @Nullable BakedPart incoming, @Nullable ShipPlacement.Request request, boolean hasPreview) {
+        int right = stageLeft - 6;
+        int maxWidth = right - LEFT - 10;
+        if (design.nodes().isEmpty() && !menu.isWorldAssembly() && !hasPreview) {
+            var lines = font.split(text("first_part"), maxWidth);
+            int y = (VIEW_TOP + viewBottom - lines.size() * font.lineHeight) / 2;
+            for (var line : lines) {
+                graphics.drawString(font, line, (LEFT + right - font.width(line)) / 2, y, WHITE);
+                y += font.lineHeight;
+            }
+        }
+        if (hit == null) {
+            return;
+        }
+        var node = design.nodes().get(hit.node());
+        List<FormattedCharSequence> labels = new ArrayList<>();
+        if (node.hull() != null) {
+            labels.addAll(font.split(text("hull_blocks", node.hull().size()), maxWidth));
+        } else {
+            BakedPart part = node.part();
+            Component name = part.name().orElseGet(() -> Component.translatable(BlockSpaceProgram.BAKED_PART.get().getDescriptionId()));
+            labels.addAll(font.split(text("part_label", text("part_number", hit.node() + 1), name), maxWidth));
+            var types = ComponentUtils.formatList(part.types().stream().sorted().toList(),
+                    type -> Component.translatable("part_type.blockspaceprogram." + type.getSerializedName()));
+            labels.addAll(font.split(types, maxWidth));
+        }
+        if (incoming != null && request != null && request.partMarker() >= 0) {
+            var connector = incoming.connectors().get(request.partMarker());
+            labels.addAll(font.split(text("preview_size", connector.width() * incoming.scale(),
+                    connector.height() * incoming.scale()), maxWidth));
+        }
+        int x = LEFT + 5;
+        int y = VIEW_TOP + 5;
+        int labelWidth = labels.stream().mapToInt(font::width).max().orElse(0);
+        graphics.fill(x - 2, y - 2, x + labelWidth + 2, y + labels.size() * font.lineHeight + 1, 0xDE131D2B);
+        for (var line : labels) {
+            graphics.drawString(font, line, x, y, WHITE);
+            y += font.lineHeight;
+        }
+    }
+
+    private void drawStatus(GuiGraphics graphics, @Nullable String placementError) {
         Component status = menu.message();
         int color = MUTED;
-        var noticeColor = status == null ? null : status.getStyle().getColor();
-        if (noticeColor != null) {
-            color = 0xFF000000 | noticeColor.getValue();
-        } else if (preview != null && preview.error() != null && !menu.design().nodes().isEmpty()) {
-            status = text(preview.error());
+        if (placementError != null) {
+            status = text(placementError);
             color = 0xFFFFC28A;
         } else if (status == null) {
             status = text(menu.isWorldAssembly() ? "world_camera_tip" : "camera_tip");
         }
-        int statusWidth = (menu.isWorldAssembly() ? width - LEFT : stageLeft - 6) - LEFT;
-        graphics.drawString(font, font.plainSubstrByWidth(status.getString(), statusWidth), LEFT, viewBottom + 2, color);
-        if (!menu.isWorldAssembly()) {
+        var lines = font.split(status, width - 2 * LEFT);
+        int lineHeight = font.lineHeight;
+        int statusBottom = menu.isWorldAssembly() ? height - LEFT - 21 : inventoryTop - 1;
+        int y = Math.min(viewBottom + 2, statusBottom - lines.size() * lineHeight);
+        if (y <= viewBottom) {
+            graphics.fill(LEFT, y - 1, width - LEFT, statusBottom, 0xF4111721);
+        }
+        for (var line : lines) {
+            graphics.drawString(font, line, LEFT, y, color);
+            y += lineHeight;
+        }
+        if (!menu.isWorldAssembly() && y <= inventoryTop - 11) {
             graphics.drawString(font, text("inventory"), LEFT, inventoryTop - 11, MUTED);
         }
     }
@@ -411,15 +473,14 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     }
 
     @Nullable
-    private ShipPlacement.Request request(ShipDesign design, AssemblyViewport.Frame frame, @Nullable AssemblyViewport.Hit hit,
-            @Nullable ShipPlacement.Source source) {
+    private ShipPlacement.Request request(ShipDesign design, @Nullable AssemblyViewport.Hit hit,
+            @Nullable ShipPlacement.Source source, int marker) {
         if (design.nodes().isEmpty()) {
             return new ShipPlacement.Request(-1, -1, -1, Direction.UP, Direction.DOWN, Vec3.ZERO, 0, 1);
         }
         if (hit == null || source == null) {
             return null;
         }
-        int marker = stackMode ? viewport.stackMarker(design, hit, frame) : -1;
         if (stackMode && marker < 0) {
             return null;
         }
@@ -469,7 +530,8 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                     }
                 } else {
                     BakedPart part = selectedPart();
-                    var request = request(design, frame, hit, source(part));
+                    int marker = stackMode && hit != null ? viewport.stackMarker(design, hit, frame) : -1;
+                    var request = request(design, hit, source(part), marker);
                     if (part != null && request != null) {
                         PacketDistributor.sendToServer(new AssemblyNetworking.Place(menu.containerId, menu.revision(), selectedSlot, request));
                     }

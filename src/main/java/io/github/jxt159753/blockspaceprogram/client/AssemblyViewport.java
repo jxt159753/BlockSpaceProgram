@@ -1,21 +1,25 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
 import com.mojang.blaze3d.platform.Lighting;
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import io.github.jxt159753.blockspaceprogram.assembly.PartPose;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
 import java.util.List;
+import java.util.OptionalDouble;
 import java.util.Set;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -25,6 +29,24 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 final class AssemblyViewport {
+    private static final float SCENE_Z = 120.0F;
+    private static final float SCENE_DEPTH = 96.0F;
+    static final int OVERLAY_Z = 256;
+    private static final int PORT_COLOR = 0xFF4DD4FF;
+    private static final int TARGET_COLOR = 0xFFFFD15C;
+    private static final int VALID_PREVIEW = 0xFF6BFF8F;
+    private static final int INVALID_PREVIEW = 0xFFFF6672;
+    private static final RenderType PREVIEW_LINES = RenderType.create("bsp_assembly_preview_lines",
+            DefaultVertexFormat.POSITION_COLOR_NORMAL, VertexFormat.Mode.LINES, 1536,
+            RenderType.CompositeState.builder()
+                    .setShaderState(RenderStateShard.RENDERTYPE_LINES_SHADER)
+                    .setLineState(new RenderStateShard.LineStateShard(OptionalDouble.empty()))
+                    .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
+                    .setDepthTestState(RenderStateShard.NO_DEPTH_TEST)
+                    .setWriteMaskState(RenderStateShard.COLOR_WRITE)
+                    .setCullState(RenderStateShard.NO_CULL)
+                    .createCompositeState(false));
+
     private final int x;
     private final int y;
     private final int width;
@@ -62,7 +84,7 @@ final class AssemblyViewport {
         double projectedHeight = Math.abs(matrix.m01()) * bounds.getXsize() + Math.abs(matrix.m11()) * bounds.getYsize()
                 + Math.abs(matrix.m21()) * bounds.getZsize();
         float fit = (float) Math.min((width - 16) / Math.max(1, projectedWidth), (height - 16) / Math.max(1, projectedHeight));
-        return new Frame(bounds.getCenter(), view, Math.min(45, fit) * zoomFactor);
+        return new Frame(bounds, view, Math.min(45, fit) * zoomFactor);
     }
 
     @Nullable
@@ -73,8 +95,10 @@ final class AssemblyViewport {
         float rayX = (float) ((mouseX - (x + width / 2.0)) / frame.zoom());
         float rayY = (float) (((y + height / 2.0) - mouseY) / frame.zoom());
         var inverse = new Quaternionf(frame.view()).conjugate();
-        Vec3 start = frame.center().add(new Vec3(inverse.transform(new Vector3f(rayX, rayY, -1024))));
-        Vec3 end = frame.center().add(new Vec3(inverse.transform(new Vector3f(rayX, rayY, 1024))));
+        Vec3 center = frame.center();
+        float reach = Math.max(1024, (float) (frame.bounds().getSize() + 1) * 2);
+        Vec3 start = center.add(new Vec3(inverse.transform(new Vector3f(rayX, rayY, -reach))));
+        Vec3 end = center.add(new Vec3(inverse.transform(new Vector3f(rayX, rayY, reach))));
         Hit closest = null;
         double distance = Double.POSITIVE_INFINITY;
         for (ShipDesign.Branch branch : design.tree(Set.of())) {
@@ -89,6 +113,9 @@ final class AssemblyViewport {
 
     int stackMarker(ShipDesign design, Hit hit, Frame frame) {
         ShipDesign.Node node = design.nodes().get(hit.node());
+        if (node.part() == null) {
+            return -1;
+        }
         int index = -1;
         double nearest = 5 / frame.zoom();
         for (int i = 0; i < node.part().connectors().size(); i++) {
@@ -107,19 +134,31 @@ final class AssemblyViewport {
         return index;
     }
 
-    void render(GuiGraphics graphics, Frame frame, ShipDesign design, ShipDesign preview, @Nullable Hit hover, boolean showPorts) {
+    void render(GuiGraphics graphics, Frame frame, ShipDesign design, List<ShipDesign.Node> incoming, boolean valid,
+            @Nullable Hit hover, boolean showPorts, int targetMarker, boolean showSurface) {
         graphics.fill(x, y, x + width, y + height, 0xFF131D2B);
         graphics.renderOutline(x, y, width, height, 0xFF3B4A60);
         graphics.enableScissor(x + 1, y + 1, x + width - 1, y + height - 1);
         var pose = graphics.pose();
+        Vec3 center = frame.center();
+        AABB bounds = frame.bounds();
+        for (ShipDesign.Node node : incoming) {
+            bounds = bounds.minmax(node.bounds());
+        }
+        double depthRadius = new Vec3(
+                Math.max(center.x - bounds.minX, bounds.maxX - center.x),
+                Math.max(center.y - bounds.minY, bounds.maxY - center.y),
+                Math.max(center.z - bounds.minZ, bounds.maxZ - center.z)).length() + 0.05;
         pose.pushPose();
-        pose.translate(x + width / 2.0, y + height / 2.0, 120.0);
+        pose.translate(x + width / 2.0, y + height / 2.0, SCENE_Z);
         pose.scale(frame.zoom(), -frame.zoom(), -frame.zoom());
+        // Keep geometry between the background and the GUI overlay at any viewing angle.
+        // Only the position matrix needs depth compression. Lighting still uses the original normals.
+        pose.last().pose().scale(1, 1, (float) Math.min(1, SCENE_DEPTH / (frame.zoom() * depthRadius)));
         pose.mulPose(frame.view());
-        pose.translate(-frame.center().x, -frame.center().y, -frame.center().z);
+        pose.translate(-center.x, -center.y, -center.z);
 
         Lighting.setupForEntityInInventory();
-        RenderSystem.enableDepthTest();
         var buffers = graphics.bufferSource();
         var tree = design.tree(Set.of());
         for (ShipDesign.Branch branch : tree) {
@@ -137,21 +176,38 @@ final class AssemblyViewport {
             } else if (showPorts) {
                 for (int marker = 0; marker < node.part().connectors().size(); marker++) {
                     PartConnector connector = node.part().connectors().get(marker);
-                    if (connector.kind().isStack() && !design.isMarkerUsed(branch.node(), marker)) {
-                        renderConnector(pose, lines, node, connector);
+                    boolean selected = hover != null && hover.node() == branch.node() && marker == targetMarker;
+                    if (!selected && connector.kind().isStack() && !design.isMarkerUsed(branch.node(), marker)) {
+                        renderConnector(pose, lines, node, connector, PORT_COLOR);
                     }
                 }
             }
         }
-        if (hover != null) {
-            LevelRenderer.renderLineBox(pose, lines, design.nodes().get(hover.node()).bounds().inflate(0.008),
-                    1, 0.82F, 0.36F, 1);
+        if (hover != null && targetMarker < 0 && !showSurface) {
+            renderBox(pose, lines, design.nodes().get(hover.node()).bounds().inflate(0.008), TARGET_COLOR);
         }
-        for (int i = design.nodes().size(); i < preview.nodes().size(); i++) {
-            ShipDesign.Node node = preview.nodes().get(i);
-            LevelRenderer.renderLineBox(pose, lines, node.bounds().inflate(0.008), 0.42F, 1, 0.56F, 1);
+        buffers.endBatch();
+        int previewColor = valid ? VALID_PREVIEW : INVALID_PREVIEW;
+        for (ShipDesign.Node node : incoming) {
+            pose.pushPose();
+            applyPartPose(node, pose);
+            PartMeshRenderer.renderPreview(node.part(), pose, buffers, FastColor.ARGB32.color(144, previewColor));
+            pose.popPose();
+        }
+        buffers.endBatch();
+        var overlay = buffers.getBuffer(PREVIEW_LINES);
+        for (ShipDesign.Node node : incoming) {
+            renderBox(pose, overlay, node.bounds().inflate(0.008), previewColor);
             for (PartConnector connector : node.part().connectors()) {
-                renderConnector(pose, lines, node, connector);
+                renderConnector(pose, overlay, node, connector, PORT_COLOR);
+            }
+        }
+        if (hover != null) {
+            var node = design.nodes().get(hover.node());
+            if (targetMarker >= 0) {
+                renderConnector(pose, overlay, node, node.part().connectors().get(targetMarker), TARGET_COLOR);
+            } else if (showSurface) {
+                renderBox(pose, overlay, surfaceFace(node.bounds(), hover.normal()).inflate(0.002), TARGET_COLOR);
             }
         }
         buffers.endBatch();
@@ -160,21 +216,44 @@ final class AssemblyViewport {
         graphics.disableScissor();
     }
 
-    private static void renderConnector(PoseStack pose, VertexConsumer lines, ShipDesign.Node node, PartConnector connector) {
+    private static AABB surfaceFace(AABB box, Direction normal) {
+        Direction.Axis axis = normal.getAxis();
+        double edge = normal.getAxisDirection() == Direction.AxisDirection.POSITIVE ? box.max(axis) : box.min(axis);
+        return switch (axis) {
+            case X -> box.setMinX(edge).setMaxX(edge);
+            case Y -> box.setMinY(edge).setMaxY(edge);
+            case Z -> box.setMinZ(edge).setMaxZ(edge);
+        };
+    }
+
+    private static void renderConnector(PoseStack pose, VertexConsumer lines, ShipDesign.Node node, PartConnector connector, int color) {
         Direction normal = node.pose().rotation().rotate(connector.normal());
         AABB face = node.transform(connector.modelFace()).move(Vec3.atLowerCornerOf(normal.getNormal()).scale(0.012));
-        LevelRenderer.renderLineBox(pose, lines, face.inflate(0.002), 0.3F, 0.83F, 1.0F, 1);
+        renderBox(pose, lines, face.inflate(0.002), color);
+    }
+
+    private static void renderBox(PoseStack pose, VertexConsumer lines, AABB box, int color) {
+        LevelRenderer.renderLineBox(pose, lines, box, FastColor.ARGB32.red(color) / 255.0F,
+                FastColor.ARGB32.green(color) / 255.0F, FastColor.ARGB32.blue(color) / 255.0F, 1);
     }
 
     static void renderPart(ShipDesign.Node node, PoseStack pose, MultiBufferSource buffers, int light) {
         pose.pushPose();
-        Vec3 origin = node.pose().position();
-        pose.translate(origin.x, origin.y, origin.z);
-        pose.mulPose(PartPose.orientation(node.pose().rotation()));
+        applyPartPose(node, pose);
         PartMeshRenderer.render(node.part(), pose, buffers, light);
         pose.popPose();
     }
 
-    record Frame(Vec3 center, Quaternionf view, float zoom) {}
+    private static void applyPartPose(ShipDesign.Node node, PoseStack pose) {
+        Vec3 origin = node.pose().position();
+        pose.translate(origin.x, origin.y, origin.z);
+        pose.mulPose(PartPose.orientation(node.pose().rotation()));
+    }
+
+    record Frame(AABB bounds, Quaternionf view, float zoom) {
+        Vec3 center() {
+            return bounds.getCenter();
+        }
+    }
     record Hit(int node, Direction normal, Vec3 position) {}
 }
