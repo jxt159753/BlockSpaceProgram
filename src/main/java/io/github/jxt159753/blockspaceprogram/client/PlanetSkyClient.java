@@ -98,6 +98,11 @@ public final class PlanetSkyClient {
         return orbitalViewIn(level) != null || planet != null && planet.relativeDensityAt(cameraY) == 0;
     }
 
+    public static boolean aboveSurface(ClientLevel level, double cameraY) {
+        var planet = PlanetFlightProperties.clientIn(level.dimension().location());
+        return planet != null && cameraY > planet.seaLevel();
+    }
+
     @Nullable
     static OrbitalView orbitalViewIn(ClientLevel level) {
         if (orbitalLevel != level) {
