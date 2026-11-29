@@ -21,21 +21,24 @@ jobs:
       - name: Check the release source
         shell: bash
         run: |
-          target=$(git rev-parse HEAD^)
+          target=51bf6a0eed82fd4bf600240ff66b450ed2e19b0b
           test "$target" = "$(git ls-remote origin refs/heads/main | cut -f1)"
           git switch --detach "$target"
           grep -qx 'mod_version=0.1.1' gradle.properties
           grep -qx 'modrinth_project_id=cYT52oJd' gradle.properties
           grep -q 'Exotic Worlds 1.4.6 integration' CHANGELOG.md
 
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '21'
-          cache: gradle
-
-      - name: Build the merged source
-        run: ./gradlew build --no-daemon
+      - name: Retrieve the JAR already built and verified for this commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          digest=2897b48d868867c73393c8374a570c80c692aa274cc8ac04036ccc617537e80e
+          name=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v0.1.1" |
+            jq -er --arg digest "sha256:$digest" '.assets[] | select(.digest == $digest) | .name')
+          mkdir -p build/libs
+          gh release download v0.1.1 --pattern "$name" --output build/libs/blockspaceprogram-0.1.1.jar
+          echo "$digest  build/libs/blockspaceprogram-0.1.1.jar" | sha256sum --check
 
       - name: Update the existing release and verify both downloads
         shell: bash
@@ -44,6 +47,7 @@ jobs:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
         run: |
           set -euo pipefail
+          trap 'echo "::error::Republish stopped at shell line $LINENO."' ERR
           target=$(git rev-parse HEAD)
           short=$(git rev-parse --short=10 HEAD)
           tag=v0.1.1
@@ -65,6 +69,7 @@ jobs:
           awk '$0=="## 0.1.1" {found=1; next} found && /^## / {exit} found' CHANGELOG.md > "$notes"
           test -s "$notes"
           sha256=$(sha256sum "$jar" | cut -d ' ' -f1)
+          sha1=$(sha1sum "$jar" | cut -d ' ' -f1)
           sha512=$(sha512sum "$jar" | cut -d ' ' -f1)
           old_digest=sha256:7c471d99f42c65f619ee47688d7b8a2d39540022a037196d80c40b56f781142c
           gh_release="repos/$GITHUB_REPOSITORY/releases/tags/$tag"
@@ -103,14 +108,23 @@ jobs:
           gh release download "$tag" --pattern "$new_asset_name" --output "$RUNNER_TEMP/github.jar"
           cmp "$jar" "$RUNNER_TEMP/github.jar"
 
-          jq --arg hash "$sha512" --rawfile notes "$notes" '
-            {primary_file: ["sha512", $hash], changelog: $notes,
+          echo "Replacement downloads from both platforms match the build."
+          jq --arg hash "$sha1" --rawfile notes "$notes" '
+            {primary_file: ["sha1", $hash], changelog: $notes,
              dependencies: ([.dependencies[] | select(.project_id != "CdjG7l5z")]
                             + [{project_id: "CdjG7l5z", version_id: "J0AlHSdN", dependency_type: "optional"}])}
           ' <<< "$modrinth_json" > "$RUNNER_TEMP/modrinth-patch.json"
           modrinth --request PATCH --header 'Content-Type: application/json' \
             --data-binary @"$RUNNER_TEMP/modrinth-patch.json" "$mod_version"
-          modrinth "$mod_version" | jq -e --arg hash "$sha512" 'any(.files[]; .primary and .hashes.sha512 == $hash)' >/dev/null
+          for attempt in {1..8}; do
+            current_version=$(modrinth --header 'Cache-Control: no-cache' "$mod_version")
+            if jq -e --arg hash "$sha512" 'any(.files[]; .primary and .hashes.sha512 == $hash)' <<< "$current_version" >/dev/null; then
+              break
+            fi
+            sleep 3
+          done
+          jq -e --arg hash "$sha512" 'any(.files[]; .primary and .hashes.sha512 == $hash)' <<< "$current_version" >/dev/null
+          echo "Modrinth returned the replacement as the primary file."
 
           if [[ "$new_asset_name" != "$filename" ]]; then
             old_asset=$(jq -r --arg name "$filename" --arg digest "$old_digest" \
