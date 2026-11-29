@@ -6,7 +6,10 @@ import static org.junit.Assert.assertNotEquals;
 import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
 import io.github.jxt159753.blockspaceprogram.orbit.Orbit;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitElements;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalRegion;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalState;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSystem;
+import io.github.jxt159753.blockspaceprogram.orbit.PlanetFrame;
 import io.github.jxt159753.blockspaceprogram.sky.SkyNetworking.OrbitalView;
 import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
@@ -76,6 +79,35 @@ public class PlanetSkyProjectionTest {
         double quarterPeriod = Math.PI / 2 * Math.sqrt(Math.pow(70_000, 3) / 3.528e10);
         assertVector(new Vec3(70_010, -30, 20), PlanetSkyProjection.inOrbit(M3, region, camera, 0).position());
         assertVector(new Vec3(10, 69_970, 20), PlanetSkyProjection.inOrbit(M3, region, camera, quarterPeriod).position());
+    }
+
+    @Test
+    public void daylightAndFaceLightingSurviveAChangeOfWorldAxes() {
+        var origin = new Vec3(16_384, 4096, 0);
+        var offset = new Vec3(38, 17, -49);
+        var surfacePosition = new Vec3(15_000, 6063, -7_000);
+        for (var id : new ResourceLocation[] {EARTH, OrbitalSystem.MOON}) {
+            var body = M3.body(id);
+            for (double seconds : new double[] {0, 300, 600, 900}) {
+                var frame = PlanetFrame.atDimension(M3, body, 63, surfacePosition, seconds);
+                var referencePosition = frame.relativePosition().subtract(OrbitalRegion.toInertial(offset));
+                var tangent = frame.east().scale(Math.sqrt(body.gravitationalParameter() / referencePosition.length()));
+                var reference = new Orbit(id, OrbitElements.fromState(body.gravitationalParameter(),
+                        new OrbitalState(referencePosition, tangent), seconds));
+                var view = new OrbitalView(ResourceLocation.parse("blockspaceprogram:orbital_space"),
+                        origin, Optional.of(reference));
+                var lighting = PlanetSkyProjection.orbitalLighting(M3, view, origin.add(offset), seconds);
+                var expectedSun = frame.toDimensionDirection(PlanetSkyProjection.SUN_DIRECTION);
+                assertVector(expectedSun, lighting.localSun());
+                assertEquals(PlanetSkyProjection.vanillaDayTime(42_000, expectedSun),
+                        PlanetSkyProjection.vanillaDayTime(42_000, lighting.localSun()));
+                for (Vec3 direction : new Vec3[] {new Vec3(0.2, 1, -0.7), new Vec3(-0.2, 1, 0.7), expectedSun}) {
+                    var actual = lighting.surfaceToOrbit().transform(direction.toVector3f());
+                    var expected = OrbitalRegion.toLocal(frame.toInertialDirection(direction));
+                    assertEquals(0, expected.distanceTo(new Vec3(actual)), 3e-7);
+                }
+            }
+        }
     }
 
     private static PlanetSkyProjection.Observer surface(Vec3 camera, double seconds) {

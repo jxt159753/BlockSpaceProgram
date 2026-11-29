@@ -147,7 +147,7 @@ public final class OrbitalRegion {
         return new Vec3(inertial.x, inertial.z, -inertial.y);
     }
 
-    static Quaterniond toInertialRotation() {
+    public static Quaterniond toInertialRotation() {
         // JOML 1.10.5's Quaterniond.rotationX writes the cosine to z instead of w.
         return new Quaterniond().rotationAxis(Math.PI / 2, 1, 0, 0);
     }
