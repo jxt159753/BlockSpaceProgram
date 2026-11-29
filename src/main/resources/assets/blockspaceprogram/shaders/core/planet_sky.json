@@ -2,7 +2,7 @@
   "vertex": "blockspaceprogram:planet_sky",
   "fragment": "blockspaceprogram:planet_sky",
   "attributes": ["Position"],
-  "samplers": [{ "name": "SurfaceMap" }],
+  "samplers": [{ "name": "SurfaceMap" }, { "name": "LoadedSurface" }],
   "uniforms": [
     { "name": "ClipToWorld", "type": "matrix4x4", "count": 16, "values": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] },
     { "name": "Mode", "type": "int", "count": 1, "values": [0] },
@@ -24,6 +24,8 @@
     { "name": "PixelPadding", "type": "float", "count": 2, "values": [0, 0] },
     { "name": "Horizon", "type": "float", "count": 1, "values": [-1] },
     { "name": "SurfaceMapWeight", "type": "float", "count": 1, "values": [0] },
+    { "name": "SurfaceCircumference", "type": "float", "count": 1, "values": [0] },
+    { "name": "OverlayCenter", "type": "float", "count": 4, "values": [0, 0, 0, 0] },
     { "name": "SurfaceMapSampling", "type": "float", "count": 2, "values": [1, 1] },
     { "name": "AmbientExtinction", "type": "float", "count": 3, "values": [0.047, 0.085, 0.145] },
     { "name": "LunarHaloStrength", "type": "float", "count": 1, "values": [0.058] },

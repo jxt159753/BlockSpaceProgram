@@ -20,6 +20,10 @@ uniform float Horizon;
 uniform vec3 BodyAtmosphere;
 uniform vec2 CloudRotation;
 uniform sampler2D SurfaceMap;
+uniform sampler2D LoadedSurface;
+uniform float SurfaceCircumference;
+// World center and its toroidal texture coordinates, in blocks.
+uniform vec4 OverlayCenter;
 uniform float SurfaceMapWeight;
 // Cells per radian at the equator, followed by the minimum squared cosine of latitude.
 uniform vec2 SurfaceMapSampling;
@@ -104,11 +108,14 @@ Air traceAtmosphere(vec3 ray, float alongRay, float shellDiscriminant, float sur
 
 const float TWO_PI = 6.28318530718;
 
-vec4 mappedSurface(vec3 normal, float footprint) {
+vec2 surfaceUV(vec3 normal) {
     // The third body-fixed component points west, and grid rows run north to south.
     float longitude = normal.x == 0.0 && normal.z == 0.0 ? 0.0 : atan(-normal.z, normal.x);
     float latitude = asin(clamp(normal.y, -1.0, 1.0));
-    vec2 uv = vec2(0.5 + longitude / TWO_PI, 0.5 - 2.0 * latitude / TWO_PI);
+    return vec2(0.5 + longitude / TWO_PI, 0.5 - 2.0 * latitude / TWO_PI);
+}
+
+vec4 mappedSurface(vec3 normal, vec2 uv, float footprint) {
     // The 2:1 grid has equal angular steps. Longitude is the denser axis away from the equator.
     // Use the spherical footprint directly so the longitude seam does not affect the LOD.
     float longitudeScaleSquared = 1.0 / max(dot(normal.xz, normal.xz), SurfaceMapSampling.y);
@@ -118,6 +125,34 @@ vec4 mappedSurface(vec3 normal, float footprint) {
     float polarCellsSquared = polarScale * polarScale * polarScale;
     float lod = 0.5 * log2(max(cells * cells * longitudeScaleSquared, polarCellsSquared));
     return textureLod(SurfaceMap, uv, lod);
+}
+
+bool knownColumn(vec2 p, float size) {
+    return texelFetch(LoadedSurface, ivec2(mod(floor(p), size)), 0).a > 0.0;
+}
+
+vec4 loadedSurface(vec4 base, vec3 normal, vec2 uv, float footprint) {
+    if (SurfaceCircumference <= 0.0) return base;
+    float size = float(textureSize(LoadedSurface, 0).x);
+    vec2 delta = (uv - 0.5) * vec2(1.0, 0.5) * SurfaceCircumference - OverlayCenter.xy;
+    delta.x -= SurfaceCircumference * round(delta.x / SurfaceCircumference);
+    vec2 bounds = 0.5 * size - abs(delta);
+    vec2 p = OverlayCenter.zw + delta;
+    float edge = min(bounds.x, bounds.y);
+    if (edge <= 0.0 || !knownColumn(p, size)) return base;
+
+    // Feather the last six blocks facing an absent tile, including diagonal holes.
+    vec2 cell = mod(p, 16.0);
+    vec2 gap = min(cell, 16.0 - cell);
+    vec2 stepToTile = mix(vec2(-16.0), vec2(16.0), step(vec2(8.0), cell));
+    if (gap.x < 6.0 && !knownColumn(p + vec2(stepToTile.x, 0.0), size)) edge = min(edge, gap.x);
+    if (gap.y < 6.0 && !knownColumn(p + vec2(0.0, stepToTile.y), size)) edge = min(edge, gap.y);
+    if (max(gap.x, gap.y) < 6.0 && !knownColumn(p + stepToTile, size)) edge = min(edge, length(gap));
+
+    float blocks = footprint * SurfaceCircumference / (TWO_PI * max(0.001, length(normal.xz)));
+    vec4 top = textureLod(LoadedSurface, p / size, log2(max(1.0, blocks)));
+    top.a = clamp((255.0 * top.a - 128.0) / 127.0, 0.0, 1.0);
+    return mix(base, top, smoothstep(0.0, 6.0, edge));
 }
 
 // Basin centers and chord radii. Overlapping basins form the larger maria.
@@ -199,7 +234,9 @@ float craterRelief(vec3 normal, vec4 crater, float footprint, uint craterIndex) 
 }
 
 vec3 lunarSurface(vec3 normal, float footprint) {
-    vec3 mapped = SurfaceMapWeight > 0.0 ? mappedSurface(normal, footprint).rgb : vec3(0.0);
+    vec3 fixedNormal = normal;
+    vec2 uv = surfaceUV(normal);
+    vec3 mapped = SurfaceMapWeight > 0.0 ? mappedSurface(normal, uv, footprint).rgb : vec3(0.0);
     // Rotate the basins and craters around the body-fixed prime meridian.
     float angle = float(uint(SurfaceSeed) & 65535u) * (TWO_PI / 65536.0);
     float c = cos(angle);
@@ -224,7 +261,7 @@ vec3 lunarSurface(vec3 normal, float footprint) {
     for (int i = 0; i < CRATERS.length(); i++) {
         relief += craterRelief(normal, CRATERS[i], footprint, uint(i));
     }
-    return ground + relief;
+    return loadedSurface(vec4(ground, 0.0), fixedNormal, uv, footprint).rgb + relief;
 }
 
 float cloudOpacity(vec3 point, float footprint) {
@@ -253,9 +290,11 @@ vec4 proceduralSurface(vec3 normal) {
 
 vec3 atmosphericSurface(vec3 normal, vec3 ray, vec3 worldNormal, float light, float footprint) {
     vec4 surface = SurfaceMapWeight < 1.0 ? proceduralSurface(normal) : vec4(0.0);
+    vec2 uv = surfaceUV(normal);
     if (SurfaceMapWeight > 0.0) {
-        surface = mix(surface, mappedSurface(normal, footprint), SurfaceMapWeight);
+        surface = mix(surface, mappedSurface(normal, uv, footprint), SurfaceMapWeight);
     }
+    surface = loadedSurface(surface, normal, uv, footprint);
     vec3 ground = surface.rgb * (1.0 + SurfaceDetailStrength * surfaceDetail(normal, footprint));
     float clouds = cloudOpacity(normal, footprint);
     float daylight = pow(light, 0.65);
