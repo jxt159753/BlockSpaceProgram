@@ -70,6 +70,7 @@ public final class SableShipFlight implements ShipFlightControl {
     private static final double SEPARATION_SPEED = 2;
     private static final double LANDING_SPEED_SQUARED = 0.25;
     private static final int LANDING_CONTACT_TICKS = 5;
+    private static final int PROPULSION_SYNC_TICKS = 4;
     // Keep these bounded bodies loaded until the cleanup rules have removed them.
     private static final SubLevelLoadingTicketType<Unit> DEBRIS_TICKET = SubLevelLoadingTicketType.create(
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "debris"), Unit.CODEC);
@@ -95,6 +96,7 @@ public final class SableShipFlight implements ShipFlightControl {
     private long inputExpiresAt = Long.MIN_VALUE;
     private boolean remoteTicket;
     private double thrust;
+    private float relativeAirDensity;
     private boolean fuelDepleted;
     private boolean electricDepleted;
     private long supportAt = Long.MIN_VALUE;
@@ -603,7 +605,7 @@ public final class SableShipFlight implements ShipFlightControl {
                 controls.disconnect(orientation);
             }
         }
-        syncStatus();
+        syncStatus(false);
     }
 
     public void removeForOrbit() {
@@ -793,7 +795,7 @@ public final class SableShipFlight implements ShipFlightControl {
             pressedKeys = 0;
         }
         updateFlightEvents();
-        syncStatus();
+        syncStatus(false);
         if (stageRequested && !flights.frozenForWarp) {
             stageRequested = false;
             ShipFlightEvent event;
@@ -812,12 +814,15 @@ public final class SableShipFlight implements ShipFlightControl {
         }
     }
 
-    void syncStatus() {
+    void syncStatus(boolean newFlightState) {
         ship.setFlightStatus((float) state.remainingFuel(), state.remainingElectric(), state.stage(), controls.rcsEnabled());
         ship.setParachuteStates(state.parachutes().snapshot());
-        if (ship.level().getGameTime() % 4 == 0 || ship.reentryHeatRatio() == 0) {
+        long tick = ship.level().getGameTime();
+        if (tick % 4 == 0 || ship.reentryHeatRatio() == 0) {
             ship.setReentryStatus(state.reentryHeatRatio(), reentryWindward);
         }
+        ship.setPropulsionEffects(state.firingEngines(), state.rcsOpenings(), relativeAirDensity,
+                newFlightState || tick % PROPULSION_SYNC_TICKS == 0);
     }
 
     @Override
@@ -1207,7 +1212,7 @@ public final class SableShipFlight implements ShipFlightControl {
         state = state.withGraph(updated, stage);
         ship.setFlightDesign(updated);
         ship.setDockingState(docking);
-        syncStatus();
+        syncStatus(true);
     }
 
     @Nullable
@@ -1227,7 +1232,7 @@ public final class SableShipFlight implements ShipFlightControl {
         List<UUID> separatedShipIds = List.of();
         if (cuts.isEmpty()) {
             state.setStage(stage);
-            syncStatus();
+            syncStatus(false);
         } else {
             separatedShipIds = cutLinks(design, cuts, design.components(cuts), stage, ship.dockingState());
         }
@@ -1418,6 +1423,7 @@ public final class SableShipFlight implements ShipFlightControl {
         var profile = PlanetFlightProperties.profile(subLevel.getLevel().dimension().location());
         var planet = profile == null ? null : profile.flight();
         double pressure = relativeDensity(subLevel.getLevel(), planet, pose.position());
+        relativeAirDensity = (float) pressure;
         double density = pressure * (planet == null ? STANDARD_AIR_DENSITY : planet.seaLevelDensity());
         var gravityVector = gravityAt(planet, pose.position());
         double gravity = gravityVector.length();

@@ -29,6 +29,8 @@ final class ShipFlightState {
     private static final double MASSLESS_FRAGMENT_DRY_MASS = 0.01;
     private final List<Engine> engines = new ArrayList<>();
     private final List<ShipRcs.Thruster> rcsThrusters;
+    private final BitSet firingEngines = new BitSet();
+    private final double[] rcsOpenings;
     private final List<Tank> tanks = new ArrayList<>();
     private final ShipParachutes parachutes;
     private final double[] fuel;
@@ -64,6 +66,7 @@ final class ShipFlightState {
         damagedParts = savedDamage.get(0, count);
         int[] groups = StagePerformance.tankGroups(design);
         rcsThrusters = ShipRcs.mounts(design, groups);
+        rcsOpenings = new double[rcsThrusters.size()];
         double dryMass = design.nodes().stream().mapToDouble(ShipDesign.Node::dryMass).sum();
         if (!Double.isFinite(dryMass)) {
             throw new IllegalArgumentException("A flying ship needs finite dry mass");
@@ -108,13 +111,12 @@ final class ShipFlightState {
                 impactParts[index] = new ImpactPart(node.bounds(), properties.impactResistance());
                 weakest = Math.min(weakest, properties.impactResistance());
             }
-            if (hasEngine(node)) {
-                for (PartEngine engine : node.engines()) {
-                    Vec3 direction = thrustDirection(node, engine);
-                    Vec3 point = node.point(engine.outlet().point());
-                    engines.add(new Engine(index, group, node.engineStage(), engine,
-                            direction.toVector3f(), point.cross(direction).toVector3f()));
-                }
+            // Keep every outlet in design order so the client uses the same indices.
+            for (PartEngine engine : node.engines()) {
+                Vec3 direction = thrustDirection(node, engine);
+                Vec3 point = node.point(engine.outlet().point());
+                engines.add(new Engine(index, group, node.engineStage(), engine,
+                        direction.toVector3f(), point.cross(direction).toVector3f()));
             }
             if (node.isCommandPod()) {
                 commandPods.set(index);
@@ -418,12 +420,52 @@ final class ShipFlightState {
     Depletion burn(double throttle, double pressure, double seconds, ShipCollisionBody body,
             Vector3d impulse, Vector3d momentAboutOrigin, List<ShipRcs.Firing> firings,
             Vector3d rcsImpulse, Vector3d rcsMomentAboutOrigin) {
-        boolean mainThrust = throttle > 0 && !engines.isEmpty();
-        if (!mainThrust && firings.isEmpty()) {
+        if ((!(throttle > 0) || engines.isEmpty()) && firings.isEmpty()) {
+            clearPropulsionEffects();
             return Depletion.NONE;
         }
-        collectGroupFuel();
         double charge = remainingElectric();
+        boolean fuelDepleted = burnImpulses(throttle, pressure, seconds, charge, impulse, momentAboutOrigin,
+                firings, rcsImpulse, rcsMomentAboutOrigin);
+        boolean burned = false;
+        for (Tank tank : tanks) {
+            int group = tank.group;
+            if (fuel[tank.part] > 0 && supply.fuel(group) < groupFuel[group]) {
+                burned |= setFuel(tank, fuel[tank.part] * (supply.fuel(group) / groupFuel[group]), body);
+            }
+        }
+        if (burned) {
+            body.subLevel().updateMergedMassData(0);
+        }
+        if (supply.electric() < charge) {
+            double fraction = supply.electric() / charge;
+            for (int part = 0; part < electric.length; part++) {
+                electric[part] *= fraction;
+            }
+        }
+        boolean electricDepleted = charge > 0 && supply.electric() == 0;
+        return fuelDepleted || electricDepleted ? new Depletion(fuelDepleted, electricDepleted) : Depletion.NONE;
+    }
+
+    BitSet firingEngines() {
+        return firingEngines;
+    }
+
+    double[] rcsOpenings() {
+        return rcsOpenings;
+    }
+
+    private void clearPropulsionEffects() {
+        firingEngines.clear();
+        Arrays.fill(rcsOpenings, 0);
+    }
+
+    boolean burnImpulses(double throttle, double pressure, double seconds, double charge,
+            Vector3d impulse, Vector3d momentAboutOrigin, List<ShipRcs.Firing> firings,
+            Vector3d rcsImpulse, Vector3d rcsMomentAboutOrigin) {
+        clearPropulsionEffects();
+        boolean mainThrust = throttle > 0;
+        collectGroupFuel();
         supply.reset(charge);
         for (int group = 0; group < groupFuel.length; group++) {
             supply.addFuel(group, groupFuel[group]);
@@ -452,11 +494,13 @@ final class ShipFlightState {
                 break;
             }
             boolean powered = supply.electric() > 0;
-            for (Engine engine : engines) {
+            for (int index = 0; index < engines.size(); index++) {
+                Engine engine = engines.get(index);
                 if (mainThrust && ignited(engine) && supply.feeding(engine.group) && (powered || engine.spec.electricPower() == 0)) {
                     double magnitude = engine.spec.performance().thrust() * throttle * duration;
                     impulse.fma(magnitude, engine.direction);
                     momentAboutOrigin.fma(magnitude, engine.moment);
+                    firingEngines.set(index);
                 }
             }
             for (var firing : firings) {
@@ -465,29 +509,13 @@ final class ShipFlightState {
                     double magnitude = jet.thrust() * firing.opening() * duration;
                     rcsImpulse.fma(magnitude, jet.direction());
                     rcsMomentAboutOrigin.fma(magnitude, jet.moment());
+                    rcsOpenings[jet.index()] = firing.opening();
                 }
             }
             fuelDepleted |= supply.consume(duration);
             seconds -= duration;
         }
-        boolean burned = false;
-        for (Tank tank : tanks) {
-            int group = tank.group;
-            if (fuel[tank.part] > 0 && supply.fuel(group) < groupFuel[group]) {
-                burned |= setFuel(tank, fuel[tank.part] * (supply.fuel(group) / groupFuel[group]), body);
-            }
-        }
-        if (burned) {
-            body.subLevel().updateMergedMassData(0);
-        }
-        if (supply.electric() < charge) {
-            double fraction = supply.electric() / charge;
-            for (int part = 0; part < electric.length; part++) {
-                electric[part] *= fraction;
-            }
-        }
-        boolean electricDepleted = charge > 0 && supply.electric() == 0;
-        return fuelDepleted || electricDepleted ? new Depletion(fuelDepleted, electricDepleted) : Depletion.NONE;
+        return fuelDepleted;
     }
 
     private boolean setFuel(Tank tank, double remaining, ShipCollisionBody body) {

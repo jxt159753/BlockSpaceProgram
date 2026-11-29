@@ -13,7 +13,7 @@ import org.joml.Vector3dc;
 public final class ShipRcs {
     private ShipRcs() {}
 
-    record Thruster(int part, int group, Vector3dc point, Vector3dc direction, Vector3dc moment,
+    record Thruster(int index, int part, int group, Vector3dc point, Vector3dc direction, Vector3dc moment,
                     double thrust, double fuelFlow, double electricPower) {
         RcsAllocator.Jet jet(Vector3dc center) {
             return new RcsAllocator.Jet(point.sub(center, new Vector3d()), direction, thrust, fuelFlow);
@@ -38,7 +38,7 @@ public final class ShipRcs {
                 var point = vector(node.point(outlet.point()));
                 var direction = node.pose().rotation().rotate(outlet.exhaust().getOpposite()).step();
                 var axis = new Vector3d(direction);
-                mounts.add(new Thruster(index, groups[index], point, axis, point.cross(axis, new Vector3d()),
+                mounts.add(new Thruster(mounts.size(), index, groups[index], point, axis, point.cross(axis, new Vector3d()),
                         rating.thrust(), StagePerformance.fuelFlow(rating.thrust(), rating.isp()), rating.electricPower()));
             }
         }
