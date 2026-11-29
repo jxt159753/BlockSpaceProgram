@@ -6,18 +6,23 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.neoforge.registries.datamaps.DataMapType;
 import net.neoforged.neoforge.registries.datamaps.RegisterDataMapTypesEvent;
 import org.jetbrains.annotations.Nullable;
 
 /** A single thrust outlet with ratings fixed when the part was created. */
 public record PartRcsThruster(PartEngine.Outlet outlet, Performance performance) {
+    private static final List<Direction> QUAD_EXHAUST_ORDER = List.of(
+            Direction.UP, Direction.DOWN, Direction.SOUTH, Direction.NORTH, Direction.EAST, Direction.WEST);
+
     public record Performance(double thrust, double isp, double electricPower) {
         private static final Codec<Performance> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 PartEngine.POSITIVE.fieldOf("thrust").forGetter(Performance::thrust),
@@ -54,7 +59,17 @@ public record PartRcsThruster(PartEngine.Outlet outlet, Performance performance)
         var thrusters = new ArrayList<PartRcsThruster>();
         for (var block : blocks) {
             var performance = lookup.apply(block.state());
-            if (performance != null) {
+            if (performance == null) {
+                continue;
+            }
+            if (block.state().getBlock() instanceof RcsQuadBlock) {
+                var mountingAxis = block.state().getValue(BlockStateProperties.FACING).getAxis();
+                for (Direction exhaust : QUAD_EXHAUST_ORDER) {
+                    if (exhaust.getAxis() != mountingAxis) {
+                        thrusters.add(new PartRcsThruster(PartEngine.Outlet.at(block.pos(), exhaust), performance));
+                    }
+                }
+            } else {
                 var outlet = PartEngine.Outlet.at(block.pos(), PartEngine.exhaustDirection(block.state()));
                 thrusters.add(new PartRcsThruster(outlet, performance));
             }

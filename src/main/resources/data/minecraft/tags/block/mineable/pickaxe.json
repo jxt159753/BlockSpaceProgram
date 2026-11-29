@@ -13,6 +13,7 @@
     "blockspaceprogram:parachute",
     "blockspaceprogram:fairing_panel",
     "blockspaceprogram:heat_shield",
-    "blockspaceprogram:rcs_thruster"
+    "blockspaceprogram:rcs_thruster",
+    "blockspaceprogram:rcs_quad"
   ]
 }

@@ -41,6 +41,7 @@ import io.github.jxt159753.blockspaceprogram.part.PartRcsThruster;
 import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartTemplate;
 import io.github.jxt159753.blockspaceprogram.part.PartTemplateRecipe;
+import io.github.jxt159753.blockspaceprogram.part.RcsQuadBlock;
 import io.github.jxt159753.blockspaceprogram.part.RcsThrusterBlock;
 import io.github.jxt159753.blockspaceprogram.sky.SkyNetworking;
 import io.github.jxt159753.blockspaceprogram.sky.SurfaceColor;
@@ -131,6 +132,9 @@ public final class BlockSpaceProgram {
     public static final DeferredBlock<RcsThrusterBlock> RCS_THRUSTER = BLOCKS.registerBlock(
             "rcs_thruster", RcsThrusterBlock::new,
             BlockBehaviour.Properties.of().strength(3.0F, 6.0F).requiresCorrectToolForDrops().noOcclusion());
+    public static final DeferredBlock<RcsQuadBlock> RCS_QUAD = BLOCKS.registerBlock(
+            "rcs_quad", RcsQuadBlock::new,
+            BlockBehaviour.Properties.of().strength(3.0F, 6.0F).requiresCorrectToolForDrops().noOcclusion());
     public static final DeferredBlock<Block> FAIRING_PANEL = BLOCKS.registerSimpleBlock(
             "fairing_panel", BlockBehaviour.Properties.of().strength(2.0F));
     public static final DeferredBlock<Block> HEAT_SHIELD = BLOCKS.registerSimpleBlock(
@@ -182,6 +186,7 @@ public final class BlockSpaceProgram {
         ITEMS.registerSimpleBlockItem(NOZZLE_SEGMENT);
         ITEMS.registerSimpleBlockItem(PARACHUTE);
         ITEMS.registerSimpleBlockItem(RCS_THRUSTER);
+        ITEMS.registerSimpleBlockItem(RCS_QUAD);
         ITEMS.registerSimpleBlockItem(FAIRING_PANEL);
         ITEMS.registerSimpleBlockItem(HEAT_SHIELD);
         CREATIVE_TABS.register("main", () -> CreativeModeTab.builder()
@@ -198,6 +203,7 @@ public final class BlockSpaceProgram {
                     output.accept(NOZZLE_SEGMENT);
                     output.accept(PARACHUTE);
                     output.accept(RCS_THRUSTER);
+                    output.accept(RCS_QUAD);
                     output.accept(FAIRING_PANEL);
                     output.accept(HEAT_SHIELD);
                     ItemStack largeEngine = PartTemplate.creativeLargeEngine(parameters.holders());

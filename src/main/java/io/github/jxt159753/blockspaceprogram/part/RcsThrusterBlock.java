@@ -10,7 +10,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 
 import static net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
 
-public final class RcsThrusterBlock extends Block {
+public class RcsThrusterBlock extends Block {
     public RcsThrusterBlock(Properties properties) {
         super(properties);
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.DOWN));
