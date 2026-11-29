@@ -5,7 +5,7 @@ final class AscentSky {
     private AscentSky() {}
 
     static float globeOpacity(double altitude, double viewDistance) {
-        return smooth(altitude / viewDistance - 0.25);
+        return smooth((altitude / viewDistance - 0.25) / 1.75);
     }
 
     static float skyDensity(float density, float globeOpacity) {
