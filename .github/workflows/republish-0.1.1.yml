@@ -92,21 +92,15 @@ jobs:
           previous=$(modrinth "$api/version/$old_version")
           jq -e --arg project "$project" '.project_id == $project and .version_number == "0.1.1"' <<< "$previous" >/dev/null
           dependencies=$(jq -c '[.dependencies[] | select(.project_id != "CdjG7l5z")]' <<< "$previous")
-          versions=$(modrinth "$api/project/$project/version")
-          modrinth_version=$(jq -r --arg old "$old_version" --arg hash "$sha512" '
-            first(.[] | select(.id != $old and .version_number == "0.1.1"
-                   and any(.files[]; .primary and .hashes.sha512 == $hash)) | .id) // empty
-          ' <<< "$versions")
-          if [[ -z "$modrinth_version" ]]; then
-            jq -n --arg project "$project" --argjson dependencies "$dependencies" --rawfile notes "$notes" '
-              {project_id: $project, name: "v0.1.1 (alpha)", version_number: "0.1.1",
-               version_type: "alpha", changelog: $notes, game_versions: ["1.21.1"], loaders: ["neoforge"],
-               dependencies: ($dependencies + [{project_id: "CdjG7l5z", version_id: "J0AlHSdN", dependency_type: "optional"}]),
-               featured: false, status: "listed", environment: "client_and_server", file_parts: ["jar"], primary_file: "jar"}
-            ' > "$RUNNER_TEMP/modrinth-create.json"
-            created=$(modrinth --form "data=<$RUNNER_TEMP/modrinth-create.json" --form "jar=@$jar" "$api/version")
-            modrinth_version=$(jq -er '.id' <<< "$created")
-          fi
+          jq -n --arg project "$project" --argjson dependencies "$dependencies" --rawfile notes "$notes" '
+            {project_id: $project, name: "v0.1.1 (alpha)", version_number: "0.1.1",
+             version_type: "alpha", changelog: $notes, game_versions: ["1.21.1"], loaders: ["neoforge"],
+             dependencies: ($dependencies + [{project_id: "CdjG7l5z", version_id: "J0AlHSdN", dependency_type: "optional"}]),
+             featured: false, status: "listed", environment: "client_and_server", file_parts: ["jar"], primary_file: "jar"}
+          ' > "$RUNNER_TEMP/modrinth-create.json"
+          created=$(modrinth --form "data=<$RUNNER_TEMP/modrinth-create.json" --form "jar=@$jar" "$api/version")
+          modrinth_version=$(jq -er '.id' <<< "$created")
+          echo "Created Modrinth replacement version $modrinth_version."
           test "$modrinth_version" != "$old_version"
           modrinth_json=$(modrinth "$api/version/$modrinth_version")
           jq -e --arg project "$project" '.project_id == $project and .version_number == "0.1.1" and .status == "listed"' <<< "$modrinth_json" >/dev/null
