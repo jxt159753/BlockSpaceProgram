@@ -3,6 +3,7 @@
   "minVersion": "0.8",
   "package": "io.github.jxt159753.blockspaceprogram.client.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["CameraEyeHeightAccessor", "ClientLevelMixin", "LevelRendererMixin", "ShipCameraKeyMixin", "ShipCameraZoomMixin"],
+  "client": ["CameraEyeHeightAccessor", "ClientLevelMixin", "LevelRendererMixin", "SectionOcclusionGraphMixin",
+    "ShipCameraKeyMixin", "ShipCameraZoomMixin", "SodiumOcclusionCullerMixin"],
   "injectors": { "defaultRequire": 1 }
 }
