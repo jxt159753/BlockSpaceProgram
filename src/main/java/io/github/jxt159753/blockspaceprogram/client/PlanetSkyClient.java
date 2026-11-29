@@ -247,7 +247,8 @@ public final class PlanetSkyClient {
             return false;
         }
         double altitude = planet == null ? 0 : position.y - planet.seaLevel();
-        float globeOpacity = planet == null ? 0 : AscentSky.globeOpacity(altitude, viewDistance());
+        double cloudAltitude = planet != null && planet.hasAtmosphere() ? level.effects().getCloudHeight() - planet.seaLevel() : 0;
+        float globeOpacity = planet == null ? 0 : AscentSky.globeOpacity(altitude, viewDistance(), cloudAltitude);
         float nadirOpacity = planet == null ? 0 : AscentSky.nadirOpacity(altitude, viewDistance());
         double radius = home != null ? home.radius() : planet == null ? 0 : planet.radius();
         double distance = radius + Math.max(altitude, 0);
