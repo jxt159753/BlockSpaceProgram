@@ -150,6 +150,18 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         return readOnly;
     }
 
+    void loadDraft(ServerPlayer player) {
+        var draft = player.getData(BlockSpaceProgram.ASSEMBLY_DRAFT);
+        design = draft.design();
+        if (draft.loadFailed()) {
+            player.removeData(BlockSpaceProgram.ASSEMBLY_DRAFT);
+            sync(player, "draft_load_failed", 0);
+        } else if (!design.equals(ShipDesign.EMPTY)) {
+            revision++;
+            sync(player, "", 0);
+        }
+    }
+
     @Override
     public void broadcastChanges() {
         super.broadcastChanges();
@@ -257,7 +269,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         boolean blocked = ExhaustWarning.blocked(result.design(), design.nodes().size());
         ShipDesign before = design;
         design = result.design();
-        recordEdit(before, "place");
+        recordEdit(player, before, "place");
         if (blocked) {
             var warning = Component.translatable("assembly.blockspaceprogram." + ExhaustWarning.MESSAGE);
             if (result.skippedMirrors() > 0) {
@@ -364,7 +376,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
                             ? history.undo(design) : history.redo(design);
                     if (restored != design) {
                         design = restored;
-                        revision++;
+                        saveDraft(player);
                         sync(player, "", 0);
                     }
                 }
@@ -381,15 +393,32 @@ public final class AssemblyMenu extends AbstractContainerMenu {
                 refreshWorld(player);
                 return;
             }
-            recordEdit(before, payload.action().name().toLowerCase(Locale.ROOT));
+            recordEdit(player, before, payload.action().name().toLowerCase(Locale.ROOT));
         }
         sync(player, feedback, 0);
     }
 
-    private void recordEdit(ShipDesign before, String operation) {
-        if (history != null && history.record(before, design, operation)) {
-            revision++;
+    void clear(ServerPlayer player) {
+        if (history == null || design.equals(ShipDesign.EMPTY)) {
+            return;
         }
+        ShipDesign before = design;
+        design = ShipDesign.EMPTY;
+        recordEdit(player, before, "clear");
+        sync(player, "", 0);
+    }
+
+    private void recordEdit(ServerPlayer player, ShipDesign before, String operation) {
+        if (history != null && history.record(before, design, operation)) {
+            saveDraft(player);
+        }
+    }
+
+    private void saveDraft(ServerPlayer player) {
+        player.setData(BlockSpaceProgram.ASSEMBLY_DRAFT, new AssemblyDraft(design, false));
+        // Flush this player's data before acknowledging the edit.
+        player.serverLevel().getServer().playerDataStorage.save(player);
+        revision++;
     }
 
     private boolean validStage(int stage) {

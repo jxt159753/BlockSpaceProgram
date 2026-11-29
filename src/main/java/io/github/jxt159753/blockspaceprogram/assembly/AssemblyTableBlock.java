@@ -25,7 +25,11 @@ public final class AssemblyTableBlock extends Block {
             int maximumParts = (int) ShipFacilityLimits.parts(serverPlayer).maximum();
             serverPlayer.openMenu(new SimpleMenuProvider(
                     (id, inventory, owner) -> new AssemblyMenu(id, inventory, ContainerLevelAccess.create(level, pos)),
-                    getName()), buffer -> buffer.writeVarInt(maximumParts));
+                    getName()), buffer -> buffer.writeVarInt(maximumParts)).ifPresent(id -> {
+                        if (serverPlayer.containerMenu instanceof AssemblyMenu menu && menu.containerId == id) {
+                            menu.loadDraft(serverPlayer);
+                        }
+                    });
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

@@ -8,6 +8,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
@@ -41,6 +42,14 @@ public final class AssemblyNetworking {
                 AssemblyMenu menu = activeMenu(player, payload.container(), payload.revision());
                 if (menu != null) {
                     menu.edit(player, payload);
+                }
+            }
+        });
+        registrar.optional().playToServer(Clear.TYPE, Clear.CODEC, (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player) {
+                AssemblyMenu menu = activeMenu(player, payload.container(), payload.revision());
+                if (menu != null) {
+                    menu.clear(player);
                 }
             }
         });
@@ -142,6 +151,17 @@ public final class AssemblyNetworking {
 
         @Override
         public Type<Edit> type() {
+            return TYPE;
+        }
+    }
+
+    public record Clear(int container, int revision) implements CustomPacketPayload {
+        public static final Type<Clear> TYPE = payloadType("assembly_clear");
+        private static final StreamCodec<FriendlyByteBuf, Clear> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Clear::container, ByteBufCodecs.VAR_INT, Clear::revision, Clear::new);
+
+        @Override
+        public Type<Clear> type() {
             return TYPE;
         }
     }
