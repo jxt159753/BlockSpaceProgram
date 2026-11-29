@@ -41,6 +41,7 @@ public final class ShipExplosionEffects {
         var setting = minecraft.options.particles().get();
         float radius = explosion.radius();
         Vec3 center = explosion.position();
+        ShipCameraShake.explosion(center, radius);
         spawn(minecraft, BlockSpaceProgram.EXPLOSION_FLASH.get(), center, Vec3.ZERO, 0.85F * radius, 8);
         if (setting == ParticleStatus.MINIMAL) {
             return;

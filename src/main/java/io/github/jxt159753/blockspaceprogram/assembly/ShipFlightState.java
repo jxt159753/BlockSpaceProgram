@@ -114,7 +114,7 @@ final class ShipFlightState {
             }
             // Keep every outlet in design order so the client uses the same indices.
             for (PartEngine engine : node.engines()) {
-                Vec3 direction = thrustDirection(node, engine);
+                Vec3 direction = node.thrustDirection(engine);
                 Vec3 point = node.point(engine.outlet().point());
                 engines.add(new Engine(index, group, node.engineStage(), engine,
                         direction.toVector3f(), point.cross(direction).toVector3f()));
@@ -178,11 +178,6 @@ final class ShipFlightState {
 
     static boolean hasIgnited(int engineStage, int stage) {
         return engineStage >= 0 && engineStage <= stage;
-    }
-
-    static Vec3 thrustDirection(ShipDesign.Node node, PartEngine engine) {
-        Direction thrustSide = node.pose().rotation().rotate(engine.outlet().exhaust().getOpposite());
-        return Vec3.atLowerCornerOf(thrustSide.getNormal());
     }
 
     static Vec3 seat(ShipDesign design, int pod) {

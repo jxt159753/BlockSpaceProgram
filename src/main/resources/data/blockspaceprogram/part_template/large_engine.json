@@ -24,7 +24,8 @@
         "vacuum_specific_impulse": 350,
         "sea_level_specific_impulse": 235
       },
-      "electric_power": 0
+      "electric_power": 0,
+      "exit_area": 5.0625
     }
   ],
   "properties": {

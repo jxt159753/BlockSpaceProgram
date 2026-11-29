@@ -44,7 +44,7 @@ public class PartTemplateTest {
                      "performance": {"thrust": 6000, "vacuum_specific_impulse": 350, "sea_level_specific_impulse": 235}},
                     {"outlet": {"position": [2.5, 0, 1.5], "face": "down"},
                      "performance": {"thrust": 6000, "vacuum_specific_impulse": 350, "sea_level_specific_impulse": 235},
-                     "electric_power": 500}
+                     "electric_power": 500, "exit_area": 2.25}
                   ],
                   "properties": {"mass": 220, "electric_capacity": 4000},
                   "display_model": "test:part/twin_engine"
@@ -54,6 +54,8 @@ public class PartTemplateTest {
         assertEquals(new Vec3(0.75, 0.5, 0.75), part.modelToLocal(part.geometry().size()));
         assertEquals(3, part.connectors().getFirst().sizeQuarters());
         assertEquals(2, part.engines().size());
+        assertEquals(1, part.engines().getFirst().exitArea(), 0);
+        assertEquals(2.25, part.engines().getLast().exitArea(), 0);
         assertEquals(12_000, part.properties().thrust(), 0);
         assertEquals(500, part.properties().electricPower(), 0);
         assertEquals(4_000, part.properties().electricCapacity(), 0);
@@ -71,6 +73,32 @@ public class PartTemplateTest {
             assertEquals(part.engines(), synced.engines());
             assertEquals(part.displayModel(), synced.displayModel());
             assertEquals(part.name(), synced.name());
+            assertEquals(123, buffer.readInt());
+        } finally {
+            buffer.release();
+        }
+    }
+
+    @Test
+    public void readsAnOldBakedEngineWithoutExitArea() {
+        var part = decode("""
+                {
+                  "name": "Old Engine", "size": [1, 1, 1], "connectors": [],
+                  "engines": [{
+                    "outlet": {"position": [0.5, 0, 0.5], "face": "down"},
+                    "performance": {"thrust": 6000, "vacuum_specific_impulse": 260, "sea_level_specific_impulse": 235}
+                  }],
+                  "properties": {"mass": 50}
+                }
+                """).bake().getOrThrow();
+        var nbt = BakedPart.CODEC.encodeStart(NbtOps.INSTANCE, part).getOrThrow();
+        assertFalse(nbt.toString().contains("exit_area"));
+        assertEquals(1, BakedPart.CODEC.parse(NbtOps.INSTANCE, nbt).getOrThrow().engines().getFirst().exitArea(), 0);
+        var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
+        try {
+            BakedPart.STREAM_CODEC.encode(buffer, part);
+            buffer.writeInt(123);
+            assertEquals(1, BakedPart.STREAM_CODEC.decode(buffer).engines().getFirst().exitArea(), 0);
             assertEquals(123, buffer.readInt());
         } finally {
             buffer.release();

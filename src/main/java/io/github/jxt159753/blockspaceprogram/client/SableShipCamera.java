@@ -8,6 +8,7 @@ import dev.ryanhcode.sable.mixinterface.camera.camera_zoom.CameraZoomExtension;
 import dev.ryanhcode.sable.mixinterface.player_freezing.PlayerFreezeExtension;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
 import java.util.function.Predicate;
 import net.minecraft.Util;
 import net.minecraft.client.Camera;
@@ -16,6 +17,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ReceivingLevelScreen;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.InputEvent;
@@ -187,6 +189,21 @@ public final class SableShipCamera {
             return plot.renderPose(partialTick).transformPosition(ship.getPosition(partialTick));
         }
         return null;
+    }
+
+    static Vec3 worldEyePosition(Entity entity) {
+        return Sable.HELPER.getEyePositionInterpolated(entity, 1);
+    }
+
+    @Nullable
+    static Vec3 relativeEyePosition(AssembledShipEntity ship, Vec3 eye, WorldWrapping.XAxis wrapping) {
+        if (!(Sable.HELPER.getContaining(ship) instanceof ClientSubLevel plot)) {
+            return null;
+        }
+        var pose = plot.logicalPose();
+        Vec3 origin = ship.position();
+        Vec3 nearbyEye = wrapping.nearestCopy(pose.transformPosition(origin), eye);
+        return pose.transformPositionInverse(nearbyEye).subtract(origin);
     }
 
     static boolean handoffReady(Minecraft game, AssembledShipEntity ship, boolean seated) {

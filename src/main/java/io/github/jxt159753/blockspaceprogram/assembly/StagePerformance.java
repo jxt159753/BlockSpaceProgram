@@ -106,7 +106,7 @@ public record StagePerformance(double deltaV, double thrustToWeight, double burn
 
     static void addVacuumEngines(VacuumPropulsion.Builder engines, int group, ShipDesign.Node node) {
         for (var engine : node.engines()) {
-            var direction = ShipFlightState.thrustDirection(node, engine);
+            var direction = node.thrustDirection(engine);
             var rating = engine.performance();
             var thrust = new Vector3d(direction.x, direction.y, direction.z).mul(rating.thrust());
             engines.addEngine(group, thrust, fuelFlow(rating.thrust(), rating.vacuumSpecificImpulse()), engine.electricPower());
