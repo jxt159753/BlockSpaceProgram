@@ -69,12 +69,13 @@ jobs:
           awk '$0=="## 0.1.1" {found=1; next} found && /^## / {exit} found' CHANGELOG.md > "$notes"
           test -s "$notes"
           sha256=$(sha256sum "$jar" | cut -d ' ' -f1)
-          sha1=$(sha1sum "$jar" | cut -d ' ' -f1)
           sha512=$(sha512sum "$jar" | cut -d ' ' -f1)
           old_digest=sha256:7c471d99f42c65f619ee47688d7b8a2d39540022a037196d80c40b56f781142c
           gh_release="repos/$GITHUB_REPOSITORY/releases/tags/$tag"
           gh_assets="repos/$GITHUB_REPOSITORY/releases/assets"
-          mod_version=https://api.modrinth.com/v2/version/iAJQXMPz
+          api=https://api.modrinth.com/v2
+          old_version=iAJQXMPz
+          project=cYT52oJd
 
           modrinth() {
             curl --fail-with-body --silent --show-error \
@@ -88,16 +89,32 @@ jobs:
             and any(.assets[]; (.name == $name or .name == $archive) and (.digest == $original or .digest == $rebuilt))
           ' <<< "$github" >/dev/null
           test -n "$MODRINTH_TOKEN"
-          modrinth_json=$(modrinth "$mod_version")
-          jq -e '.project_id == "cYT52oJd" and .version_number == "0.1.1"' <<< "$modrinth_json" >/dev/null
-
-          if ! jq -e --arg hash "$sha512" 'any(.files[]; .hashes.sha512 == $hash)' <<< "$modrinth_json" >/dev/null; then
-            modrinth --form 'data={};type=application/json' --form "jar=@$upload;type=application/java-archive" "$mod_version/file"
-            modrinth_json=$(modrinth "$mod_version")
+          previous=$(modrinth "$api/version/$old_version")
+          jq -e --arg project "$project" '.project_id == $project and .version_number == "0.1.1"' <<< "$previous" >/dev/null
+          dependencies=$(jq -c '[.dependencies[] | select(.project_id != "CdjG7l5z")]' <<< "$previous")
+          versions=$(modrinth "$api/project/$project/version")
+          modrinth_version=$(jq -r --arg old "$old_version" --arg hash "$sha512" '
+            first(.[] | select(.id != $old and .version_number == "0.1.1"
+                   and any(.files[]; .primary and .hashes.sha512 == $hash)) | .id) // empty
+          ' <<< "$versions")
+          if [[ -z "$modrinth_version" ]]; then
+            jq -n --arg project "$project" --argjson dependencies "$dependencies" --rawfile notes "$notes" '
+              {project_id: $project, name: "v0.1.1 (alpha)", version_number: "0.1.1",
+               version_type: "alpha", changelog: $notes, game_versions: ["1.21.1"], loaders: ["neoforge"],
+               dependencies: ($dependencies + [{project_id: "CdjG7l5z", version_id: "J0AlHSdN", dependency_type: "optional"}]),
+               featured: false, status: "listed", environment: "client_and_server", file_parts: ["jar"], primary_file: "jar"}
+            ' > "$RUNNER_TEMP/modrinth-create.json"
+            created=$(modrinth --form "data=<$RUNNER_TEMP/modrinth-create.json" --form "jar=@$jar" "$api/version")
+            modrinth_version=$(jq -er '.id' <<< "$created")
           fi
-          modrinth_download=$(jq -er --arg hash "$sha512" '.files[] | select(.hashes.sha512 == $hash) | .url' <<< "$modrinth_json")
+          test "$modrinth_version" != "$old_version"
+          modrinth_json=$(modrinth "$api/version/$modrinth_version")
+          jq -e --arg project "$project" '.project_id == $project and .version_number == "0.1.1" and .status == "listed"' <<< "$modrinth_json" >/dev/null
+          modrinth_download=$(jq -er --arg hash "$sha512" '.files[] | select(.primary and .hashes.sha512 == $hash) | .url' <<< "$modrinth_json")
           curl --fail --silent --show-error --location --output "$RUNNER_TEMP/modrinth.jar" "$modrinth_download"
           cmp "$jar" "$RUNNER_TEMP/modrinth.jar"
+          echo "Modrinth replacement version: $modrinth_version"
+          echo "Modrinth replacement URL: $modrinth_download"
 
           if ! jq -e --arg digest "sha256:$sha256" 'any(.assets[]; .digest == $digest)' <<< "$github" >/dev/null; then
             gh release upload "$tag" "$upload"
@@ -109,22 +126,13 @@ jobs:
           cmp "$jar" "$RUNNER_TEMP/github.jar"
 
           echo "Replacement downloads from both platforms match the build."
-          jq --arg hash "$sha1" --rawfile notes "$notes" '
-            {primary_file: ["sha1", $hash], changelog: $notes,
-             dependencies: ([.dependencies[] | select(.project_id != "CdjG7l5z")]
-                            + [{project_id: "CdjG7l5z", version_id: "J0AlHSdN", dependency_type: "optional"}])}
-          ' <<< "$modrinth_json" > "$RUNNER_TEMP/modrinth-patch.json"
-          modrinth --request PATCH --header 'Content-Type: application/json' \
-            --data-binary @"$RUNNER_TEMP/modrinth-patch.json" "$mod_version"
-          for attempt in {1..8}; do
-            current_version=$(modrinth --header 'Cache-Control: no-cache' "$mod_version")
-            if jq -e --arg hash "$sha512" 'any(.files[]; .primary and .hashes.sha512 == $hash)' <<< "$current_version" >/dev/null; then
-              break
-            fi
-            sleep 3
-          done
-          jq -e --arg hash "$sha512" 'any(.files[]; .primary and .hashes.sha512 == $hash)' <<< "$current_version" >/dev/null
-          echo "Modrinth returned the replacement as the primary file."
+          git show "$original_commit:CHANGELOG.md" | awk '$0=="## 0.1.1" {found=1; next} found && /^## / {exit} found' > "$RUNNER_TEMP/previous-notes.md"
+          jq -n --argjson dependencies "$dependencies" --rawfile notes "$RUNNER_TEMP/previous-notes.md" '
+            {status: "archived", changelog: $notes, dependencies: $dependencies}
+          ' > "$RUNNER_TEMP/modrinth-archive.json"
+          modrinth --request PATCH --header 'Content-Type: application/json'             --data-binary @"$RUNNER_TEMP/modrinth-archive.json" "$api/version/$old_version"
+          modrinth "$api/version/$old_version" | jq -e '.status == "archived"' >/dev/null
+          echo "Archived previous Modrinth version $old_version."
 
           if [[ "$new_asset_name" != "$filename" ]]; then
             old_asset=$(jq -r --arg name "$filename" --arg digest "$old_digest" \
@@ -145,4 +153,4 @@ jobs:
           gh api "$gh_release" | jq -e --arg name "$filename" --arg digest "sha256:$sha256" \
             'any(.assets[]; .name == $name and .digest == $digest)' >/dev/null
           echo "Release commit: $target"
-          echo "Verified SHA-256 on GitHub and Modrinth iAJQXMPz: $sha256"
+          echo "Verified SHA-256 on GitHub and Modrinth $modrinth_version: $sha256"
