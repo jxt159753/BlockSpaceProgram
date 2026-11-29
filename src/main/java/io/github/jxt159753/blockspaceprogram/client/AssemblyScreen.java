@@ -176,7 +176,13 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             double maximumMass = menu.maximumMass();
             var facility = Facility.LAUNCH_PAD;
             graphics.drawString(font, text("world_mass", facility.quantity(wetMass), facility.maximum(maximumMass)),
-                    LEFT, TOOLS_Y + 6, maximumMass > 0 && wetMass > maximumMass ? OVER_LIMIT : WHITE);
+                    LEFT, TOOLS_Y + 1, maximumMass > 0 && wetMass > maximumMass ? OVER_LIMIT : WHITE);
+            int hullBlocks = design.hullBlockCount();
+            int maximumHullBlocks = menu.maximumHullBlocks();
+            Object hullLimit = maximumHullBlocks == 0
+                    ? Component.translatable("facility.blockspaceprogram.unlimited") : maximumHullBlocks;
+            graphics.drawString(font, text("world_hull_blocks", hullBlocks, hullLimit), LEFT, TOOLS_Y + 12,
+                    maximumHullBlocks > 0 && hullBlocks > maximumHullBlocks ? OVER_LIMIT : WHITE);
             if (!menu.readOnly()) {
                 assemble.active = !design.nodes().isEmpty();
             }

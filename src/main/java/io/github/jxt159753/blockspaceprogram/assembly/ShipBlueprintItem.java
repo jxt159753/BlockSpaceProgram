@@ -2,7 +2,6 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import java.util.List;
-import java.util.Objects;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -21,7 +20,7 @@ public final class ShipBlueprintItem extends Item {
             return;
         }
         tooltip.add(Component.translatable("item.blockspaceprogram.ship_blueprint.summary", design.partCount(), design.stageCount()));
-        int hullBlocks = design.nodes().stream().map(ShipDesign.Node::hull).filter(Objects::nonNull).mapToInt(HullRegion::size).sum();
+        int hullBlocks = design.hullBlockCount();
         if (hullBlocks > 0) {
             tooltip.add(Component.translatable("item.blockspaceprogram.ship_blueprint.hull_blocks", hullBlocks));
         }
