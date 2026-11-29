@@ -248,6 +248,7 @@ public final class PlanetSkyClient {
         }
         double altitude = planet == null ? 0 : position.y - planet.seaLevel();
         float globeOpacity = planet == null ? 0 : AscentSky.globeOpacity(altitude, viewDistance());
+        float nadirOpacity = planet == null ? 0 : AscentSky.nadirOpacity(altitude, viewDistance());
         double radius = home != null ? home.radius() : planet == null ? 0 : planet.radius();
         double distance = radius + Math.max(altitude, 0);
         double ratio = planet == null ? 0 : radius / distance;
@@ -273,7 +274,7 @@ public final class PlanetSkyClient {
         shader.safeGetUniform("Weather").set(weather);
         shader.safeGetUniform("StarBrightness").set(starBrightness);
         shader.safeGetUniform("Horizon").set(horizon);
-        shader.safeGetUniform("BodyOpacity").set(1.0F);
+        shader.safeGetUniform("BodyOpacity").set(1.0F, 1.0F);
         shader.safeGetUniform("LightDirection").set(sun.toVector3f());
         shader.safeGetUniform("BodyPole").set(pole.toVector3f());
         var air = appearances.getOrDefault(dimension, Appearance.DEFAULT).atmosphere();
@@ -304,9 +305,9 @@ public final class PlanetSkyClient {
                 // The map blend uses the physical camera position even there.
                 Vec3 eye = region == null && altitude < 0
                         ? observer.position().add(observer.up().scale(altitude)) : observer.position();
-                renderBodies(system, observer, eye, seconds, region == null ? dimension : null, globeOpacity, horizon);
+                renderBodies(system, observer, eye, seconds, region == null ? dimension : null, globeOpacity, nadirOpacity, horizon);
             } else if (globeOpacity > 0) {
-                shader.safeGetUniform("BodyOpacity").set(globeOpacity);
+                shader.safeGetUniform("BodyOpacity").set(globeOpacity, nadirOpacity);
                 shader.safeGetUniform("Horizon").set(-1.0F);
                 drawBody(new Disc(planet.hasAtmosphere() ? LOCAL_ATMOSPHERIC_GLOBE : ROCKY_BODY, NADIR,
                         new Vec3(0, 1, 0), radius, distance, altitude, dimension, planet), false);
@@ -323,7 +324,7 @@ public final class PlanetSkyClient {
     }
 
     private static void renderBodies(OrbitalSystem system, PlanetSkyProjection.Observer observer, Vec3 eye, double seconds,
-                                     @Nullable ResourceLocation localDimension, float globeOpacity, float horizon) {
+                                     @Nullable ResourceLocation localDimension, float globeOpacity, float nadirOpacity, float horizon) {
         var visible = new ArrayList<Disc>();
         for (var body : system.bodies()) {
             boolean local = body.id().equals(localDimension);
@@ -346,7 +347,7 @@ public final class PlanetSkyClient {
         visible.sort(Comparator.comparingDouble(Disc::distance).reversed());
         for (var disc : visible) {
             boolean local = disc.dimension().equals(localDimension);
-            shader.safeGetUniform("BodyOpacity").set(local ? globeOpacity : 1.0F);
+            shader.safeGetUniform("BodyOpacity").set(local ? globeOpacity : 1.0F, local ? nadirOpacity : 1.0F);
             // Only the local surface can lie below the geometric horizon.
             shader.safeGetUniform("Horizon").set(local ? -1.0F : horizon);
             drawBody(disc, true);

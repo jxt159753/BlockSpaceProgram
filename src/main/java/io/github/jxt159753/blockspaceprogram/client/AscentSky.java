@@ -8,6 +8,10 @@ final class AscentSky {
         return smooth((altitude / viewDistance - 0.25) / 2.5);
     }
 
+    static float nadirOpacity(double altitude, double viewDistance) {
+        return smooth(altitude / viewDistance - 0.25);
+    }
+
     static float skyDensity(float density, float globeOpacity) {
         return density * (1 - globeOpacity * (1 - smooth(density / 0.5)));
     }

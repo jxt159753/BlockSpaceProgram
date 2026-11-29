@@ -10,6 +10,9 @@ public class AscentSkyTest {
             assertEquals(0, AscentSky.globeOpacity(0.25 * distance, distance), 0);
             assertEquals(0.5, AscentSky.globeOpacity(1.5 * distance, distance), 1e-6);
             assertEquals(1, AscentSky.globeOpacity(2.75 * distance, distance), 0);
+            assertEquals(0, AscentSky.nadirOpacity(0.25 * distance, distance), 0);
+            assertEquals(0.5, AscentSky.nadirOpacity(0.75 * distance, distance), 0);
+            assertEquals(1, AscentSky.nadirOpacity(1.25 * distance, distance), 0);
             for (int y = 301; y <= 340; y++) {
                 assertTrue(Math.abs(AscentSky.globeOpacity(y - 63, distance)
                         - AscentSky.globeOpacity(y - 64, distance)) < 0.01);
