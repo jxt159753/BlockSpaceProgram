@@ -16,11 +16,14 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ReceivingLevelScreen;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
@@ -30,17 +33,21 @@ public final class SableShipCamera {
     private static final KeyMapping TOGGLE_CAMERA = new KeyMapping("key.blockspaceprogram.toggle_ship_camera",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, "key.categories.blockspaceprogram");
     private static final long REMOUNT_GRACE_MILLIS = 5_000;
+    private static final long VIEW_GRACE_MILLIS = 250;
 
     private static CameraType lastShipView = SableCameraTypes.SUB_LEVEL_VIEW;
     private static CameraType shortcutTarget;
     private static CameraType flightView;
     private static long remountDeadline;
+    private static ResourceKey<Level> flightViewDimension;
+    private static long flightViewSeenAt;
 
     private SableShipCamera() {}
 
     static void register(RegisterKeyMappingsEvent event) {
         event.register(TOGGLE_CAMERA);
         NeoForge.EVENT_BUS.addListener(SableShipCamera::beforeFrame);
+        NeoForge.EVENT_BUS.addListener(SableShipCamera::keepDetachedView);
         NeoForge.EVENT_BUS.addListener(SableShipCamera::keyPressed);
         NeoForge.EVENT_BUS.addListener(SableShipCamera::mousePressed);
     }
@@ -73,7 +80,7 @@ public final class SableShipCamera {
 
         if (flightView != current && isShipView(current) && game.player != null
                 && game.player.getVehicle() instanceof AssembledShipEntity ship && cameraReady(game, ship)) {
-            rememberView(current, Util.getMillis());
+            rememberView(game, current, Util.getMillis());
         }
         return false;
     }
@@ -110,16 +117,33 @@ public final class SableShipCamera {
             setPerspective(game, current);
         }
         if (isShipView(current)) {
-            rememberView(current, now);
+            rememberView(game, current, now);
         } else {
             flightView = null;
         }
     }
 
-    private static void rememberView(CameraType view, long now) {
+    private static void rememberView(Minecraft game, CameraType view, long now) {
         lastShipView = view;
         flightView = view;
+        flightViewDimension = game.level.dimension();
+        flightViewSeenAt = now;
         remountDeadline = now + REMOUNT_GRACE_MILLIS;
+    }
+
+    private static void keepDetachedView(ViewportEvent.ComputeCameraAngles event) {
+        if (flightView == null || Util.getMillis() - flightViewSeenAt > VIEW_GRACE_MILLIS) {
+            return;
+        }
+        var game = Minecraft.getInstance();
+        var camera = event.getCamera();
+        if (camera == game.gameRenderer.getMainCamera() && camera.getEntity() == game.player && camera.isDetached()
+                && game.options.getCameraType() == CameraType.FIRST_PERSON
+                && game.level != null && game.level.dimension().equals(flightViewDimension)) {
+            // Sable can reset the option after Camera.setup's detached argument has already been evaluated.
+            // Keep the selected view while the replacement plot is arriving.
+            game.options.setCameraType(flightView);
+        }
     }
 
     private static void keyPressed(InputEvent.Key event) {
