@@ -21,6 +21,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 final class EnginePlumeRenderer {
+    static final double OUTLET_OFFSET = 0.008;
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID,
             "textures/effect/engine_plume.png");
     private static final RenderType ADDITIVE = RenderType.create("bsp_engine_plume", DefaultVertexFormat.NEW_ENTITY,
@@ -107,8 +108,9 @@ final class EnginePlumeRenderer {
 
         var buffer = buffers.getBuffer(ADDITIVE);
         float density = Mth.clamp(ship.relativeAirDensity(), 0, 1);
-        double seconds = (ship.tickCount + (double) partialTick) / TICKS_PER_SECOND;
-        int shipSeed = Mth.murmurHash3Mixer(ship.getId());
+        double tick = ship.tickCount + (double) partialTick;
+        double seconds = tick / TICKS_PER_SECOND;
+        int shipSeed = animationSeed(ship.getId());
         int engineIndex = 0;
         int rcsIndex = 0;
         for (var node : design.nodes()) {
@@ -118,9 +120,9 @@ final class EnginePlumeRenderer {
                 if (throttle <= 0 || !firing.get(index)) {
                     continue;
                 }
-                float radius = scale * (float) Math.sqrt(engine.exitArea() / Math.PI);
+                float radius = outletRadius(scale, engine.exitArea());
                 var jet = Jet.at(buffer, pose, node, engine.outlet());
-                drawEngine(jet, radius, throttle, density, engine.electricPower() > 0, seconds, shipSeed + index);
+                drawEngine(jet, radius, throttle, density, engine.electricPower() > 0, tick, shipSeed + index);
             }
             for (var thruster : node.rcs()) {
                 int index = rcsIndex++;
@@ -140,17 +142,17 @@ final class EnginePlumeRenderer {
     }
 
     private static void drawEngine(Jet jet, float radius, float throttle, float density, boolean electric,
-            double seconds, int seed) {
-        float lengthScale = 2 * radius * Mth.sqrt(throttle) * jitter(seconds, seed);
+            double tick, int seed) {
+        float length = engineLength(radius, throttle, density, electric, tick, seed);
+        double seconds = tick / TICKS_PER_SECOND;
         float brightness = (float) Math.pow(throttle, 0.60) * jitter(seconds, ~seed);
         float phase = flow(seconds, seed);
         if (electric) {
-            jet.layer(ELECTRIC, radius, 5.8F * lengthScale, density, brightness, phase);
+            jet.layer(ELECTRIC, radius, length, density, brightness, phase);
             jet.halo(radius, 0x8DADAAFF, brightness);
             return;
         }
 
-        float length = 4.7F * lengthScale * Mth.lerp(density, .78F, 1);
         jet.layer(CHEMICAL, radius, length, density, brightness * Mth.lerp(density, .32F, 1), phase);
         jet.layer(CORE, radius, length * Mth.lerp(density, .27F, .60F), density, brightness, phase + .45F);
         float shockStrength = (float) Mth.smoothstep(Mth.clamp((density - .20F) / .30F, 0, 1));
@@ -158,6 +160,20 @@ final class EnginePlumeRenderer {
             jet.shocks(radius, length, density, shockStrength * brightness);
         }
         jet.halo(radius, 0xCDFFDAA3, brightness);
+    }
+
+    static float outletRadius(float scale, double exitArea) {
+        return scale * (float) Math.sqrt(exitArea / Math.PI);
+    }
+
+    static int animationSeed(int shipId) {
+        return Mth.murmurHash3Mixer(shipId);
+    }
+
+    // Smoke particles evaluate the same outer plume length at the last client tick.
+    static float engineLength(float radius, float throttle, float density, boolean electric, double tick, int seed) {
+        float lengthScale = 2 * radius * Mth.sqrt(throttle) * jitter(tick / TICKS_PER_SECOND, seed);
+        return electric ? 5.8F * lengthScale : 4.7F * lengthScale * Mth.lerp(density, .78F, 1);
     }
 
     private static float flow(double seconds, int seed) {
@@ -190,7 +206,7 @@ final class EnginePlumeRenderer {
                        float sideVisibility) {
         static Jet at(VertexConsumer buffer, Matrix4f pose, ShipDesign.Node node, PartEngine.Outlet outlet) {
             var exhaust = node.pose().rotation().rotate(outlet.exhaust());
-            var origin = pose.transformPosition(node.point(outlet.point()).relative(exhaust, .008).toVector3f());
+            var origin = pose.transformPosition(node.point(outlet.point()).relative(exhaust, OUTLET_OFFSET).toVector3f());
             var axis = pose.transformDirection(new Vector3f(exhaust.step())).normalize();
             var eye = origin.lengthSquared() > 1e-8F ? new Vector3f(origin).negate().normalize() : new Vector3f(0, 0, 1);
             var side = axis.cross(eye, new Vector3f());
