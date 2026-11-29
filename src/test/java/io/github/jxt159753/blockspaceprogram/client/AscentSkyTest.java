@@ -4,12 +4,12 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class AscentSkyTest {
-    @Test public void globeFadesByTwiceTheViewDistanceInEitherDirection() {
+    @Test public void globeFadesBeforeTheFarPlaneInEitherDirection() {
         for (int distance : new int[] {192, 512}) {
             assertEquals(0, AscentSky.globeOpacity(-20, distance), 0);
             assertEquals(0, AscentSky.globeOpacity(0.25 * distance, distance), 0);
-            assertEquals(0.5, AscentSky.globeOpacity(1.125 * distance, distance), 1e-6);
-            assertEquals(1, AscentSky.globeOpacity(2 * distance, distance), 0);
+            assertEquals(0.5, AscentSky.globeOpacity(1.5 * distance, distance), 1e-6);
+            assertEquals(1, AscentSky.globeOpacity(2.75 * distance, distance), 0);
             for (int y = 301; y <= 340; y++) {
                 assertTrue(Math.abs(AscentSky.globeOpacity(y - 63, distance)
                         - AscentSky.globeOpacity(y - 64, distance)) < 0.01);
