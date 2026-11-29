@@ -38,7 +38,6 @@ import org.lwjgl.glfw.GLFW;
 final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     private static final int LEFT = 10;
     private static final int TOOLS_Y = 27;
-    private static final int VIEW_TOP = 51;
     private static final int INVENTORY_COLUMNS = 12;
     private static final int SLOT = 18;
     private static final int CHIP = 15;
@@ -51,7 +50,9 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     private final AssemblyMenu menu;
     private AssemblyViewport viewport;
     private int stageLeft;
+    private int viewTop;
     private int viewBottom;
+    private int hullRevision;
     private int inventoryTop;
     private int stageScroll;
     private int selectedSlot = -1;
@@ -97,9 +98,11 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     protected void init() {
         stageLeft = width - LEFT - Mth.clamp(width / 3, 126, 204);
         inventoryTop = height - LEFT - SLOT * 3;
+        viewTop = menu.isHullPreview() ? 62 : 51;
         viewBottom = menu.isWorldAssembly() ? height - LEFT - 35 : inventoryTop - 22;
         int viewWidth = stageLeft - LEFT - 6;
-        viewport = new AssemblyViewport(LEFT, VIEW_TOP, viewWidth, viewBottom - VIEW_TOP);
+        viewport = new AssemblyViewport(LEFT, viewTop, viewWidth, viewBottom - viewTop);
+        hullRevision = -1;
         shownDesign = null;
         if (menu.readOnly()) {
             return;
@@ -108,7 +111,8 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         removeStage = button(width - LEFT - 19, TOOLS_Y, 19, "minus", "remove_stage", () -> edit(Action.REMOVE_STAGE, -1, -1));
         if (menu.isWorldAssembly()) {
             assemble = button(LEFT, height - LEFT - 20, viewWidth, "world_assemble", "world_assemble_tip",
-                    () -> edit(Action.ASSEMBLE, -1, -1));
+                    this::assemble);
+            assemble.active = !menu.design().nodes().isEmpty();
             return;
         }
 
@@ -144,6 +148,10 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         ShipDesign design = menu.design();
+        if (menu.isHullPreview() && hullRevision != menu.revision()) {
+            viewport.showHull(design);
+            hullRevision = menu.revision();
+        }
         if (design != shownDesign) {
             updateStages(design);
         }
@@ -183,6 +191,10 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                     ? Component.translatable("facility.blockspaceprogram.unlimited") : maximumHullBlocks;
             graphics.drawString(font, text("world_hull_blocks", hullBlocks, hullLimit), LEFT, TOOLS_Y + 12,
                     maximumHullBlocks > 0 && hullBlocks > maximumHullBlocks ? OVER_LIMIT : WHITE);
+            if (menu.isHullPreview()) {
+                graphics.drawString(font, text("hull_nodes", design.nodes().size() - partCount, ShipDesign.MAX_HULL_NODES),
+                        LEFT, TOOLS_Y + 23, WHITE);
+            }
             if (!menu.readOnly()) {
                 assemble.active = !design.nodes().isEmpty();
             }
@@ -207,6 +219,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, AssemblyViewport.OVERLAY_Z);
         drawViewportHints(graphics, design, hover, part, request, !incoming.isEmpty());
+        drawHullLegend(graphics);
         drawStatus(graphics, placementError);
         graphics.pose().popPose();
         if (!menu.readOnly()) {
@@ -250,7 +263,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         int maxWidth = right - LEFT - 10;
         if (design.nodes().isEmpty() && !menu.isWorldAssembly() && !hasPreview) {
             var lines = font.split(text("first_part"), maxWidth);
-            int y = (VIEW_TOP + viewBottom - lines.size() * font.lineHeight) / 2;
+            int y = (viewTop + viewBottom - lines.size() * font.lineHeight) / 2;
             for (var line : lines) {
                 graphics.drawString(font, line, (LEFT + right - font.width(line)) / 2, y, WHITE);
                 y += font.lineHeight;
@@ -262,7 +275,9 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         var node = design.nodes().get(hit.node());
         List<FormattedCharSequence> labels = new ArrayList<>();
         if (node.hull() != null) {
-            labels.addAll(font.split(text("hull_blocks", node.hull().size()), maxWidth));
+            var label = menu.isHullPreview() ? text("hull_node_label", hit.node() + 1, node.hull().size())
+                    : text("hull_blocks", node.hull().size());
+            labels.addAll(font.split(label, maxWidth));
         } else {
             BakedPart part = node.part();
             Component name = part.name().orElseGet(() -> Component.translatable(BlockSpaceProgram.BAKED_PART.get().getDescriptionId()));
@@ -277,12 +292,31 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                     connector.height() * incoming.scale()), maxWidth));
         }
         int x = LEFT + 5;
-        int y = VIEW_TOP + 5;
+        int y = viewTop + 5;
         int labelWidth = labels.stream().mapToInt(font::width).max().orElse(0);
         graphics.fill(x - 2, y - 2, x + labelWidth + 2, y + labels.size() * font.lineHeight + 1, 0xDE131D2B);
         for (var line : labels) {
-            graphics.drawString(font, line, x, y, WHITE);
+            graphics.drawString(font, line, x, y, viewport.hull() != null ? HullPreview.nodeColor(hit.node()) : WHITE);
             y += font.lineHeight;
+        }
+    }
+
+    private void drawHullLegend(GuiGraphics graphics) {
+        var hull = viewport.hull();
+        if (hull == null) {
+            return;
+        }
+        int x = LEFT + 5;
+        int y = viewBottom - font.lineHeight - 5;
+        var separations = text("hull_separation_faces", hull.separationCount());
+        var bypasses = text("hull_bypassed_faces", hull.bypassCount());
+        boolean hasBypasses = hull.bypassCount() > 0;
+        int top = hasBypasses ? y - font.lineHeight : y;
+        int labelWidth = hasBypasses ? Math.max(font.width(separations), font.width(bypasses)) : font.width(separations);
+        graphics.fill(x - 2, top - 2, x + labelWidth + 2, y + font.lineHeight + 1, 0xDE131D2B);
+        graphics.drawString(font, separations, x, top, HullPreview.SEPARATION_COLOR);
+        if (hasBypasses) {
+            graphics.drawString(font, bypasses, x, y, HullPreview.BYPASS_COLOR);
         }
     }
 
@@ -373,11 +407,11 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
 
     private void drawStages(GuiGraphics graphics, int mouseY) {
         int right = width - LEFT;
-        graphics.fill(stageLeft, VIEW_TOP, right, viewBottom, 0xFF101925);
-        graphics.enableScissor(stageLeft, VIEW_TOP, right, viewBottom);
+        graphics.fill(stageLeft, viewTop, right, viewBottom, 0xFF101925);
+        graphics.enableScissor(stageLeft, viewTop, right, viewBottom);
         for (StageCard card : cards) {
-            int y = VIEW_TOP + card.top() - stageScroll;
-            boolean target = dragged != null && mouseY >= Math.max(VIEW_TOP, y) && mouseY < Math.min(viewBottom, y + card.height());
+            int y = viewTop + card.top() - stageScroll;
+            boolean target = dragged != null && mouseY >= Math.max(viewTop, y) && mouseY < Math.min(viewBottom, y + card.height());
             graphics.fill(stageLeft, y, right, y + card.height(), target ? 0xFF365675 : 0xFF24354B);
             graphics.drawString(font, text("stage", card.stage() + 1), stageLeft + 5, y + 4, WHITE);
             graphics.drawString(font, text("delta_v", value(card.performance().deltaV(), 1)), stageLeft + 5, y + 15, 0xFFACDDFF);
@@ -401,13 +435,13 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             }
         }
         if (rcsForces.length != 0) {
-            drawRcs(graphics, VIEW_TOP + rcsCardTop - stageScroll, right);
+            drawRcs(graphics, viewTop + rcsCardTop - stageScroll, right);
         }
         graphics.disableScissor();
         if (maxScroll() > 0) {
-            int height = viewBottom - VIEW_TOP;
+            int height = viewBottom - viewTop;
             int thumb = Math.max(8, height * height / stageContentHeight);
-            int top = VIEW_TOP + (height - thumb) * stageScroll / maxScroll();
+            int top = viewTop + (height - thumb) * stageScroll / maxScroll();
             graphics.fill(right - 2, top, right, top + thumb, 0xFF768AA4);
         }
     }
@@ -440,7 +474,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     }
 
     private int maxScroll() {
-        return Math.max(0, stageContentHeight - (viewBottom - VIEW_TOP));
+        return Math.max(0, stageContentHeight - (viewBottom - viewTop));
     }
 
     private void drawInventory(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -562,7 +596,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             }
             StageCard card = stageAt(x, y);
             if (card != null && !menu.readOnly()) {
-                int row = (int) y - (VIEW_TOP + card.top() - stageScroll) - card.statsHeight();
+                int row = (int) y - (viewTop + card.top() - stageScroll) - card.statsHeight();
                 if (row >= 0 && row / CHIP < card.actions().size()) {
                     dragged = card.actions().get(row / CHIP);
                     dragRevision = menu.revision();
@@ -625,7 +659,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
 
     @Override
     public boolean mouseScrolled(double x, double y, double dx, double dy) {
-        if (x >= stageLeft && x < width - LEFT && y >= VIEW_TOP && y < viewBottom) {
+        if (x >= stageLeft && x < width - LEFT && y >= viewTop && y < viewBottom) {
             stageScroll = Mth.clamp(stageScroll - (int) (dy * 24), 0, maxScroll());
             return true;
         }
@@ -638,8 +672,8 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
 
     @Nullable
     private StageCard stageAt(double x, double y) {
-        if (x >= stageLeft && x < width - LEFT && y >= VIEW_TOP && y < viewBottom) {
-            double offset = y - VIEW_TOP + stageScroll;
+        if (x >= stageLeft && x < width - LEFT && y >= viewTop && y < viewBottom) {
+            double offset = y - viewTop + stageScroll;
             for (StageCard card : cards) {
                 if (offset >= card.top() && offset < card.top() + card.height()) {
                     return card;
@@ -660,7 +694,19 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     }
 
     private void edit(Action action, int index, int stage) {
-        PacketDistributor.sendToServer(new AssemblyNetworking.Edit(menu.containerId, menu.revision(), action, index, stage));
+        if (menu.isHullPreview()) {
+            menu.editHullStages(action, index, stage);
+        } else {
+            PacketDistributor.sendToServer(new AssemblyNetworking.Edit(menu.containerId, menu.revision(), action, index, stage));
+        }
+    }
+
+    private void assemble() {
+        if (menu.isHullPreview()) {
+            PacketDistributor.sendToServer(AssemblyNetworking.ConfirmHull.of(menu));
+        } else {
+            edit(Action.ASSEMBLE, -1, -1);
+        }
     }
 
     private static Component text(String key, Object... args) {

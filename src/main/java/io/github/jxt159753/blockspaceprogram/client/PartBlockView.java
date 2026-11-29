@@ -1,7 +1,8 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
+import io.github.jxt159753.blockspaceprogram.part.BakedPart.StructureBlock;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -31,11 +32,19 @@ final class PartBlockView implements BlockAndTintGetter, LightChunkGetter {
 
     private final Map<BlockPos, BlockState> states = new HashMap<>();
     private final LevelLightEngine lightEngine = new LevelLightEngine(this, false, false);
+    private final List<StructureBlock> blocks;
+    private final int minY;
     private final int height;
 
-    PartBlockView(BakedPart.Geometry geometry) {
-        geometry.blocks().forEach(block -> states.put(block.pos(), block.state()));
-        height = (int) geometry.size().y;
+    PartBlockView(List<StructureBlock> blocks, int minY, int height) {
+        this.blocks = blocks;
+        this.minY = minY;
+        this.height = height;
+        blocks.forEach(block -> states.put(block.pos(), block.state()));
+    }
+
+    List<StructureBlock> blocks() {
+        return blocks;
     }
 
     @Override
@@ -61,7 +70,7 @@ final class PartBlockView implements BlockAndTintGetter, LightChunkGetter {
 
     @Override
     public int getMinBuildHeight() {
-        return 0;
+        return minY;
     }
 
     @Override

@@ -171,6 +171,8 @@ public final class BlockSpaceProgram {
             "assembly", () -> IMenuTypeExtension.create(AssemblyMenu::tableClient));
     public static final DeferredHolder<MenuType<?>, MenuType<AssemblyMenu>> WORLD_ASSEMBLY_MENU = MENUS.register(
             "world_assembly", () -> IMenuTypeExtension.create(AssemblyMenu::worldClient));
+    public static final DeferredHolder<MenuType<?>, MenuType<AssemblyMenu>> HULL_PREVIEW_MENU = MENUS.register(
+            "hull_preview", () -> IMenuTypeExtension.create(AssemblyMenu::hullClient));
     public static final DeferredHolder<MenuType<?>, MenuType<FlightTerminalMenu>> FLIGHT_TERMINAL_MENU = MENUS.register(
             "flight_terminal", () -> IMenuTypeExtension.create(FlightTerminalMenu::new));
     public static final DeferredHolder<RecipeSerializer<?>, PartTemplateRecipe.Serializer> PART_TEMPLATE_RECIPE =

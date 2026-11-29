@@ -1,7 +1,9 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.Action;
 import java.util.Locale;
+import java.util.OptionalInt;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -36,6 +38,10 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     private AssemblyNetworking.History historyHints;
     @Nullable
     private WorldAssembly.Inspection worldView;
+    @Nullable
+    private HullAssembly.Target hullTarget;
+    @Nullable
+    private HullAssembly.Snapshot hullSnapshot;
     private ShipDesign design = ShipDesign.EMPTY;
     private int revision;
     private double seaLevelDensity;
@@ -57,10 +63,29 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     }
 
     static void openPodMenu(ServerPlayer player, MenuConstructor menu, boolean readOnly) {
+        openWorldMenu(player, menu, readOnly, "pod");
+    }
+
+    static void openHull(ServerPlayer player, HullAssembly.Target target, HullAssembly.Snapshot snapshot) {
+        var opened = openWorldMenu(player, (id, inventory, owner) -> {
+            var menu = new AssemblyMenu(id, inventory, BlockSpaceProgram.HULL_PREVIEW_MENU.get(),
+                    ContainerLevelAccess.NULL, null, null, false, 0, 0, 0);
+            menu.hullTarget = target;
+            menu.hullSnapshot = snapshot;
+            menu.design = snapshot.design();
+            menu.revision = 1;
+            return menu;
+        }, false, "hull_preview");
+        if (opened.isPresent() && player.containerMenu instanceof AssemblyMenu menu && menu.hullTarget == target) {
+            menu.sync(player, "", 0);
+        }
+    }
+
+    private static OptionalInt openWorldMenu(ServerPlayer player, MenuConstructor menu, boolean readOnly, String title) {
         int maximumParts = (int) ShipFacilityLimits.parts(player).maximum();
         double maximumMass = ShipFacilityLimits.mass(player).maximum();
         int maximumHullBlocks = (int) ShipFacilityLimits.hullBlocks(player).maximum();
-        player.openMenu(new SimpleMenuProvider(menu, Component.translatable("assembly.blockspaceprogram.pod")), buffer -> {
+        return player.openMenu(new SimpleMenuProvider(menu, Component.translatable("assembly.blockspaceprogram." + title)), buffer -> {
             buffer.writeVarInt(maximumParts);
             buffer.writeDouble(maximumMass);
             buffer.writeBoolean(readOnly);
@@ -74,6 +99,10 @@ public final class AssemblyMenu extends AbstractContainerMenu {
 
     public static AssemblyMenu worldClient(int id, Inventory inventory, @Nullable RegistryFriendlyByteBuf data) {
         return client(id, inventory, BlockSpaceProgram.WORLD_ASSEMBLY_MENU.get(), data);
+    }
+
+    public static AssemblyMenu hullClient(int id, Inventory inventory, @Nullable RegistryFriendlyByteBuf data) {
+        return client(id, inventory, BlockSpaceProgram.HULL_PREVIEW_MENU.get(), data);
     }
 
     private static AssemblyMenu client(int id, Inventory inventory, MenuType<AssemblyMenu> type,
@@ -132,6 +161,9 @@ public final class AssemblyMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
+        if (hullTarget != null) {
+            return hullTarget.canUse(player);
+        }
         if (flightShip != null) {
             return flightShip.isAlive() && flightShip.level() == player.level() && player.canInteractWithEntity(flightShip, 0);
         }
@@ -143,7 +175,11 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     }
 
     public boolean isWorldAssembly() {
-        return getType() == BlockSpaceProgram.WORLD_ASSEMBLY_MENU.get();
+        return isHullPreview() || getType() == BlockSpaceProgram.WORLD_ASSEMBLY_MENU.get();
+    }
+
+    public boolean isHullPreview() {
+        return getType() == BlockSpaceProgram.HULL_PREVIEW_MENU.get();
     }
 
     public boolean readOnly() {
@@ -229,7 +265,9 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     }
 
     void receive(AssemblyNetworking.State state) {
-        design = state.design();
+        if (!isHullPreview() || revision != state.revision()) {
+            design = state.design();
+        }
         revision = state.revision();
         seaLevelDensity = state.seaLevelDensity();
         surfaceGravity = state.surfaceGravity();
@@ -270,7 +308,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     }
 
     void edit(ServerPlayer player, AssemblyNetworking.Edit payload) {
-        if (readOnly) {
+        if (readOnly || isHullPreview()) {
             return;
         }
         var snapshot = worldView == null ? null : worldView.snapshot();
@@ -306,31 +344,8 @@ public final class AssemblyMenu extends AbstractContainerMenu {
                     design = design.remove(index);
                 }
             }
-            case ADD_STAGE -> {
-                if (design.stageCount() < ShipDesign.MAX_STAGES) {
-                    design = new ShipDesign(design.nodes(), design.links(), design.stageCount() + 1);
-                }
-            }
-            case REMOVE_STAGE -> {
-                if (design.stageCount() > 1 && design.lastStageEmpty()) {
-                    design = new ShipDesign(design.nodes(), design.links(), design.stageCount() - 1);
-                }
-            }
-            case MOVE_ENGINE -> {
-                if (validStage(stage) && index >= 0 && index < design.nodes().size() && design.nodes().get(index).engineStage() >= 0) {
-                    design = design.moveEngine(index, stage);
-                }
-            }
-            case MOVE_PARACHUTE -> {
-                if (validStage(stage) && index >= 0 && index < design.nodes().size() && design.nodes().get(index).parachuteStage() >= 0) {
-                    design = design.moveParachute(index, stage);
-                }
-            }
-            case MOVE_SEPARATOR -> {
-                if (validStage(stage) && index >= 0 && index < design.links().size() && design.links().get(index).separable()) {
-                    design = design.moveSeparator(index, stage);
-                }
-            }
+            case ADD_STAGE, REMOVE_STAGE, MOVE_ENGINE, MOVE_PARACHUTE, MOVE_SEPARATOR ->
+                    design = editStages(design, payload.action(), index, stage);
             case SAVE -> {
                 ItemStack stack = inventorySlot(index);
                 if (stack.is(BlockSpaceProgram.SHIP_BLUEPRINT.get()) && !stack.has(BlockSpaceProgram.SHIP_DESIGN) && design.isValid()) {
@@ -392,8 +407,58 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         }
     }
 
-    private boolean validStage(int stage) {
-        return stage >= 0 && stage < design.stageCount();
+    public void editHullStages(Action action, int index, int stage) {
+        if (isHullPreview() && !design.nodes().isEmpty()) {
+            design = editStages(design, action, index, stage);
+        }
+    }
+
+    private static ShipDesign editStages(ShipDesign design, Action action, int index, int stage) {
+        boolean validStage = stage >= 0 && stage < design.stageCount();
+        boolean validNode = validStage && index >= 0 && index < design.nodes().size();
+        return switch (action) {
+            case ADD_STAGE -> design.stageCount() < ShipDesign.MAX_STAGES
+                    ? new ShipDesign(design.nodes(), design.links(), design.stageCount() + 1) : design;
+            case REMOVE_STAGE -> design.stageCount() > 1 && design.lastStageEmpty()
+                    ? new ShipDesign(design.nodes(), design.links(), design.stageCount() - 1) : design;
+            case MOVE_ENGINE -> validNode && design.nodes().get(index).engineStage() >= 0
+                    ? design.moveEngine(index, stage) : design;
+            case MOVE_PARACHUTE -> validNode && design.nodes().get(index).parachuteStage() >= 0
+                    ? design.moveParachute(index, stage) : design;
+            case MOVE_SEPARATOR -> validStage && index >= 0 && index < design.links().size()
+                    && design.links().get(index).separable() ? design.moveSeparator(index, stage) : design;
+            default -> design;
+        };
+    }
+
+    void confirmHull(ServerPlayer player, AssemblyNetworking.ConfirmHull request) {
+        if (hullTarget == null || hullSnapshot == null) {
+            return;
+        }
+        var current = HullAssembly.inspect(hullTarget);
+        var snapshot = current.snapshot();
+        if (!hullSnapshot.equals(snapshot)) {
+            hullSnapshot = snapshot;
+            design = hullSnapshot == null ? ShipDesign.EMPTY : hullSnapshot.design();
+            revision++;
+            var notice = Component.translatable("assembly.blockspaceprogram.hull_structure_changed");
+            if (current.error() != null) {
+                notice.append(" ").append(current.error());
+            }
+            sync(player, notice.withStyle(ChatFormatting.GOLD));
+            return;
+        }
+        var staged = request.apply(snapshot.design());
+        if (staged == null) {
+            sync(player, "hull_invalid_stages", 0);
+            return;
+        }
+        var error = HullAssembly.assemble(player, hullTarget, snapshot, staged);
+        if (error == null) {
+            player.closeContainer();
+        } else {
+            sync(player, error);
+        }
     }
 
     private ItemStack inventorySlot(int index) {

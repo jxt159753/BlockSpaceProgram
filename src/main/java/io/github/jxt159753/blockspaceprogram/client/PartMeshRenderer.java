@@ -17,6 +17,7 @@ import java.nio.ByteOrder;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -56,7 +57,7 @@ public final class PartMeshRenderer {
                     .setWriteMaskState(RenderStateShard.COLOR_WRITE)
                     .createCompositeState(false));
 
-    private static final Map<MeshKey, Mesh> MESHES = new LinkedHashMap<>(16, 0.75F, true);
+    private static final Map<Object, Mesh> MESHES = new LinkedHashMap<>(16, 0.75F, true);
     private static long cachedBytes;
     private static ShaderInstance cutoutShader;
 
@@ -68,13 +69,22 @@ public final class PartMeshRenderer {
         Mesh mesh = getMesh(part);
         poses.pushPose();
         poses.scale(part.scale(), part.scale(), part.scale());
+        renderMesh(mesh, poses, buffers, light);
+        poses.popPose();
+    }
+
+    static void renderBlocks(PartBlockView blocks, PoseStack poses, MultiBufferSource buffers, int light) {
+        var mesh = getMesh(blocks, blocks.blocks().size(), (cutout, translucent) -> bakeBlocks(blocks, cutout, translucent));
+        renderMesh(mesh, poses, buffers, light);
+    }
+
+    private static void renderMesh(Mesh mesh, PoseStack poses, MultiBufferSource buffers, int light) {
         if (mesh.cutoutBuffer() != null && !BlockSpaceProgram.isIrisShaderPackInUse()) {
             drawCutout(mesh.cutoutBuffer(), poses.last(), light);
         } else {
             drawBuffered(mesh.cutout(), Sheets.cutoutBlockSheet(), poses.last(), buffers, light, OverlayTexture.NO_OVERLAY, -1);
         }
         drawBuffered(mesh.translucent(), Sheets.translucentCullBlockSheet(), poses.last(), buffers, light, OverlayTexture.NO_OVERLAY, -1);
-        poses.popPose();
     }
 
     static void renderPreview(BakedPart part, PoseStack poses, MultiBufferSource buffers, int tint) {
@@ -110,13 +120,24 @@ public final class PartMeshRenderer {
     }
 
     private static Mesh getMesh(BakedPart part) {
-        var key = new MeshKey(part.geometry(), part.displayModel());
+        var geometry = part.geometry();
+        var key = new MeshKey(geometry, part.displayModel());
+        return getMesh(key, geometry.blocks().size(), (cutout, translucent) -> {
+            if (key.displayModel().isPresent()) {
+                bakeDisplayModel(key.displayModel().get(), geometry.size(), new PoseStack(), cutout, translucent);
+            } else {
+                bakeBlocks(new PartBlockView(geometry.blocks(), 0, (int) geometry.size().y), cutout, translucent);
+            }
+        });
+    }
+
+    private static Mesh getMesh(Object key, int blockCount, BiConsumer<VertexConsumer, VertexConsumer> tessellate) {
         Mesh mesh = MESHES.get(key);
         if (mesh != null) {
             return mesh;
         }
 
-        mesh = bake(key);
+        mesh = bake(blockCount, tessellate);
         if (mesh.bytes() <= CACHE_BUDGET) {
             var oldest = MESHES.values().iterator();
             while (cachedBytes + mesh.bytes() > CACHE_BUDGET) {
@@ -131,25 +152,19 @@ public final class PartMeshRenderer {
         return mesh;
     }
 
-    private static Mesh bake(MeshKey key) {
-        var geometry = key.geometry();
-        PoseStack poses = new PoseStack();
+    private static Mesh bake(int blockCount, BiConsumer<VertexConsumer, VertexConsumer> tessellate) {
         VertexFormat bakeFormat = BlockSpaceProgram.isIrisShaderPackInUse() ? IRIS_BAKE_FORMAT : FORMAT;
         try (ByteBufferBuilder cutoutStorage = new ByteBufferBuilder(4096);
                 ByteBufferBuilder translucentStorage = new ByteBufferBuilder(4096)) {
             var cutout = new BufferBuilder(cutoutStorage, VertexFormat.Mode.QUADS, bakeFormat);
             var translucent = new BufferBuilder(translucentStorage, VertexFormat.Mode.QUADS, bakeFormat);
-            if (key.displayModel().isPresent()) {
-                bakeDisplayModel(key.displayModel().get(), geometry.size(), poses, cutout, translucent);
-            } else {
-                bakeBlocks(geometry, poses, cutout, translucent);
-            }
+            tessellate.accept(cutout, translucent);
 
             try (MeshData cutoutData = cutout.build(); MeshData translucentData = translucent.build()) {
                 byte[] cutoutVertices = copyVertices(cutoutData);
                 byte[] translucentVertices = copyVertices(translucentData);
                 // Count retained vertex bytes on both sides of the upload and allow for each cache key and buffer object.
-                long bytes = (long) cutoutVertices.length + translucentVertices.length + 512 + 64L * geometry.blocks().size();
+                long bytes = (long) cutoutVertices.length + translucentVertices.length + 512 + 64L * blockCount;
                 VertexBuffer cutoutBuffer = null;
                 if (cutoutData != null && bytes + cutoutVertices.length <= CACHE_BUDGET) {
                     cutoutBuffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
@@ -169,12 +184,11 @@ public final class PartMeshRenderer {
         }
     }
 
-    private static void bakeBlocks(BakedPart.Geometry geometry, PoseStack poses,
-            VertexConsumer cutout, VertexConsumer translucent) {
+    private static void bakeBlocks(PartBlockView view, VertexConsumer cutout, VertexConsumer translucent) {
         var dispatcher = Minecraft.getInstance().getBlockRenderer();
-        var view = new PartBlockView(geometry);
+        PoseStack poses = new PoseStack();
         RandomSource random = RandomSource.create();
-        for (BakedPart.StructureBlock block : geometry.blocks()) {
+        for (BakedPart.StructureBlock block : view.blocks()) {
             var state = block.state();
             if (state.getRenderShape() != RenderShape.MODEL) {
                 continue;

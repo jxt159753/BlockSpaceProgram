@@ -31,6 +31,7 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class HullRegionTest {
@@ -156,6 +157,15 @@ public class HullRegionTest {
         assertEquals(1, staged.links().getLast().separationStage());
         assertEquals(staged, ShipDesign.CODEC.parse(NbtOps.INSTANCE,
                 ShipDesign.CODEC.encodeStart(NbtOps.INSTANCE, staged).getOrThrow()).getOrThrow());
+
+        var noActions = new AssemblyNetworking.NodeStages(-1, -1);
+        var stages = List.of(noActions, noActions, noActions);
+        var confirmed = new AssemblyNetworking.ConfirmHull(1, 1, 3, stages, List.of(-1, 2)).apply(staged);
+        assertEquals(new ShipDesign(staged.nodes(), staged.moveSeparator(1, 2).links(), 3), confirmed);
+        assertTrue(confirmed.isValid());
+        assertNull(new AssemblyNetworking.ConfirmHull(1, 1, 2, stages, List.of(-1, 2)).apply(staged));
+        assertNull(new AssemblyNetworking.ConfirmHull(1, 1, 3, stages, List.of(1, 2)).apply(staged));
+        assertNull(new AssemblyNetworking.ConfirmHull(1, 1, 3, stages.subList(0, 2), List.of(-1, 2)).apply(staged));
 
         var falseContact = new ShipDesign.Endpoint(2, 0, Direction.WEST, new Vec3(0, 0.25, 0.5));
         var invalid = new ShipDesign(nodes, List.of(fixed, new ShipDesign.Link(hullFace, falseContact, true, true, 1)), 2);

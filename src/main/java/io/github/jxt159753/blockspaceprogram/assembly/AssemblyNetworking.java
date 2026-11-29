@@ -2,12 +2,15 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.client.HandoffTransition;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
@@ -41,6 +44,14 @@ public final class AssemblyNetworking {
                 AssemblyMenu menu = activeMenu(player, payload.container(), payload.revision());
                 if (menu != null) {
                     menu.edit(player, payload);
+                }
+            }
+        });
+        registrar.optional().playToServer(ConfirmHull.TYPE, ConfirmHull.CODEC, (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player) {
+                AssemblyMenu menu = activeMenu(player, payload.container(), payload.revision());
+                if (menu != null) {
+                    menu.confirmHull(player, payload);
                 }
             }
         });
@@ -79,6 +90,10 @@ public final class AssemblyNetworking {
         if (NetworkRegistry.hasChannel(player.connection, History.TYPE.id())) {
             PacketDistributor.sendToPlayer(player, new History(container, undo, redo));
         }
+    }
+
+    static boolean supportsHullPreview(ServerPlayer player) {
+        return NetworkRegistry.hasChannel(player.connection, ConfirmHull.TYPE.id());
     }
 
     public record Handoff(ResourceLocation target, UUID ship, int entityId, Quaternionf rotation, boolean seated)
@@ -144,6 +159,66 @@ public final class AssemblyNetworking {
         public Type<Edit> type() {
             return TYPE;
         }
+    }
+
+    public record ConfirmHull(int container, int revision, int stageCount, List<NodeStages> nodes,
+            List<Integer> separators) implements CustomPacketPayload {
+        private static final Type<ConfirmHull> TYPE = payloadType("hull_preview_confirm");
+        private static final StreamCodec<FriendlyByteBuf, ConfirmHull> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, ConfirmHull::container,
+                ByteBufCodecs.VAR_INT, ConfirmHull::revision,
+                ByteBufCodecs.VAR_INT, ConfirmHull::stageCount,
+                NodeStages.CODEC.apply(ByteBufCodecs.list(ShipDesign.MAX_ASSEMBLY_NODES)), ConfirmHull::nodes,
+                ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(ShipDesign.MAX_ASSEMBLY_NODE_LINKS)), ConfirmHull::separators,
+                ConfirmHull::new);
+
+        public static ConfirmHull of(AssemblyMenu menu) {
+            var design = menu.design();
+            return new ConfirmHull(menu.containerId, menu.revision(), design.stageCount(),
+                    design.nodes().stream().map(node -> new NodeStages(node.engineStage(), node.parachuteStage())).toList(),
+                    design.links().stream().map(ShipDesign.Link::separationStage).toList());
+        }
+
+        @Nullable
+        ShipDesign apply(ShipDesign design) {
+            if (stageCount < 1 || stageCount > ShipDesign.MAX_STAGES || nodes.size() != design.nodes().size()
+                    || separators.size() != design.links().size()) {
+                return null;
+            }
+            var stagedNodes = new ArrayList<ShipDesign.Node>(nodes.size());
+            for (int i = 0; i < nodes.size(); i++) {
+                var node = design.nodes().get(i);
+                var stages = nodes.get(i);
+                if (!validStage(node.engineStage(), stages.engine()) || !validStage(node.parachuteStage(), stages.parachute())) {
+                    return null;
+                }
+                stagedNodes.add(new ShipDesign.Node(node.part(), node.pose(), stages.engine(), stages.parachute(), node.hull()));
+            }
+            var stagedLinks = new ArrayList<ShipDesign.Link>(separators.size());
+            for (int i = 0; i < separators.size(); i++) {
+                var link = design.links().get(i);
+                int stage = separators.get(i);
+                if (!validStage(link.separationStage(), stage)) {
+                    return null;
+                }
+                stagedLinks.add(link.withStage(stage));
+            }
+            return new ShipDesign(stagedNodes, stagedLinks, stageCount);
+        }
+
+        private boolean validStage(int original, int stage) {
+            return original < 0 ? stage == -1 : stage >= 0 && stage < stageCount;
+        }
+
+        @Override
+        public Type<ConfirmHull> type() {
+            return TYPE;
+        }
+    }
+
+    record NodeStages(int engine, int parachute) {
+        private static final StreamCodec<FriendlyByteBuf, NodeStages> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, NodeStages::engine, ByteBufCodecs.VAR_INT, NodeStages::parachute, NodeStages::new);
     }
 
     public record WorldPlace(int target, InteractionHand hand, Vec3 hit, WorldPartPlacement.Options options)

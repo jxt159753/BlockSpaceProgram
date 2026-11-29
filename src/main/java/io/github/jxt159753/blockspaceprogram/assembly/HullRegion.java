@@ -202,6 +202,10 @@ public final class HullRegion {
         }
     }
 
+    public void forEachBlock(BiConsumer<BlockPos, BlockState> consumer) {
+        forEach((pos, material) -> consumer.accept(pos, material.state()));
+    }
+
     @Override
     public boolean equals(Object other) {
         return other instanceof HullRegion region && storage.equals(region.storage);
