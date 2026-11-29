@@ -20,6 +20,7 @@ import java.util.Map;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.FogRenderer;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -48,7 +49,6 @@ public final class PlanetSkyClient {
     private static final int LOCAL_ATMOSPHERIC_GLOBE = 4;
     private static final double SUN_RADIUS = Math.sin(Math.toRadians(1.5));
     private static final double CLOUD_REVOLUTION_SECONDS = 72_000;
-    private static final double SKY_GRADIENT_FADE_DENSITY = 0.5;
     private static final Vec3 NADIR = new Vec3(0, -1, 0);
     private static Map<ResourceLocation, Appearance> appearances = Map.of();
     private static ClientLevel orbitalLevel;
@@ -114,25 +114,54 @@ public final class PlanetSkyClient {
 
     @SubscribeEvent
     public static void renderFog(ViewportEvent.RenderFog event) {
-        if (clearAirInVacuum(event.getCamera())) {
+        var camera = event.getCamera();
+        if (!clearAir(camera)) return;
+        var level = (ClientLevel) camera.getEntity().level();
+        double y = camera.getPosition().y;
+        if (vacuum(level, y)) {
             event.setNearPlaneDistance(Float.MAX_VALUE);
             event.setFarPlaneDistance(Float.MAX_VALUE);
             event.setCanceled(true);
+        } else if (event.getMode() == FogRenderer.FogMode.FOG_TERRAIN) {
+            var planet = PlanetFlightProperties.clientIn(level.dimension().location());
+            if (planet != null && y > planet.seaLevel()) {
+                float offset = AscentSky.fogOffset(y - planet.seaLevel(), viewDistance(), planet.atmosphereTop());
+                event.setNearPlaneDistance(event.getNearPlaneDistance() + offset);
+                event.setFarPlaneDistance(event.getFarPlaneDistance() + offset);
+                event.setCanceled(true);
+            }
         }
     }
 
     @SubscribeEvent
     public static void fogColor(ViewportEvent.ComputeFogColor event) {
-        if (clearAirInVacuum(event.getCamera())) {
-            event.setRed(0);
-            event.setGreen(0);
-            event.setBlue(0);
-        }
+        var camera = event.getCamera();
+        if (!clearAir(camera)) return;
+        var level = (ClientLevel) camera.getEntity().level();
+        var planet = PlanetFlightProperties.clientIn(level.dimension().location());
+        if (planet == null && orbitalViewIn(level) == null) return;
+        double y = camera.getPosition().y;
+        float weight = vacuum(level, y) ? 0 : AscentSky.fogColorWeight(y - planet.seaLevel(), planet.atmosphereTop());
+        event.setRed(event.getRed() * weight);
+        event.setGreen(event.getGreen() * weight);
+        event.setBlue(event.getBlue() * weight);
     }
 
-    private static boolean clearAirInVacuum(Camera camera) {
+    private static boolean clearAir(Camera camera) {
         return camera.isInitialized() && camera.getFluidInCamera() == FogType.NONE && !skyBlocked(camera)
-                && camera.getEntity().level() instanceof ClientLevel level && vacuum(level, camera.getPosition().y);
+                && camera.getEntity().level() instanceof ClientLevel;
+    }
+
+    private static int viewDistance() {
+        return Minecraft.getInstance().options.getEffectiveRenderDistance() * 16;
+    }
+
+    public static float cloudOpacity(ClientLevel level, double y) {
+        if (orbitalViewIn(level) != null) return 0;
+        var planet = PlanetFlightProperties.clientIn(level.dimension().location());
+        if (planet == null) return 1;
+        return planet.hasAtmosphere() ? AscentSky.cloudOpacity(y - planet.seaLevel(),
+                level.effects().getCloudHeight() - planet.seaLevel(), viewDistance(), planet.atmosphereTop()) : 0;
     }
 
     private static boolean skyBlocked(Camera camera) {
@@ -218,11 +247,13 @@ public final class PlanetSkyClient {
             return false;
         }
         double altitude = planet == null ? 0 : position.y - planet.seaLevel();
-        boolean showGlobe = planet != null && altitude > 0 && position.y >= level.getMaxBuildHeight();
+        double cloudAltitude = planet != null && planet.hasAtmosphere() ? level.effects().getCloudHeight() - planet.seaLevel() : 0;
+        float globeOpacity = planet == null ? 0 : AscentSky.globeOpacity(altitude, viewDistance(), cloudAltitude);
+        float nadirOpacity = planet == null ? 0 : AscentSky.nadirOpacity(altitude, viewDistance());
         double radius = home != null ? home.radius() : planet == null ? 0 : planet.radius();
         double distance = radius + Math.max(altitude, 0);
         double ratio = planet == null ? 0 : radius / distance;
-        float horizon = region != null || showGlobe ? -1.0F : (float) -Math.sqrt(1 - ratio * ratio);
+        float horizon = region != null ? -1.0F : (float) -Math.sqrt(1 - ratio * ratio);
         Vec3 sun;
         if (observer == null) {
             double angle = level.getSunAngle(partialTick);
@@ -239,12 +270,12 @@ public final class PlanetSkyClient {
         shader.safeGetUniform("PixelPadding").set(4.0F / target.width, 4.0F / target.height);
         shader.safeGetUniform("Density").set(density);
         // Let the globe's shell take over from the ground gradient as the air thins.
-        float skyDensity = showGlobe
-                ? (float) (density * Mth.smoothstep(Math.min(density / SKY_GRADIENT_FADE_DENSITY, 1.0))) : density;
+        float skyDensity = AscentSky.skyDensity(density, globeOpacity);
         shader.safeGetUniform("SkyDensity").set(skyDensity);
         shader.safeGetUniform("Weather").set(weather);
         shader.safeGetUniform("StarBrightness").set(starBrightness);
         shader.safeGetUniform("Horizon").set(horizon);
+        shader.safeGetUniform("BodyOpacity").set(1.0F, 1.0F);
         shader.safeGetUniform("LightDirection").set(sun.toVector3f());
         shader.safeGetUniform("BodyPole").set(pole.toVector3f());
         var air = appearances.getOrDefault(dimension, Appearance.DEFAULT).atmosphere();
@@ -275,8 +306,10 @@ public final class PlanetSkyClient {
                 // The map blend uses the physical camera position even there.
                 Vec3 eye = region == null && altitude < 0
                         ? observer.position().add(observer.up().scale(altitude)) : observer.position();
-                renderBodies(system, observer, eye, seconds, region == null ? dimension : null, showGlobe);
-            } else if (showGlobe) {
+                renderBodies(system, observer, eye, seconds, region == null ? dimension : null, globeOpacity, nadirOpacity, horizon);
+            } else if (globeOpacity > 0) {
+                shader.safeGetUniform("BodyOpacity").set(globeOpacity, nadirOpacity);
+                shader.safeGetUniform("Horizon").set(-1.0F);
                 drawBody(new Disc(planet.hasAtmosphere() ? LOCAL_ATMOSPHERIC_GLOBE : ROCKY_BODY, NADIR,
                         new Vec3(0, 1, 0), radius, distance, altitude, dimension, planet), false);
             }
@@ -292,11 +325,11 @@ public final class PlanetSkyClient {
     }
 
     private static void renderBodies(OrbitalSystem system, PlanetSkyProjection.Observer observer, Vec3 eye, double seconds,
-                                     @Nullable ResourceLocation localDimension, boolean showGlobe) {
+                                     @Nullable ResourceLocation localDimension, float globeOpacity, float nadirOpacity, float horizon) {
         var visible = new ArrayList<Disc>();
         for (var body : system.bodies()) {
             boolean local = body.id().equals(localDimension);
-            if (local && !showGlobe) {
+            if (local && globeOpacity == 0) {
                 continue;
             }
             Vec3 center = system.bodyState(body.id(), seconds).position();
@@ -314,6 +347,10 @@ public final class PlanetSkyClient {
         }
         visible.sort(Comparator.comparingDouble(Disc::distance).reversed());
         for (var disc : visible) {
+            boolean local = disc.dimension().equals(localDimension);
+            shader.safeGetUniform("BodyOpacity").set(local ? globeOpacity : 1.0F, local ? nadirOpacity : 1.0F);
+            // Only the local surface can lie below the geometric horizon.
+            shader.safeGetUniform("Horizon").set(local ? -1.0F : horizon);
             drawBody(disc, true);
         }
     }
@@ -338,6 +375,8 @@ public final class PlanetSkyClient {
                 edgeDensity = (float) Math.exp(-properties.atmosphereTop() / properties.scaleHeight());
             }
             shader.safeGetUniform("BodyAtmosphere").set((float) relativeRadius + height, scale, edgeDensity);
+            shader.safeGetUniform("TerrainClip").set(disc.mode() == LOCAL_ATMOSPHERIC_GLOBE
+                    ? (float) (4.0 * viewDistance() / disc.distance()) : 0.0F);
             setColor("LimbDayColor", appearance.atmosphere().limbDayColor());
             setColor("LimbTwilightColor", appearance.atmosphere().limbTwilightColor());
             shader.safeGetUniform("CloudOpacity").set(appearance.cloudOpacity());

@@ -10,6 +10,7 @@ uniform vec3 PrimeMeridian;
 uniform int SurfaceSeed;
 uniform float Density;
 uniform float SkyDensity;
+uniform vec2 BodyOpacity;
 uniform float Weather;
 uniform float StarBrightness;
 uniform float HaloRadius;
@@ -17,6 +18,7 @@ uniform float SolarHaloRadius;
 uniform float Horizon;
 // Outer radius and scale height, divided by distance to the body, followed by density at the top.
 uniform vec3 BodyAtmosphere;
+uniform float TerrainClip;
 uniform vec2 CloudRotation;
 uniform sampler2D SurfaceMap;
 uniform float SurfaceMapWeight;
@@ -250,18 +252,23 @@ vec4 proceduralSurface(vec3 normal) {
     return vec4(ground, waterFraction);
 }
 
-vec3 atmosphericSurface(vec3 normal, vec3 ray, vec3 worldNormal, float light, float footprint) {
+vec3 atmosphericSurface(vec3 normal, vec3 ray, vec3 worldNormal, float light, float footprint, float distance) {
     vec4 surface = SurfaceMapWeight < 1.0 ? proceduralSurface(normal) : vec4(0.0);
     if (SurfaceMapWeight > 0.0) {
         surface = mix(surface, mappedSurface(normal, footprint), SurfaceMapWeight);
     }
     vec3 ground = surface.rgb * (1.0 + SurfaceDetailStrength * surfaceDetail(normal, footprint));
-    float clouds = cloudOpacity(normal, footprint);
+    // Near loaded terrain the cloud layer is rendered separately. Keep its surface haze faint
+    // and use water's grazing-angle reflectance. Distant rays resolve the full planetary cloud field.
+    float nearField = max(TerrainClip, 0.5 * (BodyAtmosphere.x - Radius));
+    float farSurface = TerrainClip > 0.0 ? smoothstep(nearField, 2.5 * nearField, distance) : 1.0;
+    float clouds = cloudOpacity(normal, footprint) * mix(0.04, 1.0, farSurface);
     float daylight = pow(light, 0.65);
     vec3 color = mix(ground * (0.035 + 0.965 * daylight), CLOUD_COLOR * daylight, clouds);
     float reflection = max(0.0, dot(reflect(-LightDirection, worldNormal), -ray));
     float glint = pow(reflection, 84.0) * smoothstep(0.0, 0.08, light);
-    return color + WATER_GLINT * (glint * surface.a * (1.0 - clouds) * WaterGlintStrength);
+    float fresnel = 0.02 + 0.98 * pow(1.0 - clamp(dot(-ray, worldNormal), 0.0, 1.0), 5.0);
+    return color + WATER_GLINT * (mix(fresnel, 1.0, farSurface) * glint * surface.a * (1.0 - clouds) * WaterGlintStrength);
 }
 
 void main() {
@@ -341,17 +348,20 @@ void main() {
                 float earthshine = 0.10 * (1.0 - litFraction) * StarBrightness;
                 color = lunarSurface(fixedNormal, footprint) * (reflected + earthshine);
             } else {
-                color = atmosphericSurface(fixedNormal, ray, normal, light, footprint);
+                color = atmosphericSurface(fixedNormal, ray, normal, light, footprint, distance);
             }
         }
     }
 
     vec3 sky = Mode == 4 || SkyDensity <= 0.0 ? vec3(0.0) : atmosphere(ray);
+    // The globe fills the edge of the loaded ground sooner on steep rays. Keep the
+    // horizon transition broad and interpolate continuously from 30 to 45 degrees below it.
+    float bodyOpacity = mix(BodyOpacity.x, BodyOpacity.y, smoothstep(0.5, 0.70710678, -ray.y));
     if (inShell) {
         Air air = traceAtmosphere(ray, alongRay, shellDiscriminant, distance, coverage);
         float opacity = 1.0 - (1.0 - coverage) * air.transmission.b;
         fragColor = vec4(opacity * sky + transmission * (air.scatter + coverage * air.transmission * color),
-                         opacity);
+                         opacity) * bodyOpacity;
         return;
     }
     vec3 disk = sky + transmission * color;
@@ -359,5 +369,5 @@ void main() {
         // Expose the solar disk without clipping away the sunset tint.
         disk /= max(1.0, max(disk.r, max(disk.g, disk.b)));
     }
-    fragColor = vec4(coverage * disk + halo, coverage);
+    fragColor = vec4(coverage * disk + halo, coverage) * bodyOpacity;
 }
