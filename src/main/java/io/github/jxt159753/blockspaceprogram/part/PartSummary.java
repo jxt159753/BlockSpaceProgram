@@ -171,7 +171,7 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
         return new PartSummary(properties, rotate(axes, centerOfMass),
                 new InertiaTensor(tensor.m00(), tensor.m11(), tensor.m22(), tensor.m01(), tensor.m02(), tensor.m12()), types,
                 engines.stream().map(engine -> new PartEngine(rotate(axes, rotation, engine.outlet()),
-                        engine.performance(), engine.electricPower())).toList(),
+                        engine.performance(), engine.electricPower(), engine.exitArea())).toList(),
                 parachutes.stream().map(chute -> new PartParachute(rotate(axes, chute.center()), chute.performance())).toList(),
                 rcs.stream().map(thruster -> new PartRcsThruster(rotate(axes, rotation, thruster.outlet()),
                         thruster.performance())).toList(),

@@ -13,8 +13,9 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-/** Baked engine rating and outlet in unscaled part coordinates. */
-public record PartEngine(Outlet outlet, EnginePerformance performance, double electricPower) {
+/** Baked engine rating and outlet in unscaled part coordinates. Exit area is in square blocks. */
+public record PartEngine(Outlet outlet, EnginePerformance performance, double electricPower, double exitArea) {
+    static final double DEFAULT_EXIT_AREA = 1.0;
     static final Codec<Double> POSITIVE = Codec.doubleRange(Double.MIN_VALUE, Double.MAX_VALUE);
     static final Codec<Double> NON_NEGATIVE = Codec.doubleRange(0, Double.MAX_VALUE);
     private static final Codec<EnginePerformance> PERFORMANCE_CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -26,17 +27,28 @@ public record PartEngine(Outlet outlet, EnginePerformance performance, double el
     public static final Codec<PartEngine> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Outlet.CODEC.fieldOf("outlet").forGetter(PartEngine::outlet),
             PERFORMANCE_CODEC.fieldOf("performance").forGetter(PartEngine::performance),
-            NON_NEGATIVE.optionalFieldOf("electric_power", 0.0).forGetter(PartEngine::electricPower)
+            NON_NEGATIVE.optionalFieldOf("electric_power", 0.0).forGetter(PartEngine::electricPower),
+            POSITIVE.optionalFieldOf("exit_area", DEFAULT_EXIT_AREA).forGetter(PartEngine::exitArea)
     ).apply(instance, PartEngine::new));
 
-    static final StreamCodec<FriendlyByteBuf, PartEngine> STREAM_CODEC = StreamCodec.of((buffer, engine) -> {
-        Outlet.STREAM_CODEC.encode(buffer, engine.outlet);
-        buffer.writeDouble(engine.performance.thrust());
-        buffer.writeDouble(engine.performance.vacuumSpecificImpulse());
-        buffer.writeDouble(engine.performance.seaLevelSpecificImpulse());
-        buffer.writeDouble(engine.electricPower);
-    }, buffer -> new PartEngine(Outlet.STREAM_CODEC.decode(buffer),
-            new EnginePerformance(buffer.readDouble(), buffer.readDouble(), buffer.readDouble()), buffer.readDouble()));
+    static StreamCodec<FriendlyByteBuf, PartEngine> streamCodec(boolean hasExitArea) {
+        return StreamCodec.of((buffer, engine) -> {
+            Outlet.STREAM_CODEC.encode(buffer, engine.outlet);
+            buffer.writeDouble(engine.performance.thrust());
+            buffer.writeDouble(engine.performance.vacuumSpecificImpulse());
+            buffer.writeDouble(engine.performance.seaLevelSpecificImpulse());
+            buffer.writeDouble(engine.electricPower);
+            if (hasExitArea) {
+                buffer.writeDouble(engine.exitArea);
+            }
+        }, buffer -> new PartEngine(Outlet.STREAM_CODEC.decode(buffer),
+                new EnginePerformance(buffer.readDouble(), buffer.readDouble(), buffer.readDouble()),
+                buffer.readDouble(), hasExitArea ? buffer.readDouble() : DEFAULT_EXIT_AREA));
+    }
+
+    public PartEngine(Outlet outlet, EnginePerformance performance, double electricPower) {
+        this(outlet, performance, electricPower, DEFAULT_EXIT_AREA);
+    }
 
     public record Outlet(Vec3 point, Direction exhaust) {
         static final Codec<Outlet> CODEC = RecordCodecBuilder.create(instance -> instance.group(

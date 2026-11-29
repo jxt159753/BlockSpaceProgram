@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -33,17 +34,32 @@ public final class ModularEngines {
     }
 
     static boolean isChamber(BlockState state) {
-        return state.getBlock() instanceof CombustionChamberBlock || state.getBlockHolder().getData(PROFILES) != null;
+        return isChamber(state, ModularEngines::profile);
+    }
+
+    private static boolean isChamber(BlockState state, Function<BlockState, Chamber> profiles) {
+        return state.getBlock() instanceof CombustionChamberBlock || profiles.apply(state) != null;
+    }
+
+    private static Chamber profile(BlockState state) {
+        return state.getBlockHolder().getData(PROFILES);
     }
 
     static List<PartEngine> bake(List<BakedPart.StructureBlock> blocks) {
+        return bake(blocks, state -> state.getBlock() instanceof NozzleSegmentBlock
+                ? state.getValue(BlockStateProperties.FACING) : null, ModularEngines::profile);
+    }
+
+    static List<PartEngine> bake(List<BakedPart.StructureBlock> blocks, Function<BlockState, Direction> nozzleFacing,
+            Function<BlockState, Chamber> profiles) {
         var segments = new HashMap<BlockPos, Direction>();
         var chambers = new HashMap<BlockPos, BlockState>();
         for (var block : blocks) {
             BlockState state = block.state();
-            if (state.getBlock() instanceof NozzleSegmentBlock) {
-                segments.put(block.pos(), state.getValue(BlockStateProperties.FACING));
-            } else if (isChamber(state)) {
+            Direction facing = nozzleFacing.apply(state);
+            if (facing != null) {
+                segments.put(block.pos(), facing);
+            } else if (isChamber(state, profiles)) {
                 chambers.put(block.pos(), state);
             }
         }
@@ -77,11 +93,11 @@ public final class ModularEngines {
                     }
                 }
             }
-            Chamber profile = chamber == null ? null : chamber.getBlockHolder().getData(PROFILES);
+            Chamber profile = chamber == null ? null : profiles.apply(chamber);
             if (profile != null) {
                 var center = EnginePerformance.outletCenter(outlets);
                 var outlet = new PartEngine.Outlet(new Vec3(center.x, center.y, center.z), facing);
-                engines.add(new PartEngine(outlet, profile.rating(outlets.size()), profile.electricPower()));
+                engines.add(new PartEngine(outlet, profile.rating(outlets.size()), profile.electricPower(), outlets.size()));
             }
         }
         return engines;
@@ -89,7 +105,7 @@ public final class ModularEngines {
 
     public static final class SharedNozzle extends RuntimeException {}
 
-    private record Tier(int segments, double vacuum, double seaLevel) {
+    record Tier(int segments, double vacuum, double seaLevel) {
         private static final Codec<Tier> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.intRange(1, Integer.MAX_VALUE).fieldOf("segments").forGetter(Tier::segments),
                 PartEngine.POSITIVE.fieldOf("vacuum_specific_impulse").forGetter(Tier::vacuum),
@@ -97,7 +113,7 @@ public final class ModularEngines {
         ).apply(instance, Tier::new));
     }
 
-    private record Chamber(double thrust, double electricPower, List<Tier> tiers) {
+    record Chamber(double thrust, double electricPower, List<Tier> tiers) {
         private static final Codec<List<Tier>> TIERS = Tier.CODEC.listOf().validate(tiers -> {
             if (tiers.isEmpty() || tiers.getFirst().segments() != 1) {
                 return DataResult.error(() -> "The first nozzle tier must start at one segment");

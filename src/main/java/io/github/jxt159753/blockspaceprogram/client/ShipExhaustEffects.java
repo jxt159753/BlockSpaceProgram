@@ -84,6 +84,7 @@ public final class ShipExhaustEffects {
         var impacts = new ArrayList<Impact>();
         var trails = new ArrayList<TrailSegment>();
         double impactCount = 0;
+        int shipSeed = EnginePlumeRenderer.animationSeed(ship.getId());
         int engineIndex = 0;
         for (var node : design.nodes()) {
             for (var engine : node.engines()) {
@@ -114,8 +115,9 @@ public final class ShipExhaustEffects {
                 }
                 if (leaveTrail) {
                     float partScale = node.part() == null ? 1 : node.part().scale();
-                    float engineSize = EnginePlumeRenderer.engineSize(partScale, thrust);
-                    float length = EnginePlumeRenderer.engineLength(engineSize, throttle, density, tick, index);
+                    float engineSize = partScale * Mth.clamp((float) Math.pow(thrust / 10_000, 0.25), 0.2F, 4);
+                    float radius = EnginePlumeRenderer.outletRadius(partScale, engine.exitArea());
+                    float length = EnginePlumeRenderer.engineLength(radius, throttle, density, false, tick, shipSeed + index);
                     var tip = world.apply(nozzle.relative(exhaust, length));
                     var last = lastTips != null && index < lastTips.length ? lastTips[index] : null;
                     if (last != null && last.position().distanceToSqr(tip) > MAX_TRAIL_JUMP * MAX_TRAIL_JUMP) {
