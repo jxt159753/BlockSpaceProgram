@@ -8,7 +8,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 
 - 目标环境为 Minecraft 1.21.1、NeoForge 21.1.267、Java 21，构建用 ModDevGradle。
 - Sable 2.0.6 是可选依赖，负责近地刚体物理。不装 Sable 时模组仍须正常加载，发射台生成静态飞船。
-- 科技树、合同和任务在整合包仓库用 FTB Quests 和 KubeJS 编写。本模组只提供事件和数据接口。
+- 科技树、合同和任务在整合包仓库用 KubeJS 和任务模组编写。任务模组由 jxt159753/BlockSpaceProgram-Modpack#8 决定。本模组只提供事件和数据接口。
 - 做新功能前先确认现有模组能否覆盖。能覆盖的交给整合包，不在本模组里重写。
 
 ## 分工
@@ -99,8 +99,9 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 ### 可选依赖
 
 - Sable 的类只在专门的类中引用，目前是 `SableShipFlight`、`SableHullInteractions`、`SableCollisionCellBlock`、`ShipLandingGear`、`ShipCollisionBody`、`SableCollisionDebugRenderer`、`SableParachuteRenderer` 和 `SableShipCamera`。其他代码先用 `ModList.get().isLoaded("sable")` 判断，再调用这些类。
-- 其他模组的联动放在 `compat/<模组 ID>` 包中，入口同样用 `isLoaded` 守住，不拆成单独的 JAR。已规划的有 CC:Tweaked（#42、#44）、Iris（#51、#52）和 FTB Teams（#21、#69）。
+- 其他模组的联动放在 `compat/<模组 ID>` 包中，入口同样用 `isLoaded` 守住，不拆成单独的 JAR。已规划的有 CC:Tweaked（#42、#44）、Iris（#51、#52）、FTB Teams（#21、#69）和 Exotic Worlds（#165）。
 - 上表中的包不能引用 `compat`。联动的实现由主类在 `isLoaded` 判断后接入。例如 `facility` 定义解析等级归属的接口，装了 FTB Teams 时，主类把它换成 `compat/ftbteams` 中的实现。
+- 母星东西环绕由 Exotic Worlds 实现，本模组不重写地形环绕、实体越缝和原版网络包的改写。`compat/exotic_worlds` 只负责本模组自己的周长、坐标比较和网络包（#165）。
 - 新增依赖（包括 `compileOnly`）属于架构决策，须先在 issue 中定下。复制其他模组的源码，或把它打包进本模组的 JAR 之前，须确认其许可证与 MIT 兼容。只在编译期引用公开 API 的不受此限，例如 FTB Teams（All Rights Reserved）。
 
 ### 注册、附属与存档兼容
