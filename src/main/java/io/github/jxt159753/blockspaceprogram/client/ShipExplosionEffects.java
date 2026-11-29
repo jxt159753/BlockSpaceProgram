@@ -31,11 +31,12 @@ public final class ShipExplosionEffects {
                 new BlastParticle(level, x, y, z, dx, dy, dz, Style.DEBRIS));
     }
 
-    public static void receive(ShipExplosion explosion) {
+    public static void receive(ShipExplosion explosion, boolean onboard) {
         var minecraft = Minecraft.getInstance();
         if (minecraft.level == null) {
             return;
         }
+        ShipSoundClient.explosion(minecraft, explosion, onboard);
         var random = minecraft.level.random;
         var setting = minecraft.options.particles().get();
         float radius = explosion.radius();

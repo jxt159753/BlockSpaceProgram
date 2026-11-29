@@ -20,11 +20,7 @@ import net.neoforged.neoforge.event.EventHooks;
 final class ShipExplosions {
     private ShipExplosions() {}
 
-    static void explode(ServerLevel level, Vec3 position, float strength, float density,
-            Predicate<BlockPos> protectedBlock) {
-        var payload = new AssemblyNetworking.ShipExplosion(position, strength, density);
-        AssemblyNetworking.sendShipExplosion(level, payload);
-
+    static void explode(ServerLevel level, Vec3 position, float radius, Predicate<BlockPos> protectedBlock) {
         boolean damageEntities = ShipServerConfig.EXPLOSION_DAMAGE_ENTITIES.get();
         boolean breakBlocks = ShipServerConfig.EXPLOSION_BREAK_BLOCKS.get();
         if (!damageEntities && !breakBlocks) {
@@ -64,7 +60,7 @@ final class ShipExplosions {
             }
         };
         var explosion = new Explosion(level, null, null, calculator, position.x, position.y, position.z,
-                payload.radius(), false, interaction, ParticleTypes.EXPLOSION, ParticleTypes.EXPLOSION_EMITTER,
+                radius, false, interaction, ParticleTypes.EXPLOSION, ParticleTypes.EXPLOSION_EMITTER,
                 Holder.direct(SoundEvents.EMPTY));
         // ServerLevel.explode sends a vanilla explosion packet. Run only the server-side phases.
         if (EventHooks.onExplosionStart(level, explosion)) {

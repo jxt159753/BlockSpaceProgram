@@ -1,0 +1,38 @@
+{
+  "ship.engine.chemical": {
+    "subtitle": "subtitles.blockspaceprogram.ship_engine_chemical",
+    "sounds": ["blockspaceprogram:ship/engine/chemical"]
+  },
+  "ship.engine.electric": {
+    "subtitle": "subtitles.blockspaceprogram.ship_engine_electric",
+    "sounds": ["blockspaceprogram:ship/engine/electric"]
+  },
+  "ship.engine.ignite": {
+    "subtitle": "subtitles.blockspaceprogram.ship_engine_ignite",
+    "sounds": ["blockspaceprogram:ship/engine/ignite"]
+  },
+  "ship.rcs": {
+    "subtitle": "subtitles.blockspaceprogram.ship_rcs",
+    "sounds": ["blockspaceprogram:ship/rcs"]
+  },
+  "ship.reentry": {
+    "subtitle": "subtitles.blockspaceprogram.ship_reentry",
+    "sounds": ["blockspaceprogram:ship/reentry"]
+  },
+  "ship.stage_separate": {
+    "subtitle": "subtitles.blockspaceprogram.ship_stage_separate",
+    "sounds": [{"name": "blockspaceprogram:ship/stage_separate", "attenuation_distance": 32}]
+  },
+  "ship.parachute_open": {
+    "subtitle": "subtitles.blockspaceprogram.ship_parachute_open",
+    "sounds": [{"name": "blockspaceprogram:ship/parachute_open", "attenuation_distance": 24}]
+  },
+  "ship.dock": {
+    "subtitle": "subtitles.blockspaceprogram.ship_dock",
+    "sounds": [{"name": "blockspaceprogram:ship/dock", "attenuation_distance": 24}]
+  },
+  "ship.explosion": {
+    "subtitle": "subtitles.blockspaceprogram.ship_explosion",
+    "sounds": ["blockspaceprogram:ship/explosion"]
+  }
+}
