@@ -29,6 +29,7 @@ import io.github.jxt159753.blockspaceprogram.orbit.OrbitalNetworking;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import io.github.jxt159753.blockspaceprogram.part.BakingTableBlock;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
+import io.github.jxt159753.blockspaceprogram.part.CommandSeatBlock;
 import io.github.jxt159753.blockspaceprogram.part.CombustionChamberBlock;
 import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
 import io.github.jxt159753.blockspaceprogram.part.NozzleSegmentBlock;
@@ -57,6 +58,7 @@ import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.bus.api.IEventBus;
@@ -102,6 +104,8 @@ public final class BlockSpaceProgram {
 
     public static final DeferredBlock<BakingTableBlock> BAKING_TABLE = BLOCKS.registerBlock(
             "baking_table", BakingTableBlock::new, BlockBehaviour.Properties.of().strength(2.5F));
+    public static final DeferredBlock<CommandSeatBlock> COMMAND_SEAT = BLOCKS.registerBlock(
+            "command_seat", CommandSeatBlock::new, BlockBehaviour.Properties.of().strength(2.0F).sound(SoundType.METAL));
     public static final DeferredBlock<AssemblyTableBlock> ASSEMBLY_TABLE = BLOCKS.registerBlock(
             "assembly_table", AssemblyTableBlock::new, BlockBehaviour.Properties.of().strength(2.5F));
     public static final DeferredBlock<LaunchPadBlock> LAUNCH_PAD = BLOCKS.registerBlock(
@@ -167,6 +171,7 @@ public final class BlockSpaceProgram {
 
     static {
         ITEMS.registerSimpleBlockItem(BAKING_TABLE);
+        ITEMS.registerSimpleBlockItem(COMMAND_SEAT);
         ITEMS.registerSimpleBlockItem(ASSEMBLY_TABLE);
         ITEMS.registerSimpleBlockItem(LAUNCH_PAD);
         ITEMS.registerSimpleBlockItem(FLIGHT_TERMINAL);
@@ -181,6 +186,7 @@ public final class BlockSpaceProgram {
                 .icon(() -> new ItemStack(LAUNCH_PAD.get()))
                 .displayItems((parameters, output) -> {
                     output.accept(BAKING_TABLE);
+                    output.accept(COMMAND_SEAT);
                     output.accept(STACK_INTERFACE);
                     output.accept(SEPARATION_INTERFACE);
                     output.accept(DOCKING_INTERFACE);

@@ -21,6 +21,10 @@
       },
       "heat_resistance": 800.0
     },
+    "blockspaceprogram:command_seat": {
+      "mass": 25.0,
+      "heat_resistance": 650.0
+    },
     "blockspaceprogram:stack_interface": {
       "heat_resistance": 800.0
     },

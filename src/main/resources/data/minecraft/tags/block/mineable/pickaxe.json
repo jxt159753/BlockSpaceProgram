@@ -1,6 +1,7 @@
 {
   "values": [
     "blockspaceprogram:baking_table",
+    "blockspaceprogram:command_seat",
     "blockspaceprogram:assembly_table",
     "blockspaceprogram:launch_pad",
     "blockspaceprogram:stack_interface",

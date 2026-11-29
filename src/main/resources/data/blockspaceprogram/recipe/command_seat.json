@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "minecraft:iron_ingot" },
+    { "item": "minecraft:copper_ingot" },
+    { "tag": "minecraft:wool" }
+  ],
+  "result": { "id": "blockspaceprogram:command_seat" }
+}
