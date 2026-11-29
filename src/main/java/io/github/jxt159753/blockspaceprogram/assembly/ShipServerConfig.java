@@ -20,6 +20,8 @@ public final class ShipServerConfig {
     static final ModConfigSpec.IntValue MAX_HULL_BLOCKS;
     static final ModConfigSpec.DoubleValue AERO_TORQUE_MULTIPLIER;
     static final ModConfigSpec.DoubleValue DEFAULT_HEAT_RESISTANCE;
+    static final ModConfigSpec.BooleanValue EXPLOSION_DAMAGE_ENTITIES;
+    static final ModConfigSpec.BooleanValue EXPLOSION_BREAK_BLOCKS;
     static final ModConfigSpec.DoubleValue DOCK_DISTANCE;
     static final ModConfigSpec.DoubleValue DOCK_ANGLE;
     static final ModConfigSpec.DoubleValue DOCK_SPEED;
@@ -62,6 +64,12 @@ public final class ShipServerConfig {
         builder.push("reentry");
         DEFAULT_HEAT_RESISTANCE = builder.comment("Heat resistance in kelvins for nodes without a configured value.")
                 .defineInRange("default_heat_resistance", 650.0, 1.0, Double.MAX_VALUE);
+        builder.pop();
+        builder.push("explosions");
+        EXPLOSION_DAMAGE_ENTITIES = builder.comment("Allow ship explosions to damage nearby entities, including crew.")
+                .define("damage_entities", false);
+        EXPLOSION_BREAK_BLOCKS = builder.comment("Allow ship explosions to destroy terrain outside Sable sub-levels using TNT drop rules.")
+                .define("break_blocks", false);
         builder.pop();
         builder.push("docking");
         DOCK_DISTANCE = builder.comment("Maximum distance between docking port centers in metres.")

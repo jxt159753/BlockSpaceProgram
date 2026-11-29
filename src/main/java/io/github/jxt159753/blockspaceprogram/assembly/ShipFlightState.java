@@ -332,14 +332,16 @@ final class ShipFlightState {
         return reentry.heatRatio();
     }
 
-    boolean applyDamage(ShipCollisionBody body) {
+    List<DamagedNode> applyDamage(ShipCollisionBody body) {
         pendingDamage.andNot(damagedParts);
         if (pendingDamage.isEmpty()) {
-            return false;
+            return List.of();
         }
         damagedParts.or(pendingDamage);
         reentry.updateProjection(this::isDamaged);
+        var hits = new ArrayList<DamagedNode>(pendingDamage.cardinality());
         for (int part = pendingDamage.nextSetBit(0); part >= 0; part = pendingDamage.nextSetBit(part + 1)) {
+            hits.add(new DamagedNode(part, fuel[part]));
             electric[part] = 0;
         }
         boolean drained = false;
@@ -352,8 +354,10 @@ final class ShipFlightState {
         if (drained) {
             body.subLevel().updateMergedMassData(0);
         }
-        return true;
+        return hits;
     }
+
+    record DamagedNode(int index, double remainingFuel) {}
 
     AeroProjection aerodynamics() {
         return aerodynamics;

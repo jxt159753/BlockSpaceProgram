@@ -2,6 +2,7 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.client.HandoffTransition;
+import io.github.jxt159753.blockspaceprogram.client.ShipExplosionEffects;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -14,6 +15,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.Vec3;
@@ -31,6 +33,8 @@ public final class AssemblyNetworking {
         var registrar = event.registrar("2");
         registrar.optional().playToClient(Handoff.TYPE, Handoff.CODEC,
                 (payload, context) -> HandoffTransition.receive(payload));
+        registrar.optional().playToClient(ShipExplosion.TYPE, ShipExplosion.CODEC,
+                (payload, context) -> ShipExplosionEffects.receive(payload));
         registrar.playToServer(Place.TYPE, Place.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) {
                 AssemblyMenu menu = activeMenu(player, payload.container(), payload.revision());
@@ -91,6 +95,37 @@ public final class AssemblyNetworking {
         if (NetworkRegistry.hasChannel(player.connection, Handoff.TYPE.id())) {
             PacketDistributor.sendToPlayer(player, new Handoff(destination.level().dimension().location(),
                     destination.getUUID(), destination.getId(), new Quaternionf(rotation), seated));
+        }
+    }
+
+    static void sendShipExplosion(ServerLevel level, ShipExplosion payload) {
+        var wrapping = WorldWrapping.in(level);
+        double range = Math.max(128, 32 * payload.radius());
+        for (var player : level.players()) {
+            Vec3 position = wrapping.nearestCopy(player.position(), payload.position());
+            if (player.position().distanceToSqr(position) <= range * range
+                    && NetworkRegistry.hasChannel(player.connection, ShipExplosion.TYPE.id())) {
+                PacketDistributor.sendToPlayer(player, position == payload.position() ? payload
+                        : new ShipExplosion(position, payload.strength(), payload.relativeDensity()));
+            }
+        }
+    }
+
+    public record ShipExplosion(Vec3 position, float strength, float relativeDensity) implements CustomPacketPayload {
+        private static final Type<ShipExplosion> TYPE = payloadType("ship_explosion");
+        private static final StreamCodec<FriendlyByteBuf, ShipExplosion> CODEC = StreamCodec.of((buf, payload) -> {
+            buf.writeVec3(payload.position());
+            buf.writeFloat(payload.strength());
+            buf.writeFloat(payload.relativeDensity());
+        }, buf -> new ShipExplosion(buf.readVec3(), buf.readFloat(), buf.readFloat()));
+
+        public float radius() {
+            return (float) Math.cbrt(strength);
+        }
+
+        @Override
+        public Type<ShipExplosion> type() {
+            return TYPE;
         }
     }
 
