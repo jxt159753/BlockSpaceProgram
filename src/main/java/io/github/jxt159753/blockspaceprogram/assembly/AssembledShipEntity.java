@@ -572,6 +572,13 @@ public final class AssembledShipEntity extends Entity {
             stack = player.getOffhandItem();
         }
         ShipDesign design = design();
+        if (isFlyingShip() && design != null && player.isSecondaryUseActive() && stack.is(BlockSpaceProgram.SHIP_ASSEMBLER.get())
+                && (hullPod >= 0 || bakedPod(design) != null)) {
+            if (player instanceof ServerPlayer serverPlayer && flight != null) {
+                flight.disassemble(serverPlayer);
+            }
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
         if (stack.is(BlockSpaceProgram.SHIP_BLUEPRINT.get()) && !stack.has(BlockSpaceProgram.SHIP_DESIGN)
                 && player.getAbilities().mayBuild && !player.isSpectator() && design != null && design.isValid()) {
             if (player instanceof ServerPlayer serverPlayer) {

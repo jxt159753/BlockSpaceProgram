@@ -53,8 +53,8 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         this(id, inventory, BlockSpaceProgram.ASSEMBLY_MENU.get(), access, null, null, false, 0, 0, 0);
     }
 
-    AssemblyMenu(int id, Inventory inventory, PlacedPartEntity pod) {
-        this(id, inventory, BlockSpaceProgram.WORLD_ASSEMBLY_MENU.get(), ContainerLevelAccess.NULL, pod, null, false, 0, 0, 0);
+    AssemblyMenu(int id, Inventory inventory, PlacedPartEntity part, boolean readOnly) {
+        this(id, inventory, BlockSpaceProgram.WORLD_ASSEMBLY_MENU.get(), ContainerLevelAccess.NULL, part, null, readOnly, 0, 0, 0);
     }
 
     static void openFlight(ServerPlayer player, AssembledShipEntity ship) {
@@ -225,7 +225,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
 
     private void refreshWorld(ServerPlayer player) {
         var level = player.serverLevel();
-        var current = WorldAssembly.get(level).inspect(level, worldPod);
+        var current = WorldAssembly.get(level).inspect(level, worldPod, readOnly);
         if (!current.equals(worldView)) {
             worldView = current;
             design = current.snapshot() == null ? ShipDesign.EMPTY : current.snapshot().design();
