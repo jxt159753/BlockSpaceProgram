@@ -47,6 +47,8 @@ import io.github.jxt159753.blockspaceprogram.sky.SkyNetworking;
 import io.github.jxt159753.blockspaceprogram.sky.SurfaceColor;
 import java.util.function.BooleanSupplier;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -69,6 +71,7 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.registries.DeferredBlock;
@@ -100,11 +103,19 @@ public final class BlockSpaceProgram {
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MOD_ID);
     private static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MOD_ID);
     private static final DeferredRegister<RecipeSerializer<?>> RECIPES = DeferredRegister.create(Registries.RECIPE_SERIALIZER, MOD_ID);
+    private static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, MOD_ID);
     private static final DeferredRegister.DataComponents COMPONENTS =
             DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, MOD_ID);
     private static FacilityLevels facilities;
     private static BooleanSupplier irisShaderPackInUse = () -> false;
     private static WorldWrapping worldWrapping = WorldWrapping.NONE;
+
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> EXPLOSION_FLASH =
+            PARTICLES.register("explosion_flash", () -> new SimpleParticleType(false));
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> EXPLOSION_SMOKE =
+            PARTICLES.register("explosion_smoke", () -> new SimpleParticleType(false));
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> EXPLOSION_DEBRIS =
+            PARTICLES.register("explosion_debris", () -> new SimpleParticleType(false));
 
     public static final DeferredBlock<BakingTableBlock> BAKING_TABLE = BLOCKS.registerBlock(
             "baking_table", BakingTableBlock::new, BlockBehaviour.Properties.of().strength(2.5F));
@@ -232,6 +243,10 @@ public final class BlockSpaceProgram {
         BLOCK_ENTITIES.register(modBus);
         MENUS.register(modBus);
         RECIPES.register(modBus);
+        // The optional explosion payload lets each client spawn its own particles.
+        if (FMLEnvironment.dist.isClient()) {
+            PARTICLES.register(modBus);
+        }
         COMPONENTS.register(modBus);
         modBus.addListener(BlockPartProperties::register);
         modBus.addListener(ModularEngines::register);

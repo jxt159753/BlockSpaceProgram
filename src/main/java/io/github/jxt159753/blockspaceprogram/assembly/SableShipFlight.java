@@ -124,6 +124,7 @@ public final class SableShipFlight implements ShipFlightControl {
                 LEVELS.values().forEach(flights -> flights.active.values().forEach(flight -> flight.setRemoteTicket(false))));
         NeoForge.EVENT_BUS.addListener((LevelTickEvent.Post event) -> {
             if (event.getLevel() instanceof ServerLevel level) {
+                flushExplosions(level);
                 checkDocking(level);
                 if (level.getGameTime() % 20 == 0) {
                     cleanupDebris(level);
@@ -146,12 +147,48 @@ public final class SableShipFlight implements ShipFlightControl {
             var flights = LEVELS.get(event.getPhysicsSystem().getLevel());
             if (flights != null) {
                 for (SableShipFlight flight : flights.active.values()) {
-                    if (!flight.body.subLevel().isRemoved() && flight.state.applyDamage(flight.body)) {
-                        flight.ship.setDamagedParts(flight.state.damagedParts());
+                    if (!flight.body.subLevel().isRemoved()) {
+                        flight.applyDamage();
                     }
                 }
             }
         });
+    }
+
+    private void applyDamage() {
+        var hits = state.applyDamage(body);
+        if (hits.isEmpty()) {
+            return;
+        }
+        ship.setDamagedParts(state.damagedParts());
+
+        // Several Sable substeps can damage nodes in a single game tick.
+        var batch = flights.explosions.computeIfAbsent(ship, ignored -> new ShipExplosionBatch());
+        var nodes = ship.design().nodes();
+        for (var hit : hits) {
+            var node = nodes.get(hit.index());
+            var center = vector(worldPoint(node.bounds().getCenter()));
+            batch.add(center, ShipExplosionBatch.strength(node.dryMass(), hit.remainingFuel()));
+        }
+    }
+
+    private static void flushExplosions(ServerLevel level) {
+        var flights = LEVELS.get(level);
+        if (flights == null || flights.explosions.isEmpty()) {
+            return;
+        }
+        var profile = PlanetFlightProperties.profile(level.dimension().location());
+        var planet = profile == null ? null : profile.flight();
+        var wrapping = WorldWrapping.in(level);
+        Predicate<BlockPos> protectedBlock = pos -> SableHullInteractions.inSubLevel(level, pos);
+        for (var batch : flights.explosions.values()) {
+            for (var blast : batch.blasts()) {
+                var position = wrapping.fold(vec(blast.center()));
+                float density = (float) relativeDensity(level, planet, blast.center());
+                ShipExplosions.explode(level, position, blast.strength(), density, protectedBlock);
+            }
+        }
+        flights.explosions.clear();
     }
 
     // The contact callback runs inside the solver. Apply changes only after the substep returns.
@@ -1637,6 +1674,7 @@ public final class SableShipFlight implements ShipFlightControl {
     private static final class Flights {
         final Vector3dc baseGravity;
         final Map<ServerSubLevel, SableShipFlight> active = new IdentityHashMap<>();
+        final Map<AssembledShipEntity, ShipExplosionBatch> explosions = new IdentityHashMap<>();
         final Map<DockingContact, DockingLayoutKey> rejectedDocking = new HashMap<>();
         boolean frozenForWarp;
         boolean pausedBeforeWarp;

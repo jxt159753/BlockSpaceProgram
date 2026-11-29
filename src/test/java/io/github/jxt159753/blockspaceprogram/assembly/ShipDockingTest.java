@@ -235,7 +235,7 @@ public class ShipDockingTest {
         var layout = new ShipDesign(nodes, links, 1);
         var state = new ShipFlightState(layout, ShipPropellantData.EMPTY, new BitSet(), 0);
         state.updateHeating(new Vector3d(0, -1, 0), 1, 960, 2, 0.025);
-        assertTrue(state.applyDamage(null));
+        assertEquals(List.of(new ShipFlightState.DamagedNode(65, 0)), state.applyDamage(null));
         assertEquals(bits(65), state.damagedParts());
         assertEquals(bits(65), state.withGraph(layout, 0).damagedParts());
 
