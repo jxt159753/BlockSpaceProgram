@@ -23,7 +23,6 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -129,13 +128,7 @@ public final class WorldAssembly extends SavedData {
     }
 
     public static void open(ServerPlayer player, PlacedPartEntity pod) {
-        int maximumParts = (int) ShipFacilityLimits.parts(player).maximum();
-        double maximumMass = ShipFacilityLimits.mass(player).maximum();
-        player.openMenu(new SimpleMenuProvider((id, inventory, owner) -> new AssemblyMenu(id, inventory, pod),
-                Component.translatable("assembly.blockspaceprogram.pod")), buffer -> {
-                    buffer.writeVarInt(maximumParts);
-                    buffer.writeDouble(maximumMass);
-                });
+        AssemblyMenu.openPodMenu(player, (id, inventory, owner) -> new AssemblyMenu(id, inventory, pod), false);
     }
 
     @Nullable

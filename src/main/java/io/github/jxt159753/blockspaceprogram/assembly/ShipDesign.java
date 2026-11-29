@@ -144,6 +144,10 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
         return (int) nodes.stream().filter(node -> node.part() != null).count();
     }
 
+    public int hullBlockCount() {
+        return nodes.stream().filter(node -> node.hull() != null).mapToInt(node -> node.hull().size()).sum();
+    }
+
     public record Node(@Nullable BakedPart part, PartPose pose, int engineStage, int parachuteStage, @Nullable HullRegion hull) {
         private static final Codec<Node> CODEC = RecordCodecBuilder.<Node>create(instance -> instance.group(
                 BakedPart.CODEC.optionalFieldOf("part").forGetter(node -> Optional.ofNullable(node.part())),

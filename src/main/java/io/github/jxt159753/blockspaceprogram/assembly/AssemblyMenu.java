@@ -11,6 +11,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.MenuConstructor;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -23,6 +24,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     private final Inventory inventory;
     private final int maximumParts;
     private final double maximumMass;
+    private final int maximumHullBlocks;
     @Nullable
     private final PlacedPartEntity worldPod;
     @Nullable
@@ -42,23 +44,28 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     private Component message;
 
     AssemblyMenu(int id, Inventory inventory, ContainerLevelAccess access) {
-        this(id, inventory, BlockSpaceProgram.ASSEMBLY_MENU.get(), access, null, null, false, 0, 0);
+        this(id, inventory, BlockSpaceProgram.ASSEMBLY_MENU.get(), access, null, null, false, 0, 0, 0);
     }
 
     AssemblyMenu(int id, Inventory inventory, PlacedPartEntity pod) {
-        this(id, inventory, BlockSpaceProgram.WORLD_ASSEMBLY_MENU.get(), ContainerLevelAccess.NULL, pod, null, false, 0, 0);
+        this(id, inventory, BlockSpaceProgram.WORLD_ASSEMBLY_MENU.get(), ContainerLevelAccess.NULL, pod, null, false, 0, 0, 0);
     }
 
     static void openFlight(ServerPlayer player, AssembledShipEntity ship) {
+        openPodMenu(player, (id, inventory, owner) -> new AssemblyMenu(id, inventory,
+                BlockSpaceProgram.WORLD_ASSEMBLY_MENU.get(), ContainerLevelAccess.NULL, null, ship, true, 0, 0, 0), true);
+    }
+
+    static void openPodMenu(ServerPlayer player, MenuConstructor menu, boolean readOnly) {
         int maximumParts = (int) ShipFacilityLimits.parts(player).maximum();
         double maximumMass = ShipFacilityLimits.mass(player).maximum();
-        player.openMenu(new SimpleMenuProvider((id, inventory, owner) -> new AssemblyMenu(id, inventory,
-                BlockSpaceProgram.WORLD_ASSEMBLY_MENU.get(), ContainerLevelAccess.NULL, null, ship, true, 0, 0),
-                Component.translatable("assembly.blockspaceprogram.pod")), buffer -> {
-                    buffer.writeVarInt(maximumParts);
-                    buffer.writeDouble(maximumMass);
-                    buffer.writeBoolean(true);
-                });
+        int maximumHullBlocks = (int) ShipFacilityLimits.hullBlocks(player).maximum();
+        player.openMenu(new SimpleMenuProvider(menu, Component.translatable("assembly.blockspaceprogram.pod")), buffer -> {
+            buffer.writeVarInt(maximumParts);
+            buffer.writeDouble(maximumMass);
+            buffer.writeBoolean(readOnly);
+            buffer.writeVarInt(maximumHullBlocks);
+        });
     }
 
     public static AssemblyMenu tableClient(int id, Inventory inventory, @Nullable RegistryFriendlyByteBuf data) {
@@ -74,12 +81,13 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         int parts = data != null && data.isReadable() ? data.readVarInt() : 0;
         double mass = data != null && data.isReadable() ? data.readDouble() : 0;
         boolean readOnly = data != null && data.isReadable() && data.readBoolean();
-        return new AssemblyMenu(id, inventory, type, ContainerLevelAccess.NULL, null, null, readOnly, parts, mass);
+        int hullBlocks = data != null && data.isReadable() ? data.readVarInt() : 0;
+        return new AssemblyMenu(id, inventory, type, ContainerLevelAccess.NULL, null, null, readOnly, parts, mass, hullBlocks);
     }
 
     private AssemblyMenu(int id, Inventory inventory, MenuType<AssemblyMenu> type, ContainerLevelAccess access,
             @Nullable PlacedPartEntity worldPod, @Nullable AssembledShipEntity flightShip, boolean readOnly,
-            int maximumParts, double maximumMass) {
+            int maximumParts, double maximumMass, int maximumHullBlocks) {
         super(type, id);
         this.access = access;
         this.inventory = inventory;
@@ -88,6 +96,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         this.readOnly = readOnly;
         this.maximumParts = maximumParts;
         this.maximumMass = maximumMass;
+        this.maximumHullBlocks = maximumHullBlocks;
         if (isWorldAssembly()) {
             history = null;
             return;
@@ -199,6 +208,10 @@ public final class AssemblyMenu extends AbstractContainerMenu {
 
     public double maximumMass() {
         return maximumMass;
+    }
+
+    public int maximumHullBlocks() {
+        return maximumHullBlocks;
     }
 
     @Nullable

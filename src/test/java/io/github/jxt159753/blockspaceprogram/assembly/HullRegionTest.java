@@ -80,6 +80,7 @@ public class HullRegionTest {
         legacy.putInt("stages", 1);
 
         var expected = new ShipDesign(List.of(new ShipDesign.Node(pod, PartPose.ROOT, -1)), List.of(), 1);
+        assertEquals(0, expected.hullBlockCount());
         assertEquals(expected, ShipDesign.CODEC.parse(NbtOps.INSTANCE, legacy).getOrThrow());
         assertEquals(expected, ShipDesign.FLIGHT_CODEC.parse(NbtOps.INSTANCE, legacy).getOrThrow());
         assertEquals(legacy, ShipDesign.FLIGHT_CODEC.encodeStart(NbtOps.INSTANCE, expected).getOrThrow());
@@ -168,7 +169,8 @@ public class HullRegionTest {
         var portWest = new PartConnector(PartConnector.Kind.DOCKING, new Vec3(0, 0.5, 0.5), Direction.WEST, 1, 1, 4);
         var first = new ShipDesign.Node(commandPod(portEast), PartPose.ROOT, -1);
         var second = new ShipDesign.Node(commandPod(portWest), new PartPose(new BlockPos(4, 0, 0), PartPose.ROOT.rotation()), -1);
-        var hull = HullRegion.capture(Map.of(BlockPos.ZERO, Blocks.SMOOTH_STONE.defaultBlockState()), BlockPos.ZERO);
+        var stone = Blocks.SMOOTH_STONE.defaultBlockState();
+        var hull = HullRegion.capture(Map.of(BlockPos.ZERO, stone, BlockPos.ZERO.above(), stone), BlockPos.ZERO);
         var firstHull = ShipDesign.Node.hull(hull, new BlockPos(0, 0, 1));
         var secondHull = ShipDesign.Node.hull(hull, new BlockPos(1, 0, 1));
         var left = new ShipDesign.Link(new ShipDesign.Endpoint(2, -1, Direction.NORTH, new Vec3(0.5, 0.5, 0)),
@@ -178,7 +180,9 @@ public class HullRegionTest {
                 new ShipDesign.Endpoint(1, 0, Direction.WEST, portWest.center()), false, true, -1);
         var design = new ShipDesign(List.of(first, second, firstHull, secondHull), List.of(left, right, dock), 2);
         Tag saved = codec.encodeStart(NbtOps.INSTANCE, design).getOrThrow();
-        assertEquals(design, codec.parse(NbtOps.INSTANCE, saved).getOrThrow());
+        var decoded = codec.parse(NbtOps.INSTANCE, saved).getOrThrow();
+        assertEquals(design, decoded);
+        assertEquals(4, decoded.hullBlockCount());
     }
 
     @Test

@@ -14,6 +14,10 @@ final class ShipFacilityLimits {
         return BlockSpaceProgram.facilities().limit(player, Facility.ASSEMBLY_TABLE);
     }
 
+    static FacilityLimit hullBlocks(ServerPlayer player) {
+        return BlockSpaceProgram.facilities().assemblyTableHullBlockLimit(player);
+    }
+
     static FacilityLimit mass(ServerPlayer player) {
         return BlockSpaceProgram.facilities().limit(player, Facility.LAUNCH_PAD);
     }
@@ -24,8 +28,21 @@ final class ShipFacilityLimits {
     }
 
     @Nullable
+    static Component checkHullBlocks(ServerPlayer player, ShipDesign design) {
+        var limit = hullBlocks(player);
+        int count = design.hullBlockCount();
+        return limit.exceededBy(count)
+                ? Component.translatable("assembly.blockspaceprogram.hull_blocks_exceeded", count, (int) limit.maximum())
+                : null;
+    }
+
+    @Nullable
     static Component checkLaunch(ServerPlayer player, ShipDesign design) {
         var rejection = checkParts(player, design);
+        if (rejection != null) {
+            return rejection;
+        }
+        rejection = checkHullBlocks(player, design);
         if (rejection != null) {
             return rejection;
         }

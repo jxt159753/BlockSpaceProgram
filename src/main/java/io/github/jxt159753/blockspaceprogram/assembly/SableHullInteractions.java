@@ -43,7 +43,7 @@ final class SableHullInteractions {
     private static void onUse(PlayerInteractEvent.RightClickBlock event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             InteractionResult result = SableShipFlight.interactWithHullSeat(player, event.getHand(), event.getPos());
-            if (result.consumesAction()) {
+            if (result != InteractionResult.PASS) {
                 event.setCancellationResult(result);
                 event.setCanceled(true);
             }
