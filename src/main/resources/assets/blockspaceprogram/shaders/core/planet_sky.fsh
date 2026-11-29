@@ -10,7 +10,7 @@ uniform vec3 PrimeMeridian;
 uniform int SurfaceSeed;
 uniform float Density;
 uniform float SkyDensity;
-uniform float BodyOpacity;
+uniform vec2 BodyOpacity;
 uniform float Weather;
 uniform float StarBrightness;
 uniform float HaloRadius;
@@ -393,11 +393,14 @@ void main() {
     }
 
     vec3 sky = Mode == 4 || SkyDensity <= 0.0 ? vec3(0.0) : atmosphere(ray);
+    // The globe fills the edge of the loaded ground sooner on steep rays. Keep the
+    // horizon transition broad and interpolate continuously from 30 to 45 degrees below it.
+    float bodyOpacity = mix(BodyOpacity.x, BodyOpacity.y, smoothstep(0.5, 0.70710678, -ray.y));
     if (inShell) {
         Air air = traceAtmosphere(ray, alongRay, shellDiscriminant, distance, coverage);
         float opacity = 1.0 - (1.0 - coverage) * air.transmission.b;
         fragColor = vec4(opacity * sky + transmission * (air.scatter + coverage * air.transmission * color),
-                         opacity) * BodyOpacity;
+                         opacity) * bodyOpacity;
         return;
     }
     vec3 disk = sky + transmission * color;
@@ -405,5 +408,5 @@ void main() {
         // Expose the solar disk without clipping away the sunset tint.
         disk /= max(1.0, max(disk.r, max(disk.g, disk.b)));
     }
-    fragColor = vec4(coverage * disk + halo, coverage) * BodyOpacity;
+    fragColor = vec4(coverage * disk + halo, coverage) * bodyOpacity;
 }
