@@ -44,8 +44,8 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
     public static final int BENCHMARK_MAX_PARTS = 50;
     public static final int MAX_STAGES = MAX_PARTS * 2;
     static final int MAX_LINKS = MAX_PARTS * (MAX_PARTS - 1) / 2;
-    private static final int MAX_ASSEMBLY_NODES = MAX_PARTS + MAX_HULL_NODES;
-    private static final int MAX_ASSEMBLY_NODE_LINKS = MAX_ASSEMBLY_NODES * (MAX_ASSEMBLY_NODES - 1) / 2;
+    static final int MAX_ASSEMBLY_NODES = MAX_PARTS + MAX_HULL_NODES;
+    static final int MAX_ASSEMBLY_NODE_LINKS = MAX_ASSEMBLY_NODES * (MAX_ASSEMBLY_NODES - 1) / 2;
     public static final int MAX_MERGED_PARTS = 288;
     static final int MAX_MERGED_HULL_NODES = 108;
     static final int MAX_MERGED_STAGES = 576;
@@ -273,7 +273,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
     }
 
     /** A separating block face in the first hull node's local coordinates, pointing at the second hull node. */
-    record CutFace(BlockPos block, Direction normal) {
+    public record CutFace(BlockPos block, Direction normal) {
         private static final Codec<CutFace> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 BlockPos.CODEC.fieldOf("block").forGetter(CutFace::block),
                 Direction.CODEC.fieldOf("normal").forGetter(CutFace::normal)

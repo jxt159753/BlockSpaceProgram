@@ -1,5 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
+import static io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock.separationNormal;
+
 import com.mojang.math.OctahedralGroup;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.CutFace;
@@ -9,12 +11,11 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import io.github.jxt159753.blockspaceprogram.part.BakingTableBlock;
 import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
-import io.github.jxt159753.blockspaceprogram.part.PartConnector;
-import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -31,10 +32,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -45,30 +46,28 @@ final class HullAssembly {
 
     private HullAssembly() {}
 
-    @Nullable
-    static Component assemble(ServerPlayer player, BlockPos start, Vec3 click) {
-        var level = player.serverLevel();
+    static Inspection inspect(Target target) {
+        var level = target.level();
+        var start = target.start();
+        var click = target.click();
         var wrapping = WorldWrapping.in(level);
-        if (!player.getAbilities().mayBuild || player.isSpectator() || !level.mayInteract(player, start)) {
-            return message("world_permission");
-        }
         var structure = new LinkedHashMap<BlockPos, BlockState>();
         Component rejection = collect(level, start, structure, wrapping);
         if (rejection != null) {
-            return rejection;
+            return new Inspection(null, rejection);
         }
 
         var partition = split(structure);
         if (partition.regions().size() > ShipDesign.MAX_HULL_NODES) {
-            return message("hull_node_limit", ShipDesign.MAX_HULL_NODES);
+            return Inspection.rejected("hull_node_limit", ShipDesign.MAX_HULL_NODES);
         }
         List<HullRegion> regions;
         try {
             regions = partition.regions().stream().map(region -> HullRegion.capture(region, start, click)).toList();
         } catch (ModularEngines.SharedNozzle error) {
-            return Component.translatable("block.blockspaceprogram.baking_table.shared_nozzle");
+            return new Inspection(null, Component.translatable("block.blockspaceprogram.baking_table.shared_nozzle"));
         } catch (IllegalStateException error) {
-            return message("hull_mass");
+            return Inspection.rejected("hull_mass");
         }
         Vec3 origin = Vec3.atLowerCornerOf(start);
         AABB bounds = regions.stream().map(HullRegion::bounds).reduce(AABB::minmax).orElseThrow().move(origin);
@@ -76,11 +75,13 @@ final class HullAssembly {
         var contacts = new LinkedHashMap<PlacedPartEntity, Contact>();
         var groups = new LinkedHashMap<WorldAssembly.Group, List<PlacedPartEntity>>();
         // The query must include the origins of parts whose bounds reach the hull.
-        for (var part : level.getEntitiesOfClass(PlacedPartEntity.class, bounds.inflate(BakedPart.MAX_SIDE),
-                PlacedPartEntity::isPickable)) {
+        var nearbyParts = level.getEntitiesOfClass(PlacedPartEntity.class, bounds.inflate(BakedPart.MAX_SIDE),
+                PlacedPartEntity::isPickable);
+        nearbyParts.sort(Comparator.comparing(PlacedPartEntity::getUUID));
+        for (var part : nearbyParts) {
             AABB box = wrapping.nearestCopy(origin, part.getBoundingBox());
             if (sharesCell(box, structure)) {
-                return message("hull_collision");
+                return Inspection.rejected("hull_collision");
             }
             var group = data.group(part);
             int member = group.indexOf(part.getUUID());
@@ -95,40 +96,52 @@ final class HullAssembly {
         for (var group : groups.entrySet()) {
             partCount += group.getKey().members().size();
             if (partCount > ShipDesign.MAX_PARTS) {
-                return message("part_limit");
+                return Inspection.rejected("part_limit");
             }
             for (var member : group.getKey().members()) {
                 if (!(level.getEntity(member.id()) instanceof PlacedPartEntity part) || !part.isPickable()) {
-                    return message("world_group");
+                    return Inspection.rejected("world_group");
                 }
                 if (sharesCell(wrapping.nearestCopy(origin, part.getBoundingBox()), structure)) {
-                    return message("hull_collision");
+                    return Inspection.rejected("hull_collision");
                 }
                 group.getValue().add(part);
             }
         }
-        var parts = new ArrayList<>(groups.values().stream().flatMap(List::stream).toList());
+        var parts = groups.values().stream().flatMap(List::stream).toList();
         var raw = design(regions, partition, start, origin, contacts, groups, parts, wrapping);
         int root = closestPod(raw.nodes(), click.subtract(origin));
         if (root < 0) {
-            return message("hull_root");
+            return Inspection.rejected("hull_root");
         }
         var order = new ArrayList<>(IntStream.range(0, raw.nodes().size()).boxed().toList());
         order.remove(root);
         order.addFirst(root);
         var design = defaultStages(raw.subset(order, Set.of(), BlockPos.ZERO));
         if (!design.isValid()) {
-            return message("world_group");
+            return Inspection.rejected("world_group");
         }
-        rejection = ShipFacilityLimits.checkLaunch(player, design);
+        if (design.flightLayoutBytes(level.registryAccess()) > ShipDesign.MAX_FLIGHT_LAYOUT_BYTES) {
+            return Inspection.rejected("hull_layout_limit");
+        }
+        return new Inspection(new Snapshot(design, structure, groups, parts, raw.nodes().subList(0, parts.size()),
+                partition.bypass()), null);
+    }
+
+    @Nullable
+    static Component assemble(ServerPlayer player, Target target, Snapshot snapshot, ShipDesign design) {
+        var level = target.level();
+        var wrapping = WorldWrapping.in(level);
+        Vec3 origin = Vec3.atLowerCornerOf(target.start());
+        Component rejection = ShipFacilityLimits.checkLaunch(player, design);
         if (rejection != null) {
             return rejection;
         }
         if (design.flightLayoutBytes(level.registryAccess()) > ShipDesign.MAX_FLIGHT_LAYOUT_BYTES) {
             return message("hull_layout_limit");
         }
-        Set<PlacedPartEntity> replaced = Set.copyOf(parts);
-        for (var part : parts) {
+        Set<PlacedPartEntity> replaced = Set.copyOf(snapshot.parts());
+        for (var part : snapshot.parts()) {
             AABB box = part.getBoundingBox();
             if (!WorldPartPlacement.mayBuildIn(player, box)) {
                 return message("world_permission");
@@ -138,7 +151,7 @@ final class HullAssembly {
                 return message(error);
             }
         }
-        for (var block : structure.entrySet()) {
+        for (var block : snapshot.blocks().entrySet()) {
             if (!BakingTableBlock.canRemoveBlock(level, player, block.getKey(), block.getValue())) {
                 return message("world_permission");
             }
@@ -151,24 +164,26 @@ final class HullAssembly {
             return message("world_spawn");
         }
         // Entity join handlers run before the original blocks or parts are consumed.
-        for (var group : groups.entrySet()) {
+        var data = WorldAssembly.get(level);
+        for (var group : snapshot.groups().entrySet()) {
             for (int i = 0; i < group.getValue().size(); i++) {
                 var part = group.getValue().get(i);
                 var member = group.getKey().members().get(i);
                 if (!part.isPickable() || !data.group(part).equals(group.getKey())
-                        || !member.node(part, pose(part, origin, wrapping)).equals(raw.nodes().get(parts.indexOf(part)))) {
+                        || !member.node(part, pose(part, origin, wrapping))
+                                .equals(snapshot.partNodes().get(snapshot.parts().indexOf(part)))) {
                     ship.discard();
                     return message("world_group");
                 }
             }
         }
-        if (!BakingTableBlock.removeStructure(level, structure)) {
+        if (!BakingTableBlock.removeStructure(level, snapshot.blocks())) {
             ship.discard();
             return message("hull_changed");
         }
-        data.consume(level, groups.keySet(), parts);
-        player.displayClientMessage(partition.bypass() == null ? message("world_assembled")
-                : message("hull_bypassed", wrapping.fold(partition.bypass()).toShortString()), true);
+        data.consume(level, snapshot.groups().keySet(), snapshot.parts());
+        player.displayClientMessage(snapshot.bypass() == null ? message("world_assembled")
+                : message("hull_bypassed", wrapping.fold(snapshot.bypass()).toShortString()), true);
         return null;
     }
 
@@ -364,12 +379,6 @@ final class HullAssembly {
         return separationNormal(first) == direction || separationNormal(second) == direction.getOpposite();
     }
 
-    @Nullable
-    private static Direction separationNormal(BlockState state) {
-        return state.getBlock() instanceof PartConnectorBlock marker && marker.kind() == PartConnector.Kind.SEPARATION
-                ? state.getValue(BlockStateProperties.FACING) : null;
-    }
-
     private static int closestPod(List<Node> nodes, Vec3 click) {
         int closest = -1;
         double nearest = Double.POSITIVE_INFINITY;
@@ -451,6 +460,23 @@ final class HullAssembly {
     private static Component message(String key, Object... arguments) {
         return Component.translatable("assembly.blockspaceprogram." + key, arguments);
     }
+
+    record Target(ServerLevel level, BlockPos start, Vec3 click) {
+        boolean canUse(Player player) {
+            return player.level() == level && player.getAbilities().mayBuild && !player.isSpectator()
+                    && player.canInteractWithBlock(start, 0) && level.mayInteract(player, start);
+        }
+    }
+
+    record Inspection(@Nullable Snapshot snapshot, @Nullable Component error) {
+        private static Inspection rejected(String key, Object... arguments) {
+            return new Inspection(null, message(key, arguments));
+        }
+    }
+
+    record Snapshot(ShipDesign design, Map<BlockPos, BlockState> blocks,
+                    Map<WorldAssembly.Group, List<PlacedPartEntity>> groups, List<PlacedPartEntity> parts,
+                    List<Node> partNodes, @Nullable BlockPos bypass) {}
 
     private record Contact(BlockPos block, Vec3 point, Direction normal, int marker) {}
 

@@ -54,6 +54,8 @@ final class AssemblyViewport {
     private float yaw = -0.65F;
     private float pitch = 0.32F;
     private float zoomFactor = 1;
+    @Nullable
+    private HullPreview hull;
 
     AssemblyViewport(int x, int y, int width, int height) {
         this.x = x;
@@ -73,6 +75,15 @@ final class AssemblyViewport {
 
     void zoom(double amount) {
         zoomFactor = Mth.clamp(zoomFactor * (float) Math.pow(1.2, amount), 0.45F, 6.0F);
+    }
+
+    void showHull(ShipDesign design) {
+        hull = design.hasHull() ? new HullPreview(design) : null;
+    }
+
+    @Nullable
+    HullPreview hull() {
+        return hull;
     }
 
     Frame frame(ShipDesign design) {
@@ -102,7 +113,8 @@ final class AssemblyViewport {
         Hit closest = null;
         double distance = Double.POSITIVE_INFINITY;
         for (ShipDesign.Branch branch : design.tree(Set.of())) {
-            var hit = AABB.clip(List.of(design.nodes().get(branch.node()).bounds()), start, end, BlockPos.ZERO);
+            var boxes = hull == null ? List.of(design.nodes().get(branch.node()).bounds()) : hull.bounds(branch.node());
+            var hit = AABB.clip(boxes, start, end, BlockPos.ZERO);
             if (hit != null && start.distanceToSqr(hit.getLocation()) < distance) {
                 distance = start.distanceToSqr(hit.getLocation());
                 closest = new Hit(branch.node(), hit.getDirection(), hit.getLocation());
@@ -161,6 +173,9 @@ final class AssemblyViewport {
         Lighting.setupForEntityInInventory();
         var buffers = graphics.bufferSource();
         var tree = design.tree(Set.of());
+        if (hull != null) {
+            hull.renderBlocks(pose, buffers);
+        }
         for (ShipDesign.Branch branch : tree) {
             var node = design.nodes().get(branch.node());
             if (node.part() != null) {
@@ -169,9 +184,16 @@ final class AssemblyViewport {
         }
         buffers.endBatch();
         var lines = buffers.getBuffer(RenderType.lines());
+        if (hull != null) {
+            hull.renderOutlines(pose, lines);
+        }
         for (ShipDesign.Branch branch : tree) {
             ShipDesign.Node node = design.nodes().get(branch.node());
-            if (node.hull() != null) {
+            if (hull != null) {
+                if (node.part() != null) {
+                    renderBox(pose, lines, node.bounds(), HullPreview.nodeColor(branch.node()));
+                }
+            } else if (node.hull() != null) {
                 LevelRenderer.renderLineBox(pose, lines, node.bounds(), 0.45F, 0.65F, 0.82F, 1);
             } else if (showPorts) {
                 for (int marker = 0; marker < node.part().connectors().size(); marker++) {
@@ -183,7 +205,7 @@ final class AssemblyViewport {
                 }
             }
         }
-        if (hover != null && targetMarker < 0 && !showSurface) {
+        if (hull == null && hover != null && targetMarker < 0 && !showSurface) {
             renderBox(pose, lines, design.nodes().get(hover.node()).bounds().inflate(0.008), TARGET_COLOR);
         }
         buffers.endBatch();
@@ -196,6 +218,9 @@ final class AssemblyViewport {
         }
         buffers.endBatch();
         var overlay = buffers.getBuffer(PREVIEW_LINES);
+        if (hull != null) {
+            hull.renderCuts(pose, overlay);
+        }
         for (ShipDesign.Node node : incoming) {
             renderBox(pose, overlay, node.bounds().inflate(0.008), previewColor);
             for (PartConnector connector : node.part().connectors()) {
@@ -216,7 +241,7 @@ final class AssemblyViewport {
         graphics.disableScissor();
     }
 
-    private static AABB surfaceFace(AABB box, Direction normal) {
+    static AABB surfaceFace(AABB box, Direction normal) {
         Direction.Axis axis = normal.getAxis();
         double edge = normal.getAxisDirection() == Direction.AxisDirection.POSITIVE ? box.max(axis) : box.min(axis);
         return switch (axis) {
@@ -232,7 +257,7 @@ final class AssemblyViewport {
         renderBox(pose, lines, face.inflate(0.002), color);
     }
 
-    private static void renderBox(PoseStack pose, VertexConsumer lines, AABB box, int color) {
+    static void renderBox(PoseStack pose, VertexConsumer lines, AABB box, int color) {
         LevelRenderer.renderLineBox(pose, lines, box, FastColor.ARGB32.red(color) / 255.0F,
                 FastColor.ARGB32.green(color) / 255.0F, FastColor.ARGB32.blue(color) / 255.0F, 1);
     }

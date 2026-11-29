@@ -45,6 +45,7 @@ public final class PartRenderingClient {
     public static void registerScreens(RegisterMenuScreensEvent event) {
         event.register(BlockSpaceProgram.ASSEMBLY_MENU.get(), AssemblyScreen::new);
         event.register(BlockSpaceProgram.WORLD_ASSEMBLY_MENU.get(), AssemblyScreen::new);
+        event.register(BlockSpaceProgram.HULL_PREVIEW_MENU.get(), AssemblyScreen::new);
     }
 
     @SubscribeEvent

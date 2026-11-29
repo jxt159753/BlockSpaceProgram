@@ -25,12 +25,26 @@ public final class ShipAssemblerItem extends Item {
         if (!(context.getPlayer() instanceof ServerPlayer player)) {
             return InteractionResult.PASS;
         }
-        Component error = sable ? HullAssembly.assemble(player, context.getClickedPos(), context.getClickLocation())
-                : Component.translatable("assembly.blockspaceprogram.hull_requires_sable");
-        if (error != null) {
-            player.displayClientMessage(error, true);
+        if (!sable) {
+            player.displayClientMessage(Component.translatable("assembly.blockspaceprogram.hull_requires_sable"), true);
             return InteractionResult.FAIL;
         }
+        if (!AssemblyNetworking.supportsHullPreview(player)) {
+            player.displayClientMessage(Component.translatableWithFallback("assembly.blockspaceprogram.hull_preview_requires_client",
+                    "Update BlockSpaceProgram on the client to preview and assemble this hull."), true);
+            return InteractionResult.FAIL;
+        }
+        var target = new HullAssembly.Target(player.serverLevel(), context.getClickedPos(), context.getClickLocation());
+        if (!target.canUse(player)) {
+            player.displayClientMessage(Component.translatable("assembly.blockspaceprogram.world_permission"), true);
+            return InteractionResult.FAIL;
+        }
+        var inspection = HullAssembly.inspect(target);
+        if (inspection.snapshot() == null) {
+            player.displayClientMessage(inspection.error(), true);
+            return InteractionResult.FAIL;
+        }
+        AssemblyMenu.openHull(player, target, inspection.snapshot());
         return InteractionResult.CONSUME;
     }
 }
