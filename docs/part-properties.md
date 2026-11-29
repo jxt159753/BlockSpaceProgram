@@ -52,7 +52,8 @@
 | --- | ---: |
 | 木板 | 450 K |
 | 指令舱座椅、降落伞 | 650 K |
-| 铁块、粗铁块、铁矿石、空炼药锅、连接接口、整流罩板 | 800 K |
+| 储箱观察窗 | 600 K |
+| 铁块、粗铁块、铁矿石、空炼药锅、连接接口、整流罩板、储箱壁 | 800 K |
 | 燃烧室 | 900 K |
 | 喷管段 | 1,000 K |
 | 隔热罩 | 1,600 K |
@@ -62,6 +63,25 @@
 零件烘焙时取组成方块中最低的耐冲击速度。旧零件和蓝图中的零件使用 8 m/s 的默认耐冲击速度。 [着陆和撞击损坏](flight.md#着陆)
 
 烘焙时将方块的 `wheel_torque` 相加。飞行时只有完好零件提供扭矩。指令舱的内置扭矩可在服务端配置中调整。 [RCS 与反作用轮](flight.md#rcs-平移)
+
+## 空腔燃料舱
+
+在 `data/blockspaceprogram/data_maps/block/tank_wall.json` 中按方块 ID 或标签设置储箱壁的性能。方块须在 `#blockspaceprogram:tank_walls` 中。内置标签包含储箱壁和观察窗，整合包可在 `data/blockspaceprogram/tags/block/tank_walls.json` 加入其他方块。
+
+```json
+{
+  "values": {
+    "#blockspaceprogram:tank_walls": {
+      "fuel": "blockspaceprogram:fuel",
+      "capacity_per_cell": 100.0
+    }
+  }
+}
+```
+
+`fuel` 是燃料 ID。`capacity_per_cell` 是空腔每格可储存的燃料质量，单位为 kg。沿六个面与空腔相邻的方块都须为已配置的储箱壁，且使用同一种燃料。容量等于空气格数乘以壁块中最低的每格容量。同一节点内的多个空腔按燃料 ID 累加。燃料只在各自的分离段内供应。
+
+修改数据包并执行 `/reload` 后，新的烘焙零件和新组装的船体使用更新后的数值。整合包仍可通过 `part_properties.fuel_capacity` 给方块直接配置容量。内置炼药锅只有 50 kg 干质量和 800 K 耐热值，已烘焙零件保留原容量。 [燃料舱示例](part-baking.md#燃料舱示例)
 
 ## RCS 性能
 
@@ -109,7 +129,7 @@
 - `data/blockspaceprogram/tags/block/command_seats.json` 中的方块使结构具备指令舱类型 `COMMAND_POD`。
 - `data/blockspaceprogram/tags/block/landing_legs.json` 中的方块使结构具备着陆腿类型 `LANDING_LEG`，内置标记为避雷针。
 - 有 `parachute_performance` 条目的方块使结构具备降落伞类型 `PARACHUTE`。同一零件可以同时具备 `ENGINE` 和 `PARACHUTE`。
-- 有任意一种正容量燃料的方块使结构具备燃料舱类型 `FUEL_TANK`。
+- 含正容量的空腔或方块时，结构具备燃料舱类型 `FUEL_TANK`。
 - 一个结构可以同时具备多种功能类型。无功能类型的结构归为 `STRUCTURAL`。
 
 执行 `/reload` 后，新烘焙的零件使用更新后的属性和标签。已烘焙的零件保留当时的属性、发动机、RCS 和降落伞列表。 [烘焙与拆解](part-baking.md)

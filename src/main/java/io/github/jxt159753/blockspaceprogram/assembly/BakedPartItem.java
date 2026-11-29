@@ -4,7 +4,6 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
 import java.util.List;
-import java.util.Map;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -81,9 +80,6 @@ public final class BakedPartItem extends Item {
                     Component.translatable("direction.blockspaceprogram." + connector.normal().getName()),
                     connector.width() * part.scale(), connector.height() * part.scale(), center.x, center.y, center.z));
         }
-        part.properties().fuelCapacity().entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(fuel -> {
-            Component name = Component.translatableWithFallback(fuel.getKey().toLanguageKey("fuel"), fuel.getKey().toString());
-            tooltip.add(Component.translatable("item.blockspaceprogram.baked_part.fuel", name, fuel.getValue()));
-        });
+        tooltip.addAll(part.fuelTooltips());
     }
 }

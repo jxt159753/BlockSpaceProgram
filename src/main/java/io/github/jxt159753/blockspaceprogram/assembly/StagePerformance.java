@@ -114,8 +114,8 @@ public record StagePerformance(double deltaV, double thrustToWeight, double burn
     }
 
     static double fuelCapacity(ShipDesign.Node node) {
-        return node.hull() != null ? node.hull().fuelCapacity()
-                : node.properties().fuelCapacity().values().stream().mapToDouble(Double::doubleValue).sum();
+        var properties = node.properties();
+        return properties == null ? 0 : properties.fuelCapacity().values().stream().mapToDouble(Double::doubleValue).sum();
     }
 
     static double electricCapacity(ShipDesign.Node node) {

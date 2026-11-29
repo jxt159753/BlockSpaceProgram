@@ -136,6 +136,10 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
                 .sum();
     }
 
+    public double fuelCapacity() {
+        return nodes.stream().mapToDouble(StagePerformance::fuelCapacity).sum();
+    }
+
     public boolean hasHull() {
         return nodes.stream().anyMatch(node -> node.hull() != null);
     }

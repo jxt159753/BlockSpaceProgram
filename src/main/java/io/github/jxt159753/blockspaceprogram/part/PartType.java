@@ -35,13 +35,16 @@ public enum PartType implements StringRepresentable {
     }
 
     /** Classifies the scanned structure on the logical server. A part can serve multiple functions. */
-    static Set<PartType> classify(Iterable<BlockState> blocks, boolean hasEngines, boolean hasParachutes) {
+    static Set<PartType> classify(Iterable<BlockState> blocks, boolean hasEngines, boolean hasParachutes, boolean hasFuel) {
         Set<PartType> types = EnumSet.noneOf(PartType.class);
         if (hasEngines) {
             types.add(ENGINE);
         }
         if (hasParachutes) {
             types.add(PARACHUTE);
+        }
+        if (hasFuel) {
+            types.add(FUEL_TANK);
         }
         for (BlockState block : blocks) {
             if (block.isAir()) {
@@ -55,9 +58,6 @@ public enum PartType implements StringRepresentable {
             }
             if (block.getBlock() instanceof PartConnectorBlock marker && marker.kind().separable()) {
                 types.add(SEPARATOR);
-            }
-            if (BlockPartProperties.get(block).fuelCapacity().values().stream().anyMatch(capacity -> capacity > 0)) {
-                types.add(FUEL_TANK);
             }
         }
         return types.isEmpty() ? Set.of(STRUCTURAL) : Set.copyOf(types);

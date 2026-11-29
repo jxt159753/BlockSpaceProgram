@@ -72,6 +72,12 @@ public final class ShipRcs {
                     firstMoment.add(mass * (world.getX() + 0.5),
                             mass * (world.getY() + 0.5), mass * (world.getZ() + 0.5));
                 });
+                for (var cavity : node.hull().fuelCavities()) {
+                    for (var column : cavity.columns()) {
+                        var center = column.center().add(node.hullOrigin().getX(), node.hullOrigin().getY(), node.hullOrigin().getZ());
+                        firstMoment.fma(cavity.capacityPerCell() * column.height(), vector(center));
+                    }
+                }
                 continue;
             }
             var partCells = ShipCollisionLayout.rasterize(part, node.pose().origin(), node.pose().rotation());

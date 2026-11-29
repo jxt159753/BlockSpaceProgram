@@ -18,6 +18,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipBlueprintItem;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightInput;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipServerConfig;
+import io.github.jxt159753.blockspaceprogram.assembly.TankWallInteraction;
 import io.github.jxt159753.blockspaceprogram.collision.CollisionCellBlock;
 import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
 import io.github.jxt159753.blockspaceprogram.compat.computercraft.FlightPeripheral;
@@ -44,10 +45,13 @@ import io.github.jxt159753.blockspaceprogram.part.PartTemplate;
 import io.github.jxt159753.blockspaceprogram.part.PartTemplateRecipe;
 import io.github.jxt159753.blockspaceprogram.part.RcsQuadBlock;
 import io.github.jxt159753.blockspaceprogram.part.RcsThrusterBlock;
+import io.github.jxt159753.blockspaceprogram.part.TankWallProperties;
 import io.github.jxt159753.blockspaceprogram.sky.SkyNetworking;
 import io.github.jxt159753.blockspaceprogram.sky.SurfaceColor;
 import java.util.function.BooleanSupplier;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -63,6 +67,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.TransparentBlock;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.bus.api.IEventBus;
@@ -107,6 +112,7 @@ public final class BlockSpaceProgram {
             DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, MOD_ID);
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
             DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, MOD_ID);
+    private static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, MOD_ID);
     private static FacilityLevels facilities;
     private static BooleanSupplier irisShaderPackInUse = () -> false;
     private static WorldWrapping worldWrapping = WorldWrapping.NONE;
@@ -144,6 +150,12 @@ public final class BlockSpaceProgram {
             "fairing_panel", BlockBehaviour.Properties.of().strength(2.0F));
     public static final DeferredBlock<Block> HEAT_SHIELD = BLOCKS.registerSimpleBlock(
             "heat_shield", BlockBehaviour.Properties.of().strength(3.0F, 6.0F).requiresCorrectToolForDrops());
+    public static final DeferredBlock<Block> TANK_WALL = BLOCKS.registerSimpleBlock(
+            "tank_wall", BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
+    public static final DeferredBlock<TransparentBlock> TANK_WINDOW = BLOCKS.registerBlock(
+            "tank_window", TransparentBlock::new, BlockBehaviour.Properties.of().strength(1.0F).sound(SoundType.GLASS).noOcclusion());
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> TANK_LEAK =
+            PARTICLES.register("tank_leak", () -> new SimpleParticleType(false));
     public static final DeferredBlock<CollisionCellBlock> SHIP_COLLISION_CELL = BLOCKS.registerBlock(
             "ship_collision_cell", properties -> ModList.get().isLoaded("sable")
                     ? SableCollisionCellBlock.create(properties) : new CollisionCellBlock(properties),
@@ -198,6 +210,8 @@ public final class BlockSpaceProgram {
         ITEMS.registerSimpleBlockItem(RCS_QUAD);
         ITEMS.registerSimpleBlockItem(FAIRING_PANEL);
         ITEMS.registerSimpleBlockItem(HEAT_SHIELD);
+        ITEMS.registerSimpleBlockItem(TANK_WALL);
+        ITEMS.registerSimpleBlockItem(TANK_WINDOW);
         CREATIVE_TABS.register("main", () -> CreativeModeTab.builder()
                 .title(Component.translatable("itemGroup.blockspaceprogram.main"))
                 .icon(() -> new ItemStack(LAUNCH_PAD.get()))
@@ -215,6 +229,8 @@ public final class BlockSpaceProgram {
                     output.accept(RCS_QUAD);
                     output.accept(FAIRING_PANEL);
                     output.accept(HEAT_SHIELD);
+                    output.accept(TANK_WALL);
+                    output.accept(TANK_WINDOW);
                     ItemStack largeEngine = PartTemplate.creativeLargeEngine(parameters.holders());
                     if (!largeEngine.isEmpty()) {
                         output.accept(largeEngine);
@@ -234,6 +250,7 @@ public final class BlockSpaceProgram {
                 ? new FtbTeamsFacilityOwnerResolver() : FacilityOwnerResolver::personal);
         NeoForge.EVENT_BUS.addListener(FacilityCommands::register);
         NeoForge.EVENT_BUS.addListener(PartTemplate::register);
+        NeoForge.EVENT_BUS.addListener(TankWallInteraction::inspect);
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         CREATIVE_TABS.register(modBus);
@@ -243,10 +260,12 @@ public final class BlockSpaceProgram {
         RECIPES.register(modBus);
         COMPONENTS.register(modBus);
         ATTACHMENTS.register(modBus);
+        PARTICLES.register(modBus);
         modBus.addListener(BlockPartProperties::register);
         modBus.addListener(ModularEngines::register);
         modBus.addListener(PartParachute::register);
         modBus.addListener(PartRcsThruster::register);
+        modBus.addListener(TankWallProperties::register);
         modBus.addListener(PartConnector::register);
         modBus.addListener((RegisterDataMapTypesEvent event) -> event.register(SURFACE_COLOR));
         modBus.addListener(AssemblyNetworking::register);

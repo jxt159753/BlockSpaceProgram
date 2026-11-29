@@ -79,6 +79,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     private AssemblyNetworking.History shownHistory;
     private ShipDesign shownDesign;
     private double wetMass;
+    private double fuelCapacity;
     private List<StageCard> cards = List.of();
     private int stageContentHeight;
     private int rcsCardTop;
@@ -101,7 +102,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     protected void init() {
         stageLeft = width - LEFT - Mth.clamp(width / 3, 126, 204);
         inventoryTop = height - LEFT - SLOT * 3;
-        viewTop = menu.isHullPreview() ? 62 : 51;
+        viewTop = menu.isHullPreview() ? 73 : menu.isWorldAssembly() ? 62 : 51;
         viewBottom = menu.isWorldAssembly() ? height - LEFT - 35 : inventoryTop - 22;
         int viewWidth = stageLeft - LEFT - 6;
         viewport = new AssemblyViewport(LEFT, viewTop, viewWidth, viewBottom - viewTop);
@@ -207,6 +208,8 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                 graphics.drawString(font, text("hull_nodes", design.nodes().size() - partCount, ShipDesign.MAX_HULL_NODES),
                         LEFT, TOOLS_Y + 23, WHITE);
             }
+            graphics.drawString(font, text("world_fuel_capacity", facility.quantity(fuelCapacity)),
+                    LEFT, viewTop - 12, WHITE);
             if (!menu.readOnly()) {
                 assemble.active = !design.nodes().isEmpty();
             }
@@ -363,6 +366,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     private void updateStages(ShipDesign design) {
         shownDesign = design;
         wetMass = design.fullMass();
+        fuelCapacity = design.fuelCapacity();
         var metrics = StagePerformance.calculate(design);
         List<List<StageAction>> actions = new ArrayList<>();
         for (int i = 0; i < design.stageCount(); i++) {

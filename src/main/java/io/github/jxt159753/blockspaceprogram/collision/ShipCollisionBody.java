@@ -21,6 +21,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
 import org.joml.Vector3d;
@@ -32,6 +33,8 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
 
     public record SolidBlock(BlockState state, double mass) {}
 
+    public record AirMass(BlockPos position, double mass, Vec3 inertiaPerUnitMass) {}
+
     /** Creates one body from the parts of a connected ship. Call on the server thread with Sable loaded. */
     public static ShipCollisionBody spawn(ServerLevel level, String name, List<PartBox> parts,
             Vector3dc worldOrigin, Quaterniondc orientation) {
@@ -40,13 +43,14 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
 
     public static ShipCollisionBody spawn(ServerLevel level, String name, Map<BlockPos, Cell> cells,
             Vector3dc worldOrigin, Quaterniondc orientation) {
-        return spawn(level, name, cells, Map.of(), worldOrigin, orientation);
+        return spawn(level, name, cells, Map.of(), List.of(), worldOrigin, orientation);
     }
 
     public static ShipCollisionBody spawn(ServerLevel level, String name, Map<BlockPos, Cell> cells,
-            Map<BlockPos, SolidBlock> hull, Vector3dc worldOrigin, Quaterniondc orientation) {
+            Map<BlockPos, SolidBlock> hull, List<AirMass> airMass, Vector3dc worldOrigin, Quaterniondc orientation) {
         double mass = cells.values().stream().mapToDouble(Cell::mass).sum()
-                + hull.values().stream().mapToDouble(SolidBlock::mass).sum();
+                + hull.values().stream().mapToDouble(SolidBlock::mass).sum()
+                + airMass.stream().mapToDouble(AirMass::mass).sum();
         if (!Double.isFinite(mass) || mass <= 0) {
             throw new IllegalArgumentException("A ship needs positive, finite mass");
         }
@@ -71,7 +75,7 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
         try {
             subLevel.setName(name);
             body.placeBlocks(positions, cells, hull);
-            body.assignMass(cells, hull);
+            body.assignMass(cells, hull, airMass);
             body.positionFromOrigin(worldOrigin, orientation);
             return body;
         } catch (RuntimeException error) {
@@ -128,7 +132,7 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
     }
 
     /** Restores the immutable design into the existing plot so saved player tracking keeps its body id. */
-    public void restoreBlocks(Map<BlockPos, Cell> cells, Map<BlockPos, SolidBlock> hull) {
+    public void restoreBlocks(Map<BlockPos, Cell> cells, Map<BlockPos, SolidBlock> hull, List<AirMass> airMass) {
         var pose = subLevel.logicalPose();
         var origin = pose.transformPosition(new Vector3d(plotOrigin.getX(), plotOrigin.getY(), plotOrigin.getZ()));
         var orientation = new Quaterniond(pose.orientation());
@@ -158,7 +162,7 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
         placeBlocks(positions, cells, hull);
         extras.forEach(pos -> setPlotBlock(pos, Blocks.AIR.defaultBlockState(), HULL_UPDATE_FLAGS));
         subLevel.buildMassTracker();
-        assignMass(cells, hull);
+        assignMass(cells, hull, airMass);
         positionFromOrigin(origin, orientation);
         // Keep the velocity at every ship-local point when the center of mass moves.
         var centerShift = subLevel.logicalPose().position().sub(previousCenter, new Vector3d());
@@ -168,7 +172,7 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
     }
 
     /** Restores the ship's mass after Sable builds its tracker from block defaults. */
-    private void assignMass(Map<BlockPos, Cell> cells, Map<BlockPos, SolidBlock> hull) {
+    private void assignMass(Map<BlockPos, Cell> cells, Map<BlockPos, SolidBlock> hull, List<AirMass> airMass) {
         ServerLevel level = subLevel.getLevel();
         // Add the part mass before removing the defaults so the tracker keeps a positive total.
         cells.forEach((pos, cell) -> {
@@ -176,6 +180,7 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
                 changeCellMass(pos, cell, cell.mass());
             }
         });
+        airMass.forEach(mass -> changeAirMass(mass, 1));
         hull.forEach((pos, block) -> {
             BlockPos absolute = plotOrigin.offset(pos);
             double difference = block.mass() - PhysicsBlockPropertyHelper.getMass(level, absolute, block.state());
@@ -208,6 +213,11 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
         var state = level.getBlockState(absolute);
         subLevel.getSelfMassTracker().addBlockMass(level, state, absolute, change,
                 PhysicsBlockPropertyHelper.getInertia(level, absolute, state));
+    }
+
+    public void changeAirMass(AirMass air, double multiplier) {
+        subLevel.getSelfMassTracker().addBlockMass(subLevel.getLevel(), Blocks.AIR.defaultBlockState(),
+                plotOrigin.offset(air.position()), air.mass() * multiplier, air.inertiaPerUnitMass());
     }
 
     public PhysicsPipeline pipeline() {
