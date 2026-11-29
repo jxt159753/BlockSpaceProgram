@@ -135,7 +135,8 @@ jobs:
                   loaders: ["neoforge"],
                   dependencies: [
                     {project_id: "T9PomCSv", version_id: "fg9dTRz9", dependency_type: "optional"},
-                    {project_id: "gu7yAYhd", dependency_type: "optional"}
+                    {project_id: "gu7yAYhd", dependency_type: "optional"},
+                    {project_id: "CdjG7l5z", version_id: "J0AlHSdN", dependency_type: "optional"}
                   ],
                   featured: false,
                   status: "listed",

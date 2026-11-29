@@ -103,10 +103,11 @@ final class ShipOrbitCommands {
     private static int position(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         var source = context.getSource();
         var ship = UuidArgument.getUuid(context, "ship");
-        var position = Vec3Argument.getVec3(context, "position");
         var velocity = new Vec3(number(context, "vx"), number(context, "vy"), number(context, "vz"));
+        Vec3 position;
         try {
-            ShipOrbitHandoff.placeInDimension(source.getLevel(), ship, position, velocity);
+            position = ShipOrbitHandoff.placeInDimension(source.getLevel(), ship,
+                    Vec3Argument.getVec3(context, "position"), velocity);
         } catch (IllegalArgumentException error) {
             throw INVALID.create(error.getMessage());
         }

@@ -35,11 +35,12 @@ final class HullAssembly {
     @Nullable
     static Component assemble(ServerPlayer player, BlockPos start) {
         var level = player.serverLevel();
+        var wrapping = WorldWrapping.in(level);
         if (!player.getAbilities().mayBuild || player.isSpectator() || !level.mayInteract(player, start)) {
             return message("world_permission");
         }
         var structure = new LinkedHashMap<BlockPos, BlockState>();
-        Component rejection = collect(level, start, structure);
+        Component rejection = collect(level, start, structure, wrapping);
         if (rejection != null) {
             return rejection;
         }
@@ -58,7 +59,7 @@ final class HullAssembly {
         // The query must include the origins of parts whose bounds reach the hull.
         for (var part : level.getEntitiesOfClass(PlacedPartEntity.class, bounds.inflate(BakedPart.MAX_SIDE),
                 PlacedPartEntity::isPickable)) {
-            AABB box = part.getBoundingBox();
+            AABB box = wrapping.nearestCopy(origin, part.getBoundingBox());
             if (sharesCell(box, structure)) {
                 return message("hull_collision");
             }
@@ -78,7 +79,7 @@ final class HullAssembly {
                 if (!(level.getEntity(member.id()) instanceof PlacedPartEntity part) || !part.isPickable()) {
                     return message("world_group");
                 }
-                if (sharesCell(part.getBoundingBox(), structure)) {
+                if (sharesCell(wrapping.nearestCopy(origin, part.getBoundingBox()), structure)) {
                     return message("hull_collision");
                 }
                 group.getValue().add(part);
@@ -90,7 +91,7 @@ final class HullAssembly {
             return message("root");
         }
         parts.addFirst(parts.remove(parts.indexOf(pod)));
-        var design = design(region, origin, contacts, groups, parts);
+        var design = design(region, origin, contacts, groups, parts, wrapping);
         if (!design.isValid()) {
             return message("world_group");
         }
@@ -127,7 +128,7 @@ final class HullAssembly {
                 var part = group.getValue().get(i);
                 var member = group.getKey().members().get(i);
                 if (!part.isPickable() || !data.group(part).equals(group.getKey())
-                        || !node(part, origin, member).equals(design.nodes().get(parts.indexOf(part)))) {
+                        || !node(part, origin, member, wrapping).equals(design.nodes().get(parts.indexOf(part)))) {
                     ship.discard();
                     return message("world_group");
                 }
@@ -142,7 +143,8 @@ final class HullAssembly {
     }
 
     @Nullable
-    private static Component collect(ServerLevel level, BlockPos start, Map<BlockPos, BlockState> structure) {
+    private static Component collect(ServerLevel level, BlockPos start, Map<BlockPos, BlockState> structure,
+            WorldWrapping.XAxis wrapping) {
         if (!level.hasChunkAt(start) || !level.getWorldBorder().isWithinBounds(start)) {
             return message("world_bounds");
         }
@@ -157,14 +159,14 @@ final class HullAssembly {
         var seen = new HashSet<BlockPos>();
         var pending = new ArrayDeque<BlockPos>();
         pending.add(start);
-        seen.add(start);
+        seen.add(wrapping.fold(start));
         structure.put(start, first);
         BlockState unsupported = null;
         while (!pending.isEmpty()) {
             BlockPos pos = pending.remove();
             for (Direction direction : Direction.values()) {
                 BlockPos next = pos.relative(direction);
-                if (!level.isInWorldBounds(next) || !seen.add(next)) {
+                if (!level.isInWorldBounds(next) || !seen.add(wrapping.fold(next))) {
                     continue;
                 }
                 if (!level.hasChunkAt(next) || !level.getWorldBorder().isWithinBounds(next)) {
@@ -180,6 +182,7 @@ final class HullAssembly {
                     }
                     continue;
                 }
+                // Keep the geometry in the continuous frame around the selected block.
                 structure.put(next, state);
                 if (structure.size() > limit) {
                     return message("hull_too_large", limit);
@@ -215,7 +218,7 @@ final class HullAssembly {
     }
 
     private static ShipDesign design(HullRegion region, Vec3 origin, Map<PlacedPartEntity, Contact> contacts,
-            Map<WorldAssembly.Group, List<PlacedPartEntity>> groups, List<PlacedPartEntity> parts) {
+            Map<WorldAssembly.Group, List<PlacedPartEntity>> groups, List<PlacedPartEntity> parts, WorldWrapping.XAxis wrapping) {
         // The hull uses the world's whole-block grid. The root pod can sit on the quarter-block grid.
         var nodes = new ArrayList<ShipDesign.Node>(java.util.Collections.nCopies(parts.size(), null));
         var links = new ArrayList<ShipDesign.Link>();
@@ -227,7 +230,7 @@ final class HullAssembly {
                 var part = members.get(i);
                 int index = parts.indexOf(part);
                 indices[i] = index;
-                nodes.set(index, node(part, origin, group.getKey().members().get(i)));
+                nodes.set(index, node(part, origin, group.getKey().members().get(i), wrapping));
             }
             links.addAll(ShipDesign.remapLinks(group.getKey().links(), indices, Set.of()));
             stages = Math.max(stages, group.getKey().stageCount());
@@ -247,8 +250,9 @@ final class HullAssembly {
         return new ShipDesign(nodes, links, stages);
     }
 
-    private static ShipDesign.Node node(PlacedPartEntity part, Vec3 origin, WorldAssembly.Member member) {
-        return member.node(part, new PartPose(PartPose.snap(part.position().subtract(origin)), part.rotation()));
+    private static ShipDesign.Node node(PlacedPartEntity part, Vec3 origin, WorldAssembly.Member member,
+            WorldWrapping.XAxis wrapping) {
+        return member.node(part, new PartPose(PartPose.snap(wrapping.delta(origin, part.position())), part.rotation()));
     }
 
     private static Component unsupported(BlockState state) {

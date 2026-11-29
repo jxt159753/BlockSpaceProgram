@@ -189,8 +189,10 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     static boolean obstructs(Level level, AABB bounds) {
+        var wrapping = WorldWrapping.in(level);
         for (var subLevel : Sable.HELPER.getAllIntersecting(level, new BoundingBox3d(bounds))) {
-            if (!subLevel.isRemoved() && subLevel.boundingBox().toMojang().intersects(bounds)) {
+            if (!subLevel.isRemoved() && wrapping.nearestCopy(bounds.getCenter(), subLevel.boundingBox().toMojang())
+                    .intersects(bounds)) {
                 return true;
             }
         }
@@ -429,7 +431,8 @@ public final class SableShipFlight implements ShipFlightControl {
 
     public Vec3 velocityAt(Vec3 position) {
         var motion = motion();
-        return motion.velocity().add(motion.angularVelocity().cross(position.subtract(motion.center())));
+        var arm = WorldWrapping.in(ship.level()).delta(motion.center(), position);
+        return motion.velocity().add(motion.angularVelocity().cross(arm));
     }
 
     public void inheritDismountVelocity(ServerPlayer player) {
@@ -602,9 +605,10 @@ public final class SableShipFlight implements ShipFlightControl {
         return body.subLevel().getMassTracker().getMass();
     }
 
-    private ShipMomentum momentum(Motion motion, Vector3dc reference) {
+    private ShipMomentum momentum(Motion motion, Vector3dc reference, WorldWrapping.XAxis wrapping) {
         var mass = body.subLevel().getMassTracker();
-        return ShipMomentum.of(mass.getMass(), mass.getInertiaTensor(), motion.orientation(), vector(motion.center()),
+        var center = wrapping.nearestCopy(vec(reference), motion.center());
+        return ShipMomentum.of(mass.getMass(), mass.getInertiaTensor(), motion.orientation(), vector(center),
                 vector(motion.velocity()), vector(motion.angularVelocity()), reference);
     }
 
@@ -796,7 +800,7 @@ public final class SableShipFlight implements ShipFlightControl {
         double gravity = gravityAt(planet, subLevel.logicalPose().position()).length();
         double mass = subLevel.getMassTracker().getMass();
         var attitude = Attitude.fromOrientation(motion.orientation());
-        return new Telemetry(ship.getUUID(), level.dimension().location(), motion.center(), motion.velocity(),
+        return new Telemetry(ship.getUUID(), level.dimension().location(), WorldWrapping.in(level).fold(motion.center()), motion.velocity(),
                 y - (planet == null ? 0 : planet.seaLevel()), attitude, motion.angularVelocity(),
                 mass, state.remainingFuel(), state.remainingElectric(), thrust, state.availableThrust().length(), gravity,
                 gravity > 0 ? thrust / (mass * gravity) : 0, controls.throttle(), state.stage(),
@@ -932,6 +936,7 @@ public final class SableShipFlight implements ShipFlightControl {
             return;
         }
         double distance = ShipServerConfig.DOCK_DISTANCE.get();
+        var wrapping = WorldWrapping.in(level);
         var limits = CaptureLimits.of(distance, ShipServerConfig.DOCK_SPEED.get(), ShipServerConfig.DOCK_ANGLE.get());
         var candidates = new ArrayList<DockingShip>();
         for (var flight : flights.active.values()) {
@@ -945,21 +950,21 @@ public final class SableShipFlight implements ShipFlightControl {
         if (!flights.rejectedDocking.isEmpty()) {
             var byFlight = new IdentityHashMap<SableShipFlight, DockingShip>();
             candidates.forEach(candidate -> byFlight.put(candidate.flight, candidate));
-            flights.rejectedDocking.keySet().removeIf(contact -> !contact.isAligned(byFlight, limits));
+            flights.rejectedDocking.keySet().removeIf(contact -> !contact.isAligned(byFlight, limits, wrapping));
         }
         candidates.sort(Comparator.comparing((DockingShip candidate) -> candidate.flight.ship.getUUID()));
         for (int i = 0; i < candidates.size(); i++) {
             var first = candidates.get(i);
             for (int j = i + 1; j < candidates.size(); j++) {
                 var second = candidates.get(j);
-                if (!first.bounds.inflate(distance).intersects(second.bounds)) {
+                if (!first.bounds.inflate(distance).intersects(wrapping.nearestCopy(first.motion.center(), second.bounds))) {
                     continue;
                 }
                 boolean firstPrimary = first.flight.hasPilot() == second.flight.hasPilot()
                         ? first.flight.mass() >= second.flight.mass() : first.flight.hasPilot();
                 var primary = firstPrimary ? first : second;
                 var incoming = firstPrimary ? second : first;
-                if (primary.flight.tryDock(primary, incoming, limits)) {
+                if (primary.flight.tryDock(primary, incoming, limits, wrapping)) {
                     return;
                 }
             }
@@ -990,12 +995,12 @@ public final class SableShipFlight implements ShipFlightControl {
         }).toList());
     }
 
-    private boolean tryDock(DockingShip primary, DockingShip incoming, CaptureLimits limits) {
+    private boolean tryDock(DockingShip primary, DockingShip incoming, CaptureLimits limits, WorldWrapping.XAxis wrapping) {
         var rejection = dockingCountLimit(primary.layout, incoming.layout);
         var relative = primary.relativeOrientation(incoming);
         for (var first : primary.ports) {
             for (var second : incoming.ports) {
-                var frame = ShipDocking.capture(first.port, second.port, relative, second.position.subtract(first.position),
+                var frame = ShipDocking.capture(first.port, second.port, relative, wrapping.delta(first.position, second.position),
                         second.velocity.subtract(first.velocity), limits);
                 if (frame == null) {
                     continue;
@@ -1006,7 +1011,7 @@ public final class SableShipFlight implements ShipFlightControl {
                     continue;
                 }
                 try {
-                    if (dock(primary, incoming, frame, first.port, second.port, contact)) {
+                    if (dock(primary, incoming, frame, first.port, second.port, contact, wrapping)) {
                         return true;
                     }
                 } catch (RuntimeException error) {
@@ -1048,7 +1053,7 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     private boolean dock(DockingShip primary, DockingShip incoming, PartPose frame, Port first, Port second,
-            DockingContact contact) {
+            DockingContact contact, WorldWrapping.XAxis wrapping) {
         var other = incoming.flight;
         var level = body.subLevel().getLevel();
         var ownDocking = ship.dockingState();
@@ -1060,7 +1065,7 @@ public final class SableShipFlight implements ShipFlightControl {
         }
         int offset = primary.layout.nodes().size();
         var layout = ShipDocking.merge(primary.layout, incoming.layout, frame, first, second);
-        if (layout == null || !layout.isValidLayout() || !fitsDockedLayout(layout, offset, other)) {
+        if (layout == null || !layout.isValidLayout() || !fitsDockedLayout(layout, offset, other, wrapping)) {
             return false;
         }
         var ownState = ownDocking.snapshot(primary.layout, state.stage(), ship.dockingIdentity());
@@ -1078,7 +1083,7 @@ public final class SableShipFlight implements ShipFlightControl {
         try {
             var subLevel = next.body.subLevel();
             var center = subLevel.logicalPose().position();
-            var total = momentum(primary.motion, center).add(other.momentum(incoming.motion, center));
+            var total = momentum(primary.motion, center, wrapping).add(other.momentum(incoming.motion, center, wrapping));
             var mass = subLevel.getMassTracker();
             next.setMotion(new Motion(vec(center), vec(total.velocity(mass.getMass())), primary.motion.orientation(),
                     vec(total.spin(mass.getInverseInertiaTensor(), primary.motion.orientation()))));
@@ -1109,7 +1114,7 @@ public final class SableShipFlight implements ShipFlightControl {
         return true;
     }
 
-    private boolean fitsDockedLayout(ShipDesign layout, int offset, SableShipFlight other) {
+    private boolean fitsDockedLayout(ShipDesign layout, int offset, SableShipFlight other, WorldWrapping.XAxis wrapping) {
         var level = body.subLevel().getLevel();
         for (var node : layout.nodes().subList(offset, layout.nodes().size())) {
             var local = node.bounds();
@@ -1131,7 +1136,7 @@ public final class SableShipFlight implements ShipFlightControl {
             }
             for (var neighbor : Sable.HELPER.getAllIntersecting(level, new BoundingBox3d(interior))) {
                 if (neighbor != body.subLevel() && neighbor != other.body.subLevel() && !neighbor.isRemoved()
-                        && neighbor.boundingBox().toMojang().intersects(interior)) {
+                        && wrapping.nearestCopy(world.getCenter(), neighbor.boundingBox().toMojang()).intersects(interior)) {
                     return false;
                 }
             }
@@ -1326,16 +1331,17 @@ public final class SableShipFlight implements ShipFlightControl {
         int distance = level.dimension().equals(BlockSpaceProgram.ORBITAL_SPACE) ? 0 : ShipServerConfig.DISTANCE.get();
         long lifetime = ShipServerConfig.LIFETIME.get() * 20L;
         double rangeSquared = (double) distance * distance;
+        var wrapping = WorldWrapping.in(level);
         var debris = flights.active.values().stream()
                 .filter(flight -> !flight.ship.isBenchmark() && flight.isDebris() && !flight.body.subLevel().isRemoved())
                 .toList();
         List<SableShipFlight> remaining = new ArrayList<>();
         for (var flight : debris) {
-            var center = flight.body.subLevel().logicalPose().position();
+            var center = vec(flight.body.subLevel().logicalPose().position());
             boolean expired = lifetime > 0 && level.getGameTime() - flight.ship.debrisSince() >= lifetime;
             boolean tooFar = distance > 0 && !level.players().isEmpty() && level.players().stream().noneMatch(player -> {
                 var position = Sable.HELPER.projectOutOfSubLevel(level, player.position());
-                return center.distanceSquared(position.x, position.y, position.z) <= rangeSquared;
+                return wrapping.delta(center, position).lengthSqr() <= rangeSquared;
             });
             if (expired || tooFar) {
                 flight.ship.discard();
@@ -1538,7 +1544,7 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     private static double heightAboveGround(ServerLevel level, @Nullable PlanetFlightProperties planet, Vector3dc point) {
-        BlockPos pos = BlockPos.containing(point.x(), point.y(), point.z());
+        BlockPos pos = WorldWrapping.in(level).fold(BlockPos.containing(point.x(), point.y(), point.z()));
         var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
         double ground = chunk == null ? (planet == null ? level.getSeaLevel() : planet.seaLevel())
                 : chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX() & 15, pos.getZ() & 15) + 1;
@@ -1566,7 +1572,7 @@ public final class SableShipFlight implements ShipFlightControl {
                     : new DockingContact(second, secondPort, first, firstPort);
         }
 
-        boolean isAligned(Map<SableShipFlight, DockingShip> candidates, CaptureLimits limits) {
+        boolean isAligned(Map<SableShipFlight, DockingShip> candidates, CaptureLimits limits, WorldWrapping.XAxis wrapping) {
             var a = candidates.get(first);
             var b = candidates.get(second);
             if (a == null || b == null) {
@@ -1575,7 +1581,7 @@ public final class SableShipFlight implements ShipFlightControl {
             var start = a.port(firstPort);
             var end = b.port(secondPort);
             return start != null && end != null && ShipDocking.capture(start.port, end.port, a.relativeOrientation(b),
-                    end.position.subtract(start.position), Vec3.ZERO, limits) != null;
+                    wrapping.delta(start.position, end.position), Vec3.ZERO, limits) != null;
         }
     }
 

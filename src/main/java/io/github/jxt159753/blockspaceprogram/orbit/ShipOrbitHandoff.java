@@ -6,6 +6,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
 import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight;
 import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight.Motion;
+import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.UUID;
@@ -46,6 +47,7 @@ final class ShipOrbitHandoff {
                 continue;
             }
             var body = system.findBody(level.dimension().location());
+            var wrapping = WorldWrapping.in(level);
             var boundary = boundary(level, body);
             double ascentY = boundary == null ? Double.POSITIVE_INFINITY : boundary.seaLevel() + boundary.ascent();
             var ascents = SableShipFlight.takeAscents(level, ascentY);
@@ -64,7 +66,7 @@ final class ShipOrbitHandoff {
                     if (!PlanetFrame.isInProjection(body, motion.center())) {
                         continue;
                     }
-                    var frame = PlanetFrame.atDimension(system, body, boundary.seaLevel(), motion.center(),
+                    var frame = PlanetFrame.atDimension(system, body, boundary.seaLevel(), wrapping.fold(motion.center()),
                             data.orbitSeconds());
                     orbit = fit(body, frame.toOrbit(motion.velocity()), data.orbitSeconds());
                     if (flight.carriesPlayer()) {
@@ -124,14 +126,15 @@ final class ShipOrbitHandoff {
                 // Use the boundary state even when a fast ship has passed through it during this tick.
                 var state = system.relativeState(orbit, crossing);
                 var frame = PlanetFrame.atOrbit(system, body, boundary.seaLevel(), state.position(), crossing);
-                if (!validPosition(level, frame.dimensionPosition())) {
+                var position = WorldWrapping.in(level).fold(frame.dimensionPosition());
+                if (!validPosition(level, position)) {
                     continue;
                 }
-                boolean ready = requestDescentChunks(level, frame.dimensionPosition());
+                boolean ready = requestDescentChunks(level, position);
                 if (crossing > now || !ready) {
                     continue;
                 }
-                var motion = toDimension(ship, frame, frame.dimensionPosition(), frame.toDimensionVelocity(state.velocity()));
+                var motion = toDimension(ship, frame, position, frame.toDimensionVelocity(state.velocity()));
                 checkEnergy(body, state, PlanetFrame.atDimension(system, body, boundary.seaLevel(), motion.center(), crossing)
                         .toOrbit(motion.velocity()));
                 var restored = restoreFlight(data, level, ship, motion, frame.dimensionToInertialRotation().conjugate(), true);
@@ -171,11 +174,13 @@ final class ShipOrbitHandoff {
         }
         var departure = system.body(level.dimension().location());
         var motion = flight.motion();
-        var frame = PlanetFrame.atDimension(system, departure, seaLevel(departure), motion.center(), data.orbitSeconds());
+        var position = WorldWrapping.in(level).fold(motion.center());
+        var frame = PlanetFrame.atDimension(system, departure, seaLevel(departure), position, data.orbitSeconds());
         storeFlight(data, ship, motion, orbit, frame.dimensionToInertialRotation());
     }
 
-    static void placeInDimension(ServerLevel level, UUID id, Vec3 position, Vec3 velocity) {
+    static Vec3 placeInDimension(ServerLevel level, UUID id, Vec3 requested, Vec3 velocity) {
+        Vec3 position = WorldWrapping.in(level).fold(requested);
         if (!validPosition(level, position) || !Double.isFinite(velocity.lengthSqr())) {
             throw new IllegalArgumentException("Expected a position inside the world and a finite velocity");
         }
@@ -195,6 +200,7 @@ final class ShipOrbitHandoff {
             }
             data.remove(id);
         }
+        return position;
     }
 
     static void storeFlight(OrbitalSavedData data, AssembledShipEntity ship, Motion motion, Orbit orbit,
@@ -270,7 +276,7 @@ final class ShipOrbitHandoff {
     }
 
     private static boolean requestDescentChunks(ServerLevel level, Vec3 position) {
-        var chunk = new ChunkPos(BlockPos.containing(position));
+        var chunk = new ChunkPos(WorldWrapping.in(level).fold(BlockPos.containing(position)));
         var chunks = level.getChunkSource();
         // Let vanilla schedule generation. Block-ticking readiness includes the surrounding 3x3 chunks.
         chunks.addRegionTicket(DESCENT_TICKET, chunk, 2, chunk);
@@ -286,7 +292,7 @@ final class ShipOrbitHandoff {
             var flight = ship.activeFlight();
             var before = flight.motion();
             var localToInertial = OrbitalRegion.toInertialRotation();
-            var motion = toDimension(frame, frame.dimensionPosition(), velocity,
+            var motion = toDimension(frame, WorldWrapping.in(level).fold(frame.dimensionPosition()), velocity,
                     new Quaterniond(localToInertial).mul(before.orientation()), OrbitalRegion.toInertial(before.angularVelocity()));
             return flight.transfer(level, motion, frame.dimensionToInertialRotation().conjugate().mul(localToInertial), true) != null;
         }

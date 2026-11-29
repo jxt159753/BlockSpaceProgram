@@ -1,4 +1,5 @@
 {
+  "generator.blockspaceprogram.planet": "BlockSpaceProgram 母星",
   "orbit.blockspaceprogram.contact_distance": "飛船 · %s 公尺",
   "orbit.blockspaceprogram.warp.rate": "軌道時間 %s 倍",
   "orbit.blockspaceprogram.warp.in_orbit": "進入軌道空間後可加速軌道時間。",
