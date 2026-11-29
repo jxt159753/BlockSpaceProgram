@@ -304,7 +304,7 @@ public final class PlanetSkyClient {
                 // The map blend uses the physical camera position even there.
                 Vec3 eye = region == null && altitude < 0
                         ? observer.position().add(observer.up().scale(altitude)) : observer.position();
-                renderBodies(system, observer, eye, seconds, region == null ? dimension : null, globeOpacity);
+                renderBodies(system, observer, eye, seconds, region == null ? dimension : null, globeOpacity, horizon);
             } else if (globeOpacity > 0) {
                 shader.safeGetUniform("BodyOpacity").set(globeOpacity);
                 shader.safeGetUniform("Horizon").set(-1.0F);
@@ -323,7 +323,7 @@ public final class PlanetSkyClient {
     }
 
     private static void renderBodies(OrbitalSystem system, PlanetSkyProjection.Observer observer, Vec3 eye, double seconds,
-                                     @Nullable ResourceLocation localDimension, float globeOpacity) {
+                                     @Nullable ResourceLocation localDimension, float globeOpacity, float horizon) {
         var visible = new ArrayList<Disc>();
         for (var body : system.bodies()) {
             boolean local = body.id().equals(localDimension);
@@ -348,7 +348,7 @@ public final class PlanetSkyClient {
             boolean local = disc.dimension().equals(localDimension);
             shader.safeGetUniform("BodyOpacity").set(local ? globeOpacity : 1.0F);
             // Only the local surface can lie below the geometric horizon.
-            if (local) shader.safeGetUniform("Horizon").set(-1.0F);
+            shader.safeGetUniform("Horizon").set(local ? -1.0F : horizon);
             drawBody(disc, true);
         }
     }
@@ -373,6 +373,8 @@ public final class PlanetSkyClient {
                 edgeDensity = (float) Math.exp(-properties.atmosphereTop() / properties.scaleHeight());
             }
             shader.safeGetUniform("BodyAtmosphere").set((float) relativeRadius + height, scale, edgeDensity);
+            shader.safeGetUniform("TerrainClip").set(disc.mode() == LOCAL_ATMOSPHERIC_GLOBE
+                    ? (float) (4.0 * viewDistance() / disc.distance()) : 0.0F);
             setColor("LimbDayColor", appearance.atmosphere().limbDayColor());
             setColor("LimbTwilightColor", appearance.atmosphere().limbTwilightColor());
             shader.safeGetUniform("CloudOpacity").set(appearance.cloudOpacity());
