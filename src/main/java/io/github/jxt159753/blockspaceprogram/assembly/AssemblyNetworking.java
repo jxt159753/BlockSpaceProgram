@@ -1,6 +1,8 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.client.HandoffTransition;
+import java.util.UUID;
 import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -12,14 +14,20 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Quaterniondc;
+import org.joml.Quaternionf;
 
 public final class AssemblyNetworking {
     private AssemblyNetworking() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("2");
+        registrar.optional().playToClient(Handoff.TYPE, Handoff.CODEC,
+                (payload, context) -> HandoffTransition.receive(payload));
         registrar.playToServer(Place.TYPE, Place.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) {
                 AssemblyMenu menu = activeMenu(player, payload.container(), payload.revision());
@@ -53,6 +61,31 @@ public final class AssemblyNetworking {
     private static AssemblyMenu activeMenu(ServerPlayer player, int container, int revision) {
         return player.containerMenu instanceof AssemblyMenu menu && menu.containerId == container
                 && menu.accepts(player, revision) ? menu : null;
+    }
+
+    static void sendHandoff(ServerPlayer player, AssembledShipEntity destination, Quaterniondc rotation, boolean seated) {
+        if (NetworkRegistry.hasChannel(player.connection, Handoff.TYPE.id())) {
+            PacketDistributor.sendToPlayer(player, new Handoff(destination.level().dimension().location(),
+                    destination.getUUID(), destination.getId(), new Quaternionf(rotation), seated));
+        }
+    }
+
+    public record Handoff(ResourceLocation target, UUID ship, int entityId, Quaternionf rotation, boolean seated)
+            implements CustomPacketPayload {
+        private static final Type<Handoff> TYPE = payloadType("flight_handoff");
+        private static final StreamCodec<FriendlyByteBuf, Handoff> CODEC = StreamCodec.of((buf, handoff) -> {
+            buf.writeResourceLocation(handoff.target);
+            buf.writeUUID(handoff.ship);
+            buf.writeVarInt(handoff.entityId);
+            buf.writeQuaternion(handoff.rotation);
+            buf.writeBoolean(handoff.seated);
+        }, buf -> new Handoff(buf.readResourceLocation(), buf.readUUID(), buf.readVarInt(),
+                buf.readQuaternion(), buf.readBoolean()));
+
+        @Override
+        public Type<Handoff> type() {
+            return TYPE;
+        }
     }
 
     public enum Action { REMOVE, ADD_STAGE, REMOVE_STAGE, MOVE_ENGINE, MOVE_SEPARATOR, SAVE, LOAD, ASSEMBLE, MOVE_PARACHUTE }

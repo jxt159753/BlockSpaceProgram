@@ -515,7 +515,7 @@ public final class SableShipFlight implements ShipFlightControl {
             Vec3 position = member.pod() >= 0 ? next.seatPosition(player, member.pod())
                     : after.center().add(vec(rotation.transform(vector(member.position().subtract(before.center())))));
             Vec3 velocity = member.standing() ? Vec3.ZERO : next.velocityAt(position);
-            if (movePlayer(player, target, position, velocity, member.yaw(), member.pitch())) {
+            if (next.moveCrew(member, ship, position, velocity, rotation)) {
                 moved.add(member);
                 if (member.standing()) {
                     SableHullInteractions.awaitPlot(player, next.body.subLevel(), position);
@@ -526,7 +526,7 @@ public final class SableShipFlight implements ShipFlightControl {
             }
             for (var previous : moved.reversed()) {
                 Vec3 savedVelocity = previous.standing() ? Vec3.ZERO : previous.velocity();
-                if (movePlayer(previous.player(), source, previous.position(), savedVelocity, previous.yaw(), previous.pitch())) {
+                if (moveCrew(previous, replacement, previous.position(), savedVelocity, new Quaterniond(rotation).conjugate())) {
                     if (previous.standing()) {
                         SableHullInteractions.awaitPlot(previous.player(), body.subLevel(), previous.position());
                     } else if (previous.pod() >= 0) {
@@ -541,6 +541,17 @@ public final class SableShipFlight implements ShipFlightControl {
         moved.forEach(member -> body.subLevel().getTrackingPlayers().remove(member.player().getUUID()));
         removeForOrbit();
         return replacement;
+    }
+
+    private boolean moveCrew(Crew member, AssembledShipEntity source, Vec3 position, Vec3 velocity, Quaterniondc rotation) {
+        var player = member.player();
+        AssemblyNetworking.sendHandoff(player, ship, rotation, member.pod() >= 0);
+        if (movePlayer(player, body.subLevel().getLevel(), position, velocity, member.yaw(), member.pitch())) {
+            return true;
+        }
+        // A veto leaves the player in the source dimension. Cancel the unused marker.
+        AssemblyNetworking.sendHandoff(player, source, new Quaterniond(), member.pod() >= 0);
+        return false;
     }
 
     public ShipFlightControls handoffControls(Quaterniondc rotation, Quaterniondc orientation) {
