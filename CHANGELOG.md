@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.2.0
+
+### English
+
+- Build flyable ships directly from blocks with Sable. Install command seats, engines, RCS and parachutes in the hull, then use the assembly preview to review the default staging, fuel capacity and delta-v before building. Servers can set hull block limits by facility tier.
+- Disassemble a landed, stationary ship back into undamaged blocks and baked parts. Edit the structure in place and assemble it again.
+- Build sealed fuel tanks from tank walls and windows, either in baked parts or directly in a hull. The default capacity is 100 kg per enclosed air block. Right-click a tank wall with an empty hand to check capacity or locate a leak. Newly baked cauldrons no longer add fuel by default. Previously baked parts keep their capacity.
+- Craft four-way RCS thruster blocks alongside the existing single-nozzle thrusters.
+- The assembly table saves each player's design across sessions. Undo and redo up to 64 edits while the table is open. Placement previews and depth clipping are more reliable.
+- Follow the crewed ship's predicted trajectory on the orbit map from launch. Preview manoeuvres during flight and keep the map and selected target through orbital handoffs.
+- See new chemical and electric engine plumes, RCS jets, smoke trails, ground dust and steam. Hear engines, reentry and staging. Camera shake can be adjusted or disabled in the client config.
+- Impacts or overheating now trigger explosions when ship nodes take damage for the first time. Servers can opt into entity damage and terrain destruction.
+- Soften the edges of coastlines and biomes on the home planet's surface map. Fix high-altitude lighting and keep passengers visible during staging.
+
+### 简体中文
+
+- 加装 Sable 后可直接用方块建造飞船。把指令座椅、发动机、RCS 和降落伞装进船体，在组装预览中查看默认分级、燃料容量和 Δv。服务器可按设施等级限制船体方块数。
+- 飞船落地停稳后，可将完好的船体方块和烘焙零件拆回世界。原地修改结构后可再次组装。
+- 用储箱壁和观察窗围出封闭空腔，可在烘焙零件和船体中储存燃料。默认每格空腔储存 100 kg。空手右击储箱壁可查看容量或查找漏点。新烘焙的炼药锅默认不再提供燃料容量。已烘焙的零件保留原容量。
+- 新增四向 RCS 推力块，单向推力器仍可制作。
+- 装配台会保存每位玩家的设计，重新进入游戏后可继续编辑。界面打开时支持撤销和重做最近 64 步，并修复了放置预览和视口裁切问题。
+- 从发射起即可在轨道地图查看载人飞船的预测轨迹，并在飞行中预览机动。进出轨道时保留打开的地图和已选目标。
+- 新增化学与电推进尾焰、RCS 喷流、烟迹、触地烟尘和水面蒸汽，以及发动机、再入和分级音效。可在客户端配置中调整或关闭镜头震动。
+- 撞击或过热首次损坏飞船节点时会触发爆炸。服务器可选择启用实体伤害和地形破坏。
+- 平滑母星颜色图上的海岸线和生物群系边缘。修复高空光照异常，以及分级时乘员模型短暂消失的问题。
+
 ## 0.1.1
 
 ### English
