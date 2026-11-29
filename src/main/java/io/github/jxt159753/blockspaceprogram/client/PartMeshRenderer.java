@@ -18,7 +18,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.Sheets;
@@ -43,6 +45,16 @@ public final class PartMeshRenderer {
     private static final int UV_OFFSET = FORMAT.getOffset(VertexFormatElement.UV0);
     private static final int LIGHT_OFFSET = FORMAT.getOffset(VertexFormatElement.UV2);
     private static final int NORMAL_OFFSET = FORMAT.getOffset(VertexFormatElement.NORMAL);
+    private static final RenderType PLACEMENT_PREVIEW = RenderType.create("bsp_assembly_placement_preview",
+            FORMAT, VertexFormat.Mode.QUADS, 1536, false, true,
+            RenderType.CompositeState.builder()
+                    .setShaderState(RenderStateShard.RENDERTYPE_ENTITY_TRANSLUCENT_CULL_SHADER)
+                    .setTextureState(RenderStateShard.BLOCK_SHEET)
+                    .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
+                    .setLightmapState(RenderStateShard.LIGHTMAP)
+                    .setOverlayState(RenderStateShard.OVERLAY)
+                    .setWriteMaskState(RenderStateShard.COLOR_WRITE)
+                    .createCompositeState(false));
 
     private static final Map<MeshKey, Mesh> MESHES = new LinkedHashMap<>(16, 0.75F, true);
     private static long cachedBytes;
@@ -59,9 +71,18 @@ public final class PartMeshRenderer {
         if (mesh.cutoutBuffer() != null && !BlockSpaceProgram.isIrisShaderPackInUse()) {
             drawCutout(mesh.cutoutBuffer(), poses.last(), light);
         } else {
-            drawBuffered(mesh.cutout(), Sheets.cutoutBlockSheet(), poses.last(), buffers, light, OverlayTexture.NO_OVERLAY);
+            drawBuffered(mesh.cutout(), Sheets.cutoutBlockSheet(), poses.last(), buffers, light, OverlayTexture.NO_OVERLAY, -1);
         }
-        drawBuffered(mesh.translucent(), Sheets.translucentCullBlockSheet(), poses.last(), buffers, light, OverlayTexture.NO_OVERLAY);
+        drawBuffered(mesh.translucent(), Sheets.translucentCullBlockSheet(), poses.last(), buffers, light, OverlayTexture.NO_OVERLAY, -1);
+        poses.popPose();
+    }
+
+    static void renderPreview(BakedPart part, PoseStack poses, MultiBufferSource buffers, int tint) {
+        Mesh mesh = getMesh(part);
+        poses.pushPose();
+        poses.scale(part.scale(), part.scale(), part.scale());
+        drawBuffered(mesh.cutout(), PLACEMENT_PREVIEW, poses.last(), buffers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, tint);
+        drawBuffered(mesh.translucent(), PLACEMENT_PREVIEW, poses.last(), buffers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, tint);
         poses.popPose();
     }
 
@@ -73,8 +94,8 @@ public final class PartMeshRenderer {
         poses.translate((1 - size.x * fit) / 2, (1 - size.y * fit) / 2, (1 - size.z * fit) / 2);
         float previewScale = fit * part.scale();
         poses.scale(previewScale, previewScale, previewScale);
-        drawBuffered(mesh.cutout(), Sheets.cutoutBlockSheet(), poses.last(), buffers, light, overlay);
-        drawBuffered(mesh.translucent(), Sheets.translucentCullBlockSheet(), poses.last(), buffers, light, overlay);
+        drawBuffered(mesh.cutout(), Sheets.cutoutBlockSheet(), poses.last(), buffers, light, overlay, -1);
+        drawBuffered(mesh.translucent(), Sheets.translucentCullBlockSheet(), poses.last(), buffers, light, overlay, -1);
         poses.popPose();
     }
 
@@ -219,7 +240,7 @@ public final class PartMeshRenderer {
     }
 
     private static void drawBuffered(byte[] vertices, RenderType type, PoseStack.Pose pose, MultiBufferSource buffers,
-            int light, int overlay) {
+            int light, int overlay, int tint) {
         if (vertices.length == 0) {
             return;
         }
@@ -232,6 +253,9 @@ public final class PartMeshRenderer {
             int rgba = i + COLOR_OFFSET;
             int color = FastColor.ARGB32.color(vertices[rgba + 3] & 255,
                     vertices[rgba] & 255, vertices[rgba + 1] & 255, vertices[rgba + 2] & 255);
+            if (tint != -1) {
+                color = FastColor.ARGB32.multiply(color, tint);
+            }
             int uv = i + UV_OFFSET;
             int bakedLight = i + LIGHT_OFFSET;
             int blockLight = Math.max(light & 0xFFFF, data.getShort(bakedLight) & 0xFFFF);

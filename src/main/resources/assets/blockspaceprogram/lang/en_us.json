@@ -63,6 +63,7 @@
   "block.blockspaceprogram.baking_table.connector_size": "Connector sizes at %s share no permitted scale.",
   "assembly.blockspaceprogram.parts": "Parts %s / %s",
   "assembly.blockspaceprogram.part_number": "Part #%s",
+  "assembly.blockspaceprogram.part_label": "%1$s · %2$s",
   "assembly.blockspaceprogram.preview_size": "Connector %s × %s blocks",
   "assembly.blockspaceprogram.stack": "Stack",
   "assembly.blockspaceprogram.surface": "Surface",
