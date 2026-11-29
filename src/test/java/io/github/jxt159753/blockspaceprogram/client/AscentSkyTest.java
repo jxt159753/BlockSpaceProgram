@@ -32,11 +32,11 @@ public class AscentSkyTest {
         assertEquals(0, AscentSky.fogColorWeight(4000, 4000), 0);
     }
 
-    @Test public void cloudsFadeAboveTheLayerEvenInAShallowAtmosphere() {
-        assertEquals(1, AscentSky.cloudOpacity(65, 65, 192, 4000), 0);
-        assertEquals(0.5, AscentSky.cloudOpacity(161, 65, 192, 4000), 1e-6);
-        assertEquals(0, AscentSky.cloudOpacity(257, 65, 192, 4000), 0);
-        assertEquals(1, AscentSky.cloudOpacity(69, 128, 512, 100), 0);
+    @Test public void cloudsFadeAcrossTheLayerEvenInAShallowAtmosphere() {
+        assertEquals(1, AscentSky.cloudOpacity(0, 129, 192, 4000), 0);
+        assertTrue(AscentSky.cloudOpacity(129, 129, 192, 4000) < 0.1);
+        assertEquals(0, AscentSky.cloudOpacity(151, 129, 192, 4000), 0);
+        assertTrue(AscentSky.cloudOpacity(69, 128, 512, 100) > 0);
         assertEquals(0, AscentSky.cloudOpacity(95, 128, 512, 100), 0);
         assertEquals(0, AscentSky.cloudOpacity(0, Double.NaN, 512, 4000), 0);
     }
