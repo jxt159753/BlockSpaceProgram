@@ -1,0 +1,141 @@
+"""Generate the original ship sounds with Python 3 and FFmpeg (libvorbis)."""
+
+import io
+import math
+from pathlib import Path
+import random
+import struct
+import subprocess
+import wave
+
+
+RATE = 32_000
+OUTPUT = Path(__file__).resolve().parents[1] / "src/main/resources/assets/blockspaceprogram/sounds/ship"
+
+
+def lowpass(samples, cutoff):
+    decay = math.exp(-math.tau * cutoff / RATE)
+    previous = 0
+    # Warm up with one full period so the filter also wraps across the loop seam.
+    for sample in samples:
+        previous = decay * previous + (1 - decay) * sample
+    filtered = []
+    for sample in samples:
+        previous = decay * previous + (1 - decay) * sample
+        filtered.append(previous)
+    return filtered
+
+
+def noise_band(samples, low, high):
+    high_cut = lowpass(lowpass(samples, high), high)
+    low_cut = lowpass(lowpass(high_cut, low), low)
+    band = [top - bottom for top, bottom in zip(high_cut, low_cut)]
+    rms = math.sqrt(sum(sample * sample for sample in band) / len(band))
+    return [sample / rms for sample in band]
+
+
+def sine(frequency, time, phase=0):
+    return math.sin(math.tau * frequency * time + phase)
+
+
+def attack(time, duration):
+    return min(time / duration, 1)
+
+
+def strike(time, decay):
+    return attack(max(0, time), 0.004) * math.exp(-decay * max(0, time))
+
+
+def chemical(t, bass, fire, crackle):
+    pulse = 0.87 + 0.09 * sine(4.5, t) + 0.04 * sine(13.25, t, 0.5)
+    return pulse * (0.50 * bass + 0.30 * fire + 0.13 * crackle) + 0.12 * sine(57, t)
+
+
+def electric(t, air, hiss):
+    pulse = 0.84 + 0.12 * sine(6, t) + 0.04 * sine(17, t)
+    tone = 0.28 * sine(233, t, 0.3 * sine(13, t)) + 0.16 * sine(466, t) + 0.05 * sine(694, t)
+    return pulse * (tone + 0.21 * air + 0.09 * hiss)
+
+
+def rcs(t, air, hiss):
+    return (0.90 + 0.07 * sine(8.5, t) + 0.03 * sine(16, t)) * (0.20 * air + 0.55 * hiss)
+
+
+def reentry(t, buffeting, wind, edge):
+    gust = 0.83 + 0.11 * sine(3.25, t) + 0.06 * sine(7.5, t)
+    return gust * (0.43 * buffeting + 0.40 * wind) + 0.14 * edge
+
+
+def ignition(t, bass, gas, spark):
+    flame = attack(t, 0.07) * math.exp(-6.6 * t)
+    starter = strike(t - 0.015, 46)
+    return flame * (0.58 * bass + 0.54 * gas + 0.14 * sine(86, t)) + 0.48 * starter * spark
+
+
+def separation(t, bass, crack):
+    pop = strike(t, 29) * (0.52 * bass + 0.43 * crack + 0.26 * sine(118, t))
+    release = strike(t - 0.065, 17) * (0.36 * bass + 0.20 * sine(347, t) + 0.10 * sine(691, t))
+    return pop + release
+
+
+def parachute(t, cloth, snap):
+    flap = attack(t, 0.12) * math.exp(-5.4 * t) * (0.77 + 0.23 * sine(15, t))
+    line = strike(t - 0.11, 30) + 0.6 * strike(t - 0.23, 29)
+    return 0.64 * flap * cloth + 0.30 * line * snap
+
+
+def dock(t, impact, metal):
+    clank = strike(t, 19) * (0.50 * impact + 0.32 * sine(325, t) + 0.14 * sine(887, t))
+    lock = strike(t - 0.091, 24) * (0.26 * metal + 0.26 * sine(463, t) + 0.15 * sine(1201, t))
+    return clank + lock
+
+
+def explosion(t, bass, blast, crackle):
+    shock = strike(t, 23) * (0.47 * blast + 0.38 * crackle)
+    tail = attack(t, 0.025) * math.exp(-3.8 * t)
+    rumble = 0.66 * bass + 0.23 * blast + 0.20 * sine(63, t, 1.8 * math.exp(-6 * t))
+    return shock + tail * rumble
+
+
+def generate(path, seconds, seed, bands, blend, loop, peak):
+    count = round(seconds * RATE)
+    rng = random.Random(seed)
+    white = [rng.uniform(-1, 1) for _ in range(count)]
+    layers = [noise_band(white, low, high) for low, high in bands]
+    signal = [math.tanh(blend(index / RATE, *parts)) for index, parts in enumerate(zip(*layers))]
+    if not loop:
+        fade = round(0.035 * RATE)
+        for index in range(fade):
+            signal[-1 - index] *= index / fade
+    scale = peak * 32767 / max(abs(sample) for sample in signal)
+    pcm = struct.pack(f"<{count}h", *(round(sample * scale) for sample in signal))
+    wav = io.BytesIO()
+    with wave.open(wav, "wb") as audio:
+        audio.setparams((1, 2, RATE, count, "NONE", "not compressed"))
+        audio.writeframes(pcm)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "wav", "-i", "pipe:0", "-map_metadata", "-1",
+         "-c:a", "libvorbis", "-q:a", "5", "-fflags", "+bitexact", str(path)],
+        input=wav.getvalue(), check=True,
+    )
+
+
+def main():
+    clips = [
+        ("engine/chemical", 4.0, 18601, [(18, 130), (115, 740), (580, 2850)], chemical, True, 0.91),
+        ("engine/electric", 3.0, 18602, [(150, 1040), (780, 4700)], electric, True, 0.72),
+        ("engine/ignite", 0.59, 18603, [(24, 220), (180, 970), (1200, 5200)], ignition, False, 0.88),
+        ("rcs", 2.0, 18604, [(180, 1150), (790, 5700)], rcs, True, 0.72),
+        ("reentry", 4.0, 18605, [(23, 140), (110, 1100), (780, 4100)], reentry, True, 0.82),
+        ("stage_separate", 0.48, 18606, [(40, 390), (570, 5000)], separation, False, 0.88),
+        ("parachute_open", 0.82, 18607, [(180, 2100), (880, 4800)], parachute, False, 0.79),
+        ("dock", 0.59, 18608, [(55, 440), (400, 3500)], dock, False, 0.80),
+        ("explosion", 1.64, 18609, [(18, 155), (120, 720), (570, 4050)], explosion, False, 0.94),
+    ]
+    for name, *parameters in clips:
+        generate(OUTPUT / (name + ".ogg"), *parameters)
+
+
+if __name__ == "__main__":
+    main()

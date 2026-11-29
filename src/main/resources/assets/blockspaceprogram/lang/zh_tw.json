@@ -423,5 +423,14 @@
   "flight.blockspaceprogram.rcs_off": "RCS 關閉",
   "assembly.blockspaceprogram.rcs_translation": "RCS 平移推力",
   "assembly.blockspaceprogram.rcs_thrust": "%s  %s N",
-  "assembly.blockspaceprogram.rcs_unavailable": "%s  無法純平移"
+  "assembly.blockspaceprogram.rcs_unavailable": "%s  無法純平移",
+  "subtitles.blockspaceprogram.ship_engine_chemical": "化學引擎轟鳴",
+  "subtitles.blockspaceprogram.ship_engine_electric": "電推進引擎嗡鳴",
+  "subtitles.blockspaceprogram.ship_engine_ignite": "引擎點火",
+  "subtitles.blockspaceprogram.ship_rcs": "RCS 噴氣",
+  "subtitles.blockspaceprogram.ship_reentry": "再入氣流呼嘯",
+  "subtitles.blockspaceprogram.ship_stage_separate": "分級分離",
+  "subtitles.blockspaceprogram.ship_parachute_open": "降落傘展開",
+  "subtitles.blockspaceprogram.ship_dock": "對接口鎖定",
+  "subtitles.blockspaceprogram.ship_explosion": "飛船爆炸"
 }

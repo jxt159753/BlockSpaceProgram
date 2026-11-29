@@ -31,12 +31,16 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Unit;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -194,11 +198,16 @@ public final class SableShipFlight implements ShipFlightControl {
         var planet = profile == null ? null : profile.flight();
         var wrapping = WorldWrapping.in(level);
         Predicate<BlockPos> protectedBlock = pos -> SableHullInteractions.inSubLevel(level, pos);
-        for (var batch : flights.explosions.values()) {
-            for (var blast : batch.blasts()) {
+        for (var entry : flights.explosions.entrySet()) {
+            var source = entry.getKey();
+            var flight = source.activeFlight();
+            for (var blast : entry.getValue().blasts()) {
                 var position = wrapping.fold(vec(blast.center()));
                 float density = (float) relativeDensity(level, planet, blast.center());
-                ShipExplosions.explode(level, position, blast.strength(), density, protectedBlock);
+                var explosion = new AssemblyNetworking.ShipExplosion(position, blast.strength(), density);
+                AssemblyNetworking.sendShipExplosion(level, explosion, SableShipFlight::worldPosition,
+                        player -> player.getRootVehicle() == source || flight != null && flight.carries(player));
+                ShipExplosions.explode(level, position, explosion.radius(), protectedBlock);
             }
         }
         flights.explosions.clear();
@@ -768,6 +777,27 @@ public final class SableShipFlight implements ShipFlightControl {
         return vec(body.subLevel().logicalPose().transformPosition(vector(local.add(plotPosition()))));
     }
 
+    private static void playShipSound(ServerLevel level, Holder<SoundEvent> sound, Vec3 position, float volume,
+            Predicate<ServerPlayer> onboard) {
+        float density = (float) relativeDensity(level, PlanetFlightProperties.in(level), vector(position));
+        double range = sound.value().getRange(volume);
+        long seed = level.random.nextLong();
+        var wrapping = WorldWrapping.in(level);
+        for (var player : level.players()) {
+            Vec3 listener = worldPosition(player);
+            Vec3 center = wrapping.nearestCopy(listener, position);
+            if (listener.distanceToSqr(center) >= range * range) {
+                continue;
+            }
+            boolean carried = onboard.test(player);
+            float gain = volume * ShipSoundMix.gain(density, carried);
+            if (gain > 0) {
+                player.connection.send(new ClientboundSoundPacket(sound, SoundSource.NEUTRAL, center.x, center.y, center.z,
+                        gain, ShipSoundMix.pitch(density, carried), seed));
+            }
+        }
+    }
+
     private double mass() {
         return body.subLevel().getMassTracker().getMass();
     }
@@ -1151,7 +1181,10 @@ public final class SableShipFlight implements ShipFlightControl {
         ShipDesign closed = ShipDocking.closeAlignedPorts(design, state.damagedParts(), released);
         if (closed != design && !closed.equals(overBudgetClosure)) {
             if (closed.flightLayoutBytes(ship.registryAccess()) <= ShipDesign.MAX_FLIGHT_LAYOUT_BYTES) {
+                var link = closed.links().get(design.links().size());
+                Vec3 contact = worldPoint(design.nodes().get(link.first().node()).point(link.first().anchor()));
                 updateGraph(closed, state.stage(), ship.dockingState());
+                playShipSound(body.subLevel().getLevel(), BlockSpaceProgram.SHIP_DOCK, contact, 0.9F, this::carries);
                 design = closed;
             } else {
                 overBudgetClosure = closed;
@@ -1284,6 +1317,7 @@ public final class SableShipFlight implements ShipFlightControl {
         incomingStanding.forEach(rider -> next.moveHullRider(rider.player(), frame.point(rider.local())));
         other.removeForOrbit();
         removeBodyNow();
+        playShipSound(level, BlockSpaceProgram.SHIP_DOCK, next.worldPoint(first.center()), 0.9F, next::carries);
         return true;
     }
 
@@ -1361,10 +1395,12 @@ public final class SableShipFlight implements ShipFlightControl {
             return null;
         }
         Set<Integer> cuts = new HashSet<>();
+        Vec3 separation = Vec3.ZERO;
         for (int index = 0; index < design.links().size(); index++) {
             var link = design.links().get(index);
             if (link.separable() && link.separationStage() == stage) {
                 cuts.add(index);
+                separation = separation.add(design.nodes().get(link.first().node()).point(link.first().anchor()));
             }
         }
         List<UUID> separatedShipIds = List.of();
@@ -1372,7 +1408,13 @@ public final class SableShipFlight implements ShipFlightControl {
             state.setStage(stage);
             syncStatus(false);
         } else {
+            var level = body.subLevel().getLevel();
+            Vec3 position = worldPoint(separation.scale(1.0 / cuts.size()));
+            var passengers = level.players().stream().filter(this::carries).toList();
             separatedShipIds = cutLinks(design, cuts, design.components(cuts), stage, ship.dockingState());
+            if (!separatedShipIds.isEmpty()) {
+                playShipSound(level, BlockSpaceProgram.SHIP_STAGE_SEPARATE, position, 1, passengers::contains);
+            }
         }
         return new ShipFlightEvent(ship, ShipFlightEvent.Kind.STAGE_CHANGED, ship.activeStage(), separatedShipIds);
     }
@@ -1695,7 +1737,13 @@ public final class SableShipFlight implements ShipFlightControl {
                 var position = pose.transformPosition(mount.point.add(origin.getX(), origin.getY(), origin.getZ(), new Vector3d()));
                 height = heightAboveGround(level, planet, position);
             }
-            mount.deployment = mount.deployment.advance(mount.performance, armed, disabled, pressure, speed, height, seconds);
+            var previous = mount.deployment;
+            mount.deployment = previous.advance(mount.performance, armed, disabled, pressure, speed, height, seconds);
+            var phase = mount.deployment.phase();
+            if (phase != previous.phase() && (phase == ParachuteDeployment.Phase.SEMI_OPEN
+                    || phase == ParachuteDeployment.Phase.FULL_OPEN)) {
+                playShipSound(level, BlockSpaceProgram.SHIP_PARACHUTE_OPEN, worldPoint(vec(mount.point)), 0.8F, this::carries);
+            }
             double area = mount.deployment.dragArea(mount.performance);
             if (area > 0 && density > 0 && speed > 0) {
                 var direction = airVelocity.div(speed);
