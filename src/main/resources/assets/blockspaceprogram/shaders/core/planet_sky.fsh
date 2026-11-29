@@ -10,6 +10,7 @@ uniform vec3 PrimeMeridian;
 uniform int SurfaceSeed;
 uniform float Density;
 uniform float SkyDensity;
+uniform float BodyOpacity;
 uniform float Weather;
 uniform float StarBrightness;
 uniform float HaloRadius;
@@ -351,7 +352,7 @@ void main() {
         Air air = traceAtmosphere(ray, alongRay, shellDiscriminant, distance, coverage);
         float opacity = 1.0 - (1.0 - coverage) * air.transmission.b;
         fragColor = vec4(opacity * sky + transmission * (air.scatter + coverage * air.transmission * color),
-                         opacity);
+                         opacity) * BodyOpacity;
         return;
     }
     vec3 disk = sky + transmission * color;
@@ -359,5 +360,5 @@ void main() {
         // Expose the solar disk without clipping away the sunset tint.
         disk /= max(1.0, max(disk.r, max(disk.g, disk.b)));
     }
-    fragColor = vec4(coverage * disk + halo, coverage);
+    fragColor = vec4(coverage * disk + halo, coverage) * BodyOpacity;
 }

@@ -1,0 +1,37 @@
+package io.github.jxt159753.blockspaceprogram.client;
+
+/** Height-dependent sky and terrain transitions, in blocks above the profile's sea level. */
+final class AscentSky {
+    private AscentSky() {}
+
+    static float globeOpacity(double altitude, double viewDistance) {
+        return smooth(altitude / viewDistance - 0.25);
+    }
+
+    static float skyDensity(float density, float globeOpacity) {
+        return density * (1 - globeOpacity * (1 - smooth(density / 0.5)));
+    }
+
+    static float cloudOpacity(double altitude, double cloudAltitude, double viewDistance, double atmosphereTop) {
+        if (!Double.isFinite(cloudAltitude) || atmosphereTop <= 0) return 0;
+        double end = Math.min(cloudAltitude + viewDistance, atmosphereTop * 0.95);
+        double start = Math.min(cloudAltitude, end - Math.min(viewDistance, atmosphereTop * 0.25));
+        return 1 - smooth((altitude - start) / (end - start));
+    }
+
+    static float fogOffset(double altitude, double viewDistance, double atmosphereTop) {
+        // A vanilla cylinder uses max(horizontal, vertical) distance. Move both fog planes
+        // beyond the ground below the camera, then beyond the far clip plane at the top.
+        return (float) (Math.max(0, altitude) * smooth(altitude / viewDistance)
+                + 4 * viewDistance * smooth(altitude / atmosphereTop));
+    }
+
+    static float fogColorWeight(double altitude, double atmosphereTop) {
+        return 1 - smooth(altitude / atmosphereTop);
+    }
+
+    private static float smooth(double t) {
+        t = Math.clamp(t, 0, 1);
+        return (float) (t * t * (3 - 2 * t));
+    }
+}
