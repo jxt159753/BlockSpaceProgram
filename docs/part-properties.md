@@ -51,7 +51,7 @@
 | 内置材料 | 耐热温度 |
 | --- | ---: |
 | 木板 | 450 K |
-| 降落伞 | 650 K |
+| 指令舱座椅、降落伞 | 650 K |
 | 铁块、粗铁块、铁矿石、空炼药锅、连接接口、整流罩板 | 800 K |
 | 燃烧室 | 900 K |
 | 喷管段 | 1,000 K |
@@ -98,7 +98,7 @@
 
 ## 零件类型
 
-将喷管和座椅方块的 ID 分别加入下面两个方块标签。两个标签的内置内容均为空。例如可在 `engine_nozzles.json` 写入 `{"values":["minecraft:cut_copper"]}`，让上例的切制铜块充当测试用喷管。
+`command_seats` 默认含 `blockspaceprogram:command_seat`。`engine_nozzles` 的内置内容为空。例如可在 `engine_nozzles.json` 写入 `{"values":["minecraft:cut_copper"]}`，让上例的切制铜块充当测试用喷管。要替换内置座椅，用优先级更高的数据包提供同名标签，写入 `"replace": true` 和所需的 `values`。
 
 - 没有燃烧室时，`data/blockspaceprogram/tags/block/engine_nozzles.json` 中的方块可充当喷口。有汇总推力和真空比冲时，每个喷口算一台发动机，结构具备 `ENGINE` 类型。有燃烧室的零件按相连的喷管段识别发动机。
 - `data/blockspaceprogram/tags/block/command_seats.json` 中的方块使结构具备指令舱类型 `COMMAND_POD`。

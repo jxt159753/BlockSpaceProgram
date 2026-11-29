@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "blockspaceprogram:block/command_seat" },
+    "facing=east": { "model": "blockspaceprogram:block/command_seat", "y": 90 },
+    "facing=south": { "model": "blockspaceprogram:block/command_seat", "y": 180 },
+    "facing=west": { "model": "blockspaceprogram:block/command_seat", "y": 270 }
+  }
+}
