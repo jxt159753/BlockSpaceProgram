@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
@@ -22,7 +23,7 @@ import org.joml.Vector3dc;
 
 /** Properties fixed when a structure becomes a part or a hull node, in its local block coordinates. */
 public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, InertiaTensor inertia, Set<PartType> types,
-        List<PartEngine> engines, List<PartParachute> parachutes, List<PartRcsThruster> rcs) {
+        List<PartEngine> engines, List<PartParachute> parachutes, List<PartRcsThruster> rcs, List<TankCavity> fuelCavities) {
     public static final Codec<PartSummary> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             BlockPartProperties.CODEC.fieldOf("properties").forGetter(PartSummary::properties),
             Vec3.CODEC.fieldOf("center_of_mass").forGetter(PartSummary::centerOfMass),
@@ -31,7 +32,8 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
                     .fieldOf("types").forGetter(PartSummary::types),
             PartEngine.CODEC.listOf().optionalFieldOf("engines", List.of()).forGetter(PartSummary::engines),
             PartParachute.CODEC.listOf().optionalFieldOf("parachutes", List.of()).forGetter(PartSummary::parachutes),
-            PartRcsThruster.CODEC.listOf().optionalFieldOf("rcs", List.of()).forGetter(PartSummary::rcs)
+            PartRcsThruster.CODEC.listOf().optionalFieldOf("rcs", List.of()).forGetter(PartSummary::rcs),
+            TankCavity.CODEC.listOf().optionalFieldOf("fuel_cavities", List.of()).forGetter(PartSummary::fuelCavities)
     ).apply(instance, PartSummary::new));
 
     public PartSummary {
@@ -39,6 +41,7 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
         engines = List.copyOf(engines);
         parachutes = List.copyOf(parachutes);
         rcs = List.copyOf(rcs);
+        fuelCavities = List.copyOf(fuelCavities);
     }
 
     public static Optional<PartSummary> calculate(List<StructureBlock> blocks) {
@@ -46,6 +49,11 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
     }
 
     static Optional<PartSummary> calculate(List<StructureBlock> blocks, Function<BlockState, PartRcsThruster.Performance> rcsProfiles) {
+        return calculate(blocks, rcsProfiles, TankWallProperties::lookup);
+    }
+
+    static Optional<PartSummary> calculate(List<StructureBlock> blocks, Function<BlockState, PartRcsThruster.Performance> rcsProfiles,
+            Function<BlockState, TankWallProperties> tankWalls) {
         List<BlockPartProperties> contributions = blocks.stream()
                 .map(block -> BlockPartProperties.get(block.state())).toList();
         boolean hasChamber = blocks.stream().anyMatch(block -> ModularEngines.isChamber(block.state()));
@@ -77,6 +85,12 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
             wheelTorque += contribution.wheelTorque();
             impactResistance = Math.min(impactResistance, contribution.impactResistance());
             contribution.fuelCapacity().forEach((fuel, amount) -> fuelCapacity.merge(fuel, amount, Double::sum));
+        }
+        var cavities = TankCavities.find(blocks, tankWalls);
+        for (var cavity : cavities) {
+            if (cavity.capacity() > 0) {
+                fuelCapacity.merge(cavity.fuel(), cavity.capacity(), Double::sum);
+            }
         }
         List<PartEngine> engines;
         EnginePerformance rating;
@@ -131,7 +145,8 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
         var rcs = PartRcsThruster.bake(blocks, rcsProfiles);
         return Optional.of(new PartSummary(properties, center, new InertiaTensor(xx, yy, zz, xy, xz, yz),
                 PartType.classify(blocks.stream().map(StructureBlock::state).toList(), !engines.isEmpty(),
-                        !parachutes.isEmpty()), engines, parachutes, rcs));
+                        !parachutes.isEmpty(), fuelCapacity.values().stream().anyMatch(capacity -> capacity > 0)),
+                engines, parachutes, rcs, cavities));
     }
 
     static boolean finite(double... values) {
@@ -143,8 +158,8 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
         return true;
     }
 
-    /** Rotates a captured summary along with its blocks during docking. */
-    public PartSummary rotate(OctahedralGroup rotation) {
+    /** Rotates a captured hull summary along with its blocks during docking. */
+    public PartSummary rotateYaw(OctahedralGroup rotation) {
         if (rotation == OctahedralGroup.IDENTITY) {
             return this;
         }
@@ -159,7 +174,9 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
                         engine.performance(), engine.electricPower())).toList(),
                 parachutes.stream().map(chute -> new PartParachute(rotate(axes, chute.center()), chute.performance())).toList(),
                 rcs.stream().map(thruster -> new PartRcsThruster(rotate(axes, rotation, thruster.outlet()),
-                        thruster.performance())).toList());
+                        thruster.performance())).toList(),
+                fuelCavities.stream().map(cavity -> cavity.rotateYaw(pos ->
+                        BlockPos.containing(rotate(axes, Vec3.atCenterOf(pos))))).toList());
     }
 
     private static PartEngine.Outlet rotate(Matrix3d axes, OctahedralGroup rotation, PartEngine.Outlet outlet) {

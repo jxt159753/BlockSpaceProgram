@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody;
+import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.AirMass;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.SolidBlock;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout.Cell;
@@ -99,14 +100,14 @@ final class ShipFlightState {
                     }
                 });
                 if (capacity > 0) {
-                    tanks.add(new Tank(index, group, Map.of(), storage));
+                    tanks.add(new Tank(index, group, Map.of(), storage, cavityMassFractions(node.hull(), origin, capacity)));
                 }
             } else {
                 var partCells = ShipCollisionLayout.rasterize(node.part(), node.pose().origin(), node.pose().rotation());
                 ShipCollisionLayout.addPart(cells, partCells, node.dryMass() + fuel[index] + extraMass);
                 extraMass = 0;
                 if (capacity > 0) {
-                    tanks.add(new Tank(index, group, partCells, Map.of()));
+                    tanks.add(new Tank(index, group, partCells, Map.of(), List.of()));
                 }
                 impactParts[index] = new ImpactPart(node.bounds(), properties.impactResistance());
                 weakest = Math.min(weakest, properties.impactResistance());
@@ -131,6 +132,30 @@ final class ShipFlightState {
         seat = firstPod < 0 ? Vec3.ZERO : seat(design, firstPod);
         weakestPart = weakest;
         reentry = new ReentryHeating(design, aerodynamics, ShipServerConfig.DEFAULT_HEAT_RESISTANCE.get(), this::isDamaged);
+    }
+
+    private static List<AirMass> cavityMassFractions(HullRegion hull, BlockPos origin, double capacity) {
+        var samples = new ArrayList<AirMass>();
+        for (var cavity : hull.fuelCavities()) {
+            if (cavity.capacityPerCell() == 0) {
+                continue;
+            }
+            for (var column : cavity.columns()) {
+                int height = column.height();
+                double fraction = (cavity.capacityPerCell() * height) / capacity;
+                var middle = origin.offset(column.base()).above((height - 1) / 2);
+                // Preserve the uniform column's center and inertia with one or two block-centered entries.
+                double transverseInertia = (1.0 + (double) height * height) / 12.0;
+                if (height % 2 == 0) {
+                    var inertia = new Vec3(transverseInertia - 0.25, 1.0 / 6.0, transverseInertia - 0.25);
+                    samples.add(new AirMass(middle, fraction * 0.5, inertia));
+                    samples.add(new AirMass(middle.above(), fraction * 0.5, inertia));
+                } else {
+                    samples.add(new AirMass(middle, fraction, new Vec3(transverseInertia, 1.0 / 6.0, transverseInertia)));
+                }
+            }
+        }
+        return samples;
     }
 
     static int initialStage(ShipDesign design) {
@@ -207,6 +232,19 @@ final class ShipFlightState {
 
     Map<BlockPos, SolidBlock> hull() {
         return hull;
+    }
+
+    List<AirMass> airMass() {
+        var airMass = new ArrayList<AirMass>();
+        for (var tank : tanks) {
+            double remaining = fuel[tank.part];
+            if (remaining > 0) {
+                for (var air : tank.airMassFractions) {
+                    airMass.add(new AirMass(air.position(), remaining * air.mass(), air.inertiaPerUnitMass()));
+                }
+            }
+        }
+        return airMass;
     }
 
     Vec3 seat() {
@@ -530,12 +568,14 @@ final class ShipFlightState {
         fuel[tank.part] = remaining;
         tank.cells.forEach((pos, cell) -> body.changeCellMass(pos, cells.get(pos), change * cell.mass()));
         tank.hullFuelFractions.forEach((pos, fraction) -> body.changeHullBlockMass(pos, change * fraction));
+        tank.airMassFractions.forEach(air -> body.changeAirMass(air, change));
         return true;
     }
 
     private record ImpactPart(AABB bounds, double resistance) {}
 
-    private record Tank(int part, int group, Map<BlockPos, Cell> cells, Map<BlockPos, Double> hullFuelFractions) {}
+    private record Tank(int part, int group, Map<BlockPos, Cell> cells, Map<BlockPos, Double> hullFuelFractions,
+                        List<AirMass> airMassFractions) {}
 
     private record Engine(int part, int group, int stage, PartEngine spec, Vector3fc direction, Vector3fc moment) {}
 

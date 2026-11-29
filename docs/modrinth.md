@@ -46,11 +46,11 @@ Dock ships to add modules to a station, then undock them when they are ready to 
 
 ## Getting started
 
-Install Sable 2.0.6 on the client and server for this flight. The mod's recipes below are shapeless. Put the listed ingredients anywhere in a Crafting Table grid.
+Install Sable 2.0.6 on the client and server for this flight. The recipes are shapeless except for Tank Walls.
 
 1. **Make a Baking Table.** Craft it from a Crafting Table, an Iron Ingot, and a Copper Ingot. Put it in an open spot with room above and around it.
 2. **Bake a command pod.** Craft a Command Seat from an Iron Ingot, a Copper Ingot, and any Wool block. Put a plank directly on the Baking Table and put the seat on the plank. Stand on a spare block if you need a better view of the plank's top. Hold a Copper Ingot and right-click the Baking Table to bake the pod.
-3. **Bake a fuel tank.** Put an empty Cauldron directly on the Baking Table. Right-click the table with another Copper Ingot. The part holds 100 kg of fuel.
+3. **Bake a fuel tank.** Place a Copper Ingot between two Iron Ingots in one row to craft six Tank Walls. Build a 3 × 3 × 3 shell centred on the Baking Table. Leave the centre of the middle layer empty. Craft an Attachment Face from Stone and Honeycomb and place it in the centre of the roof, facing up. Right-click the Baking Table with a Copper Ingot. The part holds 100 kg of fuel.
 4. **Bake a downward-facing engine.** Craft a Combustion Chamber from a Furnace, an Iron Ingot, and a Copper Ingot. Craft four Nozzle Segments from one Iron Ingot and one Copper Ingot. Use temporary scaffolding to put a block three spaces above the Baking Table. Look steeply up from the ground and place the chamber on the underside of that block. Step back slightly and attach one Nozzle Segment under the chamber, directly above the table. Take down the scaffolding and right-click the Baking Table with a Copper Ingot.
 5. **Assemble the rocket.** Craft a blank Ship Blueprint from Paper and Blue Dye and keep it in your inventory. Craft an Assembly Table from a Crafting Table, a Block of Iron, and Paper. Place it and right-click it. Select the baked pod in the inventory at the bottom and click the 3D view to set the root. Select the tank. In **Surface** mode, cycle the attachment face to **U** (up). Right-drag down to look at the underside of the pod. Move the pointer to the centre of that face and click when the tank preview turns green. Repeat with the engine under the tank. Leave the engine in **Stage 1** and check that the thrust direction points up.
 6. **Save and build at the pad.** Select the blank blueprint in the Assembly Table and click **Save**. Craft a Launch Pad from a Block of Iron, Redstone Dust, and Smooth Stone. Put it in the open, keep all three baked parts in your inventory, and right-click the pad with the saved blueprint.
@@ -151,11 +151,11 @@ Install Sable 2.0.6 on the client and server for this flight. The mod's recipes 
 
 ## 上手步骤
 
-本次飞行需要在客户端和服务器安装 Sable 2.0.6。下列模组配方都是无序配方，把材料放进工作台的任意格子即可。
+本次飞行需要在客户端和服务器安装 Sable 2.0.6。储箱壁按指定顺序合成。其余配方的材料可以放在工作台的任意格子。
 
 1. **合成烘焙台。** 用一个工作台、一枚铁锭和一枚铜锭合成烘焙台。放在开阔处，给台面上方和周围留出空间。
 2. **烘焙指令舱。** 用一枚铁锭、一枚铜锭和一块任意颜色的羊毛合成指令舱座椅。把一块木板放在烘焙台正上方，再把座椅放在木板上。够不到木板顶面时，垫一块方块站高一点。手持铜锭右击烘焙台，得到指令舱。
-3. **烘焙燃料舱。** 把空炼药锅放在烘焙台正上方。再用一枚铜锭右击烘焙台，得到容量为 100 kg 的燃料舱。
+3. **烘焙燃料舱。** 在同一行把铜锭放在两枚铁锭之间，合成 6 块储箱壁。以烘焙台为中心搭一个 3 × 3 × 3 的壳，留空中间层的中央一格。用石头和蜜脾合成附着面，把它朝上放在顶板中央。手持铜锭右击烘焙台，得到容量为 100 kg 的燃料舱。
 4. **烘焙喷口朝下的发动机。** 用一个熔炉、一枚铁锭和一枚铜锭合成燃烧室。用一枚铁锭和一枚铜锭合成四段喷管。临时搭架，在烘焙台正上方第三格放一个方块。站在地面上仰视，将燃烧室贴在临时方块的底面。稍稍退后，把一段喷管接到燃烧室底部，让它紧贴烘焙台。拆掉临时支架，再手持铜锭右击烘焙台。
 5. **装配火箭。** 用纸和蓝色染料合成空白飞船蓝图，留在背包里。用一个工作台、一个铁块和一张纸合成装配台。放好后右击，在底部背包中选中指令舱，再点击 3D 区域设为根零件。选中燃料舱，用**表面**模式把接入面切到**上**。按住右键向下拖动，从下方看指令舱底面。把光标移到该面的中心，等燃料舱预览变绿后点击。用同样的方式把发动机接到燃料舱下面。把发动机保留在**第 1 级**，确认推力方向朝上。
 6. **保存蓝图并在发射台造船。** 在装配台选中空白蓝图，点击**保存**。用铁块、红石粉和平滑石头合成发射台。把发射台放在空地上，背包里带齐三个烘焙零件，手持保存的蓝图右击发射台。

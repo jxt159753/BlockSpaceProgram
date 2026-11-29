@@ -12,6 +12,7 @@ import org.jetbrains.annotations.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -99,6 +100,10 @@ public final class BakingTableBlock extends Block {
         ItemStack result = new ItemStack(BlockSpaceProgram.BAKED_PART.get());
         result.set(BlockSpaceProgram.PART_DATA, part);
         player.getInventory().placeItemBackInInventory(result);
+        var fuel = part.fuelTooltips();
+        if (!fuel.isEmpty()) {
+            player.displayClientMessage(ComponentUtils.formatList(fuel, Component.literal(" · ")), true);
+        }
         return true;
     }
 

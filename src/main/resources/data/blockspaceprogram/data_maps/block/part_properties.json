@@ -16,10 +16,15 @@
     },
     "minecraft:cauldron": {
       "mass": 50.0,
-      "fuel_capacity": {
-        "blockspaceprogram:fuel": 100.0
-      },
       "heat_resistance": 800.0
+    },
+    "blockspaceprogram:tank_wall": {
+      "mass": 10.0,
+      "heat_resistance": 800.0
+    },
+    "blockspaceprogram:tank_window": {
+      "mass": 10.0,
+      "heat_resistance": 600.0
     },
     "blockspaceprogram:command_seat": {
       "mass": 25.0,

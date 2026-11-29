@@ -197,6 +197,13 @@ public record BakedPart(
         return geometry.blocks();
     }
 
+    public List<Component> fuelTooltips() {
+        return properties.fuelCapacity().entrySet().stream().sorted(Map.Entry.comparingByKey()).<Component>map(fuel -> {
+            Component name = Component.translatableWithFallback(fuel.getKey().toLanguageKey("fuel"), fuel.getKey().toString());
+            return Component.translatable("item.blockspaceprogram.baked_part.fuel", name, fuel.getValue());
+        }).toList();
+    }
+
     boolean isTemplatePart() {
         // Every template supplies a name, including ones rendered as blocks.
         return name.isPresent() || displayModel.isPresent();
