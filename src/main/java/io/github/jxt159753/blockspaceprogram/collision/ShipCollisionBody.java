@@ -21,6 +21,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
 import org.joml.Vector3d;
@@ -109,12 +110,22 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
     }
 
     private void setPlotBlock(BlockPos pos, BlockState state, int flags) {
-        var plot = subLevel.getPlot();
-        var accessor = plot.getEmbeddedLevelAccessor();
-        BlockPos local = pos.offset(plotOrigin.subtract(plot.getCenterBlock()));
-        if (accessor.getBlockState(local) != state && !accessor.setBlock(local, state, flags)) {
+        BlockPos absolute = plotOrigin.offset(pos);
+        // The level's chunk cache can still point at the previous plot when its slot is reused this tick.
+        var chunk = plotChunk(absolute);
+        var before = chunk.getBlockState(absolute);
+        if (before == state) {
+            return;
+        }
+        if (chunk.setBlockState(absolute, state, false) == null) {
             throw new IllegalStateException("Unable to write ship block " + pos);
         }
+        subLevel.getLevel().markAndNotifyBlock(absolute, chunk, before, state, flags, 512);
+    }
+
+    private LevelChunk plotChunk(BlockPos absolute) {
+        var plot = subLevel.getPlot();
+        return plot.getChunkHolder(plot.toLocal(new ChunkPos(absolute))).getChunk();
     }
 
     private void positionFromOrigin(Vector3dc worldOrigin, Quaterniondc orientation) {
@@ -185,7 +196,7 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
         });
         cells.keySet().forEach(pos -> {
             BlockPos absolute = plotOrigin.offset(pos);
-            var state = level.getBlockState(absolute);
+            var state = plotChunk(absolute).getBlockState(absolute);
             double mass = PhysicsBlockPropertyHelper.getMass(level, absolute, state);
             if (mass > 0) {
                 subLevel.getSelfMassTracker().addBlockMass(
@@ -199,13 +210,13 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
         BlockPos absolute = plotOrigin.offset(pos);
         ServerLevel level = subLevel.getLevel();
         subLevel.getSelfMassTracker().addBlockMass(
-                level, level.getBlockState(absolute), absolute, change, cell.inertiaPerUnitMass());
+                level, plotChunk(absolute).getBlockState(absolute), absolute, change, cell.inertiaPerUnitMass());
     }
 
     public void changeHullBlockMass(BlockPos pos, double change) {
         BlockPos absolute = plotOrigin.offset(pos);
         ServerLevel level = subLevel.getLevel();
-        var state = level.getBlockState(absolute);
+        var state = plotChunk(absolute).getBlockState(absolute);
         subLevel.getSelfMassTracker().addBlockMass(level, state, absolute, change,
                 PhysicsBlockPropertyHelper.getInertia(level, absolute, state));
     }

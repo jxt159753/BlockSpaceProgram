@@ -96,7 +96,11 @@ public final class WorldAssembly extends SavedData {
 
     private void replace(ServerLevel level, Group before, List<Group> after) {
         before.members().forEach(member -> byMember.remove(member.id()));
-        for (Group group : after) {
+        restoreGroups(level, after);
+    }
+
+    void restoreGroups(ServerLevel level, List<Group> groups) {
+        for (Group group : groups) {
             for (Member member : group.members()) {
                 byMember.put(member.id(), group);
             }
@@ -128,7 +132,11 @@ public final class WorldAssembly extends SavedData {
     }
 
     public static void open(ServerPlayer player, PlacedPartEntity pod) {
-        AssemblyMenu.openPodMenu(player, (id, inventory, owner) -> new AssemblyMenu(id, inventory, pod), false);
+        open(player, pod, false);
+    }
+
+    static void open(ServerPlayer player, PlacedPartEntity part, boolean readOnly) {
+        AssemblyMenu.openPodMenu(player, (id, inventory, owner) -> new AssemblyMenu(id, inventory, part, readOnly), readOnly);
     }
 
     @Nullable
@@ -180,6 +188,10 @@ public final class WorldAssembly extends SavedData {
     }
 
     Inspection inspect(ServerLevel level, PlacedPartEntity target) {
+        return inspect(level, target, false);
+    }
+
+    Inspection inspect(ServerLevel level, PlacedPartEntity target, boolean readOnly) {
         if (!target.isPickable()) {
             return new Inspection(null, "world_group");
         }
@@ -196,7 +208,10 @@ public final class WorldAssembly extends SavedData {
             parts.add(part);
         }
         if (rootIndex < 0) {
-            return new Inspection(null, "root");
+            if (!readOnly) {
+                return new Inspection(null, "root");
+            }
+            rootIndex = group.indexOf(target.getUUID());
         }
         PlacedPartEntity root = parts.get(rootIndex);
         var wrapping = WorldWrapping.in(level);
@@ -219,7 +234,7 @@ public final class WorldAssembly extends SavedData {
             nodes.add(group.members().get(oldIndex).node(part, new PartPose(quarters, rotation)));
         }
         var design = new ShipDesign(nodes, ShipDesign.remapLinks(group.links(), indices, Set.of()), group.stageCount());
-        return design.isValid()
+        return (readOnly ? design.isValidLayout() : design.isValid())
                 ? new Inspection(new Snapshot(group, List.copyOf(orderedParts), design, root.position(), root.rotation()), "")
                 : new Inspection(null, "world_group");
     }

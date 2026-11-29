@@ -42,6 +42,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.portal.DimensionTransition;
@@ -71,6 +72,11 @@ public final class SableShipFlight implements ShipFlightControl {
     private static final double LANDING_SPEED_SQUARED = 0.25;
     private static final int LANDING_CONTACT_TICKS = 5;
     private static final int PROPULSION_SYNC_TICKS = 4;
+    private static final double DISASSEMBLY_SPEED = 0.05;
+    private static final double DISASSEMBLY_SPIN = 0.01;
+    private static final double DISASSEMBLY_ANGLE = Math.toRadians(10);
+    private static final double DISASSEMBLY_GROUND_GAP = 0.08;
+    private static final int DISASSEMBLY_CONFIRM_TICKS = 60;
     // Keep these bounded bodies loaded until the cleanup rules have removed them.
     private static final SubLevelLoadingTicketType<Unit> DEBRIS_TICKET = SubLevelLoadingTicketType.create(
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "debris"), Unit.CODEC);
@@ -93,6 +99,10 @@ public final class SableShipFlight implements ShipFlightControl {
     private int keys;
     private int pressedKeys;
     private boolean stageRequested;
+    private boolean staging;
+    private boolean disassembling;
+    private double settledSeconds;
+    private final Map<UUID, Long> disassemblyConfirmations = new HashMap<>();
     private long inputExpiresAt = Long.MIN_VALUE;
     private boolean remoteTicket;
     private double thrust;
@@ -613,6 +623,92 @@ public final class SableShipFlight implements ShipFlightControl {
         removeBodyNow();
     }
 
+    void disassemble(ServerPlayer player) {
+        player.displayClientMessage(tryDisassemble(player), true);
+    }
+
+    private Component tryDisassemble(ServerPlayer player) {
+        if (!isActive() || disassembling) {
+            return ShipDisassembly.message("disassemble_changed");
+        }
+        if (!player.getAbilities().mayBuild || player.isSpectator()) {
+            return ShipDisassembly.message("world_permission");
+        }
+        var level = player.serverLevel();
+        if (isInSpace() || PlanetFlightProperties.in(level) == null) {
+            return ShipDisassembly.message("disassemble_dimension");
+        }
+        if (stagePending()) {
+            return ShipDisassembly.message("disassemble_staging");
+        }
+        Motion motion = motion();
+        if (settledSeconds < 1 - 1.0e-9 || !stationary(motion.velocity().lengthSqr(), motion.angularVelocity().lengthSqr())) {
+            return ShipDisassembly.message("disassemble_moving");
+        }
+        var rotation = PartPose.nearestRotation(motion.orientation(), DISASSEMBLY_ANGLE);
+        if (rotation == null) {
+            return ShipDisassembly.message("disassemble_angle");
+        }
+        long now = level.getGameTime();
+        disassemblyConfirmations.values().removeIf(until -> until <= now);
+        if (disassemblyConfirmations.remove(player.getUUID()) == null) {
+            disassemblyConfirmations.put(player.getUUID(), now + DISASSEMBLY_CONFIRM_TICKS);
+            return ShipDisassembly.message("disassemble_confirm");
+        }
+        if (!hasTerrainSupport(level)) {
+            return ShipDisassembly.message("disassemble_ground");
+        }
+
+        BlockPos origin = BlockPos.containing(worldPoint(Vec3.ZERO).add(0.5, 0.5, 0.5));
+        var design = ship.design();
+        BitSet damaged = state.damagedParts();
+        disassembling = true;
+        try {
+            var rejection = ShipDisassembly.place(player, design, damaged, origin, rotation,
+                    () -> isActive() && !stagePending() && design.equals(ship.design()) && damaged.equals(state.damagedParts()),
+                    () -> {
+                        ship.ejectPassengers();
+                        removeForOrbit();
+                    });
+            return rejection == null ? ShipDisassembly.message("disassemble_done") : rejection;
+        } finally {
+            disassembling = false;
+        }
+    }
+
+    private boolean stagePending() {
+        return stageRequested || staging || (pressedKeys & STAGE) != 0;
+    }
+
+    private static boolean stationary(double speedSquared, double spinSquared) {
+        return speedSquared < DISASSEMBLY_SPEED * DISASSEMBLY_SPEED && spinSquared < DISASSEMBLY_SPIN * DISASSEMBLY_SPIN;
+    }
+
+    private boolean hasTerrainSupport(ServerLevel level) {
+        for (var entry : state.cells().entrySet()) {
+            var cell = entry.getValue();
+            var box = new AABB(PartPose.fromQuarters(cell.min()), PartPose.fromQuarters(cell.max())).move(entry.getKey());
+            if (terrainBelow(level, box)) {
+                return true;
+            }
+        }
+        for (var entry : state.hull().entrySet()) {
+            var pos = entry.getKey();
+            for (var box : entry.getValue().state().getCollisionShape(EmptyBlockGetter.INSTANCE, pos).toAabbs()) {
+                if (terrainBelow(level, box.move(pos))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean terrainBelow(ServerLevel level, AABB local) {
+        var box = new BoundingBox3d(local.move(plotPosition())).transform(body.subLevel().logicalPose()).toMojang();
+        var feet = new AABB(box.minX, box.minY - DISASSEMBLY_GROUND_GAP, box.minZ, box.maxX, box.minY, box.maxZ);
+        return level.getBlockCollisions(null, feet).iterator().hasNext();
+    }
+
     boolean isActive() {
         return !body.subLevel().isRemoved() && flights.active.get(body.subLevel()) == this;
     }
@@ -799,6 +895,7 @@ public final class SableShipFlight implements ShipFlightControl {
         if (stageRequested && !flights.frozenForWarp) {
             stageRequested = false;
             ShipFlightEvent event;
+            staging = true;
             try {
                 event = advanceStage();
             } catch (RuntimeException error) {
@@ -807,6 +904,8 @@ public final class SableShipFlight implements ShipFlightControl {
                     pilot.displayClientMessage(Component.translatable("flight.blockspaceprogram.stage_failed"), true);
                 }
                 return;
+            } finally {
+                staging = false;
             }
             if (event != null) {
                 NeoForge.EVENT_BUS.post(event);
@@ -1430,6 +1529,8 @@ public final class SableShipFlight implements ShipFlightControl {
         double mass = subLevel.getMassTracker().getMass();
         var linearVelocity = pipeline.getLinearVelocity(subLevel, new Vector3d());
         var angularVelocity = pipeline.getAngularVelocity(subLevel, new Vector3d());
+        settledSeconds = stationary(linearVelocity.lengthSquared(), angularVelocity.lengthSquared())
+                ? Math.min(1, settledSeconds + seconds) : 0;
         var drag = new Vector3d();
         Vector3d windward = null;
         double speed = 0;
