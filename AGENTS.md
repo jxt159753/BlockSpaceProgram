@@ -78,6 +78,16 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 耐热温度取 `part_properties` 的 `heat_resistance`，为 0 时用服务端的默认值。超温走现有的节点损坏流程。船体节点超温后不再遮挡热流。服务端只向客户端同步最高温度与耐热温度之比和迎风方向。
 - 降落伞（#136）的开伞级记录在 `ShipDesign.Node` 的 `parachute_stage` 中。整流罩（#145）是普通的烘焙零件，靠六向投影遮挡和侧挂分离实现，没有专门的代码路径。
 
+### 飞行特效与音效
+
+- 尾焰、喷流、烟尘、蒸汽、镜头震动和循环音只在客户端生成，代码放在 `client` 包（#184、#186、#187、#188）。服务端只同步物理状态：每台发动机是否产生推力、每个 RCS 喷口的开度，以及飞船所在位置的相对大气密度和动压。这些状态放在飞船实体的 `FLIGHT_EFFECTS` 中，客户端据此推算画面和声音。
+- 发动机和 RCS 先按零件图的节点顺序，再按零件内 `engines` 和 `rcs` 列表的顺序编号。服务端和客户端用同一套编号，不另传喷口位置。
+- 特效跟随飞船实体。按轨道数据传播的飞船没有实体，也没有特效。
+- 分级分离、开伞和对接锁定的单次音效由服务端在事件发生处播放。爆炸用 `ship_explosion` 网络包通知客户端（#185），粒子、声音和震动都由客户端生成。
+- 尾焰形状和音量按相对大气密度变化。真空中船外听不到声音，本船乘员仍能听到减弱后的声音。
+- 节点损坏时在节点位置爆炸（#185）。爆炸不改变零件图，也不连锁损坏相邻节点。默认只有画面和声音。服务端配置 `[explosions]` 可以分别打开 `damage_entities` 和 `break_blocks`，破坏方块时排除所有 Sable 子层级中的方块。
+- 特效的粒子数量遵循原版的「粒子」选项。镜头震动的开关和强度放在客户端配置中。
+
 ### 天体外观
 
 - 天体的地表颜色来自颜色图（#89、#102）。服务端在后台线程按生物群系采样，不加载区块。只有一种生物群系的天体不生成颜色图，例如自带的卫星，继续用程序化图案。
@@ -98,7 +108,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 
 ### 可选依赖
 
-- Sable 的类只在专门的类中引用，目前是 `SableShipFlight`、`SableHullInteractions`、`SableCollisionCellBlock`、`ShipLandingGear`、`ShipCollisionBody`、`SableCollisionDebugRenderer`、`SableParachuteRenderer` 和 `SableShipCamera`。其他代码先用 `ModList.get().isLoaded("sable")` 判断，再调用这些类。
+- Sable 的类只在专门的类中引用，目前是 `SableShipFlight`、`SableHullInteractions`、`SableCollisionCellBlock`、`ShipLandingGear`、`ShipCollisionBody`、`SableCollisionDebugRenderer`、`SableParachuteRenderer` 和 `SableShipCamera`。#187 将新增喷流射线检测用的 `SableExhaustRaycast`。其他代码先用 `ModList.get().isLoaded("sable")` 判断，再调用这些类。
 - 其他模组的联动放在 `compat/<模组 ID>` 包中，入口同样用 `isLoaded` 守住，不拆成单独的 JAR。已规划的有 CC:Tweaked（#42、#44）、Iris（#51、#52）、FTB Teams（#21、#69）和 Exotic Worlds（#165）。
 - 上表中的包不能引用 `compat`。联动的实现由主类在 `isLoaded` 判断后接入。例如 `facility` 定义解析等级归属的接口，装了 FTB Teams 时，主类把它换成 `compat/ftbteams` 中的实现。
 - 母星东西环绕由 Exotic Worlds 实现，本模组不重写地形环绕、实体越缝和原版网络包的改写。`compat/exotic_worlds` 只负责本模组自己的周长、坐标比较和网络包（#165）。
@@ -123,6 +133,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 降落伞和 RCS 的性能参数分别用数据映射 `data_maps/block/parachute_performance.json` 和 `data_maps/block/rcs_performance.json`，以伞包方块和 RCS 方块为键。
 - Sable 的维度物理参数放在 `data/<命名空间>/dimension_physics/` 中，例如 `universal_drag`。整合包可用同名数据包覆盖。
 - 服务器管理员调整的参数放在 `blockspaceprogram-server.toml`（`ModConfigSpec`）。
+- 玩家自己调整的画面和声音参数放在客户端配置 `blockspaceprogram-client.toml`，例如镜头震动（#188）。配置类放在 `client` 包，专用服不加载。
 
 ### 多语言
 
@@ -133,13 +144,17 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 数据包中玩家可见的字段用文本组件（`ComponentSerialization.CODEC`），不用纯字符串。本模组自带的数据写成 `{"translate": "<键>", "fallback": "<英文>"}`，键写进语言文件。整合包作者也可以直接写字符串。
 - 将来可能拆成附属的功能（目前是 #43），注册对象以外的语言键使用独立的功能前缀，不与本体共用，例如 `web_preview.blockspaceprogram.*`。拆分时把这些键整段移到附属的语言文件，键名不变。
 
-### 美术资源
+### 美术与音效资源
 
 - 本模组的方块、物品和零件模型使用本模组自带的贴图，不引用原版贴图（#114）。贴图和模型须为原创，或者采用与 MIT 兼容的许可。不复制原版资源，也不提交在原版贴图上修改出来的图。
 - 方块模型默认用 Blockbench 导出的原版 JSON（#113）。必须表达复杂曲面时，可以用 NeoForge 的 OBJ 加载器。使用前复测三档缩放、邻面剔除和 Iris 光影，并在 PR 中记录零件网格的顶点数。
 - 方块模型不超出方块已占用的格子。跨格的外形由多个方块分块拼成，例如喷管段。
 - 成品零件的显示模型放在 `assets/<命名空间>/models/part/`。模型 0–16 的坐标按三个轴分别映射到零件包围盒。
 - 可编辑的源文件放在仓库根目录的 `models/`，包括 `.bbmodel` 和可编辑的 OBJ，不打进 JAR。运行时用的 JSON、OBJ 和 MTL 放在 `src/main/resources/assets/`。
+- 特效粒子使用本模组注册的粒子类型和自带贴图，不复用原版粒子。尾焰贴图放在 `textures/effect/`，粒子贴图放在 `textures/particle/`。
+- 音效注册为本模组自己的音效事件，ID 形如 `blockspaceprogram:ship.engine.chemical`（#186）。资源包可以按同名事件替换声音。
+- 音效素材须为自制，或者采用 CC0。不引用原版音效事件，也不复制原版的 `.ogg`。
+- 运行时的 OGG 放在 `src/main/resources/assets/blockspaceprogram/sounds/`，用单声道，才能按位置衰减。可编辑的源文件和生成脚本放在仓库根目录的 `sounds/`，不打进 JAR。`sounds/README.md` 逐个文件记录来源、作者、许可和处理步骤。
 
 ## 开发规范
 
