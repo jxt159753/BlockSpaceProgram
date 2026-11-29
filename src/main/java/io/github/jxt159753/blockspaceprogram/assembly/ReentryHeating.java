@@ -33,14 +33,12 @@ final class ReentryHeating {
         for (int index = 0; index < count; index++) {
             var node = design.nodes().get(index);
             dryMass[index] = node.dryMass();
-            double limit;
             if (node.hull() != null) {
                 hullNodes.set(index);
-                limit = hullResistance(node.hull(), defaultResistance);
-            } else {
-                double baked = node.part().properties().heatResistance();
-                limit = baked > 0 ? baked : defaultResistance;
             }
+            var properties = node.properties();
+            double limit = properties == null ? hullResistance(node.hull(), defaultResistance) : properties.heatResistance();
+            limit = limit > 0 ? limit : defaultResistance;
             resistance[index] = limit;
             maximumRatio = Math.max(maximumRatio, temperature[index] / limit);
         }

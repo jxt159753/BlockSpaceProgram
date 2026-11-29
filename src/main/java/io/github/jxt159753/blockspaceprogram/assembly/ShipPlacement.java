@@ -261,6 +261,28 @@ public final class ShipPlacement {
         return contains(boxFace(part, outward.getOpposite()), boxFace(new AABB(block), outward));
     }
 
+    @Nullable
+    static Vec3 hullSeparatorContact(Node part, int markerIndex, BlockPos block, Direction outward) {
+        var connector = marker(part.part(), markerIndex);
+        if (!surfaceSeparator(connector) || part.pose().rotation().rotate(connector.normal()) != outward.getOpposite()) {
+            return null;
+        }
+        var face = boxFace(new AABB(block), outward);
+        var marker = part.transform(connector.modelFace());
+        var axis = outward.getAxis();
+        if (axis.choose(face.minX, face.minY, face.minZ) != axis.choose(marker.minX, marker.minY, marker.minZ)) {
+            return null;
+        }
+        double minX = Math.max(face.minX, marker.minX), maxX = Math.min(face.maxX, marker.maxX);
+        double minY = Math.max(face.minY, marker.minY), maxY = Math.min(face.maxY, marker.maxY);
+        double minZ = Math.max(face.minZ, marker.minZ), maxZ = Math.min(face.maxZ, marker.maxZ);
+        if ((axis != Direction.Axis.X && maxX <= minX) || (axis != Direction.Axis.Y && maxY <= minY)
+                || (axis != Direction.Axis.Z && maxZ <= minZ)) {
+            return null;
+        }
+        return new Vec3((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2);
+    }
+
     private static AABB boxFace(AABB box, Direction normal) {
         boolean positive = normal.getAxisDirection() == Direction.AxisDirection.POSITIVE;
         return switch (normal.getAxis()) {

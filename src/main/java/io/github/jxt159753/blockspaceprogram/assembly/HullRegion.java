@@ -4,7 +4,10 @@ import com.mojang.math.OctahedralGroup;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.github.jxt159753.blockspaceprogram.part.BakedPart.StructureBlock;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
+import io.github.jxt159753.blockspaceprogram.part.PartSummary;
+import io.github.jxt159753.blockspaceprogram.part.PartType;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -12,6 +15,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
@@ -20,8 +24,9 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
-/** A sparse block region on the ship's block grid, with material masses captured at assembly. */
+/** A sparse block region and its captured flight properties on the ship's block grid. */
 public final class HullRegion {
     private static final Codec<LongList> POSITIONS = Codec.LONG_STREAM.xmap(
             stream -> LongList.of(stream.toArray()), LongList::longStream);
@@ -30,37 +35,67 @@ public final class HullRegion {
     private static final Codec<Storage> STORAGE = RecordCodecBuilder.create(instance -> instance.group(
             Material.CODEC.listOf().fieldOf("palette").forGetter(Storage::palette),
             POSITIONS.fieldOf("positions").forGetter(Storage::positions),
-            INDICES.fieldOf("indices").forGetter(Storage::indices)
+            INDICES.fieldOf("indices").forGetter(Storage::indices),
+            PartSummary.CODEC.optionalFieldOf("summary").forGetter(Storage::summary)
     ).apply(instance, Storage::new));
     static final Codec<HullRegion> CODEC = STORAGE.comapFlatMap(HullRegion::decode, region -> region.storage);
 
     private final Storage storage;
     private final AABB bounds;
     private final double mass;
+    private final double fuelCapacity;
+    private final List<BlockPos> commandSeats;
 
-    private HullRegion(Storage storage, AABB bounds, double mass) {
+    private HullRegion(Storage storage, AABB bounds, double mass, double fuelCapacity, List<BlockPos> commandSeats) {
         this.storage = storage;
         this.bounds = bounds;
         this.mass = mass;
+        this.fuelCapacity = fuelCapacity;
+        this.commandSeats = List.copyOf(commandSeats);
     }
 
     static HullRegion capture(Map<BlockPos, BlockState> structure, BlockPos origin) {
+        return capture(structure, origin, Vec3.atCenterOf(origin));
+    }
+
+    static HullRegion capture(Map<BlockPos, BlockState> structure, BlockPos origin, Vec3 selection) {
+        var blocks = structure.keySet().stream().sorted()
+                .map(pos -> new StructureBlock(pos.subtract(origin), structure.get(pos))).toList();
+        var summary = PartSummary.calculate(blocks).orElseThrow(() -> new IllegalStateException("Invalid hull properties"));
         var palette = new ArrayList<Material>();
         var lookup = new HashMap<BlockState, Integer>();
-        var positions = new long[structure.size()];
-        var indices = new int[structure.size()];
-        int index = 0;
-        for (var entry : structure.entrySet()) {
-            BlockState state = entry.getValue();
-            positions[index] = entry.getKey().subtract(origin).asLong();
-            indices[index] = lookup.computeIfAbsent(state, block -> {
+        var positions = new long[blocks.size()];
+        var indices = new int[blocks.size()];
+        int closestSeat = -1;
+        double closestDistance = Double.POSITIVE_INFINITY;
+        for (int index = 0; index < blocks.size(); index++) {
+            var block = blocks.get(index);
+            positions[index] = block.pos().asLong();
+            indices[index] = lookup.computeIfAbsent(block.state(), state -> {
                 int material = palette.size();
-                palette.add(new Material(block, BlockPartProperties.get(block).mass()));
+                var properties = BlockPartProperties.get(state);
+                double fuel = properties.fuelCapacity().values().stream().mapToDouble(Double::doubleValue).sum();
+                palette.add(new Material(state, properties.mass(), fuel, state.is(PartType.COMMAND_SEATS)));
                 return material;
             });
-            index++;
+            if (palette.get(indices[index]).commandSeat()) {
+                double distance = Vec3.atCenterOf(origin.offset(block.pos())).distanceToSqr(selection);
+                if (distance < closestDistance) {
+                    closestSeat = index;
+                    closestDistance = distance;
+                }
+            }
         }
-        return decode(new Storage(palette, LongList.of(positions), IntList.of(indices))).getOrThrow();
+        // A command node has one driving position, like a baked pod. Put its selected seat first.
+        if (closestSeat > 0) {
+            long firstPos = positions[0];
+            int firstMaterial = indices[0];
+            positions[0] = positions[closestSeat];
+            indices[0] = indices[closestSeat];
+            positions[closestSeat] = firstPos;
+            indices[closestSeat] = firstMaterial;
+        }
+        return decode(new Storage(palette, LongList.of(positions), IntList.of(indices), Optional.of(summary))).getOrThrow();
     }
 
     private static DataResult<HullRegion> decode(Storage storage) {
@@ -74,20 +109,35 @@ public final class HullRegion {
         var seen = new LongOpenHashSet(positions.size());
         AABB box = null;
         double total = 0;
+        double fuel = 0;
+        var seats = new ArrayList<BlockPos>();
         for (int i = 0; i < positions.size(); i++) {
             int material = indices.getInt(i);
             long position = positions.getLong(i);
             if (material < 0 || material >= palette.size() || !seen.add(position)) {
                 return DataResult.error(() -> "Invalid hull block index or duplicate position");
             }
-            total += palette.get(material).mass();
-            var cell = new AABB(BlockPos.of(position));
+            var block = palette.get(material);
+            total += block.mass();
+            fuel += block.fuelCapacity();
+            var pos = BlockPos.of(position);
+            if (block.commandSeat()) {
+                seats.add(pos);
+            }
+            var cell = new AABB(pos);
             box = box == null ? cell : box.minmax(cell);
         }
-        if (!Double.isFinite(total)) {
-            return DataResult.error(() -> "A hull needs finite mass");
+        if (!Double.isFinite(total + fuel)) {
+            return DataResult.error(() -> "A hull needs finite mass and fuel capacity");
         }
-        return DataResult.success(new HullRegion(storage, box, total));
+        var summary = storage.summary().orElse(null);
+        if (summary == null) {
+            return DataResult.success(new HullRegion(storage, box, total, 0, List.of()));
+        }
+        if (summary.types().contains(PartType.COMMAND_POD) != !seats.isEmpty()) {
+            return DataResult.error(() -> "Hull command seats do not match its summary");
+        }
+        return DataResult.success(new HullRegion(storage, box, total, fuel, seats));
     }
 
     public int size() {
@@ -100,6 +150,19 @@ public final class HullRegion {
 
     double mass() {
         return mass;
+    }
+
+    double fuelCapacity() {
+        return fuelCapacity;
+    }
+
+    @Nullable
+    PartSummary summary() {
+        return storage.summary().orElse(null);
+    }
+
+    List<BlockPos> commandSeats() {
+        return commandSeats;
     }
 
     boolean contains(BlockPos position) {
@@ -121,9 +184,12 @@ public final class HullRegion {
         var positions = storage.positions().longStream()
                 .map(pos -> BlockPos.of(pos).rotate(rotation).offset(shift).asLong()).toArray();
         var palette = storage.palette().stream()
-                .map(material -> new Material(material.state().rotate(rotation), material.mass())).toList();
-        return new HullRegion(new Storage(palette, LongList.of(positions), storage.indices()),
-                PartPose.rotateBounds(axes, bounds), mass);
+                .map(material -> new Material(material.state().rotate(rotation), material.mass(), material.fuelCapacity(),
+                        material.commandSeat())).toList();
+        var seats = commandSeats.stream().map(pos -> pos.rotate(rotation).offset(shift)).toList();
+        return new HullRegion(new Storage(palette, LongList.of(positions), storage.indices(),
+                storage.summary().map(summary -> summary.rotate(axes))), PartPose.rotateBounds(axes, bounds), mass,
+                fuelCapacity, seats);
     }
 
     boolean positionsMatch(Predicate<BlockPos> predicate) {
@@ -146,16 +212,18 @@ public final class HullRegion {
         return storage.hashCode();
     }
 
-    private record Storage(List<Material> palette, LongList positions, IntList indices) {
+    private record Storage(List<Material> palette, LongList positions, IntList indices, Optional<PartSummary> summary) {
         private Storage {
             palette = List.copyOf(palette);
         }
     }
 
-    record Material(BlockState state, double mass) {
+    record Material(BlockState state, double mass, double fuelCapacity, boolean commandSeat) {
         private static final Codec<Material> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 BlockState.CODEC.fieldOf("state").forGetter(Material::state),
-                Codec.doubleRange(0, Double.MAX_VALUE).fieldOf("mass").forGetter(Material::mass)
+                Codec.doubleRange(0, Double.MAX_VALUE).fieldOf("mass").forGetter(Material::mass),
+                Codec.doubleRange(0, Double.MAX_VALUE).optionalFieldOf("fuel_capacity", 0.0).forGetter(Material::fuelCapacity),
+                Codec.BOOL.optionalFieldOf("command_seat", false).forGetter(Material::commandSeat)
         ).apply(instance, Material::new));
     }
 }

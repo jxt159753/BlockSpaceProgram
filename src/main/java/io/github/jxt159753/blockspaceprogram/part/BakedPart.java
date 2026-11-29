@@ -8,7 +8,6 @@ import io.netty.handler.codec.DecoderException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -183,8 +182,8 @@ public record BakedPart(
 
     private static List<PartEngine> legacyEngines(Geometry geometry, BlockPartProperties properties, Set<PartType> types) {
         return types.contains(PartType.ENGINE)
-                ? PartEngine.legacy(geometry, new EnginePerformance(properties.thrust(), properties.vacuumSpecificImpulse(),
-                        properties.seaLevelSpecificImpulse()), properties.electricPower(), true)
+                ? PartEngine.legacy(geometry.blocks(), new EnginePerformance(properties.thrust(), properties.vacuumSpecificImpulse(),
+                        properties.seaLevelSpecificImpulse()), properties.electricPower(), geometry.size())
                 : List.of();
     }
 
@@ -257,101 +256,10 @@ public record BakedPart(
                 throw new PartConnector.InvalidConnector(origin.offset(marker), "size");
             }
         }
-        List<BlockPartProperties> contributions = blocks.stream()
-                .map(block -> BlockPartProperties.get(block.state())).toList();
-        boolean hasChamber = blocks.stream().anyMatch(block -> ModularEngines.isChamber(block.state()));
-
-        double mass = 0;
-        double legacyThrust = 0;
-        var blockRatings = new ArrayList<EnginePerformance>();
-        double heat = Double.POSITIVE_INFINITY;
-        double electricCapacity = 0;
-        double electricPower = 0;
-        double wheelTorque = 0;
-        double impactResistance = Double.POSITIVE_INFINITY;
-        Map<ResourceLocation, Double> fuelCapacity = new HashMap<>();
-        for (int i = 0; i < contributions.size(); i++) {
-            BlockPartProperties contribution = contributions.get(i);
-            mass += contribution.mass();
-            if (!hasChamber && contribution.thrust() > 0 && !(blocks.get(i).state().getBlock() instanceof NozzleSegmentBlock)) {
-                double combinedThrust = legacyThrust + contribution.thrust();
-                electricPower = electricPower * (legacyThrust / combinedThrust)
-                        + contribution.electricPower() * (contribution.thrust() / combinedThrust);
-                legacyThrust = combinedThrust;
-                blockRatings.add(new EnginePerformance(contribution.thrust(), contribution.vacuumSpecificImpulse(),
-                        contribution.seaLevelSpecificImpulse()));
-            }
-            if (contribution.heatResistance() > 0) {
-                heat = Math.min(heat, contribution.heatResistance());
-            }
-            electricCapacity += contribution.electricCapacity();
-            wheelTorque += contribution.wheelTorque();
-            impactResistance = Math.min(impactResistance, contribution.impactResistance());
-            contribution.fuelCapacity().forEach((fuel, amount) -> fuelCapacity.merge(fuel, amount, Double::sum));
-        }
-        List<PartEngine> engines;
-        EnginePerformance rating;
-        if (hasChamber) {
-            engines = ModularEngines.bake(blocks);
-            rating = EnginePerformance.combine(engines.stream().map(PartEngine::performance).toList());
-            electricPower = engines.stream().mapToDouble(PartEngine::electricPower).sum();
-        } else {
-            rating = EnginePerformance.combine(blockRatings);
-            engines = PartEngine.legacy(geometry, rating, electricPower, false);
-        }
-        if (!finite(mass, rating.thrust(), rating.vacuumSpecificImpulse(), rating.seaLevelSpecificImpulse(),
-                electricCapacity, electricPower, wheelTorque)
-                || fuelCapacity.values().stream().anyMatch(value -> !Double.isFinite(value))) {
-            return Optional.empty();
-        }
-
-        Vec3 center = Vec3.ZERO;
-        for (int i = 0; i < blocks.size(); i++) {
-            double weight = mass == 0 ? 1.0 / blocks.size() : contributions.get(i).mass() / mass;
-            center = center.add(Vec3.atCenterOf(blocks.get(i).pos()).scale(weight));
-        }
-
-        double xx = 0;
-        double yy = 0;
-        double zz = 0;
-        double xy = 0;
-        double xz = 0;
-        double yz = 0;
-        for (int i = 0; i < blocks.size(); i++) {
-            double blockMass = contributions.get(i).mass();
-            Vec3 offset = Vec3.atCenterOf(blocks.get(i).pos()).subtract(center);
-            double x = offset.x;
-            double y = offset.y;
-            double z = offset.z;
-            // Each block contributes its unit-cube inertia plus the parallel-axis terms.
-            xx += blockMass * (1.0 / 6.0 + y * y + z * z);
-            yy += blockMass * (1.0 / 6.0 + x * x + z * z);
-            zz += blockMass * (1.0 / 6.0 + x * x + y * y);
-            xy -= blockMass * x * y;
-            xz -= blockMass * x * z;
-            yz -= blockMass * y * z;
-        }
-        if (!finite(xx, yy, zz, xy, xz, yz)) {
-            return Optional.empty();
-        }
-
-        BlockPartProperties properties = new BlockPartProperties(mass, fuelCapacity, rating.thrust(), rating.vacuumSpecificImpulse(),
-                rating.seaLevelSpecificImpulse(), BlockPartProperties.DEFAULT_DRAG_COEFFICIENT, Double.isFinite(heat) ? heat : 0,
-                electricCapacity, electricPower, impactResistance, wheelTorque);
-        var parachutes = PartParachute.bake(blocks);
-        var rcs = PartRcsThruster.bake(blocks, rcsProfiles);
-        return Optional.of(new BakedPart(geometry, properties, center, new InertiaTensor(xx, yy, zz, xy, xz, yz),
-                PartType.classify(structure.values(), !engines.isEmpty(), !parachutes.isEmpty()), scales.getFirst(), connectors,
-                engines, Optional.empty(), Optional.empty(), parachutes, rcs));
-    }
-
-    static boolean finite(double... values) {
-        for (double value : values) {
-            if (!Double.isFinite(value)) {
-                return false;
-            }
-        }
-        return true;
+        float scale = scales.getFirst();
+        return PartSummary.calculate(blocks, rcsProfiles).map(summary ->
+                new BakedPart(geometry, summary.properties(), summary.centerOfMass(), summary.inertia(), summary.types(),
+                        scale, connectors, summary.engines(), Optional.empty(), Optional.empty(), summary.parachutes(), summary.rcs()));
     }
 
     public record StructureBlock(BlockPos pos, BlockState state) {
@@ -424,7 +332,7 @@ public record BakedPart(
 
     /** Symmetric inertia tensor about the center of mass, in kg·block². */
     public record InertiaTensor(double xx, double yy, double zz, double xy, double xz, double yz) {
-        private static final Codec<InertiaTensor> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+        static final Codec<InertiaTensor> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.DOUBLE.fieldOf("xx").forGetter(InertiaTensor::xx),
                 Codec.DOUBLE.fieldOf("yy").forGetter(InertiaTensor::yy),
                 Codec.DOUBLE.fieldOf("zz").forGetter(InertiaTensor::zz),
