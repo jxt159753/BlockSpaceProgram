@@ -2,7 +2,13 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 
 import com.mojang.math.OctahedralGroup;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart;
+import io.github.jxt159753.blockspaceprogram.part.PartEngine;
+import io.github.jxt159753.blockspaceprogram.part.PartRcsThruster;
+import io.github.jxt159753.blockspaceprogram.part.RcsQuadBlock;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -51,8 +57,16 @@ final class ExhaustWarning {
     }
 
     private static List<AABB> rays(BakedPart part, Vec3 origin, OctahedralGroup rotation) {
-        return part.engines().stream().map(engine -> {
-            var outlet = engine.outlet();
+        var outlets = part.engines().stream().map(PartEngine::outlet);
+        if (!part.rcs().isEmpty()) {
+            var quadPositions = part.blocks().stream()
+                    .filter(block -> block.state().getBlock() instanceof RcsQuadBlock)
+                    .map(BakedPart.StructureBlock::pos).collect(Collectors.toSet());
+            // Quad outlets are at face centers, half a block from their source block's center.
+            outlets = Stream.concat(outlets, part.rcs().stream().map(PartRcsThruster::outlet)
+                    .filter(outlet -> quadPositions.contains(BlockPos.containing(outlet.point().relative(outlet.exhaust(), -0.5)))));
+        }
+        return outlets.map(outlet -> {
             var exhaust = rotation.rotate(outlet.exhaust());
             Vec3 start = origin.add(PartPose.rotate(rotation, part.modelToLocal(outlet.point())));
             Vec3 end = start.relative(exhaust, part.scale());

@@ -364,6 +364,7 @@
   "surface_map.blockspaceprogram.unavailable": "维度 %s 暂无可用颜色图。",
   "surface_map.blockspaceprogram.cell": "颜色图中 %s, %s 处的生物群系为 %s",
   "block.blockspaceprogram.rcs_thruster": "RCS 推力器",
+  "block.blockspaceprogram.rcs_quad": "四向 RCS 推力块",
   "key.blockspaceprogram.toggle_rcs": "切换 RCS",
   "key.blockspaceprogram.translate_left": "向左平移",
   "key.blockspaceprogram.translate_right": "向右平移",

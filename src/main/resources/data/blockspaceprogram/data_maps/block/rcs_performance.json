@@ -3,6 +3,10 @@
     "blockspaceprogram:rcs_thruster": {
       "thrust": 350,
       "isp": 220
+    },
+    "blockspaceprogram:rcs_quad": {
+      "thrust": 350,
+      "isp": 220
     }
   }
 }

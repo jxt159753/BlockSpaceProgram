@@ -1,0 +1,30 @@
+{
+  "variants": {
+    "facing=up": {
+      "model": "blockspaceprogram:block/rcs_quad"
+    },
+    "facing=down": {
+      "model": "blockspaceprogram:block/rcs_quad",
+      "x": 180
+    },
+    "facing=north": {
+      "model": "blockspaceprogram:block/rcs_quad",
+      "x": 90
+    },
+    "facing=east": {
+      "model": "blockspaceprogram:block/rcs_quad",
+      "x": 90,
+      "y": 90
+    },
+    "facing=south": {
+      "model": "blockspaceprogram:block/rcs_quad",
+      "x": 90,
+      "y": 180
+    },
+    "facing=west": {
+      "model": "blockspaceprogram:block/rcs_quad",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

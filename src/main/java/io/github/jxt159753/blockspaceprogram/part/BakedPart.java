@@ -45,6 +45,7 @@ public record BakedPart(
 
     public static final int MAX_SIDE = 9;
     public static final int MAX_BLOCKS = MAX_SIDE * MAX_SIDE * MAX_SIDE;
+    private static final int MAX_RCS_OUTLETS = MAX_BLOCKS * RcsQuadBlock.NOZZLE_COUNT;
     static final List<Float> SCALES = List.of(1.0F, 0.5F, 0.25F);
     private static final Codec<Float> SCALE_CODEC = Codec.floatRange(Float.MIN_VALUE, 1.0F)
             .xmap(BakedPart::migrateScale, scale -> scale);
@@ -62,7 +63,7 @@ public record BakedPart(
             ResourceLocation.CODEC.optionalFieldOf("display_model").forGetter(BakedPart::displayModel),
             ComponentSerialization.CODEC.optionalFieldOf("name").forGetter(BakedPart::name),
             PartParachute.CODEC.listOf(0, MAX_BLOCKS).optionalFieldOf("parachutes", List.of()).forGetter(BakedPart::parachutes),
-            PartRcsThruster.CODEC.listOf(0, MAX_BLOCKS).optionalFieldOf("rcs", List.of()).forGetter(BakedPart::rcs)
+            PartRcsThruster.CODEC.listOf(0, MAX_RCS_OUTLETS).optionalFieldOf("rcs", List.of()).forGetter(BakedPart::rcs)
     ).apply(instance, BakedPart::fromSaved));
 
     private static final StreamCodec<ByteBuf, BlockPartProperties> PROPERTIES_STREAM =
@@ -74,7 +75,7 @@ public record BakedPart(
     private static final StreamCodec<FriendlyByteBuf, List<PartParachute>> PARACHUTE_STREAM =
             PartParachute.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_BLOCKS));
     private static final StreamCodec<FriendlyByteBuf, List<PartRcsThruster>> RCS_STREAM =
-            PartRcsThruster.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_BLOCKS));
+            PartRcsThruster.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_RCS_OUTLETS));
     // The block count fits in ten bits, leaving room for optional fields.
     private static final int TEMPLATE_FIELDS = 1 << 10;
     private static final int PARACHUTE_FIELDS = 1 << 11;
