@@ -120,6 +120,7 @@ public final class BlockSpaceProgram {
             DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, MOD_ID);
     private static FacilityLevels facilities;
     private static BooleanSupplier irisShaderPackInUse = () -> false;
+    private static BooleanSupplier irisShadowPass = () -> false;
     private static WorldWrapping worldWrapping = WorldWrapping.NONE;
 
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> EXPLOSION_FLASH =
@@ -305,6 +306,7 @@ public final class BlockSpaceProgram {
         }
         if (ModList.get().isLoaded("iris")) {
             irisShaderPackInUse = IrisCompat::isShaderPackInUse;
+            irisShadowPass = IrisCompat::isRenderingShadowPass;
         }
         if (ModList.get().isLoaded("exotic_worlds")) {
             worldWrapping = ExoticWorldsCompat.register();
@@ -319,6 +321,10 @@ public final class BlockSpaceProgram {
 
     public static boolean isIrisShaderPackInUse() {
         return irisShaderPackInUse.getAsBoolean();
+    }
+
+    public static boolean isIrisShadowPass() {
+        return irisShadowPass.getAsBoolean();
     }
 
     public static WorldWrapping worldWrapping() {

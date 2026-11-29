@@ -1,36 +1,102 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.part.PartEngine;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 final class EnginePlumeRenderer {
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID,
             "textures/effect/engine_plume.png");
-    private static final RenderType TRANSLUCENT = RenderType.entityTranslucentEmissive(TEXTURE, false);
-    private static final RenderType CUTOUT = RenderType.entityCutoutNoCull(TEXTURE);
-    private static final int SIDES = 10;
-    private static final float[] DISTANCE = {0, 0.22F, 0.60F, 1};
-    private static final float[] AIR_RADIUS = {0.70F, 1, 0.72F, 0.02F};
-    private static final float[] VACUUM_RADIUS = {0.70F, 1.14F, 1.76F, 2.55F};
-    private static final int CHEMICAL_COLOR = 0xFFFFB264;
-    private static final int ELECTRIC_COLOR = 0xFF7099DF;
-    private static final int RCS_COLOR = 0xFFF0F5FF;
+    private static final RenderType ADDITIVE = RenderType.create("bsp_engine_plume", DefaultVertexFormat.NEW_ENTITY,
+            VertexFormat.Mode.QUADS, 1536, false, false, RenderType.CompositeState.builder()
+                    .setShaderState(RenderStateShard.RENDERTYPE_EYES_SHADER)
+                    .setTextureState(new RenderStateShard.TextureStateShard(TEXTURE, true, false))
+                    .setTransparencyState(RenderStateShard.LIGHTNING_TRANSPARENCY)
+                    .setCullState(RenderStateShard.NO_CULL)
+                    .setWriteMaskState(RenderStateShard.COLOR_WRITE)
+                    .createCompositeState(false));
+    private static final MultiBufferSource.BufferSource AFTER_SKY = MultiBufferSource.immediate(new ByteBufferBuilder(1536));
+
+    private static final float TICKS_PER_SECOND = 20;
+    private static final float JITTER_HZ = 15;
+    private static final float JITTER = 0.08F;
+    private static final float TEXTURE_REPEATS = 2.4F;
+    private static final float FLOW_LENGTHS_PER_SECOND = 2.3F;
+    // The left half of the atlas repeats along the ribbon. The right half holds the halo and shock tiles.
+    private static final float HALF_TEXEL = 0.5F / 256;
+    private static final Section[] CHEMICAL = {
+            new Section(0,    1.00F, 1.00F, 0xF5FFDA73),
+            new Section(.12F, 1.04F, 1.65F, 0xEBFFBA51),
+            new Section(.28F, 1.12F, 2.55F, 0xBFFF932E),
+            new Section(.52F, 1.02F, 3.60F, 0x89FF7525),
+            new Section(.74F,  .78F, 4.35F, 0x5CCB481D),
+            new Section(.90F,  .54F, 4.80F, 0x298D2918),
+            new Section(1,     .22F, 5.00F, 0x008D2918)
+    };
+    private static final Section[] CORE = {
+            new Section(0,    .69F, 0xF6FFFFFF),
+            new Section(.25F, .66F, 0xCDFFF7D7),
+            new Section(.56F, .54F, 0x65FFCD8E),
+            new Section(.80F, .39F, 0x27FFBD73),
+            new Section(1,    .21F, 0x00FFBD73)
+    };
+    private static final Section[] ELECTRIC = {
+            new Section(0,    1.00F, 0x81B3C4FF),
+            new Section(.08F,  .54F, 0xA393B5FF),
+            new Section(.33F,  .44F, 0x787F88FF),
+            new Section(.65F,  .31F, 0x537868FF),
+            new Section(.88F,  .21F, 0x226C59CB),
+            new Section(1,     .10F, 0x006C59CB)
+    };
+    private static final Section[] RCS = {
+            new Section(0,    1.00F, 0xCEF6FBFF),
+            new Section(.26F, 1.30F, 0xACF4F9FF),
+            new Section(.64F, 1.08F, 0x58E4EEFF),
+            new Section(1,     .48F, 0x00E4EEFF)
+    };
 
     private EnginePlumeRenderer() {}
 
     static void render(AssembledShipEntity ship, ShipDesign design, float partialTick, PoseStack poses,
+            MultiBufferSource buffers) {
+        if (BlockSpaceProgram.isIrisShaderPackInUse()) {
+            if (BlockSpaceProgram.isIrisShadowPass()) {
+                return;
+            }
+            buffers = AFTER_SKY;
+        }
+        renderPlumes(ship, design, partialTick, poses.last().pose(), buffers);
+    }
+
+    static void drawAfterSky(Matrix4f view) {
+        var modelView = RenderSystem.getModelViewStack();
+        modelView.pushMatrix().mul(view);
+        RenderSystem.applyModelViewMatrix();
+        try {
+            AFTER_SKY.endBatch();
+        } finally {
+            modelView.popMatrix();
+            RenderSystem.applyModelViewMatrix();
+        }
+    }
+
+    private static void renderPlumes(AssembledShipEntity ship, ShipDesign design, float partialTick, Matrix4f pose,
             MultiBufferSource buffers) {
         var firing = ship.firingEngines();
         byte[] rcs = ship.rcsOpenings();
@@ -39,10 +105,10 @@ final class EnginePlumeRenderer {
             return;
         }
 
+        var buffer = buffers.getBuffer(ADDITIVE);
         float density = Mth.clamp(ship.relativeAirDensity(), 0, 1);
-        float time = ship.tickCount + partialTick;
-        var buffer = buffers.getBuffer(BlockSpaceProgram.isIrisShaderPackInUse() ? CUTOUT : TRANSLUCENT);
-        var pose = poses.last();
+        double seconds = (ship.tickCount + (double) partialTick) / TICKS_PER_SECOND;
+        int shipSeed = Mth.murmurHash3Mixer(ship.getId());
         int engineIndex = 0;
         int rcsIndex = 0;
         for (var node : design.nodes()) {
@@ -52,11 +118,9 @@ final class EnginePlumeRenderer {
                 if (throttle <= 0 || !firing.get(index)) {
                     continue;
                 }
-                float size = scale * Mth.clamp((float) Math.pow(engine.performance().thrust() / 10_000, 0.25), 0.2F, 4);
-                float length = 2 * size * throttle * Mth.lerp(density, 0.62F, 1) * flicker(time, index);
-                float radius = 0.34F * size * Mth.lerp(throttle, 0.60F, 1);
-                int color = engine.electricPower() > 0 ? ELECTRIC_COLOR : CHEMICAL_COLOR;
-                plume(buffer, pose, node, engine.outlet(), length, radius, density, color);
+                float radius = scale * (float) Math.sqrt(engine.exitArea() / Math.PI);
+                var jet = Jet.at(buffer, pose, node, engine.outlet());
+                drawEngine(jet, radius, throttle, density, engine.electricPower() > 0, seconds, shipSeed + index);
             }
             for (var thruster : node.rcs()) {
                 int index = rcsIndex++;
@@ -64,51 +128,133 @@ final class EnginePlumeRenderer {
                     continue;
                 }
                 float opening = (float) rcs[index] / AssembledShipEntity.RCS_MAX_OPENING;
-                float length = 0.80F * scale * opening * flicker(time, index);
+                int seed = ~shipSeed - index;
                 float radius = scale * Mth.lerp(opening, 0.07F, 0.13F);
-                plume(buffer, pose, node, thruster.outlet(), length, radius, 1, RCS_COLOR);
+                float length = 0.80F * scale * Mth.sqrt(opening) * jitter(seconds, seed);
+                float brightness = opening * jitter(seconds, ~seed);
+                var jet = Jet.at(buffer, pose, node, thruster.outlet());
+                jet.layer(RCS, radius, length, density, brightness, flow(seconds, seed));
+                jet.halo(radius, 0xA4F6FBFF, brightness);
             }
         }
     }
 
-    private static float flicker(float time, int index) {
-        float phase = time * 0.94F + index * 2.39F;
-        return 1 + 0.06F * Mth.sin(phase) + 0.025F * Mth.sin(phase * 1.71F);
+    private static void drawEngine(Jet jet, float radius, float throttle, float density, boolean electric,
+            double seconds, int seed) {
+        float lengthScale = 2 * radius * Mth.sqrt(throttle) * jitter(seconds, seed);
+        float brightness = (float) Math.pow(throttle, 0.60) * jitter(seconds, ~seed);
+        float phase = flow(seconds, seed);
+        if (electric) {
+            jet.layer(ELECTRIC, radius, 5.8F * lengthScale, density, brightness, phase);
+            jet.halo(radius, 0x8DADAAFF, brightness);
+            return;
+        }
+
+        float length = 4.7F * lengthScale * Mth.lerp(density, .78F, 1);
+        jet.layer(CHEMICAL, radius, length, density, brightness * Mth.lerp(density, .32F, 1), phase);
+        jet.layer(CORE, radius, length * Mth.lerp(density, .27F, .60F), density, brightness, phase + .45F);
+        float shockStrength = (float) Mth.smoothstep(Mth.clamp((density - .20F) / .30F, 0, 1));
+        if (shockStrength > 0) {
+            jet.shocks(radius, length, density, shockStrength * brightness);
+        }
+        jet.halo(radius, 0xCDFFDAA3, brightness);
     }
 
-    private static void plume(VertexConsumer buffer, PoseStack.Pose pose, ShipDesign.Node node, PartEngine.Outlet outlet,
-            float length, float radius, float density, int color) {
-        var exhaust = node.pose().rotation().rotate(outlet.exhaust());
-        var origin = node.point(outlet.point()).relative(exhaust, 0.008);
-        var axis = exhaust.step();
-        var span = exhaust.getAxis().isVertical() ? new Vector3f(1, 0, 0) : new Vector3f(0, 1, 0);
-        var rise = new Vector3f(axis).cross(span);
-        var previous = new Vector3f(span);
-        var next = new Vector3f();
-        for (int side = 0; side < SIDES; side++) {
-            float u = (float) side / SIDES;
-            float nextU = (float) (side + 1) / SIDES;
-            float angle = nextU * Mth.TWO_PI;
-            next.set(span).mul(Mth.cos(angle)).fma(Mth.sin(angle), rise);
-            for (int ring = 0; ring < DISTANCE.length - 1; ring++) {
-                float near = DISTANCE[ring];
-                float far = DISTANCE[ring + 1];
-                float nearRadius = radius * Mth.lerp(density, VACUUM_RADIUS[ring], AIR_RADIUS[ring]);
-                float farRadius = radius * Mth.lerp(density, VACUUM_RADIUS[ring + 1], AIR_RADIUS[ring + 1]);
-                vertex(buffer, pose, origin, axis, previous, nearRadius, length * near, u, near, color);
-                vertex(buffer, pose, origin, axis, next, nearRadius, length * near, nextU, near, color);
-                vertex(buffer, pose, origin, axis, next, farRadius, length * far, nextU, far, color);
-                vertex(buffer, pose, origin, axis, previous, farRadius, length * far, u, far, color);
-            }
-            previous.set(next);
+    private static float flow(double seconds, int seed) {
+        return (float) Mth.frac(noise(seed) - seconds * FLOW_LENGTHS_PER_SECOND * TEXTURE_REPEATS);
+    }
+
+    private static float jitter(double seconds, int seed) {
+        double sample = seconds * JITTER_HZ;
+        int interval = Mth.floor(sample);
+        int key = seed + interval * 31;
+        float weight = (float) Mth.smoothstep(Mth.frac(sample));
+        return 1 + JITTER * (2 * Mth.lerp(weight, noise(key), noise(key + 31)) - 1);
+    }
+
+    private static float noise(int seed) {
+        return (Mth.murmurHash3Mixer(seed) >>> 8) * 0x1.0p-24F;
+    }
+
+    private static int fade(int argb, float strength) {
+        return (argb & 0xFFFFFF) | Math.min(255, Math.round((argb >>> 24) * strength)) << 24;
+    }
+
+    private record Section(float position, float airRadius, float vacuumRadius, int color) {
+        Section(float position, float radius, int color) {
+            this(position, radius, radius, color);
         }
     }
 
-    private static void vertex(VertexConsumer buffer, PoseStack.Pose pose, Vec3 origin, Vector3f axis,
-            Vector3f radial, float radius, float depth, float u, float v, int color) {
-        buffer.addVertex(pose, (float) origin.x + axis.x * depth + radial.x * radius,
-                (float) origin.y + axis.y * depth + radial.y * radius, (float) origin.z + axis.z * depth + radial.z * radius)
-                .setColor(color).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(LightTexture.FULL_BRIGHT).setNormal(pose, radial.x, radial.y, radial.z);
+    private record Jet(VertexConsumer buffer, Vector3f origin, Vector3f axis, Vector3f side, Vector3f up,
+                       float sideVisibility) {
+        static Jet at(VertexConsumer buffer, Matrix4f pose, ShipDesign.Node node, PartEngine.Outlet outlet) {
+            var exhaust = node.pose().rotation().rotate(outlet.exhaust());
+            var origin = pose.transformPosition(node.point(outlet.point()).relative(exhaust, .008).toVector3f());
+            var axis = pose.transformDirection(new Vector3f(exhaust.step())).normalize();
+            var eye = origin.lengthSquared() > 1e-8F ? new Vector3f(origin).negate().normalize() : new Vector3f(0, 0, 1);
+            var side = axis.cross(eye, new Vector3f());
+            float sine = side.length();
+            if (sine < 1e-4F) {
+                side = (Math.abs(eye.y) < .9F ? new Vector3f(0, 1, 0) : new Vector3f(1, 0, 0)).cross(eye);
+            }
+            side.normalize();
+            return new Jet(buffer, origin, axis, side, eye.cross(side, new Vector3f()), Math.min(1, 4 * sine));
+        }
+
+        void layer(Section[] sections, float radius, float length, float density, float brightness, float phase) {
+            float strength = sideVisibility * brightness;
+            for (int i = 1; i < sections.length; i++) {
+                Section near = sections[i - 1];
+                Section far = sections[i];
+                strip(length * near.position, length * far.position,
+                        radius * Mth.lerp(density, near.vacuumRadius, near.airRadius),
+                        radius * Mth.lerp(density, far.vacuumRadius, far.airRadius),
+                        fade(near.color, strength), fade(far.color, strength),
+                        HALF_TEXEL, .5F - HALF_TEXEL,
+                        phase + near.position * TEXTURE_REPEATS, phase + far.position * TEXTURE_REPEATS);
+            }
+        }
+
+        void shocks(float radius, float length, float density, float brightness) {
+            float spacing = Mth.lerp(density, .16F, .135F);
+            float halfLength = length * Mth.lerp(density, .085F, .051F);
+            for (int i = 0; i < 4; i++) {
+                float center = length * (.14F + i * spacing);
+                float width = radius * (.80F - i * .085F);
+                int color = fade(0xEFFFEDD0, brightness * sideVisibility * (1 - .14F * i));
+                strip(center - halfLength, center + halfLength, width, width, color, color,
+                        .5F + HALF_TEXEL, 1 - HALF_TEXEL, .5F + HALF_TEXEL, 1 - HALF_TEXEL);
+            }
+        }
+
+        void halo(float radius, int color, float brightness) {
+            var across = new Vector3f(side).mul(1.5F * radius);
+            var rise = new Vector3f(up).mul(1.5F * radius);
+            int tint = fade(color, brightness * Mth.lerp(sideVisibility, 1, .55F));
+            float u0 = .5F + HALF_TEXEL;
+            float u1 = 1 - HALF_TEXEL;
+            float v0 = HALF_TEXEL;
+            float v1 = .5F - HALF_TEXEL;
+            vertex(new Vector3f(origin).sub(across).sub(rise), u0, v0, tint);
+            vertex(new Vector3f(origin).add(across).sub(rise), u1, v0, tint);
+            vertex(new Vector3f(origin).add(across).add(rise), u1, v1, tint);
+            vertex(new Vector3f(origin).sub(across).add(rise), u0, v1, tint);
+        }
+
+        private void strip(float near, float far, float nearWidth, float farWidth, int nearColor, int farColor,
+                float u0, float u1, float v0, float v1) {
+            var a = new Vector3f(origin).fma(near, axis);
+            var b = new Vector3f(origin).fma(far, axis);
+            vertex(new Vector3f(a).fma(-nearWidth, side), u0, v0, nearColor);
+            vertex(a.fma(nearWidth, side), u1, v0, nearColor);
+            vertex(new Vector3f(b).fma(farWidth, side), u1, v1, farColor);
+            vertex(b.fma(-farWidth, side), u0, v1, farColor);
+        }
+
+        private void vertex(Vector3f point, float u, float v, int color) {
+            buffer.addVertex(point.x, point.y, point.z).setColor(color).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
+                    .setLight(LightTexture.FULL_BRIGHT).setNormal(0, 1, 0);
+        }
     }
 }

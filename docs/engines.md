@@ -42,6 +42,8 @@
 
 燃烧室和喷管段的干质量分别为 40 kg 和 10 kg，由 `part_properties` 配置。执行 `/reload` 后，新烘焙的零件使用更新后的数值。已烘焙的零件、蓝图与飞船保存烘焙时的发动机数据。 [零件属性数据包](part-properties.md)
 
+每段相连的喷管提供 1 m² 出口面积。烘焙和世界内组装使用相同的计数规则。旧式单喷口和缺少面积字段的旧零件按 1 m² 显示。
+
 ## RCS 推力器
 
 用四个单向 RCS 推力器围住工作台中央的铁锭，合成一个四向 RCS 推力块。制作单向推力器时，在中间一列放铁锭、铁粒、铁锭，再在铁粒左右各放一个铜锭，可合成两个。两种方块都可从创造模式的 BlockSpaceProgram 标签页取出。
@@ -71,7 +73,8 @@
     {
       "outlet": {"position": [1.5, 0, 1.5], "face": "down"},
       "performance": {"thrust": 12000, "vacuum_specific_impulse": 350, "sea_level_specific_impulse": 235},
-      "electric_power": 0
+      "electric_power": 0,
+      "exit_area": 5.0625
     }
   ],
   "properties": {"mass": 220, "impact_resistance": 12},
@@ -83,6 +86,7 @@
 - `size` 是未缩放的 `[x, y, z]` 尺寸，每边为 1 到 9 格。原点位于包围盒的最小角，碰撞格填满整个包围盒。
 - `connectors` 是接口列表，可为空。`kind` 支持 `stack`、`separation`、`docking` 和 `surface`。`center` 是接口中心，`normal` 是所在面的外法线。`width` 和 `height` 为未缩放的整格尺寸，接口须完全落在所在面上，堆叠类接口须为正方形。
 - `engines` 是发动机列表，可为空。`outlet.position` 是喷口在未缩放零件坐标中的位置，须落在 `outlet.face` 指定的面上。`face` 是排气方向，推力方向与它相反。`performance.thrust` 的单位为 N，`performance.vacuum_specific_impulse` 和 `performance.sea_level_specific_impulse` 的单位为 s。`electric_power` 是满推力耗电功率，单位为 W，省略时为 0。
+- `exit_area` 是未缩放的喷口出口面积，单位为 m²，省略时为 1。尾焰出口半径为 `sqrt(exit_area / π) × 零件缩放比例`。大型发动机模型的开口为 2.25 × 2.25 格，面积为 5.0625 m²。
 - `rcs` 是独立的 RCS 列表，省略时为空。每项使用相同的 `outlet` 结构，`position` 须位于零件包围盒内或边界上。`performance` 包含 `thrust`、`isp` 和可选的 `electric_power`。
 - `properties` 沿用 `part_properties` 的字段和默认值。`mass`、`fuel_capacity`、`electric_capacity`、`heat_resistance`、`impact_resistance` 和 `wheel_torque` 写入零件。`thrust`、`vacuum_specific_impulse`、`sea_level_specific_impulse` 和 `electric_power` 的零件级读数从 `engines` 汇总。飞行时从填充模板的铁块读取阻力系数。 [零件属性数据包](part-properties.md)
 - `display_model` 可省略。省略时成品按填充包围盒的铁块结构渲染。

@@ -70,7 +70,9 @@ public record BakedPart(
     private static final StreamCodec<FriendlyByteBuf, List<PartConnector>> CONNECTOR_STREAM =
             PartConnector.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_BLOCKS));
     private static final StreamCodec<FriendlyByteBuf, List<PartEngine>> ENGINE_STREAM =
-            PartEngine.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_BLOCKS));
+            PartEngine.streamCodec(false).apply(ByteBufCodecs.list(MAX_BLOCKS));
+    private static final StreamCodec<FriendlyByteBuf, List<PartEngine>> ENGINE_WITH_AREA_STREAM =
+            PartEngine.streamCodec(true).apply(ByteBufCodecs.list(MAX_BLOCKS));
     private static final StreamCodec<FriendlyByteBuf, List<PartParachute>> PARACHUTE_STREAM =
             PartParachute.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_BLOCKS));
     private static final StreamCodec<FriendlyByteBuf, List<PartRcsThruster>> RCS_STREAM =
@@ -79,14 +81,17 @@ public record BakedPart(
     private static final int TEMPLATE_FIELDS = 1 << 10;
     private static final int PARACHUTE_FIELDS = 1 << 11;
     private static final int RCS_FIELDS = 1 << 12;
+    private static final int ENGINE_AREA_FIELDS = 1 << 13;
     private static final StreamCodec<ByteBuf, Optional<ResourceLocation>> DISPLAY_MODEL_STREAM =
             ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC);
     public static final StreamCodec<RegistryFriendlyByteBuf, BakedPart> STREAM_CODEC = StreamCodec.of((buffer, part) -> {
         boolean hasTemplateFields = part.isTemplatePart();
         boolean hasParachutes = !part.parachutes().isEmpty();
         boolean hasRcs = !part.rcs().isEmpty();
+        boolean hasExitAreas = part.engines().stream().anyMatch(engine -> engine.exitArea() != PartEngine.DEFAULT_EXIT_AREA);
         buffer.writeVarInt(part.blocks().size() | (hasTemplateFields ? TEMPLATE_FIELDS : 0)
-                | (hasParachutes ? PARACHUTE_FIELDS : 0) | (hasRcs ? RCS_FIELDS : 0));
+                | (hasParachutes ? PARACHUTE_FIELDS : 0) | (hasRcs ? RCS_FIELDS : 0)
+                | (hasExitAreas ? ENGINE_AREA_FIELDS : 0));
         for (StructureBlock block : part.blocks()) {
             BlockPos pos = block.pos();
             buffer.writeShort(pos.getX() | pos.getY() << 4 | pos.getZ() << 8);
@@ -102,7 +107,7 @@ public record BakedPart(
         buffer.writeEnumSet(types, PartType.class);
         buffer.writeFloat(part.scale());
         CONNECTOR_STREAM.encode(buffer, part.connectors());
-        ENGINE_STREAM.encode(buffer, part.engines());
+        (hasExitAreas ? ENGINE_WITH_AREA_STREAM : ENGINE_STREAM).encode(buffer, part.engines());
         if (hasTemplateFields) {
             DISPLAY_MODEL_STREAM.encode(buffer, part.displayModel());
             ComponentSerialization.OPTIONAL_STREAM_CODEC.encode(buffer, part.name());
@@ -118,7 +123,8 @@ public record BakedPart(
         boolean hasTemplateFields = (header & TEMPLATE_FIELDS) != 0;
         boolean hasParachutes = (header & PARACHUTE_FIELDS) != 0;
         boolean hasRcs = (header & RCS_FIELDS) != 0;
-        int size = header & ~(TEMPLATE_FIELDS | PARACHUTE_FIELDS | RCS_FIELDS);
+        boolean hasExitAreas = (header & ENGINE_AREA_FIELDS) != 0;
+        int size = header & ~(TEMPLATE_FIELDS | PARACHUTE_FIELDS | RCS_FIELDS | ENGINE_AREA_FIELDS);
         if (size < 1 || size > MAX_BLOCKS) {
             throw new DecoderException("Invalid baked geometry size: " + size);
         }
@@ -131,7 +137,8 @@ public record BakedPart(
         return new BakedPart(new Geometry(blocks), PROPERTIES_STREAM.decode(buffer), buffer.readVec3(),
                 new InertiaTensor(buffer.readDouble(), buffer.readDouble(), buffer.readDouble(),
                         buffer.readDouble(), buffer.readDouble(), buffer.readDouble()),
-                buffer.readEnumSet(PartType.class), buffer.readFloat(), CONNECTOR_STREAM.decode(buffer), ENGINE_STREAM.decode(buffer),
+                buffer.readEnumSet(PartType.class), buffer.readFloat(), CONNECTOR_STREAM.decode(buffer),
+                (hasExitAreas ? ENGINE_WITH_AREA_STREAM : ENGINE_STREAM).decode(buffer),
                 hasTemplateFields ? DISPLAY_MODEL_STREAM.decode(buffer) : Optional.empty(),
                 hasTemplateFields ? ComponentSerialization.OPTIONAL_STREAM_CODEC.decode(buffer) : Optional.empty(),
                 hasParachutes ? PARACHUTE_STREAM.decode(buffer) : List.of(),
