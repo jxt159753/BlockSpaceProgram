@@ -21,7 +21,6 @@ import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -172,12 +171,7 @@ public final class HullRegion {
         if (axes == PartPose.ROOT.rotation()) {
             return this;
         }
-        var rotation = switch (axes.rotate(Direction.NORTH)) {
-            case EAST -> Rotation.CLOCKWISE_90;
-            case SOUTH -> Rotation.CLOCKWISE_180;
-            case WEST -> Rotation.COUNTERCLOCKWISE_90;
-            default -> throw new IllegalArgumentException("Expected a hull yaw rotation");
-        };
+        var rotation = PartPose.yaw(axes);
         // Rotating the center accounts for the lower corner changing on reversed axes.
         BlockPos shift = BlockPos.containing(PartPose.rotate(axes, new Vec3(0.5, 0.5, 0.5)));
         var positions = storage.positions().longStream()

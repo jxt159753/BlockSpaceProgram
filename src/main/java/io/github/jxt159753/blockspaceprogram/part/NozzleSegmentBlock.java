@@ -1,5 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.part;
 
+import com.mojang.math.OctahedralGroup;
 import java.util.List;
 import java.util.Map;
 import java.util.function.UnaryOperator;
@@ -80,6 +81,10 @@ public final class NozzleSegmentBlock extends Block {
 
     @Override
     protected BlockState rotate(BlockState state, Rotation rotation) {
+        return transform(state, rotation::rotate);
+    }
+
+    public BlockState rotate(BlockState state, OctahedralGroup rotation) {
         return transform(state, rotation::rotate);
     }
 

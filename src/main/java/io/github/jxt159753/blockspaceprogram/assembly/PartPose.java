@@ -13,9 +13,13 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
+import org.joml.Quaterniond;
+import org.joml.Quaterniondc;
 import org.joml.Quaternionf;
 
 /** The baked minimum corner and a proper right-angle rotation, in ship coordinates. */
@@ -109,6 +113,36 @@ public record PartPose(BlockPos origin, OctahedralGroup rotation) {
         var axes = new Matrix3f(rotation.rotate(Direction.EAST).step(), rotation.rotate(Direction.UP).step(),
                 rotation.rotate(Direction.SOUTH).step());
         return new Quaternionf().setFromNormalized(axes);
+    }
+
+    @Nullable
+    static OctahedralGroup nearestRotation(Quaterniondc orientation, double maxAngle) {
+        var actual = new Quaterniond(orientation).normalize();
+        OctahedralGroup nearest = null;
+        double best = Math.cos(maxAngle / 2) - 1.0e-12; // Account for roundoff at the inclusive limit.
+        for (var rotation : ROTATIONS) {
+            var candidate = new Quaterniond(orientation(rotation)).normalize();
+            double dot = Math.abs(actual.x * candidate.x + actual.y * candidate.y
+                    + actual.z * candidate.z + actual.w * candidate.w);
+            if (dot >= best) {
+                best = dot;
+                nearest = rotation;
+            }
+        }
+        return nearest;
+    }
+
+    static Rotation yaw(OctahedralGroup axes) {
+        if (axes.rotate(Direction.UP) != Direction.UP) {
+            throw new IllegalArgumentException("Expected a hull yaw rotation");
+        }
+        return switch (axes.rotate(Direction.NORTH)) {
+            case NORTH -> Rotation.NONE;
+            case EAST -> Rotation.CLOCKWISE_90;
+            case SOUTH -> Rotation.CLOCKWISE_180;
+            case WEST -> Rotation.COUNTERCLOCKWISE_90;
+            default -> throw new IllegalArgumentException("Expected a hull yaw rotation");
+        };
     }
 
     public static OctahedralGroup rotationById(int id) {
