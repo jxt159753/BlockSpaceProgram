@@ -2,19 +2,26 @@ package io.github.jxt159753.blockspaceprogram.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.ryanhcode.sable.Sable;
+import dev.ryanhcode.sable.mixinhelpers.camera.camera_rotation.EntitySubLevelRotationHelper;
 import dev.ryanhcode.sable.mixinhelpers.camera.new_camera_types.SableCameraTypes;
 import dev.ryanhcode.sable.mixinterface.camera.camera_zoom.CameraZoomExtension;
+import dev.ryanhcode.sable.mixinterface.player_freezing.PlayerFreezeExtension;
+import dev.ryanhcode.sable.sublevel.ClientSubLevel;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import java.util.function.Predicate;
 import net.minecraft.Util;
+import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ReceivingLevelScreen;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Quaternionf;
 import org.lwjgl.glfw.GLFW;
 
 public final class SableShipCamera {
@@ -133,6 +140,9 @@ public final class SableShipCamera {
         }
         if ((flightView != null || usesShipView(game)) && (matches.test(game.options.keyShift)
                 || loading && (matches.test(game.options.keyTogglePerspective) || matches.test(TOGGLE_CAMERA)))) {
+            if (loading) {
+                HandoffTransition.clear();
+            }
             flightView = null;
             var zoom = (CameraZoomExtension) game.gameRenderer.getMainCamera();
             zoom.sable$setZoomAmount(0);
@@ -145,6 +155,29 @@ public final class SableShipCamera {
     private static boolean cameraReady(Minecraft game, AssembledShipEntity ship) {
         return ship.isFlyingShip() && game.getCameraEntity() == game.player
                 && Sable.HELPER.getVehicleSubLevel(game.player) != null;
+    }
+
+    @Nullable
+    static Vec3 handoffAnchor(AssembledShipEntity ship, float partialTick) {
+        if (Sable.HELPER.getContaining(ship) instanceof ClientSubLevel plot) {
+            return plot.renderPose(partialTick).transformPosition(ship.getPosition(partialTick));
+        }
+        return null;
+    }
+
+    static boolean handoffReady(Minecraft game, AssembledShipEntity ship, boolean seated) {
+        if (!(Sable.HELPER.getContaining(ship) instanceof ClientSubLevel plot) || !plot.isFinalized()
+                || game.player == null || game.getCameraEntity() != game.player) {
+            return false;
+        }
+        return seated ? game.player.getVehicle() == ship : ((PlayerFreezeExtension) game.player).sable$getFrozenToSubLevel() == null;
+    }
+
+    static Quaternionf inheritedRotation(Camera camera) {
+        var rotation = EntitySubLevelRotationHelper.getEntityOrientation(camera.getEntity(),
+                plot -> ((ClientSubLevel) plot).renderPose(), Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true),
+                EntitySubLevelRotationHelper.Type.CAMERA);
+        return rotation == null ? new Quaternionf() : new Quaternionf(rotation);
     }
 
     public static boolean usesShipView(Minecraft game) {

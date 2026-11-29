@@ -7,9 +7,20 @@ import static org.junit.Assert.assertTrue;
 import java.util.HashSet;
 import java.util.List;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3d;
 import org.junit.Test;
 
 public class OrbitalRegionTest {
+    @Test
+    public void attitudeAndSkyUseTheSameOrbitalAxes() {
+        var rotation = OrbitalRegion.toInertialRotation();
+        for (var axis : List.of(new Vec3(1, 0, 0), new Vec3(0, 1, 0), new Vec3(0, 0, 1))) {
+            var direction = rotation.transform(new Vector3d(axis.x, axis.y, axis.z));
+            var expected = OrbitalRegion.toInertial(axis);
+            assertEquals(0, expected.distanceTo(new Vec3(direction.x, direction.y, direction.z)), 1e-12);
+        }
+    }
+
     @Test
     public void changingRegionPreservesInertialStateAtTheSameTime() {
         var system = OrbitalSystem.legacy();

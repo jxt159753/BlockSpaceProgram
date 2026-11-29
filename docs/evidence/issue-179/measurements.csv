@@ -1,0 +1,15 @@
+scenario,view_distance_chunks,artificial_orbit_view_delay_ms,from,to,perspective,riding_before,riding_after,screen,screen_ms,rendered_screen_frames,target_screen_ms,first_frame_camera_error_deg,planet_center_change_deg,planet_radius_change_deg,ship_relative_camera_error_m
+dedicated-vanilla,12,0,overworld,orbital_space,FIRST_PERSON,True,True,FlightLoading,642,3,151,0.000028,0.42052,-0.09497,1.57873714e-13
+dedicated-vanilla,12,0,orbital_space,moon,SUB_LEVEL_VIEW_UNLOCKED,True,True,FlightLoading,689,2,127,0.000027,0.02386,0.28093,4.94689069e-13
+dedicated-vanilla,12,1600,moon,orbital_space,SUB_LEVEL_VIEW,True,True,FlightLoading,2068,188,1672,0.000028,6.28081,-3.18899,3.05311332e-13
+dedicated-vanilla,12,0,orbital_space,overworld,SUB_LEVEL_VIEW,True,True,FlightLoading,1121,80,702,0.000011,0.02761,0.00611,1.35518943e-12
+dedicated-vanilla,12,0,overworld,the_nether,SUB_LEVEL_VIEW,True,False,ReceivingLevelScreen,3388,322,3124,,,,
+dedicated-iris,32,0,overworld,orbital_space,FIRST_PERSON,True,True,FlightLoading,771,3,172,0.000016,0.39279,-0.08877,1.87629793e-13
+dedicated-iris,32,0,orbital_space,moon,SUB_LEVEL_VIEW_UNLOCKED,True,True,FlightLoading,748,2,140,0.000027,0.03152,0.25155,7.02335194e-14
+dedicated-iris,32,0,moon,the_nether,SUB_LEVEL_VIEW_UNLOCKED,True,False,ReceivingLevelScreen,5330,388,3584,,,,
+integrated-vanilla,12,0,overworld,orbital_space,FIRST_PERSON,True,True,FlightLoading,626,3,59,0.000008,1.13042,-0.25293,1.87629793e-13
+integrated-vanilla,12,0,orbital_space,moon,SUB_LEVEL_VIEW_UNLOCKED,True,True,FlightLoading,534,2,30,0.000027,0.01326,0.21886,2.1899451e-12
+integrated-vanilla,12,34000,moon,orbital_space,SUB_LEVEL_VIEW_UNLOCKED,True,True,FlightLoading,30546,3461,30030,,,,
+integrated-vanilla,12,0,orbital_space,the_nether,SUB_LEVEL_VIEW_UNLOCKED,True,False,ReceivingLevelScreen,1140,107,907,,,,
+dedicated-standing,12,0,overworld,orbital_space,FIRST_PERSON,False,False,FlightLoading,624,3,84,0.000019,0.20803,-0.05737,2.23820969e-13
+dedicated-looking-out,12,0,overworld,orbital_space,FIRST_PERSON,True,True,FlightLoading,926,3,215,0.000030,0.41753,-0.09486,1.36335387e-13
