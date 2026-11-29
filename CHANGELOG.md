@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.1
+
+### English
+
+- Blend the terrain into the curved planet surface during ascent and descent. Terrain fog and block clouds fade with altitude. Loaded chunks preserve the detail of rivers, forests and buildings on the home planet and the Moon.
+- Keep terrain below the ship visible for longer during ascent and descent. Fix mountains and valleys briefly disappearing just after launch.
+- Hold the last flight frame while entering or leaving orbit, then resume from the previous view. Show a loading hint if the transition takes more than 0.75 seconds.
+- Keep ship lighting and Iris shadow direction consistent when entering and leaving orbit. In orbit, lighting follows the local horizon beneath the ship.
+
+### 简体中文
+
+- 升降时平滑衔接地形与星球球面，地形雾和方块云随海拔逐渐淡出。母星和月球的球面会保留已加载区块里的河流、树林和建筑细节。
+- 延长升降时脚下地形的可见范围，修复刚起飞时雪山和河谷短暂消失的问题。
+- 随船进出轨道时保留最后一帧飞行画面，交接后接续原来的视线。等待超过 0.75 秒时显示加载提示。
+- 进出轨道时衔接船体光照和 Iris 阴影方向。在轨道中，光照随飞船下方的当地地平线变化。
+
 ## 0.1.0
 
 ### English
