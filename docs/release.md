@@ -1,0 +1,32 @@
+# 发布模组
+
+## 首次设置
+
+1. 在 Modrinth 控制面板创建 Minecraft 模组项目，建议将网址短名设为 `blockspaceprogram`。填写简介、MIT 许可证和源码链接。将 `docs/modrinth.md` 中的英文和中文正文复制到项目描述，上传仓库自带的 256×256 图标。 [Modrinth 项目控制面板](https://modrinth.com/dashboard/projects) · [项目描述](modrinth.md) · [项目图标](../src/main/resources/blockspaceprogram.png)
+2. 从 Modrinth 项目设置复制项目 ID，将它写入 `gradle.properties` 的 `modrinth_project_id`。
+3. 由有权上传该项目版本的账号创建 Modrinth 访问令牌，授予创建版本的权限 `VERSION_CREATE`，并确保它能读取该项目的版本。在 GitHub 仓库的 **Settings → Secrets and variables → Actions** 中保存为仓库 secret `MODRINTH_TOKEN`。 [Modrinth 访问令牌](https://modrinth.com/settings/pats) · [版本上传 API](https://docs.modrinth.com/api/operations/createversion/)
+
+## 每个版本
+
+1. 更新 `gradle.properties` 的 `mod_version` 和 `release_type`。发布类型可以是 `alpha`、`beta` 或 `release`。首发为 `0.1.0` alpha。
+2. 在 `CHANGELOG.md` 添加标题形如 `## 0.1.0` 的小节。先写英文，再写简体中文。工作流提取该标题下直到下一个二级标题之前的内容。
+3. 合并发布改动并确认该提交通过构建。维护者在最新 `main` 的发布提交上打标签并推送。首发示例见下方。
+
+```sh
+git switch main
+git pull --ff-only
+git tag -a v0.1.0 -m "BlockSpaceProgram 0.1.0 alpha"
+git push origin refs/tags/v0.1.0
+```
+
+推送 `v<版本>` 标签触发 GitHub Actions 的 **Release** 工作流。标签必须等于 `v` 加 `mod_version`。工作流运行 `./gradlew build`，将同一个 JAR 附到 GitHub Release 草稿和 Modrinth 版本。Modrinth 上传成功后，工作流公开 GitHub Release。GitHub 将 alpha 和 beta 标为预发行版。
+
+如果发布中断，先查看 Actions 日志和两边的版本。修复令牌或临时服务问题后，可重新运行相同标签的工作流。工作流会核对已上传的 JAR 再继续。遇到文件不一致时，核对该标签和已有资产的来源。
+
+## 发布后核对
+
+- 两个平台各有一个对应版本。首版需要将 Modrinth 项目送审，页面通过审核后再核对公开下载。
+- 两边的更新说明都来自同一个 `CHANGELOG.md` 小节，发布类型与 `release_type` 对应。
+- 从两个平台下载 JAR，确认 SHA-256 一致。在 Windows 上用 `Get-FileHash -Algorithm SHA256 <文件路径>`，在 Linux 上用 `sha256sum <文件路径>`。
+- Modrinth 版本显示 Minecraft 1.21.1 和 NeoForge。可选依赖为 Sable 2.0.6 和 CC:Tweaked。
+- 用 Modrinth 下载的 JAR 启动 Minecraft 1.21.1、NeoForge 21.1.267 专用服和客户端。模组列表显示图标。只装本模组时，烘焙台、装配台和发射台可用，发射台生成静态飞船。两侧加装 Sable 2.0.6 后，从发射台起飞，到母星海拔 6 km 后进入轨道层。

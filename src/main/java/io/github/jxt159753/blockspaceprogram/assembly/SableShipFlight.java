@@ -1132,6 +1132,11 @@ public final class SableShipFlight implements ShipFlightControl {
         return ship.design();
     }
 
+    @Nullable
+    UUID owner() {
+        return ship.owner();
+    }
+
     void armDocking() {
         ship.setDockingState(new ShipDockingState(ship.dockingState().stages(), Set.of()));
     }
