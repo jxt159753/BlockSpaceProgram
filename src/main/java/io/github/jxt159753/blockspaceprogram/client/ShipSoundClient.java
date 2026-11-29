@@ -71,10 +71,12 @@ public final class ShipSoundClient {
     static void explosion(Minecraft game, ShipExplosion explosion, boolean onboard) {
         float radius = explosion.radius();
         var listener = Listener.current(game);
-        var position = listener.wrapping.nearestCopy(listener.ear, explosion.position());
+        var position = explosion.position();
         float gain = (float) -Math.expm1(-radius / 3.0) * ShipSoundMix.gain(explosion.relativeDensity(), onboard);
-        listener.oneShot(BlockSpaceProgram.SHIP_EXPLOSION.get(), SoundSource.BLOCKS, position, gain,
-                ShipSoundMix.pitch(explosion.relativeDensity(), onboard), Math.min(112, 16 + 8 * radius));
+        // The ship carries the blast to its occupants, even before their camera has followed a new mount.
+        float volume = onboard ? gain : listener.volume(position, gain, Math.min(112, 16 + 8 * radius));
+        listener.oneShot(BlockSpaceProgram.SHIP_EXPLOSION.get(), SoundSource.BLOCKS, position, volume,
+                ShipSoundMix.pitch(explosion.relativeDensity(), onboard));
     }
 
     private record Listener(SoundManager sounds, Vec3 ear, WorldWrapping.XAxis wrapping) {
@@ -87,8 +89,7 @@ public final class ShipSoundClient {
             return gain * (float) Math.max(0, 1 - ear.distanceTo(position) / range);
         }
 
-        void oneShot(SoundEvent sound, SoundSource source, Vec3 position, float gain, float pitch, double range) {
-            float volume = volume(position, gain, range);
+        void oneShot(SoundEvent sound, SoundSource source, Vec3 position, float volume, float pitch) {
             if (volume > 0) {
                 sounds.play(new SimpleSoundInstance(sound.getLocation(), source, volume, pitch,
                         SoundInstance.createUnseededRandom(), false, 0, SoundInstance.Attenuation.NONE,
@@ -186,8 +187,10 @@ public final class ShipSoundClient {
             double range = Math.min(96, 20 + 24 * Math.sqrt(power));
             boolean working = emitter.thrust > 0;
             if (working && !firing && initialized) {
+                Vec3 position = playback.position(emitter.center());
+                float volume = playback.listener.volume(position, 0.85F * gain * playback.gain, range);
                 playback.listener.oneShot(BlockSpaceProgram.SHIP_ENGINE_IGNITE.get(), SoundSource.NEUTRAL,
-                        playback.position(emitter.center()), 0.85F * gain * playback.gain, playback.pitch, range);
+                        position, volume, playback.pitch);
                 loopStart = tick + IGNITION_LEAD_TICKS;
             }
             firing = working;
