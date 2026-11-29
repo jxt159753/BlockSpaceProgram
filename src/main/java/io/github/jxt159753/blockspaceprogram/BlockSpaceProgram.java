@@ -109,7 +109,8 @@ public final class BlockSpaceProgram {
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MOD_ID);
     private static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MOD_ID);
     private static final DeferredRegister<RecipeSerializer<?>> RECIPES = DeferredRegister.create(Registries.RECIPE_SERIALIZER, MOD_ID);
-    private static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, MOD_ID);
+    private static final DeferredRegister<ParticleType<?>> EXPLOSION_PARTICLES =
+            DeferredRegister.create(Registries.PARTICLE_TYPE, MOD_ID);
     private static final DeferredRegister.DataComponents COMPONENTS =
             DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, MOD_ID);
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
@@ -120,11 +121,11 @@ public final class BlockSpaceProgram {
     private static WorldWrapping worldWrapping = WorldWrapping.NONE;
 
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> EXPLOSION_FLASH =
-            PARTICLES.register("explosion_flash", () -> new SimpleParticleType(false));
+            EXPLOSION_PARTICLES.register("explosion_flash", () -> new SimpleParticleType(false));
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> EXPLOSION_SMOKE =
-            PARTICLES.register("explosion_smoke", () -> new SimpleParticleType(false));
+            EXPLOSION_PARTICLES.register("explosion_smoke", () -> new SimpleParticleType(false));
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> EXPLOSION_DEBRIS =
-            PARTICLES.register("explosion_debris", () -> new SimpleParticleType(false));
+            EXPLOSION_PARTICLES.register("explosion_debris", () -> new SimpleParticleType(false));
 
     public static final DeferredBlock<BakingTableBlock> BAKING_TABLE = BLOCKS.registerBlock(
             "baking_table", BakingTableBlock::new, BlockBehaviour.Properties.of().strength(2.5F));
@@ -269,7 +270,7 @@ public final class BlockSpaceProgram {
         RECIPES.register(modBus);
         // The optional explosion payload lets each client spawn its own particles.
         if (FMLEnvironment.dist.isClient()) {
-            PARTICLES.register(modBus);
+            EXPLOSION_PARTICLES.register(modBus);
         }
         COMPONENTS.register(modBus);
         ATTACHMENTS.register(modBus);
