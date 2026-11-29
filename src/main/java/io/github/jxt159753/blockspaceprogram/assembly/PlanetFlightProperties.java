@@ -175,13 +175,14 @@ public record PlanetFlightProperties(double seaLevel, double radius, double surf
         ).apply(instance, Appearance::new));
     }
 
-    public record SurfaceMap(boolean enabled, int sampleY, double blendStart, double blendEnd) {
-        static final SurfaceMap DEFAULT = new SurfaceMap(true, 256, 50_000, 200_000);
+    public record SurfaceMap(boolean enabled, int sampleY, double blendStart, double blendEnd, float edgeWarp) {
+        static final SurfaceMap DEFAULT = new SurfaceMap(true, 256, 50_000, 200_000, 0.7F);
         static final Codec<SurfaceMap> CODEC = RecordCodecBuilder.<SurfaceMap>create(instance -> instance.group(
                 Codec.BOOL.optionalFieldOf("enabled", DEFAULT.enabled()).forGetter(SurfaceMap::enabled),
                 Codec.INT.optionalFieldOf("sample_y", DEFAULT.sampleY()).forGetter(SurfaceMap::sampleY),
                 FINITE.optionalFieldOf("blend_start", DEFAULT.blendStart()).forGetter(SurfaceMap::blendStart),
-                FINITE.optionalFieldOf("blend_end", DEFAULT.blendEnd()).forGetter(SurfaceMap::blendEnd)
+                FINITE.optionalFieldOf("blend_end", DEFAULT.blendEnd()).forGetter(SurfaceMap::blendEnd),
+                STRENGTH.optionalFieldOf("edge_warp", DEFAULT.edgeWarp()).forGetter(SurfaceMap::edgeWarp)
         ).apply(instance, SurfaceMap::new)).validate(map -> map.blendStart() < map.blendEnd()
                 ? DataResult.success(map) : DataResult.error(() -> "Expected blend_start < blend_end"));
     }

@@ -28,6 +28,7 @@ uniform vec4 OverlayCenter;
 uniform float SurfaceMapWeight;
 // Cells per radian at the equator, followed by the minimum squared cosine of latitude.
 uniform vec2 SurfaceMapSampling;
+uniform float SurfaceMapEdgeWarp;
 uniform vec3 AmbientExtinction;
 uniform float LunarHaloStrength;
 uniform vec3 HighlandColor;
@@ -116,18 +117,6 @@ vec2 surfaceUV(vec3 normal) {
     return vec2(0.5 + longitude / TWO_PI, 0.5 - 2.0 * latitude / TWO_PI);
 }
 
-vec4 mappedSurface(vec3 normal, vec2 uv, float footprint) {
-    // The 2:1 grid has equal angular steps. Longitude is the denser axis away from the equator.
-    // Use the spherical footprint directly so the longitude seam does not affect the LOD.
-    float longitudeScaleSquared = 1.0 / max(dot(normal.xz, normal.xz), SurfaceMapSampling.y);
-    float cells = footprint * SurfaceMapSampling.x;
-    // Raise the minimum LOD smoothly where longitude cells are more than twice as narrow as latitude cells.
-    float polarScale = 0.25 * longitudeScaleSquared;
-    float polarCellsSquared = polarScale * polarScale * polarScale;
-    float lod = 0.5 * log2(max(cells * cells * longitudeScaleSquared, polarCellsSquared));
-    return textureLod(SurfaceMap, uv, lod);
-}
-
 bool knownColumn(vec2 p, float size) {
     return texelFetch(LoadedSurface, ivec2(mod(floor(p), size)), 0).a > 0.0;
 }
@@ -195,6 +184,37 @@ float surfaceNoise(vec3 point) {
     uvec4 corners = key + uvec4(0u, X, Y, X + Y);
     vec4 values = mix(randomUnit(corners), randomUnit(corners + Z), t.z);
     return mix(mix(values.x, values.y, t.x), mix(values.z, values.w, t.x), t.y);
+}
+
+vec4 mappedSurface(vec3 normal, vec2 uv, float footprint) {
+    // The 2:1 grid has equal angular steps. Longitude is the denser axis away from the equator.
+    // Use the spherical footprint directly so the longitude seam does not affect the LOD.
+    float longitudeScaleSquared = 1.0 / max(dot(normal.xz, normal.xz), SurfaceMapSampling.y);
+    float cells = footprint * SurfaceMapSampling.x;
+    // Raise the minimum LOD smoothly where longitude cells are more than twice as narrow as latitude cells.
+    float polarScale = 0.25 * longitudeScaleSquared;
+    float polarCellsSquared = polarScale * polarScale * polarScale;
+    float lod = 0.5 * log2(max(cells * cells * longitudeScaleSquared, polarCellsSquared));
+    if (lod >= 1.0 || (SurfaceMapEdgeWarp == 0.0 && lod > 0.0)) {
+        return textureLod(SurfaceMap, uv, lod);
+    }
+
+    vec2 size = vec2(textureSize(SurfaceMap, 0));
+    vec2 grid = uv * size;
+    if (SurfaceMapEdgeWarp == 0.0) {
+        // Sample the texel center to reproduce nearest magnification with the linear sampler.
+        return textureLod(SurfaceMap, (floor(grid) + 0.5) / size, 0.0);
+    }
+
+    // Body-fixed noise repeats across the longitude seam. At the poles the usual mip filter takes over.
+    vec3 point = normal * (1.5 * SurfaceMapSampling.x);
+    vec2 noise = vec2(surfaceNoise(point), surfaceNoise(point + vec3(19.4, 31.6, 47.2)));
+    vec2 warped = grid - 0.5 + SurfaceMapEdgeWarp * (2.0 * noise - 1.0);
+    // Use hardware bilinear filtering for both color and the water mask in a narrow band.
+    vec2 blend = smoothstep(vec2(0.38), vec2(0.62), fract(warped));
+    vec4 close = textureLod(SurfaceMap, (floor(warped) + 0.5 + blend) / size, 0.0);
+    if (lod <= -0.5) return close;
+    return mix(close, textureLod(SurfaceMap, uv, lod), smoothstep(-0.5, 1.0, lod));
 }
 
 float filteredSurfaceNoise(vec3 point, float frequency, float footprint) {
