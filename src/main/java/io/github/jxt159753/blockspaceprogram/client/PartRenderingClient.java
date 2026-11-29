@@ -45,6 +45,7 @@ public final class PartRenderingClient {
     public static void registerScreens(RegisterMenuScreensEvent event) {
         event.register(BlockSpaceProgram.ASSEMBLY_MENU.get(), AssemblyScreen::new);
         event.register(BlockSpaceProgram.WORLD_ASSEMBLY_MENU.get(), AssemblyScreen::new);
+        event.register(BlockSpaceProgram.HULL_PREVIEW_MENU.get(), AssemblyScreen::new);
     }
 
     @SubscribeEvent
@@ -164,6 +165,7 @@ public final class PartRenderingClient {
                 }
                 if (entity.isFlyingShip()) {
                     ReentryFlameRenderer.render(entity, design.bounds(), partialTick, poses, buffers);
+                    EnginePlumeRenderer.render(entity, design, partialTick, poses, buffers);
                 }
                 if (entity.level().dimension().equals(BlockSpaceProgram.ORBITAL_SPACE)) {
                     OrbitalRegionClient.shipRendered(entity.getUUID());

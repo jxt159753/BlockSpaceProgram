@@ -20,6 +20,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 
 public final class PlacedPartEntity extends Entity {
@@ -131,6 +132,10 @@ public final class PlacedPartEntity extends Entity {
         }
         if (player instanceof ServerPlayer serverPlayer) {
             if (stack.is(BlockSpaceProgram.SHIP_ASSEMBLER.get())) {
+                if (player.isSecondaryUseActive() && ModList.get().isLoaded("sable")) {
+                    WorldAssembly.open(serverPlayer, this, true);
+                    return InteractionResult.CONSUME;
+                }
                 var error = WorldAssembly.assemble(serverPlayer, this);
                 if (error != null) {
                     player.displayClientMessage(error, true);

@@ -2,6 +2,7 @@ package io.github.jxt159753.blockspaceprogram;
 
 import com.mojang.logging.LogUtils;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.AssemblyDraft;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyMenu;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyTableBlock;
@@ -72,12 +73,14 @@ import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import net.neoforged.neoforge.registries.datamaps.AdvancedDataMapType;
 import net.neoforged.neoforge.registries.datamaps.DataMapType;
 import net.neoforged.neoforge.registries.datamaps.RegisterDataMapTypesEvent;
@@ -106,6 +109,8 @@ public final class BlockSpaceProgram {
     private static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, MOD_ID);
     private static final DeferredRegister.DataComponents COMPONENTS =
             DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, MOD_ID);
+    private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
+            DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, MOD_ID);
     private static FacilityLevels facilities;
     private static BooleanSupplier irisShaderPackInUse = () -> false;
     private static WorldWrapping worldWrapping = WorldWrapping.NONE;
@@ -166,6 +171,8 @@ public final class BlockSpaceProgram {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ShipDesign>> SHIP_DESIGN =
             COMPONENTS.registerComponentType("ship_design", builder -> builder.persistent(ShipDesign.CODEC)
                     .networkSynchronized(ShipDesign.BLUEPRINT_STREAM_CODEC));
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<AssemblyDraft>> ASSEMBLY_DRAFT =
+            ATTACHMENTS.register("assembly_draft", AssemblyDraft::attachmentType);
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ShipDesign>> FLIGHT_LAYOUT =
             COMPONENTS.registerComponentType("flight_layout", builder -> builder.persistent(ShipDesign.FLIGHT_CODEC)
                     .networkSynchronized(ShipDesign.FLIGHT_STREAM_CODEC));
@@ -182,6 +189,8 @@ public final class BlockSpaceProgram {
             "assembly", () -> IMenuTypeExtension.create(AssemblyMenu::tableClient));
     public static final DeferredHolder<MenuType<?>, MenuType<AssemblyMenu>> WORLD_ASSEMBLY_MENU = MENUS.register(
             "world_assembly", () -> IMenuTypeExtension.create(AssemblyMenu::worldClient));
+    public static final DeferredHolder<MenuType<?>, MenuType<AssemblyMenu>> HULL_PREVIEW_MENU = MENUS.register(
+            "hull_preview", () -> IMenuTypeExtension.create(AssemblyMenu::hullClient));
     public static final DeferredHolder<MenuType<?>, MenuType<FlightTerminalMenu>> FLIGHT_TERMINAL_MENU = MENUS.register(
             "flight_terminal", () -> IMenuTypeExtension.create(FlightTerminalMenu::new));
     public static final DeferredHolder<RecipeSerializer<?>, PartTemplateRecipe.Serializer> PART_TEMPLATE_RECIPE =
@@ -248,6 +257,7 @@ public final class BlockSpaceProgram {
             PARTICLES.register(modBus);
         }
         COMPONENTS.register(modBus);
+        ATTACHMENTS.register(modBus);
         modBus.addListener(BlockPartProperties::register);
         modBus.addListener(ModularEngines::register);
         modBus.addListener(PartParachute::register);
