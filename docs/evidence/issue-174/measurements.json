@@ -1,0 +1,178 @@
+{
+  "vanilla": {
+    "bank": [
+      4,
+      62,
+      -26
+    ],
+    "dimensions": {
+      "initial": "minecraft:overworld image=1919663716 chunks=3502",
+      "moon": "blockspaceprogram:moon image=1173244135 chunks=875",
+      "back": "minecraft:overworld image=1022400816 chunks=3555"
+    },
+    "12": {
+      "rgbDelta": [
+        0.072,
+        1.147,
+        0.967
+      ],
+      "shore": {
+        "max": 1.41,
+        "p95": 1.0,
+        "samples": 1099
+      }
+    },
+    "32": {
+      "rgbDelta": [
+        9.114,
+        14.366,
+        17.041
+      ],
+      "shore": {
+        "max": 2.24,
+        "p95": 1.41,
+        "samples": 1070
+      }
+    }
+  },
+  "sodium": {
+    "bank": [
+      4,
+      62,
+      -26
+    ],
+    "dimensions": {
+      "initial": "minecraft:overworld image=1349594652 chunks=3495",
+      "moon": "blockspaceprogram:moon image=376572863 chunks=0",
+      "back": "minecraft:overworld image=491159216 chunks=68"
+    },
+    "12": {
+      "rgbDelta": [
+        1.396,
+        1.178,
+        3.122
+      ],
+      "shore": {
+        "max": 1.41,
+        "p95": 1.0,
+        "samples": 1101
+      }
+    },
+    "32": {
+      "rgbDelta": [
+        8.035,
+        12.572,
+        15.763
+      ],
+      "shore": {
+        "max": 2.24,
+        "p95": 1.41,
+        "samples": 1065
+      }
+    }
+  },
+  "shader": {
+    "bank": [
+      4,
+      62,
+      -26
+    ],
+    "dimensions": {
+      "initial": "minecraft:overworld image=208720763 chunks=3504",
+      "moon": "blockspaceprogram:moon image=455670473 chunks=11",
+      "back": "minecraft:overworld image=210906867 chunks=751"
+    },
+    "12": {
+      "rgbDelta": [
+        1.129,
+        2.316,
+        2.644
+      ],
+      "shore": null,
+      "shoreNote": "The pack fog covers the physical bank before clipping. The blue foreground cannot be used as a water mask."
+    },
+    "32": {
+      "rgbDelta": [
+        44.989,
+        40.767,
+        59.479
+      ],
+      "shore": null,
+      "shoreNote": "The pack fog covers the physical bank before clipping. The blue foreground cannot be used as a water mask."
+    }
+  },
+  "static": {
+    "bank": [
+      4,
+      62,
+      -26
+    ],
+    "dimensions": {
+      "initial": "minecraft:overworld image=896003582 chunks=672",
+      "moon": "blockspaceprogram:moon image=1898351500 chunks=15",
+      "back": "minecraft:overworld image=1854078699 chunks=609"
+    },
+    "12": {
+      "rgbDelta": [
+        0.52,
+        0.443,
+        1.561
+      ],
+      "shore": {
+        "max": 1.41,
+        "p95": 1.0,
+        "samples": 1099
+      }
+    }
+  },
+  "performance": {
+    "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU/PCIe/SSE2",
+    "samples_ms": {
+      "true": [
+        0.8223190023107245,
+        0.8555218073822656,
+        0.8878060895084373,
+        0.852496040580527
+      ],
+      "false": [
+        0.8657637573329517,
+        0.9405444962686567,
+        0.885491672764525,
+        0.9140458679558845
+      ]
+    },
+    "means_ms": {
+      "true": 0.8545357349454886,
+      "false": 0.9014614485805045
+    },
+    "difference_ms": -0.04692571363501585
+  },
+  "globalMap": {
+    "disabled": {
+      "True": [
+        192.19140625,
+        197.546875,
+        200.1796875
+      ],
+      "False": [
+        24.90625,
+        77.0078125,
+        112.75390625
+      ],
+      "cache": "minecraft:overworld image=1485915683 chunks=609"
+    },
+    "absent": {
+      "True": [
+        218.77734375,
+        221.73046875,
+        221.73046875
+      ],
+      "False": [
+        232.88671875,
+        230.34375,
+        226.328125
+      ],
+      "cache": "blockspaceprogram:moon image=40076544 chunks=609"
+    }
+  }
+}
