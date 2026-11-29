@@ -7,11 +7,13 @@ import io.github.jxt159753.blockspaceprogram.client.OrbitalRegionClient;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSavedData.ManeuverFailure;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSavedData.ManeuverResult;
 import io.netty.buffer.ByteBuf;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import net.minecraft.core.UUIDUtil;
@@ -37,8 +39,10 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
 public final class OrbitalNetworking {
+    static final int TRAJECTORY_INTERVAL = 4;
     // A respawn replaces the player entity but keeps the connection and its client-side ship cache.
     private static final Map<ServerGamePacketListenerImpl, OrbitalShipTracker> SHIP_TRACKERS = new WeakHashMap<>();
+    private static final Set<ServerGamePacketListenerImpl> LIVE_TRAJECTORIES = Collections.newSetFromMap(new WeakHashMap<>());
 
     private OrbitalNetworking() {}
 
@@ -60,6 +64,8 @@ public final class OrbitalNetworking {
         var registrar = event.registrar("2");
         registrar.optional().playToClient(StarSystemSnapshot.TYPE, StarSystemSnapshot.CODEC,
                 (payload, context) -> ClientOrbitalState.receiveSystem(payload.moonOrbit()));
+        registrar.optional().playToClient(TrajectoryUpdate.TYPE, TrajectoryUpdate.CODEC,
+                (payload, context) -> ClientOrbitalState.receiveTrajectory(payload.sample()));
         registrar.playToClient(Clock.TYPE, Clock.CODEC,
                 (payload, context) -> ClientOrbitalState.receiveClock(payload.orbitTicks()));
         registrar.versioned("4").playToClient(ShipUpdate.TYPE, ShipUpdate.CODEC,
@@ -131,6 +137,7 @@ public final class OrbitalNetworking {
     private static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             SHIP_TRACKERS.remove(player.connection);
+            LIVE_TRAJECTORIES.remove(player.connection);
             if (ModList.get().isLoaded("sable") && OrbitalRegion.inSpace(player)) {
                 var server = player.serverLevel().getServer();
                 OrbitalRegion.get(server).onLogout(player, OrbitalSavedData.get(server));
@@ -180,6 +187,7 @@ public final class OrbitalNetworking {
         boolean showAll = OrbitalTimeWarp.isPrivateWorld(server);
         var contacts = region != null && !space.players().isEmpty()
                 && (warped || data.orbitTicks() % OrbitalRegion.CONTACT_INTERVAL == 0) ? region.contacts(data) : null;
+        boolean sendTrajectories = sable && server.getTickCount() % TRAJECTORY_INTERVAL == 0;
         var updates = new HashMap<UUID, ShipUpdate>();
         for (ServerPlayer player : players) {
             var position = region == null || player.serverLevel() != space ? null : region.observerPosition(player, data);
@@ -197,6 +205,15 @@ public final class OrbitalNetworking {
                 var nearby = showAll ? contacts : contacts.stream().filter(contact -> contact.state().position()
                         .distanceToSqr(position) <= OrbitalRegion.CONTACT_RANGE * OrbitalRegion.CONTACT_RANGE).toList();
                 PacketDistributor.sendToPlayer(player, new RegionContacts(data.orbitTicks(), nearby));
+            }
+            if (sendTrajectories && NetworkRegistry.hasChannel(player.connection, TrajectoryUpdate.TYPE.id())) {
+                var sample = FlightTrajectory.sample(player, data, region);
+                if (sample != null) {
+                    LIVE_TRAJECTORIES.add(player.connection);
+                    PacketDistributor.sendToPlayer(player, new TrajectoryUpdate(Optional.of(sample)));
+                } else if (LIVE_TRAJECTORIES.remove(player.connection)) {
+                    PacketDistributor.sendToPlayer(player, new TrajectoryUpdate(Optional.empty()));
+                }
             }
         }
     }
@@ -220,6 +237,22 @@ public final class OrbitalNetworking {
 
         @Override
         public Type<RegionContacts> type() {
+            return TYPE;
+        }
+    }
+
+    record TrajectoryUpdate(Optional<FlightTrajectory> sample) implements CustomPacketPayload {
+        private static final Type<TrajectoryUpdate> TYPE = payloadType("flight_trajectory");
+        private static final StreamCodec<ByteBuf, FlightTrajectory> SAMPLE_CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC, FlightTrajectory::ship,
+                ResourceLocation.STREAM_CODEC, FlightTrajectory::center,
+                ByteBufCodecs.VAR_LONG, FlightTrajectory::orbitTicks,
+                Contact.STATE_CODEC, FlightTrajectory::state, FlightTrajectory::new);
+        static final StreamCodec<ByteBuf, TrajectoryUpdate> CODEC =
+                ByteBufCodecs.optional(SAMPLE_CODEC).map(TrajectoryUpdate::new, TrajectoryUpdate::sample);
+
+        @Override
+        public Type<TrajectoryUpdate> type() {
             return TYPE;
         }
     }

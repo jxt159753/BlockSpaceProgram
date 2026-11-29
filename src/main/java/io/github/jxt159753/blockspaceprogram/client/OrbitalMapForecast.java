@@ -4,7 +4,6 @@ import io.github.jxt159753.blockspaceprogram.orbit.CelestialBody;
 import io.github.jxt159753.blockspaceprogram.orbit.ManeuverNode;
 import io.github.jxt159753.blockspaceprogram.orbit.Orbit;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalPlanner;
-import io.github.jxt159753.blockspaceprogram.orbit.OrbitalShipView;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalState;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSystem;
 import java.util.ArrayList;
@@ -15,28 +14,50 @@ import org.jetbrains.annotations.Nullable;
 
 record OrbitalMapForecast(Path coast, @Nullable Path preview, @Nullable Vec3 nodePosition,
                           @Nullable OrbitalPlanner.Approach approach, boolean surfaceContact,
-                          @Nullable OrbitalPlanner.TransferWindow window) {
-    static OrbitalMapForecast calculate(OrbitalSystem system, Orbit orbit, @Nullable ManeuverNode node,
-                                       @Nullable CelestialBody targetBody, @Nullable OrbitalShipView targetShip, double now) {
+                          @Nullable OrbitalPlanner.TransferWindow window, @Nullable SurfaceImpact impact) {
+    static OrbitalMapForecast calculate(OrbitalSystem system, Orbit orbit, boolean live, @Nullable ManeuverNode node,
+                                       @Nullable CelestialBody targetBody, @Nullable OrbitalMapShip targetShip, double now) {
+        if (live) {
+            now = Math.max(now, orbit.elements().epochSeconds());
+        }
+        var body = system.body(orbit.center());
         double horizon = now + OrbitalPlanner.PREDICTION_SECONDS;
-        double period = orbit.elements().period(system.body(orbit.center()).gravitationalParameter());
+        double period = orbit.elements().period(body.gravitationalParameter());
         double coastSpan = Double.isFinite(period) ? Math.min(period, ManeuverNode.MAX_LEAD_SECONDS)
                 : OrbitalPlanner.PREDICTION_SECONDS;
         double coastEnd = now + coastSpan;
-        var coasting = system.forecast(orbit, now, Math.max(Math.max(horizon, coastEnd), node == null ? now : node.seconds()));
-        var coast = Path.sample(coasting, now, coastEnd);
+        var arc = live ? SurfaceArc.visible(orbit, body, now, coastEnd)
+                : new SurfaceArc(now, coastEnd, Double.POSITIVE_INFINITY);
+        DoubleFunction<OrbitalState> coasting = live ? t -> system.absoluteState(orbit, t)
+                : system.forecast(orbit, now, Math.max(Math.max(horizon, coastEnd), node == null ? now : node.seconds()));
+        DoubleFunction<OrbitalState> coastLine = live ? t -> system.relativeState(orbit, t) : coasting;
+        var coast = Path.sample(coastLine, arc.from(), arc.to());
+        var impact = !Double.isFinite(arc.contact()) ? null
+                : new SurfaceImpact(arc.contact(), coastLine.apply(arc.contact()).position());
+        double start = arc.from();
+        horizon = arc.to() <= start ? start : Math.min(horizon, arc.contact());
         DoubleFunction<OrbitalState> planned = coasting;
-        double start = now;
-        boolean hasPreview = false;
+        DoubleFunction<OrbitalState> previewLine = null;
         Vec3 position = null;
-        if (node != null && node.seconds() >= Math.max(now, orbit.elements().epochSeconds())) {
-            position = coasting.apply(node.seconds()).position();
+        if (node != null && node.seconds() >= Math.max(start, orbit.elements().epochSeconds())
+                && (!live || arc.to() > start && node.seconds() < arc.contact())) {
+            position = coastLine.apply(node.seconds()).position();
             try {
-                Orbit changed = node.preview(system, orbit, now);
-                planned = system.forecast(changed, node.seconds(), node.seconds() + OrbitalPlanner.PREDICTION_SECONDS);
-                start = node.seconds();
-                horizon = start + OrbitalPlanner.PREDICTION_SECONDS;
-                hasPreview = true;
+                double end = node.seconds() + OrbitalPlanner.PREDICTION_SECONDS;
+                if (live) {
+                    Orbit changed = node.apply(system, orbit);
+                    var burnArc = SurfaceArc.visible(changed, body, node.seconds(), end);
+                    planned = t -> system.absoluteState(changed, t);
+                    previewLine = t -> system.relativeState(changed, t);
+                    start = burnArc.from();
+                    horizon = burnArc.to();
+                } else {
+                    Orbit changed = node.preview(system, orbit, now);
+                    planned = system.forecast(changed, node.seconds(), end);
+                    previewLine = planned;
+                    start = node.seconds();
+                    horizon = end;
+                }
             } catch (IllegalArgumentException ignored) {
                 // A drag can momentarily cancel all tangential velocity, which has no Keplerian conic.
             }
@@ -44,7 +65,7 @@ record OrbitalMapForecast(Path coast, @Nullable Path preview, @Nullable Vec3 nod
         var window = transferWindow(system, orbit, targetBody, targetShip, now);
         OrbitalPlanner.Approach approach = null;
         boolean surfaceContact = false;
-        if (targetBody != null || targetShip != null) {
+        if (horizon > start && (targetBody != null || targetShip != null && targetShip.orbit() != null)) {
             DoubleFunction<OrbitalState> target = targetBody != null ? t -> system.bodyState(targetBody.id(), t)
                     : targetPath(system, targetShip, now, horizon);
             approach = OrbitalPlanner.closestApproach(planned, target, start, horizon);
@@ -53,11 +74,15 @@ record OrbitalMapForecast(Path coast, @Nullable Path preview, @Nullable Vec3 nod
                 approach = OrbitalPlanner.surfaceContact(planned, target, start, approach, targetBody.radius());
             }
         }
-        var preview = hasPreview ? Path.sample(planned, start, surfaceContact ? approach.seconds() : horizon) : null;
-        return new OrbitalMapForecast(coast, preview, position, approach, surfaceContact, window);
+        var preview = previewLine == null ? null
+                : Path.sample(previewLine, start, surfaceContact ? approach.seconds() : horizon);
+        return new OrbitalMapForecast(coast, preview, position, approach, surfaceContact, window, impact);
     }
 
-    private static DoubleFunction<OrbitalState> targetPath(OrbitalSystem system, OrbitalShipView ship, double now, double end) {
+    private static DoubleFunction<OrbitalState> targetPath(OrbitalSystem system, OrbitalMapShip ship, double now, double end) {
+        if (ship.isLive()) {
+            return t -> system.absoluteState(ship.orbit(), t);
+        }
         var node = ship.maneuver().orElse(null);
         if (node != null && node.seconds() > now && node.seconds() >= ship.orbit().elements().epochSeconds()
                 && node.seconds() < end) {
@@ -71,15 +96,43 @@ record OrbitalMapForecast(Path coast, @Nullable Path preview, @Nullable Vec3 nod
     @Nullable
     private static OrbitalPlanner.TransferWindow transferWindow(OrbitalSystem system, Orbit orbit,
                                                                  @Nullable CelestialBody body,
-                                                                 @Nullable OrbitalShipView target, double now) {
+                                                                 @Nullable OrbitalMapShip target, double now) {
         Orbit destination = body != null ? body.orbit() : target == null ? null : target.orbit();
         return destination == null ? null : OrbitalPlanner.hohmann(system, orbit, destination, now);
+    }
+
+    record SurfaceImpact(double seconds, Vec3 position) {}
+
+    private record SurfaceArc(double from, double to, double contact) {
+        static SurfaceArc visible(Orbit orbit, CelestialBody body, double from, double to) {
+            var elements = orbit.elements();
+            double radius = body.radius();
+            double mu = body.gravitationalParameter();
+            if (elements.periapsis() >= radius) {
+                return new SurfaceArc(from, to, Double.POSITIVE_INFINITY);
+            }
+            var state = elements.stateAt(mu, from);
+            if (state.position().lengthSqr() < radius * radius) {
+                // Terrain can sit below the reference radius. Draw after the conic emerges from it.
+                double exit = state.position().dot(state.velocity()) > 0
+                        ? elements.outwardCrossing(mu, radius, from) : Double.POSITIVE_INFINITY;
+                if (exit >= to) {
+                    return new SurfaceArc(to, to, Double.POSITIVE_INFINITY);
+                }
+                from = exit;
+            }
+            double contact = elements.inwardCrossing(mu, radius, from);
+            return new SurfaceArc(from, Math.min(to, contact), contact);
+        }
     }
 
     record Path(List<Vec3> positions, double from, double step) {
         private static final int SEGMENTS = 192;
 
         static Path sample(DoubleFunction<OrbitalState> source, double from, double to) {
+            if (to <= from) {
+                return new Path(List.of(), from, 0);
+            }
             double step = (to - from) / SEGMENTS;
             var positions = new ArrayList<Vec3>(SEGMENTS + 1);
             for (int i = 0; i <= SEGMENTS; i++) {
@@ -88,12 +141,15 @@ record OrbitalMapForecast(Path coast, @Nullable Path preview, @Nullable Vec3 nod
             return new Path(positions, from, step);
         }
 
-        double pick(OrbitalMapViewport.Frame frame, double x, double y, double earliest) {
+        double pick(OrbitalMapViewport.Frame frame, Vec3 offset, double x, double y, double earliest) {
+            if (positions.isEmpty()) {
+                return Double.NaN;
+            }
             double nearest = 36;
             double time = Double.NaN;
-            var previous = frame.project(positions.getFirst());
+            var previous = frame.project(positions.getFirst().add(offset));
             for (int i = 1; i < positions.size(); i++) {
-                var point = frame.project(positions.get(i));
+                var point = frame.project(positions.get(i).add(offset));
                 double dx = point.x() - previous.x();
                 double dy = point.y() - previous.y();
                 double length = dx * dx + dy * dy;

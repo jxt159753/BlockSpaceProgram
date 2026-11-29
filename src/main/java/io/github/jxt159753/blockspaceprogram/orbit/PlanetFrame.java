@@ -51,6 +51,10 @@ public record PlanetFrame(Vec3 dimensionPosition, Vec3 relativePosition, Vec3 ea
         return new Vec3(Math.cos(angle), Math.sin(angle), 0);
     }
 
+    public static Vec3 surfaceVelocity(OrbitalSystem system, CelestialBody body, Vec3 relativePosition, double seconds) {
+        return surfaceVelocity(relativePosition, spin(system, body, seconds).rate());
+    }
+
     public Vec3 toInertialDirection(Vec3 direction) {
         return east.scale(direction.x).add(up.scale(direction.y)).add(south.scale(direction.z));
     }
@@ -80,8 +84,12 @@ public record PlanetFrame(Vec3 dimensionPosition, Vec3 relativePosition, Vec3 ea
         double cosLongitude = Math.cos(longitude);
         var east = new Vec3(-sinLongitude, cosLongitude, 0);
         var up = new Vec3(cosLongitude * cosLatitude, sinLongitude * cosLatitude, Math.sin(latitude));
-        return new PlanetFrame(dimensionPosition, up.scale(radius), east, up, east.cross(up),
-                east.scale(radius * cosLatitude * spinRate));
+        var relative = up.scale(radius);
+        return new PlanetFrame(dimensionPosition, relative, east, up, east.cross(up), surfaceVelocity(relative, spinRate));
+    }
+
+    private static Vec3 surfaceVelocity(Vec3 position, double spinRate) {
+        return new Vec3(-position.y * spinRate, position.x * spinRate, 0);
     }
 
     private static double wrap(double angle) {

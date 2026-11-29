@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.orbit.FlightTrajectory;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitElements;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSavedData;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalShipView;
@@ -16,12 +17,14 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import org.jetbrains.annotations.Nullable;
 
 /** The server's star system, last authoritative orbit time and current ship conics. */
 @EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID, value = Dist.CLIENT)
 public final class ClientOrbitalState {
     private static final Map<UUID, OrbitalShipView> SHIPS = new HashMap<>();
     private static OrbitalSystem system = OrbitalSystem.legacy();
+    @Nullable private static OrbitalMapShip liveShip;
     private static long orbitTicks;
     private static boolean hasClock;
     private static int elapsedTicks;
@@ -60,6 +63,17 @@ public final class ClientOrbitalState {
         return Collections.unmodifiableMap(SHIPS);
     }
 
+    @Nullable
+    static OrbitalMapShip liveShip() {
+        return liveShip;
+    }
+
+    public static void receiveTrajectory(Optional<FlightTrajectory> sample) {
+        var flight = sample.orElse(null);
+        var body = flight == null ? null : system.findBody(flight.center());
+        liveShip = body == null ? null : OrbitalMapShip.live(system, body, flight);
+    }
+
     public static void receiveClock(long ticks) {
         orbitTicks = ticks;
         hasClock = true;
@@ -89,6 +103,7 @@ public final class ClientOrbitalState {
     @SubscribeEvent
     public static void onDisconnect(ClientPlayerNetworkEvent.LoggingOut event) {
         SHIPS.clear();
+        liveShip = null;
         system = OrbitalSystem.legacy();
         orbitTicks = 0;
         hasClock = false;

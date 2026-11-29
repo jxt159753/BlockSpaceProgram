@@ -47,7 +47,6 @@ final class ShipOrbitHandoff {
                 continue;
             }
             var body = system.findBody(level.dimension().location());
-            var wrapping = WorldWrapping.in(level);
             var boundary = boundary(level, body);
             double ascentY = boundary == null ? Double.POSITIVE_INFINITY : boundary.seaLevel() + boundary.ascent();
             var ascents = SableShipFlight.takeAscents(level, ascentY);
@@ -63,11 +62,11 @@ final class ShipOrbitHandoff {
                 var propellant = ship.propellant();
                 try {
                     var motion = flight.motion();
-                    if (!PlanetFrame.isInProjection(body, motion.center())) {
+                    var frame = dimensionFrame(level, system, body, boundary.seaLevel(), motion.center(),
+                            data.orbitSeconds());
+                    if (frame == null) {
                         continue;
                     }
-                    var frame = PlanetFrame.atDimension(system, body, boundary.seaLevel(), wrapping.fold(motion.center()),
-                            data.orbitSeconds());
                     orbit = fit(body, frame.toOrbit(motion.velocity()), data.orbitSeconds());
                     if (flight.carriesPlayer()) {
                         if (!region.enter(data, ship, orbit, motion, frame.dimensionToInertialRotation())) {
@@ -84,6 +83,13 @@ final class ShipOrbitHandoff {
             }
         }
         checkDescents(server, data, previousSeconds);
+    }
+
+    @Nullable
+    static PlanetFrame dimensionFrame(ServerLevel level, OrbitalSystem system, CelestialBody body, double seaLevel,
+            Vec3 position, double seconds) {
+        return PlanetFrame.isInProjection(body, position)
+                ? PlanetFrame.atDimension(system, body, seaLevel, WorldWrapping.in(level).fold(position), seconds) : null;
     }
 
     static double timeWarpRadius(MinecraftServer server, CelestialBody body) {

@@ -25,6 +25,7 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RegisterDimensionTransitionScreenEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
@@ -64,11 +65,13 @@ public final class HandoffTransition {
         var game = Minecraft.getInstance();
         var camera = game.gameRenderer.getMainCamera();
         if (!ModList.get().isLoaded("sable") || game.level == null || game.player == null
-                || game.level.dimension().location().equals(marker.target()) || game.screen != null
-                || !camera.isInitialized() || camera.getEntity() != game.player) {
+                || game.level.dimension().location().equals(marker.target())) {
             return;
         }
-        active = new HandoffTransition(marker);
+        if (game.screen instanceof OrbitalMapScreen
+                || game.screen == null && camera.isInitialized() && camera.getEntity() == game.player) {
+            active = new HandoffTransition(marker);
+        }
     }
 
     private void capture(Minecraft game) {
@@ -101,11 +104,26 @@ public final class HandoffTransition {
                 || enteringOrbit != transition.marker.target().equals(BlockSpaceProgram.ORBITAL_SPACE.location())) {
             return new ReceivingLevelScreen(ready, reason);
         }
+        var game = Minecraft.getInstance();
+        if (game.screen instanceof OrbitalMapScreen) {
+            // Minecraft requests a second screen after replacing the level, this time with its readiness supplier.
+            if (game.level.dimension().location().equals(transition.marker.target())) {
+                clear();
+            }
+            return new FlightLoading(ready, reason, transition);
+        }
         // setLevel forces a GUI-only frame. The subsequent respawn screen receives the real readiness supplier.
         if (transition.image == null) {
-            transition.capture(Minecraft.getInstance());
+            transition.capture(game);
         }
         return new FlightLoading(ready, reason, transition);
+    }
+
+    @SubscribeEvent
+    public static void keepMapOpen(ScreenEvent.Opening event) {
+        if (event.getCurrentScreen() instanceof OrbitalMapScreen && event.getNewScreen() instanceof FlightLoading) {
+            event.setCanceled(true);
+        }
     }
 
     private static void copyColor(RenderTarget from, RenderTarget to) {

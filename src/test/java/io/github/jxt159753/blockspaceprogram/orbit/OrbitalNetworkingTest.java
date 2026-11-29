@@ -18,11 +18,33 @@ import java.util.stream.IntStream;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import org.junit.Test;
 
 public class OrbitalNetworkingTest {
+    @Test
+    public void trajectoryUpdatesRoundTripWithinThePerPlayerBudget() {
+        var sample = new FlightTrajectory(UUID.randomUUID(), OrbitalSystem.MOON, Long.MAX_VALUE,
+                new OrbitalState(new Vec3(12_001, 2, 3), new Vec3(4, 5, 6)));
+        var update = new OrbitalNetworking.TrajectoryUpdate(Optional.of(sample));
+        var clear = new OrbitalNetworking.TrajectoryUpdate(Optional.empty());
+        var codec = OrbitalNetworking.TrajectoryUpdate.CODEC;
+        assertEquals(update, roundTrip(codec, update));
+        assertEquals(clear, roundTrip(codec, clear));
+
+        var buffer = Unpooled.buffer();
+        try {
+            ResourceLocation.STREAM_CODEC.encode(buffer, update.type().id());
+            codec.encode(buffer, update);
+            int samplesPerSecond = OrbitalSavedData.TICKS_PER_SECOND / OrbitalNetworking.TRAJECTORY_INTERVAL;
+            assertTrue(buffer.readableBytes() * samplesPerSecond < 800);
+        } finally {
+            buffer.release();
+        }
+    }
+
     @Test
     public void starSystemSnapshotUsesSavedElementsAndClearsOnDisconnect() {
         var orbit = StarSystem.generate(StarSystem.Spacing.NEAR, StarSystem.Shape.NATURAL, 53).moonOrbit();
