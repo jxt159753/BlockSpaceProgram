@@ -47,6 +47,14 @@ public final class AssemblyNetworking {
                 }
             }
         });
+        registrar.optional().playToServer(Clear.TYPE, Clear.CODEC, (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player) {
+                AssemblyMenu menu = activeMenu(player, payload.container(), payload.revision());
+                if (menu != null) {
+                    menu.clear(player);
+                }
+            }
+        });
         registrar.optional().playToServer(ConfirmHull.TYPE, ConfirmHull.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) {
                 AssemblyMenu menu = activeMenu(player, payload.container(), payload.revision());
@@ -157,6 +165,17 @@ public final class AssemblyNetworking {
 
         @Override
         public Type<Edit> type() {
+            return TYPE;
+        }
+    }
+
+    public record Clear(int container, int revision) implements CustomPacketPayload {
+        public static final Type<Clear> TYPE = payloadType("assembly_clear");
+        private static final StreamCodec<FriendlyByteBuf, Clear> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Clear::container, ByteBufCodecs.VAR_INT, Clear::revision, Clear::new);
+
+        @Override
+        public Type<Clear> type() {
             return TYPE;
         }
     }

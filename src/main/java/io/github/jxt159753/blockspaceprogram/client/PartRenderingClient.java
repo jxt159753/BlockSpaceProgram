@@ -165,6 +165,7 @@ public final class PartRenderingClient {
                 }
                 if (entity.isFlyingShip()) {
                     ReentryFlameRenderer.render(entity, design.bounds(), partialTick, poses, buffers);
+                    EnginePlumeRenderer.render(entity, design, partialTick, poses, buffers);
                 }
                 if (entity.level().dimension().equals(BlockSpaceProgram.ORBITAL_SPACE)) {
                     OrbitalRegionClient.shipRendered(entity.getUUID());

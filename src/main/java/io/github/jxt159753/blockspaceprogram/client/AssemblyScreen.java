@@ -30,6 +30,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
@@ -71,6 +72,8 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     private Button load;
     private Button undo;
     private Button redo;
+    @Nullable
+    private Button clear;
     private Button assemble;
     @Nullable
     private AssemblyNetworking.History shownHistory;
@@ -131,9 +134,18 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
 
         int undoWidth = font.width(text("undo")) + 12;
         int redoWidth = font.width(text("redo")) + 12;
-        int historyX = (width - undoWidth - redoWidth - 2) / 2;
+        var connection = minecraft.getConnection();
+        boolean canClear = connection != null
+                && NetworkRegistry.hasChannel(connection, AssemblyNetworking.Clear.TYPE.id());
+        int clearWidth = canClear ? font.width(text("clear")) + 12 : 0;
+        int historyX = (width - undoWidth - redoWidth - 2 - (canClear ? clearWidth + 2 : 0)) / 2;
         undo = button(historyX, 2, undoWidth, "undo", "undo_tip", () -> edit(Action.UNDO, -1, -1));
         redo = button(historyX + undoWidth + 2, 2, redoWidth, "redo", "redo_tip", () -> edit(Action.REDO, -1, -1));
+        if (canClear) {
+            clear = button(historyX + undoWidth + redoWidth + 4, 2, clearWidth, "clear", "clear_tip",
+                    () -> PacketDistributor.sendToServer(new AssemblyNetworking.Clear(menu.containerId, menu.revision())));
+            clear.active = !menu.design().equals(ShipDesign.EMPTY);
+        }
         undo.active = false;
         redo.active = false;
         shownHistory = null;
@@ -215,6 +227,9 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             symmetryButton.setMessage(Component.literal(symmetry + "×"));
             updateBlueprintButtons();
             updateHistoryButtons();
+            if (clear != null) {
+                clear.active = !design.equals(ShipDesign.EMPTY);
+            }
         }
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, AssemblyViewport.OVERLAY_Z);

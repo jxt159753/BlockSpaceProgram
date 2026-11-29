@@ -20,8 +20,15 @@ public class PlanetAppearanceTest {
         assertEquals(20_000, appearance.surfaceMap().blendStart(), 0);
         assertEquals(40_000, appearance.surfaceMap().blendEnd(), 0);
         assertEquals(256, appearance.surfaceMap().sampleY());
+        assertEquals(0.7F, appearance.surfaceMap().edgeWarp(), 0);
         assertEquals(0.3F, appearance.cloudOpacity(), 0);
         assertEquals(Appearance.DEFAULT.moonSurface(), appearance.moonSurface());
+    }
+
+    @Test
+    public void readsZeroSurfaceMapEdgeWarp() {
+        var appearance = profile("{\"surface_map\": {\"edge_warp\": 0}}").appearance();
+        assertEquals(0.0F, appearance.surfaceMap().edgeWarp(), 0);
     }
 
     @Test
@@ -31,6 +38,7 @@ public class PlanetAppearanceTest {
                 "{\"moon_surface\": {\"mare_color\": [2, 0, 0]}, \"cloud_opacity\": 0.3}",
                 "{\"moon_surface\": {\"mare_color\": [0, 0]}}",
                 "{\"water_glint_strength\": -1}",
+                "{\"surface_map\": {\"edge_warp\": -0.1}}",
                 "{\"surface_map\": {\"blend_start\": 200000}}"}) {
             var profile = profile(invalid);
             assertEquals(Appearance.DEFAULT, profile.appearance());

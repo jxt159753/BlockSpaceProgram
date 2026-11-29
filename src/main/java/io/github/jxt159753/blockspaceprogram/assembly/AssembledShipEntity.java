@@ -42,6 +42,10 @@ import org.slf4j.Logger;
 
 /** The launched ship retains its graph and stages across saves. */
 public final class AssembledShipEntity extends Entity {
+    public static final int RCS_MAX_OPENING = 15;
+    private static final String FIRING_ENGINES = "engines";
+    private static final String RCS_OPENINGS = "rcs";
+    private static final String AIR_DENSITY = "density";
     public static final String SAVED_OWNER_TAG = "ShipOwner";
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int NO_SAVED_STAGE = -2;
@@ -339,7 +343,7 @@ public final class AssembledShipEntity extends Entity {
         entityData.set(FLYING, true);
         entityData.set(SEAT, flight.seat().toVector3f());
         setDamagedParts(flight.damagedParts());
-        flight.syncStatus();
+        flight.syncStatus(true);
     }
 
     public boolean isFlyingShip() {
@@ -415,6 +419,48 @@ public final class AssembledShipEntity extends Entity {
             tag.putByteArray("states", states);
             entityData.set(FLIGHT_EFFECTS, tag);
         }
+    }
+
+    public BitSet firingEngines() {
+        return BitSet.valueOf(entityData.get(FLIGHT_EFFECTS).getByteArray(FIRING_ENGINES));
+    }
+
+    /** Quantized openings by nozzle index. Missing entries are closed. */
+    public byte[] rcsOpenings() {
+        return entityData.get(FLIGHT_EFFECTS).getByteArray(RCS_OPENINGS);
+    }
+
+    public float relativeAirDensity() {
+        return entityData.get(FLIGHT_EFFECTS).getFloat(AIR_DENSITY);
+    }
+
+    void setPropulsionEffects(BitSet firing, double[] openings, float density, boolean sample) {
+        var current = entityData.get(FLIGHT_EFFECTS);
+        byte[] engines = firing.toByteArray();
+        boolean enginesChanged = !Arrays.equals(current.getByteArray(FIRING_ENGINES), engines);
+        if (!sample && !enginesChanged) {
+            return;
+        }
+        int count = openings.length;
+        while (count > 0 && quantizeOpening(openings[count - 1]) == 0) {
+            count--;
+        }
+        var rcs = new byte[count];
+        for (int index = 0; index < count; index++) {
+            rcs[index] = quantizeOpening(openings[index]);
+        }
+        if (enginesChanged || !Arrays.equals(current.getByteArray(RCS_OPENINGS), rcs)
+                || current.getFloat(AIR_DENSITY) != density) {
+            var tag = current.copy();
+            tag.putByteArray(FIRING_ENGINES, engines);
+            tag.putByteArray(RCS_OPENINGS, rcs);
+            tag.putFloat(AIR_DENSITY, density);
+            entityData.set(FLIGHT_EFFECTS, tag);
+        }
+    }
+
+    private static byte quantizeOpening(double opening) {
+        return (byte) Math.round(opening * RCS_MAX_OPENING);
     }
 
     public float reentryHeatRatio() {
