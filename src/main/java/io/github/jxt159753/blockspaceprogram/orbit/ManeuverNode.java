@@ -35,7 +35,7 @@ public record ManeuverNode(double seconds, Vec3 deltaV) {
     }
 
     /** Apply to the conic already valid at the node time. X is prograde, Y is normal, Z is radial-out. */
-    Orbit apply(OrbitalSystem system, Orbit orbit) {
+    public Orbit apply(OrbitalSystem system, Orbit orbit) {
         return apply(system, orbit, seconds, 1);
     }
 

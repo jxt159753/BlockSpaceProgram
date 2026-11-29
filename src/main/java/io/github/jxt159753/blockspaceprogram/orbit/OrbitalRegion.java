@@ -95,15 +95,21 @@ public final class OrbitalRegion {
 
     @Nullable
     Orbit orbitFor(AssembledShipEntity ship, OrbitalSavedData data) {
-        var region = regionFor(ship);
-        if (region == null || benchmark != null) {
+        var state = absoluteShipState(ship, data);
+        if (state == null) {
             return null;
         }
         try {
-            return fit(data.system(), region.frame(data).absolute(localState(ship)), data.orbitSeconds());
+            return fit(data.system(), state, data.orbitSeconds());
         } catch (IllegalArgumentException error) {
             return null;
         }
+    }
+
+    @Nullable
+    OrbitalState absoluteShipState(AssembledShipEntity ship, OrbitalSavedData data) {
+        var region = regionFor(ship);
+        return region == null || benchmark != null ? null : region.frame(data).absolute(localState(ship));
     }
 
     List<OrbitalState> warpMembers(ServerLevel space) {

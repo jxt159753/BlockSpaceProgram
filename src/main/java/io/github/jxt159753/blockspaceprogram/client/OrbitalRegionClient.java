@@ -68,6 +68,20 @@ public final class OrbitalRegionClient {
 
     @Nullable
     static FlightOrbit flightOrbit(ClientLevel level, UUID id) {
+        var live = ClientOrbitalState.liveShip();
+        if (live != null && level != null && level.dimension().equals(BlockSpaceProgram.ORBITAL_SPACE)
+                && live.sample().ship().equals(id)) {
+            var orbit = live.orbit();
+            if (orbit == null) {
+                return null;
+            }
+            var system = ClientOrbitalState.system();
+            double radius = system.body(live.center()).radius();
+            double seconds = live.sample().seconds();
+            double altitude = live.sample().state().position().distanceTo(system.bodyState(live.center(), seconds).position())
+                    - radius;
+            return new FlightOrbit(id, Math.round(altitude), Math.round(orbit.elements().periapsis() - radius));
+        }
         return level == contactsLevel && flightOrbit != null && flightOrbit.id().equals(id) ? flightOrbit : null;
     }
 

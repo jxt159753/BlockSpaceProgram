@@ -61,6 +61,15 @@ public record OrbitElements(double semiLatusRectum, double eccentricity, double 
 
     /** First inward crossing of the radius at or after the given time, or infinity if there is none. */
     public double inwardCrossing(double mu, double radius, double fromSeconds) {
+        return radiusCrossing(mu, radius, fromSeconds, true);
+    }
+
+    /** First outward crossing of the radius at or after the given time, or infinity if there is none. */
+    public double outwardCrossing(double mu, double radius, double fromSeconds) {
+        return radiusCrossing(mu, radius, fromSeconds, false);
+    }
+
+    private double radiusCrossing(double mu, double radius, double fromSeconds, boolean inward) {
         double q = periapsis();
         if (radius <= q || radius >= apoapsis()) {
             return Double.POSITIVE_INFINITY;
@@ -69,18 +78,18 @@ public record OrbitElements(double semiLatusRectum, double eccentricity, double 
         double mean;
         double rate;
         if (e == 1) {
-            double d = -Math.sqrt((radius - q) / q);
+            double d = Math.sqrt((radius - q) / q);
             mean = d * (1 + d * d / 3);
             rate = 2 * meanMotion(mu, semiLatusRectum);
         } else {
             boolean hyperbolic = e > 1;
             double a = Math.abs(semiMajorAxis());
             double half = Math.sqrt((radius - q) / (2 * a * e));
-            double anomaly = -2 * (hyperbolic ? asinh(half) : Math.asin(Math.min(1, half)));
+            double anomaly = 2 * (hyperbolic ? asinh(half) : Math.asin(Math.min(1, half)));
             mean = kepler(anomaly, e, hyperbolic);
             rate = meanMotion(mu, a);
         }
-        double delta = mean - meanAnomalyAtEpoch - rate * (fromSeconds - epochSeconds);
+        double delta = (inward ? -mean : mean) - meanAnomalyAtEpoch - rate * (fromSeconds - epochSeconds);
         if (e < 1) {
             delta %= TWO_PI;
             if (delta < 0) {
