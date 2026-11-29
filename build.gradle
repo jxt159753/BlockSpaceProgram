@@ -16,7 +16,10 @@ repositories {
     mavenCentral()
     maven {
         url = 'https://api.modrinth.com/maven'
-        content { includeModule 'maven.modrinth', 'T9PomCSv' }
+        content {
+            includeModule 'maven.modrinth', 'T9PomCSv'
+            includeModule 'maven.modrinth', 'CdjG7l5z'
+        }
     }
     maven {
         url = 'https://maven.ryanhcode.dev/releases'
@@ -32,11 +35,28 @@ repositories {
     }
 }
 
+def exoticWorldsBundle = configurations.create('exoticWorldsBundle') {
+    canBeConsumed = false
+    transitive = false
+}
+def exoticWorldsJarName = 'exotic_worlds-neoforge-1.4.6+mc1.21.1.jar'
+def extractedMods = layout.buildDirectory.dir('extracted-mods')
+def extractExoticWorlds = tasks.register('extractExoticWorlds', Copy) {
+    from({ zipTree(exoticWorldsBundle.singleFile) }) {
+        include "META-INF/jarjar/$exoticWorldsJarName"
+        eachFile { path = name }
+        includeEmptyDirs = false
+    }
+    into extractedMods
+}
+
 dependencies {
     compileOnly 'maven.modrinth:T9PomCSv:fg9dTRz9' // Sable NeoForge 2.0.6
     compileOnly 'dev.ryanhcode.sable-companion:sable-companion-common-1.21.1:1.6.0'
     compileOnly "cc.tweaked:cc-tweaked-1.21.1-forge-api:${cc_tweaked_version}"
     compileOnly('dev.ftb.mods:ftb-teams-neoforge:2101.1.12') { transitive = false }
+    add(exoticWorldsBundle.name, 'maven.modrinth:CdjG7l5z:J0AlHSdN')
+    compileOnly files(extractedMods.map { it.file(exoticWorldsJarName) }).builtBy(extractExoticWorlds)
     testImplementation 'junit:junit:4.13.2'
 }
 

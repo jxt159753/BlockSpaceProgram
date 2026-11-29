@@ -206,6 +206,7 @@ public final class WorldAssembly extends SavedData {
             return new Inspection(null, "root");
         }
         PlacedPartEntity root = parts.get(rootIndex);
+        var wrapping = WorldWrapping.in(level);
         OctahedralGroup inverse = root.rotation().inverse();
         var nodes = new ArrayList<ShipDesign.Node>();
         var orderedParts = new ArrayList<PlacedPartEntity>();
@@ -213,7 +214,7 @@ public final class WorldAssembly extends SavedData {
         for (int order = 0; order < parts.size(); order++) {
             int oldIndex = order == 0 ? rootIndex : order <= rootIndex ? order - 1 : order;
             PlacedPartEntity part = parts.get(oldIndex);
-            Vec3 origin = PartPose.rotate(inverse, part.position().subtract(root.position()));
+            Vec3 origin = PartPose.rotate(inverse, wrapping.delta(root.position(), part.position()));
             var quarters = PartPose.snap(origin);
             if (PartPose.fromQuarters(quarters).distanceToSqr(origin) != 0) {
                 return new Inspection(null, "grid");

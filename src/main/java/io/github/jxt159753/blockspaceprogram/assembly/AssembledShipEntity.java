@@ -198,7 +198,7 @@ public final class AssembledShipEntity extends Entity {
     /** Center in dimension coordinates, including for ships whose entity sits in a Sable plot. */
     public Vec3 dimensionCenter() {
         var active = activeFlight();
-        return active == null ? position() : active.motion().center();
+        return WorldWrapping.in(level()).fold(active == null ? position() : active.motion().center());
     }
 
     @Nullable

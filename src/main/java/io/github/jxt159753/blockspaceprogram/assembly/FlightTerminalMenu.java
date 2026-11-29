@@ -14,6 +14,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 public final class FlightTerminalMenu extends AbstractContainerMenu {
@@ -36,10 +37,12 @@ public final class FlightTerminalMenu extends AbstractContainerMenu {
     }
 
     static void open(ServerPlayer player, FlightTerminalBlockEntity terminal, Component title) {
-        var position = terminal.getBlockPos();
+        var position = Vec3.atLowerCornerOf(terminal.getBlockPos());
+        var wrapping = WorldWrapping.in(player.serverLevel());
         var targets = AssembledShipEntity.ownedFlights(player.serverLevel(), player.getUUID()).stream()
-                .map(ship -> new Target(ship.getUUID(), BlockPos.containing(ship.activeFlight().motion().center())))
-                .sorted(Comparator.comparingDouble((Target target) -> target.position().distSqr(position)).thenComparing(Target::shipId))
+                .map(ship -> new Target(ship.getUUID(), BlockPos.containing(ship.dimensionCenter())))
+                .sorted(Comparator.comparingDouble((Target target) ->
+                        wrapping.delta(position, Vec3.atLowerCornerOf(target.position())).lengthSqr()).thenComparing(Target::shipId))
                 .limit(MAX_TARGETS)
                 .toList();
         player.openMenu(new SimpleMenuProvider((id, inventory, owner) -> new FlightTerminalMenu(id, targets, terminal), title),

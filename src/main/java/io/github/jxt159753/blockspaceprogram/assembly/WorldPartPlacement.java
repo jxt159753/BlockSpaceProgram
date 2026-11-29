@@ -81,13 +81,15 @@ public final class WorldPartPlacement {
             return new Preview(List.of(), "target");
         }
         Vec3 eye = player.getEyePosition();
-        Vec3 aim = hit.subtract(eye);
+        var wrapping = WorldWrapping.in(player.level());
+        Vec3 targetCopy = wrapping.nearestCopy(eye, target.position());
+        Vec3 aim = wrapping.delta(eye, hit);
         double distance = aim.length();
         double reach = player.entityInteractionRange();
         if (!(distance > 0 && distance <= reach)) {
             return new Preview(List.of(), "target");
         }
-        Vec3 start = eye.subtract(target.position());
+        Vec3 start = eye.subtract(targetCopy);
         Vec3 end = start.add(aim.scale((reach + 0.001) / distance));
         var targetNode = ShipDesign.Node.placed(targetPart, new PartPose(BlockPos.ZERO, target.rotation()));
         var surface = AABB.clip(List.of(targetNode.bounds()), start, end, BlockPos.ZERO);
@@ -96,7 +98,7 @@ public final class WorldPartPlacement {
         }
         MarkerHit marker = options.surface() ? null : pickMarker(targetNode, start, end);
         Vec3 contact = marker == null ? surface.getLocation() : marker.position();
-        if (player.level().clip(new ClipContext(eye, contact.add(target.position()), ClipContext.Block.OUTLINE,
+        if (player.level().clip(new ClipContext(eye, contact.add(targetCopy), ClipContext.Block.OUTLINE,
                 ClipContext.Fluid.NONE, player)).getType() != HitResult.Type.MISS) {
             return new Preview(List.of(), "target");
         }
@@ -304,8 +306,11 @@ public final class WorldPartPlacement {
             return "world_terrain";
         }
         // Entities are indexed by their position; a part's collider can extend nine blocks from that corner.
+        var wrapping = WorldWrapping.in(level);
+        Vec3 center = box.getCenter();
         for (Entity entity : level.getEntitiesOfClass(Entity.class, box.inflate(BakedPart.MAX_SIDE), other ->
-                !other.isRemoved() && !other.isSpectator() && !excluded.contains(other) && other.getBoundingBox().intersects(box))) {
+                !other.isRemoved() && !other.isSpectator() && !excluded.contains(other)
+                        && wrapping.nearestCopy(center, other.getBoundingBox()).intersects(box))) {
             if (entity instanceof PlacedPartEntity part && part.isPickable()) {
                 return "world_part";
             }

@@ -38,9 +38,12 @@ final class ExhaustWarning {
         // An outlet is inside its part's bounds and extends at most a single full-scale block.
         var neighbors = placed.level().getEntitiesOfClass(PlacedPartEntity.class, bounds.inflate(1 + EDGE_TOLERANCE),
                 other -> other != placed && other.isPickable());
+        var wrapping = WorldWrapping.in(placed.level());
         for (var other : neighbors) {
-            if (outgoing.stream().anyMatch(ray -> ray.intersects(other.getBoundingBox()))
-                    || rays(other.part(), other.position(), other.rotation()).stream().anyMatch(bounds::intersects)) {
+            var otherBounds = wrapping.nearestCopy(bounds.getCenter(), other.getBoundingBox());
+            var otherOrigin = wrapping.nearestCopy(placed.position(), other.position());
+            if (outgoing.stream().anyMatch(ray -> ray.intersects(otherBounds))
+                    || rays(other.part(), otherOrigin, other.rotation()).stream().anyMatch(bounds::intersects)) {
                 return true;
             }
         }

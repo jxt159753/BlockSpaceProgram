@@ -1,0 +1,50 @@
+{
+  "neoforge:conditions": [
+    { "type": "neoforge:mod_loaded", "modid": "exotic_worlds" }
+  ],
+  "dimensions": {
+    "minecraft:overworld": {
+      "type": "minecraft:overworld",
+      "generator": {
+        "type": "exotic_worlds:toroidal",
+        "biome_source": { "type": "minecraft:multi_noise", "preset": "minecraft:overworld" },
+        "settings": "minecraft:overworld",
+        "wrapping": { "x": { "min_chunk": -11784, "max_chunk": 11784 }, "z": {} },
+        "exotic_worlds:dimensions": {
+          "blockspaceprogram:orbital_space": {}
+        },
+        "climate_compression": false
+      }
+    },
+    "minecraft:the_nether": {
+      "type": "minecraft:the_nether",
+      "generator": {
+        "type": "exotic_worlds:toroidal",
+        "biome_source": { "type": "minecraft:multi_noise", "preset": "minecraft:nether" },
+        "settings": "minecraft:nether",
+        "wrapping": { "x": { "min_chunk": -1473, "max_chunk": 1473 }, "z": {} },
+        "climate_compression": false
+      }
+    },
+    "minecraft:the_end": {
+      "type": "minecraft:the_end",
+      "generator": {
+        "type": "exotic_worlds:toroidal",
+        "biome_source": { "type": "minecraft:the_end" },
+        "settings": "minecraft:end",
+        "wrapping": { "x": { "min_chunk": -256, "max_chunk": 256 }, "z": {} },
+        "climate_compression": false
+      }
+    },
+    "blockspaceprogram:moon": {
+      "type": "blockspaceprogram:moon",
+      "generator": {
+        "type": "exotic_worlds:toroidal",
+        "biome_source": { "type": "minecraft:fixed", "biome": "blockspaceprogram:moon" },
+        "settings": "blockspaceprogram:moon",
+        "wrapping": { "x": { "min_chunk": -2356, "max_chunk": 2356 }, "z": {} },
+        "climate_compression": false
+      }
+    }
+  }
+}

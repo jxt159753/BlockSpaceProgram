@@ -8,6 +8,7 @@
 - Keep terrain below the ship visible for longer during ascent and descent. Fix mountains and valleys briefly disappearing just after launch.
 - Hold the last flight frame while entering or leaving orbit, then resume from the previous view. Show a loading hint if the transition takes more than 0.75 seconds.
 - Keep ship lighting and Iris shadow direction consistent when entering and leaving orbit. In orbit, lighting follows the local horizon beneath the ship.
+- Add the optional Exotic Worlds 1.4.6 integration and the BlockSpaceProgram Planet preset. Dock across the east–west seam and use wrapped coordinates for surface telemetry and orbital handoffs.
 
 ### 简体中文
 
@@ -15,6 +16,7 @@
 - 延长升降时脚下地形的可见范围，修复刚起飞时雪山和河谷短暂消失的问题。
 - 随船进出轨道时保留最后一帧飞行画面，交接后接续原来的视线。等待超过 0.75 秒时显示加载提示。
 - 进出轨道时衔接船体光照和 Iris 阴影方向。在轨道中，光照随飞船下方的当地地平线变化。
+- 新增 Exotic Worlds 1.4.6 联动和 BlockSpaceProgram 母星预设。飞船可以跨东西接缝对接，地表遥测和轨道交接按环绕坐标计算。
 
 ## 0.1.0
 

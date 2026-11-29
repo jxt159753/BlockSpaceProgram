@@ -57,6 +57,7 @@ final class ShipLandingGear {
         var pose = subLevel.logicalPose();
         var orientation = pose.orientation();
         var level = subLevel.getLevel();
+        var wrapping = WorldWrapping.in(level);
         var massData = subLevel.getMassTracker();
         double mass = massData.getMass();
         double massPerLeg = mass / working;
@@ -85,7 +86,7 @@ final class ShipLandingGear {
                 continue;
             }
 
-            double gap = Math.max(0, foot.subtract(hit.getLocation()).dot(up));
+            double gap = Math.max(0, wrapping.delta(hit.getLocation(), foot).dot(up));
             double compression = Math.max(0, 1 - gap / leg.travel);
             double normalSpeed = angularVelocity.cross(worldLever, new Vector3d()).add(linearVelocity)
                     .dot(normal.x, normal.y, normal.z);

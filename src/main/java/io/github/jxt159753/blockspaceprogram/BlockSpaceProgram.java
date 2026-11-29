@@ -18,7 +18,9 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightInput;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipServerConfig;
 import io.github.jxt159753.blockspaceprogram.collision.CollisionCellBlock;
+import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
 import io.github.jxt159753.blockspaceprogram.compat.computercraft.FlightPeripheral;
+import io.github.jxt159753.blockspaceprogram.compat.exotic_worlds.ExoticWorldsCompat;
 import io.github.jxt159753.blockspaceprogram.compat.ftbteams.FtbTeamsFacilityOwnerResolver;
 import io.github.jxt159753.blockspaceprogram.compat.iris.IrisCompat;
 import io.github.jxt159753.blockspaceprogram.facility.FacilityCommands;
@@ -101,6 +103,7 @@ public final class BlockSpaceProgram {
             DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, MOD_ID);
     private static FacilityLevels facilities;
     private static BooleanSupplier irisShaderPackInUse = () -> false;
+    private static WorldWrapping worldWrapping = WorldWrapping.NONE;
 
     public static final DeferredBlock<BakingTableBlock> BAKING_TABLE = BLOCKS.registerBlock(
             "baking_table", BakingTableBlock::new, BlockBehaviour.Properties.of().strength(2.5F));
@@ -241,6 +244,9 @@ public final class BlockSpaceProgram {
         if (ModList.get().isLoaded("iris")) {
             irisShaderPackInUse = IrisCompat::isShaderPackInUse;
         }
+        if (ModList.get().isLoaded("exotic_worlds")) {
+            worldWrapping = ExoticWorldsCompat.register();
+        }
         SkyNetworking.register(modBus);
         LogUtils.getLogger().info("BlockSpaceProgram loaded");
     }
@@ -251,6 +257,10 @@ public final class BlockSpaceProgram {
 
     public static boolean isIrisShaderPackInUse() {
         return irisShaderPackInUse.getAsBoolean();
+    }
+
+    public static WorldWrapping worldWrapping() {
+        return worldWrapping;
     }
 
     private static DeferredBlock<PartConnectorBlock> registerConnector(String name, PartConnector.Kind kind) {

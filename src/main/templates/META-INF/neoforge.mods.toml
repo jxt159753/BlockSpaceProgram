@@ -55,3 +55,10 @@ type = "optional"
 versionRange = "[2101.1.12,)"
 ordering = "AFTER"
 side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "exotic_worlds"
+type = "optional"
+versionRange = "[1.4.6,2)"
+ordering = "AFTER"
+side = "BOTH"
