@@ -6,6 +6,8 @@ import io.github.jxt159753.blockspaceprogram.client.ShipExplosionEffects;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.function.Predicate;
 import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -34,7 +36,9 @@ public final class AssemblyNetworking {
         registrar.optional().playToClient(Handoff.TYPE, Handoff.CODEC,
                 (payload, context) -> HandoffTransition.receive(payload));
         registrar.optional().playToClient(ShipExplosion.TYPE, ShipExplosion.CODEC,
-                (payload, context) -> ShipExplosionEffects.receive(payload));
+                (payload, context) -> ShipExplosionEffects.receive(payload, false));
+        registrar.optional().playToClient(OnboardShipExplosion.TYPE, OnboardShipExplosion.CODEC,
+                (payload, context) -> ShipExplosionEffects.receive(payload.explosion(), true));
         registrar.playToServer(Place.TYPE, Place.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) {
                 AssemblyMenu menu = activeMenu(player, payload.container(), payload.revision());
@@ -98,15 +102,22 @@ public final class AssemblyNetworking {
         }
     }
 
-    static void sendShipExplosion(ServerLevel level, ShipExplosion payload) {
+    static void sendShipExplosion(ServerLevel level, ShipExplosion payload, Function<ServerPlayer, Vec3> worldPosition,
+            Predicate<ServerPlayer> onboard) {
         var wrapping = WorldWrapping.in(level);
         double range = Math.max(128, 32 * payload.radius());
         for (var player : level.players()) {
-            Vec3 position = wrapping.nearestCopy(player.position(), payload.position());
-            if (player.position().distanceToSqr(position) <= range * range
-                    && NetworkRegistry.hasChannel(player.connection, ShipExplosion.TYPE.id())) {
-                PacketDistributor.sendToPlayer(player, position == payload.position() ? payload
-                        : new ShipExplosion(position, payload.strength(), payload.relativeDensity()));
+            Vec3 listener = worldPosition.apply(player);
+            Vec3 position = wrapping.nearestCopy(listener, payload.position());
+            if (listener.distanceToSqr(position) > range * range) {
+                continue;
+            }
+            var explosion = position == payload.position() ? payload
+                    : new ShipExplosion(position, payload.strength(), payload.relativeDensity());
+            if (onboard.test(player) && NetworkRegistry.hasChannel(player.connection, OnboardShipExplosion.TYPE.id())) {
+                PacketDistributor.sendToPlayer(player, new OnboardShipExplosion(explosion));
+            } else if (NetworkRegistry.hasChannel(player.connection, ShipExplosion.TYPE.id())) {
+                PacketDistributor.sendToPlayer(player, explosion);
             }
         }
     }
@@ -125,6 +136,18 @@ public final class AssemblyNetworking {
 
         @Override
         public Type<ShipExplosion> type() {
+            return TYPE;
+        }
+    }
+
+    // The same blast data, routed separately to passengers so the original payload stays compatible.
+    private record OnboardShipExplosion(ShipExplosion explosion) implements CustomPacketPayload {
+        private static final Type<OnboardShipExplosion> TYPE = payloadType("ship_explosion_onboard");
+        private static final StreamCodec<FriendlyByteBuf, OnboardShipExplosion> CODEC =
+                ShipExplosion.CODEC.map(OnboardShipExplosion::new, OnboardShipExplosion::explosion);
+
+        @Override
+        public Type<OnboardShipExplosion> type() {
             return TYPE;
         }
     }

@@ -56,6 +56,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.inventory.MenuType;
@@ -110,7 +111,9 @@ public final class BlockSpaceProgram {
     private static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MOD_ID);
     private static final DeferredRegister<RecipeSerializer<?>> RECIPES = DeferredRegister.create(Registries.RECIPE_SERIALIZER, MOD_ID);
     private static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, MOD_ID);
-    private static final DeferredRegister<ParticleType<?>> CLIENT_PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, MOD_ID);
+    private static final DeferredRegister<ParticleType<?>> CLIENT_PARTICLES =
+            DeferredRegister.create(Registries.PARTICLE_TYPE, MOD_ID);
+    private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, MOD_ID);
     private static final DeferredRegister.DataComponents COMPONENTS =
             DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, MOD_ID);
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
@@ -131,6 +134,16 @@ public final class BlockSpaceProgram {
             CLIENT_PARTICLES.register("exhaust_steam", () -> new SimpleParticleType(false));
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> EXHAUST_TRAIL =
             CLIENT_PARTICLES.register("exhaust_trail", () -> new SimpleParticleType(false));
+
+    public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_ENGINE_CHEMICAL = registerShipSound("engine.chemical");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_ENGINE_ELECTRIC = registerShipSound("engine.electric");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_ENGINE_IGNITE = registerShipSound("engine.ignite");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_RCS = registerShipSound("rcs");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_REENTRY = registerShipSound("reentry");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_STAGE_SEPARATE = registerShipSound("stage_separate", 32);
+    public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_PARACHUTE_OPEN = registerShipSound("parachute_open", 24);
+    public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_DOCK = registerShipSound("dock", 24);
+    public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_EXPLOSION = registerShipSound("explosion");
 
     public static final DeferredBlock<BakingTableBlock> BAKING_TABLE = BLOCKS.registerBlock(
             "baking_table", BakingTableBlock::new, BlockBehaviour.Properties.of().strength(2.5F));
@@ -273,13 +286,14 @@ public final class BlockSpaceProgram {
         BLOCK_ENTITIES.register(modBus);
         MENUS.register(modBus);
         RECIPES.register(modBus);
-        PARTICLES.register(modBus);
         // Keep locally spawned effects out of the dedicated server's registry snapshot.
         if (FMLEnvironment.dist.isClient()) {
             CLIENT_PARTICLES.register(modBus);
         }
         COMPONENTS.register(modBus);
         ATTACHMENTS.register(modBus);
+        PARTICLES.register(modBus);
+        SOUNDS.register(modBus);
         modBus.addListener(BlockPartProperties::register);
         modBus.addListener(ModularEngines::register);
         modBus.addListener(PartParachute::register);
@@ -315,6 +329,14 @@ public final class BlockSpaceProgram {
 
     public static WorldWrapping worldWrapping() {
         return worldWrapping;
+    }
+
+    private static DeferredHolder<SoundEvent, SoundEvent> registerShipSound(String path) {
+        return SOUNDS.register("ship." + path, SoundEvent::createVariableRangeEvent);
+    }
+
+    private static DeferredHolder<SoundEvent, SoundEvent> registerShipSound(String path, float range) {
+        return SOUNDS.register("ship." + path, id -> SoundEvent.createFixedRangeEvent(id, range));
     }
 
     private static DeferredBlock<PartConnectorBlock> registerConnector(String name, PartConnector.Kind kind) {

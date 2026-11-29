@@ -1,0 +1,178 @@
+package io.github.jxt159753.blockspaceprogram.client;
+
+import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.levelgen.synth.SimplexNoise;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
+
+@EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID, value = Dist.CLIENT)
+public final class ShipCameraShake {
+    private static final SimplexNoise NOISE = new SimplexNoise(RandomSource.create(617L));
+    private static final long START = Util.getMillis();
+    private static final List<Blast> BLASTS = new ArrayList<>();
+    private static ClientLevel level;
+    private static double target;
+    private static double continuousIntensity;
+    private static long lastFrame = -1;
+
+    private ShipCameraShake() {}
+
+    @SubscribeEvent
+    public static void sample(ClientTickEvent.Post event) {
+        var game = Minecraft.getInstance();
+        updateLevel(game.level);
+        if (!enabled(game)) {
+            reset();
+            return;
+        }
+        if (game.player.getVehicle() instanceof AssembledShipEntity ship) {
+            target = CameraShakeIntensity.crew(thrustAcceleration(ship), ship.dynamicPressure());
+        } else if (ModList.get().isLoaded("sable")) {
+            target = nearbyEngines(game.level, SableShipCamera.worldEyePosition(game.player));
+        } else {
+            target = 0;
+        }
+    }
+
+    private static double thrustAcceleration(AssembledShipEntity ship) {
+        var design = ship.design();
+        double throttle = ship.throttle() * 0.01;
+        var firing = ship.firingEngines();
+        if (design == null || throttle == 0 || firing.isEmpty()) {
+            return 0;
+        }
+        Vec3 thrust = Vec3.ZERO;
+        int index = 0;
+        for (var node : design.nodes()) {
+            for (var engine : node.engines()) {
+                if (firing.get(index++)) {
+                    thrust = thrust.add(node.thrustDirection(engine).scale(engine.performance().thrust()));
+                }
+            }
+        }
+        double mass = design.dryMass() + ship.fuel();
+        return mass > 0 ? thrust.length() * throttle / mass : 0;
+    }
+
+    private static double nearbyEngines(ClientLevel level, Vec3 eye) {
+        var wrapping = WorldWrapping.in(level);
+        double weightedThrust = 0;
+        for (var entity : level.entitiesForRendering()) {
+            if (!(entity instanceof AssembledShipEntity ship) || !ship.isFlyingShip() || ship.throttle() == 0) {
+                continue;
+            }
+            var firing = ship.firingEngines();
+            var design = ship.design();
+            if (firing.isEmpty() || design == null) {
+                continue;
+            }
+            var localEye = SableShipCamera.relativeEyePosition(ship, eye, wrapping);
+            if (localEye == null) {
+                continue;
+            }
+            double throttle = ship.throttle() * 0.01;
+            int index = 0;
+            for (var node : design.nodes()) {
+                for (var engine : node.engines()) {
+                    if (firing.get(index++)) {
+                        double distance = localEye.distanceTo(node.point(engine.outlet().point()));
+                        weightedThrust += CameraShakeIntensity.weightedThrust(engine.performance().thrust() * throttle, distance);
+                    }
+                }
+            }
+        }
+        return CameraShakeIntensity.observer(weightedThrust);
+    }
+
+    static void explosion(Vec3 center, float radius) {
+        var game = Minecraft.getInstance();
+        updateLevel(game.level);
+        if (!enabled(game)) {
+            return;
+        }
+        var eye = ModList.get().isLoaded("sable") ? SableShipCamera.worldEyePosition(game.player) : game.player.getEyePosition();
+        double distance = WorldWrapping.in(game.level).delta(eye, center).length();
+        double intensity = CameraShakeIntensity.explosion(radius, distance);
+        if (intensity > 0) {
+            BLASTS.add(new Blast(Util.getMillis(), intensity));
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void rotate(ViewportEvent.ComputeCameraAngles event) {
+        var game = Minecraft.getInstance();
+        if (game.player == null || event.getCamera() != game.gameRenderer.getMainCamera()
+                || event.getCamera().getEntity() != game.player) {
+            return;
+        }
+        float weight = HandoffTransition.orient(event, game);
+        updateLevel(game.level);
+        if (!enabled(game)) {
+            reset();
+            return;
+        }
+
+        long now = Util.getMillis();
+        if (lastFrame >= 0) {
+            double blend = 1 - Math.exp((lastFrame - now) / 80.0);
+            continuousIntensity += (target - continuousIntensity) * blend;
+            if (target == 0 && continuousIntensity < 0.001) {
+                continuousIntensity = 0;
+            }
+        }
+        lastFrame = now;
+        BLASTS.removeIf(blast -> now - blast.started() >= CameraShakeIntensity.BLAST_DURATION_MILLIS);
+        double impulse = 0;
+        for (var blast : BLASTS) {
+            double envelope = CameraShakeIntensity.blastEnvelope(now - blast.started());
+            impulse = Math.max(impulse, blast.intensity() * envelope);
+        }
+        double intensity = (continuousIntensity + impulse) * weight * ShipClientConfig.SHAKE_STRENGTH.getAsDouble();
+        if (intensity > 0) {
+            // Roll about the viewing axis so the center ray and third-person camera position stay fixed.
+            double time = (now - START) / 95.0;
+            event.setRoll(event.getRoll() + (float) (intensity * NOISE.getValue(time, 0)));
+        }
+    }
+
+    @SubscribeEvent
+    public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
+        updateLevel(null);
+    }
+
+    private static boolean enabled(Minecraft game) {
+        return game.level != null && game.player != null && !(game.screen instanceof OrbitalMapScreen)
+                && ShipClientConfig.SHAKE_ENABLED.getAsBoolean() && ShipClientConfig.SHAKE_STRENGTH.getAsDouble() > 0;
+    }
+
+    private static void updateLevel(ClientLevel current) {
+        if (level != current) {
+            level = current;
+            reset();
+        }
+    }
+
+    private static void reset() {
+        target = 0;
+        continuousIntensity = 0;
+        lastFrame = -1;
+        BLASTS.clear();
+    }
+
+    private record Blast(long started, double intensity) {}
+}

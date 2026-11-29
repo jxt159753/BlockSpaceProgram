@@ -423,5 +423,14 @@
   "flight.blockspaceprogram.rcs_off": "RCS Off",
   "assembly.blockspaceprogram.rcs_translation": "RCS Translation",
   "assembly.blockspaceprogram.rcs_thrust": "%s  %s N",
-  "assembly.blockspaceprogram.rcs_unavailable": "%s  No pure thrust"
+  "assembly.blockspaceprogram.rcs_unavailable": "%s  No pure thrust",
+  "subtitles.blockspaceprogram.ship_engine_chemical": "Chemical engine roars",
+  "subtitles.blockspaceprogram.ship_engine_electric": "Electric engine hums",
+  "subtitles.blockspaceprogram.ship_engine_ignite": "Engine ignites",
+  "subtitles.blockspaceprogram.ship_rcs": "RCS thrusters hiss",
+  "subtitles.blockspaceprogram.ship_reentry": "Reentry wind rushes",
+  "subtitles.blockspaceprogram.ship_stage_separate": "Stage separates",
+  "subtitles.blockspaceprogram.ship_parachute_open": "Parachute deploys",
+  "subtitles.blockspaceprogram.ship_dock": "Docking port locks",
+  "subtitles.blockspaceprogram.ship_explosion": "Ship explodes"
 }
