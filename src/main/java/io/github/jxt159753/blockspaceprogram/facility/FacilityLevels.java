@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.facility;
 
 import io.github.jxt159753.blockspaceprogram.facility.FacilityOwnerResolver.Owner;
+import java.util.List;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.common.util.FakePlayer;
@@ -19,17 +20,26 @@ public final class FacilityLevels {
         return limit(player, owner(player), facility);
     }
 
+    public FacilityLimit assemblyTableHullBlockLimit(ServerPlayer player) {
+        return resolveLimit(player, owner(player), Facility.ASSEMBLY_TABLE, config.assemblyTableMaxHullBlocks());
+    }
+
     @Nullable
     Owner owner(ServerPlayer player) {
         return player instanceof FakePlayer ? null : resolver.resolve(player);
     }
 
     FacilityLimit limit(ServerPlayer player, @Nullable Owner owner, Facility facility) {
+        return resolveLimit(player, owner, facility, config.limits(facility));
+    }
+
+    private FacilityLimit resolveLimit(ServerPlayer player, @Nullable Owner owner, Facility facility,
+            List<? extends Number> limits) {
         int tier = config.defaultTier();
         if (owner != null) {
             tier = FacilitySavedData.get(player.serverLevel().getServer()).tier(owner.id(), facility, tier);
         }
-        return FacilityLimit.resolve(config.limits(facility), tier);
+        return FacilityLimit.resolve(limits, tier, tierCount(facility));
     }
 
     Component ownerName(@Nullable Owner owner) {
@@ -37,7 +47,8 @@ public final class FacilityLevels {
     }
 
     int tierCount(Facility facility) {
-        return config.limits(facility).size();
+        int tiers = config.limits(facility).size();
+        return facility == Facility.ASSEMBLY_TABLE ? Math.max(tiers, config.assemblyTableMaxHullBlocks().size()) : tiers;
     }
 
     void setTier(ServerPlayer player, Owner owner, Facility facility, int tier) {

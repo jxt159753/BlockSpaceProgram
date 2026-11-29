@@ -515,7 +515,12 @@ public final class AssembledShipEntity extends Entity {
         ShipDesign design = design();
         if (stack.is(BlockSpaceProgram.SHIP_BLUEPRINT.get()) && !stack.has(BlockSpaceProgram.SHIP_DESIGN)
                 && player.getAbilities().mayBuild && !player.isSpectator() && design != null && design.isValid()) {
-            if (!level().isClientSide) {
+            if (player instanceof ServerPlayer serverPlayer) {
+                var rejection = ShipFacilityLimits.checkHullBlocks(serverPlayer, design);
+                if (rejection != null) {
+                    player.displayClientMessage(rejection, true);
+                    return InteractionResult.FAIL;
+                }
                 stack.set(BlockSpaceProgram.SHIP_DESIGN, design);
                 player.getInventory().setChanged();
                 player.displayClientMessage(Component.translatable("assembly.blockspaceprogram.saved"), true);
