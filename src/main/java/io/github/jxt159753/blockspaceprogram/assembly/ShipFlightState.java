@@ -12,7 +12,6 @@ import java.util.BitSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.DoubleTag;
@@ -74,32 +73,43 @@ final class ShipFlightState {
         double weakest = Double.POSITIVE_INFINITY;
         cells = new LinkedHashMap<>();
         var hullBlocks = new LinkedHashMap<BlockPos, SolidBlock>();
-        for (ShipDesign.Branch branch : design.tree(Set.of())) {
-            int index = branch.node();
+        for (int index = 0; index < count; index++) {
             var node = design.nodes().get(index);
-            if (node.hull() != null) {
-                BlockPos origin = node.hullOrigin();
-                node.hull().forEach((pos, material) -> hullBlocks.put(origin.offset(pos),
-                        new SolidBlock(material.state(), material.mass())));
-                continue;
-            }
-            var part = node.part();
-            var properties = part.properties();
-            partWheelTorque[index] = properties.wheelTorque();
+            var properties = node.properties();
+            partWheelTorque[index] = properties == null ? 0 : properties.wheelTorque();
             int group = groups[index];
             double capacity = StagePerformance.fuelCapacity(node);
             fuel[index] = ShipPropellantData.initialAmount(saved.fuel(), count, index, capacity, isDamaged(index));
             electric[index] = ShipPropellantData.initialAmount(saved.electric(), count, index,
-                    properties.electricCapacity(), isDamaged(index));
+                    StagePerformance.electricCapacity(node), isDamaged(index));
 
-            var partCells = ShipCollisionLayout.rasterize(part, node.pose().origin(), node.pose().rotation());
-            ShipCollisionLayout.addPart(cells, partCells, properties.mass() + fuel[index] + extraMass);
-            extraMass = 0;
-            if (capacity > 0) {
-                tanks.add(new Tank(index, group, partCells));
+            if (node.hull() != null) {
+                var storage = new LinkedHashMap<BlockPos, Double>();
+                double remaining = fuel[index];
+                BlockPos origin = node.hullOrigin();
+                node.hull().forEach((pos, material) -> {
+                    BlockPos cell = origin.offset(pos);
+                    double fraction = capacity > 0 ? material.fuelCapacity() / capacity : 0;
+                    hullBlocks.put(cell, new SolidBlock(material.state(), material.mass() + remaining * fraction));
+                    if (fraction > 0) {
+                        storage.put(cell, fraction);
+                    }
+                });
+                if (capacity > 0) {
+                    tanks.add(new Tank(index, group, Map.of(), storage));
+                }
+            } else {
+                var partCells = ShipCollisionLayout.rasterize(node.part(), node.pose().origin(), node.pose().rotation());
+                ShipCollisionLayout.addPart(cells, partCells, node.dryMass() + fuel[index] + extraMass);
+                extraMass = 0;
+                if (capacity > 0) {
+                    tanks.add(new Tank(index, group, partCells, Map.of()));
+                }
+                impactParts[index] = new ImpactPart(node.bounds(), properties.impactResistance());
+                weakest = Math.min(weakest, properties.impactResistance());
             }
             if (hasEngine(node)) {
-                for (PartEngine engine : part.engines()) {
+                for (PartEngine engine : node.engines()) {
                     Vec3 direction = thrustDirection(node, engine);
                     Vec3 point = node.point(engine.outlet().point());
                     engines.add(new Engine(index, group, node.engineStage(), engine,
@@ -109,13 +119,10 @@ final class ShipFlightState {
             if (node.isCommandPod()) {
                 commandPods.set(index);
             }
-            var bounds = node.bounds();
-            impactParts[index] = new ImpactPart(bounds, properties.impactResistance());
-            weakest = Math.min(weakest, properties.impactResistance());
         }
         if (extraMass > 0) {
             var first = hullBlocks.firstEntry();
-            hullBlocks.put(first.getKey(), new SolidBlock(first.getValue().state(), extraMass));
+            hullBlocks.put(first.getKey(), new SolidBlock(first.getValue().state(), first.getValue().mass() + extraMass));
         }
         hull = hullBlocks;
         int firstPod = commandPods.nextSetBit(0);
@@ -139,7 +146,7 @@ final class ShipFlightState {
     }
 
     static boolean hasEngine(ShipDesign.Node node) {
-        return node.engineStage() >= 0 && node.part() != null && !node.part().engines().isEmpty();
+        return node.engineStage() >= 0 && !node.engines().isEmpty();
     }
 
     static boolean hasIgnited(int engineStage, int stage) {
@@ -153,6 +160,9 @@ final class ShipFlightState {
 
     static Vec3 seat(ShipDesign design, int pod) {
         var root = design.nodes().get(pod);
+        if (root.hull() != null) {
+            return root.point(Vec3.atCenterOf(root.hull().commandSeats().getFirst()).add(0, 0.55, 0));
+        }
         var cabin = root.bounds();
         Vec3 marker = root.part().blocks().stream().filter(block -> block.state().is(PartType.COMMAND_SEATS))
                 .map(block -> root.point(Vec3.atCenterOf(block.pos()))).findFirst().orElse(cabin.getCenter());
@@ -487,12 +497,13 @@ final class ShipFlightState {
         }
         fuel[tank.part] = remaining;
         tank.cells.forEach((pos, cell) -> body.changeCellMass(pos, cells.get(pos), change * cell.mass()));
+        tank.hullFuelFractions.forEach((pos, fraction) -> body.changeHullBlockMass(pos, change * fraction));
         return true;
     }
 
     private record ImpactPart(AABB bounds, double resistance) {}
 
-    private record Tank(int part, int group, Map<BlockPos, Cell> cells) {}
+    private record Tank(int part, int group, Map<BlockPos, Cell> cells, Map<BlockPos, Double> hullFuelFractions) {}
 
     private record Engine(int part, int group, int stage, PartEngine spec, Vector3fc direction, Vector3fc moment) {}
 

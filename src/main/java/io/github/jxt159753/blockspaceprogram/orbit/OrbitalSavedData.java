@@ -19,6 +19,7 @@ import java.util.function.BiConsumer;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.storage.DimensionDataStorage;
@@ -281,7 +282,14 @@ public final class OrbitalSavedData extends SavedData {
         var data = new OrbitalSavedData(starSystem);
         data.orbitTicks = tag.getLong("orbit_ticks");
         for (OrbitingShip ship : SHIPS_CODEC.parse(NbtOps.INSTANCE, tag.get("ships")).getOrThrow()) {
-            data.index(ship);
+            var shipData = ship.shipData();
+            if (shipData.contains("Blueprint", Tag.TAG_COMPOUND)
+                    && OrbitalShipPropulsion.readSavedLayout(registries, shipData) == null) {
+                LOGGER.warn("Discarding orbital ship {} with an invalid saved layout", ship.id());
+                data.setDirty();
+            } else {
+                data.index(ship);
+            }
         }
         if (storedSystem == null) {
             data.setDirty();

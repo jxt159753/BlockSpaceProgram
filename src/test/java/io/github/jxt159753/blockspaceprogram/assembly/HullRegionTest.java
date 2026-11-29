@@ -126,6 +126,40 @@ public class HullRegionTest {
         } finally {
             buffer.release();
         }
+
+        var legacySaved = ((CompoundTag) saved).copy();
+        legacySaved.getList("nodes", Tag.TAG_COMPOUND).getCompound(1).getCompound("hull").remove("summary");
+        var legacy = codec.parse(NbtOps.INSTANCE, legacySaved).getOrThrow();
+        assertEquals(design.fullMass(), legacy.fullMass(), 0);
+        assertEquals(design.links(), legacy.links());
+        assertTrue(legacy.nodes().get(1).engines().isEmpty());
+        assertEquals(legacy, ShipDesign.FLIGHT_CODEC.parse(NbtOps.INSTANCE, legacySaved).getOrThrow());
+    }
+
+    @Test
+    public void validatesScaledBakedSeparatorsOnTheHullFace() {
+        var command = new ShipDesign.Node(commandPod(), new PartPose(new BlockPos(0, 0, -4), PartPose.ROOT.rotation()), -1);
+        var hull = ShipDesign.Node.hull(HullRegion.capture(Map.of(BlockPos.ZERO, Blocks.SMOOTH_STONE.defaultBlockState()),
+                BlockPos.ZERO), BlockPos.ZERO);
+        var separator = new PartConnector(PartConnector.Kind.SEPARATION, new Vec3(0, 0.5, 0.5), Direction.WEST, 1, 1);
+        var packed = new ShipDesign.Node(commandPod(separator).withScale(0.5F),
+                new PartPose(new BlockPos(4, 1, 1), PartPose.ROOT.rotation()), -1);
+        var fixed = new ShipDesign.Link(new ShipDesign.Endpoint(1, -1, Direction.NORTH, new Vec3(0.5, 0.5, 0)),
+                new ShipDesign.Endpoint(0, -1, Direction.SOUTH, new Vec3(0.5, 0.5, 1)), true, false, -1);
+        var hullFace = new ShipDesign.Endpoint(1, -1, Direction.EAST, new Vec3(1, 0.5, 0.5));
+        var packedFace = new ShipDesign.Endpoint(2, 0, Direction.WEST, separator.center());
+        var nodes = List.of(command, hull, packed);
+        var initial = new ShipDesign(nodes, List.of(fixed, new ShipDesign.Link(hullFace, packedFace, true, true, 0)), 1);
+        var staged = HullAssembly.defaultStages(initial);
+        assertTrue(staged.isValid());
+        assertEquals(2, staged.stageCount());
+        assertEquals(1, staged.links().getLast().separationStage());
+        assertEquals(staged, ShipDesign.CODEC.parse(NbtOps.INSTANCE,
+                ShipDesign.CODEC.encodeStart(NbtOps.INSTANCE, staged).getOrThrow()).getOrThrow());
+
+        var falseContact = new ShipDesign.Endpoint(2, 0, Direction.WEST, new Vec3(0, 0.25, 0.5));
+        var invalid = new ShipDesign(nodes, List.of(fixed, new ShipDesign.Link(hullFace, falseContact, true, true, 1)), 2);
+        assertTrue(ShipDesign.FLIGHT_CODEC.encodeStart(NbtOps.INSTANCE, invalid).error().isPresent());
     }
 
     @Test

@@ -38,6 +38,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Unit;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -221,6 +223,34 @@ public final class SableShipFlight implements ShipFlightControl {
         var flights = LEVELS.get(level);
         var flight = flights == null ? null : flights.active.get(Sable.HELPER.getContaining(level, pos));
         return flight != null && flight.isActive() && !flight.state.hull().isEmpty();
+    }
+
+    static InteractionResult interactWithHullSeat(ServerPlayer player, InteractionHand hand, BlockPos pos) {
+        var level = player.serverLevel();
+        var flights = LEVELS.get(level);
+        var flight = flights == null ? null : flights.active.get(Sable.HELPER.getContaining(level, pos));
+        if (flight == null || !flight.isActive() || flight.state.hull().isEmpty()) {
+            return InteractionResult.PASS;
+        }
+        BlockPos local = pos.subtract(flight.body.plotOrigin());
+        var nodes = flight.ship.design().nodes();
+        for (int index = 0; index < nodes.size(); index++) {
+            var node = nodes.get(index);
+            if (node.hull() != null && node.hull().commandSeats().contains(local.subtract(node.hullOrigin()))) {
+                return flight.ship.interact(player, hand, index);
+            }
+        }
+        return InteractionResult.PASS;
+    }
+
+    static void discardSavedBody(ServerLevel level, UUID bodyId, UUID shipId) {
+        var container = SubLevelContainer.getContainer(level);
+        if (container != null && container.getSubLevel(bodyId) instanceof ServerSubLevel subLevel && !subLevel.isRemoved()) {
+            var owner = subLevel.getUserDataTag();
+            if (owner != null && owner.hasUUID(OWNER) && owner.getUUID(OWNER).equals(shipId)) {
+                new ShipCollisionBody(container, subLevel, subLevel.getPlot().getCenterBlock()).remove();
+            }
+        }
     }
 
     static SableShipFlight rebuild(AssembledShipEntity ship, ServerLevel level, ShipDesign design, ShipPropellantData savedPropellant,
@@ -472,7 +502,7 @@ public final class SableShipFlight implements ShipFlightControl {
                 Vec3.ZERO, player.getYRot(), player.getXRot()) && mount(player, pod);
     }
 
-    private boolean mount(ServerPlayer player, int pod) {
+    boolean mount(ServerPlayer player, int pod) {
         ship.assignSeat(player, pod);
         if (player.getVehicle() != ship && !player.startRiding(ship, true)) {
             ship.clearSeat(player);
@@ -737,7 +767,7 @@ public final class SableShipFlight implements ShipFlightControl {
         }
         checkRemoteControl();
         if (!(ship.getFirstPassenger() instanceof ServerPlayer pilot) || pilot.isSpectator()
-                || !pilot.isAlive()) {
+                || !pilot.isAlive() || !ship.canPilotFrom(ship.assignedSeat(pilot))) {
             clearInput();
         } else if (ship.level().getGameTime() >= inputExpiresAt) {
             keys &= STAGE | CYCLE_ATTITUDE | CYCLE_THROTTLE | TOGGLE_RCS;

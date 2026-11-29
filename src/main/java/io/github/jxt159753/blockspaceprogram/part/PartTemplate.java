@@ -135,7 +135,7 @@ public record PartTemplate(Component name, BlockPos size, List<PartConnector> co
         double xx = factor * (max.y * max.y + max.z * max.z);
         double yy = factor * (max.x * max.x + max.z * max.z);
         double zz = factor * (max.x * max.x + max.y * max.y);
-        if (!BakedPart.finite(rating.thrust(), rating.vacuumSpecificImpulse(), rating.seaLevelSpecificImpulse(), power, xx, yy, zz)) {
+        if (!PartSummary.finite(rating.thrust(), rating.vacuumSpecificImpulse(), rating.seaLevelSpecificImpulse(), power, xx, yy, zz)) {
             return DataResult.error(() -> "The part template's combined properties exceed the supported range");
         }
 

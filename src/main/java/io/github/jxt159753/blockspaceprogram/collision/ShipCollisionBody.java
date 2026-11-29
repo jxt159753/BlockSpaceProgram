@@ -180,8 +180,7 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
             BlockPos absolute = plotOrigin.offset(pos);
             double difference = block.mass() - PhysicsBlockPropertyHelper.getMass(level, absolute, block.state());
             if (difference != 0) {
-                subLevel.getSelfMassTracker().addBlockMass(level, block.state(), absolute, difference,
-                        PhysicsBlockPropertyHelper.getInertia(level, absolute, block.state()));
+                changeHullBlockMass(pos, difference);
             }
         });
         cells.keySet().forEach(pos -> {
@@ -201,6 +200,14 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
         ServerLevel level = subLevel.getLevel();
         subLevel.getSelfMassTracker().addBlockMass(
                 level, level.getBlockState(absolute), absolute, change, cell.inertiaPerUnitMass());
+    }
+
+    public void changeHullBlockMass(BlockPos pos, double change) {
+        BlockPos absolute = plotOrigin.offset(pos);
+        ServerLevel level = subLevel.getLevel();
+        var state = level.getBlockState(absolute);
+        subLevel.getSelfMassTracker().addBlockMass(level, state, absolute, change,
+                PhysicsBlockPropertyHelper.getInertia(level, absolute, state));
     }
 
     public PhysicsPipeline pipeline() {

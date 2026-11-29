@@ -6,7 +6,7 @@ import java.util.List;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
-/** Runtime canopies in the order of the design's nodes and each part's baked canopy list. */
+/** Runtime canopies in the order of the design's nodes and each node's canopy list. */
 final class ShipParachutes {
     private final List<Mount> mounts = new ArrayList<>();
     private final int[] offsets;
@@ -15,12 +15,10 @@ final class ShipParachutes {
         offsets = new int[design.nodes().size() + 1];
         for (int index = 0; index < design.nodes().size(); index++) {
             var node = design.nodes().get(index);
-            if (node.part() != null) {
-                for (var parachute : node.part().parachutes()) {
-                    var point = node.point(parachute.center());
-                    mounts.add(new Mount(index, node.parachuteStage(), new Vector3d(point.x, point.y, point.z),
-                            parachute.performance()));
-                }
+            for (var parachute : node.parachutes()) {
+                var point = node.point(parachute.center());
+                mounts.add(new Mount(index, node.parachuteStage(), new Vector3d(point.x, point.y, point.z),
+                        parachute.performance()));
             }
             offsets[index + 1] = mounts.size();
         }

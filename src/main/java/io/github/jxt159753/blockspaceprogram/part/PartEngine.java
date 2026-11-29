@@ -11,6 +11,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 /** Baked engine rating and outlet in unscaled part coordinates. */
 public record PartEngine(Outlet outlet, EnginePerformance performance, double electricPower) {
@@ -57,21 +58,20 @@ public record PartEngine(Outlet outlet, EnginePerformance performance, double el
                 .or(() -> state.getOptionalValue(BlockStateProperties.HORIZONTAL_FACING)).orElse(Direction.DOWN);
     }
 
-    static List<PartEngine> legacy(BakedPart.Geometry geometry, EnginePerformance rating, double electricPower,
-            boolean keepUnmarkedEngine) {
+    static List<PartEngine> legacy(List<BakedPart.StructureBlock> blocks, EnginePerformance rating, double electricPower,
+            @Nullable Vec3 fallbackSize) {
         if (rating.thrust() <= 0 || rating.vacuumSpecificImpulse() <= 0) {
             return List.of();
         }
         var outlets = new ArrayList<Outlet>();
-        for (var block : geometry.blocks()) {
+        for (var block : blocks) {
             if (block.state().is(PartType.ENGINE_NOZZLES) && !(block.state().getBlock() instanceof NozzleSegmentBlock)) {
                 Direction exhaust = exhaustDirection(block.state());
                 outlets.add(Outlet.at(block.pos(), exhaust));
             }
         }
-        if (outlets.isEmpty() && keepUnmarkedEngine) {
-            var size = geometry.size();
-            outlets.add(new Outlet(new Vec3(size.x / 2, 0, size.z / 2), Direction.DOWN));
+        if (outlets.isEmpty() && fallbackSize != null) {
+            outlets.add(new Outlet(new Vec3(fallbackSize.x / 2, 0, fallbackSize.z / 2), Direction.DOWN));
         }
         if (outlets.isEmpty()) {
             return List.of();

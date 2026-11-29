@@ -8,6 +8,7 @@ import java.util.BitSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.LongArrayTag;
@@ -472,10 +473,17 @@ public final class AssembledShipEntity extends Entity {
         if (design == null) {
             return super.makeBoundingBox();
         }
-        // Real hull blocks handle their own interactions. Keep the entity hit box at the command pod.
-        AABB bounds = design.hasHull() ? design.nodes().stream().filter(ShipDesign.Node::isCommandPod)
-                .findFirst().orElse(design.nodes().getFirst()).bounds() : design.bounds();
+        // Real hull seats handle block interactions. Only a baked pod needs an entity target.
+        boolean hasHull = design.hasHull();
+        var bakedPod = hasHull ? bakedPod(design) : null;
+        AABB bounds = !hasHull ? design.bounds()
+                : bakedPod == null ? new AABB(BlockPos.ZERO) : bakedPod.bounds();
         return (isFlyingShip() ? bounds : PartPose.rotateBounds(launchRotation(), bounds)).move(position());
+    }
+
+    @Nullable
+    private static ShipDesign.Node bakedPod(ShipDesign design) {
+        return design.nodes().stream().filter(node -> node.part() != null && node.isCommandPod()).findFirst().orElse(null);
     }
 
     @Override
@@ -500,11 +508,16 @@ public final class AssembledShipEntity extends Entity {
 
     @Override
     public boolean isPickable() {
-        return isAlive() && design() != null;
+        var design = design();
+        return isAlive() && design != null && (!design.hasHull() || bakedPod(design) != null);
     }
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
+        return interact(player, hand, -1);
+    }
+
+    InteractionResult interact(Player player, InteractionHand hand, int hullPod) {
         if (isBenchmark()) {
             return InteractionResult.PASS;
         }
@@ -534,13 +547,16 @@ public final class AssembledShipEntity extends Entity {
             }
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
-        if (!isFlyingShip() || player.isSpectator() || player.isSecondaryUseActive() || availableSeat(player) < 0) {
+        int pod = hullPod < 0 ? availableSeat(player) : hullPod;
+        if (!isFlyingShip() || player.isSpectator() || player.isSecondaryUseActive()
+                || !canPilotFrom(pod) || !seatFree(pod)) {
             return InteractionResult.PASS;
         }
         if (level().isClientSide) {
             return InteractionResult.SUCCESS;
         }
-        if (flight != null && player.startRiding(this)) {
+        if (flight != null && player instanceof ServerPlayer pilot
+                && (hullPod < 0 ? pilot.startRiding(this) : flight.mount(pilot, pod))) {
             player.displayClientMessage(Component.translatable("flight.blockspaceprogram.controls",
                     Component.keybind("key.blockspaceprogram.throttle_up"), Component.keybind("key.blockspaceprogram.throttle_down"),
                     Component.keybind("key.blockspaceprogram.cutoff"), Component.keybind("key.jump")), true);
@@ -575,11 +591,11 @@ public final class AssembledShipEntity extends Entity {
         var remembered = player.getPersistentData().getCompound(LAST_SEAT);
         int preferred = remembered.getInt("pod");
         if (remembered.hasUUID("ship") && remembered.getUUID("ship").equals(getUUID())
-                && isPod(preferred) && seatFree(preferred)) {
+                && canPilotFrom(preferred) && seatFree(preferred)) {
             return preferred;
         }
         for (int i = 0; i < design.nodes().size(); i++) {
-            if (design.nodes().get(i).isCommandPod() && seatFree(i)) {
+            if (canPilotFrom(i) && seatFree(i)) {
                 return i;
             }
         }
@@ -589,6 +605,10 @@ public final class AssembledShipEntity extends Entity {
     private boolean isPod(int part) {
         ShipDesign design = design();
         return design != null && part >= 0 && part < design.nodes().size() && design.nodes().get(part).isCommandPod();
+    }
+
+    boolean canPilotFrom(int part) {
+        return isPod(part) && (design().nodes().get(part).hull() == null || !damagedParts().get(part));
     }
 
     private boolean seatFree(int part) {
@@ -666,6 +686,9 @@ public final class AssembledShipEntity extends Entity {
         super.tick();
         if (level() instanceof ServerLevel server) {
             if (design() == null) {
+                if (bodyId != null && ModList.get().isLoaded("sable")) {
+                    SableShipFlight.discardSavedBody(server, bodyId, getUUID());
+                }
                 discard();
                 return;
             }
@@ -719,6 +742,9 @@ public final class AssembledShipEntity extends Entity {
     protected void readAdditionalSaveData(CompoundTag tag) {
         entityData.set(LAUNCH_ROTATION, tag.getByte("LaunchRotation"));
         setBlueprint(ItemStack.parseOptional(registryAccess(), tag.getCompound("Blueprint")));
+        if (design() == null && tag.contains("Blueprint", Tag.TAG_COMPOUND)) {
+            LOGGER.warn("Discarding ship {} with an invalid saved layout", getUUID());
+        }
         owner = tag.hasUUID(SAVED_OWNER_TAG) ? tag.getUUID(SAVED_OWNER_TAG) : null;
         Tag savedDocking = getPersistentData().get(DOCKING);
         if (savedDocking != null) {

@@ -50,12 +50,16 @@ public final class OrbitalShipPropulsion {
     }
 
     @Nullable
-    public static OrbitalShipPropulsion read(HolderLookup.Provider registries, CompoundTag shipData) {
+    public static ShipDesign readSavedLayout(HolderLookup.Provider registries, CompoundTag shipData) {
         if (!shipData.contains("Blueprint", Tag.TAG_COMPOUND)) {
             return null;
         }
-        ItemStack blueprint = ItemStack.parseOptional(registries, shipData.getCompound("Blueprint"));
-        ShipDesign design = AssembledShipEntity.design(blueprint);
+        return AssembledShipEntity.design(ItemStack.parseOptional(registries, shipData.getCompound("Blueprint")));
+    }
+
+    @Nullable
+    public static OrbitalShipPropulsion read(HolderLookup.Provider registries, CompoundTag shipData) {
+        ShipDesign design = readSavedLayout(registries, shipData);
         if (design == null || design.nodes().stream().noneMatch(ShipDesign.Node::isCommandPod)) {
             return null;
         }

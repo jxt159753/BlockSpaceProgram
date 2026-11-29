@@ -61,10 +61,7 @@ final class SableParachuteRenderer {
             var origin = Vec3.atLowerCornerOf(ship.blockPosition());
             int index = 0;
             for (var node : design.nodes()) {
-                if (node.part() == null) {
-                    continue;
-                }
-                for (var parachute : node.part().parachutes()) {
+                for (var parachute : node.parachutes()) {
                     byte state = index < states.length ? states[index] : 0;
                     index++;
                     double area = ParachuteDeployment.dragArea(parachute.performance(), state);

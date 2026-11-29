@@ -39,10 +39,8 @@ public record StagePerformance(double deltaV, double thrustToWeight, double burn
                 capacity[tankGroup] += fuel[index];
                 wetMass += node.dryMass() + fuel[index];
                 fullMass += node.dryMass() + fullTanks[index];
-                if (node.part() != null) {
-                    for (var parachute : node.part().parachutes()) {
-                        parachuteArea += parachute.performance().dragArea();
-                    }
+                for (var parachute : node.parachutes()) {
+                    parachuteArea += parachute.performance().dragArea();
                 }
                 charge += electric[index];
                 if (ShipFlightState.hasIgnited(node.engineStage(), stage)) {
@@ -107,7 +105,7 @@ public record StagePerformance(double deltaV, double thrustToWeight, double burn
     }
 
     static void addVacuumEngines(VacuumPropulsion.Builder engines, int group, ShipDesign.Node node) {
-        for (var engine : node.part().engines()) {
+        for (var engine : node.engines()) {
             var direction = ShipFlightState.thrustDirection(node, engine);
             var rating = engine.performance();
             var thrust = new Vector3d(direction.x, direction.y, direction.z).mul(rating.thrust());
@@ -116,11 +114,12 @@ public record StagePerformance(double deltaV, double thrustToWeight, double burn
     }
 
     static double fuelCapacity(ShipDesign.Node node) {
-        return node.part() == null ? 0
-                : node.part().properties().fuelCapacity().values().stream().mapToDouble(Double::doubleValue).sum();
+        return node.hull() != null ? node.hull().fuelCapacity()
+                : node.properties().fuelCapacity().values().stream().mapToDouble(Double::doubleValue).sum();
     }
 
     static double electricCapacity(ShipDesign.Node node) {
-        return node.part() == null ? 0 : node.part().properties().electricCapacity();
+        var properties = node.properties();
+        return properties == null ? 0 : properties.electricCapacity();
     }
 }

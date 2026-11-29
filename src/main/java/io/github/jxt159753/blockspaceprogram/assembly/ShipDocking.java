@@ -102,17 +102,25 @@ final class ShipDocking {
             if (node.hull() == null) {
                 nodes.add(node.reframe(pose, stage -> stage + stageOffset));
             } else {
-                nodes.add(Node.hull(node.hull().rotate(rotation), BlockPos.containing(pose.position())));
+                var hull = Node.hull(node.hull().rotate(rotation), BlockPos.containing(pose.position()));
+                nodes.add(new Node(null, hull.pose(), shiftStage(node.engineStage(), stageOffset),
+                        shiftStage(node.parachuteStage(), stageOffset), hull.hull()));
             }
         }
         var links = new ArrayList<>(primary.links());
         for (var link : incoming.links()) {
             links.add(new Link(mergeEndpoint(incoming, frame, offset, link.first()),
                     mergeEndpoint(incoming, frame, offset, link.second()), link.surface(), link.separable(),
-                    link.separationStage() < 0 ? -1 : link.separationStage() + stageOffset));
+                    shiftStage(link.separationStage(), stageOffset), link.cutFaces().stream().map(face ->
+                            new ShipDesign.CutFace(BlockPos.containing(PartPose.rotate(rotation, Vec3.atCenterOf(face.block()))),
+                                    rotation.rotate(face.normal()))).toList()));
         }
         links.add(new Link(first.endpoint(), second.endpoint().withNode(second.endpoint().node() + offset), false, true, -1));
         return new ShipDesign(nodes, links, stageOffset + incoming.stageCount());
+    }
+
+    private static int shiftStage(int stage, int offset) {
+        return stage < 0 ? -1 : stage + offset;
     }
 
     private static Endpoint mergeEndpoint(ShipDesign incoming, PartPose frame, int offset, Endpoint endpoint) {

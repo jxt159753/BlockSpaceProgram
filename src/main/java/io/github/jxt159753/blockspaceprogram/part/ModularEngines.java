@@ -87,19 +87,19 @@ public final class ModularEngines {
         return engines;
     }
 
-    static final class SharedNozzle extends RuntimeException {}
+    public static final class SharedNozzle extends RuntimeException {}
 
     private record Tier(int segments, double vacuum, double seaLevel) {
         private static final Codec<Tier> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.intRange(1, BakedPart.MAX_BLOCKS).fieldOf("segments").forGetter(Tier::segments),
+                Codec.intRange(1, Integer.MAX_VALUE).fieldOf("segments").forGetter(Tier::segments),
                 PartEngine.POSITIVE.fieldOf("vacuum_specific_impulse").forGetter(Tier::vacuum),
                 PartEngine.POSITIVE.fieldOf("sea_level_specific_impulse").forGetter(Tier::seaLevel)
         ).apply(instance, Tier::new));
     }
 
     private record Chamber(double thrust, double electricPower, List<Tier> tiers) {
-        private static final Codec<List<Tier>> TIERS = Tier.CODEC.listOf(1, BakedPart.MAX_BLOCKS).validate(tiers -> {
-            if (tiers.getFirst().segments() != 1) {
+        private static final Codec<List<Tier>> TIERS = Tier.CODEC.listOf().validate(tiers -> {
+            if (tiers.isEmpty() || tiers.getFirst().segments() != 1) {
                 return DataResult.error(() -> "The first nozzle tier must start at one segment");
             }
             for (int i = 1; i < tiers.size(); i++) {

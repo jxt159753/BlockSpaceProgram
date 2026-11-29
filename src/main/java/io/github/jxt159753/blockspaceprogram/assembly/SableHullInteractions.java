@@ -9,10 +9,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.joml.Vector3d;
 
@@ -34,7 +36,18 @@ final class SableHullInteractions {
     static void register() {
         NeoForge.EVENT_BUS.addListener(SableHullInteractions::onBreak);
         NeoForge.EVENT_BUS.addListener(SableHullInteractions::onPlace);
+        NeoForge.EVENT_BUS.addListener(SableHullInteractions::onUse);
         NeoForge.EVENT_BUS.addListener(SableHullInteractions::onPlayerTick);
+    }
+
+    private static void onUse(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            InteractionResult result = SableShipFlight.interactWithHullSeat(player, event.getHand(), event.getPos());
+            if (result != InteractionResult.PASS) {
+                event.setCancellationResult(result);
+                event.setCanceled(true);
+            }
+        }
     }
 
     private static void onBreak(BlockEvent.BreakEvent event) {

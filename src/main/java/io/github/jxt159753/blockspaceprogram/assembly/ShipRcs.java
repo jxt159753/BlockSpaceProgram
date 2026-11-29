@@ -32,10 +32,7 @@ public final class ShipRcs {
         var mounts = new ArrayList<Thruster>();
         for (int index = 0; index < groups.length; index++) {
             var node = design.nodes().get(index);
-            if (node.part() == null) {
-                continue;
-            }
-            for (var thruster : node.part().rcs()) {
+            for (var thruster : node.rcs()) {
                 var outlet = thruster.outlet();
                 var rating = thruster.performance();
                 var point = vector(node.point(outlet.point()));
@@ -63,18 +60,20 @@ public final class ShipRcs {
         for (int i = 0; i < groups.length; i++) {
             var node = design.nodes().get(i);
             var part = node.part();
+            double fuel = StagePerformance.fuelCapacity(node);
+            groupFuel[groups[i]] += fuel;
+            electric += StagePerformance.electricCapacity(node);
+            var properties = node.properties();
+            wheelTorque += (properties == null ? 0 : properties.wheelTorque()) + (node.isCommandPod() ? podTorque : 0);
             if (part == null) {
                 node.hull().forEach((pos, material) -> {
                     var world = node.hullOrigin().offset(pos);
-                    firstMoment.add(material.mass() * (world.getX() + 0.5),
-                            material.mass() * (world.getY() + 0.5), material.mass() * (world.getZ() + 0.5));
+                    double mass = material.mass() + material.fuelCapacity();
+                    firstMoment.add(mass * (world.getX() + 0.5),
+                            mass * (world.getY() + 0.5), mass * (world.getZ() + 0.5));
                 });
                 continue;
             }
-            double fuel = StagePerformance.fuelCapacity(node);
-            groupFuel[groups[i]] += fuel;
-            electric += part.properties().electricCapacity();
-            wheelTorque += part.properties().wheelTorque() + (node.isCommandPod() ? podTorque : 0);
             var partCells = ShipCollisionLayout.rasterize(part, node.pose().origin(), node.pose().rotation());
             ShipCollisionLayout.addPart(cells, partCells, part.properties().mass() + fuel);
         }

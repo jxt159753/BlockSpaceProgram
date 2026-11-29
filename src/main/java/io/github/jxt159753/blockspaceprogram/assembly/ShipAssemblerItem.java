@@ -25,13 +25,12 @@ public final class ShipAssemblerItem extends Item {
         if (!(context.getPlayer() instanceof ServerPlayer player)) {
             return InteractionResult.PASS;
         }
-        Component error = sable ? HullAssembly.assemble(player, context.getClickedPos())
+        Component error = sable ? HullAssembly.assemble(player, context.getClickedPos(), context.getClickLocation())
                 : Component.translatable("assembly.blockspaceprogram.hull_requires_sable");
         if (error != null) {
             player.displayClientMessage(error, true);
             return InteractionResult.FAIL;
         }
-        player.displayClientMessage(Component.translatable("assembly.blockspaceprogram.world_assembled"), true);
         return InteractionResult.CONSUME;
     }
 }

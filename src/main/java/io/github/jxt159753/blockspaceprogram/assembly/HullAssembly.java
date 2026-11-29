@@ -2,15 +2,27 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 
 import com.mojang.math.OctahedralGroup;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.CutFace;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Endpoint;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Link;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import io.github.jxt159753.blockspaceprogram.part.BakingTableBlock;
+import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
+import io.github.jxt159753.blockspaceprogram.part.PartConnector;
+import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
+import io.github.jxt159753.blockspaceprogram.part.PartType;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -22,6 +34,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -33,7 +46,7 @@ final class HullAssembly {
     private HullAssembly() {}
 
     @Nullable
-    static Component assemble(ServerPlayer player, BlockPos start) {
+    static Component assemble(ServerPlayer player, BlockPos start, Vec3 click) {
         var level = player.serverLevel();
         var wrapping = WorldWrapping.in(level);
         if (!player.getAbilities().mayBuild || player.isSpectator() || !level.mayInteract(player, start)) {
@@ -45,14 +58,20 @@ final class HullAssembly {
             return rejection;
         }
 
-        HullRegion region;
+        var partition = split(structure);
+        if (partition.regions().size() > ShipDesign.MAX_HULL_NODES) {
+            return message("hull_node_limit", ShipDesign.MAX_HULL_NODES);
+        }
+        List<HullRegion> regions;
         try {
-            region = HullRegion.capture(structure, start);
+            regions = partition.regions().stream().map(region -> HullRegion.capture(region, start, click)).toList();
+        } catch (ModularEngines.SharedNozzle error) {
+            return Component.translatable("block.blockspaceprogram.baking_table.shared_nozzle");
         } catch (IllegalStateException error) {
             return message("hull_mass");
         }
         Vec3 origin = Vec3.atLowerCornerOf(start);
-        AABB bounds = region.bounds().move(origin);
+        AABB bounds = regions.stream().map(HullRegion::bounds).reduce(AABB::minmax).orElseThrow().move(origin);
         var data = WorldAssembly.get(level);
         var contacts = new LinkedHashMap<PlacedPartEntity, Contact>();
         var groups = new LinkedHashMap<WorldAssembly.Group, List<PlacedPartEntity>>();
@@ -63,10 +82,13 @@ final class HullAssembly {
             if (sharesCell(box, structure)) {
                 return message("hull_collision");
             }
-            var contact = contact(level, box, structure);
+            var group = data.group(part);
+            int member = group.indexOf(part.getUUID());
+            var contact = contact(level, box, structure, start, Node.placed(part.part(), pose(part, origin, wrapping)),
+                    group.links(), member);
             if (contact != null) {
                 contacts.put(part, contact);
-                groups.putIfAbsent(data.group(part), new ArrayList<>());
+                groups.putIfAbsent(group, new ArrayList<>());
             }
         }
         int partCount = 0;
@@ -86,18 +108,24 @@ final class HullAssembly {
             }
         }
         var parts = new ArrayList<>(groups.values().stream().flatMap(List::stream).toList());
-        var pod = parts.stream().filter(PlacedPartEntity::isCommandPod).findFirst().orElse(null);
-        if (pod == null) {
-            return message("root");
+        var raw = design(regions, partition, start, origin, contacts, groups, parts, wrapping);
+        int root = closestPod(raw.nodes(), click.subtract(origin));
+        if (root < 0) {
+            return message("hull_root");
         }
-        parts.addFirst(parts.remove(parts.indexOf(pod)));
-        var design = design(region, origin, contacts, groups, parts, wrapping);
+        var order = new ArrayList<>(IntStream.range(0, raw.nodes().size()).boxed().toList());
+        order.remove(root);
+        order.addFirst(root);
+        var design = defaultStages(raw.subset(order, Set.of(), BlockPos.ZERO));
         if (!design.isValid()) {
             return message("world_group");
         }
         rejection = ShipFacilityLimits.checkLaunch(player, design);
         if (rejection != null) {
             return rejection;
+        }
+        if (design.flightLayoutBytes(level.registryAccess()) > ShipDesign.MAX_FLIGHT_LAYOUT_BYTES) {
+            return message("hull_layout_limit");
         }
         Set<PlacedPartEntity> replaced = Set.copyOf(parts);
         for (var part : parts) {
@@ -128,7 +156,7 @@ final class HullAssembly {
                 var part = group.getValue().get(i);
                 var member = group.getKey().members().get(i);
                 if (!part.isPickable() || !data.group(part).equals(group.getKey())
-                        || !node(part, origin, member, wrapping).equals(design.nodes().get(parts.indexOf(part)))) {
+                        || !member.node(part, pose(part, origin, wrapping)).equals(raw.nodes().get(parts.indexOf(part)))) {
                     ship.discard();
                     return message("world_group");
                 }
@@ -139,6 +167,8 @@ final class HullAssembly {
             return message("hull_changed");
         }
         data.consume(level, groups.keySet(), parts);
+        player.displayClientMessage(partition.bypass() == null ? message("world_assembled")
+                : message("hull_bypassed", wrapping.fold(partition.bypass()).toShortString()), true);
         return null;
     }
 
@@ -203,25 +233,38 @@ final class HullAssembly {
     }
 
     @Nullable
-    private static Contact contact(ServerLevel level, AABB box, Map<BlockPos, BlockState> structure) {
+    private static Contact contact(ServerLevel level, AABB box, Map<BlockPos, BlockState> structure, BlockPos origin,
+            Node part, List<Link> groupLinks, int member) {
+        Contact rigid = null;
         for (BlockPos cell : WorldPartPlacement.coveredBlocks(box)) {
             for (Direction normal : Direction.values()) {
                 BlockPos block = cell.relative(normal.getOpposite());
                 var state = structure.get(block);
-                if (state != null && ShipPlacement.coversHullFace(box, block, normal)
-                        && Block.isFaceFull(state.getCollisionShape(level, block), normal)) {
-                    return new Contact(Vec3.atCenterOf(block).relative(normal, 0.5), normal);
+                if (state == null || !Block.isFaceFull(state.getCollisionShape(level, block), normal)) {
+                    continue;
+                }
+                BlockPos local = block.subtract(origin);
+                for (int i = 0; i < part.part().connectors().size(); i++) {
+                    int marker = i;
+                    Vec3 face = ShipPlacement.hullSeparatorContact(part, marker, local, normal);
+                    if (face != null && groupLinks.stream().noneMatch(link -> link.uses(member, marker))) {
+                        return new Contact(block, face, normal, marker);
+                    }
+                }
+                if (rigid == null && ShipPlacement.coversHullFace(box, block, normal)) {
+                    rigid = new Contact(block, Vec3.atCenterOf(local).relative(normal, 0.5), normal, -1);
                 }
             }
         }
-        return null;
+        return rigid;
     }
 
-    private static ShipDesign design(HullRegion region, Vec3 origin, Map<PlacedPartEntity, Contact> contacts,
+    private static ShipDesign design(List<HullRegion> regions, Partition partition, BlockPos start, Vec3 origin,
+            Map<PlacedPartEntity, Contact> contacts,
             Map<WorldAssembly.Group, List<PlacedPartEntity>> groups, List<PlacedPartEntity> parts, WorldWrapping.XAxis wrapping) {
         // The hull uses the world's whole-block grid. The root pod can sit on the quarter-block grid.
-        var nodes = new ArrayList<ShipDesign.Node>(java.util.Collections.nCopies(parts.size(), null));
-        var links = new ArrayList<ShipDesign.Link>();
+        var nodes = new ArrayList<Node>(java.util.Collections.nCopies(parts.size(), null));
+        var links = new ArrayList<Link>();
         int stages = 1;
         for (var group : groups.entrySet()) {
             var members = group.getValue();
@@ -230,29 +273,175 @@ final class HullAssembly {
                 var part = members.get(i);
                 int index = parts.indexOf(part);
                 indices[i] = index;
-                nodes.set(index, node(part, origin, group.getKey().members().get(i), wrapping));
+                nodes.set(index, group.getKey().members().get(i).node(part, pose(part, origin, wrapping)));
             }
             links.addAll(ShipDesign.remapLinks(group.getKey().links(), indices, Set.of()));
             stages = Math.max(stages, group.getKey().stageCount());
         }
-        int hullIndex = nodes.size();
-        nodes.add(ShipDesign.Node.hull(region, BlockPos.ZERO));
+        int hullOffset = nodes.size();
+        regions.forEach(region -> nodes.add(Node.hull(region, BlockPos.ZERO)));
+        partition.cuts().forEach((pair, faces) -> {
+            var local = faces.stream().map(face -> new CutFace(face.block().subtract(start), face.normal())).toList();
+            var anchor = local.getFirst();
+            var first = new Endpoint(hullOffset + pair.first(), -1, anchor.normal(), anchor.center());
+            var second = new Endpoint(hullOffset + pair.second(), -1, anchor.normal().getOpposite(), anchor.center());
+            links.add(new Link(first, second, true, true, 0, local));
+        });
         for (var contact : contacts.entrySet()) {
             int index = parts.indexOf(contact.getKey());
             var node = nodes.get(index);
-            Direction normal = contact.getValue().normal();
-            Vec3 anchor = contact.getValue().point().subtract(origin);
-            var hull = new ShipDesign.Endpoint(hullIndex, -1, normal, anchor);
-            var attached = new ShipDesign.Endpoint(index, -1, node.pose().localDirection(normal.getOpposite()),
+            var face = contact.getValue();
+            Direction normal = face.normal();
+            Vec3 anchor = face.point();
+            var hull = new Endpoint(hullOffset + partition.owners().get(face.block()), -1, normal, anchor);
+            var attached = new Endpoint(index, face.marker(), node.pose().localDirection(normal.getOpposite()),
                     node.pose().localPoint(anchor).scale(1 / node.part().scale()));
-            links.add(new ShipDesign.Link(hull, attached, true, false, -1));
+            boolean separable = face.marker() >= 0;
+            links.add(new Link(hull, attached, true, separable, separable ? 0 : -1));
         }
         return new ShipDesign(nodes, links, stages);
     }
 
-    private static ShipDesign.Node node(PlacedPartEntity part, Vec3 origin, WorldAssembly.Member member,
-            WorldWrapping.XAxis wrapping) {
-        return member.node(part, new PartPose(PartPose.snap(wrapping.delta(origin, part.position())), part.rotation()));
+    private static PartPose pose(PlacedPartEntity part, Vec3 origin, WorldWrapping.XAxis wrapping) {
+        return new PartPose(PartPose.snap(wrapping.delta(origin, part.position())), part.rotation());
+    }
+
+    static Partition split(Map<BlockPos, BlockState> structure) {
+        var regions = new ArrayList<Map<BlockPos, BlockState>>();
+        var owners = new HashMap<BlockPos, Integer>();
+        var pending = new ArrayDeque<BlockPos>();
+        for (BlockPos start : structure.keySet()) {
+            if (owners.putIfAbsent(start, regions.size()) != null) {
+                continue;
+            }
+            int index = regions.size();
+            var region = new HashMap<BlockPos, BlockState>();
+            pending.add(start);
+            while (!pending.isEmpty()) {
+                BlockPos pos = pending.remove();
+                BlockState state = structure.get(pos);
+                region.put(pos, state);
+                for (Direction direction : Direction.values()) {
+                    BlockPos adjacent = pos.relative(direction);
+                    var next = structure.get(adjacent);
+                    if (next != null && !cuts(state, next, direction) && owners.putIfAbsent(adjacent, index) == null) {
+                        pending.add(adjacent);
+                    }
+                }
+            }
+            regions.add(region);
+        }
+
+        var cuts = new LinkedHashMap<RegionPair, Set<CutFace>>();
+        BlockPos bypass = null;
+        for (var entry : structure.entrySet()) {
+            Direction direction = separationNormal(entry.getValue());
+            if (direction == null) {
+                continue;
+            }
+            BlockPos pos = entry.getKey();
+            BlockPos adjacent = pos.relative(direction);
+            Integer second = owners.get(adjacent);
+            if (second == null) {
+                continue;
+            }
+            int first = owners.get(pos);
+            if (first == second) {
+                if (bypass == null) {
+                    bypass = pos;
+                }
+            } else if (first < second) {
+                cuts.computeIfAbsent(new RegionPair(first, second), key -> new LinkedHashSet<>()).add(new CutFace(pos, direction));
+            } else {
+                cuts.computeIfAbsent(new RegionPair(second, first), key -> new LinkedHashSet<>())
+                        .add(new CutFace(adjacent, direction.getOpposite()));
+            }
+        }
+        return new Partition(regions, owners, cuts, bypass);
+    }
+
+    static boolean cuts(BlockState first, BlockState second, Direction direction) {
+        return separationNormal(first) == direction || separationNormal(second) == direction.getOpposite();
+    }
+
+    @Nullable
+    private static Direction separationNormal(BlockState state) {
+        return state.getBlock() instanceof PartConnectorBlock marker && marker.kind() == PartConnector.Kind.SEPARATION
+                ? state.getValue(BlockStateProperties.FACING) : null;
+    }
+
+    private static int closestPod(List<Node> nodes, Vec3 click) {
+        int closest = -1;
+        double nearest = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < nodes.size(); i++) {
+            var node = nodes.get(i);
+            if (!node.isCommandPod()) {
+                continue;
+            }
+            double distance;
+            if (node.hull() != null) {
+                distance = node.hull().commandSeats().stream().mapToDouble(pos -> node.point(Vec3.atCenterOf(pos)).distanceToSqr(click))
+                        .min().orElse(Double.POSITIVE_INFINITY);
+            } else {
+                distance = node.part().blocks().stream().filter(block -> block.state().is(PartType.COMMAND_SEATS))
+                        .mapToDouble(block -> node.point(Vec3.atCenterOf(block.pos())).distanceToSqr(click))
+                        .min().orElseGet(() -> node.bounds().getCenter().distanceToSqr(click));
+            }
+            if (distance < nearest) {
+                closest = i;
+                nearest = distance;
+            }
+        }
+        return closest;
+    }
+
+    static ShipDesign defaultStages(ShipDesign design) {
+        // Rigidly attached parts share depth, ignition and the same tank group.
+        int[] groups = StagePerformance.tankGroups(design);
+        int[] depths = new int[groups.length];
+        Arrays.fill(depths, -1);
+        depths[groups[0]] = 0;
+        int deepest = 0;
+        var pending = new ArrayDeque<Integer>();
+        pending.add(groups[0]);
+        while (!pending.isEmpty()) {
+            int group = pending.remove();
+            for (var link : design.links()) {
+                int first = groups[link.first().node()];
+                int second = groups[link.second().node()];
+                int next = first == group ? second : second == group ? first : -1;
+                if (next >= 0 && depths[next] < 0) {
+                    depths[next] = depths[group] + 1;
+                    deepest = Math.max(deepest, depths[next]);
+                    pending.add(next);
+                }
+            }
+        }
+        var links = new ArrayList<Link>();
+        int last = deepest;
+        for (var link : design.links()) {
+            if (link.separable()) {
+                int depth = Math.max(depths[groups[link.first().node()]], depths[groups[link.second().node()]]);
+                int stage = deepest - depth + 1;
+                links.add(link.withStage(stage));
+                last = Math.max(last, stage);
+            } else {
+                links.add(link);
+            }
+        }
+        int parachuteStage = last + 1;
+        int stages = parachuteStage;
+        var nodes = new ArrayList<Node>();
+        for (int i = 0; i < groups.length; i++) {
+            var node = design.nodes().get(i);
+            boolean parachute = node.hasType(PartType.PARACHUTE);
+            nodes.add(new Node(node.part(), node.pose(), node.hasType(PartType.ENGINE) ? deepest - depths[groups[i]] : -1,
+                    parachute ? parachuteStage : -1, node.hull()));
+            if (parachute) {
+                stages = parachuteStage + 1;
+            }
+        }
+        return new ShipDesign(nodes, links, stages);
     }
 
     private static Component unsupported(BlockState state) {
@@ -263,5 +452,10 @@ final class HullAssembly {
         return Component.translatable("assembly.blockspaceprogram." + key, arguments);
     }
 
-    private record Contact(Vec3 point, Direction normal) {}
+    private record Contact(BlockPos block, Vec3 point, Direction normal, int marker) {}
+
+    record RegionPair(int first, int second) {}
+
+    record Partition(List<Map<BlockPos, BlockState>> regions, Map<BlockPos, Integer> owners,
+                     Map<RegionPair, Set<CutFace>> cuts, @Nullable BlockPos bypass) {}
 }
