@@ -17,7 +17,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -144,21 +143,16 @@ public final class HandoffTransition {
         return ship;
     }
 
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void orient(ViewportEvent.ComputeCameraAngles event) {
+    static float orient(ViewportEvent.ComputeCameraAngles event, Minecraft game) {
         var transition = active;
         if (transition == null || transition.image == null && transition.revealed == 0) {
-            return;
-        }
-        var game = Minecraft.getInstance();
-        if (event.getCamera() != game.gameRenderer.getMainCamera() || game.getCameraEntity() != game.player) {
-            return;
+            return 1;
         }
         if (transition.revealed <= 0) {
             var ship = transition.destination(game);
             if (ship == null || game.options.getCameraType() != transition.view
                     || !SableShipCamera.handoffReady(game, ship, transition.marker.seated())) {
-                return;
+                return 0;
             }
             var angles = HandoffCameraAngles.resolve(transition.desired, SableShipCamera.inheritedRotation(event.getCamera()),
                     transition.view.isMirrored(), event.getYaw());
@@ -177,7 +171,10 @@ public final class HandoffTransition {
             transition.aligned = true;
             transition.positionCorrection = null;
         }
-        event.setRoll(event.getRoll() + transition.roll * transition.correctionWeight());
+        // The capture includes the old shake roll. Fade it out with the orientation correction.
+        float oldViewWeight = transition.correctionWeight();
+        event.setRoll(event.getRoll() + transition.roll * oldViewWeight);
+        return 1 - oldViewWeight;
     }
 
     @Nullable

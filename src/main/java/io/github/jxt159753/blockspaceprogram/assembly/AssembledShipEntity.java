@@ -46,6 +46,7 @@ public final class AssembledShipEntity extends Entity {
     private static final String FIRING_ENGINES = "engines";
     private static final String RCS_OPENINGS = "rcs";
     private static final String AIR_DENSITY = "density";
+    private static final String DYNAMIC_PRESSURE = "dynamic_pressure";
     public static final String SAVED_OWNER_TAG = "ShipOwner";
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int NO_SAVED_STAGE = -2;
@@ -434,7 +435,12 @@ public final class AssembledShipEntity extends Entity {
         return entityData.get(FLIGHT_EFFECTS).getFloat(AIR_DENSITY);
     }
 
-    void setPropulsionEffects(BitSet firing, double[] openings, float density, boolean sample) {
+    /** Dynamic pressure in pascals. Older servers omit this key. */
+    public float dynamicPressure() {
+        return entityData.get(FLIGHT_EFFECTS).getFloat(DYNAMIC_PRESSURE);
+    }
+
+    void setPropulsionEffects(BitSet firing, double[] openings, float density, float dynamicPressure, boolean sample) {
         var current = entityData.get(FLIGHT_EFFECTS);
         byte[] engines = firing.toByteArray();
         boolean enginesChanged = !Arrays.equals(current.getByteArray(FIRING_ENGINES), engines);
@@ -450,11 +456,12 @@ public final class AssembledShipEntity extends Entity {
             rcs[index] = quantizeOpening(openings[index]);
         }
         if (enginesChanged || !Arrays.equals(current.getByteArray(RCS_OPENINGS), rcs)
-                || current.getFloat(AIR_DENSITY) != density) {
+                || current.getFloat(AIR_DENSITY) != density || current.getFloat(DYNAMIC_PRESSURE) != dynamicPressure) {
             var tag = current.copy();
             tag.putByteArray(FIRING_ENGINES, engines);
             tag.putByteArray(RCS_OPENINGS, rcs);
             tag.putFloat(AIR_DENSITY, density);
+            tag.putFloat(DYNAMIC_PRESSURE, dynamicPressure);
             entityData.set(FLIGHT_EFFECTS, tag);
         }
     }

@@ -136,6 +136,10 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
                 .sum();
     }
 
+    public double dryMass() {
+        return nodes.stream().mapToDouble(Node::dryMass).sum();
+    }
+
     public double fuelCapacity() {
         return nodes.stream().mapToDouble(StagePerformance::fuelCapacity).sum();
     }
@@ -222,6 +226,11 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
         public List<PartEngine> engines() {
             PartSummary summary = hull == null ? null : hull.summary();
             return part != null ? part.engines() : summary == null ? List.of() : summary.engines();
+        }
+
+        public Vec3 thrustDirection(PartEngine engine) {
+            Direction direction = pose.rotation().rotate(engine.outlet().exhaust().getOpposite());
+            return Vec3.atLowerCornerOf(direction.getNormal());
         }
 
         public List<PartRcsThruster> rcs() {

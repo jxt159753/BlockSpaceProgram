@@ -107,6 +107,7 @@ public final class SableShipFlight implements ShipFlightControl {
     private boolean remoteTicket;
     private double thrust;
     private float relativeAirDensity;
+    private float dynamicPressure;
     private boolean fuelDepleted;
     private boolean electricDepleted;
     private long supportAt = Long.MIN_VALUE;
@@ -958,7 +959,7 @@ public final class SableShipFlight implements ShipFlightControl {
         if (tick % 4 == 0 || ship.reentryHeatRatio() == 0) {
             ship.setReentryStatus(state.reentryHeatRatio(), reentryWindward);
         }
-        ship.setPropulsionEffects(state.firingEngines(), state.rcsOpenings(), relativeAirDensity,
+        ship.setPropulsionEffects(state.firingEngines(), state.rcsOpenings(), relativeAirDensity, dynamicPressure,
                 newFlightState || tick % PROPULSION_SYNC_TICKS == 0);
     }
 
@@ -1579,6 +1580,7 @@ public final class SableShipFlight implements ShipFlightControl {
             double force = state.aerodynamics().dragForce(windward, density, speed, mass * speed / seconds);
             drag.set(windward).mul(-force);
         }
+        dynamicPressure = (float) (0.5 * density * speed * speed);
         double heatMultiplier = profile == null ? ReentryTemperature.DEFAULT_MULTIPLIER : profile.reentryHeatMultiplier();
         if (state.updateHeating(windward, density, speed, heatMultiplier, seconds)) {
             reentryWindward.set(windward);
