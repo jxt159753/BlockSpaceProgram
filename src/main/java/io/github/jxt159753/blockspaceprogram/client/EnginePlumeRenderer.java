@@ -16,6 +16,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 final class EnginePlumeRenderer {
+    static final double OUTLET_OFFSET = 0.008;
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID,
             "textures/effect/engine_plume.png");
     private static final RenderType TRANSLUCENT = RenderType.entityTranslucentEmissive(TEXTURE, false);
@@ -52,8 +53,8 @@ final class EnginePlumeRenderer {
                 if (throttle <= 0 || !firing.get(index)) {
                     continue;
                 }
-                float size = scale * Mth.clamp((float) Math.pow(engine.performance().thrust() / 10_000, 0.25), 0.2F, 4);
-                float length = 2 * size * throttle * Mth.lerp(density, 0.62F, 1) * flicker(time, index);
+                float size = engineSize(scale, engine.performance().thrust());
+                float length = engineLength(size, throttle, density, time, index);
                 float radius = 0.34F * size * Mth.lerp(throttle, 0.60F, 1);
                 int color = engine.electricPower() > 0 ? ELECTRIC_COLOR : CHEMICAL_COLOR;
                 plume(buffer, pose, node, engine.outlet(), length, radius, density, color);
@@ -71,6 +72,14 @@ final class EnginePlumeRenderer {
         }
     }
 
+    static float engineSize(float scale, double thrust) {
+        return scale * Mth.clamp((float) Math.pow(thrust / 10_000, 0.25), 0.2F, 4);
+    }
+
+    static float engineLength(float size, float throttle, float density, float time, int index) {
+        return 2 * size * throttle * Mth.lerp(density, 0.62F, 1) * flicker(time, index);
+    }
+
     private static float flicker(float time, int index) {
         float phase = time * 0.94F + index * 2.39F;
         return 1 + 0.06F * Mth.sin(phase) + 0.025F * Mth.sin(phase * 1.71F);
@@ -79,7 +88,7 @@ final class EnginePlumeRenderer {
     private static void plume(VertexConsumer buffer, PoseStack.Pose pose, ShipDesign.Node node, PartEngine.Outlet outlet,
             float length, float radius, float density, int color) {
         var exhaust = node.pose().rotation().rotate(outlet.exhaust());
-        var origin = node.point(outlet.point()).relative(exhaust, 0.008);
+        var origin = node.point(outlet.point()).relative(exhaust, OUTLET_OFFSET);
         var axis = exhaust.step();
         var span = exhaust.getAxis().isVertical() ? new Vector3f(1, 0, 0) : new Vector3f(0, 1, 0);
         var rise = new Vector3f(axis).cross(span);

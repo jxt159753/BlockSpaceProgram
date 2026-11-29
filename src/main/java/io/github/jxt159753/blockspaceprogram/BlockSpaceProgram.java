@@ -111,7 +111,7 @@ public final class BlockSpaceProgram {
     private static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MOD_ID);
     private static final DeferredRegister<RecipeSerializer<?>> RECIPES = DeferredRegister.create(Registries.RECIPE_SERIALIZER, MOD_ID);
     private static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, MOD_ID);
-    private static final DeferredRegister<ParticleType<?>> EXPLOSION_PARTICLES =
+    private static final DeferredRegister<ParticleType<?>> CLIENT_PARTICLES =
             DeferredRegister.create(Registries.PARTICLE_TYPE, MOD_ID);
     private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, MOD_ID);
     private static final DeferredRegister.DataComponents COMPONENTS =
@@ -123,11 +123,17 @@ public final class BlockSpaceProgram {
     private static WorldWrapping worldWrapping = WorldWrapping.NONE;
 
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> EXPLOSION_FLASH =
-            EXPLOSION_PARTICLES.register("explosion_flash", () -> new SimpleParticleType(false));
+            CLIENT_PARTICLES.register("explosion_flash", () -> new SimpleParticleType(false));
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> EXPLOSION_SMOKE =
-            EXPLOSION_PARTICLES.register("explosion_smoke", () -> new SimpleParticleType(false));
+            CLIENT_PARTICLES.register("explosion_smoke", () -> new SimpleParticleType(false));
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> EXPLOSION_DEBRIS =
-            EXPLOSION_PARTICLES.register("explosion_debris", () -> new SimpleParticleType(false));
+            CLIENT_PARTICLES.register("explosion_debris", () -> new SimpleParticleType(false));
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> EXHAUST_DUST =
+            CLIENT_PARTICLES.register("exhaust_dust", () -> new SimpleParticleType(false));
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> EXHAUST_STEAM =
+            CLIENT_PARTICLES.register("exhaust_steam", () -> new SimpleParticleType(false));
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> EXHAUST_TRAIL =
+            CLIENT_PARTICLES.register("exhaust_trail", () -> new SimpleParticleType(false));
 
     public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_ENGINE_CHEMICAL = registerShipSound("engine.chemical");
     public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_ENGINE_ELECTRIC = registerShipSound("engine.electric");
@@ -280,9 +286,9 @@ public final class BlockSpaceProgram {
         BLOCK_ENTITIES.register(modBus);
         MENUS.register(modBus);
         RECIPES.register(modBus);
-        // The optional explosion payload lets each client spawn its own particles.
+        // Keep locally spawned effects out of the dedicated server's registry snapshot.
         if (FMLEnvironment.dist.isClient()) {
-            EXPLOSION_PARTICLES.register(modBus);
+            CLIENT_PARTICLES.register(modBus);
         }
         COMPONENTS.register(modBus);
         ATTACHMENTS.register(modBus);
