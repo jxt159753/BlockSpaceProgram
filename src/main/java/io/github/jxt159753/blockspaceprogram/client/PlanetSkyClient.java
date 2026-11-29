@@ -433,6 +433,7 @@ public final class PlanetSkyClient {
         if (weight > 0) {
             float width = texture.width();
             shader.safeGetUniform("SurfaceMapSampling").set((float) (width / (2 * Math.PI)), 4 / (width * width));
+            shader.safeGetUniform("SurfaceMapEdgeWarp").set(map.edgeWarp());
             shader.setSampler("SurfaceMap", texture.id());
         } else {
             shader.setSampler("SurfaceMap", null);
