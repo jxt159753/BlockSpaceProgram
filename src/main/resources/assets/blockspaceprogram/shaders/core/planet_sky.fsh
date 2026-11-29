@@ -18,6 +18,7 @@ uniform float SolarHaloRadius;
 uniform float Horizon;
 // Outer radius and scale height, divided by distance to the body, followed by density at the top.
 uniform vec3 BodyAtmosphere;
+uniform float TerrainClip;
 uniform vec2 CloudRotation;
 uniform sampler2D SurfaceMap;
 uniform sampler2D LoadedSurface;
@@ -288,7 +289,7 @@ vec4 proceduralSurface(vec3 normal) {
     return vec4(ground, waterFraction);
 }
 
-vec3 atmosphericSurface(vec3 normal, vec3 ray, vec3 worldNormal, float light, float footprint) {
+vec3 atmosphericSurface(vec3 normal, vec3 ray, vec3 worldNormal, float light, float footprint, float distance) {
     vec4 surface = SurfaceMapWeight < 1.0 ? proceduralSurface(normal) : vec4(0.0);
     vec2 uv = surfaceUV(normal);
     if (SurfaceMapWeight > 0.0) {
@@ -296,12 +297,17 @@ vec3 atmosphericSurface(vec3 normal, vec3 ray, vec3 worldNormal, float light, fl
     }
     surface = loadedSurface(surface, normal, uv, footprint);
     vec3 ground = surface.rgb * (1.0 + SurfaceDetailStrength * surfaceDetail(normal, footprint));
-    float clouds = cloudOpacity(normal, footprint);
+    // Near loaded terrain the cloud layer is rendered separately. Keep its surface haze faint
+    // and use water's grazing-angle reflectance. Distant rays resolve the full planetary cloud field.
+    float farSurface = TerrainClip > 0.0 ? smoothstep(TerrainClip,
+            max(2.0 * TerrainClip, min(4.0 * TerrainClip, BodyAtmosphere.x - Radius)), distance) : 1.0;
+    float clouds = cloudOpacity(normal, footprint) * mix(0.04, 1.0, farSurface);
     float daylight = pow(light, 0.65);
     vec3 color = mix(ground * (0.035 + 0.965 * daylight), CLOUD_COLOR * daylight, clouds);
     float reflection = max(0.0, dot(reflect(-LightDirection, worldNormal), -ray));
     float glint = pow(reflection, 84.0) * smoothstep(0.0, 0.08, light);
-    return color + WATER_GLINT * (glint * surface.a * (1.0 - clouds) * WaterGlintStrength);
+    float fresnel = 0.02 + 0.98 * pow(1.0 - clamp(dot(-ray, worldNormal), 0.0, 1.0), 5.0);
+    return color + WATER_GLINT * (mix(fresnel, 1.0, farSurface) * glint * surface.a * (1.0 - clouds) * WaterGlintStrength);
 }
 
 void main() {
@@ -381,7 +387,7 @@ void main() {
                 float earthshine = 0.10 * (1.0 - litFraction) * StarBrightness;
                 color = lunarSurface(fixedNormal, footprint) * (reflected + earthshine);
             } else {
-                color = atmosphericSurface(fixedNormal, ray, normal, light, footprint);
+                color = atmosphericSurface(fixedNormal, ray, normal, light, footprint, distance);
             }
         }
     }
