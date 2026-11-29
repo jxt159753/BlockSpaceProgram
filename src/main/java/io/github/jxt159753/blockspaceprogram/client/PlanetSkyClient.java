@@ -284,6 +284,8 @@ public final class PlanetSkyClient {
         double cloudAngle = (seconds % CLOUD_REVOLUTION_SECONDS) * (2 * Math.PI / CLOUD_REVOLUTION_SECONDS);
         shader.safeGetUniform("CloudRotation").set((float) Math.cos(cloudAngle), (float) Math.sin(cloudAngle));
         shader.setSampler("SurfaceMap", null);
+        shader.setSampler("LoadedSurface", null);
+        shader.safeGetUniform("SurfaceCircumference").set(0.0F);
         if (afterShaderPack) {
             // Shader packs can replace sky colors during composition. The main target still has world depth.
             RenderSystem.enableDepthTest();
@@ -311,7 +313,7 @@ public final class PlanetSkyClient {
                 shader.safeGetUniform("BodyOpacity").set(globeOpacity, nadirOpacity);
                 shader.safeGetUniform("Horizon").set(-1.0F);
                 drawBody(new Disc(planet.hasAtmosphere() ? LOCAL_ATMOSPHERIC_GLOBE : ROCKY_BODY, NADIR,
-                        new Vec3(0, 1, 0), radius, distance, altitude, dimension, planet), false);
+                        new Vec3(0, 1, 0), radius, distance, altitude, dimension, planet, 0), false);
             }
         } finally {
             RenderSystem.disableBlend();
@@ -342,7 +344,8 @@ public final class PlanetSkyClient {
                 Vec3 direction = observer.toLocal(displacement.scale(1 / distance));
                 Vec3 primeMeridian = observer.toLocal(PlanetFrame.primeMeridian(system, body, seconds));
                 double altitude = (eye == observer.position() ? distance : eye.distanceTo(center)) - body.radius();
-                visible.add(new Disc(mode, direction, primeMeridian, body.radius(), distance, altitude, body.id(), properties));
+                visible.add(new Disc(mode, direction, primeMeridian, body.radius(), distance, altitude, body.id(),
+                        properties, local ? PlanetFrame.worldWidth(body) : 0));
             }
         }
         visible.sort(Comparator.comparingDouble(Disc::distance).reversed());
@@ -356,9 +359,12 @@ public final class PlanetSkyClient {
     }
 
     private record Disc(int mode, Vec3 direction, Vec3 primeMeridian, double radius, double distance, double altitude,
-                        ResourceLocation dimension, @Nullable PlanetFlightProperties properties) {}
+                        ResourceLocation dimension, @Nullable PlanetFlightProperties properties, double surfaceWidth) {}
 
     private static void drawBody(Disc disc, boolean hasBodyFrame) {
+        shader.safeGetUniform("SurfaceCircumference").set(0.0F);
+        shader.setSampler("LoadedSurface", null);
+        if (disc.surfaceWidth() > 0) LoadedSurface.bind(shader, disc.dimension(), disc.surfaceWidth());
         var appearance = appearances.getOrDefault(disc.dimension(), Appearance.DEFAULT);
         double relativeRadius = disc.radius() / disc.distance();
         if (disc.mode() == ROCKY_BODY) {
