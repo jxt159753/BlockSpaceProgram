@@ -55,6 +55,11 @@ public final class AssemblyNetworking {
                 menu.receive(payload);
             }
         });
+        registrar.optional().playToClient(History.TYPE, History.CODEC, (payload, context) -> {
+            if (context.player().containerMenu instanceof AssemblyMenu menu && menu.containerId == payload.container()) {
+                menu.receive(payload);
+            }
+        });
     }
 
     @Nullable
@@ -67,6 +72,12 @@ public final class AssemblyNetworking {
         if (NetworkRegistry.hasChannel(player.connection, Handoff.TYPE.id())) {
             PacketDistributor.sendToPlayer(player, new Handoff(destination.level().dimension().location(),
                     destination.getUUID(), destination.getId(), new Quaternionf(rotation), seated));
+        }
+    }
+
+    static void sendHistory(ServerPlayer player, int container, String undo, String redo) {
+        if (NetworkRegistry.hasChannel(player.connection, History.TYPE.id())) {
+            PacketDistributor.sendToPlayer(player, new History(container, undo, redo));
         }
     }
 
@@ -88,7 +99,9 @@ public final class AssemblyNetworking {
         }
     }
 
-    public enum Action { REMOVE, ADD_STAGE, REMOVE_STAGE, MOVE_ENGINE, MOVE_SEPARATOR, SAVE, LOAD, ASSEMBLE, MOVE_PARACHUTE }
+    public enum Action {
+        REMOVE, ADD_STAGE, REMOVE_STAGE, MOVE_ENGINE, MOVE_SEPARATOR, SAVE, LOAD, ASSEMBLE, MOVE_PARACHUTE, UNDO, REDO
+    }
 
     public record Place(int container, int revision, int slot, ShipPlacement.Request request) implements CustomPacketPayload {
         private static final Type<Place> TYPE = payloadType("assembly_place");
@@ -185,6 +198,20 @@ public final class AssemblyNetworking {
 
         @Override
         public Type<State> type() {
+            return TYPE;
+        }
+    }
+
+    public record History(int container, String undo, String redo) implements CustomPacketPayload {
+        private static final Type<History> TYPE = payloadType("assembly_history");
+        private static final StreamCodec<FriendlyByteBuf, History> CODEC = StreamCodec.of((buffer, payload) -> {
+            buffer.writeVarInt(payload.container());
+            buffer.writeUtf(payload.undo(), 32);
+            buffer.writeUtf(payload.redo(), 32);
+        }, buffer -> new History(buffer.readVarInt(), buffer.readUtf(32), buffer.readUtf(32)));
+
+        @Override
+        public Type<History> type() {
             return TYPE;
         }
     }

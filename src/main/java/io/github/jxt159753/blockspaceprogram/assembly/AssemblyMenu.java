@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import java.util.Locale;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -27,6 +28,10 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     @Nullable
     private final AssembledShipEntity flightShip;
     private final boolean readOnly;
+    @Nullable
+    private final AssemblyHistory history;
+    @Nullable
+    private AssemblyNetworking.History historyHints;
     @Nullable
     private WorldAssembly.Inspection worldView;
     private ShipDesign design = ShipDesign.EMPTY;
@@ -84,8 +89,10 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         this.maximumParts = maximumParts;
         this.maximumMass = maximumMass;
         if (isWorldAssembly()) {
+            history = null;
             return;
         }
+        history = inventory.player instanceof ServerPlayer ? new AssemblyHistory() : null;
         for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
             addSlot(new Slot(inventory, slot, 0, 0) {
                 @Override
@@ -104,6 +111,14 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     @Override
     public ItemStack quickMoveStack(Player player, int slot) {
         return ItemStack.EMPTY;
+    }
+
+    @Override
+    public void removed(Player player) {
+        super.removed(player);
+        if (history != null) {
+            history.clear();
+        }
     }
 
     @Override
@@ -191,6 +206,15 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         return message;
     }
 
+    @Nullable
+    public AssemblyNetworking.History historyHints() {
+        return historyHints;
+    }
+
+    void receive(AssemblyNetworking.History hints) {
+        historyHints = hints;
+    }
+
     void receive(AssemblyNetworking.State state) {
         design = state.design();
         revision = state.revision();
@@ -218,8 +242,9 @@ public final class AssemblyMenu extends AbstractContainerMenu {
             return;
         }
         boolean blocked = ExhaustWarning.blocked(result.design(), design.nodes().size());
+        ShipDesign before = design;
         design = result.design();
-        revision++;
+        recordEdit(before, "place");
         if (blocked) {
             var warning = Component.translatable("assembly.blockspaceprogram." + ExhaustWarning.MESSAGE);
             if (result.skippedMirrors() > 0) {
@@ -247,7 +272,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
                     }
                     return;
                 }
-                case REMOVE, SAVE, LOAD -> {
+                case REMOVE, SAVE, LOAD, UNDO, REDO -> {
                     return;
                 }
                 default -> {
@@ -320,6 +345,18 @@ public final class AssemblyMenu extends AbstractContainerMenu {
                     feedback = "load_requires_blueprint";
                 }
             }
+            case UNDO, REDO -> {
+                if (history != null) {
+                    ShipDesign restored = payload.action() == AssemblyNetworking.Action.UNDO
+                            ? history.undo(design) : history.redo(design);
+                    if (restored != design) {
+                        design = restored;
+                        revision++;
+                        sync(player, "", 0);
+                    }
+                }
+                return;
+            }
             case ASSEMBLE -> {
                 return;
             }
@@ -331,9 +368,15 @@ public final class AssemblyMenu extends AbstractContainerMenu {
                 refreshWorld(player);
                 return;
             }
-            revision++;
+            recordEdit(before, payload.action().name().toLowerCase(Locale.ROOT));
         }
         sync(player, feedback, 0);
+    }
+
+    private void recordEdit(ShipDesign before, String operation) {
+        if (history != null && history.record(before, design, operation)) {
+            revision++;
+        }
     }
 
     private boolean validStage(int stage) {
@@ -368,5 +411,8 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         }
         PacketDistributor.sendToPlayer(player, new AssemblyNetworking.State(containerId, revision, design, feedback, count,
                 notice, density, gravity));
+        if (history != null) {
+            AssemblyNetworking.sendHistory(player, containerId, history.nextUndo(), history.nextRedo());
+        }
     }
 }

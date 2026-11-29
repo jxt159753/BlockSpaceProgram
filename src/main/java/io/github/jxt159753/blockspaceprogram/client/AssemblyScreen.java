@@ -68,7 +68,11 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     private Button removeStage;
     private Button save;
     private Button load;
+    private Button undo;
+    private Button redo;
     private Button assemble;
+    @Nullable
+    private AssemblyNetworking.History shownHistory;
     private ShipDesign shownDesign;
     private double wetMass;
     private List<StageCard> cards = List.of();
@@ -120,6 +124,16 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         int blueprintX = Math.max(LEFT + INVENTORY_COLUMNS * SLOT + 8, stageLeft);
         save = button(blueprintX, inventoryTop, width - LEFT - blueprintX, "save", "save_tip", () -> edit(Action.SAVE, selectedSlot, -1));
         load = button(blueprintX, inventoryTop + 24, width - LEFT - blueprintX, "load", "load_tip", () -> edit(Action.LOAD, selectedSlot, -1));
+
+        int undoWidth = font.width(text("undo")) + 12;
+        int redoWidth = font.width(text("redo")) + 12;
+        int historyX = (width - undoWidth - redoWidth - 2) / 2;
+        undo = button(historyX, 2, undoWidth, "undo", "undo_tip", () -> edit(Action.UNDO, -1, -1));
+        redo = button(historyX + undoWidth + 2, 2, redoWidth, "redo", "redo_tip", () -> edit(Action.REDO, -1, -1));
+        undo.active = false;
+        redo.active = false;
+        shownHistory = null;
+        updateHistoryButtons();
     }
 
     private Button button(int x, int y, int width, String label, String tooltip, Runnable action) {
@@ -182,6 +196,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             turnButton.setMessage(Component.literal(turns * 90 + "°"));
             symmetryButton.setMessage(Component.literal(symmetry + "×"));
             updateBlueprintButtons();
+            updateHistoryButtons();
         }
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, AssemblyViewport.OVERLAY_Z);
@@ -458,6 +473,25 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         load.active = saved;
     }
 
+    private void updateHistoryButtons() {
+        var hints = menu.historyHints();
+        if (hints == null || hints.equals(shownHistory)) {
+            return;
+        }
+        shownHistory = hints;
+        updateHistoryButton(undo, "undo_tip", hints.undo());
+        updateHistoryButton(redo, "redo_tip", hints.redo());
+    }
+
+    private static void updateHistoryButton(Button button, String shortcut, String operation) {
+        button.active = !operation.isEmpty();
+        var tooltip = text(shortcut).copy();
+        if (button.active) {
+            tooltip.append("\n").append(text("history_" + operation));
+        }
+        button.setTooltip(Tooltip.create(tooltip));
+    }
+
     @Nullable
     private BakedPart selectedPart() {
         return selectedStack().get(BlockSpaceProgram.PART_DATA);
@@ -485,6 +519,21 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             return null;
         }
         return new ShipPlacement.Request(hit.node(), marker, source.marker(), hit.normal(), source.normal(), hit.position(), turns, symmetry);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (undo != null && (modifiers & GLFW.GLFW_MOD_CONTROL) != 0
+                && (keyCode == GLFW.GLFW_KEY_Z || keyCode == GLFW.GLFW_KEY_Y)) {
+            updateHistoryButtons();
+            boolean redoShortcut = keyCode == GLFW.GLFW_KEY_Y || (modifiers & GLFW.GLFW_MOD_SHIFT) != 0;
+            Button button = redoShortcut ? redo : undo;
+            if (button.active) {
+                button.onPress();
+            }
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
