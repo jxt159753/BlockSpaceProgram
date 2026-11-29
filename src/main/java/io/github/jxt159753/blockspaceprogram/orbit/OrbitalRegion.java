@@ -148,7 +148,8 @@ public final class OrbitalRegion {
     }
 
     static Quaterniond toInertialRotation() {
-        return new Quaterniond().rotationX(Math.PI / 2);
+        // JOML 1.10.5's Quaterniond.rotationX writes the cosine to z instead of w.
+        return new Quaterniond().rotationAxis(Math.PI / 2, 1, 0, 0);
     }
 
     private static String storageId(int slot) {
