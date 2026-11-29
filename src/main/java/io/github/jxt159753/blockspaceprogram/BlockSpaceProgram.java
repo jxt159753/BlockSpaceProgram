@@ -129,6 +129,8 @@ public final class BlockSpaceProgram {
             CLIENT_PARTICLES.register("exhaust_dust", () -> new SimpleParticleType(false));
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> EXHAUST_STEAM =
             CLIENT_PARTICLES.register("exhaust_steam", () -> new SimpleParticleType(false));
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> EXHAUST_TRAIL =
+            CLIENT_PARTICLES.register("exhaust_trail", () -> new SimpleParticleType(false));
 
     public static final DeferredBlock<BakingTableBlock> BAKING_TABLE = BLOCKS.registerBlock(
             "baking_table", BakingTableBlock::new, BlockBehaviour.Properties.of().strength(2.5F));

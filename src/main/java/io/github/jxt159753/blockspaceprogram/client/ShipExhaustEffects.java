@@ -2,14 +2,19 @@ package io.github.jxt159753.blockspaceprogram.client;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.client.ExhaustParticle.Style;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.WeakHashMap;
+import java.util.function.UnaryOperator;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.Direction;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.FastColor;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.HitResult;
@@ -26,7 +31,11 @@ import org.jetbrains.annotations.Nullable;
 public final class ShipExhaustEffects {
     private static final int TRACE_INTERVAL = 3;
     private static final int MAX_PARTICLES_PER_TICK = 32;
+    private static final double MAX_TRAIL_JUMP = 256;
+    private static final double REST_DISTANCE = 0.35;
+    private static final int REST_INTERVAL = 8;
     private static final int DUST_GRAY = 0xFFDBD9D4;
+    private static final WeakHashMap<AssembledShipEntity, TrailState> TRAILS = new WeakHashMap<>();
 
     private ShipExhaustEffects() {}
 
@@ -34,59 +43,107 @@ public final class ShipExhaustEffects {
     public static void tick(EntityTickEvent.Post event) {
         if (!(event.getEntity() instanceof AssembledShipEntity ship)
                 || !(ship.level() instanceof ClientLevel level)
-                || !ship.isFlyingShip()
-                || (ship.tickCount + ship.getId()) % TRACE_INTERVAL != 0) {
+                || !ship.isFlyingShip()) {
             return;
         }
         var minecraft = Minecraft.getInstance();
         var setting = minecraft.options.particles().get();
         if (setting == ParticleStatus.MINIMAL) {
+            TRAILS.remove(ship);
             return;
         }
         var design = ship.design();
-        double throttle = ship.throttle() * 0.01;
+        float throttle = ship.throttle() * 0.01F;
         var firing = ship.firingEngines();
         if (design == null || throttle <= 0 || firing.isEmpty()) {
+            TRAILS.remove(ship);
+            return;
+        }
+
+        int tick = ship.tickCount;
+        float density = Mth.clamp(ship.relativeAirDensity(), 0, 1);
+        boolean traceImpacts = (tick + ship.getId()) % TRACE_INTERVAL == 0;
+        boolean traceTrails = density >= ExhaustTrail.MIN_DENSITY;
+        if (!traceTrails) {
+            TRAILS.remove(ship);
+        }
+        if (!traceImpacts && !traceTrails) {
             return;
         }
 
         boolean sable = ModList.get().isLoaded("sable");
-        double density = ship.relativeAirDensity();
+        UnaryOperator<Vec3> world = sable ? SableExhaustRaycast.worldTransform(ship) : UnaryOperator.identity();
+        if (world == null) {
+            TRAILS.remove(ship);
+            return;
+        }
+        var previous = TRAILS.get(ship);
+        var lastTips = previous != null && previous.design() == design && previous.tick() == tick - 1
+                ? previous.tips() : null;
+        var nextTips = traceTrails ? new TrailTip[firing.length()] : null;
         var impacts = new ArrayList<Impact>();
-        double requested = 0;
+        var trails = new ArrayList<TrailSegment>();
+        double impactCount = 0;
         int engineIndex = 0;
         for (var node : design.nodes()) {
             for (var engine : node.engines()) {
-                if (!firing.get(engineIndex++)) {
+                int index = engineIndex++;
+                if (!firing.get(index)) {
                     continue;
                 }
+                boolean leaveTrail = traceTrails && engine.electricPower() == 0;
+                if (!traceImpacts && !leaveTrail) {
+                    continue;
+                }
+
                 double thrust = engine.performance().thrust();
-                double range = ExhaustImpact.range(thrust, throttle);
-                if (range <= 0) {
-                    continue;
-                }
                 var outlet = engine.outlet();
                 var exhaust = node.pose().rotation().rotate(outlet.exhaust());
-                var from = ship.position().add(node.point(outlet.point()).relative(exhaust, 0.008));
-                var to = from.relative(exhaust, range);
-                var ray = sable ? SableExhaustRaycast.worldRay(ship, from, to) : ray(from, to);
-                if (ray != null) {
-                    var impact = trace(level, ray, thrust, throttle, density);
-                    if (impact != null) {
-                        impacts.add(impact);
-                        requested += impact.count();
+                var nozzle = ship.position().add(node.point(outlet.point())
+                        .relative(exhaust, EnginePlumeRenderer.OUTLET_OFFSET));
+                if (traceImpacts) {
+                    double range = ExhaustImpact.range(thrust, throttle);
+                    if (range > 0) {
+                        var ray = ray(world.apply(nozzle), world.apply(nozzle.relative(exhaust, range)));
+                        var impact = trace(level, ray, thrust, throttle, density, sable);
+                        if (impact != null) {
+                            impacts.add(impact);
+                            impactCount += impact.count();
+                        }
+                    }
+                }
+                if (leaveTrail) {
+                    float partScale = node.part() == null ? 1 : node.part().scale();
+                    float engineSize = EnginePlumeRenderer.engineSize(partScale, thrust);
+                    float length = EnginePlumeRenderer.engineLength(engineSize, throttle, density, tick, index);
+                    var tip = world.apply(nozzle.relative(exhaust, length));
+                    var last = lastTips != null && index < lastTips.length ? lastTips[index] : null;
+                    if (last != null && last.position().distanceToSqr(tip) > MAX_TRAIL_JUMP * MAX_TRAIL_JUMP) {
+                        last = null;
+                    }
+                    double movement = last == null ? 0 : last.position().distanceTo(tip);
+                    if (last == null || movement >= REST_DISTANCE || tick - last.tick() >= REST_INTERVAL) {
+                        Vec3 emitted = last == null ? null : last.emitted();
+                        Vec3 start = emitted == null ? tip : emitted;
+                        nextTips[index] = new TrailTip(tip, tick, emitted);
+                        trails.add(new TrailSegment(index, start, tip, start.distanceTo(tip), engineSize,
+                                ExhaustTrail.requestedParticles(movement)));
+                    } else {
+                        nextTips[index] = last;
                     }
                 }
             }
+        }
+        double quality = setting == ParticleStatus.DECREASED ? 0.5 : 1;
+        int trailCount = emitTrails(minecraft, level, trails, nextTips, tick, density, quality);
+        if (nextTips != null) {
+            TRAILS.put(ship, new TrailState(design, tick, nextTips));
         }
         if (impacts.isEmpty()) {
             return;
         }
 
-        double scale = Math.min(1, MAX_PARTICLES_PER_TICK / requested);
-        if (setting == ParticleStatus.DECREASED) {
-            scale *= 0.5;
-        }
+        double scale = Math.min(quality, (MAX_PARTICLES_PER_TICK * quality - trailCount) / impactCount);
         // Round the running total so even small contributions share the ship's particle budget.
         double total = level.random.nextFloat();
         for (var impact : impacts) {
@@ -99,13 +156,42 @@ public final class ShipExhaustEffects {
         }
     }
 
-    static ClipContext ray(Vec3 from, Vec3 to) {
+    private static int emitTrails(Minecraft minecraft, ClientLevel level, List<TrailSegment> trails,
+            TrailTip[] tips, int tick, float density, double quality) {
+        if (trails.isEmpty()) {
+            return 0;
+        }
+        int requested = trails.stream().mapToInt(TrailSegment::requested).sum();
+        double scale = quality * Math.min(1, (double) ExhaustTrail.MAX_PER_TICK / requested);
+        double total = level.random.nextFloat();
+        for (var segment : trails) {
+            double next = total + scale * segment.requested();
+            int count = (int) next - (int) total;
+            total = next;
+            if (count == 0) {
+                continue;
+            }
+            float radius = ExhaustTrail.radius(segment.engineSize(), segment.distance(), count);
+            for (int index = 1; index <= count; index++) {
+                Vec3 point = segment.start().lerp(segment.end(), (double) index / count);
+                if (minecraft.particleEngine.createParticle(BlockSpaceProgram.EXHAUST_TRAIL.get(),
+                        point.x, point.y, point.z, 0, 0, 0) instanceof ExhaustParticle particle) {
+                    particle.setTrailAppearance(radius, density);
+                }
+            }
+            tips[segment.engineIndex()] = new TrailTip(segment.end(), tick, segment.end());
+        }
+        return (int) total;
+    }
+
+    private static ClipContext ray(Vec3 from, Vec3 to) {
         return new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, CollisionContext.empty());
     }
 
     @Nullable
-    private static Impact trace(ClientLevel level, ClipContext ray, double thrust, double throttle, double density) {
-        var hit = level.clip(ray);
+    private static Impact trace(ClientLevel level, ClipContext ray, double thrust, double throttle, double density,
+            boolean sable) {
+        var hit = sable ? SableExhaustRaycast.clip(level, ray) : level.clip(ray);
         if (hit.getType() == HitResult.Type.MISS) {
             return null;
         }
@@ -145,6 +231,7 @@ public final class ShipExhaustEffects {
             case DUST -> radial.scale(0.14 + 0.17 * speed).add(normal.scale(0.033 + 0.047 * random.nextDouble()));
             case VACUUM_DUST -> radial.scale(0.25 + 0.24 * speed);
             case STEAM -> radial.scale(0.045 + 0.07 * speed).add(0, 0.075 + 0.07 * random.nextDouble(), 0);
+            case TRAIL -> throw new IllegalArgumentException("Expected an exhaust impact");
         };
         var type = style == Style.STEAM ? BlockSpaceProgram.EXHAUST_STEAM.get() : BlockSpaceProgram.EXHAUST_DUST.get();
         // Counts already respect the particle option and the ship budget.
@@ -160,4 +247,11 @@ public final class ShipExhaustEffects {
     }
 
     private record Impact(Vec3 position, Direction face, Style style, int color, double count) {}
+
+    // Keep the sampling cadence independent of whether the particle budget admitted a puff.
+    private record TrailTip(Vec3 position, int tick, @Nullable Vec3 emitted) {}
+
+    private record TrailState(ShipDesign design, int tick, TrailTip[] tips) {}
+
+    private record TrailSegment(int engineIndex, Vec3 start, Vec3 end, double distance, float engineSize, int requested) {}
 }
