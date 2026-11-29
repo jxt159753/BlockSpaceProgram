@@ -110,21 +110,25 @@ public final class BlockSpaceProgram {
     private static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MOD_ID);
     private static final DeferredRegister<RecipeSerializer<?>> RECIPES = DeferredRegister.create(Registries.RECIPE_SERIALIZER, MOD_ID);
     private static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, MOD_ID);
+    private static final DeferredRegister<ParticleType<?>> CLIENT_PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, MOD_ID);
     private static final DeferredRegister.DataComponents COMPONENTS =
             DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, MOD_ID);
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
             DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, MOD_ID);
-    private static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, MOD_ID);
     private static FacilityLevels facilities;
     private static BooleanSupplier irisShaderPackInUse = () -> false;
     private static WorldWrapping worldWrapping = WorldWrapping.NONE;
 
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> EXPLOSION_FLASH =
-            PARTICLES.register("explosion_flash", () -> new SimpleParticleType(false));
+            CLIENT_PARTICLES.register("explosion_flash", () -> new SimpleParticleType(false));
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> EXPLOSION_SMOKE =
-            PARTICLES.register("explosion_smoke", () -> new SimpleParticleType(false));
+            CLIENT_PARTICLES.register("explosion_smoke", () -> new SimpleParticleType(false));
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> EXPLOSION_DEBRIS =
-            PARTICLES.register("explosion_debris", () -> new SimpleParticleType(false));
+            CLIENT_PARTICLES.register("explosion_debris", () -> new SimpleParticleType(false));
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> EXHAUST_DUST =
+            CLIENT_PARTICLES.register("exhaust_dust", () -> new SimpleParticleType(false));
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> EXHAUST_STEAM =
+            CLIENT_PARTICLES.register("exhaust_steam", () -> new SimpleParticleType(false));
 
     public static final DeferredBlock<BakingTableBlock> BAKING_TABLE = BLOCKS.registerBlock(
             "baking_table", BakingTableBlock::new, BlockBehaviour.Properties.of().strength(2.5F));
@@ -267,13 +271,13 @@ public final class BlockSpaceProgram {
         BLOCK_ENTITIES.register(modBus);
         MENUS.register(modBus);
         RECIPES.register(modBus);
-        // The optional explosion payload lets each client spawn its own particles.
+        PARTICLES.register(modBus);
+        // Keep locally spawned effects out of the dedicated server's registry snapshot.
         if (FMLEnvironment.dist.isClient()) {
-            PARTICLES.register(modBus);
+            CLIENT_PARTICLES.register(modBus);
         }
         COMPONENTS.register(modBus);
         ATTACHMENTS.register(modBus);
-        PARTICLES.register(modBus);
         modBus.addListener(BlockPartProperties::register);
         modBus.addListener(ModularEngines::register);
         modBus.addListener(PartParachute::register);
