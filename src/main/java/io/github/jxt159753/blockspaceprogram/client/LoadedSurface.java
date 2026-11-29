@@ -182,16 +182,17 @@ public final class LoadedSurface {
 
     static void bind(ShaderInstance shader, ResourceLocation dimension, double circumference) {
         if (level == null || !level.dimension().location().equals(dimension)) return;
-        if (texture == 0) {
-            texture = TextureUtil.generateTextureId();
-            TextureUtil.prepareImage(texture, 4, SIDE, SIDE);
-            pixels.upload(0, 0, 0, true);
-        }
-        if (!dirty.isEmpty()) {
-            GlStateManager._bindTexture(texture);
-            for (int tile = dirty.nextSetBit(0); tile >= 0; tile = dirty.nextSetBit(tile + 1)) {
-                int x = tile % SurfaceWindow.CHUNKS * 16, z = tile / SurfaceWindow.CHUNKS * 16;
-                pixels.upload(0, x, z, x, z, 16, 16, true, false);
+        if (texture == 0 || !dirty.isEmpty()) {
+            if (texture == 0) {
+                texture = TextureUtil.generateTextureId();
+                TextureUtil.prepareImage(texture, 4, SIDE, SIDE);
+                pixels.upload(0, 0, 0, 0, 0, SIDE, SIDE, true, false);
+            } else {
+                GlStateManager._bindTexture(texture);
+                for (int tile = dirty.nextSetBit(0); tile >= 0; tile = dirty.nextSetBit(tile + 1)) {
+                    int x = tile % SurfaceWindow.CHUNKS * 16, z = tile / SurfaceWindow.CHUNKS * 16;
+                    pixels.upload(0, x, z, x, z, 16, 16, true, false);
+                }
             }
             GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
             GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR_MIPMAP_LINEAR);
