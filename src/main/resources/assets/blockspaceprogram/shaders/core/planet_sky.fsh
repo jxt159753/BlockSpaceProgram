@@ -261,7 +261,7 @@ vec3 atmosphericSurface(vec3 normal, vec3 ray, vec3 worldNormal, float light, fl
     // Near loaded terrain the cloud layer is rendered separately. Keep its surface haze faint
     // and use water's grazing-angle reflectance. Distant rays resolve the full planetary cloud field.
     float nearField = max(TerrainClip, 0.5 * (BodyAtmosphere.x - Radius));
-    float farSurface = TerrainClip > 0.0 ? smoothstep(nearField, 2.0 * nearField, distance) : 1.0;
+    float farSurface = TerrainClip > 0.0 ? smoothstep(nearField, 2.5 * nearField, distance) : 1.0;
     float clouds = cloudOpacity(normal, footprint) * mix(0.04, 1.0, farSurface);
     float daylight = pow(light, 0.65);
     vec3 color = mix(ground * (0.035 + 0.965 * daylight), CLOUD_COLOR * daylight, clouds);
