@@ -38,6 +38,7 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.event.GameShuttingDownEvent;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
+import org.joml.Quaternionfc;
 import org.lwjgl.opengl.GL11;
 
 @EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID, value = Dist.CLIENT)
@@ -53,6 +54,7 @@ public final class PlanetSkyClient {
     private static Map<ResourceLocation, Appearance> appearances = Map.of();
     private static ClientLevel orbitalLevel;
     private static OrbitalView orbitalView;
+    private static LightingSample lightingSample;
     private static ShaderInstance shader;
 
     private PlanetSkyClient() {}
@@ -86,6 +88,7 @@ public final class PlanetSkyClient {
         appearances = Map.of();
         orbitalView = null;
         orbitalLevel = null;
+        lightingSample = null;
     }
 
     @SubscribeEvent
@@ -170,7 +173,7 @@ public final class PlanetSkyClient {
     }
 
     public static float solarTime(ClientLevel level, float partialTick) {
-        Vec3 sun = surfaceSun(level, partialTick);
+        Vec3 sun = localSun(level, partialTick);
         return sun == null ? level.dimensionType().timeOfDay(level.dayTime()) : PlanetSkyProjection.solarAngle(sun);
     }
 
@@ -179,24 +182,57 @@ public final class PlanetSkyClient {
         if (!BlockSpaceProgram.isIrisShaderPackInUse()) {
             return dayTime;
         }
-        Vec3 sun = surfaceSun(level, 0);
+        Vec3 sun = localSun(level, 0);
         return sun == null ? dayTime : PlanetSkyProjection.vanillaDayTime(dayTime, sun);
     }
 
     @Nullable
-    private static Vec3 surfaceSun(ClientLevel level, float partialTick) {
+    private static Vec3 localSun(ClientLevel level, float partialTick) {
+        var camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+        if (!ClientOrbitalState.hasClock() || !camera.isInitialized() || camera.getEntity().level() != level) {
+            return null;
+        }
+        var lighting = orbitalLighting(level, camera, partialTick);
+        if (lighting != null) return lighting.localSun();
         var dimension = level.dimension().location();
         var properties = PlanetFlightProperties.clientIn(dimension);
         var system = ClientOrbitalState.system();
         var body = system.findBody(dimension);
-        var camera = Minecraft.getInstance().gameRenderer.getMainCamera();
-        if (properties == null || body == null || !ClientOrbitalState.hasClock()
-                || !camera.isInitialized() || camera.getEntity().level() != level) {
+        if (properties == null || body == null) {
             return null;
         }
         var observer = PlanetSkyProjection.onSurface(system, body, properties, camera.getPosition(),
                 ClientOrbitalState.orbitSeconds(partialTick));
         return observer.toLocal(PlanetSkyProjection.SUN_DIRECTION);
+    }
+
+    @Nullable
+    public static Quaternionfc surfaceToOrbitLighting() {
+        var game = Minecraft.getInstance();
+        var camera = game.gameRenderer.getMainCamera();
+        if (game.level == null || !camera.isInitialized() || camera.getEntity().level() != game.level
+                || !ClientOrbitalState.hasClock()) return null;
+        var lighting = orbitalLighting(game.level, camera, game.getTimer().getGameTimeDeltaPartialTick(false));
+        return lighting == null ? null : lighting.surfaceToOrbit();
+    }
+
+    private record LightingSample(OrbitalView view, OrbitalSystem system, Vec3 position, double seconds,
+                                  PlanetSkyProjection.OrbitalLighting lighting) {}
+
+    @Nullable
+    private static PlanetSkyProjection.OrbitalLighting orbitalLighting(ClientLevel level, Camera camera, float partialTick) {
+        var view = orbitalViewIn(level);
+        if (view == null) return null;
+        var system = ClientOrbitalState.system();
+        Vec3 position = camera.getPosition();
+        double seconds = ClientOrbitalState.orbitSeconds(partialTick);
+        // Iris evaluates several matrix suppliers per frame. Propagate the reference orbit once per sample.
+        if (lightingSample == null || lightingSample.view != view || lightingSample.system != system
+                || !lightingSample.position.equals(position) || lightingSample.seconds != seconds) {
+            lightingSample = new LightingSample(view, system, position, seconds,
+                    PlanetSkyProjection.orbitalLighting(system, view, position, seconds));
+        }
+        return lightingSample.lighting;
     }
 
     public static boolean render(ClientLevel level, Camera camera, float partialTick, Matrix4f view,

@@ -1,7 +1,10 @@
 package io.github.jxt159753.blockspaceprogram.compat.iris;
 
+import io.github.jxt159753.blockspaceprogram.client.PlanetSkyClient;
 import java.lang.reflect.Method;
 import java.util.function.BooleanSupplier;
+import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 
 public final class IrisCompat {
     private static final BooleanSupplier SHADER_PACK_IN_USE = shaderPackQuery();
@@ -11,6 +14,11 @@ public final class IrisCompat {
 
     public static boolean isShaderPackInUse() {
         return SHADER_PACK_IN_USE.getAsBoolean();
+    }
+
+    public static Matrix4fc surfaceModelView(Matrix4fc orbitalView) {
+        var rotation = PlanetSkyClient.surfaceToOrbitLighting();
+        return rotation == null ? orbitalView : orbitalView.rotate(rotation, new Matrix4f());
     }
 
     private static BooleanSupplier shaderPackQuery() {

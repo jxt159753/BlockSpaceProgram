@@ -9,6 +9,8 @@ import io.github.jxt159753.blockspaceprogram.sky.SkyNetworking.OrbitalView;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Quaternionfc;
 
 final class PlanetSkyProjection {
     static final Vec3 NORTH_POLE = new Vec3(0, 0, 1);
@@ -60,6 +62,18 @@ final class PlanetSkyProjection {
         // Minecraft's Y-up region coordinates become Z-up in the inertial frame.
         return new Observer(reference.add(OrbitalRegion.toInertial(offset)), new Vec3(1, 0, 0), NORTH_POLE,
                 new Vec3(0, -1, 0));
+    }
+
+    record OrbitalLighting(Vec3 localSun, Quaternionfc surfaceToOrbit) {}
+
+    static OrbitalLighting orbitalLighting(OrbitalSystem system, OrbitalView view, Vec3 camera, double seconds) {
+        var reference = view.reference().orElseThrow();
+        Vec3 relative = system.relativeState(reference, seconds).position()
+                .add(OrbitalRegion.toInertial(camera.subtract(view.regionOrigin())));
+        // Sea level only sets the reported altitude. The local horizon depends on the radial direction.
+        var surface = PlanetFrame.atOrbit(system, system.body(reference.center()), 0, relative, seconds);
+        var rotation = OrbitalRegion.toInertialRotation().conjugate().mul(surface.dimensionToInertialRotation());
+        return new OrbitalLighting(surface.toDimensionDirection(SUN_DIRECTION), new Quaternionf(rotation));
     }
 
     record Observer(Vec3 position, Vec3 east, Vec3 up, Vec3 south) {

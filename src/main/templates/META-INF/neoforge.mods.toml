@@ -16,6 +16,9 @@ description = "A Minecraft mod about building spacecraft from blocks and flying 
 config = "blockspaceprogram.mixins.json"
 
 [[mixins]]
+config = "blockspaceprogram.iris.mixins.json"
+
+[[mixins]]
 config = "blockspaceprogram.assembly.mixins.json"
 
 [[dependencies.${mod_id}]]
