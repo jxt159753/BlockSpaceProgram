@@ -83,6 +83,7 @@
   "assembly.blockspaceprogram.stages": "Stages",
   "assembly.blockspaceprogram.stage": "Stage %s",
   "assembly.blockspaceprogram.stage_stats": "TWR %s · %s s",
+  "assembly.blockspaceprogram.low_launch_twr": "Thrust-to-weight is below 1. With full tanks, the ship cannot lift off from the home planet.",
   "assembly.blockspaceprogram.stage_thrust_direction": "Thrust direction %s",
   "assembly.blockspaceprogram.delta_v": "Δv %s m/s",
   "assembly.blockspaceprogram.engine_action": "Ignite #%s",

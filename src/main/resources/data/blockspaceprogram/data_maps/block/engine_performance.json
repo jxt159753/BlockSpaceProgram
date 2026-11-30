@@ -1,7 +1,7 @@
 {
   "values": {
     "blockspaceprogram:combustion_chamber": {
-      "thrust": 6000,
+      "thrust": 40000,
       "tiers": [
         {
           "segments": 1,
