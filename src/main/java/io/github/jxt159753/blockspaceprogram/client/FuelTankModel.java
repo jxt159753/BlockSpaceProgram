@@ -74,7 +74,8 @@ public final class FuelTankModel extends BakedModelWrapper<BakedModel> {
     @SubscribeEvent
     public static void registerColor(RegisterColorHandlersEvent.Block event) {
         event.register((state, level, pos, tint) -> tint == 0 ? state.getValue(FuelTankBlock.COLOR).getTextureDiffuseColor() : -1,
-                BlockSpaceProgram.FUEL_TANK.get(), BlockSpaceProgram.SEPARATOR_TANK.get(), BlockSpaceProgram.INTERSTAGE_SHROUD.get());
+                BlockSpaceProgram.FUEL_TANK.get(), BlockSpaceProgram.SEPARATOR_TANK.get(),
+                BlockSpaceProgram.INTERSTAGE_SHROUD.get(), BlockSpaceProgram.FAIRING_PANEL.get());
     }
 
     @Override

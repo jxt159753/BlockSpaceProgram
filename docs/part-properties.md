@@ -70,6 +70,10 @@
 
 方形、圆角和颜色不影响属性。空手查看容量、换形和染色共用服务器 `[hull] maxBlocks` 上限，默认 8,192 块。储箱跨区块时，请先加载整组储箱所在的区块。 [燃料舱示例](part-baking.md#燃料舱示例)
 
+## 整流罩板
+
+`blockspaceprogram:fairing_panel` 的默认干质量为 10 kg，迎风阻力系数为 0.30，耐热温度为 800 K。空手右击显示整组的质量，读数按当前数据映射逐块累加。方形、圆角、斜面和染色是显示效果。碰撞和气动投影按整格计算。 [整流罩搭法](vab.md#制作与抛离整流罩)
+
 ## 空腔燃料舱
 
 在 `data/blockspaceprogram/data_maps/block/tank_wall.json` 中按方块 ID 或标签设置储箱壁的性能。方块须在 `#blockspaceprogram:tank_walls` 中。内置标签包含储箱壁和观察窗，整合包可在 `data/blockspaceprogram/tags/block/tank_walls.json` 加入其他方块。

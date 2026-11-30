@@ -1,4 +1,4 @@
-"""Regenerate the tank and interstage shroud models and textures with Python 3.10+."""
+"""Regenerate tank and interstage shroud assets and fairing paint with Python 3.10+."""
 
 from pathlib import Path
 import json
@@ -36,13 +36,20 @@ def texture(name, pixel):
             value = int(pixel((x + 0.5) / size, (z + 0.5) / size))
             pixels.extend((value, value, value, 255))
     header = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)
-    path = ROOT / f"textures/block/fuel_tank_{name}.png"
+    path = ROOT / f"textures/block/{name}.png"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
 
 
 def brushed(x, z):
     return 2 * math.cos(math.tau * x) + 4 * math.sin(math.tau * z * 23) + 2 * math.sin(math.tau * z * 7)
+
+
+def composite(x, z):
+    # Periodic diagonal twill with a finer cross-weave and no border.
+    return (213 + 6 * math.cos(math.tau * (6 * x + 6 * z))
+            + 3 * math.cos(math.tau * (12 * x - 12 * z))
+            + 2 * math.cos(math.tau * 24 * x) * math.cos(math.tau * 24 * z))
 
 
 def plate(x, z):
@@ -256,13 +263,14 @@ def tank_item(name, textures, paint):
 def build():
     textures = {name: f"blockspaceprogram:block/fuel_tank_{name}"
                 for name in ("paint", "band", "cap", "marked_paint", "marked_cap", "inner")}
-    texture("paint", lambda x, z: 216 + brushed(x, z))
-    texture("band", lambda x, z: 76 + brushed(x, z))
-    texture("cap", plate)
-    texture("marked_paint", lambda x, z: (73 if abs(z - 0.5) < 1 / 64 else 216) + brushed(x, z))
-    texture("marked_cap", lambda x, z: 53 + brushed(x, z)
+    texture("fuel_tank_paint", lambda x, z: 216 + brushed(x, z))
+    texture("fuel_tank_band", lambda x, z: 76 + brushed(x, z))
+    texture("fuel_tank_cap", plate)
+    texture("fuel_tank_marked_paint", lambda x, z: (73 if abs(z - 0.5) < 1 / 64 else 216) + brushed(x, z))
+    texture("fuel_tank_marked_cap", lambda x, z: 53 + brushed(x, z)
             if abs(math.hypot(x - 0.5, z - 0.5) - 0.30) < 0.019 else plate(x, z))
-    texture("inner", lambda x, z: 51 + brushed(x, z))
+    texture("fuel_tank_inner", lambda x, z: 51 + brushed(x, z))
+    texture("fairing_panel", composite)
     write("models/block/fuel_tank.mtl", "\n\n".join(
         f"newmtl {name}\nmap_Kd {sprite}" + ("\nneoforge_TintIndex 0" if name in ("paint", "marked_paint") else "")
         for name, sprite in textures.items()))
