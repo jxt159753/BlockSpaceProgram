@@ -2,6 +2,8 @@
 
 Build rockets from Minecraft blocks, fly them from the launch pad to orbit, and dock ships to build space stations.
 
+The player wiki is currently available in Simplified Chinese. [Player Wiki](https://github.com/jxt159753/BlockSpaceProgram/wiki)
+
 ![A rocket climbing away from its launch pad](https://raw.githubusercontent.com/jxt159753/BlockSpaceProgram/main/docs/modrinth/launch.webp)
 
 > **Alpha.** Registered IDs and save fields keep their names. Gameplay and balance can still change.
@@ -98,7 +100,7 @@ Install Sable 2.0.6 on the client and server for this flight. The recipes are sh
 
 - Minecraft Java Edition 1.21.1 on NeoForge is the supported platform. Install the mod on both the client and server.
 - Orbital time warp is available in private singleplayer worlds.
-- The player guides on GitHub are currently in Chinese.
+- The player wiki and reference guides on GitHub are currently available in Simplified Chinese.
 
 [Source and player guides](https://github.com/jxt159753/BlockSpaceProgram) · [Issue tracker](https://github.com/jxt159753/BlockSpaceProgram/issues)
 
@@ -106,6 +108,8 @@ Install Sable 2.0.6 on the client and server for this flight. The recipes are sh
 <summary>简体中文</summary>
 
 用 Minecraft 方块造火箭，从发射台飞向轨道，再把飞船对接成空间站。
+
+第一次玩可以从安装和第一枚火箭开始。 [玩家 Wiki](https://github.com/jxt159753/BlockSpaceProgram/wiki)
 
 ![火箭从发射台升空](https://raw.githubusercontent.com/jxt159753/BlockSpaceProgram/main/docs/modrinth/launch.webp)
 
@@ -203,7 +207,7 @@ Install Sable 2.0.6 on the client and server for this flight. The recipes are sh
 
 - 支持 Minecraft Java 版 1.21.1 和 NeoForge。客户端和服务器都要安装本模组。
 - 轨道时间加速只在未开放联机的单人存档中可用。
-- GitHub 上的玩家文档目前只有中文。
+- GitHub 上的玩家 Wiki 和参考手册目前只有简体中文。
 
 [源码和玩家文档](https://github.com/jxt159753/BlockSpaceProgram) · [问题追踪](https://github.com/jxt159753/BlockSpaceProgram/issues)
 

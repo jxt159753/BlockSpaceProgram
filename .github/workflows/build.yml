@@ -11,6 +11,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Check player Wiki links
+        run: python3 .github/scripts/check-wiki-links.py
+
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
