@@ -18,6 +18,13 @@
       "mass": 50.0,
       "heat_resistance": 800.0
     },
+    "blockspaceprogram:fuel_tank": {
+      "mass": 30.0,
+      "fuel_capacity": {
+        "blockspaceprogram:fuel": 50.0
+      },
+      "heat_resistance": 800.0
+    },
     "blockspaceprogram:tank_wall": {
       "mass": 10.0,
       "heat_resistance": 800.0

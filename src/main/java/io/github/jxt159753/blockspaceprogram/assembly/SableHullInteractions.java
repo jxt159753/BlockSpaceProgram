@@ -7,6 +7,7 @@ import dev.ryanhcode.sable.mixinterface.entity.entity_sublevel_collision.LevelEx
 import dev.ryanhcode.sable.mixinterface.player_freezing.PlayerFreezeExtension;
 import dev.ryanhcode.sable.network.packets.tcp.ClientboundFreezePlayerPacket;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
@@ -14,9 +15,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.item.DyeItem;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -47,10 +50,23 @@ final class SableHullInteractions {
 
     private static void onUse(PlayerInteractEvent.RightClickBlock event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            var level = player.serverLevel();
+            var pos = event.getPos();
+            boolean emptyHands = player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty();
+            boolean flyingTank = (emptyHands || event.getItemStack().getItem() instanceof DyeItem)
+                    && level.getBlockState(pos).getBlock() instanceof FuelTankBlock && inSubLevel(level, pos);
+            if (flyingTank && (!emptyHands || player.isShiftKeyDown())) {
+                notifyPlayer(player);
+                event.setCancellationResult(InteractionResult.CONSUME);
+                event.setCanceled(true);
+                return;
+            }
             InteractionResult result = SableShipFlight.interactWithHull(player, event.getHand(), event.getHitVec());
             if (result != InteractionResult.PASS) {
                 event.setCancellationResult(result);
                 event.setCanceled(true);
+            } else if (flyingTank) {
+                event.setUseBlock(TriState.FALSE);
             }
         }
     }

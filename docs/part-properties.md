@@ -64,6 +64,12 @@
 
 烘焙时将方块的 `wheel_torque` 相加。飞行时只有完好零件提供扭矩。指令舱的内置扭矩可在服务端配置中调整。 [RCS 与反作用轮](flight.md#rcs-平移)
 
+## 整块燃料储箱
+
+`blockspaceprogram:fuel_tank` 在 `part_properties.json` 中的默认值为 `mass: 30`、`fuel_capacity: {"blockspaceprogram:fuel": 50}` 和 `heat_resistance: 800`，单位分别为 kg、kg 和 K。烘焙零件和直接组装的船体逐块累加燃料容量。发射时装满，飞行中只在各自的分离段内供给燃料。
+
+方形、圆角和颜色不影响属性。空手查看容量、换形和染色共用服务器 `[hull] maxBlocks` 上限，默认 8,192 块。储箱跨区块时，请先加载整组储箱所在的区块。 [燃料舱示例](part-baking.md#燃料舱示例)
+
 ## 空腔燃料舱
 
 在 `data/blockspaceprogram/data_maps/block/tank_wall.json` 中按方块 ID 或标签设置储箱壁的性能。方块须在 `#blockspaceprogram:tank_walls` 中。内置标签包含储箱壁和观察窗，整合包可在 `data/blockspaceprogram/tags/block/tank_walls.json` 加入其他方块。
