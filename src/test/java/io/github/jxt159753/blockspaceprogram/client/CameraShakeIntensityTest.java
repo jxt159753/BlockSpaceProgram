@@ -21,13 +21,14 @@ public class CameraShakeIntensityTest {
 
     @Test
     public void observerShakeFallsToZeroAtTheNozzleRange() {
-        double near = CameraShakeIntensity.weightedThrust(12_000, 20);
-        double far = CameraShakeIntensity.weightedThrust(12_000, 50);
+        double near = CameraShakeIntensity.weightedThrust(40_000, 20);
+        double far = CameraShakeIntensity.weightedThrust(40_000, 50);
+        assertEquals(0.35, CameraShakeIntensity.observer(CameraShakeIntensity.weightedThrust(40_000, 0)), EPSILON);
         assertTrue(CameraShakeIntensity.observer(near) > CameraShakeIntensity.observer(far));
         assertTrue(CameraShakeIntensity.observer(far) > 0);
         assertTrue(CameraShakeIntensity.observer(2 * near) > CameraShakeIntensity.observer(near));
-        assertEquals(0, CameraShakeIntensity.weightedThrust(12_000, 64), EPSILON);
-        assertEquals(0, CameraShakeIntensity.weightedThrust(12_000, 65), EPSILON);
+        assertEquals(0, CameraShakeIntensity.weightedThrust(40_000, 64), EPSILON);
+        assertEquals(0, CameraShakeIntensity.weightedThrust(40_000, 65), EPSILON);
         assertEquals(0, CameraShakeIntensity.observer(0), EPSILON);
     }
 

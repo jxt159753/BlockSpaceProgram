@@ -84,6 +84,7 @@
   "assembly.blockspaceprogram.stages": "分级",
   "assembly.blockspaceprogram.stage": "第 %s 级",
   "assembly.blockspaceprogram.stage_stats": "推重比 %s · %s 秒",
+  "assembly.blockspaceprogram.low_launch_twr": "推重比低于 1，满油时无法从母星地面起飞。",
   "assembly.blockspaceprogram.stage_thrust_direction": "推力方向 %s",
   "assembly.blockspaceprogram.delta_v": "Δv %s m/s",
   "assembly.blockspaceprogram.engine_action": "点火 #%s",

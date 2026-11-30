@@ -44,6 +44,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     private static final int CHIP = 15;
     private static final int RCS_CARD_HEIGHT = 78;
     private static final int STATS = 46;
+    private static final int STAGE_STATS_Y = 25;
     private static final int WHITE = 0xFFF1F5FB;
     private static final int MUTED = 0xFFAEBECF;
     private static final int OVER_LIMIT = 0xFFFF7D7D;
@@ -254,6 +255,8 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             int slot = slotAt(mouseX, mouseY);
             if (slot >= 0 && !menu.getSlot(slot).getItem().isEmpty()) {
                 graphics.renderTooltip(font, menu.getSlot(slot).getItem(), mouseX, mouseY);
+            } else {
+                drawStageTooltip(graphics, mouseX, mouseY);
             }
         }
     }
@@ -379,9 +382,11 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                 actions.get(stage).add(new StageAction(Action.MOVE_SEPARATOR, link, stage, text("separator_action", edge.second().node() + 1)));
             }
         }
+        int firstIgnitionStage = design.stageCount();
         for (int node = 0; node < design.nodes().size(); node++) {
             int stage = design.nodes().get(node).engineStage();
             if (stage >= 0) {
+                firstIgnitionStage = Math.min(firstIgnitionStage, stage);
                 actions.get(stage).add(new StageAction(Action.MOVE_ENGINE, node, stage, text("engine_action", node + 1)));
             }
         }
@@ -398,7 +403,8 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             var stageActions = actions.get(stage);
             var descent = stageActions.stream().anyMatch(action -> action.action() == Action.MOVE_PARACHUTE)
                     ? parachuteDescent(performance) : null;
-            var card = new StageCard(stage, y, performance, descent, stageActions);
+            boolean lowLaunchTwr = stage == firstIgnitionStage && performance.thrustToWeight() < 1;
+            var card = new StageCard(stage, y, performance, descent, stageActions, lowLaunchTwr);
             updated.add(card);
             y += card.height() + 4;
         }
@@ -434,8 +440,12 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             graphics.fill(stageLeft, y, right, y + card.height(), target ? 0xFF365675 : 0xFF24354B);
             graphics.drawString(font, text("stage", card.stage() + 1), stageLeft + 5, y + 4, WHITE);
             graphics.drawString(font, text("delta_v", value(card.performance().deltaV(), 1)), stageLeft + 5, y + 15, 0xFFACDDFF);
-            graphics.drawString(font, text("stage_stats", value(card.performance().thrustToWeight(), 2),
-                    value(card.performance().burnTime(), 1)), stageLeft + 5, y + 25, MUTED);
+            var thrustToWeight = Component.literal(value(card.performance().thrustToWeight(), 2));
+            if (card.lowLaunchTwr()) {
+                thrustToWeight.withColor(OVER_LIMIT & 0xFFFFFF);
+            }
+            graphics.drawString(font, text("stage_stats", thrustToWeight, value(card.performance().burnTime(), 1)),
+                    stageLeft + 5, y + STAGE_STATS_Y, MUTED);
             graphics.drawString(font, text("stage_thrust_direction", thrustDirection(card.performance().thrust())),
                     stageLeft + 5, y + 36, MUTED);
             if (card.descent() != null) {
@@ -462,6 +472,17 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             int thumb = Math.max(8, height * height / stageContentHeight);
             int top = viewTop + (height - thumb) * stageScroll / maxScroll();
             graphics.fill(right - 2, top, right, top + thumb, 0xFF768AA4);
+        }
+    }
+
+    private void drawStageTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        var card = stageAt(mouseX, mouseY);
+        if (card != null && card.lowLaunchTwr()) {
+            int y = viewTop + card.top() - stageScroll + STAGE_STATS_Y;
+            if (mouseY >= y && mouseY < y + font.lineHeight) {
+                var lines = font.split(text("low_launch_twr"), Math.min(240, width - 2 * LEFT));
+                graphics.renderTooltip(font, lines, mouseX, mouseY);
+            }
         }
     }
 
@@ -738,7 +759,8 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
 
     private record StageAction(Action action, int index, int stage, Component label) {}
 
-    private record StageCard(int stage, int top, StagePerformance performance, Component descent, List<StageAction> actions) {
+    private record StageCard(int stage, int top, StagePerformance performance, Component descent, List<StageAction> actions,
+            boolean lowLaunchTwr) {
         int statsHeight() {
             return STATS + (descent == null ? 0 : 11);
         }

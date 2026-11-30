@@ -16,7 +16,7 @@ final class CameraShakeIntensity {
     }
 
     static double observer(double weightedThrust) {
-        return response(weightedThrust, 6_000, 0.7);
+        return response(weightedThrust, 40_000, 0.7);
     }
 
     static double explosion(double radius, double distance) {
