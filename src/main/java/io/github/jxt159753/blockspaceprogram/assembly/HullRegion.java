@@ -12,6 +12,7 @@ import io.github.jxt159753.blockspaceprogram.part.TankCavity;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -41,12 +42,14 @@ public final class HullRegion {
     static final Codec<HullRegion> CODEC = STORAGE.comapFlatMap(HullRegion::decode, region -> region.storage);
 
     private final Storage storage;
+    private final LongSet cells;
     private final AABB bounds;
     private final double mass;
     private final List<BlockPos> commandSeats;
 
-    private HullRegion(Storage storage, AABB bounds, double mass, List<BlockPos> commandSeats) {
+    private HullRegion(Storage storage, LongSet cells, AABB bounds, double mass, List<BlockPos> commandSeats) {
         this.storage = storage;
+        this.cells = cells;
         this.bounds = bounds;
         this.mass = mass;
         this.commandSeats = List.copyOf(commandSeats);
@@ -130,12 +133,12 @@ public final class HullRegion {
         }
         var summary = storage.summary().orElse(null);
         if (summary == null) {
-            return DataResult.success(new HullRegion(storage, box, total, List.of()));
+            return DataResult.success(new HullRegion(storage, seen, box, total, List.of()));
         }
         if (summary.types().contains(PartType.COMMAND_POD) != !seats.isEmpty()) {
             return DataResult.error(() -> "Hull command seats do not match its summary");
         }
-        return DataResult.success(new HullRegion(storage, box, total, seats));
+        return DataResult.success(new HullRegion(storage, seen, box, total, seats));
     }
 
     public int size() {
@@ -164,7 +167,7 @@ public final class HullRegion {
     }
 
     boolean contains(BlockPos position) {
-        return storage.positions().contains(position.asLong());
+        return cells.contains(position.asLong());
     }
 
     HullRegion rotate(OctahedralGroup axes) {
@@ -181,7 +184,8 @@ public final class HullRegion {
                         material.commandSeat())).toList();
         var seats = commandSeats.stream().map(pos -> pos.rotate(rotation).offset(shift)).toList();
         return new HullRegion(new Storage(palette, LongList.of(positions), storage.indices(),
-                storage.summary().map(summary -> summary.rotateYaw(axes))), PartPose.rotateBounds(axes, bounds), mass, seats);
+                storage.summary().map(summary -> summary.rotateYaw(axes))), new LongOpenHashSet(positions),
+                PartPose.rotateBounds(axes, bounds), mass, seats);
     }
 
     boolean positionsMatch(Predicate<BlockPos> predicate) {

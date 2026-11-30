@@ -23,7 +23,7 @@ public final class ShipPlacement {
     public record Request(int target, int targetMarker, int partMarker, Direction targetNormal, Direction partNormal,
                           Vec3 hit, int turns, int symmetry) {}
 
-    public record Result(ShipDesign design, @Nullable String error, int skippedMirrors, @Nullable Node candidate) {}
+    public record Result(ShipDesign design, @Nullable String error, int skippedMirrors, List<Node> candidates) {}
 
     public record Source(int marker, Direction normal) {}
 
@@ -50,9 +50,10 @@ public final class ShipPlacement {
                 return rejected(design, "root");
             }
             Node root = Node.placed(part, PartPose.ROOT);
-            return new Result(new ShipDesign(List.of(root), List.of(), design.stageCount()), null, 0, root);
+            return new Result(new ShipDesign(List.of(root), List.of(), design.stageCount()), null, 0, List.of(root));
         }
-        if (design.nodes().size() == ShipDesign.MAX_PARTS) {
+        int partCount = design.partCount();
+        if (partCount >= ShipDesign.MAX_PARTS) {
             return rejected(design, "part_limit");
         }
         if (request.target() < 0 || request.target() >= design.nodes().size() || request.turns() < 0 || request.turns() > 3
@@ -62,10 +63,17 @@ public final class ShipPlacement {
 
         Node target = design.nodes().get(request.target());
         boolean surface = request.targetMarker() == -1;
+        if (target.hull() != null && !surface) {
+            return rejected(design, "hull_no_stack");
+        }
         Face source = face(part, request.partMarker(), request.partNormal(), surface);
         if (source == null) {
             return rejected(design, "source");
         }
+        if (target.hull() != null) {
+            return placeOnHull(design, part, request, target, source, partCount);
+        }
+        boolean hasHull = design.hasHull();
         Direction localNormal = target.pose().localDirection(request.targetNormal());
         Vec3 meetingPoint;
         if (surface) {
@@ -89,22 +97,24 @@ public final class ShipPlacement {
         }
         Direction outward = target.pose().rotation().rotate(localNormal);
         Direction tangent = target.pose().rotation().rotate(PartConnector.tangent(localNormal));
-        OctahedralGroup rotation = PartPose.align(source.normal(), PartConnector.tangent(source.normal()),
-                outward.getOpposite(), turn(tangent, outward, request.turns()));
+        OctahedralGroup rotation = attachmentRotation(source, outward, tangent, request.turns());
         Vec3 origin = meetingPoint.subtract(PartPose.rotate(rotation, part.modelToLocal(source.center())));
         var pose = new PartPose(PartPose.snap(origin), rotation);
         Node first = Node.placed(part, pose);
-        if (!pose.valid() || !surface && pose.position().distanceToSqr(origin) != 0) {
-            return new Result(design, "grid", 0, first);
+        if ((!hasHull && !pose.valid()) || (!surface && pose.position().distanceToSqr(origin) != 0)) {
+            return rejected(design, "grid", List.of(first));
         }
-        if (overlaps(design.nodes(), first)) {
-            return new Result(design, "overlap", 0, first);
+        if (overlapsHull(design.nodes(), first.bounds())) {
+            return rejected(design, "hull_collision", List.of(first));
+        }
+        if (overlapsParts(design.nodes(), first.bounds())) {
+            return rejected(design, "overlap", List.of(first));
         }
         var nodes = new ArrayList<>(design.nodes());
         var links = new ArrayList<>(design.links());
         Link link = match(nodes, links, request.target(), request.targetMarker(), first, request.partMarker(), source);
         if (link == null) {
-            return new Result(design, surface ? "surface_fit" : "stack_fit", 0, first);
+            return rejected(design, surface ? "surface_fit" : "stack_fit", List.of(first));
         }
         nodes.add(first);
         links.add(link);
@@ -112,15 +122,13 @@ public final class ShipPlacement {
         Vec3 axis = design.nodes().getFirst().bounds().getCenter();
         int skipped = 0;
         for (int copy = 1; copy < request.symmetry(); copy++) {
-            int turns = copy * 4 / request.symmetry();
-            OctahedralGroup spin = PartPose.align(Direction.UP, Direction.EAST, Direction.UP, turn(Direction.EAST, Direction.UP, turns));
-            Vec3 rotatedOrigin = axis.add(PartPose.rotate(spin, pose.position().subtract(axis)));
-            OctahedralGroup rotated = PartPose.align(Direction.UP, Direction.EAST,
-                    spin.rotate(rotation.rotate(Direction.UP)), spin.rotate(rotation.rotate(Direction.EAST)));
-            PartPose mirrorPose = new PartPose(PartPose.snap(rotatedOrigin), rotated);
+            OctahedralGroup spin = symmetryRotation(copy, request.symmetry());
+            Vec3 rotatedOrigin = rotateAround(spin, axis, pose.position());
+            PartPose mirrorPose = new PartPose(PartPose.snap(rotatedOrigin), rotatedBy(spin, rotation));
             Node mirror = Node.placed(part, mirrorPose);
-            if (nodes.size() == ShipDesign.MAX_PARTS || !mirrorPose.valid()
-                    || mirrorPose.position().distanceToSqr(rotatedOrigin) != 0 || overlaps(nodes, mirror)) {
+            if (partCount + nodes.size() - design.nodes().size() >= ShipDesign.MAX_PARTS
+                    || (!hasHull && !mirrorPose.valid()) || mirrorPose.position().distanceToSqr(rotatedOrigin) != 0
+                    || overlapsParts(nodes, mirror.bounds()) || overlapsHull(nodes, mirror.bounds())) {
                 skipped++;
                 continue;
             }
@@ -132,22 +140,143 @@ public final class ShipPlacement {
             nodes.add(mirror);
             links.add(mirroredLink);
         }
-        return new Result(new ShipDesign(nodes, links, design.stageCount()), null, skipped, first);
+        return placed(design, nodes, links, skipped);
+    }
+
+    private static Result placeOnHull(ShipDesign design, BakedPart part, Request request, Node target, Face source,
+            int partCount) {
+        Direction outward = request.targetNormal();
+        BlockPos block = BlockPos.containing(request.hit().relative(outward, -0.5));
+        if (!containsHullCell(target, block)) {
+            return rejected(design, "target");
+        }
+        Vec3 center = Vec3.atCenterOf(block);
+        Vec3 axis = target.bounds().getCenter();
+        var rotation = attachmentRotation(source, outward, PartConnector.tangent(outward), request.turns());
+        Vec3 origin = center.relative(outward, 0.5).subtract(PartPose.rotate(rotation, part.modelToLocal(source.center())));
+        Vec3 snappedOrigin = PartPose.fromQuarters(PartPose.snap(origin));
+        var candidates = new ArrayList<Node>(request.symmetry());
+        var blocks = new ArrayList<BlockPos>(request.symmetry());
+        for (int copy = 0; copy < request.symmetry(); copy++) {
+            var spin = symmetryRotation(copy, request.symmetry());
+            var pose = new PartPose(PartPose.snap(rotateAround(spin, axis, snappedOrigin)), rotatedBy(spin, rotation));
+            candidates.add(Node.placed(part, pose));
+            blocks.add(BlockPos.containing(rotateAround(spin, axis, center)));
+        }
+        if (partCount + candidates.size() > ShipDesign.MAX_PARTS) {
+            return rejected(design, "part_limit", candidates);
+        }
+
+        boolean separable = surfaceSeparator(marker(part, request.partMarker()));
+        var nodes = new ArrayList<>(design.nodes());
+        var links = new ArrayList<>(design.links());
+        for (int copy = 0; copy < candidates.size(); copy++) {
+            Node candidate = candidates.get(copy);
+            BlockPos cell = blocks.get(copy);
+            int targetIndex = hullNodeAt(design.nodes(), cell);
+            if (targetIndex < 0) {
+                return rejected(design, "world_symmetry_fit", candidates);
+            }
+            Direction normal = candidate.pose().rotation().rotate(source.normal()).getOpposite();
+            BlockPos adjacent = cell.relative(normal);
+            if (hullNodeAt(design.nodes(), adjacent) >= 0 || overlapsParts(nodes, new AABB(adjacent))) {
+                return rejected(design, "hull_face_blocked", candidates);
+            }
+            AABB bounds = candidate.bounds();
+            if (overlapsHull(design.nodes(), bounds)) {
+                return rejected(design, "hull_collision", candidates);
+            }
+            if (overlapsParts(nodes, bounds)) {
+                return rejected(design, "overlap", candidates);
+            }
+            Vec3 contact;
+            if (separable) {
+                contact = hullSeparatorContact(candidate, request.partMarker(), cell, normal);
+            } else {
+                contact = coversHullFace(bounds, cell, normal) ? Vec3.atCenterOf(cell).relative(normal, 0.5) : null;
+            }
+            if (contact == null) {
+                return rejected(design, separable ? "hull_separator_fit" : "hull_surface_fit", candidates);
+            }
+            var hullAnchor = nodes.get(targetIndex).pose().localPoint(contact);
+            var partAnchor = candidate.pose().localPoint(contact).scale(1.0 / part.scale());
+            links.add(new Link(new Endpoint(targetIndex, -1, normal, hullAnchor),
+                    new Endpoint(nodes.size(), separable ? request.partMarker() : -1, source.normal(), partAnchor),
+                    true, separable, separable ? 0 : -1));
+            nodes.add(candidate);
+        }
+        return placed(design, nodes, links, 0);
+    }
+
+    private static Result placed(ShipDesign before, List<Node> nodes, List<Link> links, int skipped) {
+        var design = new ShipDesign(nodes, links, before.stageCount());
+        return new Result(design, null, skipped, design.nodes().subList(before.nodes().size(), nodes.size()));
     }
 
     private static Result rejected(ShipDesign design, String reason) {
-        return new Result(design, reason, 0, null);
+        return rejected(design, reason, List.of());
     }
 
-    private static boolean overlaps(List<Node> nodes, Node candidate) {
-        AABB bounds = candidate.bounds();
-        return nodes.stream().anyMatch(node -> node.bounds().intersects(bounds));
+    private static Result rejected(ShipDesign design, String reason, List<Node> candidates) {
+        return new Result(design, reason, 0, candidates);
+    }
+
+    private static OctahedralGroup attachmentRotation(Face source, Direction outward, Direction tangent, int turns) {
+        return PartPose.align(source.normal(), PartConnector.tangent(source.normal()),
+                outward.getOpposite(), turn(tangent, outward, turns));
+    }
+
+    private static OctahedralGroup symmetryRotation(int copy, int symmetry) {
+        return PartPose.align(Direction.UP, Direction.EAST, Direction.UP,
+                turn(Direction.EAST, Direction.UP, copy * 4 / symmetry));
+    }
+
+    private static Vec3 rotateAround(OctahedralGroup rotation, Vec3 axis, Vec3 point) {
+        return axis.add(PartPose.rotate(rotation, point.subtract(axis)));
+    }
+
+    private static OctahedralGroup rotatedBy(OctahedralGroup spin, OctahedralGroup rotation) {
+        return PartPose.align(Direction.UP, Direction.EAST,
+                spin.rotate(rotation.rotate(Direction.UP)), spin.rotate(rotation.rotate(Direction.EAST)));
+    }
+
+    private static boolean overlapsParts(List<Node> nodes, AABB bounds) {
+        return nodes.stream().anyMatch(node -> node.part() != null && node.bounds().intersects(bounds));
+    }
+
+    private static boolean overlapsHull(List<Node> nodes, AABB bounds) {
+        for (Node node : nodes) {
+            if (node.hull() != null && node.bounds().intersects(bounds)) {
+                for (BlockPos cell : WorldPartPlacement.coveredBlocks(bounds)) {
+                    if (containsHullCell(node, cell)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static int hullNodeAt(List<Node> nodes, BlockPos cell) {
+        for (int i = 0; i < nodes.size(); i++) {
+            if (containsHullCell(nodes.get(i), cell)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static boolean containsHullCell(Node node, BlockPos cell) {
+        return node.hull() != null && node.hull().contains(cell.subtract(node.hullOrigin()));
     }
 
     @Nullable
     private static Link findMirror(int targets, List<Node> nodes, List<Link> links, Node mirror, int partMarker,
             Face source, boolean surface) {
         for (int target = 0; target < targets; target++) {
+            if (nodes.get(target).hull() != null) {
+                continue;
+            }
             if (surface) {
                 Link link = match(nodes, links, target, -1, mirror, partMarker, source);
                 if (link != null) {

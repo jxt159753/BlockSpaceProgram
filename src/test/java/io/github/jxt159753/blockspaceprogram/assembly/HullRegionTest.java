@@ -26,6 +26,7 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.loading.LoadingModList;
+import net.neoforged.neoforge.attachment.AttachmentHolder;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
@@ -196,6 +197,92 @@ public class HullRegionTest {
     }
 
     @Test
+    public void mountsOnAnExposedHullFaceAndChecksFullCoverageAndCollisionCells() {
+        var stone = Blocks.SMOOTH_STONE.defaultBlockState();
+        var design = blueprintWithHull(Map.of(BlockPos.ZERO, stone, BlockPos.ZERO.east(), stone,
+                BlockPos.ZERO.east().below(), stone));
+        var bottom = hullRequest(BlockPos.ZERO, Direction.DOWN, Direction.UP, -1, 1);
+        var result = ShipPlacement.place(design, commandPod(), bottom);
+        assertNull(result.error());
+        assertTrue(result.design().isValid());
+        assertFalse(result.design().links().getLast().separable());
+        assertEquals(PartPose.ROOT, result.design().remove(1).nodes().getFirst().pose());
+        assertTrue(result.design().remove(1).isValid());
+
+        var narrow = ShipPlacement.place(design, commandPod().withScale(0.5F), bottom);
+        assertEquals("hull_surface_fit", narrow.error());
+        assertEquals(1, narrow.candidates().size());
+        var wide = BakedPart.bake(Map.of(BlockPos.ZERO, stone, BlockPos.ZERO.west(), stone,
+                BlockPos.ZERO.east(), stone)).orElseThrow();
+        assertEquals("hull_collision", ShipPlacement.place(design, wide, bottom).error());
+        var covered = hullRequest(BlockPos.ZERO, Direction.EAST, Direction.WEST, -1, 1);
+        assertEquals("hull_face_blocked", ShipPlacement.place(design, commandPod(), covered).error());
+    }
+
+    @Test
+    public void placesHullSymmetryAsOneEditAndRejectsTheWholeGroupWhenBlocked() {
+        var stone = Blocks.SMOOTH_STONE.defaultBlockState();
+        var east = new BlockPos(2, 0, 0);
+        var design = blueprintWithHull(Map.of(BlockPos.ZERO, stone, BlockPos.ZERO.east(), stone, east, stone));
+        var booster = commandPod();
+        var request = hullRequest(east, Direction.EAST, Direction.WEST, -1, 2);
+        var result = ShipPlacement.place(design, booster, request);
+        assertNull(result.error());
+        assertEquals(List.of(new BlockPos(12, 0, 0), new BlockPos(0, 0, 4)),
+                result.candidates().stream().map(node -> node.pose().origin()).toList());
+        assertTrue(result.design().isValid());
+        assertEquals(3, result.design().links().size());
+
+        var blocker = ShipPlacement.place(design, booster, hullRequest(BlockPos.ZERO, Direction.WEST, Direction.WEST, -1, 1));
+        assertNull(blocker.error());
+        var blocked = ShipPlacement.place(blocker.design(), booster, request);
+        assertEquals("hull_face_blocked", blocked.error());
+        assertEquals(blocker.design(), blocked.design());
+        assertEquals(result.candidates(), blocked.candidates());
+    }
+
+    @Test
+    public void canAttachToABakedPartInAnEmptyCellInsideHullBounds() {
+        var stone = Blocks.SMOOTH_STONE.defaultBlockState();
+        var design = blueprintWithHull(Map.of(BlockPos.ZERO, stone, BlockPos.ZERO.east(), stone,
+                new BlockPos(2, 0, 0), stone, new BlockPos(2, 0, -1), stone));
+        var request = new ShipPlacement.Request(0, -1, -1, Direction.EAST, Direction.WEST,
+                new Vec3(1, 0.5, -0.5), 0, 1);
+        var result = ShipPlacement.place(design, commandPod(), request);
+        assertNull(result.error());
+        assertTrue(result.design().isValid());
+    }
+
+    @Test
+    public void savesAndSynchronizes8192HullBlocksWithinTheLayoutBudget() {
+        var blocks = new LinkedHashMap<BlockPos, BlockState>();
+        for (var cell : BlockPos.betweenClosed(BlockPos.ZERO, new BlockPos(31, 7, 31))) {
+            blocks.put(cell.immutable(), Blocks.SMOOTH_STONE.defaultBlockState());
+        }
+        var design = blueprintWithHull(blocks);
+        assertEquals(8192, design.hullBlockCount());
+        var registries = RegistryAccess.EMPTY;
+        var holder = new AttachmentHolder() {};
+        var draft = new AssemblyDraft(design, false);
+        Tag tag = AssemblyDraft.SERIALIZER.write(draft, registries);
+        assertEquals(draft, AssemblyDraft.SERIALIZER.read(holder, tag, registries));
+
+        var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), registries);
+        try {
+            buffer.writeNbt(tag);
+            assertTrue(buffer.readableBytes() < ShipDesign.MAX_FLIGHT_LAYOUT_BYTES);
+            buffer.clear();
+            var state = new AssemblyNetworking.State(1, 2, design, "", 0, null, 0, 0);
+            AssemblyNetworking.State.CODEC.encode(buffer, state);
+            assertTrue(buffer.readableBytes() < ShipDesign.MAX_FLIGHT_LAYOUT_BYTES);
+            assertEquals(state, AssemblyNetworking.State.CODEC.decode(buffer));
+            assertFalse(buffer.isReadable());
+        } finally {
+            buffer.release();
+        }
+    }
+
+    @Test
     public void chargesForPlacementsInsteadOfOccupiedCells() {
         assertEquals(1, LaunchPayment.blockItemCount(Blocks.SMOOTH_STONE.defaultBlockState()));
         assertEquals(2, LaunchPayment.blockItemCount(Blocks.SMOOTH_STONE_SLAB.defaultBlockState()
@@ -212,6 +299,19 @@ public class HullRegionTest {
                 .setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER)));
         assertEquals(0, LaunchPayment.blockItemCount(Blocks.TALL_GRASS.defaultBlockState()
                 .setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER)));
+    }
+
+    private static ShipDesign blueprintWithHull(Map<BlockPos, BlockState> blocks) {
+        return new ShipDesign(List.of(
+                new ShipDesign.Node(commandPod(), new PartPose(new BlockPos(0, 0, -4), PartPose.ROOT.rotation()), -1),
+                ShipDesign.Node.hull(HullRegion.capture(blocks, BlockPos.ZERO), BlockPos.ZERO)),
+                List.of(new ShipDesign.Link(new ShipDesign.Endpoint(1, -1, Direction.NORTH, new Vec3(0.5, 0.5, 0)),
+                        new ShipDesign.Endpoint(0, -1, Direction.SOUTH, new Vec3(0.5, 0.5, 1)), true, false, -1)), 2);
+    }
+
+    private static ShipPlacement.Request hullRequest(BlockPos block, Direction target, Direction source, int marker, int symmetry) {
+        return new ShipPlacement.Request(1, -1, marker, target, source,
+                Vec3.atCenterOf(block).relative(target, 0.5), 0, symmetry);
     }
 
     private static BakedPart commandPod(PartConnector... ports) {

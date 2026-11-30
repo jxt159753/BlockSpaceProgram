@@ -399,7 +399,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
         return withinAssemblyLimits() && hasBlueprintRoot() && isValidLayout();
     }
 
-    private boolean withinAssemblyLimits() {
+    boolean withinAssemblyLimits() {
         int parts = partCount();
         int hulls = nodes.size() - parts;
         return parts <= MAX_PARTS && hulls <= MAX_HULL_NODES && stageCount <= MAX_STAGES
@@ -573,7 +573,11 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
                 removedLinks.add(i);
             }
         }
-        return subset(tree(removedLinks).stream().map(Branch::node).toList(), removedLinks, BlockPos.ZERO);
+        var members = tree(removedLinks).stream().map(Branch::node).toList();
+        // A parts-only blueprint uses the root pod's frame once the last hull node is gone.
+        var frame = hasHull() && members.stream().noneMatch(index -> nodes.get(index).hull() != null)
+                ? nodes.getFirst().pose() : PartPose.ROOT;
+        return subset(members, removedLinks, frame, stageCount, IntUnaryOperator.identity());
     }
 
     ShipDesign withoutLinks(Set<Integer> detachedLinks) {

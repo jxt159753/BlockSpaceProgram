@@ -322,7 +322,7 @@ public final class AssemblyNetworking {
     public record State(int container, int revision, ShipDesign design, String message, int count,
             @Nullable Component notice, double seaLevelDensity, double surfaceGravity) implements CustomPacketPayload {
         private static final Type<State> TYPE = payloadType("assembly_state");
-        private static final StreamCodec<RegistryFriendlyByteBuf, State> CODEC = StreamCodec.of((buffer, payload) -> {
+        static final StreamCodec<RegistryFriendlyByteBuf, State> CODEC = StreamCodec.of((buffer, payload) -> {
             buffer.writeVarInt(payload.container());
             buffer.writeVarInt(payload.revision());
             ShipDesign.FLIGHT_STREAM_CODEC.encode(buffer, payload.design());
