@@ -1,0 +1,78 @@
+Minecraft 1.21.1 / NeoForge 21.1.267 / Sable 2.0.6 / CC:Tweaked 1.120.2 / Java 21
+专用服原始日志节选。草地方块顶面 Y = 81，发射台顶面 Y = 82。
+lowest 为零件图包围盒最低点的世界 Y，速度单位为 m/s。LANDED 一列为该船在本次开服中累计的事件数。
+各场景使用独立的游戏刻。stage 从 0 起算。
+
+修复前　Wiki 第一枚火箭，满油 436 kg，燃料 200 kg
+tick,lowest,speed,verticalSpeed,landed,chute,LANDED,throttle,stage,axisUpY
+833,81.9985,0.00723,0.00093,false,STOWED,0,0.0000,0,1.0000
+963,114.6352,34.20333,34.20333,false,SEMI_OPEN,0,0.0000,1,1.0000
+1003,153.1696,5.85242,5.85242,false,FULL_OPEN,0,0.0000,1,1.0000
+1375,80.9690,4.17139,-4.17139,false,FULL_OPEN,0,0.0000,1,1.0000
+1376,80.9886,0.03300,-0.00054,false,FULL_OPEN,0,0.0000,1,1.0000
+1396,80.9980,0.00040,-0.00001,false,FULL_OPEN,0,0.0000,1,1.0000
+1576,81.0000,0.00098,-0.00016,false,FULL_OPEN,0,0.0000,1,1.0000
+CC 电脑的 Lua 日志
+attached
+landed=false
+bsp_ship_stage 450609c1-7b01-4b3f-a362-5e6ddf3d5954
+
+修复前　3×3 截面的船体回收舱侧倒
+tick,lowest,speed,verticalSpeed,landed,chute,LANDED,throttle,stage,axisUpY
+716,80.7860,0.57832,0.00217,false,SEMI_OPEN,0,0.0000,1,-0.1059
+717,80.7914,0.47577,-0.20076,false,SEMI_OPEN,0,0.0000,1,-0.1032
+737,81.0000,0.00016,-0.00003,false,FULL_OPEN,0,0.0000,1,-0.0000
+894,81.0000,0.00001,0.00001,false,FULL_OPEN,0,0.0000,1,-0.0000
+
+修复前　烘焙指令舱和烘焙降落伞
+tick,lowest,speed,verticalSpeed,landed,chute,LANDED,throttle,stage,axisUpY
+932,80.9570,4.97392,-4.97392,false,SEMI_OPEN,0,0.0000,0,1.0000
+933,80.9821,0.01947,0.00868,true,STOWED,1,0.0000,0,1.0000
+953,80.9975,0.00016,-0.00000,true,STOWED,1,0.0000,0,1.0000
+1110,80.9975,0.00000,0.00000,true,STOWED,1,0.0000,0,1.0000
+
+修复后　Wiki 第一枚火箭，满油 436 kg，燃料 200 kg
+tick,lowest,speed,verticalSpeed,landed,chute,LANDED,throttle,stage,axisUpY
+558,81.9985,0.00723,0.00093,true,STOWED,0,0.0000,0,1.0000
+689,114.6352,34.20333,34.20333,false,SEMI_OPEN,0,0.0000,1,1.0000
+729,153.1696,5.85242,5.85242,false,FULL_OPEN,0,0.0000,1,1.0000
+1101,80.9690,4.17139,-4.17139,false,FULL_OPEN,0,0.0000,1,1.0000
+1102,80.9886,0.03300,-0.00054,true,STOWED,1,0.0000,1,1.0000
+1122,80.9980,0.00039,-0.00001,true,STOWED,1,0.0000,1,1.0000
+1302,80.9991,0.00000,0.00000,true,STOWED,1,0.0000,1,1.0000
+CC 电脑的 Lua 日志
+attached
+landed=true
+landed=false
+bsp_ship_stage b7eb5cc3-5e4e-4139-a647-4866e9864060
+bsp_ship_landed b7eb5cc3-5e4e-4139-a647-4866e9864060
+landed=true
+驾驶员客户端状态切换，字段依次为 Unix 毫秒、客户端游戏刻、飞船 UUID 和伞状态
+1796045373521 654 b7eb5cc3-5e4e-4139-a647-4866e9864060 STOWED
+1796045375333 690 b7eb5cc3-5e4e-4139-a647-4866e9864060 SEMI_OPEN
+1796045377340 730 b7eb5cc3-5e4e-4139-a647-4866e9864060 FULL_OPEN
+1796045395970 1103 b7eb5cc3-5e4e-4139-a647-4866e9864060 STOWED
+接地并降至 0.5 m/s 以下的服务端采样时间为 1796045395893 ms，客户端收到收起状态相距 77 ms。
+
+修复后　3×3 截面的船体回收舱侧倒
+tick,lowest,speed,verticalSpeed,landed,chute,LANDED,throttle,stage,axisUpY
+588,80.7860,0.57832,0.00217,false,SEMI_OPEN,0,0.0000,1,-0.1059
+589,80.7914,0.47577,-0.20076,true,STOWED,1,0.0000,1,-0.1032
+609,81.0000,0.00005,0.00000,true,STOWED,1,0.0000,1,0.0000
+761,81.0000,0.00000,0.00000,true,STOWED,1,0.0000,1,0.0000
+
+修复后　烘焙指令舱和烘焙降落伞
+tick,lowest,speed,verticalSpeed,landed,chute,LANDED,throttle,stage,axisUpY
+799,80.9570,4.97392,-4.97392,false,SEMI_OPEN,0,0.0000,0,1.0000
+800,80.9821,0.01947,0.00868,true,STOWED,1,0.0000,0,1.0000
+820,80.9975,0.00016,-0.00000,true,STOWED,1,0.0000,0,1.0000
+977,80.9975,0.00000,0.00000,true,STOWED,1,0.0000,0,1.0000
+
+修复后　节流悬停
+tick,lowest,speed,verticalSpeed,landed,chute,LANDED,throttle,stage,axisUpY
+1089,83.0070,0.00001,-0.00001,false,FULL_OPEN,0,0.1044,1,1.0000
+1139,83.3316,0.00032,-0.00032,false,FULL_OPEN,0,0.1033,1,1.0000
+1188,83.6486,0.00063,-0.00063,false,FULL_OPEN,0,0.1022,1,1.0000
+
+无 Sable 专用服
+qa257static: sable=false spawned=true flying=false control=null parachutes=0

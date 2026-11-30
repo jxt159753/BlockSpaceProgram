@@ -51,7 +51,6 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -125,6 +124,8 @@ public final class SableShipFlight implements ShipFlightControl {
     private boolean fuelDepleted;
     private boolean electricDepleted;
     private long supportAt = Long.MIN_VALUE;
+    private long lastGroundProbe = Long.MIN_VALUE;
+    @Nullable private BlockPos assemblyPad;
     private boolean airborne;
     private boolean landed;
     private final Vector3f reentryWindward = new Vector3f();
@@ -246,6 +247,16 @@ public final class SableShipFlight implements ShipFlightControl {
         var origin = new Vector3d(ship.getX(), ship.getY(), ship.getZ());
         var rotation = new Quaterniond(PartPose.orientation(ship.launchRotation())).normalize();
         var flight = spawn(ship, level, design, state, origin, rotation);
+        // A world-assembled rocket may drop one scaffold block onto its pad before its first takeoff.
+        var bounds = new BoundingBox3d(design.bounds().move(flight.plotPosition()))
+                .transform(flight.body.subLevel().logicalPose()).toMojang();
+        double belowY = Math.nextDown(bounds.minY);
+        var below = new AABB(bounds.minX, belowY - 1, bounds.minZ,
+                Math.nextDown(bounds.maxX), belowY, Math.nextDown(bounds.maxZ));
+        flight.assemblyPad = BlockPos.betweenClosedStream(below)
+                .filter(level::hasChunkAt)
+                .filter(pos -> level.getBlockState(pos).is(BlockSpaceProgram.LAUNCH_PAD.get()))
+                .findFirst().map(BlockPos::immutable).orElse(null);
         ship.setPos(flight.plotPosition());
         return flight;
     }
@@ -805,22 +816,25 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     private boolean hasTerrainSupport(ServerLevel level) {
-        for (var entry : state.cells().entrySet()) {
-            var cell = entry.getValue();
-            var box = new AABB(PartPose.fromQuarters(cell.min()), PartPose.fromQuarters(cell.max())).move(entry.getKey());
-            if (terrainBelow(level, box)) {
+        for (var cell : state.collisionBoxes()) {
+            if (terrainBelow(level, bounds(cell))) {
                 return true;
             }
         }
-        for (var entry : state.hull().entrySet()) {
-            var pos = entry.getKey();
-            for (var box : entry.getValue().state().getCollisionShape(EmptyBlockGetter.INSTANCE, pos).toAabbs()) {
-                if (terrainBelow(level, box.move(pos))) {
-                    return true;
-                }
-            }
-        }
         return false;
+    }
+
+    private static AABB bounds(GroundContact.Box box) {
+        return new AABB(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ());
+    }
+
+    private Iterable<GroundContact.Box> terrainBoxes(GroundContact.Box feet) {
+        var boxes = new ArrayList<GroundContact.Box>();
+        // Vanilla block collisions at world coordinates exclude the blocks stored in Sable plots.
+        for (var shape : body.subLevel().getLevel().getBlockCollisions(null, bounds(feet))) {
+            shape.forAllBoxes((x1, y1, z1, x2, y2, z2) -> boxes.add(new GroundContact.Box(x1, y1, z1, x2, y2, z2)));
+        }
+        return boxes;
     }
 
     private boolean terrainBelow(ServerLevel level, AABB local) {
@@ -1184,12 +1198,30 @@ public final class SableShipFlight implements ShipFlightControl {
             fuelDepleted = false;
             postFlightEvent(ShipFlightEvent.Kind.FUEL_DEPLETED, state.stage());
         }
-        boolean supported = ship.level().getGameTime() - LANDING_CONTACT_TICKS <= supportAt;
-        double speedSquared = body.pipeline().getLinearVelocity(body.subLevel(), new Vector3d()).lengthSquared();
-        if (!supported && speedSquared > LANDING_SPEED_SQUARED) {
-            airborne = true;
+        long now = ship.level().getGameTime();
+        long cutoff = now - LANDING_CONTACT_TICKS;
+        var velocity = body.pipeline().getLinearVelocity(body.subLevel(), new Vector3d());
+        boolean slow = velocity.lengthSquared() <= LANDING_SPEED_SQUARED;
+        if (slow && supportAt <= cutoff && lastGroundProbe <= cutoff) {
+            lastGroundProbe = now;
+            var pose = body.subLevel().logicalPose();
+            var origin = pose.transformPosition(vector(plotPosition()));
+            if (GroundContact.supported(state.collisionBoxes(), origin, pose.orientation(), this::terrainBoxes)) {
+                supportAt = now;
+            }
+        }
+        if (supportAt < cutoff) {
+            if (assemblyPad != null && (velocity.y > 0 && !slow
+                    || velocity.x * velocity.x + velocity.z * velocity.z > LANDING_SPEED_SQUARED
+                    || !ship.level().getBlockState(assemblyPad).is(BlockSpaceProgram.LAUNCH_PAD.get()))) {
+                assemblyPad = null;
+            }
+            if (!slow && assemblyPad == null) {
+                airborne = true;
+            }
             landed = false;
-        } else if (supported && speedSquared <= LANDING_SPEED_SQUARED) {
+        } else if (slow) {
+            assemblyPad = null;
             landed = true;
             if (airborne) {
                 airborne = false;
