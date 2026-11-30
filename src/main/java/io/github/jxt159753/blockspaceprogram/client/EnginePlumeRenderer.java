@@ -15,8 +15,11 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -37,6 +40,12 @@ final class EnginePlumeRenderer {
     private static final float TICKS_PER_SECOND = 20;
     private static final float JITTER_HZ = 15;
     private static final float JITTER = 0.08F;
+    private static final float HALO_RADIUS = 1.5F;
+    private static final float HALO_CORNER = Mth.sqrt(2) * HALO_RADIUS;
+    private static final float CHEMICAL_AIR_RADIUS = 1.12F;
+    private static final float CHEMICAL_VACUUM_RADIUS = 5.00F;
+    private static final float RCS_MAX_RADIUS = 0.13F;
+    private static final float RCS_LENGTH = 0.80F;
     private static final float TEXTURE_REPEATS = 2.4F;
     private static final float FLOW_LENGTHS_PER_SECOND = 2.3F;
     // The left half of the atlas repeats along the ribbon. The right half holds the halo and shock tiles.
@@ -44,11 +53,11 @@ final class EnginePlumeRenderer {
     private static final Section[] CHEMICAL = {
             new Section(0,    1.00F, 1.00F, 0xF5FFDA73),
             new Section(.12F, 1.04F, 1.65F, 0xEBFFBA51),
-            new Section(.28F, 1.12F, 2.55F, 0xBFFF932E),
+            new Section(.28F, CHEMICAL_AIR_RADIUS, 2.55F, 0xBFFF932E),
             new Section(.52F, 1.02F, 3.60F, 0x89FF7525),
             new Section(.74F,  .78F, 4.35F, 0x5CCB481D),
             new Section(.90F,  .54F, 4.80F, 0x298D2918),
-            new Section(1,     .22F, 5.00F, 0x008D2918)
+            new Section(1,     .22F, CHEMICAL_VACUUM_RADIUS, 0x008D2918)
     };
     private static final Section[] CORE = {
             new Section(0,    .69F, 0xF6FFFFFF),
@@ -97,6 +106,51 @@ final class EnginePlumeRenderer {
         }
     }
 
+    static AABB extendCullingBounds(AssembledShipEntity ship, ShipDesign design, AABB bounds) {
+        var firing = ship.firingEngines();
+        byte[] rcs = ship.rcsOpenings();
+        float throttle = ship.throttle() * 0.01F;
+        if ((firing.isEmpty() || throttle == 0) && rcs.length == 0) {
+            return bounds;
+        }
+
+        float density = Mth.clamp(ship.relativeAirDensity(), 0, 1);
+        int engineIndex = 0;
+        int rcsIndex = 0;
+        for (var node : design.nodes()) {
+            float scale = node.part() == null ? 1 : node.part().scale();
+            for (var engine : node.engines()) {
+                if (firing.get(engineIndex++) && throttle > 0) {
+                    boolean electric = engine.electricPower() > 0;
+                    float radius = outletRadius(scale, engine.exitArea());
+                    float length = engineLength(radius, throttle, density, electric, 1 + JITTER);
+                    float width = electric ? HALO_CORNER
+                            : Math.max(HALO_CORNER, Mth.lerp(density, CHEMICAL_VACUUM_RADIUS, CHEMICAL_AIR_RADIUS));
+                    bounds = bounds.minmax(plumeBounds(node, engine.outlet(), length, radius * width));
+                }
+            }
+            for (var thruster : node.rcs()) {
+                int index = rcsIndex++;
+                if (index < rcs.length && rcs[index] != 0) {
+                    float opening = (float) rcs[index] / AssembledShipEntity.RCS_MAX_OPENING;
+                    float length = RCS_LENGTH * scale * Mth.sqrt(opening) * (1 + JITTER);
+                    bounds = bounds.minmax(plumeBounds(node, thruster.outlet(), length, RCS_MAX_RADIUS * scale * HALO_CORNER));
+                }
+            }
+        }
+        return bounds;
+    }
+
+    private static AABB plumeBounds(ShipDesign.Node node, PartEngine.Outlet outlet, float length, float width) {
+        var exhaust = node.pose().rotation().rotate(outlet.exhaust());
+        var origin = outletPosition(node, outlet, exhaust);
+        return new AABB(origin, origin.relative(exhaust, length)).inflate(width);
+    }
+
+    private static Vec3 outletPosition(ShipDesign.Node node, PartEngine.Outlet outlet, Direction exhaust) {
+        return node.point(outlet.point()).relative(exhaust, OUTLET_OFFSET);
+    }
+
     private static void renderPlumes(AssembledShipEntity ship, ShipDesign design, float partialTick, Matrix4f pose,
             MultiBufferSource buffers) {
         var firing = ship.firingEngines();
@@ -131,8 +185,8 @@ final class EnginePlumeRenderer {
                 }
                 float opening = (float) rcs[index] / AssembledShipEntity.RCS_MAX_OPENING;
                 int seed = ~shipSeed - index;
-                float radius = scale * Mth.lerp(opening, 0.07F, 0.13F);
-                float length = 0.80F * scale * Mth.sqrt(opening) * jitter(seconds, seed);
+                float radius = scale * Mth.lerp(opening, 0.07F, RCS_MAX_RADIUS);
+                float length = RCS_LENGTH * scale * Mth.sqrt(opening) * jitter(seconds, seed);
                 float brightness = opening * jitter(seconds, ~seed);
                 var jet = Jet.at(buffer, pose, node, thruster.outlet());
                 jet.layer(RCS, radius, length, density, brightness, flow(seconds, seed));
@@ -172,7 +226,11 @@ final class EnginePlumeRenderer {
 
     // Smoke particles evaluate the same outer plume length at the last client tick.
     static float engineLength(float radius, float throttle, float density, boolean electric, double tick, int seed) {
-        float lengthScale = 2 * radius * Mth.sqrt(throttle) * jitter(tick / TICKS_PER_SECOND, seed);
+        return engineLength(radius, throttle, density, electric, jitter(tick / TICKS_PER_SECOND, seed));
+    }
+
+    private static float engineLength(float radius, float throttle, float density, boolean electric, float jitter) {
+        float lengthScale = 2 * radius * Mth.sqrt(throttle) * jitter;
         return electric ? 5.8F * lengthScale : 4.7F * lengthScale * Mth.lerp(density, .78F, 1);
     }
 
@@ -206,7 +264,7 @@ final class EnginePlumeRenderer {
                        float sideVisibility) {
         static Jet at(VertexConsumer buffer, Matrix4f pose, ShipDesign.Node node, PartEngine.Outlet outlet) {
             var exhaust = node.pose().rotation().rotate(outlet.exhaust());
-            var origin = pose.transformPosition(node.point(outlet.point()).relative(exhaust, OUTLET_OFFSET).toVector3f());
+            var origin = pose.transformPosition(outletPosition(node, outlet, exhaust).toVector3f());
             var axis = pose.transformDirection(new Vector3f(exhaust.step())).normalize();
             var eye = origin.lengthSquared() > 1e-8F ? new Vector3f(origin).negate().normalize() : new Vector3f(0, 0, 1);
             var side = axis.cross(eye, new Vector3f());
@@ -245,8 +303,8 @@ final class EnginePlumeRenderer {
         }
 
         void halo(float radius, int color, float brightness) {
-            var across = new Vector3f(side).mul(1.5F * radius);
-            var rise = new Vector3f(up).mul(1.5F * radius);
+            var across = new Vector3f(side).mul(HALO_RADIUS * radius);
+            var rise = new Vector3f(up).mul(HALO_RADIUS * radius);
             int tint = fade(color, brightness * Mth.lerp(sideVisibility, 1, .55F));
             float u0 = .5F + HALF_TEXEL;
             float u1 = 1 - HALF_TEXEL;

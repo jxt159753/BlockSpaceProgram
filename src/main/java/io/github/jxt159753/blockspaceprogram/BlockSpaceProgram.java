@@ -214,7 +214,7 @@ public final class BlockSpaceProgram {
                     .sized(1.0F, 1.0F).clientTrackingRange(10).build(id.toString()));
     public static final DeferredHolder<EntityType<?>, EntityType<AssembledShipEntity>> ASSEMBLED_SHIP = ENTITIES.register(
             "assembled_ship", id -> EntityType.Builder.of(AssembledShipEntity::new, MobCategory.MISC)
-                    .sized(1.0F, 1.0F).clientTrackingRange(12).build(id.toString()));
+                    .sized(1.0F, 1.0F).clientTrackingRange(13).build(id.toString()));
     public static final DeferredHolder<MenuType<?>, MenuType<AssemblyMenu>> ASSEMBLY_MENU = MENUS.register(
             "assembly", () -> IMenuTypeExtension.create(AssemblyMenu::tableClient));
     public static final DeferredHolder<MenuType<?>, MenuType<AssemblyMenu>> WORLD_ASSEMBLY_MENU = MENUS.register(
