@@ -84,7 +84,7 @@ public final class HullRegion {
                 }
             }
         }
-        // A command node has one driving position, like a baked pod. Put its selected seat first.
+        // Keep the selected seat first so it is the default for this node.
         if (closestSeat > 0) {
             long firstPos = positions[0];
             int firstMaterial = indices[0];

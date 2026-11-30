@@ -180,6 +180,8 @@
   "assembly.blockspaceprogram.hull_blocks": "Hull blocks %s",
   "assembly.blockspaceprogram.hull_blocks_exceeded": "Hull block limit exceeded (%1$s / %2$s)",
   "flight.blockspaceprogram.hull_edit_locked": "Hull blocks cannot be broken or placed in flight.",
+  "flight.blockspaceprogram.no_free_seat": "No free seat is available on this ship.",
+  "flight.blockspaceprogram.no_safe_exit": "No safe place to dismount within 8 blocks of the hull.",
   "assembly.blockspaceprogram.disassemble_confirm": "Sneak and right-click again to confirm disassembly.",
   "assembly.blockspaceprogram.disassemble_dimension": "Disassembly is available on celestial bodies only.",
   "assembly.blockspaceprogram.disassemble_staging": "Wait for the current staging action to finish.",
