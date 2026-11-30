@@ -50,6 +50,7 @@
   "connector.blockspaceprogram.separation": "Separable",
   "connector.blockspaceprogram.docking": "Docking",
   "connector.blockspaceprogram.surface": "Attachment",
+  "connector.blockspaceprogram.sneak_placement": "Sneak while placing to point the marked face toward the clicked block",
   "direction.blockspaceprogram.up": "Up",
   "direction.blockspaceprogram.short.up": "U",
   "direction.blockspaceprogram.down": "Down",
