@@ -3,6 +3,8 @@ package io.github.jxt159753.blockspaceprogram.client;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import it.unimi.dsi.fastutil.objects.Object2BooleanOpenHashMap;
+import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +38,7 @@ import net.neoforged.neoforge.client.model.geometry.IUnbakedGeometry;
 import net.neoforged.neoforge.client.model.geometry.StandaloneGeometryBakingContext;
 import net.neoforged.neoforge.client.model.obj.ObjLoader;
 import net.neoforged.neoforge.client.model.obj.ObjModel;
+import net.neoforged.neoforge.common.util.TriState;
 import org.jetbrains.annotations.Nullable;
 
 @EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID, value = Dist.CLIENT)
@@ -81,7 +84,8 @@ public final class FuelTankModel extends BakedModelWrapper<BakedModel> {
         boolean bottom = profile != connectedProfile(level, below, state, lower, Direction.DOWN);
         var layout = new Layout(walls(profile, sides, (top ? 1 : 0) | (bottom ? 2 : 0)),
                 top && !coversFace(level, above, upper, Direction.DOWN) ? cap(profile, Direction.UP) : null,
-                bottom && !coversFace(level, below, lower, Direction.UP) ? cap(profile, Direction.DOWN) : null);
+                bottom && !coversFace(level, below, lower, Direction.UP) ? cap(profile, Direction.DOWN) : null,
+                profile != FLAT_PROFILE);
         return data.derive().with(LAYOUT, layout).build();
     }
 
@@ -119,7 +123,7 @@ public final class FuelTankModel extends BakedModelWrapper<BakedModel> {
     }
 
     private Layout standalone(int profile) {
-        return new Layout(walls(profile, 0, 3), cap(profile, Direction.UP), cap(profile, Direction.DOWN));
+        return new Layout(walls(profile, 0, 3), cap(profile, Direction.UP), cap(profile, Direction.DOWN), profile != FLAT_PROFILE);
     }
 
     private BakedModel walls(int profile, int sides, int bands) {
@@ -138,16 +142,45 @@ public final class FuelTankModel extends BakedModelWrapper<BakedModel> {
     @Override
     public List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction side, RandomSource random,
             ModelData data, @Nullable RenderType renderType) {
-        var layout = data.get(LAYOUT);
-        if (layout == null) {
-            layout = state != null && state.getValue(FuelTankBlock.SHAPE) == FuelTankBlock.Shape.ROUNDED
-                    ? standaloneRounded : standaloneSquare;
-        }
+        var layout = layout(state, data);
         var part = side == Direction.UP ? layout.top() : side == Direction.DOWN ? layout.bottom() : layout.walls();
         return part == null ? List.of() : part.getQuads(state, side, random, data, renderType);
     }
 
-    private record Layout(@Nullable BakedModel walls, @Nullable BakedModel top, @Nullable BakedModel bottom) {}
+    @Override
+    public TriState useAmbientOcclusion(BlockState state, ModelData data, RenderType renderType) {
+        return layout(state, data).curved() ? TriState.FALSE : super.useAmbientOcclusion(state, data, renderType);
+    }
+
+    private Layout layout(@Nullable BlockState state, ModelData data) {
+        var layout = data.get(LAYOUT);
+        if (layout != null) {
+            return layout;
+        }
+        return state != null && state.getValue(FuelTankBlock.SHAPE) == FuelTankBlock.Shape.ROUNDED
+                ? standaloneRounded : standaloneSquare;
+    }
+
+    private record Layout(@Nullable BakedModel walls, @Nullable BakedModel top, @Nullable BakedModel bottom, boolean curved) {}
+
+    private static BakedModel outsideLighting(BakedModel model) {
+        // Light the inset wall from the side it faces. The tank itself blocks light across the cell.
+        var faces = new EnumMap<Direction, List<BakedQuad>>(Direction.class);
+        var random = RandomSource.create(0);
+        for (var side : Direction.values()) {
+            faces.put(side, new ArrayList<>(model.getQuads(null, side, random, ModelData.EMPTY, null)));
+        }
+        for (var quad : model.getQuads(null, null, random, ModelData.EMPTY, null)) {
+            faces.get(quad.getDirection()).add(quad);
+        }
+        return new BakedModelWrapper<>(model) {
+            @Override
+            public List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction side, RandomSource random,
+                    ModelData data, @Nullable RenderType renderType) {
+                return faces.getOrDefault(side, List.of());
+            }
+        };
+    }
 
     private record Geometry(ObjModel obj) implements IUnbakedGeometry<Geometry> {
         @Override
@@ -162,7 +195,10 @@ public final class FuelTankModel extends BakedModelWrapper<BakedModel> {
             for (String name : obj.getRootComponentNames()) {
                 if (context.isComponentVisible(name, true)) {
                     visibility.put(name, true);
-                    parts.put(name, obj.bake(singleGroup, baker, sprites, state, overrides));
+                    var part = obj.bake(singleGroup, baker, sprites, state, overrides);
+                    // Curved wall groups have the ROUNDED_PROFILE bit in their two-digit hex key.
+                    parts.put(name, name.startsWith("wall_") && name.indexOf('_', 5) == 7
+                            ? outsideLighting(part) : part);
                     visibility.put(name, false);
                 }
             }

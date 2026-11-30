@@ -75,6 +75,12 @@ public class FuelTankBlock extends Block {
     }
 
     @Override
+    protected int getLightBlock(BlockState state, BlockGetter level, BlockPos pos) {
+        // Both profiles occupy the same opaque cell.
+        return level.getMaxLightLevel();
+    }
+
+    @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
             BlockHitResult hit) {
         if (!player.getMainHandItem().isEmpty() || !player.getOffhandItem().isEmpty()) {
