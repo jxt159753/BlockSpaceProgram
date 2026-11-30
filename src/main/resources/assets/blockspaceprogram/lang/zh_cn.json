@@ -50,6 +50,7 @@
   "connector.blockspaceprogram.separation": "可分离",
   "connector.blockspaceprogram.docking": "对接",
   "connector.blockspaceprogram.surface": "附着",
+  "connector.blockspaceprogram.sneak_placement": "潜行放置时标示面朝向所贴方块",
   "direction.blockspaceprogram.up": "上",
   "direction.blockspaceprogram.short.up": "上",
   "direction.blockspaceprogram.down": "下",
