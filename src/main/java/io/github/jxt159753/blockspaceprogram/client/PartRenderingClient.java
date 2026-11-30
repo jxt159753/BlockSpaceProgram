@@ -11,6 +11,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.TextureAtlas;
@@ -23,6 +24,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
@@ -150,6 +152,19 @@ public final class PartRenderingClient {
         }
 
         @Override
+        public boolean shouldRender(AssembledShipEntity entity, Frustum frustum,
+                double cameraX, double cameraY, double cameraZ) {
+            var design = entity.design();
+            if (entity.isFlyingShip() && design != null && design.hasHull() && ModList.get().isLoaded("sable")) {
+                var visible = SableShipRenderCulling.shouldRender(entity, design, frustum, cameraX, cameraY, cameraZ);
+                if (visible != null) {
+                    return visible;
+                }
+            }
+            return super.shouldRender(entity, frustum, cameraX, cameraY, cameraZ);
+        }
+
+        @Override
         public void render(AssembledShipEntity entity, float yaw, float partialTick, PoseStack poses,
                 MultiBufferSource buffers, int light) {
             var design = entity.design();
@@ -164,7 +179,7 @@ public final class PartRenderingClient {
                     }
                 }
                 if (entity.isFlyingShip()) {
-                    ReentryFlameRenderer.render(entity, design.bounds(), partialTick, poses, buffers);
+                    ReentryFlameRenderer.render(entity, entity.localRenderBounds(), partialTick, poses, buffers);
                     EnginePlumeRenderer.render(entity, design, partialTick, poses, buffers);
                 }
                 if (entity.level().dimension().equals(BlockSpaceProgram.ORBITAL_SPACE)) {

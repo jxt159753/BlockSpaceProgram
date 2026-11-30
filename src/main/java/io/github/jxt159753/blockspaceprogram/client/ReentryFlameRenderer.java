@@ -22,8 +22,25 @@ final class ReentryFlameRenderer {
     private static final int SIDES = 20;
     private static final float[] RADIUS = {0.08F, 0.67F, 1.12F, 1.26F};
     private static final float[] V = {0, 0.15F, 0.38F, 1};
+    private static final float NOSE_OVERHANG = 1.10F;
+    private static final float TAIL_OVERHANG = 2.1F;
+    private static final float EDGE_MARGIN = 0.22F;
+    private static final float RIPPLE = 0.055F;
+    private static final float SECONDARY_RIPPLE = 0.028F;
 
     private ReentryFlameRenderer() {}
+
+    static AABB cullingBounds(AssembledShipEntity ship, AABB bounds) {
+        if (ship.reentryWindward().lengthSquared() == 0) {
+            return bounds;
+        }
+        // The half diagonal bounds the box's extent along any wind, span or rise axis.
+        double halfDiagonal = 0.5 * Mth.length(bounds.getXsize(), bounds.getYsize(), bounds.getZsize());
+        double axial = halfDiagonal + Math.max(NOSE_OVERHANG, TAIL_OVERHANG);
+        double radial = (halfDiagonal + EDGE_MARGIN) * (1 + RIPPLE + SECONDARY_RIPPLE) * RADIUS[RADIUS.length - 1];
+        double diameter = 2 * Math.hypot(axial, radial);
+        return AABB.ofSize(bounds.getCenter(), diameter, diameter, diameter);
+    }
 
     static void render(AssembledShipEntity ship, AABB bounds, float partialTick, PoseStack poses, MultiBufferSource buffers) {
         var wind = ship.reentryWindward();
@@ -35,9 +52,9 @@ final class ReentryFlameRenderer {
         var rise = new Vector3f(wind).cross(span).normalize();
         var center = bounds.getCenter().toVector3f();
         float depth = extent(bounds, wind);
-        float side = extent(bounds, span) + 0.22F;
-        float up = extent(bounds, rise) + 0.22F;
-        float[] offset = {depth + 1.10F, depth + 0.72F, depth + 0.23F, -depth - 2.1F};
+        float side = extent(bounds, span) + EDGE_MARGIN;
+        float up = extent(bounds, rise) + EDGE_MARGIN;
+        float[] offset = {depth + NOSE_OVERHANG, depth + 0.72F, depth + 0.23F, -depth - TAIL_OVERHANG};
         float phase = (ship.tickCount + partialTick) * 0.045F;
         int alpha = Math.round(255 * (0.35F + 0.65F * Mth.clamp(ship.reentryHeatRatio(), 0, 1)));
         // Shader packs can lose the emissive translucent silhouette against the sky.
@@ -65,7 +82,7 @@ final class ReentryFlameRenderer {
 
     private static Vector3f ringOffset(Vector3fc span, Vector3fc rise, float side, float up, float u, float phase) {
         float angle = u * Mth.TWO_PI;
-        float ripple = 1 + 0.055F * Mth.sin(angle * 5 - phase) + 0.028F * Mth.sin(angle * 9 + 2 * phase);
+        float ripple = 1 + RIPPLE * Mth.sin(angle * 5 - phase) + SECONDARY_RIPPLE * Mth.sin(angle * 9 + 2 * phase);
         return new Vector3f(span).mul(ripple * side * Mth.cos(angle)).fma(ripple * up * Mth.sin(angle), rise);
     }
 

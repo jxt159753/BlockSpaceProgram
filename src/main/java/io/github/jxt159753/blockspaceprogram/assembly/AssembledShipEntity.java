@@ -83,6 +83,8 @@ public final class AssembledShipEntity extends Entity {
 
     private final ShipFlightControls flightControls = new ShipFlightControls();
     @Nullable
+    private AABB localRenderBounds;
+    @Nullable
     private UUID owner;
     @Nullable
     private SableShipFlight flight;
@@ -535,6 +537,30 @@ public final class AssembledShipEntity extends Entity {
     }
 
     @Nullable
+    public AABB localRenderBounds() {
+        return localRenderBounds;
+    }
+
+    @Override
+    public AABB getBoundingBoxForCulling() {
+        if (localRenderBounds == null) {
+            return super.getBoundingBoxForCulling();
+        }
+        // Sable keeps flying entities in plot coordinates and applies the pose on the client.
+        var bounds = isFlyingShip() ? localRenderBounds : PartPose.rotateBounds(launchRotation(), localRenderBounds);
+        return bounds.move(position());
+    }
+
+    @Override
+    public boolean shouldRenderAtSqrDistance(double distance) {
+        if (localRenderBounds == null) {
+            return super.shouldRenderAtSqrDistance(distance);
+        }
+        double range = localRenderBounds.getSize() * (64.0 * getViewScale());
+        return distance < range * range;
+    }
+
+    @Nullable
     private static ShipDesign.Node bakedPod(ShipDesign design) {
         return design.nodes().stream().filter(node -> node.part() != null && node.isCommandPod()).findFirst().orElse(null);
     }
@@ -545,6 +571,8 @@ public final class AssembledShipEntity extends Entity {
         if (BLUEPRINT.equals(key)) {
             seats = entityData.get(BLUEPRINT).getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
                     .copyTag().getCompound(SEATS);
+            var design = design();
+            localRenderBounds = design == null ? null : design.bounds();
             reapplyPosition();
         } else if (LAUNCH_ROTATION.equals(key)) {
             reapplyPosition();
