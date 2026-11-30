@@ -8,6 +8,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart.StructureBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -26,6 +27,7 @@ final class HullPreview {
     static final int SEPARATION_COLOR = 0xFF52E1F2;
     static final int BYPASS_COLOR = 0xFFFFAD55;
     private static final Direction[] SIDES = Direction.values();
+    private static final int[] FAIRING_COLORS = {0xFFFF71A8, 0xFF85EC74};
 
     private final PartBlockView blocks;
     private final List<List<AABB>> nodeBounds = new ArrayList<>();
@@ -33,16 +35,16 @@ final class HullPreview {
     private final List<AABB> separations = new ArrayList<>();
     private final Set<AABB> bypasses = new LinkedHashSet<>();
     private final List<HullFairings.Group> fairings;
-    private final int[] colorNodes;
+    private final int[] lobeSides;
     private final boolean fairingError;
 
     HullPreview(ShipDesign design, boolean diagnoseFairings) {
         var states = new ArrayList<StructureBlock>();
         var structure = new LinkedHashMap<BlockPos, BlockState>();
         var owners = new HashMap<BlockPos, Integer>();
-        colorNodes = new int[design.nodes().size()];
+        lobeSides = new int[design.nodes().size()];
+        Arrays.fill(lobeSides, -1);
         for (int i = 0; i < design.nodes().size(); i++) {
-            colorNodes[i] = i;
             var node = design.nodes().get(i);
             if (node.hull() == null) {
                 nodeBounds.add(List.of(node.bounds()));
@@ -83,18 +85,18 @@ final class HullPreview {
         for (var face : HullAssembly.bypassedFaces(structure, owners, staged)) {
             bypasses.add(AssemblyViewport.surfaceFace(new AABB(face.block()), face.normal()));
         }
-        var groups = HullFairings.groups(design);
-        fairings = groups.stream().filter(HullFairings.Group::valid).toList();
-        fairingError = diagnoseFairings && groups.size() != fairings.size();
+        fairings = HullFairings.groups(design);
+        fairingError = diagnoseFairings && fairings.stream().anyMatch(group -> !group.valid());
         for (var fairing : fairings) {
-            fairing.assignOutlineColors(design, colorNodes);
-        }
-        if (fairingError) {
-            for (var group : groups) {
-                for (var face : group.warnings()) {
+            if (fairing.valid()) {
+                fairing.assignLobes(design, lobeSides);
+            } else if (fairingError) {
+                for (var face : fairing.warnings()) {
                     bypasses.add(AssemblyViewport.surfaceFace(new AABB(face.block()), face.normal()));
                 }
             }
+        }
+        if (fairingError) {
             separations.removeIf(bypasses::contains);
         }
     }
@@ -137,8 +139,10 @@ final class HullPreview {
         return faces.entrySet().stream().filter(entry -> entry.getValue() != 0).map(Map.Entry::getKey).toList();
     }
 
-    int color(int index) {
-        int node = colorNodes[index];
+    int color(int node) {
+        if (lobeSides[node] >= 0) {
+            return FAIRING_COLORS[lobeSides[node]];
+        }
         return 0xFF000000 | Mth.hsvToRgb((0.58F + node * 0.618034F) % 1, 0.60F, 1.0F);
     }
 

@@ -381,12 +381,17 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             actions.add(new ArrayList<>());
         }
         var fairingLinks = new BitSet(design.links().size());
-        if (viewport.hull() != null) {
-            for (var fairing : viewport.hull().fairings()) {
-                int link = fairing.links().getFirst();
-                int stage = design.links().get(link).separationStage();
-                actions.get(stage).add(new StageAction(Action.MOVE_SEPARATOR, link, stage, text("fairing_action")));
-                fairing.links().forEach(fairingLinks::set);
+        var hull = viewport.hull();
+        if (hull != null) {
+            for (var fairing : hull.fairings()) {
+                if (fairing.valid()) {
+                    int link = fairing.links().getFirst();
+                    int stage = design.links().get(link).separationStage();
+                    actions.get(stage).add(new StageAction(Action.MOVE_SEPARATOR, link, stage, text("fairing_action")));
+                }
+                if (fairing.valid() || hull.hasFairingError()) {
+                    fairing.links().forEach(fairingLinks::set);
+                }
             }
         }
         for (int link = 0; link < design.links().size(); link++) {

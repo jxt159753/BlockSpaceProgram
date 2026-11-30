@@ -113,7 +113,7 @@ public class HullFairingsTest {
     }
 
     @Test
-    public void separateComponentsOfOneLobeShareItsOutlineColor() {
+    public void separateComponentsAreAssignedToTheSameLobe() {
         var structure = new LinkedHashMap<BlockPos, BlockState>();
         layer(structure, 0, 0, 3, 0, core, false);
         for (int x = 0; x < 3; x++) {
@@ -127,11 +127,11 @@ public class HullFairingsTest {
         var design = design(partition);
         var fairing = HullFairings.groups(design).getFirst();
         assertEquals(3, fairing.nodes().size());
-        int[] colors = new int[design.nodes().size()];
-        fairing.assignOutlineColors(design, colors);
+        int[] lobes = new int[design.nodes().size()];
+        fairing.assignLobes(design, lobes);
         assertNotEquals(partition.owners().get(left), partition.owners().get(right));
-        assertEquals(colors[partition.owners().get(left)], colors[partition.owners().get(right)]);
-        assertNotEquals(colors[partition.owners().get(left)], colors[partition.owners().get(left.north())]);
+        assertEquals(lobes[partition.owners().get(left)], lobes[partition.owners().get(right)]);
+        assertNotEquals(lobes[partition.owners().get(left)], lobes[partition.owners().get(left.north())]);
     }
 
     @Test

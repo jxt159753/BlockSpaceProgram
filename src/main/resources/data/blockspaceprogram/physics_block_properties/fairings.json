@@ -1,0 +1,6 @@
+{
+  "selector": "#blockspaceprogram:fairings",
+  "properties": {
+    "sable:friction": 0.0
+  }
+}

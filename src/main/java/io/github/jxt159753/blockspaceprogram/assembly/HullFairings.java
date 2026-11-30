@@ -247,16 +247,11 @@ public final class HullFairings {
             return error == null;
         }
 
-        public void assignOutlineColors(ShipDesign design, int[] colors) {
+        public void assignLobes(ShipDesign design, int[] lobes) {
             var bounds = nodes.stream().map(node -> design.nodes().get(node).bounds()).reduce(AABB::minmax).orElseThrow();
             var plane = SplitPlane.of(axis, bounds);
-            int[] representatives = {-1, -1};
             for (int node : nodes) {
-                int lobe = plane.firstLobe(firstBlock(design.nodes().get(node))) ? 0 : 1;
-                if (representatives[lobe] == -1) {
-                    representatives[lobe] = node;
-                }
-                colors[node] = representatives[lobe];
+                lobes[node] = plane.firstLobe(firstBlock(design.nodes().get(node))) ? 0 : 1;
             }
         }
     }
