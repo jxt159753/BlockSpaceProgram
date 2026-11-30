@@ -44,6 +44,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     private static final int CHIP = 15;
     private static final int RCS_CARD_HEIGHT = 78;
     private static final int STATS = 46;
+    private static final int STAGE_STATS_Y = 25;
     private static final int WHITE = 0xFFF1F5FB;
     private static final int MUTED = 0xFFAEBECF;
     private static final int OVER_LIMIT = 0xFFFF7D7D;
@@ -161,7 +162,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         ShipDesign design = menu.design();
-        if (menu.isHullPreview() && hullRevision != menu.revision()) {
+        if (hullRevision != menu.revision()) {
             viewport.showHull(design);
             hullRevision = menu.revision();
         }
@@ -179,8 +180,12 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         var preview = request == null || part == null ? null : ShipPlacement.place(design, part, request);
         List<ShipDesign.Node> incoming = previewNodes(design, part, preview);
         String placementError = preview == null ? null : preview.error();
-        if (!world && part != null && hover != null && request == null) {
-            placementError = source == null ? "source" : "target";
+        if (!world && hover != null && request == null) {
+            if (stackMode && design.nodes().get(hover.node()).hull() != null) {
+                placementError = "hull_no_stack";
+            } else if (part != null) {
+                placementError = source == null ? "source" : "target";
+            }
         }
 
         graphics.fill(0, 0, width, height, 0xF4111721);
@@ -189,7 +194,17 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         int partCount = design.partCount();
         int maximumParts = menu.maximumParts();
         Component count = text("parts", partCount, maximumParts);
-        graphics.drawString(font, count, width - LEFT - font.width(count), 8, partCount > maximumParts ? OVER_LIMIT : MUTED);
+        graphics.drawString(font, count, width - LEFT - font.width(count), world ? 8 : 3,
+                partCount > maximumParts ? OVER_LIMIT : MUTED);
+        int hullBlocks = design.hullBlockCount();
+        int maximumHullBlocks = menu.maximumHullBlocks();
+        Object hullLimit = maximumHullBlocks == 0
+                ? Component.translatable("facility.blockspaceprogram.unlimited") : maximumHullBlocks;
+        Component hullCount = text("world_hull_blocks", hullBlocks, hullLimit);
+        boolean hullOverLimit = maximumHullBlocks > 0 && hullBlocks > maximumHullBlocks;
+        if (!world) {
+            graphics.drawString(font, hullCount, width - LEFT - font.width(hullCount), 13, hullOverLimit ? OVER_LIMIT : MUTED);
+        }
         graphics.drawString(font, text("stages"), stageLeft + 1, TOOLS_Y + 6, WHITE);
         viewport.render(graphics, frame, design, incoming, placementError == null, hover, showPorts, marker, !world && !stackMode);
         drawStages(graphics, mouseY);
@@ -198,12 +213,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             var facility = Facility.LAUNCH_PAD;
             graphics.drawString(font, text("world_mass", facility.quantity(wetMass), facility.maximum(maximumMass)),
                     LEFT, TOOLS_Y + 1, maximumMass > 0 && wetMass > maximumMass ? OVER_LIMIT : WHITE);
-            int hullBlocks = design.hullBlockCount();
-            int maximumHullBlocks = menu.maximumHullBlocks();
-            Object hullLimit = maximumHullBlocks == 0
-                    ? Component.translatable("facility.blockspaceprogram.unlimited") : maximumHullBlocks;
-            graphics.drawString(font, text("world_hull_blocks", hullBlocks, hullLimit), LEFT, TOOLS_Y + 12,
-                    maximumHullBlocks > 0 && hullBlocks > maximumHullBlocks ? OVER_LIMIT : WHITE);
+            graphics.drawString(font, hullCount, LEFT, TOOLS_Y + 12, hullOverLimit ? OVER_LIMIT : WHITE);
             if (menu.isHullPreview()) {
                 graphics.drawString(font, text("hull_nodes", design.nodes().size() - partCount, ShipDesign.MAX_HULL_NODES),
                         LEFT, TOOLS_Y + 23, WHITE);
@@ -254,6 +264,8 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             int slot = slotAt(mouseX, mouseY);
             if (slot >= 0 && !menu.getSlot(slot).getItem().isEmpty()) {
                 graphics.renderTooltip(font, menu.getSlot(slot).getItem(), mouseX, mouseY);
+            } else {
+                drawStageTooltip(graphics, mouseX, mouseY);
             }
         }
     }
@@ -266,11 +278,8 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         if (preview == null) {
             return List.of();
         }
-        if (preview.error() == null) {
-            return preview.design().nodes().subList(design.nodes().size(), preview.design().nodes().size());
-        }
-        if (preview.candidate() != null) {
-            return List.of(preview.candidate());
+        if (!preview.candidates().isEmpty()) {
+            return preview.candidates();
         }
         return design.nodes().isEmpty() && part != null ? List.of(new ShipDesign.Node(part, PartPose.ROOT, -1)) : List.of();
     }
@@ -293,9 +302,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         var node = design.nodes().get(hit.node());
         List<FormattedCharSequence> labels = new ArrayList<>();
         if (node.hull() != null) {
-            var label = menu.isHullPreview() ? text("hull_node_label", hit.node() + 1, node.hull().size())
-                    : text("hull_blocks", node.hull().size());
-            labels.addAll(font.split(label, maxWidth));
+            labels.addAll(font.split(text("hull_node_label", hit.node() + 1, node.hull().size()), maxWidth));
         } else {
             BakedPart part = node.part();
             Component name = part.name().orElseGet(() -> Component.translatable(BlockSpaceProgram.BAKED_PART.get().getDescriptionId()));
@@ -379,9 +386,11 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                 actions.get(stage).add(new StageAction(Action.MOVE_SEPARATOR, link, stage, text("separator_action", edge.second().node() + 1)));
             }
         }
+        int firstIgnitionStage = design.stageCount();
         for (int node = 0; node < design.nodes().size(); node++) {
             int stage = design.nodes().get(node).engineStage();
             if (stage >= 0) {
+                firstIgnitionStage = Math.min(firstIgnitionStage, stage);
                 actions.get(stage).add(new StageAction(Action.MOVE_ENGINE, node, stage, text("engine_action", node + 1)));
             }
         }
@@ -398,7 +407,8 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             var stageActions = actions.get(stage);
             var descent = stageActions.stream().anyMatch(action -> action.action() == Action.MOVE_PARACHUTE)
                     ? parachuteDescent(performance) : null;
-            var card = new StageCard(stage, y, performance, descent, stageActions);
+            boolean lowLaunchTwr = stage == firstIgnitionStage && performance.thrustToWeight() < 1;
+            var card = new StageCard(stage, y, performance, descent, stageActions, lowLaunchTwr);
             updated.add(card);
             y += card.height() + 4;
         }
@@ -434,8 +444,12 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             graphics.fill(stageLeft, y, right, y + card.height(), target ? 0xFF365675 : 0xFF24354B);
             graphics.drawString(font, text("stage", card.stage() + 1), stageLeft + 5, y + 4, WHITE);
             graphics.drawString(font, text("delta_v", value(card.performance().deltaV(), 1)), stageLeft + 5, y + 15, 0xFFACDDFF);
-            graphics.drawString(font, text("stage_stats", value(card.performance().thrustToWeight(), 2),
-                    value(card.performance().burnTime(), 1)), stageLeft + 5, y + 25, MUTED);
+            var thrustToWeight = Component.literal(value(card.performance().thrustToWeight(), 2));
+            if (card.lowLaunchTwr()) {
+                thrustToWeight.withColor(OVER_LIMIT & 0xFFFFFF);
+            }
+            graphics.drawString(font, text("stage_stats", thrustToWeight, value(card.performance().burnTime(), 1)),
+                    stageLeft + 5, y + STAGE_STATS_Y, MUTED);
             graphics.drawString(font, text("stage_thrust_direction", thrustDirection(card.performance().thrust())),
                     stageLeft + 5, y + 36, MUTED);
             if (card.descent() != null) {
@@ -462,6 +476,17 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             int thumb = Math.max(8, height * height / stageContentHeight);
             int top = viewTop + (height - thumb) * stageScroll / maxScroll();
             graphics.fill(right - 2, top, right, top + thumb, 0xFF768AA4);
+        }
+    }
+
+    private void drawStageTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        var card = stageAt(mouseX, mouseY);
+        if (card != null && card.lowLaunchTwr()) {
+            int y = viewTop + card.top() - stageScroll + STAGE_STATS_Y;
+            if (mouseY >= y && mouseY < y + font.lineHeight) {
+                var lines = font.split(text("low_launch_twr"), Math.min(240, width - 2 * LEFT));
+                graphics.renderTooltip(font, lines, mouseX, mouseY);
+            }
         }
     }
 
@@ -577,7 +602,9 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         if (stackMode && marker < 0) {
             return null;
         }
-        return new ShipPlacement.Request(hit.node(), marker, source.marker(), hit.normal(), source.normal(), hit.position(), turns, symmetry);
+        Vec3 contact = design.nodes().get(hit.node()).hull() == null ? hit.position()
+                : Vec3.atCenterOf(hit.block()).relative(hit.normal(), 0.5);
+        return new ShipPlacement.Request(hit.node(), marker, source.marker(), hit.normal(), source.normal(), contact, turns, symmetry);
     }
 
     @Override
@@ -640,7 +667,9 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                     BakedPart part = selectedPart();
                     int marker = stackMode && hit != null ? viewport.stackMarker(design, hit, frame) : -1;
                     var request = request(design, hit, source(part), marker);
-                    if (part != null && request != null) {
+                    // Hull previews already explain invalid placements without a round trip.
+                    if (part != null && request != null
+                            && (!design.hasHull() || ShipPlacement.place(design, part, request).error() == null)) {
                         PacketDistributor.sendToServer(new AssemblyNetworking.Place(menu.containerId, menu.revision(), selectedSlot, request));
                     }
                 }
@@ -738,7 +767,8 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
 
     private record StageAction(Action action, int index, int stage, Component label) {}
 
-    private record StageCard(int stage, int top, StagePerformance performance, Component descent, List<StageAction> actions) {
+    private record StageCard(int stage, int top, StagePerformance performance, Component descent, List<StageAction> actions,
+            boolean lowLaunchTwr) {
         int statsHeight() {
             return STATS + (descent == null ? 0 : 11);
         }

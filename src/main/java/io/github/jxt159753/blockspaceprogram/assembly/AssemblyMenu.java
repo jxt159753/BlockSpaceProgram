@@ -82,15 +82,15 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     }
 
     private static OptionalInt openWorldMenu(ServerPlayer player, MenuConstructor menu, boolean readOnly, String title) {
-        int maximumParts = (int) ShipFacilityLimits.parts(player).maximum();
-        double maximumMass = ShipFacilityLimits.mass(player).maximum();
-        int maximumHullBlocks = (int) ShipFacilityLimits.hullBlocks(player).maximum();
-        return player.openMenu(new SimpleMenuProvider(menu, Component.translatable("assembly.blockspaceprogram." + title)), buffer -> {
-            buffer.writeVarInt(maximumParts);
-            buffer.writeDouble(maximumMass);
-            buffer.writeBoolean(readOnly);
-            buffer.writeVarInt(maximumHullBlocks);
-        });
+        return player.openMenu(new SimpleMenuProvider(menu, Component.translatable("assembly.blockspaceprogram." + title)),
+                buffer -> writeOpenData(buffer, player, readOnly));
+    }
+
+    static void writeOpenData(RegistryFriendlyByteBuf buffer, ServerPlayer player, boolean readOnly) {
+        buffer.writeVarInt((int) ShipFacilityLimits.parts(player).maximum());
+        buffer.writeDouble(ShipFacilityLimits.mass(player).maximum());
+        buffer.writeBoolean(readOnly);
+        buffer.writeVarInt((int) ShipFacilityLimits.hullBlocks(player).maximum());
     }
 
     public static AssemblyMenu tableClient(int id, Inventory inventory, @Nullable RegistryFriendlyByteBuf data) {
@@ -304,6 +304,10 @@ public final class AssemblyMenu extends AbstractContainerMenu {
             sync(player, result.error(), 0);
             return;
         }
+        if (exceedsHullLayoutBudget(player, result.design())) {
+            sync(player, "hull_layout_limit", 0);
+            return;
+        }
         boolean blocked = ExhaustWarning.blocked(result.design(), design.nodes().size());
         ShipDesign before = design;
         design = result.design();
@@ -362,6 +366,9 @@ public final class AssemblyMenu extends AbstractContainerMenu {
                 ItemStack stack = inventorySlot(index);
                 if (stack.is(BlockSpaceProgram.SHIP_BLUEPRINT.get()) && !stack.has(BlockSpaceProgram.SHIP_DESIGN) && design.isValid()) {
                     var rejection = ShipFacilityLimits.checkParts(player, design);
+                    if (rejection == null) {
+                        rejection = ShipFacilityLimits.checkHullBlocks(player, design);
+                    }
                     if (rejection != null) {
                         sync(player, rejection);
                         return;
@@ -376,9 +383,11 @@ public final class AssemblyMenu extends AbstractContainerMenu {
             case LOAD -> {
                 ItemStack stack = inventorySlot(index);
                 var blueprint = stack.is(BlockSpaceProgram.SHIP_BLUEPRINT.get()) ? stack.get(BlockSpaceProgram.SHIP_DESIGN) : null;
-                if (blueprint != null && blueprint.hasHull()) {
-                    feedback = "load_hull_blueprint";
-                } else if (blueprint != null && blueprint.isValid()) {
+                if (blueprint != null && blueprint.isValid()) {
+                    if (exceedsHullLayoutBudget(player, blueprint)) {
+                        sync(player, "hull_layout_limit", 0);
+                        return;
+                    }
                     design = blueprint;
                     feedback = "loaded";
                 } else {
@@ -427,6 +436,10 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         if (history != null && history.record(before, design, operation)) {
             saveDraft(player);
         }
+    }
+
+    private static boolean exceedsHullLayoutBudget(ServerPlayer player, ShipDesign design) {
+        return design.hasHull() && design.flightLayoutBytes(player.registryAccess()) > ShipDesign.MAX_FLIGHT_LAYOUT_BYTES;
     }
 
     private void saveDraft(ServerPlayer player) {

@@ -1,0 +1,294 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "shape": "square",
+        "exposed_sides": "1"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_square_1"
+      }
+    },
+    {
+      "when": {
+        "shape": "square",
+        "exposed_sides": "2"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_square_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "shape": "square",
+        "exposed_sides": "3"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_square_3"
+      }
+    },
+    {
+      "when": {
+        "shape": "square",
+        "exposed_sides": "4"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_square_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "shape": "square",
+        "exposed_sides": "5"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_square_5"
+      }
+    },
+    {
+      "when": {
+        "shape": "square",
+        "exposed_sides": "6"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_square_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "shape": "square",
+        "exposed_sides": "7"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_square_7"
+      }
+    },
+    {
+      "when": {
+        "shape": "square",
+        "exposed_sides": "8"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_square_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "shape": "square",
+        "exposed_sides": "9"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_square_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "shape": "square",
+        "exposed_sides": "10"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_square_5",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "shape": "square",
+        "exposed_sides": "11"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_square_7",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "shape": "square",
+        "exposed_sides": "12"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_square_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "shape": "square",
+        "exposed_sides": "13"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_square_7",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "shape": "square",
+        "exposed_sides": "14"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_square_7",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "shape": "square",
+        "exposed_sides": "15"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_square_15"
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "exposed_sides": "1"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_square_1"
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "exposed_sides": "2"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_square_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "exposed_sides": "3"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_rounded_3"
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "exposed_sides": "4"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_square_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "exposed_sides": "5"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_square_5"
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "exposed_sides": "6"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_rounded_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "exposed_sides": "7"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_rounded_7"
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "exposed_sides": "8"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_square_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "exposed_sides": "9"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_rounded_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "exposed_sides": "10"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_square_5",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "exposed_sides": "11"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_rounded_7",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "exposed_sides": "12"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_rounded_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "exposed_sides": "13"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_rounded_7",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "exposed_sides": "14"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_rounded_7",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "exposed_sides": "15"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/shroud_rounded_15"
+      }
+    }
+  ]
+}

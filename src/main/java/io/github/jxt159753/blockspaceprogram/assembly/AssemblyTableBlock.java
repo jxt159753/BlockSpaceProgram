@@ -22,10 +22,9 @@ public final class AssemblyTableBlock extends Block {
             if (!player.getAbilities().mayBuild || !level.mayInteract(player, pos)) {
                 return InteractionResult.FAIL;
             }
-            int maximumParts = (int) ShipFacilityLimits.parts(serverPlayer).maximum();
             serverPlayer.openMenu(new SimpleMenuProvider(
                     (id, inventory, owner) -> new AssemblyMenu(id, inventory, ContainerLevelAccess.create(level, pos)),
-                    getName()), buffer -> buffer.writeVarInt(maximumParts)).ifPresent(id -> {
+                    getName()), buffer -> AssemblyMenu.writeOpenData(buffer, serverPlayer, false)).ifPresent(id -> {
                         if (serverPlayer.containerMenu instanceof AssemblyMenu menu && menu.containerId == id) {
                             menu.loadDraft(serverPlayer);
                         }

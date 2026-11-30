@@ -20,7 +20,7 @@
         "face": "down"
       },
       "performance": {
-        "thrust": 12000,
+        "thrust": 80000,
         "vacuum_specific_impulse": 350,
         "sea_level_specific_impulse": 235
       },

@@ -1,0 +1,57 @@
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
+
+abstract class PreparePlaneSeparationSources extends DefaultTask {
+    @InputDirectory @PathSensitive(PathSensitivity.RELATIVE)
+    abstract DirectoryProperty getBaseSources()
+
+    @InputFile @PathSensitive(PathSensitivity.NONE)
+    abstract RegularFileProperty getIntegrationPatch()
+
+    @OutputDirectory
+    abstract DirectoryProperty getPatchedSources()
+
+    @Inject
+    abstract FileSystemOperations getFiles()
+
+    @Inject
+    abstract ExecOperations getProcesses()
+
+    @TaskAction
+    void prepare() {
+        files.sync {
+            from baseSources
+            into patchedSources
+        }
+        File output = patchedSources.get().asFile
+        String patch = integrationPatch.get().asFile.getText('UTF-8').replace('\r\n', '\n')
+        processes.exec {
+            workingDir output
+            environment 'GIT_CEILING_DIRECTORIES', output.parent
+            standardInput = new ByteArrayInputStream(patch.getBytes('UTF-8'))
+            commandLine 'git', 'apply', '--whitespace=nowarn', '-'
+        }
+    }
+}
+
+def experiment = 'experiments/plane-separation'
+def prepare = tasks.register('preparePlaneSeparationSources', PreparePlaneSeparationSources) {
+    baseSources = layout.projectDirectory.dir('src/main')
+    integrationPatch = layout.projectDirectory.file("${experiment}/integration.patch")
+    patchedSources = layout.buildDirectory.dir('generated/planeSeparationSources')
+}
+sourceSets.main.java.setSrcDirs(["${experiment}/java"])
+sourceSets.main.java.srcDir(prepare.flatMap { it.patchedSources.dir('java') })
+sourceSets.main.resources {
+    setSrcDirs(["${experiment}/resources", 'src/generated/resources'])
+    srcDir prepare.flatMap { it.patchedSources.dir('resources') }
+    srcDir tasks.named('generateModMetadata')
+}
+neoForge.setAccessTransformers(file('src/main/resources/META-INF/accesstransformer.cfg'))
+sourceSets.test.java.srcDir "${experiment}/test"
+
+tasks.register('planeSeparationBenchmark', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'io.github.jxt159753.blockspaceprogram.assembly.PlaneSeparationBenchmark'
+    workingDir layout.buildDirectory
+}

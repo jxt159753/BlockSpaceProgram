@@ -1,7 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
 final class ExhaustImpact {
-    private static final double REFERENCE_THRUST = 24_000;
+    private static final double REFERENCE_THRUST = 160_000;
     private static final double MAX_RANGE = 24;
     private static final double MAX_PARTICLES_PER_OUTLET = 22;
 

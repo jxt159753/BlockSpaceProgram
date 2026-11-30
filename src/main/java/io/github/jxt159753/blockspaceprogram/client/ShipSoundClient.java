@@ -182,7 +182,7 @@ public final class ShipSoundClient {
         }
 
         void update(int tick, Playback playback, Emitter emitter, float throttle, boolean initialized) {
-            double power = emitter.thrust / 12_000;
+            double power = emitter.thrust / 80_000;
             float gain = 0.2F - 0.8F * (float) Math.expm1(-power);
             double range = Math.min(96, 20 + 24 * Math.sqrt(power));
             boolean working = emitter.thrust > 0;
