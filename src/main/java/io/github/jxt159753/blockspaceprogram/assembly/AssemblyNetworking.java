@@ -280,6 +280,14 @@ public final class AssemblyNetworking {
                 }
                 stagedLinks.add(link.withStage(stage));
             }
+            for (var fairing : HullFairings.groups(design)) {
+                if (fairing.valid()) {
+                    int stage = separators.get(fairing.links().getFirst());
+                    if (fairing.links().stream().anyMatch(index -> separators.get(index) != stage)) {
+                        return null;
+                    }
+                }
+            }
             return new ShipDesign(stagedNodes, stagedLinks, stageCount);
         }
 

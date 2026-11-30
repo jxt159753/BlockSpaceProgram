@@ -77,8 +77,8 @@ final class AssemblyViewport {
         zoomFactor = Mth.clamp(zoomFactor * (float) Math.pow(1.2, amount), 0.45F, 6.0F);
     }
 
-    void showHull(ShipDesign design) {
-        hull = design.hasHull() ? new HullPreview(design) : null;
+    void showHull(ShipDesign design, boolean diagnoseFairings) {
+        hull = design.hasHull() ? new HullPreview(design, diagnoseFairings) : null;
     }
 
     @Nullable
@@ -196,7 +196,7 @@ final class AssemblyViewport {
                 continue;
             }
             if (hull != null) {
-                renderBox(pose, lines, node.bounds(), HullPreview.nodeColor(branch.node()));
+                renderBox(pose, lines, node.bounds(), hull.color(branch.node()));
             }
             if (showPorts) {
                 for (int marker = 0; marker < node.part().connectors().size(); marker++) {

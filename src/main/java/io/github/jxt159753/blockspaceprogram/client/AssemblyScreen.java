@@ -14,6 +14,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.StagePerformance;
 import io.github.jxt159753.blockspaceprogram.facility.Facility;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphics;
@@ -163,7 +164,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         ShipDesign design = menu.design();
         if (hullRevision != menu.revision()) {
-            viewport.showHull(design);
+            viewport.showHull(design, menu.isHullPreview());
             hullRevision = menu.revision();
         }
         if (design != shownDesign) {
@@ -221,7 +222,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             graphics.drawString(font, text("world_fuel_capacity", facility.quantity(fuelCapacity)),
                     LEFT, viewTop - 12, WHITE);
             if (!menu.readOnly()) {
-                assemble.active = !design.nodes().isEmpty();
+                assemble.active = !design.nodes().isEmpty() && (viewport.hull() == null || !viewport.hull().hasFairingError());
             }
         } else {
             drawInventory(graphics, mouseX, mouseY);
@@ -321,7 +322,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         int labelWidth = labels.stream().mapToInt(font::width).max().orElse(0);
         graphics.fill(x - 2, y - 2, x + labelWidth + 2, y + labels.size() * font.lineHeight + 1, 0xDE131D2B);
         for (var line : labels) {
-            graphics.drawString(font, line, x, y, viewport.hull() != null ? HullPreview.nodeColor(hit.node()) : WHITE);
+            graphics.drawString(font, line, x, y, viewport.hull() != null ? viewport.hull().color(hit.node()) : WHITE);
             y += font.lineHeight;
         }
     }
@@ -334,7 +335,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         int x = LEFT + 5;
         int y = viewBottom - font.lineHeight - 5;
         var separations = text("hull_separation_faces", hull.separationCount());
-        var bypasses = text("hull_bypassed_faces", hull.bypassCount());
+        var bypasses = text(hull.hasFairingError() ? "hull_problem_faces" : "hull_bypassed_faces", hull.bypassCount());
         boolean hasBypasses = hull.bypassCount() > 0;
         int top = hasBypasses ? y - font.lineHeight : y;
         int labelWidth = hasBypasses ? Math.max(font.width(separations), font.width(bypasses)) : font.width(separations);
@@ -379,9 +380,23 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         for (int i = 0; i < design.stageCount(); i++) {
             actions.add(new ArrayList<>());
         }
+        var fairingLinks = new BitSet(design.links().size());
+        var hull = viewport.hull();
+        if (hull != null) {
+            for (var fairing : hull.fairings()) {
+                if (fairing.valid()) {
+                    int link = fairing.links().getFirst();
+                    int stage = design.links().get(link).separationStage();
+                    actions.get(stage).add(new StageAction(Action.MOVE_SEPARATOR, link, stage, text("fairing_action")));
+                }
+                if (fairing.valid() || hull.hasFairingError()) {
+                    fairing.links().forEach(fairingLinks::set);
+                }
+            }
+        }
         for (int link = 0; link < design.links().size(); link++) {
             var edge = design.links().get(link);
-            if (edge.separable()) {
+            if (edge.separationStage() >= 0 && !fairingLinks.get(link)) {
                 int stage = edge.separationStage();
                 actions.get(stage).add(new StageAction(Action.MOVE_SEPARATOR, link, stage, text("separator_action", edge.second().node() + 1)));
             }
