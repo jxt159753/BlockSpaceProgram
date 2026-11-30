@@ -35,6 +35,7 @@ import io.github.jxt159753.blockspaceprogram.part.BakingTableBlock;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
 import io.github.jxt159753.blockspaceprogram.part.CommandSeatBlock;
 import io.github.jxt159753.blockspaceprogram.part.CombustionChamberBlock;
+import io.github.jxt159753.blockspaceprogram.part.FairingPanelBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
 import io.github.jxt159753.blockspaceprogram.part.NozzleSegmentBlock;
@@ -176,8 +177,8 @@ public final class BlockSpaceProgram {
     public static final DeferredBlock<RcsQuadBlock> RCS_QUAD = BLOCKS.registerBlock(
             "rcs_quad", RcsQuadBlock::new,
             BlockBehaviour.Properties.of().strength(3.0F, 6.0F).requiresCorrectToolForDrops().noOcclusion());
-    public static final DeferredBlock<Block> FAIRING_PANEL = BLOCKS.registerSimpleBlock(
-            "fairing_panel", BlockBehaviour.Properties.of().strength(2.0F));
+    public static final DeferredBlock<FairingPanelBlock> FAIRING_PANEL = BLOCKS.registerBlock(
+            "fairing_panel", FairingPanelBlock::new, BlockBehaviour.Properties.of().strength(2.0F));
     public static final DeferredBlock<Block> HEAT_SHIELD = BLOCKS.registerSimpleBlock(
             "heat_shield", BlockBehaviour.Properties.of().strength(3.0F, 6.0F).requiresCorrectToolForDrops());
     public static final DeferredBlock<FuelTankBlock> FUEL_TANK = BLOCKS.registerBlock(

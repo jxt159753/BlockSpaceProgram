@@ -3,12 +3,16 @@ package io.github.jxt159753.blockspaceprogram.client.mixin;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.client.LoadedSurface;
 import io.github.jxt159753.blockspaceprogram.client.PlanetSkyClient;
+import io.github.jxt159753.blockspaceprogram.part.FairingPanelBlock;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.LevelTimeAccess;
 import net.minecraft.world.phys.Vec3;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -16,9 +20,36 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(ClientLevel.class)
 abstract class ClientLevelMixin implements LevelTimeAccess {
+    @Shadow @Final private LevelRenderer levelRenderer;
+
     @Inject(method = "setBlocksDirty", at = @At("TAIL"))
     private void bsp$updateSurfaceColumn(BlockPos pos, BlockState oldState, BlockState newState, CallbackInfo ci) {
         LoadedSurface.blockChanged((ClientLevel) (Object) this, pos);
+    }
+
+    @Inject(method = "setBlocksDirty", at = @At("TAIL"))
+    private void bsp$updateFairingSlopes(BlockPos pos, BlockState oldState, BlockState newState, CallbackInfo ci) {
+        var level = (ClientLevel) (Object) this;
+        int x = pos.getX(), y = pos.getY(), z = pos.getZ();
+        if (!bsp$crossesSecondNeighbor(x) && !bsp$crossesSecondNeighbor(y) && !bsp$crossesSecondNeighbor(z)) {
+            return;
+        }
+        if (FairingPanelBlock.isPanel(oldState) != FairingPanelBlock.isPanel(newState)
+                || (oldState.isAir() != newState.isAir() && FairingPanelBlock.isPanel(level.getBlockState(pos.above(2))))) {
+            // Vanilla and Sodium pad block ranges differently. Mark the affected sections directly.
+            for (int sx = (x - 2) >> 4; sx <= (x + 2) >> 4; sx++) {
+                for (int sy = (y - 2) >> 4; sy <= (y + 2) >> 4; sy++) {
+                    for (int sz = (z - 2) >> 4; sz <= (z + 2) >> 4; sz++) {
+                        levelRenderer.setSectionDirty(sx, sy, sz);
+                    }
+                }
+            }
+        }
+    }
+
+    private static boolean bsp$crossesSecondNeighbor(int coordinate) {
+        int local = coordinate & 15;
+        return local == 1 || local == 14;
     }
 
     // Vanilla uses the cosine of this angle for its lightmap, cloud color, and fog.

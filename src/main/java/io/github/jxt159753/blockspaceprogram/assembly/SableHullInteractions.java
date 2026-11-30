@@ -7,7 +7,7 @@ import dev.ryanhcode.sable.mixinterface.entity.entity_sublevel_collision.LevelEx
 import dev.ryanhcode.sable.mixinterface.player_freezing.PlayerFreezeExtension;
 import dev.ryanhcode.sable.network.packets.tcp.ClientboundFreezePlayerPacket;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
-import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
+import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
@@ -53,9 +53,9 @@ final class SableHullInteractions {
             var level = player.serverLevel();
             var pos = event.getPos();
             boolean emptyHands = player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty();
-            boolean flyingTank = (emptyHands || event.getItemStack().getItem() instanceof DyeItem)
-                    && level.getBlockState(pos).getBlock() instanceof FuelTankBlock && inSubLevel(level, pos);
-            if (flyingTank && (!emptyHands || player.isShiftKeyDown())) {
+            boolean flyingPanel = (emptyHands || event.getItemStack().getItem() instanceof DyeItem)
+                    && level.getBlockState(pos).getBlock() instanceof ConnectedHullBlock && inSubLevel(level, pos);
+            if (flyingPanel && (!emptyHands || player.isShiftKeyDown())) {
                 notifyPlayer(player);
                 event.setCancellationResult(InteractionResult.CONSUME);
                 event.setCanceled(true);
@@ -65,7 +65,7 @@ final class SableHullInteractions {
             if (result != InteractionResult.PASS) {
                 event.setCancellationResult(result);
                 event.setCanceled(true);
-            } else if (flyingTank) {
+            } else if (flyingPanel) {
                 event.setUseBlock(TriState.FALSE);
             }
         }
