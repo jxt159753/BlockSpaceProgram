@@ -2,7 +2,7 @@ name: Publish Wiki
 
 on:
   push:
-    branches: [main, codex/issue-249-player-wiki]
+    branches: [main]
     paths:
       - 'wiki/**'
       - '.github/scripts/publish-wiki.sh'
