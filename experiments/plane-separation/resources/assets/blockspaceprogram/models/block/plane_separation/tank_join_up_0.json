@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "blockspaceprogram:models/block/plane_separation/tank_join_up_0.obj",
+  "flip_v": true,
+  "textures": {
+    "particle": "blockspaceprogram:block/plane_separation/paint"
+  }
+}

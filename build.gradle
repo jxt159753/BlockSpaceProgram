@@ -189,3 +189,7 @@ if (providers.gradleProperty('surfaceColorMap').isPresent()) {
 if (providers.gradleProperty('functionBlockModels').isPresent()) {
     apply from: 'experiments/function-block-models/function-block-models.gradle'
 }
+
+if (providers.gradleProperty('planeSeparation').isPresent()) {
+    apply from: 'experiments/plane-separation/plane-separation.gradle'
+}
