@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.Action;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.OptionalInt;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -66,7 +67,8 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         openWorldMenu(player, menu, readOnly, "pod");
     }
 
-    static void openHull(ServerPlayer player, HullAssembly.Target target, HullAssembly.Snapshot snapshot) {
+    static void openHull(ServerPlayer player, HullAssembly.Target target, HullAssembly.Snapshot snapshot,
+            @Nullable Component error) {
         var opened = openWorldMenu(player, (id, inventory, owner) -> {
             var menu = new AssemblyMenu(id, inventory, BlockSpaceProgram.HULL_PREVIEW_MENU.get(),
                     ContainerLevelAccess.NULL, null, null, false, 0, 0, 0);
@@ -77,7 +79,8 @@ public final class AssemblyMenu extends AbstractContainerMenu {
             return menu;
         }, false, "hull_preview");
         if (opened.isPresent() && player.containerMenu instanceof AssemblyMenu menu && menu.hullTarget == target) {
-            menu.sync(player, "", 0, hullExhaustWarning(target, snapshot));
+            menu.sync(player, "", 0, error == null ? hullExhaustWarning(target, snapshot)
+                    : error.copy().withStyle(ChatFormatting.GOLD));
         }
     }
 
@@ -481,21 +484,28 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     }
 
     void confirmHull(ServerPlayer player, AssemblyNetworking.ConfirmHull request) {
-        if (hullTarget == null || hullSnapshot == null) {
+        if (hullTarget == null) {
             return;
         }
         var current = HullAssembly.inspect(hullTarget);
         var snapshot = current.snapshot();
-        if (!hullSnapshot.equals(snapshot)) {
+        if (!Objects.equals(hullSnapshot, snapshot)) {
             hullSnapshot = snapshot;
             design = hullSnapshot == null ? ShipDesign.EMPTY : hullSnapshot.design();
             revision++;
             var notice = Component.translatable("assembly.blockspaceprogram.hull_structure_changed");
-            var detail = snapshot == null ? current.error() : hullExhaustWarning(hullTarget, snapshot);
+            var detail = current.error() == null && snapshot != null ? hullExhaustWarning(hullTarget, snapshot) : current.error();
             if (detail != null) {
                 notice.append(" ").append(detail);
             }
             sync(player, notice.withStyle(ChatFormatting.GOLD));
+            return;
+        }
+        if (current.error() != null || snapshot == null) {
+            if (current.error() != null) {
+                player.displayClientMessage(current.error(), true);
+                sync(player, current.error());
+            }
             return;
         }
         var staged = request.apply(snapshot.design());

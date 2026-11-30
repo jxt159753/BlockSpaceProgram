@@ -83,6 +83,7 @@ public final class HullAssembly {
         var nearbyParts = level.getEntitiesOfClass(PlacedPartEntity.class, bounds.inflate(BakedPart.MAX_SIDE),
                 PlacedPartEntity::isPickable);
         nearbyParts.sort(Comparator.comparing(PlacedPartEntity::getUUID));
+        boolean hasFairing = structure.values().stream().anyMatch(HullFairings::isPanel);
         for (var part : nearbyParts) {
             AABB box = wrapping.nearestCopy(origin, part.getBoundingBox());
             if (sharesCell(box, structure)) {
@@ -91,7 +92,7 @@ public final class HullAssembly {
             var group = data.group(part);
             int member = group.indexOf(part.getUUID());
             var contact = contact(level, box, structure, start, Node.placed(part.part(), pose(part, origin, wrapping)),
-                    group.links(), member);
+                    group.links(), member, hasFairing);
             if (contact != null) {
                 contacts.put(part, contact);
                 groups.putIfAbsent(group, new ArrayList<>());
@@ -115,15 +116,23 @@ public final class HullAssembly {
         }
         var parts = groups.values().stream().flatMap(List::stream).toList();
         var raw = design(regions, partition, start, origin, contacts, groups, parts, wrapping);
+        var fairingProblem = HullFairings.groups(raw).stream().filter(group -> !group.valid()).findFirst().orElse(null);
+        Component fairingRejection = fairingProblem == null ? null : message(fairingProblem.error(),
+                wrapping.fold(start.offset(fairingProblem.warnings().getFirst().block())).toShortString());
         int root = closestPod(raw.nodes(), click.subtract(origin));
-        if (root < 0) {
+        if (root < 0 && fairingRejection == null) {
             return Inspection.rejected("hull_root");
         }
         var order = new ArrayList<>(IntStream.range(0, raw.nodes().size()).boxed().toList());
-        order.remove(root);
-        order.addFirst(root);
+        if (root > 0) {
+            order.remove(root);
+            order.addFirst(root);
+        }
         var design = defaultStages(raw.subset(order, Set.of(), BlockPos.ZERO));
-        if (!design.isValid()) {
+        if (fairingRejection != null && !design.isValidLayout()) {
+            return new Inspection(null, fairingRejection);
+        }
+        if (fairingRejection == null && !design.isValid()) {
             var reachable = new BitSet(order.size());
             design.tree(Set.of()).forEach(branch -> reachable.set(branch.node()));
             for (int node = reachable.nextClearBit(0); node < order.size(); node = reachable.nextClearBit(node + 1)) {
@@ -139,7 +148,7 @@ public final class HullAssembly {
             return Inspection.rejected("hull_layout_limit");
         }
         return new Inspection(new Snapshot(design, structure, groups, parts, raw.nodes().subList(0, parts.size()),
-                partition.bypass()), null);
+                partition.bypass()), fairingRejection);
     }
 
     @Nullable
@@ -263,8 +272,9 @@ public final class HullAssembly {
 
     @Nullable
     private static Contact contact(ServerLevel level, AABB box, Map<BlockPos, BlockState> structure, BlockPos origin,
-            Node part, List<Link> groupLinks, int member) {
+            Node part, List<Link> groupLinks, int member, boolean hasFairing) {
         Contact rigid = null;
+        Contact separable = null;
         for (BlockPos cell : WorldPartPlacement.coveredBlocks(box)) {
             for (Direction normal : Direction.values()) {
                 BlockPos block = cell.relative(normal.getOpposite());
@@ -273,19 +283,29 @@ public final class HullAssembly {
                     continue;
                 }
                 BlockPos local = block.subtract(origin);
-                for (int i = 0; i < part.part().connectors().size(); i++) {
-                    int marker = i;
-                    Vec3 face = ShipPlacement.hullSeparatorContact(part, marker, local, normal);
-                    if (face != null && groupLinks.stream().noneMatch(link -> link.uses(member, marker))) {
-                        return new Contact(block, face, normal, marker);
+                boolean panel = HullFairings.isPanel(state);
+                if (panel || separable == null) {
+                    for (int marker = 0; marker < part.part().connectors().size(); marker++) {
+                        int index = marker;
+                        Vec3 face = ShipPlacement.hullSeparatorContact(part, marker, local, normal);
+                        if (face != null && groupLinks.stream().noneMatch(link -> link.uses(member, index))) {
+                            separable = new Contact(block, face, normal, marker);
+                            if (panel || !hasFairing) {
+                                return separable;
+                            }
+                            break;
+                        }
                     }
                 }
-                if (rigid == null && ShipPlacement.coversHullFace(box, block, normal)) {
+                if ((panel || rigid == null) && ShipPlacement.coversHullFace(box, block, normal)) {
                     rigid = new Contact(block, Vec3.atCenterOf(local).relative(normal, 0.5), normal, -1);
+                    if (panel) {
+                        return rigid;
+                    }
                 }
             }
         }
-        return rigid;
+        return separable == null ? rigid : separable;
     }
 
     private static ShipDesign design(List<HullRegion> regions, Partition partition, BlockPos start, Vec3 origin,
@@ -343,7 +363,7 @@ public final class HullAssembly {
         var pending = new ArrayDeque<Cell>();
         for (BlockPos pos : structure.keySet()) {
             var start = cells.get(pos.asLong());
-            if (start.owner >= 0) {
+            if (start.owner >= 0 || HullFairings.isPanel(start.state)) {
                 continue;
             }
             int index = regions.size();
@@ -360,7 +380,8 @@ public final class HullAssembly {
                         continue;
                     }
                     var next = cells.get(BlockPos.offset(cell.key, direction));
-                    if (next != null && next.owner < 0 && rigid(support, next.state, direction)) {
+                    if (next != null && next.owner < 0 && !HullFairings.isPanel(next.state)
+                            && rigid(support, next.state, direction)) {
                         next.owner = index;
                         pending.add(next);
                     }
@@ -401,7 +422,7 @@ public final class HullAssembly {
                 bypass = warnings.getFirst().block();
             }
         }
-        return new Partition(regions, owners, cuts, bypass);
+        return HullFairings.split(structure, new Partition(regions, owners, cuts, bypass));
     }
 
     private static Long2ObjectOpenHashMap<Cell> indexCells(Map<BlockPos, BlockState> structure) {
@@ -417,6 +438,9 @@ public final class HullAssembly {
         var faces = new ArrayList<PlaneFace>();
         // Seed in structure order so a fully marked plane keeps its original anchor and face order.
         for (var entry : structure.entrySet()) {
+            if (!structural(entry.getValue())) {
+                continue;
+            }
             Direction direction = separationNormal(entry.getValue());
             if (direction == null) {
                 continue;
@@ -472,7 +496,12 @@ public final class HullAssembly {
     }
 
     private static boolean structural(@Nullable BlockState state) {
-        return state != null && !state.isAir() && !(state.getBlock() instanceof InterstageShroudBlock);
+        return state != null && !state.isAir() && !(state.getBlock() instanceof InterstageShroudBlock)
+                && !HullFairings.isPanel(state);
+    }
+
+    private static boolean shroud(@Nullable BlockState state) {
+        return state != null && state.getBlock() instanceof InterstageShroudBlock && !HullFairings.isPanel(state);
     }
 
     private static List<List<CutFace>> shroudContacts(Map<BlockPos, BlockState> structure) {
@@ -480,7 +509,7 @@ public final class HullAssembly {
         var seen = new HashSet<BlockPos>();
         var pending = new ArrayDeque<BlockPos>();
         for (var entry : structure.entrySet()) {
-            if (!(entry.getValue().getBlock() instanceof InterstageShroudBlock) || !seen.add(entry.getKey())) {
+            if (!shroud(entry.getValue()) || !seen.add(entry.getKey())) {
                 continue;
             }
             var contacts = new ArrayList<CutFace>();
@@ -493,7 +522,7 @@ public final class HullAssembly {
                     var neighbor = structure.get(adjacent);
                     if (structural(neighbor) && side != support) {
                         contacts.add(new CutFace(pos, side));
-                    } else if (neighbor != null && neighbor.getBlock() instanceof InterstageShroudBlock && seen.add(adjacent)) {
+                    } else if (shroud(neighbor) && seen.add(adjacent)) {
                         pending.add(adjacent);
                     }
                 }
@@ -546,6 +575,11 @@ public final class HullAssembly {
         return owners.get(face.block()) == pair.first() ? face : oppositeFace(face);
     }
 
+    static void addCut(Partition partition, CutFace face) {
+        var pair = regionPair(partition.owners(), face);
+        partition.cuts().computeIfAbsent(pair, key -> new LinkedHashSet<>()).add(orientedFace(partition.owners(), pair, face));
+    }
+
     private static CutFace canonicalFace(CutFace face) {
         return face.normal().getAxisDirection() == Direction.AxisDirection.POSITIVE ? face : oppositeFace(face);
     }
@@ -582,6 +616,11 @@ public final class HullAssembly {
     static ShipDesign defaultStages(ShipDesign design) {
         // Rigidly attached parts share depth, ignition and the same tank group.
         int[] groups = StagePerformance.tankGroups(design);
+        var fairings = HullFairings.groups(design).stream().filter(HullFairings.Group::valid).toList();
+        var fairingLinks = new BitSet(design.links().size());
+        for (var fairing : fairings) {
+            fairing.links().forEach(fairingLinks::set);
+        }
         int[] depths = new int[groups.length];
         Arrays.fill(depths, -1);
         depths[groups[0]] = 0;
@@ -590,7 +629,11 @@ public final class HullAssembly {
         pending.add(groups[0]);
         while (!pending.isEmpty()) {
             int group = pending.remove();
-            for (var link : design.links()) {
+            for (int i = 0; i < design.links().size(); i++) {
+                if (fairingLinks.get(i)) {
+                    continue;
+                }
+                var link = design.links().get(i);
                 int first = groups[link.first().node()];
                 int second = groups[link.second().node()];
                 int next = first == group ? second : second == group ? first : -1;
@@ -601,28 +644,59 @@ public final class HullAssembly {
                 }
             }
         }
-        var links = new ArrayList<Link>();
+        int[] linkStages = new int[design.links().size()];
+        Arrays.fill(linkStages, -1);
         int last = deepest;
-        for (var link : design.links()) {
-            if (link.separable()) {
+        for (int i = 0; i < design.links().size(); i++) {
+            var link = design.links().get(i);
+            if (link.separable() && !fairingLinks.get(i)) {
                 int depth = Math.max(depths[groups[link.first().node()]], depths[groups[link.second().node()]]);
-                int stage = deepest - depth + 1;
-                links.add(link.withStage(stage));
-                last = Math.max(last, stage);
-            } else {
-                links.add(link);
+                linkStages[i] = deepest - depth + 1;
+                last = Math.max(last, linkStages[i]);
             }
         }
         int parachuteStage = last + 1;
-        int stages = parachuteStage;
+        var engines = new BitSet(groups.length);
+        for (int i = 0; i < groups.length; i++) {
+            if (design.nodes().get(i).hasType(PartType.ENGINE)) {
+                engines.set(groups[i]);
+            }
+        }
+        var insertions = new HashMap<Integer, List<HullFairings.Group>>();
+        for (var fairing : fairings) {
+            int supportGroup = groups[fairing.support()];
+            int before = engines.get(supportGroup) ? deepest - depths[supportGroup] + 1 : parachuteStage;
+            insertions.computeIfAbsent(before, key -> new ArrayList<>()).add(fairing);
+            for (int lobe : fairing.nodes()) {
+                depths[groups[lobe]] = depths[supportGroup];
+            }
+        }
+        int[] shifted = new int[parachuteStage + 1];
+        int stage = 0;
+        for (int i = 0; i < shifted.length; i++) {
+            for (var fairing : insertions.getOrDefault(i, List.of())) {
+                for (int link : fairing.links()) {
+                    linkStages[link] = stage;
+                }
+                stage++;
+            }
+            shifted[i] = stage++;
+        }
+        var links = new ArrayList<Link>();
+        for (int i = 0; i < design.links().size(); i++) {
+            var link = design.links().get(i);
+            int original = linkStages[i];
+            links.add(original < 0 ? link : link.withStage(fairingLinks.get(i) ? original : shifted[original]));
+        }
+        int stages = shifted[parachuteStage];
         var nodes = new ArrayList<Node>();
         for (int i = 0; i < groups.length; i++) {
             var node = design.nodes().get(i);
             boolean parachute = node.hasType(PartType.PARACHUTE);
-            nodes.add(new Node(node.part(), node.pose(), node.hasType(PartType.ENGINE) ? deepest - depths[groups[i]] : -1,
-                    parachute ? parachuteStage : -1, node.hull()));
+            int ignition = node.hasType(PartType.ENGINE) ? shifted[deepest - depths[groups[i]]] : -1;
+            nodes.add(new Node(node.part(), node.pose(), ignition, parachute ? shifted[parachuteStage] : -1, node.hull()));
             if (parachute) {
-                stages = parachuteStage + 1;
+                stages = shifted[parachuteStage] + 1;
             }
         }
         return new ShipDesign(nodes, links, stages);

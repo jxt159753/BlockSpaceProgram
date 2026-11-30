@@ -23,6 +23,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -1541,7 +1542,11 @@ public final class SableShipFlight implements ShipFlightControl {
                 var linear = angular.cross(offset, new Vector3d()).add(vector(previous.velocity()));
                 next.setMotion(new Motion(vec(center), vec(linear), orientation, previous.angularVelocity()));
             }
+            var fairingCuts = separateFairings(design, cuts, componentForPart, fragments, previous.orientation());
             for (int index : cuts) {
+                if (fairingCuts.contains(index)) {
+                    continue;
+                }
                 var link = design.links().get(index);
                 int first = componentForPart[link.first().node()];
                 int second = componentForPart[link.second().node()];
@@ -1597,6 +1602,57 @@ public final class SableShipFlight implements ShipFlightControl {
         removeBodyNow();
         cleanupDebris(level);
         return fragments.subList(1, fragments.size()).stream().map(fragment -> fragment.flight.ship.getUUID()).toList();
+    }
+
+    private Set<Integer> separateFairings(ShipDesign design, Set<Integer> cuts, int[] components,
+            List<Fragment> fragments, Quaterniondc orientation) {
+        var handled = new HashSet<Integer>();
+        var kicksBySupport = new LinkedHashMap<SableShipFlight, List<FairingLobe>>();
+        for (var fairing : HullFairings.groups(design)) {
+            if (!fairing.valid() || !cuts.containsAll(fairing.links())) {
+                continue;
+            }
+            handled.addAll(fairing.links());
+            var support = fragments.get(components[fairing.support()]).flight;
+            var axis = fairing.axis();
+            var direction = orientation.transform(new Vector3d(axis.getStepX(), axis.getStepY(), axis.getStepZ()));
+            var base = vector(worldPoint(fairing.base()));
+            var lobes = fairing.nodes().stream().map(node -> fragments.get(components[node]).flight).toList();
+            var bodies = lobes.stream().map(lobe -> new FairingSeparation.Body(
+                    lobe.body.subLevel().logicalPose().position().sub(base, new Vector3d()), lobe.mass())).toList();
+            var radials = FairingSeparation.radials(direction, bodies);
+            for (int i = 0; i < lobes.size(); i++) {
+                var radial = radials.get(i);
+                if (radial.radial().lengthSquared() == 0) {
+                    int node = fairing.nodes().get(i);
+                    var links = fairing.links().stream().filter(index -> design.links().get(index).other(node) >= 0).toList();
+                    int fallback = links.stream().filter(index -> design.links().get(index).other(node) == fairing.support())
+                            .findFirst().orElse(links.getFirst());
+                    handled.remove(fallback);
+                } else {
+                    kicksBySupport.computeIfAbsent(support, key -> new ArrayList<>()).add(new FairingLobe(lobes.get(i), radial));
+                }
+            }
+        }
+        kicksBySupport.forEach((support, lobes) -> {
+            var kicks = FairingSeparation.kicks(lobes.stream().map(FairingLobe::radial).toList(), support.mass(), SEPARATION_SPEED);
+            var reaction = new Vector3d();
+            for (int i = 0; i < lobes.size(); i++) {
+                var kick = kicks.get(i);
+                lobes.get(i).flight().pushAtCenter(kick.impulse(), kick.spin());
+                reaction.sub(kick.impulse());
+            }
+            support.pushAtCenter(reaction, new Vector3d());
+        });
+        return handled;
+    }
+
+    private record FairingLobe(SableShipFlight flight, FairingSeparation.Lobe radial) {}
+
+    private void pushAtCenter(Vector3dc impulse, Vector3dc spin) {
+        var subLevel = body.subLevel();
+        var velocity = impulse.mul(subLevel.getMassTracker().getInverseMass(), new Vector3d());
+        body.pipeline().addLinearAndAngularVelocity(subLevel, velocity, spin);
     }
 
     private void push(Vec3 worldAnchor, Vector3dc worldImpulse) {

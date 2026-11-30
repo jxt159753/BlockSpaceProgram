@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.jxt159753.blockspaceprogram.assembly.HullAssembly;
+import io.github.jxt159753.blockspaceprogram.assembly.HullFairings;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart.StructureBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
@@ -31,12 +32,17 @@ final class HullPreview {
     private final List<Edge> outlines;
     private final List<AABB> separations = new ArrayList<>();
     private final Set<AABB> bypasses = new LinkedHashSet<>();
+    private final List<HullFairings.Group> fairings;
+    private final int[] colorNodes;
+    private final boolean fairingError;
 
-    HullPreview(ShipDesign design) {
+    HullPreview(ShipDesign design, boolean diagnoseFairings) {
         var states = new ArrayList<StructureBlock>();
         var structure = new LinkedHashMap<BlockPos, BlockState>();
         var owners = new HashMap<BlockPos, Integer>();
+        colorNodes = new int[design.nodes().size()];
         for (int i = 0; i < design.nodes().size(); i++) {
+            colorNodes[i] = i;
             var node = design.nodes().get(i);
             if (node.hull() == null) {
                 nodeBounds.add(List.of(node.bounds()));
@@ -76,6 +82,20 @@ final class HullPreview {
         }
         for (var face : HullAssembly.bypassedFaces(structure, owners, staged)) {
             bypasses.add(AssemblyViewport.surfaceFace(new AABB(face.block()), face.normal()));
+        }
+        var groups = HullFairings.groups(design);
+        fairings = groups.stream().filter(HullFairings.Group::valid).toList();
+        fairingError = diagnoseFairings && groups.size() != fairings.size();
+        for (var fairing : fairings) {
+            fairing.assignOutlineColors(design, colorNodes);
+        }
+        if (fairingError) {
+            for (var group : groups) {
+                for (var face : group.warnings()) {
+                    bypasses.add(AssemblyViewport.surfaceFace(new AABB(face.block()), face.normal()));
+                }
+            }
+            separations.removeIf(bypasses::contains);
         }
     }
 
@@ -117,8 +137,17 @@ final class HullPreview {
         return faces.entrySet().stream().filter(entry -> entry.getValue() != 0).map(Map.Entry::getKey).toList();
     }
 
-    static int nodeColor(int node) {
+    int color(int index) {
+        int node = colorNodes[index];
         return 0xFF000000 | Mth.hsvToRgb((0.58F + node * 0.618034F) % 1, 0.60F, 1.0F);
+    }
+
+    List<HullFairings.Group> fairings() {
+        return fairings;
+    }
+
+    boolean hasFairingError() {
+        return fairingError;
     }
 
     List<AABB> bounds(int node) {
@@ -141,7 +170,7 @@ final class HullPreview {
         for (var edge : outlines) {
             var start = edge.start();
             var along = edge.along();
-            int color = nodeColor(edge.node());
+            int color = color(edge.node());
             lines.addVertex(pose.last(), start.getX(), start.getY(), start.getZ()).setColor(color)
                     .setNormal(pose.last(), along.getStepX(), along.getStepY(), along.getStepZ());
             lines.addVertex(pose.last(), start.getX() + along.getStepX(), start.getY() + along.getStepY(),

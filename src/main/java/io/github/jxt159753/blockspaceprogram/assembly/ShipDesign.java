@@ -640,8 +640,11 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
 
     ShipDesign moveSeparator(int index, int stage) {
         var updated = new ArrayList<>(links);
-        Link link = links.get(index);
-        updated.set(index, link.withStage(stage));
+        var fairing = HullFairings.groups(this).stream().filter(group -> group.valid() && group.links().contains(index))
+                .findFirst().orElse(null);
+        for (int member : fairing == null ? List.of(index) : fairing.links()) {
+            updated.set(member, links.get(member).withStage(stage));
+        }
         return new ShipDesign(nodes, updated, stageCount);
     }
 

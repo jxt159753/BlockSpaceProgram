@@ -192,6 +192,14 @@ public final class HullRegion {
         return storage.positions().longStream().mapToObj(BlockPos::of).allMatch(predicate);
     }
 
+    boolean blocksMatch(Predicate<BlockState> predicate) {
+        return storage.indices().intStream().allMatch(index -> predicate.test(storage.palette().get(index).state()));
+    }
+
+    BlockPos firstBlock() {
+        return BlockPos.of(storage.positions().getLong(0));
+    }
+
     void forEach(BiConsumer<BlockPos, Material> consumer) {
         for (int i = 0; i < size(); i++) {
             consumer.accept(BlockPos.of(storage.positions().getLong(i)), storage.palette().get(storage.indices().getInt(i)));
