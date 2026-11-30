@@ -1211,6 +1211,10 @@ public final class SableShipFlight implements ShipFlightControl {
             }
         }
         if (supportAt < cutoff) {
+            // A settled body can miss one probe while Sable re-establishes contacts after loading its plot.
+            if (landed && supportAt >= cutoff - LANDING_CONTACT_TICKS) {
+                return;
+            }
             if (assemblyPad != null && (velocity.y > 0 && !slow
                     || velocity.x * velocity.x + velocity.z * velocity.z > LANDING_SPEED_SQUARED
                     || !ship.level().getBlockState(assemblyPad).is(BlockSpaceProgram.LAUNCH_PAD.get()))) {
