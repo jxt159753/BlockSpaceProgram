@@ -10,11 +10,14 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Link;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import io.github.jxt159753.blockspaceprogram.part.BakingTableBlock;
+import io.github.jxt159753.blockspaceprogram.part.InterstageShroudBlock;
 import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -23,6 +26,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -40,9 +44,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-final class HullAssembly {
+public final class HullAssembly {
     private static final TagKey<Block> HULL_BOUNDARY = TagKey.create(Registries.BLOCK,
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "hull_boundary"));
+    private static final Direction[] SIDES = Direction.values();
 
     private HullAssembly() {}
 
@@ -119,6 +124,15 @@ final class HullAssembly {
         order.addFirst(root);
         var design = defaultStages(raw.subset(order, Set.of(), BlockPos.ZERO));
         if (!design.isValid()) {
+            var reachable = new BitSet(order.size());
+            design.tree(Set.of()).forEach(branch -> reachable.set(branch.node()));
+            for (int node = reachable.nextClearBit(0); node < order.size(); node = reachable.nextClearBit(node + 1)) {
+                int region = order.get(node) - parts.size();
+                if (region >= 0) {
+                    var block = partition.regions().get(region).keySet().iterator().next();
+                    return Inspection.rejected("hull_disconnected", wrapping.fold(block).toShortString());
+                }
+            }
             return Inspection.rejected("world_group");
         }
         if (design.flightLayoutBytes(level.registryAccess()) > ShipDesign.MAX_FLIGHT_LAYOUT_BYTES) {
@@ -322,25 +336,33 @@ final class HullAssembly {
     }
 
     static Partition split(Map<BlockPos, BlockState> structure) {
+        var cells = indexCells(structure);
+        var faces = planeFaces(structure, cells);
         var regions = new ArrayList<Map<BlockPos, BlockState>>();
-        var owners = new HashMap<BlockPos, Integer>();
-        var pending = new ArrayDeque<BlockPos>();
-        for (BlockPos start : structure.keySet()) {
-            if (owners.putIfAbsent(start, regions.size()) != null) {
+        var owners = HashMap.<BlockPos, Integer>newHashMap(structure.size());
+        var pending = new ArrayDeque<Cell>();
+        for (BlockPos pos : structure.keySet()) {
+            var start = cells.get(pos.asLong());
+            if (start.owner >= 0) {
                 continue;
             }
             int index = regions.size();
             var region = new HashMap<BlockPos, BlockState>();
+            start.owner = index;
             pending.add(start);
             while (!pending.isEmpty()) {
-                BlockPos pos = pending.remove();
-                BlockState state = structure.get(pos);
-                region.put(pos, state);
-                for (Direction direction : Direction.values()) {
-                    BlockPos adjacent = pos.relative(direction);
-                    var next = structure.get(adjacent);
-                    if (next != null && !cuts(state, next, direction) && owners.putIfAbsent(adjacent, index) == null) {
-                        pending.add(adjacent);
+                var cell = pending.remove();
+                region.put(cell.pos, cell.state);
+                owners.put(cell.pos, index);
+                Direction support = InterstageShroudBlock.supportFace(cell.state);
+                for (Direction direction : SIDES) {
+                    if ((cell.cutSides & sideBit(direction)) != 0) {
+                        continue;
+                    }
+                    var next = cells.get(BlockPos.offset(cell.key, direction));
+                    if (next != null && next.owner < 0 && rigid(support, next.state, direction)) {
+                        next.owner = index;
+                        pending.add(next);
                     }
                 }
             }
@@ -349,34 +371,187 @@ final class HullAssembly {
 
         var cuts = new LinkedHashMap<RegionPair, Set<CutFace>>();
         BlockPos bypass = null;
-        for (var entry : structure.entrySet()) {
-            Direction direction = separationNormal(entry.getValue());
-            if (direction == null) {
-                continue;
-            }
-            BlockPos pos = entry.getKey();
-            BlockPos adjacent = pos.relative(direction);
-            Integer second = owners.get(adjacent);
-            if (second == null) {
-                continue;
-            }
-            int first = owners.get(pos);
+        for (var face : faces) {
+            int first = face.from().owner;
+            int second = face.to().owner;
             if (first == second) {
                 if (bypass == null) {
-                    bypass = pos;
+                    bypass = face.from().pos;
                 }
-            } else if (first < second) {
-                cuts.computeIfAbsent(new RegionPair(first, second), key -> new LinkedHashSet<>()).add(new CutFace(pos, direction));
-            } else {
-                cuts.computeIfAbsent(new RegionPair(second, first), key -> new LinkedHashSet<>())
-                        .add(new CutFace(adjacent, direction.getOpposite()));
+                continue;
+            }
+            var pair = new RegionPair(Math.min(first, second), Math.max(first, second));
+            var cut = first < second ? new CutFace(face.from().pos, face.normal())
+                    : new CutFace(face.to().pos, face.normal().getOpposite());
+            cuts.computeIfAbsent(pair, key -> new LinkedHashSet<>()).add(cut);
+        }
+        var shrouds = shroudContacts(structure);
+        for (var contacts : shrouds) {
+            for (var face : contacts) {
+                var pair = regionPair(owners, face);
+                var cut = cuts.get(pair);
+                if (cut != null) {
+                    cut.add(orientedFace(owners, pair, face));
+                }
+            }
+        }
+        if (bypass == null) {
+            var warnings = shroudBypasses(shrouds, owners, face -> cuts.containsKey(regionPair(owners, face)));
+            if (!warnings.isEmpty()) {
+                bypass = warnings.getFirst().block();
             }
         }
         return new Partition(regions, owners, cuts, bypass);
     }
 
-    static boolean cuts(BlockState first, BlockState second, Direction direction) {
-        return separationNormal(first) == direction || separationNormal(second) == direction.getOpposite();
+    private static Long2ObjectOpenHashMap<Cell> indexCells(Map<BlockPos, BlockState> structure) {
+        var cells = new Long2ObjectOpenHashMap<Cell>(structure.size());
+        structure.forEach((pos, state) -> {
+            var cell = new Cell(pos, state);
+            cells.put(cell.key, cell);
+        });
+        return cells;
+    }
+
+    private static List<PlaneFace> planeFaces(Map<BlockPos, BlockState> structure, Long2ObjectOpenHashMap<Cell> cells) {
+        var faces = new ArrayList<PlaneFace>();
+        // Seed in structure order so a fully marked plane keeps its original anchor and face order.
+        for (var entry : structure.entrySet()) {
+            Direction direction = separationNormal(entry.getValue());
+            if (direction == null) {
+                continue;
+            }
+            var from = cells.get(entry.getKey().asLong());
+            var to = cells.get(BlockPos.offset(from.key, direction));
+            if (to != null && structural(to.state)) {
+                if (direction.getAxisDirection() == Direction.AxisDirection.POSITIVE) {
+                    addPlaneFace(faces, from, to, direction);
+                } else {
+                    addPlaneFace(faces, to, from, direction.getOpposite());
+                }
+            }
+        }
+        for (int i = 0; i < faces.size(); i++) {
+            var face = faces.get(i);
+            var normal = face.normal();
+            for (Direction side : SIDES) {
+                if (side.getAxis() == normal.getAxis()) {
+                    continue;
+                }
+                var from = cells.get(BlockPos.offset(face.from().key, side));
+                if (from != null && (from.cutSides & sideBit(normal)) == 0 && structural(from.state)) {
+                    var to = cells.get(BlockPos.offset(face.to().key, side));
+                    if (to != null && structural(to.state)) {
+                        addPlaneFace(faces, from, to, normal);
+                    }
+                }
+            }
+        }
+        return faces;
+    }
+
+    private static void addPlaneFace(List<PlaneFace> faces, Cell from, Cell to, Direction normal) {
+        int bit = sideBit(normal);
+        if ((from.cutSides & bit) == 0) {
+            from.cutSides |= bit;
+            to.cutSides |= sideBit(normal.getOpposite());
+            faces.add(new PlaneFace(from, to, normal));
+        }
+    }
+
+    private static int sideBit(Direction direction) {
+        return 1 << direction.ordinal();
+    }
+
+    private static boolean rigid(@Nullable Direction support, BlockState neighbor, Direction direction) {
+        var otherSupport = InterstageShroudBlock.supportFace(neighbor);
+        if (support == null) {
+            return otherSupport == null || otherSupport == direction.getOpposite();
+        }
+        return otherSupport != null || support == direction;
+    }
+
+    private static boolean structural(@Nullable BlockState state) {
+        return state != null && !state.isAir() && !(state.getBlock() instanceof InterstageShroudBlock);
+    }
+
+    private static List<List<CutFace>> shroudContacts(Map<BlockPos, BlockState> structure) {
+        var shells = new ArrayList<List<CutFace>>();
+        var seen = new HashSet<BlockPos>();
+        var pending = new ArrayDeque<BlockPos>();
+        for (var entry : structure.entrySet()) {
+            if (!(entry.getValue().getBlock() instanceof InterstageShroudBlock) || !seen.add(entry.getKey())) {
+                continue;
+            }
+            var contacts = new ArrayList<CutFace>();
+            pending.add(entry.getKey());
+            while (!pending.isEmpty()) {
+                var pos = pending.remove();
+                var support = InterstageShroudBlock.supportFace(structure.get(pos));
+                for (var side : SIDES) {
+                    var adjacent = pos.relative(side);
+                    var neighbor = structure.get(adjacent);
+                    if (structural(neighbor) && side != support) {
+                        contacts.add(new CutFace(pos, side));
+                    } else if (neighbor != null && neighbor.getBlock() instanceof InterstageShroudBlock && seen.add(adjacent)) {
+                        pending.add(adjacent);
+                    }
+                }
+            }
+            shells.add(contacts);
+        }
+        return shells;
+    }
+
+    private static List<CutFace> shroudBypasses(List<List<CutFace>> shells, Map<BlockPos, Integer> owners,
+            Predicate<CutFace> staged) {
+        var warnings = new ArrayList<CutFace>();
+        for (var contacts : shells) {
+            boolean hasCut = contacts.stream().anyMatch(staged);
+            for (var face : contacts) {
+                var pair = regionPair(owners, face);
+                // Same-stage contacts are harmless once this shell has a staged joint.
+                if (!hasCut || pair.first() != pair.second() && !staged.test(face)) {
+                    warnings.add(face);
+                }
+            }
+        }
+        return warnings;
+    }
+
+    /** Build preview warnings using the layout's saved node ownership and staged faces. */
+    public static List<CutFace> bypassedFaces(Map<BlockPos, BlockState> structure, Map<BlockPos, Integer> owners,
+            List<CutFace> stagedFaces) {
+        var warnings = new ArrayList<CutFace>();
+        for (var face : planeFaces(structure, indexCells(structure))) {
+            if (owners.get(face.from().pos).equals(owners.get(face.to().pos))) {
+                warnings.add(new CutFace(face.from().pos, face.normal()));
+            }
+        }
+        var staged = new HashSet<CutFace>();
+        for (var face : stagedFaces) {
+            staged.add(canonicalFace(face));
+        }
+        warnings.addAll(shroudBypasses(shroudContacts(structure), owners, face -> staged.contains(canonicalFace(face))));
+        return warnings;
+    }
+
+    private static RegionPair regionPair(Map<BlockPos, Integer> owners, CutFace face) {
+        int first = owners.get(face.block());
+        int second = owners.get(face.block().relative(face.normal()));
+        return new RegionPair(Math.min(first, second), Math.max(first, second));
+    }
+
+    private static CutFace orientedFace(Map<BlockPos, Integer> owners, RegionPair pair, CutFace face) {
+        return owners.get(face.block()) == pair.first() ? face : oppositeFace(face);
+    }
+
+    private static CutFace canonicalFace(CutFace face) {
+        return face.normal().getAxisDirection() == Direction.AxisDirection.POSITIVE ? face : oppositeFace(face);
+    }
+
+    private static CutFace oppositeFace(CutFace face) {
+        return new CutFace(face.block().relative(face.normal()), face.normal().getOpposite());
     }
 
     private static int closestPod(List<Node> nodes, Vec3 click) {
@@ -479,6 +654,22 @@ final class HullAssembly {
                     List<Node> partNodes, @Nullable BlockPos bypass) {}
 
     private record Contact(BlockPos block, Vec3 point, Direction normal, int marker) {}
+
+    private static final class Cell {
+        private final BlockPos pos;
+        private final BlockState state;
+        private final long key;
+        private int cutSides;
+        private int owner = -1;
+
+        private Cell(BlockPos pos, BlockState state) {
+            this.pos = pos;
+            this.state = state;
+            this.key = pos.asLong();
+        }
+    }
+
+    private record PlaneFace(Cell from, Cell to, Direction normal) {}
 
     record RegionPair(int first, int second) {}
 

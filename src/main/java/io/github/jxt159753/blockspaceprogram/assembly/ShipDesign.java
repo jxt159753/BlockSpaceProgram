@@ -427,7 +427,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
                 || links.size() > maxFlightLinks() || stageCount < 1 || stageCount > MAX_MERGED_STAGES) {
             return false;
         }
-        Map<BlockPos, HullCell> hullCells = new HashMap<>();
+        Map<BlockPos, Node> hullCells = new HashMap<>();
         for (Node node : nodes) {
             if (!node.hasGeometry() || !validStage(node.engineStage(), node.hasType(PartType.ENGINE))
                     || !validStage(node.parachuteStage(), node.hasType(PartType.PARACHUTE))) {
@@ -440,7 +440,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
                 }
                 int before = hullCells.size();
                 BlockPos origin = node.hullOrigin();
-                node.hull().forEach((pos, material) -> hullCells.put(origin.offset(pos), new HullCell(node, material.state())));
+                node.hull().forEach((pos, material) -> hullCells.put(origin.offset(pos), node));
                 if (hullCells.size() - before != node.hull().size()) {
                     return false;
                 }
@@ -490,7 +490,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
         return endpoint.marker() < 0 || markers.add(pairKey(endpoint.node(), endpoint.marker()));
     }
 
-    private boolean validLink(Link link, Map<BlockPos, HullCell> hullCells) {
+    private boolean validLink(Link link, Map<BlockPos, Node> hullCells) {
         Node first = nodes.get(link.first().node());
         Node second = nodes.get(link.second().node());
         if (first.hull() == null && second.hull() == null) {
@@ -511,7 +511,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
         return validHullLink(first, link.first(), second, link.second(), link.separable(), hullCells);
     }
 
-    private static boolean validHullCut(Link link, Node first, Node second, Map<BlockPos, HullCell> hullCells) {
+    private static boolean validHullCut(Link link, Node first, Node second, Map<BlockPos, Node> hullCells) {
         if (!link.separable() || link.cutFaces().isEmpty() || link.first().marker() != -1 || link.second().marker() != -1
                 || new HashSet<>(link.cutFaces()).size() != link.cutFaces().size()) {
             return false;
@@ -522,12 +522,10 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
                 || first.point(anchor.center()).distanceToSqr(second.point(link.second().anchor())) != 0) {
             return false;
         }
+        // A saved cut records contacts between the captured nodes, including faces reached by expansion.
         for (CutFace face : link.cutFaces()) {
             var block = first.hullOrigin().offset(face.block());
-            var from = hullCells.get(block);
-            var to = hullCells.get(block.relative(face.normal()));
-            if (from == null || from.node() != first || to == null || to.node() != second
-                    || !HullAssembly.cuts(from.state(), to.state(), face.normal())) {
+            if (hullCells.get(block) != first || hullCells.get(block.relative(face.normal())) != second) {
                 return false;
             }
         }
@@ -535,12 +533,11 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
     }
 
     private static boolean validHullLink(Node hull, Endpoint side, Node part, Endpoint attached, boolean separable,
-            Map<BlockPos, HullCell> hullCells) {
+            Map<BlockPos, Node> hullCells) {
         Direction normal = side.normal();
         Vec3 point = hull.point(side.anchor());
         BlockPos cell = BlockPos.containing(point.relative(normal, -0.5));
-        var block = hullCells.get(cell);
-        if (side.marker() != -1 || block == null || block.node() != hull
+        if (side.marker() != -1 || hullCells.get(cell) != hull
                 || part.point(attached.anchor()).distanceToSqr(point) != 0
                 || part.pose().rotation().rotate(attached.normal()) != normal.getOpposite()) {
             return false;
@@ -552,8 +549,6 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
         return attached.marker() == -1 && point.distanceToSqr(Vec3.atCenterOf(cell).relative(normal, 0.5)) == 0
                 && ShipPlacement.coversHullFace(part.bounds(), cell, normal);
     }
-
-    private record HullCell(Node node, BlockState state) {}
 
     private boolean validStage(int stage, boolean hasAction) {
         return hasAction ? stage >= 0 && stage < stageCount : stage == -1;

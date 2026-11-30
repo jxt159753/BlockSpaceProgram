@@ -7,3 +7,13 @@ map_Kd blockspaceprogram:block/fuel_tank_band
 
 newmtl cap
 map_Kd blockspaceprogram:block/fuel_tank_cap
+
+newmtl marked_paint
+map_Kd blockspaceprogram:block/fuel_tank_marked_paint
+neoforge_TintIndex 0
+
+newmtl marked_cap
+map_Kd blockspaceprogram:block/fuel_tank_marked_cap
+
+newmtl inner
+map_Kd blockspaceprogram:block/fuel_tank_inner

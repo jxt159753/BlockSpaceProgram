@@ -2,12 +2,13 @@ package io.github.jxt159753.blockspaceprogram.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import io.github.jxt159753.blockspaceprogram.assembly.HullAssembly;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart.StructureBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
-import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +18,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
 final class HullPreview {
@@ -32,6 +34,7 @@ final class HullPreview {
 
     HullPreview(ShipDesign design) {
         var states = new ArrayList<StructureBlock>();
+        var structure = new LinkedHashMap<BlockPos, BlockState>();
         var owners = new HashMap<BlockPos, Integer>();
         for (int i = 0; i < design.nodes().size(); i++) {
             var node = design.nodes().get(i);
@@ -45,6 +48,7 @@ final class HullPreview {
             node.hull().forEachBlock((pos, state) -> {
                 BlockPos cell = origin.offset(pos);
                 owners.put(cell, owner);
+                structure.put(cell, state);
                 states.add(new StructureBlock(cell, state));
                 bounds.add(new AABB(cell));
             });
@@ -54,24 +58,24 @@ final class HullPreview {
         int minY = Mth.floor(bounds.minY);
         this.blocks = new PartBlockView(states, minY, Mth.ceil(bounds.maxY) - minY);
         this.outlines = outlineEdges(owners);
-        for (var block : states) {
-            var normal = PartConnectorBlock.separationNormal(block.state());
-            if (normal != null && owners.get(block.pos()).equals(owners.get(block.pos().relative(normal)))) {
-                bypasses.add(AssemblyViewport.surfaceFace(new AABB(block.pos()), normal));
-            }
-        }
+        var staged = new ArrayList<ShipDesign.CutFace>();
         for (var link : design.links()) {
             if (!link.separable()) {
                 continue;
             }
             if (!link.cutFaces().isEmpty()) {
-                var node = design.nodes().get(link.first().node());
+                var origin = BlockPos.containing(design.nodes().get(link.first().node()).pose().position());
                 for (var face : link.cutFaces()) {
-                    separations.add(AssemblyViewport.surfaceFace(new AABB(face.block()).move(node.pose().position()), face.normal()));
+                    var block = origin.offset(face.block());
+                    staged.add(new ShipDesign.CutFace(block, face.normal()));
+                    separations.add(AssemblyViewport.surfaceFace(new AABB(block), face.normal()));
                 }
             } else if (!addConnectorFace(design, link.first())) {
                 addConnectorFace(design, link.second());
             }
+        }
+        for (var face : HullAssembly.bypassedFaces(structure, owners, staged)) {
+            bypasses.add(AssemblyViewport.surfaceFace(new AABB(face.block()), face.normal()));
         }
     }
 

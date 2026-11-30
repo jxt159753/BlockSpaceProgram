@@ -1,4 +1,4 @@
-"""Regenerate the fuel tank models and original textures with Python 3.10+."""
+"""Regenerate the tank and interstage shroud models and textures with Python 3.10+."""
 
 from pathlib import Path
 import json
@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[2] / "src/main/resources/assets/blockspa
 SIDES = ("north", "east", "south", "west")
 SQUARE = [(0, 0), (1, 0), (1, 1), (0, 1)]
 EPS = 1e-7
+THICKNESS = 1 / 16
 
 
 def write(path, content):
@@ -156,27 +157,35 @@ class Obj:
         self.lines.append("f " + " ".join(vertices))
 
 
-def walls(obj, segments, profile, bands):
+def wall_normals(a, b, side, profile):
+    if profile and side is None:
+        cx, cz, _ = profile
+        na, nb = (unit((x - cx, z - cz)) for x, z in (a, b))
+    else:
+        na = nb = unit(outward(a, b))
+    return [(x, 0, z) for x, z in (na, na, nb, nb)]
+
+
+def wall(obj, a, b, low, high, u1, u2, normals, material):
+    verts = [(x, y, z) for (x, z), y in ((a, low), (a, high), (b, high), (b, low))]
+    uv = [(u1, 1 - low), (u1, 1 - high), (u2, 1 - high), (u2, 1 - low)]
+    obj.face(verts, uv, normals, material)
+
+
+def walls(obj, segments, profile, bands, paint):
     lo, hi = (0.125 if bands & 2 else 0), (0.875 if bands & 1 else 1)
-    strips = [(lo, hi, "paint")]
+    strips = [(lo, hi, paint)]
     if bands & 2:
         strips.insert(0, (0, lo, "band"))
     if bands & 1:
         strips.append((hi, 1, "band"))
     for a, b, side, u1, u2 in segments:
-        if profile and side is None:
-            cx, cz, _ = profile
-            na, nb = (unit((x - cx, z - cz)) for x, z in (a, b))
-        else:
-            na = nb = unit(outward(a, b))
-        normals = [(x, 0, z) for x, z in (na, na, nb, nb)]
+        normals = wall_normals(a, b, side, profile)
         for low, high, material in strips:
-            verts = [(x, y, z) for (x, z), y in ((a, low), (a, high), (b, high), (b, low))]
-            uv = [(u1, 1 - low), (u1, 1 - high), (u2, 1 - high), (u2, 1 - low)]
-            obj.face(verts, uv, normals, material)
+            wall(obj, a, b, low, high, u1, u2, normals, material)
 
 
-def cap(obj, points, profile, top):
+def cap(obj, points, profile, top, material):
     def uv(x, z):
         if profile is None:
             return x, z
@@ -192,28 +201,70 @@ def cap(obj, points, profile, top):
         if top:
             facet = facet[::-1]
         obj.face([(x, int(top), z) for x, z in facet], [uv(x, z) for x, z in facet],
-                 [(0, 1 if top else -1, 0)] * len(facet), "cap")
+                 [(0, 1 if top else -1, 0)] * len(facet), material)
 
 
-def item_model(textures):
+def inset(point, mask, profile):
+    if profile:
+        cx, cz, radius = profile
+        return mix((cx, cz), point, 1 - THICKNESS / radius)
+    x, z = point
+    if x == 0 and not mask & 8:
+        x += THICKNESS
+    if x == 1 and not mask & 2:
+        x -= THICKNESS
+    if z == 0 and not mask & 1:
+        z += THICKNESS
+    if z == 1 and not mask & 4:
+        z -= THICKNESS
+    return x, z
+
+
+def shroud(obj, segments, profile, mask, key):
+    # Share the tank's outer section. Inset only the cavity wall so adjacent panels meet at the seam.
+    panels = [(a, b, inset(a, mask, profile), inset(b, mask, profile), side, u1, u2)
+              for a, b, side, u1, u2 in segments]
+    obj.group(f"shroud_wall_{key}")
+    for a, b, inner_a, inner_b, side, u1, u2 in panels:
+        normals = wall_normals(a, b, side, profile)
+        wall(obj, a, b, 0, 1, u1, u2, normals, "paint")
+        inward = [(-x, -y, -z) for x, y, z in reversed(normals)]
+        wall(obj, inner_b, inner_a, 0, 1, u2, u1, inward, "inner")
+    for side in ("up", "down"):
+        obj.group(f"shroud_rim_{key}_{side}")
+        top = side == "up"
+        for a, b, inner_a, inner_b, _, u1, u2 in panels:
+            points = (a, inner_a, inner_b, b)
+            uv = ((u1, 0), (u1, THICKNESS), (u2, THICKNESS), (u2, 0))
+            if not top:
+                points, uv = points[::-1], uv[::-1]
+            obj.face([(x, int(top), z) for x, z in points], uv, [(0, 1 if top else -1, 0)] * 4, "inner")
+
+
+def tank_item(name, textures, paint):
     elements = []
-    for low, high, material in ((0, 2, "band"), (2, 14, "paint"), (14, 16, "band")):
+    for low, high, material in ((0, 2, "band"), (2, 14, paint), (14, 16, "band")):
         faces = {side: {"texture": f"#{material}"} for side in SIDES}
         if low == 0:
             faces["down"] = {"texture": "#cap"}
         if high == 16:
             faces["up"] = {"texture": "#cap"}
         elements.append({"from": [0, low, 0], "to": [16, high, 16], "faces": faces})
-    model("models/item/fuel_tank", {"parent": "minecraft:block/block", "textures": textures, "elements": elements})
+    model(f"models/item/{name}", {"parent": "minecraft:block/block", "textures": textures, "elements": elements})
 
 
 def build():
-    textures = {name: f"blockspaceprogram:block/fuel_tank_{name}" for name in ("paint", "band", "cap")}
+    textures = {name: f"blockspaceprogram:block/fuel_tank_{name}"
+                for name in ("paint", "band", "cap", "marked_paint", "marked_cap", "inner")}
     texture("paint", lambda x, z: 216 + brushed(x, z))
     texture("band", lambda x, z: 76 + brushed(x, z))
     texture("cap", plate)
+    texture("marked_paint", lambda x, z: (73 if abs(z - 0.5) < 1 / 64 else 216) + brushed(x, z))
+    texture("marked_cap", lambda x, z: 53 + brushed(x, z)
+            if abs(math.hypot(x - 0.5, z - 0.5) - 0.30) < 0.019 else plate(x, z))
+    texture("inner", lambda x, z: 51 + brushed(x, z))
     write("models/block/fuel_tank.mtl", "\n\n".join(
-        f"newmtl {name}\nmap_Kd {sprite}" + ("\nneoforge_TintIndex 0" if name == "paint" else "")
+        f"newmtl {name}\nmap_Kd {sprite}" + ("\nneoforge_TintIndex 0" if name in ("paint", "marked_paint") else "")
         for name, sprite in textures.items()))
 
     obj = Obj()
@@ -226,12 +277,18 @@ def build():
         for mask in masks:
             segments = list(edge_segments(points, mask, profile is not None))
             if segments:
+                key = f"{profile_id | mask:x}"
                 for bands in range(4):
-                    obj.group(f"wall_{profile_id | mask:x}_{bands}")
-                    walls(obj, segments, profile, bands)
+                    obj.group(f"wall_{key}_{bands}")
+                    walls(obj, segments, profile, bands, "paint")
+                    obj.group(f"wall_{key}_{bands}_marked")
+                    walls(obj, segments, profile, bands, "marked_paint")
+                shroud(obj, segments, profile, mask, key)
         for side in ("up", "down"):
             obj.group(f"cap_{profile_id:x}_{side}")
-            cap(obj, points, profile, side == "up")
+            cap(obj, points, profile, side == "up", "cap")
+            obj.group(f"cap_{profile_id:x}_{side}_marked")
+            cap(obj, points, profile, side == "up", "marked_cap")
     write("models/block/fuel_tank.obj", "\n".join(obj.lines))
     model("models/block/fuel_tank", {
         "parent": "minecraft:block/block",
@@ -240,8 +297,22 @@ def build():
         "emissive_ambient": False,
         "textures": {"particle": textures["paint"]},
     })
-    model("blockstates/fuel_tank", {"variants": {"": {"model": "blockspaceprogram:block/fuel_tank"}}})
-    item_model({"particle": textures["paint"], **textures})
+    for name in ("fuel_tank", "separator_tank", "interstage_shroud"):
+        model(f"blockstates/{name}", {"variants": {"": {"model": "blockspaceprogram:block/fuel_tank"}}})
+    tank_textures = {name: textures[name] for name in ("paint", "band", "cap")}
+    tank_item("fuel_tank", {"particle": textures["paint"], **tank_textures}, "paint")
+    tank_item("separator_tank", {"particle": textures["paint"], **tank_textures,
+                               "marked_paint": textures["marked_paint"]}, "marked_paint")
+    item = Obj()
+    shroud(item, list(edge_segments(SQUARE, 0, False)), None, 0, "0")
+    write("models/block/interstage_shroud_item.obj", "\n".join(item.lines))
+    model("models/item/interstage_shroud", {
+        "parent": "minecraft:block/block",
+        "loader": "neoforge:obj",
+        "model": "blockspaceprogram:models/block/interstage_shroud_item.obj",
+        "emissive_ambient": False,
+        "textures": {"particle": textures["paint"]},
+    })
 
 
 if __name__ == "__main__":

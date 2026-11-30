@@ -31,15 +31,19 @@ public final class PartConnectorBlock extends Block {
 
     @Nullable
     public static Direction separationNormal(BlockState state) {
-        return state.getBlock() instanceof PartConnectorBlock marker && marker.kind == PartConnector.Kind.SEPARATION
+        return state.getBlock() instanceof SeparatorTankBlock
+                || state.getBlock() instanceof PartConnectorBlock marker && marker.kind == PartConnector.Kind.SEPARATION
                 ? state.getValue(BlockStateProperties.FACING) : null;
     }
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return defaultBlockState().setValue(BlockStateProperties.FACING, placementNormal(context));
+    }
+
+    static Direction placementNormal(BlockPlaceContext context) {
         Direction face = context.getClickedFace();
-        return defaultBlockState().setValue(BlockStateProperties.FACING,
-                context.isSecondaryUseActive() ? face.getOpposite() : face);
+        return context.isSecondaryUseActive() ? face.getOpposite() : face;
     }
 
     @Override

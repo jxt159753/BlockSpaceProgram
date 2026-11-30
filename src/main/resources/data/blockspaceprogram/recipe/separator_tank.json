@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    { "item": "blockspaceprogram:fuel_tank" },
+    { "item": "blockspaceprogram:separation_interface" }
+  ],
+  "result": { "id": "blockspaceprogram:separator_tank" }
+}
