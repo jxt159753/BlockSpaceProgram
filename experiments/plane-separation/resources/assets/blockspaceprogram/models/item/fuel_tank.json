@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "side": "blockspaceprogram:block/plane_separation/paint",
+    "end": "blockspaceprogram:block/plane_separation/cap"
+  }
+}

@@ -1,0 +1,13 @@
+newmtl paint
+Kd 1 1 1
+map_Kd blockspaceprogram:block/plane_separation/paint
+neoforge_TintIndex 0
+newmtl band
+Kd 1 1 1
+map_Kd blockspaceprogram:block/plane_separation/band
+newmtl cap
+Kd 1 1 1
+map_Kd blockspaceprogram:block/plane_separation/cap
+newmtl inner
+Kd 1 1 1
+map_Kd blockspaceprogram:block/plane_separation/inner

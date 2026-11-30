@@ -1,0 +1,529 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "shape": "square",
+        "connections": "0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56|57|58|59|60|61|62|63"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_body_0"
+      }
+    },
+    {
+      "when": {
+        "shape": "square",
+        "connections": "0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_cap_up_0"
+      }
+    },
+    {
+      "when": {
+        "shape": "square",
+        "connections": "0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_cap_down_0"
+      }
+    },
+    {
+      "when": {
+        "shape": "square",
+        "connections": "16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|48|49|50|51|52|53|54|55|56|57|58|59|60|61|62|63"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_join_up_0"
+      }
+    },
+    {
+      "when": {
+        "shape": "square",
+        "connections": "32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50|51|52|53|54|55|56|57|58|59|60|61|62|63"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_join_down_0"
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "0|16|32|48"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_body_15"
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "0|32"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_cap_up_15"
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "0|16"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_cap_down_15"
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "1|17|33|49"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_body_7",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "1|33"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_cap_up_7",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "1|17"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_cap_down_7",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "2|18|34|50"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_body_7",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "2|34"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_cap_up_7",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "2|18"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_cap_down_7",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "3|19|35|51"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_body_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "3|35"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_cap_up_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "3|19"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_cap_down_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "4|20|36|52"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_body_7",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "4|36"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_cap_up_7",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "4|20"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_cap_down_7",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "5|7|10|11|13|14|15|21|23|26|27|29|30|31|37|39|42|43|45|46|47|53|55|58|59|61|62|63"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_body_0"
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "5|7|10|11|13|14|15|37|39|42|43|45|46|47"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_cap_up_0"
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "5|7|10|11|13|14|15|21|23|26|27|29|30|31"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_cap_down_0"
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "6|22|38|54"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_body_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "6|38"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_cap_up_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "6|22"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_cap_down_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "8|24|40|56"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_body_7"
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "8|40"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_cap_up_7"
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "8|24"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_cap_down_7"
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "9|25|41|57"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_body_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "9|41"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_cap_up_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "9|25"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_cap_down_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "12|28|44|60"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_body_3"
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "12|44"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_cap_up_3"
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "12|28"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_cap_down_3"
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "16|48"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_join_up_15"
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "17|49"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_join_up_7",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "18|50"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_join_up_7",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "19|51"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_join_up_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "20|52"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_join_up_7",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "21|23|26|27|29|30|31|53|55|58|59|61|62|63"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_join_up_0"
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "22|54"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_join_up_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "24|56"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_join_up_7"
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "25|57"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_join_up_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "28|60"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_join_up_3"
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "32|48"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_join_down_15"
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "33|49"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_join_down_7",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "34|50"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_join_down_7",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "35|51"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_join_down_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "36|52"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_join_down_7",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "37|39|42|43|45|46|47|53|55|58|59|61|62|63"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_join_down_0"
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "38|54"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_join_down_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "40|56"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_join_down_7"
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "41|57"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_join_down_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "shape": "rounded",
+        "connections": "44|60"
+      },
+      "apply": {
+        "model": "blockspaceprogram:block/plane_separation/tank_join_down_3"
+      }
+    }
+  ]
+}
