@@ -2,6 +2,8 @@ package io.github.jxt159753.blockspaceprogram.client;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
+import io.github.jxt159753.blockspaceprogram.part.InterstageShroudBlock;
+import io.github.jxt159753.blockspaceprogram.part.SeparatorTankBlock;
 import it.unimi.dsi.fastutil.objects.Object2BooleanOpenHashMap;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -24,6 +26,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -44,6 +47,8 @@ import org.jetbrains.annotations.Nullable;
 @EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID, value = Dist.CLIENT)
 public final class FuelTankModel extends BakedModelWrapper<BakedModel> {
     private static final Direction[] HORIZONTAL = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
+    private static final Direction[] VERTICAL = {Direction.UP, Direction.DOWN};
+    private static final int HORIZONTAL_MASK = 0b1111;
     private static final int FLAT_PROFILE = 0;
     private static final int ROUNDED_PROFILE = 16;
     private static final int DISCONNECTED = -1;
@@ -69,12 +74,12 @@ public final class FuelTankModel extends BakedModelWrapper<BakedModel> {
     @SubscribeEvent
     public static void registerColor(RegisterColorHandlersEvent.Block event) {
         event.register((state, level, pos, tint) -> tint == 0 ? state.getValue(FuelTankBlock.COLOR).getTextureDiffuseColor() : -1,
-                BlockSpaceProgram.FUEL_TANK.get());
+                BlockSpaceProgram.FUEL_TANK.get(), BlockSpaceProgram.SEPARATOR_TANK.get(), BlockSpaceProgram.INTERSTAGE_SHROUD.get());
     }
 
     @Override
     public ModelData getModelData(BlockAndTintGetter level, BlockPos pos, BlockState state, ModelData data) {
-        int sides = horizontalMask(level, pos, state);
+        int sides = footprint(level, pos, state);
         int profile = profile(state, sides);
         var above = pos.above();
         var below = pos.below();
@@ -82,11 +87,58 @@ public final class FuelTankModel extends BakedModelWrapper<BakedModel> {
         var lower = level.getBlockState(below);
         boolean top = profile != connectedProfile(level, above, state, upper, Direction.UP);
         boolean bottom = profile != connectedProfile(level, below, state, lower, Direction.DOWN);
-        var layout = new Layout(walls(profile, sides, (top ? 1 : 0) | (bottom ? 2 : 0)),
-                top && !coversFace(level, above, upper, Direction.DOWN) ? cap(profile, Direction.UP) : null,
-                bottom && !coversFace(level, below, lower, Direction.UP) ? cap(profile, Direction.DOWN) : null,
-                profile != FLAT_PROFILE);
+        boolean shell = isShroud(state);
+        // A tank closes the bay behind a matching shroud without drawing a visible outer band.
+        boolean topCap = (top || !shell && isShroud(upper)) && !coversFace(level, above, upper, Direction.DOWN);
+        boolean bottomCap = (bottom || !shell && isShroud(lower)) && !coversFace(level, below, lower, Direction.UP);
+        Layout layout;
+        if (shell) {
+            layout = shroud(profile, sides, topCap, bottomCap);
+        } else {
+            layout = tank(profile, sides, (top ? 1 : 0) | (bottom ? 2 : 0), mark(state), topCap, bottomCap);
+        }
         return data.derive().with(LAYOUT, layout).build();
+    }
+
+    private static int footprint(BlockAndTintGetter level, BlockPos pos, BlockState state) {
+        int sides = horizontalMask(level, pos, state);
+        if (!isShroud(state) || sides == HORIZONTAL_MASK) {
+            return sides;
+        }
+        for (var side : VERTICAL) {
+            var end = pos.relative(side);
+            var neighbor = level.getBlockState(end);
+            if (!isShroud(neighbor) && FuelTankBlock.connects(state, neighbor, side)) {
+                sides |= horizontalMask(level, end, neighbor);
+            }
+        }
+        // The cavity is inside the tank footprint. Follow the nearby turns of the ring at bay height.
+        for (int i = 0; i < HORIZONTAL.length; i++) {
+            var side = HORIZONTAL[i];
+            if ((sides & (1 << i)) == 0 && (turnsInward(level, pos, side.getClockWise(), side)
+                    || turnsInward(level, pos, side.getCounterClockWise(), side))) {
+                sides |= 1 << i;
+            }
+        }
+        return sides;
+    }
+
+    private static boolean turnsInward(BlockAndTintGetter level, BlockPos pos, Direction along, Direction turn) {
+        // Stay within the render section's two-block neighborhood, including under Sodium.
+        for (int step = 1; step <= 2; step++) {
+            var edge = pos.relative(along, step);
+            if (!isShroud(level.getBlockState(edge))) {
+                return false;
+            }
+            if (isShroud(level.getBlockState(edge.relative(turn)))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isShroud(BlockState state) {
+        return state.getBlock() instanceof InterstageShroudBlock;
     }
 
     private static int horizontalMask(BlockAndTintGetter level, BlockPos pos, BlockState state) {
@@ -106,7 +158,7 @@ public final class FuelTankModel extends BakedModelWrapper<BakedModel> {
             return DISCONNECTED;
         }
         return neighbor.getValue(FuelTankBlock.SHAPE) == FuelTankBlock.Shape.SQUARE
-                ? FLAT_PROFILE : profile(neighbor, horizontalMask(level, pos, neighbor));
+                ? FLAT_PROFILE : profile(neighbor, footprint(level, pos, neighbor));
     }
 
     private static int profile(BlockState state, int sides) {
@@ -123,15 +175,30 @@ public final class FuelTankModel extends BakedModelWrapper<BakedModel> {
     }
 
     private Layout standalone(int profile) {
-        return new Layout(walls(profile, 0, 3), cap(profile, Direction.UP), cap(profile, Direction.DOWN), profile != FLAT_PROFILE);
+        return tank(profile, 0, 3, null, true, true);
     }
 
-    private BakedModel walls(int profile, int sides, int bands) {
-        return parts.get("wall_" + Integer.toHexString(profile | sides) + "_" + bands);
+    private Layout tank(int profile, int sides, int bands, @Nullable Direction mark, boolean top, boolean bottom) {
+        var suffix = mark != null && mark.getAxis().isHorizontal() ? "_marked" : "";
+        return new Layout(parts.get("wall_" + Integer.toHexString(profile | sides) + "_" + bands + suffix),
+                top ? cap(profile, Direction.UP, mark) : null,
+                bottom ? cap(profile, Direction.DOWN, mark) : null, profile != FLAT_PROFILE);
     }
 
-    private BakedModel cap(int profile, Direction direction) {
-        return parts.get("cap_" + Integer.toHexString(profile) + "_" + direction.getName());
+    private Layout shroud(int profile, int sides, boolean top, boolean bottom) {
+        String key = Integer.toHexString(profile | sides);
+        return new Layout(parts.get("shroud_wall_" + key),
+                top ? parts.get("shroud_rim_" + key + "_up") : null,
+                bottom ? parts.get("shroud_rim_" + key + "_down") : null, profile != FLAT_PROFILE);
+    }
+
+    private BakedModel cap(int profile, Direction direction, @Nullable Direction mark) {
+        return parts.get("cap_" + Integer.toHexString(profile) + "_" + direction.getName() + (direction == mark ? "_marked" : ""));
+    }
+
+    @Nullable
+    private static Direction mark(BlockState state) {
+        return state.getBlock() instanceof SeparatorTankBlock ? state.getValue(BlockStateProperties.FACING) : null;
     }
 
     @Override
@@ -157,8 +224,18 @@ public final class FuelTankModel extends BakedModelWrapper<BakedModel> {
         if (layout != null) {
             return layout;
         }
-        return state != null && state.getValue(FuelTankBlock.SHAPE) == FuelTankBlock.Shape.ROUNDED
-                ? standaloneRounded : standaloneSquare;
+        if (state == null) {
+            return standaloneSquare;
+        }
+        int profile = profile(state, 0);
+        if (isShroud(state)) {
+            return shroud(profile, 0, true, true);
+        }
+        var mark = mark(state);
+        if (mark != null) {
+            return tank(profile, 0, 3, mark, true, true);
+        }
+        return profile == FLAT_PROFILE ? standaloneSquare : standaloneRounded;
     }
 
     private record Layout(@Nullable BakedModel walls, @Nullable BakedModel top, @Nullable BakedModel bottom, boolean curved) {}

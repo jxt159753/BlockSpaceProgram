@@ -77,8 +77,15 @@ public final class AssemblyMenu extends AbstractContainerMenu {
             return menu;
         }, false, "hull_preview");
         if (opened.isPresent() && player.containerMenu instanceof AssemblyMenu menu && menu.hullTarget == target) {
-            menu.sync(player, "", 0);
+            menu.sync(player, "", 0, hullExhaustWarning(target, snapshot));
         }
+    }
+
+    @Nullable
+    private static Component hullExhaustWarning(HullAssembly.Target target, HullAssembly.Snapshot snapshot) {
+        return ExhaustWarning.blockedHull(snapshot.design(), snapshot.blocks().keySet(), target.start())
+                ? Component.translatable("assembly.blockspaceprogram." + ExhaustWarning.MESSAGE).withStyle(ChatFormatting.GOLD)
+                : null;
     }
 
     private static OptionalInt openWorldMenu(ServerPlayer player, MenuConstructor menu, boolean readOnly, String title) {
@@ -484,8 +491,9 @@ public final class AssemblyMenu extends AbstractContainerMenu {
             design = hullSnapshot == null ? ShipDesign.EMPTY : hullSnapshot.design();
             revision++;
             var notice = Component.translatable("assembly.blockspaceprogram.hull_structure_changed");
-            if (current.error() != null) {
-                notice.append(" ").append(current.error());
+            var detail = snapshot == null ? current.error() : hullExhaustWarning(hullTarget, snapshot);
+            if (detail != null) {
+                notice.append(" ").append(detail);
             }
             sync(player, notice.withStyle(ChatFormatting.GOLD));
             return;

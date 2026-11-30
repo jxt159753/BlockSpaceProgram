@@ -23,8 +23,11 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -70,6 +73,18 @@ public class FuelTankBlock extends Block {
     }
 
     @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return state.hasProperty(BlockStateProperties.FACING)
+                ? state.setValue(BlockStateProperties.FACING, rotation.rotate(state.getValue(BlockStateProperties.FACING))) : state;
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return state.hasProperty(BlockStateProperties.FACING)
+                ? state.setValue(BlockStateProperties.FACING, mirror.mirror(state.getValue(BlockStateProperties.FACING))) : state;
+    }
+
+    @Override
     protected VoxelShape getOcclusionShape(BlockState state, BlockGetter level, BlockPos pos) {
         return state.getValue(SHAPE) == Shape.ROUNDED ? Shapes.empty() : Shapes.block();
     }
@@ -92,10 +107,11 @@ public class FuelTankBlock extends Block {
             } else {
                 var tanks = collect(server, pos, player);
                 if (!tanks.isEmpty()) {
-                    double capacity = tanks.values().stream()
+                    var fuelTanks = tanks.values().stream().filter(tank -> !(tank.getBlock() instanceof InterstageShroudBlock)).toList();
+                    double capacity = fuelTanks.stream()
                             .flatMap(tank -> BlockPartProperties.get(tank).fuelCapacity().values().stream())
                             .mapToDouble(Double::doubleValue).sum();
-                    player.displayClientMessage(Component.translatable("tank.blockspaceprogram.capacity", tanks.size(), capacity), true);
+                    player.displayClientMessage(Component.translatable("tank.blockspaceprogram.capacity", fuelTanks.size(), capacity), true);
                 }
             }
         }

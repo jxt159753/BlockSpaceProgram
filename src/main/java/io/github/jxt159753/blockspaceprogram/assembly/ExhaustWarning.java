@@ -6,6 +6,7 @@ import io.github.jxt159753.blockspaceprogram.part.PartEngine;
 import io.github.jxt159753.blockspaceprogram.part.PartRcsThruster;
 import io.github.jxt159753.blockspaceprogram.part.RcsQuadBlock;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
@@ -32,6 +33,23 @@ final class ExhaustWarning {
                     if (i != j && other.part() != null && ray.intersects(other.bounds())) {
                         return true;
                     }
+                }
+            }
+        }
+        return false;
+    }
+
+    static boolean blockedHull(ShipDesign design, Set<BlockPos> hullBlocks, BlockPos origin) {
+        for (var node : design.nodes()) {
+            if (node.hull() == null) {
+                continue;
+            }
+            var hullOrigin = origin.offset(node.hullOrigin());
+            for (var engine : node.engines()) {
+                var outlet = engine.outlet();
+                var front = BlockPos.containing(outlet.point().relative(outlet.exhaust(), 0.5));
+                if (hullBlocks.contains(hullOrigin.offset(front))) {
+                    return true;
                 }
             }
         }
