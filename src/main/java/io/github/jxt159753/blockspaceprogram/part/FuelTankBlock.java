@@ -7,7 +7,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
@@ -28,10 +31,11 @@ public class FuelTankBlock extends ConnectedHullBlock {
 
     @Override
     protected Component groupStatus(Collection<BlockState> tanks) {
-        double capacity = tanks.stream()
+        var fuelTanks = tanks.stream().filter(tank -> !(tank.getBlock() instanceof InterstageShroudBlock)).toList();
+        double capacity = fuelTanks.stream()
                 .flatMap(tank -> BlockPartProperties.get(tank).fuelCapacity().values().stream())
                 .mapToDouble(Double::doubleValue).sum();
-        return Component.translatable("tank.blockspaceprogram.capacity", tanks.size(), capacity);
+        return Component.translatable("tank.blockspaceprogram.capacity", fuelTanks.size(), capacity);
     }
 
     public static boolean connects(BlockState state, BlockState neighbor, Direction side) {
@@ -41,6 +45,18 @@ public class FuelTankBlock extends ConnectedHullBlock {
 
     protected boolean connectsOnFace(BlockState state, BlockState neighbor, Direction face) {
         return true;
+    }
+
+    @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return state.hasProperty(BlockStateProperties.FACING)
+                ? state.setValue(BlockStateProperties.FACING, rotation.rotate(state.getValue(BlockStateProperties.FACING))) : state;
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return state.hasProperty(BlockStateProperties.FACING)
+                ? state.setValue(BlockStateProperties.FACING, mirror.mirror(state.getValue(BlockStateProperties.FACING))) : state;
     }
 
     @Override

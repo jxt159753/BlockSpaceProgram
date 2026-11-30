@@ -1,6 +1,6 @@
 # 平面分离器与级间遮罩原型
 
-原型验证 #230 的整片接触面切割和级间遮罩归属。用 `-PplaneSeparation` 启用。默认构建继续使用主分支的分离规则。
+原型验证 #230 的整片接触面切割和级间遮罩归属。#243 将功能并入正式构建。下面的原型复测命令在 `e2191c8` 使用。 [原型提交](https://github.com/jxt159753/BlockSpaceProgram/tree/e2191c8a2de4431c9eacb6e1038ab3cffc2ae73d/experiments/plane-separation)
 
 ## 切割与归属
 

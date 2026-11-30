@@ -20,7 +20,8 @@ public final class FairingPanelBlock extends ConnectedHullBlock {
 
     @Override
     protected boolean inheritsAppearance(Block block) {
-        return block instanceof FuelTankBlock || block instanceof FairingPanelBlock;
+        return block instanceof FairingPanelBlock
+                || (block instanceof FuelTankBlock && !(block instanceof InterstageShroudBlock));
     }
 
     @Override
