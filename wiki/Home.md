@@ -11,5 +11,3 @@ BlockSpaceProgram 让你用 Minecraft 方块造火箭、驾驶飞船，还能把
 - **做整合包。** 从手册的[零件属性](https://github.com/jxt159753/BlockSpaceProgram/blob/main/docs/part-properties.md)和[飞行事件](https://github.com/jxt159753/BlockSpaceProgram/blob/main/docs/flight-kubejs.md)开始。
 
 Wiki 跟随开发中的最新版本。页面与游戏内不一致时，以游戏内为准。更新内容见[版本记录](https://github.com/jxt159753/BlockSpaceProgram/blob/main/CHANGELOG.md)。
-
-[临时检查](这个页面不存在)
