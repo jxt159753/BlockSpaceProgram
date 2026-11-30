@@ -1,6 +1,9 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import dev.ryanhcode.sable.Sable;
+import dev.ryanhcode.sable.api.math.OrientedBoundingBox3d;
+import dev.ryanhcode.sable.companion.math.BoundingBox3d;
+import dev.ryanhcode.sable.mixinterface.entity.entity_sublevel_collision.LevelExtension;
 import dev.ryanhcode.sable.mixinterface.player_freezing.PlayerFreezeExtension;
 import dev.ryanhcode.sable.network.packets.tcp.ClientboundFreezePlayerPacket;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
@@ -10,12 +13,14 @@ import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import org.joml.Vector3d;
 import org.joml.Vector3d;
 
 final class SableHullInteractions {
@@ -42,12 +47,48 @@ final class SableHullInteractions {
 
     private static void onUse(PlayerInteractEvent.RightClickBlock event) {
         if (event.getEntity() instanceof ServerPlayer player) {
-            InteractionResult result = SableShipFlight.interactWithHullSeat(player, event.getHand(), event.getPos());
+            InteractionResult result = SableShipFlight.interactWithHull(player, event.getHand(), event.getHitVec());
             if (result != InteractionResult.PASS) {
                 event.setCancellationResult(result);
                 event.setCanceled(true);
             }
         }
+    }
+
+    static boolean canStand(ServerPlayer player, Vec3 position) {
+        var level = player.serverLevel();
+        var bounds = player.getDimensions(Pose.STANDING).makeBoundingBox(position);
+        if (!level.getWorldBorder().isWithinBounds(bounds) || !level.noCollision(player, bounds)) {
+            return false;
+        }
+        // Outside build height there is no terrain. Within it, collision queries can skip unloaded chunks.
+        if (bounds.minY < level.getMaxBuildHeight() && bounds.maxY > level.getMinBuildHeight()
+                && !level.hasChunksAt(BlockPos.containing(bounds.minX, bounds.minY, bounds.minZ),
+                        BlockPos.containing(bounds.maxX, bounds.maxY, bounds.maxZ))) {
+            return false;
+        }
+        var vectors = ((LevelExtension) level).sable$getJOMLSink();
+        var playerBox = new OrientedBoundingBox3d(vectors);
+        var blockBox = new OrientedBoundingBox3d(vectors);
+        var center = bounds.getCenter();
+        playerBox.getPosition().set(center.x, center.y, center.z);
+        playerBox.getDimensions().set(bounds.getXsize(), bounds.getYsize(), bounds.getZsize());
+        for (var subLevel : Sable.HELPER.getAllIntersecting(level, new BoundingBox3d(bounds))) {
+            var pose = subLevel.logicalPose();
+            var plotBounds = new BoundingBox3d(bounds).transformInverse(pose).toMojang();
+            blockBox.setOrientation(pose.orientation());
+            for (var shape : level.getBlockCollisions(player, plotBounds)) {
+                for (var box : shape.toAabbs()) {
+                    var blockCenter = pose.transformPosition(box.getCenter());
+                    blockBox.getPosition().set(blockCenter.x, blockCenter.y, blockCenter.z);
+                    blockBox.getDimensions().set(box.getXsize(), box.getYsize(), box.getZsize()).mul(pose.scale());
+                    if (OrientedBoundingBox3d.satToleranced(playerBox, blockBox, 1.0e-7) != null) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
     }
 
     private static void onBreak(BlockEvent.BreakEvent event) {

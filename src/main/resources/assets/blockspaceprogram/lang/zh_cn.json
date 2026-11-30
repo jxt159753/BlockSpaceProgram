@@ -185,6 +185,8 @@
   "assembly.blockspaceprogram.hull_blocks": "船体方块 %s 块",
   "assembly.blockspaceprogram.hull_blocks_exceeded": "船体方块数超限（%1$s / %2$s）",
   "flight.blockspaceprogram.hull_edit_locked": "飞行中不能破坏或放置船体方块。",
+  "flight.blockspaceprogram.no_free_seat": "这艘飞船没有可用的空座。",
+  "flight.blockspaceprogram.no_safe_exit": "船体外 8 格内没有安全的离座位置。",
   "assembly.blockspaceprogram.disassemble_confirm": "再次潜行右击确认拆回。",
   "assembly.blockspaceprogram.disassemble_dimension": "只能在天体维度内拆回飞船。",
   "assembly.blockspaceprogram.disassemble_staging": "请等当前分级动作完成。",

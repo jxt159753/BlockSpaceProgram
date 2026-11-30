@@ -32,6 +32,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.NeoForge;
@@ -595,10 +596,10 @@ public final class AssembledShipEntity extends Entity {
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
-        return interact(player, hand, -1);
+        return interact(player, hand, null);
     }
 
-    InteractionResult interact(Player player, InteractionHand hand, int hullPod) {
+    InteractionResult interact(Player player, InteractionHand hand, @Nullable BlockHitResult hullHit) {
         if (isBenchmark()) {
             return InteractionResult.PASS;
         }
@@ -608,7 +609,7 @@ public final class AssembledShipEntity extends Entity {
         }
         ShipDesign design = design();
         if (isFlyingShip() && design != null && player.isSecondaryUseActive() && stack.is(BlockSpaceProgram.SHIP_ASSEMBLER.get())
-                && (hullPod >= 0 || bakedPod(design) != null)) {
+                && (hullHit != null || bakedPod(design) != null)) {
             if (player instanceof ServerPlayer serverPlayer && flight != null) {
                 flight.disassemble(serverPlayer);
             }
@@ -628,23 +629,31 @@ public final class AssembledShipEntity extends Entity {
             }
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
-        if (design != null && design.hasHull() && !isDebris() && stack.isEmpty()
+        boolean emptyHands = stack.isEmpty() && (hullHit == null || player.getMainHandItem().isEmpty());
+        if (design != null && design.hasHull() && !isDebris() && emptyHands
                 && player.isSecondaryUseActive() && !player.isSpectator()) {
             if (player instanceof ServerPlayer serverPlayer) {
                 AssemblyMenu.openFlight(serverPlayer, this);
             }
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
-        int pod = hullPod < 0 ? availableSeat(player) : hullPod;
+        if (hullHit != null) {
+            return emptyHands && !player.isSecondaryUseActive() && player instanceof ServerPlayer serverPlayer && flight != null
+                    ? flight.boardFromHull(serverPlayer, hullHit) : InteractionResult.PASS;
+        }
+        return boardSeat(player, availableSeat(player), false);
+    }
+
+    InteractionResult boardSeat(Player player, @Nullable ShipSeat seat, boolean fromHull) {
         if (!isFlyingShip() || player.isSpectator() || player.isSecondaryUseActive()
-                || !canPilotFrom(pod) || !seatFree(pod)) {
+                || seat == null || !canPilotFrom(seat) || !seatFree(seat)) {
             return InteractionResult.PASS;
         }
         if (level().isClientSide) {
             return InteractionResult.SUCCESS;
         }
         if (flight != null && player instanceof ServerPlayer pilot
-                && (hullPod < 0 ? pilot.startRiding(this) : flight.mount(pilot, pod))) {
+                && (fromHull ? flight.mount(pilot, seat) : pilot.startRiding(this))) {
             player.displayClientMessage(Component.translatable("flight.blockspaceprogram.controls",
                     Component.keybind("key.blockspaceprogram.throttle_up"), Component.keybind("key.blockspaceprogram.throttle_down"),
                     Component.keybind("key.blockspaceprogram.cutoff"), Component.keybind("key.jump")), true);
@@ -655,52 +664,72 @@ public final class AssembledShipEntity extends Entity {
 
     @Override
     protected boolean canAddPassenger(Entity passenger) {
-        return !isBenchmark() && isFlyingShip() && passenger instanceof Player player && availableSeat(player) >= 0;
+        return !isBenchmark() && isFlyingShip() && passenger instanceof Player player && availableSeat(player) != null;
     }
 
     @Override
     protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
-        int pod = assignedSeat(passenger);
-        if (pod > 0 && isPod(pod)) {
-            return ShipFlightState.seat(design(), pod);
+        var design = design();
+        var seat = assignedSeat(passenger);
+        if (seat.id() != 0 && design != null && seat.existsIn(design)) {
+            return ShipFlightState.seat(design, seat);
         }
         return new Vec3(entityData.get(SEAT));
     }
 
-    int assignedSeat(Entity passenger) {
-        return seats.getInt(passenger.getStringUUID());
+    ShipSeat assignedSeat(Entity passenger) {
+        return ShipSeat.fromId(seats.getInt(passenger.getStringUUID()));
     }
 
-    int availableSeat(Player player) {
-        ShipDesign design = design();
-        if (design == null) {
-            return -1;
-        }
+    @Nullable ShipSeat availableSeat(Player player) {
         var remembered = player.getPersistentData().getCompound(LAST_SEAT);
-        int preferred = remembered.getInt("pod");
+        var preferred = ShipSeat.fromId(remembered.getInt("pod"));
         if (remembered.hasUUID("ship") && remembered.getUUID("ship").equals(getUUID())
                 && canPilotFrom(preferred) && seatFree(preferred)) {
             return preferred;
         }
-        for (int i = 0; i < design.nodes().size(); i++) {
-            if (canPilotFrom(i) && seatFree(i)) {
-                return i;
+        return closestAvailableSeat(null);
+    }
+
+    @Nullable ShipSeat closestAvailableSeat(@Nullable Vec3 click) {
+        ShipDesign design = design();
+        if (design == null) {
+            return null;
+        }
+        var damage = damagedParts();
+        ShipSeat closest = null;
+        double closestDistance = Double.POSITIVE_INFINITY;
+        for (int index = 0; index < design.nodes().size(); index++) {
+            var node = design.nodes().get(index);
+            if (node.hull() != null && damage.get(index)) {
+                continue;
+            }
+            for (int slot = 0; slot < ShipSeat.count(node); slot++) {
+                var seat = new ShipSeat(index, slot);
+                if (!seatFree(seat)) {
+                    continue;
+                }
+                if (click == null) {
+                    return seat;
+                }
+                double distance = ShipFlightState.seatCenter(design, seat).distanceToSqr(click);
+                if (distance < closestDistance) {
+                    closest = seat;
+                    closestDistance = distance;
+                }
             }
         }
-        return -1;
+        return closest;
     }
 
-    private boolean isPod(int part) {
+    boolean canPilotFrom(ShipSeat seat) {
         ShipDesign design = design();
-        return design != null && part >= 0 && part < design.nodes().size() && design.nodes().get(part).isCommandPod();
+        return design != null && seat.existsIn(design)
+                && (design.nodes().get(seat.node()).hull() == null || !damagedParts().get(seat.node()));
     }
 
-    boolean canPilotFrom(int part) {
-        return isPod(part) && (design().nodes().get(part).hull() == null || !damagedParts().get(part));
-    }
-
-    private boolean seatFree(int part) {
-        return getPassengers().stream().noneMatch(passenger -> assignedSeat(passenger) == part);
+    boolean seatFree(ShipSeat seat) {
+        return getPassengers().stream().noneMatch(passenger -> assignedSeat(passenger).equals(seat));
     }
 
     private void syncSeats() {
@@ -715,12 +744,12 @@ public final class AssembledShipEntity extends Entity {
         setBlueprint(stack);
     }
 
-    void assignSeat(Player player, int pod) {
-        seats.putInt(player.getStringUUID(), pod);
+    void assignSeat(Player player, ShipSeat seat) {
+        seats.putInt(player.getStringUUID(), seat.id());
         syncSeats();
         var remembered = new CompoundTag();
         remembered.putUUID("ship", getUUID());
-        remembered.putInt("pod", pod);
+        remembered.putInt("pod", seat.id());
         player.getPersistentData().put(LAST_SEAT, remembered);
     }
 
@@ -734,16 +763,26 @@ public final class AssembledShipEntity extends Entity {
     @Override
     protected void addPassenger(Entity passenger) {
         if (!level().isClientSide && passenger instanceof Player player && !seats.contains(player.getStringUUID())) {
-            int seat = availableSeat(player);
-            if (seat >= 0) {
+            var seat = availableSeat(player);
+            if (seat != null) {
                 assignSeat(player, seat);
             }
         }
         super.addPassenger(passenger);
     }
 
+    public boolean tryDismountFromHull(ServerPlayer player, Runnable dismount) {
+        return flight != null && flight.tryDismount(player, dismount);
+    }
+
     @Override
     public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
+        if (flight != null) {
+            var position = flight.dismountPosition(passenger);
+            if (position != null) {
+                return position;
+            }
+        }
         return getPassengerRidingPosition(passenger);
     }
 

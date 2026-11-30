@@ -32,25 +32,31 @@ import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.network.protocol.game.ClientboundSetPassengersPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.Unit;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.LevelEvent;
@@ -81,6 +87,8 @@ public final class SableShipFlight implements ShipFlightControl {
     private static final double DISASSEMBLY_ANGLE = Math.toRadians(10);
     private static final double DISASSEMBLY_GROUND_GAP = 0.08;
     private static final int DISASSEMBLY_CONFIRM_TICKS = 60;
+    private static final TagKey<Block> HULL_INTERACTIVE = TagKey.create(Registries.BLOCK,
+            ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "hull_interactive"));
     // Keep these bounded bodies loaded until the cleanup rules have removed them.
     private static final SubLevelLoadingTicketType<Unit> DEBRIS_TICKET = SubLevelLoadingTicketType.create(
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "debris"), Unit.CODEC);
@@ -105,6 +113,7 @@ public final class SableShipFlight implements ShipFlightControl {
     private boolean stageRequested;
     private boolean staging;
     private boolean disassembling;
+    @Nullable private Dismount dismount;
     private double settledSeconds;
     private final Map<UUID, Long> disassemblyConfirmations = new HashMap<>();
     private long inputExpiresAt = Long.MIN_VALUE;
@@ -285,22 +294,40 @@ public final class SableShipFlight implements ShipFlightControl {
         return flight != null && flight.isActive() && !flight.state.hull().isEmpty();
     }
 
-    static InteractionResult interactWithHullSeat(ServerPlayer player, InteractionHand hand, BlockPos pos) {
+    static InteractionResult interactWithHull(ServerPlayer player, InteractionHand hand, BlockHitResult hit) {
         var level = player.serverLevel();
+        var pos = hit.getBlockPos();
         var flights = LEVELS.get(level);
         var flight = flights == null ? null : flights.active.get(Sable.HELPER.getContaining(level, pos));
-        if (flight == null || !flight.isActive() || flight.state.hull().isEmpty()) {
+        if (flight == null || !flight.isActive() || !flight.state.hull().containsKey(pos.subtract(flight.body.plotOrigin()))) {
             return InteractionResult.PASS;
         }
-        BlockPos local = pos.subtract(flight.body.plotOrigin());
-        var nodes = flight.ship.design().nodes();
-        for (int index = 0; index < nodes.size(); index++) {
-            var node = nodes.get(index);
-            if (node.hull() != null && node.hull().commandSeats().contains(local.subtract(node.hullOrigin()))) {
-                return flight.ship.interact(player, hand, index);
-            }
+        return flight.ship.interact(player, hand, hit);
+    }
+
+    InteractionResult boardFromHull(ServerPlayer player, BlockHitResult hit) {
+        var pos = hit.getBlockPos();
+        if (player.isSpectator() || player.getVehicle() == ship || isDebris()
+                || player.serverLevel().getBlockState(pos).is(HULL_INTERACTIVE)) {
+            return InteractionResult.PASS;
         }
-        return InteractionResult.PASS;
+        ShipSeat seat;
+        if (Sable.HELPER.getTrackingSubLevel(player) == body.subLevel()) {
+            seat = ShipSeat.atHullBlock(ship.design(), pos.subtract(body.plotOrigin()));
+            if (seat == null) {
+                return InteractionResult.PASS;
+            }
+            if (!ship.canPilotFrom(seat) || !ship.seatFree(seat)) {
+                seat = null;
+            }
+        } else {
+            seat = ship.closestAvailableSeat(hit.getLocation().subtract(plotPosition()));
+        }
+        if (seat == null) {
+            player.displayClientMessage(Component.translatable("flight.blockspaceprogram.no_free_seat"), true);
+            return InteractionResult.CONSUME;
+        }
+        return ship.boardSeat(player, seat, true);
     }
 
     static void discardSavedBody(ServerLevel level, UUID bodyId, UUID shipId) {
@@ -513,10 +540,54 @@ public final class SableShipFlight implements ShipFlightControl {
         ((EntityMovementExtension) player).sable$setTrackingSubLevel(null);
     }
 
-    private Vec3 seatPosition(ServerPlayer player, int pod) {
-        Vec3 local = ShipFlightState.seat(ship.design(), pod);
+    private Vec3 seatPosition(ServerPlayer player, ShipSeat seat) {
+        Vec3 local = ShipFlightState.seat(ship.design(), seat);
         var attachment = player.getVehicleAttachmentPoint(ship);
         return worldPoint(local.subtract(attachment));
+    }
+
+    boolean tryDismount(ServerPlayer player, Runnable stopRiding) {
+        if (!isActive() || state.hull().isEmpty()) {
+            return false;
+        }
+        var design = ship.design();
+        var seat = ship.assignedSeat(player);
+        var seatBlock = seat.existsIn(design) ? seat.hullBlock(design) : null;
+        Vec3 position = ship.getPassengerRidingPosition(player);
+        Vec3 exterior = null;
+        if (seatBlock != null) {
+            var bounds = HullDismount.blockBounds(design.bounds());
+            if (!HullDismount.reachesExterior(bounds, seatBlock.above(),
+                    pos -> state.hull().containsKey(pos) || state.cells().containsKey(pos))) {
+                var exit = HullDismount.findExit(bounds, seatBlock,
+                        pos -> SableHullInteractions.canStand(player, worldPoint(Vec3.atBottomCenterOf(pos))));
+                if (exit == null) {
+                    player.displayClientMessage(Component.translatable("flight.blockspaceprogram.no_safe_exit"), true);
+                    return true;
+                }
+                exterior = worldPoint(Vec3.atBottomCenterOf(exit));
+                position = exterior;
+            }
+        }
+        // Vanilla asks for the position after removePassenger clears the seat assignment.
+        dismount = new Dismount(player, position);
+        try {
+            stopRiding.run();
+        } finally {
+            dismount = null;
+        }
+        if (exterior != null && player.getVehicle() != ship) {
+            // Sable restores the seat position when the client receives the passenger update.
+            player.connection.send(new ClientboundSetPassengersPacket(ship));
+            movePlayer(player, player.serverLevel(), exterior, player.getKnownMovement().scale(20),
+                    player.getYRot(), player.getXRot());
+            player.resetFallDistance();
+        }
+        return true;
+    }
+
+    @Nullable Vec3 dismountPosition(LivingEntity passenger) {
+        return dismount != null && dismount.player() == passenger ? dismount.position() : null;
     }
 
     public Vec3 velocityAt(Vec3 position) {
@@ -557,13 +628,13 @@ public final class SableShipFlight implements ShipFlightControl {
         if (player.getVehicle() == ship) {
             return true;
         }
-        int pod = ship.availableSeat(player);
-        return pod >= 0 && movePlayer(player, body.subLevel().getLevel(), seatPosition(player, pod),
-                Vec3.ZERO, player.getYRot(), player.getXRot()) && mount(player, pod);
+        var seat = ship.availableSeat(player);
+        return seat != null && movePlayer(player, body.subLevel().getLevel(), seatPosition(player, seat),
+                Vec3.ZERO, player.getYRot(), player.getXRot()) && mount(player, seat);
     }
 
-    boolean mount(ServerPlayer player, int pod) {
-        ship.assignSeat(player, pod);
+    boolean mount(ServerPlayer player, ShipSeat seat) {
+        ship.assignSeat(player, seat);
         if (player.getVehicle() != ship && !player.startRiding(ship, true)) {
             ship.clearSeat(player);
             return false;
@@ -581,8 +652,8 @@ public final class SableShipFlight implements ShipFlightControl {
         boolean hasHull = ship.design().hasHull();
         List<Crew> crew = source.players().stream().filter(this::carries).map(player -> {
             Vec3 position = worldPosition(player);
-            int pod = player.getVehicle() == ship ? ship.assignedSeat(player) : -1;
-            return new Crew(player, pod, position, velocityAt(position),
+            var seat = player.getVehicle() == ship ? ship.assignedSeat(player) : null;
+            return new Crew(player, seat, position, velocityAt(position),
                     player.getYRot(), player.getXRot(), hasHull && !player.isPassenger());
         }).toList();
         var replacement = AssembledShipEntity.restoreFromOrbit(target, ship.getUUID(), ship.orbitSnapshot(), after, reentry);
@@ -605,7 +676,7 @@ public final class SableShipFlight implements ShipFlightControl {
         var moved = new ArrayList<Crew>();
         for (var member : crew) {
             var player = member.player();
-            Vec3 position = member.pod() >= 0 ? next.seatPosition(player, member.pod())
+            Vec3 position = member.seat() != null ? next.seatPosition(player, member.seat())
                     : after.center().add(vec(rotation.transform(vector(member.position().subtract(before.center())))));
             Vec3 velocity = member.standing() ? Vec3.ZERO : next.velocityAt(position);
             if (next.moveCrew(member, ship, position, velocity, rotation)) {
@@ -613,7 +684,7 @@ public final class SableShipFlight implements ShipFlightControl {
                 if (member.standing()) {
                     SableHullInteractions.awaitPlot(player, next.body.subLevel(), position);
                 }
-                if (member.pod() < 0 || next.mount(player, member.pod())) {
+                if (member.seat() == null || next.mount(player, member.seat())) {
                     continue;
                 }
             }
@@ -622,8 +693,8 @@ public final class SableShipFlight implements ShipFlightControl {
                 if (moveCrew(previous, replacement, previous.position(), savedVelocity, new Quaterniond(rotation).conjugate())) {
                     if (previous.standing()) {
                         SableHullInteractions.awaitPlot(previous.player(), body.subLevel(), previous.position());
-                    } else if (previous.pod() >= 0) {
-                        mount(previous.player(), previous.pod());
+                    } else if (previous.seat() != null) {
+                        mount(previous.player(), previous.seat());
                     }
                 }
             }
@@ -638,12 +709,12 @@ public final class SableShipFlight implements ShipFlightControl {
 
     private boolean moveCrew(Crew member, AssembledShipEntity source, Vec3 position, Vec3 velocity, Quaterniondc rotation) {
         var player = member.player();
-        AssemblyNetworking.sendHandoff(player, ship, rotation, member.pod() >= 0);
+        AssemblyNetworking.sendHandoff(player, ship, rotation, member.seat() != null);
         if (movePlayer(player, body.subLevel().getLevel(), position, velocity, member.yaw(), member.pitch())) {
             return true;
         }
         // A veto leaves the player in the source dimension. Cancel the unused marker.
-        AssemblyNetworking.sendHandoff(player, source, new Quaterniond(), member.pod() >= 0);
+        AssemblyNetworking.sendHandoff(player, source, new Quaterniond(), member.seat() != null);
         return false;
     }
 
@@ -846,10 +917,10 @@ public final class SableShipFlight implements ShipFlightControl {
         return result;
     }
 
-    private void moveRider(ServerPlayer player, int pod) {
-        if (!mount(player, pod)) {
+    private void moveRider(ServerPlayer player, ShipSeat seat) {
+        if (!mount(player, seat)) {
             player.stopRiding();
-            var position = seatPosition(player, pod);
+            var position = seatPosition(player, seat);
             movePlayer(player, body.subLevel().getLevel(), position, velocityAt(position), player.getYRot(), player.getXRot());
         }
     }
@@ -869,7 +940,7 @@ public final class SableShipFlight implements ShipFlightControl {
         if (!hasPilot()) {
             return new Quaterniond();
         }
-        var pod = ship.design().nodes().get(ship.assignedSeat(ship.getFirstPassenger()));
+        var pod = ship.design().nodes().get(ship.assignedSeat(ship.getFirstPassenger()).node());
         return new Quaterniond(PartPose.orientation(pod.pose().rotation())).normalize();
     }
 
@@ -1311,8 +1382,8 @@ public final class SableShipFlight implements ShipFlightControl {
         ship.setDockingState(docking);
         detach();
         next.attach();
-        existing.forEach(rider -> next.moveRider(rider.player(), rider.pod()));
-        other.riders().forEach(rider -> next.moveRider(rider.player(), rider.pod() + offset));
+        existing.forEach(rider -> next.moveRider(rider.player(), rider.seat()));
+        other.riders().forEach(rider -> next.moveRider(rider.player(), rider.seat().atNode(rider.seat().node() + offset)));
         standing.forEach(rider -> next.moveHullRider(rider.player(), rider.local()));
         incomingStanding.forEach(rider -> next.moveHullRider(rider.player(), frame.point(rider.local())));
         other.removeForOrbit();
@@ -1372,7 +1443,7 @@ public final class SableShipFlight implements ShipFlightControl {
         var cuts = Set.of(index);
         var components = layout.components(cuts);
         var link = layout.links().get(index);
-        int pilotPod = hasPilot() ? ship.assignedSeat(ship.getFirstPassenger()) : 0;
+        int pilotPod = hasPilot() ? ship.assignedSeat(ship.getFirstPassenger()).node() : 0;
         var pilotComponent = components.stream().filter(parts -> parts.contains(pilotPod)).findFirst().orElseThrow();
         var endpoint = pilotComponent.contains(link.first().node()) ? link.first() : link.second();
         var docking = ship.dockingState().release(new PortKey(endpoint.node(), endpoint.marker()));
@@ -1515,8 +1586,9 @@ public final class SableShipFlight implements ShipFlightControl {
         detach();
         primary.flight.attach();
         for (var rider : riders) {
-            var fragment = fragments.get(componentForPart[rider.pod()]);
-            fragment.flight.moveRider(rider.player(), fragment.indices[rider.pod()]);
+            var seat = rider.seat();
+            var fragment = fragments.get(componentForPart[seat.node()]);
+            fragment.flight.moveRider(rider.player(), seat.atNode(fragment.indices[seat.node()]));
         }
         for (var rider : standing) {
             var fragment = fragments.get(componentForPart[rider.node()]);
@@ -1823,9 +1895,12 @@ public final class SableShipFlight implements ShipFlightControl {
 
     public record Motion(Vec3 center, Vec3 velocity, Quaterniond orientation, Vec3 angularVelocity) {}
 
-    private record Crew(ServerPlayer player, int pod, Vec3 position, Vec3 velocity, float yaw, float pitch, boolean standing) {}
+    private record Crew(ServerPlayer player, @Nullable ShipSeat seat, Vec3 position, Vec3 velocity, float yaw, float pitch,
+            boolean standing) {}
 
-    private record Rider(ServerPlayer player, int pod) {}
+    private record Rider(ServerPlayer player, ShipSeat seat) {}
+
+    private record Dismount(ServerPlayer player, Vec3 position) {}
 
     private record HullRider(ServerPlayer player, int node, Vec3 local) {}
 

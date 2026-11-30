@@ -129,7 +129,7 @@ final class ShipFlightState {
         }
         hull = hullBlocks;
         int firstPod = commandPods.nextSetBit(0);
-        seat = firstPod < 0 ? Vec3.ZERO : seat(design, firstPod);
+        seat = firstPod < 0 ? Vec3.ZERO : seat(design, new ShipSeat(firstPod, 0));
         weakestPart = weakest;
         reentry = new ReentryHeating(design, aerodynamics, ShipServerConfig.DEFAULT_HEAT_RESISTANCE.get(), this::isDamaged);
     }
@@ -180,29 +180,38 @@ final class ShipFlightState {
         return engineStage >= 0 && engineStage <= stage;
     }
 
-    static Vec3 seat(ShipDesign design, int pod) {
-        var root = design.nodes().get(pod);
+    static Vec3 seat(ShipDesign design, ShipSeat seat) {
+        var root = design.nodes().get(seat.node());
         if (root.hull() != null) {
-            return root.point(Vec3.atCenterOf(root.hull().commandSeats().getFirst()).add(0, 0.55, 0));
+            return root.point(Vec3.atCenterOf(root.hull().commandSeats().get(seat.slot())).add(0, 0.55, 0));
         }
         var cabin = root.bounds();
-        Vec3 marker = root.part().blocks().stream().filter(block -> block.state().is(PartType.COMMAND_SEATS))
-                .map(block -> root.point(Vec3.atCenterOf(block.pos()))).findFirst().orElse(cabin.getCenter());
+        Vec3 marker = bakedSeatMarker(root);
         var up = root.pose().rotation().rotate(Direction.UP);
-        Vec3 seat = exposedSeat(design, marker, up);
-        if (cabin.distanceToSqr(seat) > 0.01
+        Vec3 position = exposedSeat(design, marker, up);
+        if (cabin.distanceToSqr(position) > 0.01
                 && design.nodes().stream().filter(ShipDesign.Node::isCommandPod).limit(2).count() == 2) {
             // Stacked pods can share a column. Move the covered seat to the closest exposed side.
             for (Direction side : Direction.values()) {
                 if (side.getAxis() != up.getAxis()) {
                     Vec3 candidate = exposedSeat(design, marker, side);
-                    if (candidate.distanceToSqr(marker) < seat.distanceToSqr(marker)) {
-                        seat = candidate;
+                    if (candidate.distanceToSqr(marker) < position.distanceToSqr(marker)) {
+                        position = candidate;
                     }
                 }
             }
         }
-        return seat;
+        return position;
+    }
+
+    static Vec3 seatCenter(ShipDesign design, ShipSeat seat) {
+        var block = seat.hullBlock(design);
+        return block == null ? bakedSeatMarker(design.nodes().get(seat.node())) : Vec3.atCenterOf(block);
+    }
+
+    private static Vec3 bakedSeatMarker(ShipDesign.Node node) {
+        return node.part().blocks().stream().filter(block -> block.state().is(PartType.COMMAND_SEATS))
+                .map(block -> node.point(Vec3.atCenterOf(block.pos()))).findFirst().orElseGet(() -> node.bounds().getCenter());
     }
 
     private static Vec3 exposedSeat(ShipDesign design, Vec3 marker, Direction direction) {
