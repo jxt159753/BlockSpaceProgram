@@ -18,6 +18,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -42,6 +43,7 @@ final class ShipFlightState {
     private final ImpactPart[] impactParts;
     private final Map<BlockPos, Cell> cells;
     private final Map<BlockPos, SolidBlock> hull;
+    private final List<GroundContact.Box> collisionBoxes = new ArrayList<>();
     private final Vec3 seat;
     private final AeroProjection aerodynamics;
     private final ReentryHeating reentry;
@@ -128,6 +130,10 @@ final class ShipFlightState {
             hullBlocks.put(first.getKey(), new SolidBlock(first.getValue().state(), first.getValue().mass() + extraMass));
         }
         hull = hullBlocks;
+        cells.forEach((pos, cell) -> addCollisionBox(pos,
+                new AABB(PartPose.fromQuarters(cell.min()), PartPose.fromQuarters(cell.max()))));
+        hull.forEach((pos, block) -> block.state().getCollisionShape(EmptyBlockGetter.INSTANCE, pos).toAabbs()
+                .forEach(box -> addCollisionBox(pos, box)));
         int firstPod = commandPods.nextSetBit(0);
         seat = firstPod < 0 ? Vec3.ZERO : seat(design, new ShipSeat(firstPod, 0));
         weakestPart = weakest;
@@ -228,6 +234,15 @@ final class ShipFlightState {
             }
         }
         return marker.add(normal.scale(surface - marker.dot(normal) + 0.05));
+    }
+
+    private void addCollisionBox(BlockPos pos, AABB box) {
+        collisionBoxes.add(new GroundContact.Box(pos.getX() + box.minX, pos.getY() + box.minY, pos.getZ() + box.minZ,
+                pos.getX() + box.maxX, pos.getY() + box.maxY, pos.getZ() + box.maxZ));
+    }
+
+    List<GroundContact.Box> collisionBoxes() {
+        return collisionBoxes;
     }
 
     Map<BlockPos, Cell> cells() {
