@@ -6,8 +6,9 @@ BlockSpaceProgram 让你用 Minecraft 方块造火箭、驾驶飞船，还能把
 
 - **第一次玩。** 先看[安装](安装)，再造[第一枚火箭](第一枚火箭)。
 - **造更大的火箭。** 先选[造船方式](两种造船方式)，再搭[两级火箭](分级与分离#照着搭一枚两级火箭)。
-- **进入轨道。** 先熟悉[驾驶按键](按键一览#驾驶)，再看手册的[轨道地图与机动](https://github.com/jxt159753/BlockSpaceProgram/blob/main/docs/orbit.md#轨道地图与机动)。
-- **开服务器。** 看[专用服安装](安装#专用服)。
-- **做整合包。** 从手册的[零件属性](https://github.com/jxt159753/BlockSpaceProgram/blob/main/docs/part-properties.md)和[飞行事件](https://github.com/jxt159753/BlockSpaceProgram/blob/main/docs/flight-kubejs.md)开始。
+- **进入轨道。** 先学[驾驶飞船](驾驶飞船)，再照着[第一次入轨](第一次入轨)起飞，最后[返回地面](返回地面)。
+- **飞得更远。** 用[轨道地图与机动](轨道地图与机动)规划一次[卫星往返](前往卫星)，或与另一艘船[对接建站](对接与空间站)。
+- **开服务器。** 从[专用服安装](安装#专用服)开始，再查[设施等级和多人限制](服务器与多人)。
+- **做整合包。** 看[联动模组](联动模组)，从[整合包作者](整合包作者)找数据包、服务器配置和脚本接口。
 
 Wiki 跟随开发中的最新版本。页面与游戏内不一致时，以游戏内为准。更新内容见[版本记录](https://github.com/jxt159753/BlockSpaceProgram/blob/main/CHANGELOG.md)。
