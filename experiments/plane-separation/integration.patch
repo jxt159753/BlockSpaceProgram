@@ -1,0 +1,202 @@
+diff --git a/java/io/github/jxt159753/blockspaceprogram/BlockSpaceProgram.java b/java/io/github/jxt159753/blockspaceprogram/BlockSpaceProgram.java
+index 0ffb7d4..15c5eab 100644
+--- a/java/io/github/jxt159753/blockspaceprogram/BlockSpaceProgram.java
++++ b/java/io/github/jxt159753/blockspaceprogram/BlockSpaceProgram.java
+@@ -43,6 +43,7 @@ import io.github.jxt159753.blockspaceprogram.part.PartRcsThruster;
+ import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
+ import io.github.jxt159753.blockspaceprogram.part.PartTemplate;
+ import io.github.jxt159753.blockspaceprogram.part.PartTemplateRecipe;
++import io.github.jxt159753.blockspaceprogram.part.PlaneSeparationBlocks;
+ import io.github.jxt159753.blockspaceprogram.part.RcsQuadBlock;
+ import io.github.jxt159753.blockspaceprogram.part.RcsThrusterBlock;
+ import io.github.jxt159753.blockspaceprogram.part.TankWallProperties;
+@@ -260,6 +261,9 @@ public final class BlockSpaceProgram {
+                     output.accept(HEAT_SHIELD);
+                     output.accept(TANK_WALL);
+                     output.accept(TANK_WINDOW);
++                    output.accept(PlaneSeparationBlocks.FUEL_TANK);
++                    output.accept(PlaneSeparationBlocks.SEPARATOR_TANK);
++                    output.accept(PlaneSeparationBlocks.SHROUD);
+                     ItemStack largeEngine = PartTemplate.creativeLargeEngine(parameters.holders());
+                     if (!largeEngine.isEmpty()) {
+                         output.accept(largeEngine);
+@@ -282,6 +286,7 @@ public final class BlockSpaceProgram {
+         NeoForge.EVENT_BUS.addListener(TankWallInteraction::inspect);
+         BLOCKS.register(modBus);
+         ITEMS.register(modBus);
++        PlaneSeparationBlocks.register(modBus);
+         CREATIVE_TABS.register(modBus);
+         ENTITIES.register(modBus);
+         BLOCK_ENTITIES.register(modBus);
+diff --git a/java/io/github/jxt159753/blockspaceprogram/assembly/HullAssembly.java b/java/io/github/jxt159753/blockspaceprogram/assembly/HullAssembly.java
+index 6d1c9e8..001cc89 100644
+--- a/java/io/github/jxt159753/blockspaceprogram/assembly/HullAssembly.java
++++ b/java/io/github/jxt159753/blockspaceprogram/assembly/HullAssembly.java
+@@ -12,6 +12,7 @@ import io.github.jxt159753.blockspaceprogram.part.BakedPart;
+ import io.github.jxt159753.blockspaceprogram.part.BakingTableBlock;
+ import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
+ import io.github.jxt159753.blockspaceprogram.part.PartType;
++import io.github.jxt159753.blockspaceprogram.part.PlaneSeparationBlocks;
+ import java.util.ArrayDeque;
+ import java.util.ArrayList;
+ import java.util.Arrays;
+@@ -63,7 +64,8 @@ final class HullAssembly {
+         }
+         List<HullRegion> regions;
+         try {
+-            regions = partition.regions().stream().map(region -> HullRegion.capture(region, start, click)).toList();
++            regions = partition.regions().stream()
++                    .map(region -> HullRegion.capture(PlaneSeparationBlocks.segmentStates(region), start, click)).toList();
+         } catch (ModularEngines.SharedNozzle error) {
+             return new Inspection(null, Component.translatable("block.blockspaceprogram.baking_table.shared_nozzle"));
+         } catch (IllegalStateException error) {
+@@ -322,6 +324,10 @@ final class HullAssembly {
+     }
+
+     static Partition split(Map<BlockPos, BlockState> structure) {
++        return PlaneSeparation.split(structure);
++    }
++
++    static Partition splitMarkers(Map<BlockPos, BlockState> structure) {
+         var regions = new ArrayList<Map<BlockPos, BlockState>>();
+         var owners = new HashMap<BlockPos, Integer>();
+         var pending = new ArrayDeque<BlockPos>();
+diff --git a/java/io/github/jxt159753/blockspaceprogram/assembly/ShipDesign.java b/java/io/github/jxt159753/blockspaceprogram/assembly/ShipDesign.java
+index 61b1c41..b35cdca 100644
+--- a/java/io/github/jxt159753/blockspaceprogram/assembly/ShipDesign.java
++++ b/java/io/github/jxt159753/blockspaceprogram/assembly/ShipDesign.java
+@@ -526,8 +526,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
+             var block = first.hullOrigin().offset(face.block());
+             var from = hullCells.get(block);
+             var to = hullCells.get(block.relative(face.normal()));
+-            if (from == null || from.node() != first || to == null || to.node() != second
+-                    || !HullAssembly.cuts(from.state(), to.state(), face.normal())) {
++            if (from == null || from.node() != first || to == null || to.node() != second) {
+                 return false;
+             }
+         }
+diff --git a/java/io/github/jxt159753/blockspaceprogram/client/HullPreview.java b/java/io/github/jxt159753/blockspaceprogram/client/HullPreview.java
+index 5de7bda..629530e 100644
+--- a/java/io/github/jxt159753/blockspaceprogram/client/HullPreview.java
++++ b/java/io/github/jxt159753/blockspaceprogram/client/HullPreview.java
+@@ -2,12 +2,14 @@ package io.github.jxt159753.blockspaceprogram.client;
+
+ import com.mojang.blaze3d.vertex.PoseStack;
+ import com.mojang.blaze3d.vertex.VertexConsumer;
++import io.github.jxt159753.blockspaceprogram.assembly.PlaneSeparation;
+ import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
+ import io.github.jxt159753.blockspaceprogram.part.BakedPart.StructureBlock;
+ import io.github.jxt159753.blockspaceprogram.part.PartConnector;
+-import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
+ import java.util.ArrayList;
+ import java.util.HashMap;
++import java.util.HashSet;
++import java.util.LinkedHashMap;
+ import java.util.LinkedHashSet;
+ import java.util.List;
+ import java.util.Map;
+@@ -17,6 +19,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Direction;
+ import net.minecraft.util.Mth;
++import net.minecraft.world.level.block.state.BlockState;
+ import net.minecraft.world.phys.AABB;
+
+ final class HullPreview {
+@@ -32,6 +35,7 @@ final class HullPreview {
+
+     HullPreview(ShipDesign design) {
+         var states = new ArrayList<StructureBlock>();
++        var structure = new LinkedHashMap<BlockPos, BlockState>();
+         var owners = new HashMap<BlockPos, Integer>();
+         for (int i = 0; i < design.nodes().size(); i++) {
+             var node = design.nodes().get(i);
+@@ -45,6 +49,7 @@ final class HullPreview {
+             node.hull().forEachBlock((pos, state) -> {
+                 BlockPos cell = origin.offset(pos);
+                 owners.put(cell, owner);
++                structure.put(cell, state);
+                 states.add(new StructureBlock(cell, state));
+                 bounds.add(new AABB(cell));
+             });
+@@ -55,24 +60,30 @@ final class HullPreview {
+         this.blocks = new PartBlockView(states, minY, Mth.ceil(bounds.maxY) - minY);
+         this.outlines = outlineEdges(owners);
+         for (var block : states) {
+-            var normal = PartConnectorBlock.separationNormal(block.state());
++            var normal = PlaneSeparation.separatorNormal(block.state());
+             if (normal != null && owners.get(block.pos()).equals(owners.get(block.pos().relative(normal)))) {
+                 bypasses.add(AssemblyViewport.surfaceFace(new AABB(block.pos()), normal));
+             }
+         }
++        var savedCuts = new HashSet<ShipDesign.CutFace>();
+         for (var link : design.links()) {
+             if (!link.separable()) {
+                 continue;
+             }
+             if (!link.cutFaces().isEmpty()) {
+                 var node = design.nodes().get(link.first().node());
++                var origin = BlockPos.containing(node.pose().position());
+                 for (var face : link.cutFaces()) {
++                    savedCuts.add(PlaneSeparation.canonicalFace(origin.offset(face.block()), face.normal()));
+                     separations.add(AssemblyViewport.surfaceFace(new AABB(face.block()).move(node.pose().position()), face.normal()));
+                 }
+             } else if (!addConnectorFace(design, link.first())) {
+                 addConnectorFace(design, link.second());
+             }
+         }
++        for (var face : PlaneSeparation.shroudBypasses(structure, savedCuts)) {
++            bypasses.add(AssemblyViewport.surfaceFace(new AABB(face.block()), face.normal()));
++        }
+     }
+
+     private boolean addConnectorFace(ShipDesign design, ShipDesign.Endpoint end) {
+diff --git a/resources/assets/blockspaceprogram/lang/en_us.json b/resources/assets/blockspaceprogram/lang/en_us.json
+index 0bc3e54..e40d951 100644
+--- a/resources/assets/blockspaceprogram/lang/en_us.json
++++ b/resources/assets/blockspaceprogram/lang/en_us.json
+@@ -1,4 +1,9 @@
+ {
++  "block.blockspaceprogram.fuel_tank": "Fuel Tank",
++  "block.blockspaceprogram.separator_tank": "Separator Tank",
++  "block.blockspaceprogram.interstage_shroud": "Interstage Shroud",
++  "assembly.blockspaceprogram.plane_fixture_requires_air": "Plane separation fixture needs empty space.",
++  "assembly.blockspaceprogram.plane_fixture_placed": "Placed %s at %s",
+   "generator.blockspaceprogram.planet": "BlockSpaceProgram Planet",
+   "orbit.blockspaceprogram.contact_distance": "Ship · %s m",
+   "orbit.blockspaceprogram.warp.rate": "Orbital time %s×",
+diff --git a/resources/assets/blockspaceprogram/lang/zh_cn.json b/resources/assets/blockspaceprogram/lang/zh_cn.json
+index 4170658..cfdcc8f 100644
+--- a/resources/assets/blockspaceprogram/lang/zh_cn.json
++++ b/resources/assets/blockspaceprogram/lang/zh_cn.json
+@@ -1,4 +1,9 @@
+ {
++  "block.blockspaceprogram.fuel_tank": "整块燃料储箱",
++  "block.blockspaceprogram.separator_tank": "分离储箱",
++  "block.blockspaceprogram.interstage_shroud": "级间遮罩",
++  "assembly.blockspaceprogram.plane_fixture_requires_air": "平面分离样例需要空地。",
++  "assembly.blockspaceprogram.plane_fixture_placed": "已在 %2$s 放置 %1$s",
+   "generator.blockspaceprogram.planet": "BlockSpaceProgram 母星",
+   "orbit.blockspaceprogram.contact_distance": "飞船 · %s 米",
+   "orbit.blockspaceprogram.warp.rate": "轨道时间 %s 倍",
+diff --git a/resources/data/blockspaceprogram/data_maps/block/part_properties.json b/resources/data/blockspaceprogram/data_maps/block/part_properties.json
+index 907398f..9f8d7bf 100644
+--- a/resources/data/blockspaceprogram/data_maps/block/part_properties.json
++++ b/resources/data/blockspaceprogram/data_maps/block/part_properties.json
+@@ -1,5 +1,16 @@
+ {
+   "values": {
++    "blockspaceprogram:fuel_tank": {
++      "mass": 30.0,
++      "fuel_capacity": { "blockspaceprogram:fuel": 50.0 }
++    },
++    "blockspaceprogram:separator_tank": {
++      "mass": 30.0,
++      "fuel_capacity": { "blockspaceprogram:fuel": 50.0 }
++    },
++    "blockspaceprogram:interstage_shroud": {
++      "mass": 10.0
++    },
+     "#minecraft:planks": {
+       "mass": 40.0,
+       "heat_resistance": 450.0

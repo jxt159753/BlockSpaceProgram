@@ -1,0 +1,7 @@
+{
+  "block.bsp_fuel_tank.fuel_tank": "燃料储箱（OBJ 原型）",
+  "block.bsp_fuel_tank.json_tank": "燃料储箱（JSON 原型）",
+  "block.bsp_fuel_tank.separator_tank": "分离储箱（原型）",
+  "tank.bsp_fuel_tank.capacity": "%s 块相连储箱，容量 %s kg",
+  "tank.bsp_fuel_tank.limit": "相连储箱超过 %s 块，或延伸到尚未加载的区块。"
+}

@@ -1,0 +1,7 @@
+{
+  "values": {
+    "bsp_fuel_tank:fuel_tank": {"mass": 30.0, "fuel_capacity": {"blockspaceprogram:fuel": 50.0}},
+    "bsp_fuel_tank:json_tank": {"mass": 30.0, "fuel_capacity": {"blockspaceprogram:fuel": 50.0}},
+    "bsp_fuel_tank:separator_tank": {"mass": 30.0, "fuel_capacity": {"blockspaceprogram:fuel": 50.0}}
+  }
+}
