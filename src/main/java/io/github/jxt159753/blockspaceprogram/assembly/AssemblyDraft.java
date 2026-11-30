@@ -19,13 +19,13 @@ public record AssemblyDraft(ShipDesign design, boolean loadFailed) {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final AssemblyDraft EMPTY = new AssemblyDraft(ShipDesign.EMPTY, false);
 
-    // The blueprint codec requires a root pod. A draft can have stages before the pod is placed.
-    private static final Codec<ShipDesign> CODEC = Codec.either(ShipDesign.CODEC,
+    // Removing a hull branch can leave a layout without a command pod. It still belongs in the draft.
+    private static final Codec<ShipDesign> CODEC = Codec.either(ShipDesign.FLIGHT_CODEC,
             Codec.intRange(2, ShipDesign.MAX_STAGES).fieldOf("empty_stages").codec())
             .xmap(saved -> saved.map(Function.identity(), stages -> new ShipDesign(List.of(), List.of(), stages)),
                     design -> design.nodes().isEmpty() ? Either.right(design.stageCount()) : Either.left(design))
-            .validate(design -> design.hasHull() ? DataResult.error(() -> "Assembly draft contains hull blocks")
-                    : DataResult.success(design));
+            .validate(design -> design.withinAssemblyLimits() ? DataResult.success(design)
+                    : DataResult.error(() -> "Assembly draft exceeds design limits"));
 
     static final IAttachmentSerializer<Tag, AssemblyDraft> SERIALIZER = new IAttachmentSerializer<>() {
         @Override

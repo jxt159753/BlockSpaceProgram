@@ -118,8 +118,8 @@ public final class WorldPartPlacement {
                 contact, options.turns(), port == null ? options.symmetry() : 1);
         var result = ShipPlacement.place(new ShipDesign(List.of(targetNode), List.of(), 1), part, request);
         if (result.error() != null) {
-            var candidate = result.candidate();
-            return new Preview(candidate == null ? List.of() : List.of(placement(target, candidate, null)), result.error());
+            return new Preview(result.candidates().stream().map(candidate -> placement(target, candidate, null)).toList(),
+                    result.error());
         }
         var placements = result.design().links().stream()
                 .map(link -> placement(target, result.design().nodes().get(link.second().node()), link)).toList();

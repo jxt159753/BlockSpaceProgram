@@ -189,13 +189,16 @@ final class AssemblyViewport {
         }
         for (ShipDesign.Branch branch : tree) {
             ShipDesign.Node node = design.nodes().get(branch.node());
-            if (hull != null) {
-                if (node.part() != null) {
-                    renderBox(pose, lines, node.bounds(), HullPreview.nodeColor(branch.node()));
+            if (node.hull() != null) {
+                if (hull == null) {
+                    LevelRenderer.renderLineBox(pose, lines, node.bounds(), 0.45F, 0.65F, 0.82F, 1);
                 }
-            } else if (node.hull() != null) {
-                LevelRenderer.renderLineBox(pose, lines, node.bounds(), 0.45F, 0.65F, 0.82F, 1);
-            } else if (showPorts) {
+                continue;
+            }
+            if (hull != null) {
+                renderBox(pose, lines, node.bounds(), HullPreview.nodeColor(branch.node()));
+            }
+            if (showPorts) {
                 for (int marker = 0; marker < node.part().connectors().size(); marker++) {
                     PartConnector connector = node.part().connectors().get(marker);
                     boolean selected = hover != null && hover.node() == branch.node() && marker == targetMarker;
@@ -205,7 +208,8 @@ final class AssemblyViewport {
                 }
             }
         }
-        if (hull == null && hover != null && targetMarker < 0 && !showSurface) {
+        if ((hull == null || showPorts) && hover != null && targetMarker < 0 && !showSurface
+                && design.nodes().get(hover.node()).part() != null) {
             renderBox(pose, lines, design.nodes().get(hover.node()).bounds().inflate(0.008), TARGET_COLOR);
         }
         buffers.endBatch();
@@ -232,7 +236,8 @@ final class AssemblyViewport {
             if (targetMarker >= 0) {
                 renderConnector(pose, overlay, node, node.part().connectors().get(targetMarker), TARGET_COLOR);
             } else if (showSurface) {
-                renderBox(pose, overlay, surfaceFace(node.bounds(), hover.normal()).inflate(0.002), TARGET_COLOR);
+                AABB boundsOnHit = node.hull() == null ? node.bounds() : new AABB(hover.block());
+                renderBox(pose, overlay, surfaceFace(boundsOnHit, hover.normal()).inflate(0.002), TARGET_COLOR);
             }
         }
         buffers.endBatch();
@@ -280,5 +285,9 @@ final class AssemblyViewport {
             return bounds.getCenter();
         }
     }
-    record Hit(int node, Direction normal, Vec3 position) {}
+    record Hit(int node, Direction normal, Vec3 position) {
+        BlockPos block() {
+            return BlockPos.containing(position.relative(normal, -0.5));
+        }
+    }
 }
