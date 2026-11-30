@@ -48,6 +48,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 级间遮罩 `interstage_shroud` 只与放置时所贴的一段和其他遮罩相连（#230）。它与另一段的接触面并入两段之间已有的分离连接。没有这条连接时，组装预览把接触面标为旁路。蓝图和飞船按保存的 `CutFace` 读取，切割规则改变后不重新划分。
 - 直接用方块搭的整流罩（#245、#247）由 `#blockspaceprogram:fairings` 方块组成，只与同组方块相连。遮罩和整流罩都不算结构方块，平面切割的扩散不经过它们。一个整流罩只能接触一个船体节点，接触面构成与这个节点的可分离连接。组装时按轴线把整流罩分成两瓣，每瓣成为船体节点，整个整流罩的连接共用一个分离级，在分级区显示为一个动作。整流罩从零件图中的节点识别，不另存字段。
 - Sable 子层级、飞船实体存档、轨道层快照和蓝图都保存或生成自零件图。不从子层级反向读取方块。落地静止的飞船拆回方块时（#199），同样按零件图放回方块和零件实体。
+- 组装船体时，从点击的方块沿面相连扩散，遇到空气、可替换方块、流体和 `#blockspaceprogram:hull_boundary` 时停下（#265）。这个标签默认包含发射台、脚手架和天然地形，整合包可以加入其他模组的地形方块。
 - 船体方块与烘焙零件按同一套规则提供质量和功能属性（#194）。汇总计算放在 `part` 包，与尺寸无关，烘焙和船体共用。船体节点的汇总在组装时写入零件图，之后不随数据包变化。含 `command_seats` 方块的船体节点可以作指令节点。
 - 船体节点不计入零件数上限，船体规模由设施的船体方块数上限约束（#195）。单次装配、蓝图和世界内组装的零件和船体节点合计不超过 63。
 - 对接合并后的整船按 `[docking]` 配置的零件、船体节点和分级上限检查，同时受 3 MiB 的整船布局同步预算约束（#140、#156）。超限时拒绝合并，并用动作栏提示超限项。
@@ -69,7 +70,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 成品发动机由零件模板生成，仍然是烘焙零件，装配、分级、Δv 和碰撞都走同一套流程。成品可以带显示模型，玩家烘焙的零件始终按方块渲染。成品不受烘焙台的尺寸上限限制，装配台和发射台的上限照常生效。
 - 喷口前方被挡住时，装配台和世界内组装只显示提示，不阻止放置。
 - 私人单人存档中，按轨道数据传播的无人飞船可以在时间加速中持续点火，燃料和电量按实际模拟的点火时长扣除。专用服和开放联机的存档只有 1 倍。
-- RCS（#138、#154、#196）有单向推力器和四向推力块两种。每个喷嘴是零件数据中 `rcs` 列表里的一项。`rcs` 列表与发动机列表一样，在烘焙、按模板生成零件或组装船体时写入。RCS 独立于点火级和主发动机节流。燃料取自喷口所在的分离段，耗电规则与电推进相同。
+- RCS 方块只有四向推力块 `rcs_quad`（#138、#196）。单向推力器 `rcs_thruster` 由 #271 删除，新代码不要再引用它。每个喷嘴是零件数据中 `rcs` 列表里的一项。`rcs` 列表与发动机列表一样，在烘焙、按模板生成零件或组装船体时写入。RCS 独立于点火级和主发动机节流。燃料取自喷口所在的分离段，耗电规则与电推进相同。
 - RCS 喷口开度和反作用轮扭矩由同一个有界最小二乘分配器决定。分配器是 `assembly` 包中的纯计算，装配台读数和飞行共用。RCS 只在 Sable 的近地物理和轨道局部物理中工作，按轨道数据传播时不工作。
 - 反作用轮扭矩来自零件的 `wheel_torque` 和指令舱的内置扭矩。前者取自 `part_properties`，默认 0。后者取服务端配置 `[flight]` 的 `command_pod_wheel_torque`（#260）。
 
@@ -82,6 +83,8 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 耐热温度取 `part_properties` 的 `heat_resistance`，为 0 时用服务端的默认值。超温走现有的节点损坏流程。船体节点超温后不再遮挡热流。服务端只向客户端同步最高温度与耐热温度之比和迎风方向。
 - 降落伞（#136）的开伞级记录在 `ShipDesign.Node` 的 `parachute_stage` 中。整流罩的气动遮挡靠六向投影实现，没有专门的气动代码。烘焙整流罩（#145）靠侧挂分离，分级时按接口法线推开。方块整流罩（#247）分级时两瓣沿径向抛离，并带向外张开的角速度。
 - 着陆判定不依赖 Sable 的方块碰撞回调，因为船体方块没有回调（#257）。低速时由 `assembly` 包探测船体方块和碰撞格下方的世界方块，碰撞格的回调照常保留。着陆后伞进入回收状态，`LANDED` 事件每次落地只发一次。
+- 撞击损坏同样不依赖方块碰撞回调（#264）。飞船贴近地形且速度可能超限时，由 `assembly` 包按上一刻的速度探测接触的方块。冲击速度取接触法线方向的分量，与这块方块的 `impact_resistance` 比较，超过时损坏方块所在的节点。`impact_resistance` 与 `drag_coefficient` 一样，飞行时从当前的 `part_properties` 读取。烘焙零件的碰撞格回调照常保留，同一节点同一刻只记一次。
+- 着陆支架（#266）的脚点、伸出方向、行程和接地速度上限在组装船体、烘焙或按模板生成零件时写入节点汇总，与 `engines`、`rcs` 列表相同，之后不随数据包变化。支腿用射线弹簧承重，船体节点和烘焙零件节点共用同一套代码。支柱的伸缩画面只在客户端按射线生成，不新增同步字段。
 - 伞衣的晃动、展开和收伞动画只在客户端生成，代码放在 `client` 包（#258）。客户端只读取已同步的伞状态，不新增同步字段，服务端的受力不随画面变化。
 
 ### 飞行特效与音效
@@ -92,8 +95,9 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 分级分离、开伞和对接锁定的单次音效由服务端在事件发生处播放。爆炸用 `ship_explosion` 网络包通知客户端（#185），粒子、声音和震动都由客户端生成。
 - 尾焰形状和音量按相对大气密度变化。真空中船外听不到声音，本船乘员仍能听到减弱后的声音。
 - 尾焰、喷流这类发光特效不受光照，用叠加混合，侧面轮廓和末端渐隐到透明（#219）。装 Iris 光影时优先用光影包会接管的发光渲染类型，都不可见时才退回 cutout。
-- 节点损坏时在节点位置爆炸（#185）。爆炸不改变零件图，也不连锁损坏相邻节点。默认只有画面和声音。服务端配置 `[explosions]` 可以分别打开 `damage_entities` 和 `break_blocks`，破坏方块时排除所有 Sable 子层级中的方块。
+- 超温损坏时在节点中心爆炸（#185），撞击损坏时在接触点爆炸（#264）。爆炸不改变零件图，也不连锁损坏相邻节点。默认只有画面和声音。服务端配置 `[explosions]` 可以分别打开 `damage_entities` 和 `break_blocks`，破坏方块时排除所有 Sable 子层级中的方块。
 - 特效的粒子数量遵循原版的「粒子」选项。镜头震动的开关和强度放在客户端配置中。
+- 飞行阶段字幕（#268）由服务端判定：高度和大气相关的阶段在 `assembly` 包，入轨和 SOI 变更在 `orbit` 包。字幕用 `optional()` 网络包 `flight_caption` 发给本船乘员，载荷是服务端构造的 `Component.translatable`，客户端绘制。每个阶段同时发出 `ShipMilestoneEvent`。
 
 ### 天体外观
 
@@ -115,7 +119,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 
 ### 可选依赖
 
-- Sable 的类只在专门的类中引用，目前是 `SableShipFlight`、`SableHullInteractions`、`SableCollisionCellBlock`、`ShipLandingGear`、`ShipCollisionBody`、`SableCollisionDebugRenderer`、`SableParachuteRenderer` 和 `SableShipCamera`。#187 将新增喷流射线检测用的 `SableExhaustRaycast`。其他代码先用 `ModList.get().isLoaded("sable")` 判断，再调用这些类。
+- Sable 的类只在专门的类中引用，目前是 `SableShipFlight`、`SableHullInteractions`、`SableCollisionCellBlock`、`ShipLandingGear`、`ShipCollisionBody`、`SableCollisionDebugRenderer`、`SableParachuteRenderer`、`SableShipCamera`、`SableExhaustRaycast`、`SableShipRenderCulling` 和 `SableShipSounds`。#266 将新增支柱射线检测用的 `SableLandingLegRenderer`。其他代码先用 `ModList.get().isLoaded("sable")` 判断，再调用这些类。
 - 其他模组的联动放在 `compat/<模组 ID>` 包中，入口同样用 `isLoaded` 守住，不拆成单独的 JAR。已规划的有 CC:Tweaked（#42、#44）、Iris（#51、#52）、FTB Teams（#21、#69）和 Exotic Worlds（#165）。
 - 上表中的包不能引用 `compat`。联动的实现由主类在 `isLoaded` 判断后接入。例如 `facility` 定义解析等级归属的接口，装了 FTB Teams 时，主类把它换成 `compat/ftbteams` 中的实现。
 - 母星东西环绕由 Exotic Worlds 实现，本模组不重写地形环绕、实体越缝和原版网络包的改写。`compat/exotic_worlds` 只负责本模组自己的周长、坐标比较和网络包（#165）。
@@ -126,10 +130,11 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 本体内容在 `BlockSpaceProgram.java` 中集中注册。
 - 将来可能拆成附属的功能从一开始就使用独立的包和自己的注册类，本体代码不引用它们。目前只有服务器网页轨道预览（#43）。
 - 生涯模式的内容写在整合包仓库。本模组只提供设施等级和可配置的上限检查（#21）。等级按 FTB Teams 的队伍记录，没装 FTB Teams 时按玩家记录，由命令设置（#69）。
-- 本体通过自定义 NeoForge 事件对外提供接口，例如入轨、着陆、分级分离和 SOI 变更（#20）。KubeJS 联动和附属都基于这一套事件。
-- 注册 ID 确定后不改名。整合包的脚本、任务和数据包都引用这些 ID。
-- 从首个公开版本 0.1.0 alpha 起，存档字段不再改名。数据组件、`SavedData` 和网络包的格式变化须能读取旧数据，新字段要有默认值。
-- 开发期存档无需迁移。读到无法解析的旧数据时，记录警告并丢弃这一项，服务器和客户端都不能崩溃。
+- 本体通过自定义 NeoForge 事件对外提供接口，例如入轨、着陆、分级分离、SOI 变更（#20）和飞行阶段（#268）。KubeJS 联动和附属都基于这一套事件。
+- 1.0.0 正式版发布之前，注册 ID、存档字段、数据组件、`SavedData` 和网络包的格式都可以改名或删除，不做迁移，也不为旧存档保留已删除的内容。维护者于 2026-12-01 确认。
+- 读到无法解析的旧数据时，记录警告并丢弃这一项，服务器和客户端都不能崩溃。
+- 改名或删除注册 ID 时，在 PR 的「改动」中列出，方便整合包同步修改脚本、任务和数据包。
+- 1.0.0 起注册 ID 不再改名。存档格式的变化须能读取旧数据，新字段要有默认值。
 
 ### 数据驱动
 
@@ -137,7 +142,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 零件属性用数据映射 `data_maps/block/part_properties.json`，天体参数放在 `data/<命名空间>/ship_flight/<维度路径>.json`，修改后可用 `/reload` 生效。
 - 天体外观参数写在 `ship_flight` 文件的 `appearance` 对象中。生物群系的地表颜色用数据映射 `data_maps/worldgen/biome/surface_color.json`。
 - 拼装发动机的推力、耗电和比冲档位用数据映射 `data_maps/block/engine_performance.json`，以燃烧室方块为键。成品发动机的模板放在 `data/<命名空间>/part_template/<名称>.json`，配方类型为 `blockspaceprogram:part_template`。
-- 降落伞和 RCS 的性能参数分别用数据映射 `data_maps/block/parachute_performance.json` 和 `data_maps/block/rcs_performance.json`，以伞包方块和 RCS 方块为键。四向推力块的参数按单个喷嘴计。
+- 降落伞和 RCS 的性能参数分别用数据映射 `data_maps/block/parachute_performance.json` 和 `data_maps/block/rcs_performance.json`，以伞包方块和 RCS 方块为键。四向推力块的参数按单个喷嘴计。着陆支架的行程和接地速度上限用数据映射 `data_maps/block/landing_leg_performance.json`，以支腿方块为键（#266）。
 - 空腔储箱的燃料种类和每格容量用数据映射 `data_maps/block/tank_wall.json`，以储箱壁方块或标签为键（#200）。
 - Sable 的维度物理参数放在 `data/<命名空间>/dimension_physics/` 中，例如 `universal_drag`。整合包可用同名数据包覆盖。
 - 服务器管理员调整的参数放在 `blockspaceprogram-server.toml`（`ModConfigSpec`）。
