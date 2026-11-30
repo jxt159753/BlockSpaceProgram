@@ -1,0 +1,7 @@
+{
+  "block.bsp_fuel_tank.fuel_tank": "Fuel Tank (OBJ Trial)",
+  "block.bsp_fuel_tank.json_tank": "Fuel Tank (JSON Trial)",
+  "block.bsp_fuel_tank.separator_tank": "Separator Tank (Trial)",
+  "tank.bsp_fuel_tank.capacity": "%s connected tanks, %s kg of fuel",
+  "tank.bsp_fuel_tank.limit": "The connected tanks exceed %s blocks or reach an unloaded chunk."
+}

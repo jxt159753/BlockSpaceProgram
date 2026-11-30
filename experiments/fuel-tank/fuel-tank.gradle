@@ -1,0 +1,63 @@
+def experiment = 'experiments/fuel-tank'
+def run = providers.gradleProperty('fuelTankRun').getOrElse('trial')
+def join = providers.gradleProperty('fuelTankJoin')
+def assets = layout.buildDirectory.dir('generated/fuelTankModels')
+
+sourceSets {
+    fuelTank {
+        java.srcDirs = ["${experiment}/java"]
+        resources.srcDirs = ["${experiment}/resources"]
+        compileClasspath += sourceSets.main.output
+    }
+}
+
+configurations.fuelTankCompileOnly.extendsFrom(configurations.compileOnly)
+neoForge.addModdingDependenciesTo(sourceSets.fuelTank)
+neoForge.mods.register('bsp_fuel_tank') {
+    sourceSet(sourceSets.fuelTank)
+}
+
+if (providers.gradleProperty('fuelTankProbe').isPresent()) {
+    sourceSets.create('fuelTankProbe') {
+        java.srcDirs = ["${experiment}/probe"]
+        compileClasspath += sourceSets.main.output + sourceSets.fuelTank.output
+    }
+    configurations.fuelTankProbeCompileOnly.extendsFrom(configurations.compileOnly)
+    neoForge.addModdingDependenciesTo(sourceSets.fuelTankProbe)
+    neoForge.mods.named(mod_id) {
+        sourceSet(sourceSets.fuelTankProbe)
+    }
+}
+
+def generateAssets = tasks.register('generateFuelTankAssets', Exec) {
+    def generator = file("${experiment}/generate_assets.py")
+    inputs.file generator
+    outputs.dir assets
+    commandLine providers.gradleProperty('fuelTankPython').getOrElse('python'), generator, assets.get().asFile
+}
+
+tasks.named('processFuelTankResources') {
+    from(generateAssets)
+}
+
+neoForge.runs.register('fuelTankServer') {
+    server()
+    gameDirectory = file("runs/fuelTank/${run}/server")
+    programArgument '--nogui'
+    systemProperty 'bsp.fuelTank.roundedCollision', providers.gradleProperty('fuelTankRoundedCollision').isPresent().toString()
+}
+
+neoForge.runs.register('fuelTankClient') {
+    client()
+    systemProperty 'bsp.fuelTank.baseline', providers.gradleProperty('fuelTankBaseline').isPresent().toString()
+    gameDirectory = file("runs/fuelTank/${run}/client")
+    programArguments.addAll('--username', 'TankProbe', '--width', '1600', '--height', '900')
+    systemProperty 'bsp.fuelTank.roundedCollision', providers.gradleProperty('fuelTankRoundedCollision').isPresent().toString()
+    if (join.isPresent()) {
+        programArguments.addAll('--quickPlayMultiplayer', join.get())
+    }
+}
+
+tasks.named('runFuelTankServer', JavaExec) {
+    standardInput = System.in
+}
