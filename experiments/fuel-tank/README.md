@@ -10,7 +10,7 @@
 - `bsp_fuel_tank:separator_tank` 使用 OBJ。放置时标示面朝被点击面，标示面两侧的储箱连接都断开。朝侧面时，漆面中部画一条细缝。朝上或朝下时，盖板有一道深色标记。分离面扩散由 [Issue #230](https://github.com/jxt159753/BlockSpaceProgram/issues/230) 决定。
 - 灰度漆面用 `BlockColor` 着色。顶端和底端各有 2 px 箍带。主漆面占单格高度侧壁的 75%，占 3 格和 6 格高侧壁的约 91.7% 和 95.8%。
 
-`generate_assets.py` 用 Python 3.10 或更新版本生成模型和贴图。原版 JSON 用 22.5° 板片拼成正 16 边形，盖板轮廓由 128 px 遮罩切出。OBJ 用 32 边形和沿弧面变化的法线，盖板由网格封闭。两种模型的弧面 UV 都按曲线长度展开，16 种颜色共用几何模型。
+`models/fuel_tank/generate_prototype_assets.py` 用 Python 3.10 或更新版本生成模型和贴图。原版 JSON 用 22.5° 板片拼成正 16 边形，盖板轮廓由 128 px 遮罩切出。OBJ 用 32 边形和沿弧面变化的法线，盖板由网格封闭。两种模型的弧面 UV 都按曲线长度展开，16 种颜色共用几何模型。
 
 ## 实测
 

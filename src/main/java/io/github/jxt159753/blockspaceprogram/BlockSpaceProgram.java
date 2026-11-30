@@ -35,6 +35,7 @@ import io.github.jxt159753.blockspaceprogram.part.BakingTableBlock;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
 import io.github.jxt159753.blockspaceprogram.part.CommandSeatBlock;
 import io.github.jxt159753.blockspaceprogram.part.CombustionChamberBlock;
+import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
 import io.github.jxt159753.blockspaceprogram.part.NozzleSegmentBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
@@ -179,6 +180,9 @@ public final class BlockSpaceProgram {
             "fairing_panel", BlockBehaviour.Properties.of().strength(2.0F));
     public static final DeferredBlock<Block> HEAT_SHIELD = BLOCKS.registerSimpleBlock(
             "heat_shield", BlockBehaviour.Properties.of().strength(3.0F, 6.0F).requiresCorrectToolForDrops());
+    public static final DeferredBlock<FuelTankBlock> FUEL_TANK = BLOCKS.registerBlock(
+            "fuel_tank", FuelTankBlock::new,
+            BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
     public static final DeferredBlock<Block> TANK_WALL = BLOCKS.registerSimpleBlock(
             "tank_wall", BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
     public static final DeferredBlock<TransparentBlock> TANK_WINDOW = BLOCKS.registerBlock(
@@ -239,6 +243,7 @@ public final class BlockSpaceProgram {
         ITEMS.registerSimpleBlockItem(RCS_QUAD);
         ITEMS.registerSimpleBlockItem(FAIRING_PANEL);
         ITEMS.registerSimpleBlockItem(HEAT_SHIELD);
+        ITEMS.registerSimpleBlockItem(FUEL_TANK);
         ITEMS.registerSimpleBlockItem(TANK_WALL);
         ITEMS.registerSimpleBlockItem(TANK_WINDOW);
         CREATIVE_TABS.register("main", () -> CreativeModeTab.builder()
@@ -258,6 +263,7 @@ public final class BlockSpaceProgram {
                     output.accept(RCS_QUAD);
                     output.accept(FAIRING_PANEL);
                     output.accept(HEAT_SHIELD);
+                    output.accept(FUEL_TANK);
                     output.accept(TANK_WALL);
                     output.accept(TANK_WINDOW);
                     ItemStack largeEngine = PartTemplate.creativeLargeEngine(parameters.holders());
@@ -323,6 +329,10 @@ public final class BlockSpaceProgram {
 
     public static FacilityLevels facilities() {
         return facilities;
+    }
+
+    public static int maxHullBlocks() {
+        return ShipServerConfig.MAX_HULL_BLOCKS.get();
     }
 
     public static boolean isIrisShaderPackInUse() {

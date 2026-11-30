@@ -1,0 +1,9 @@
+newmtl paint
+map_Kd blockspaceprogram:block/fuel_tank_paint
+neoforge_TintIndex 0
+
+newmtl band
+map_Kd blockspaceprogram:block/fuel_tank_band
+
+newmtl cap
+map_Kd blockspaceprogram:block/fuel_tank_cap

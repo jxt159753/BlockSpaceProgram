@@ -1,0 +1,248 @@
+"""Regenerate the fuel tank models and original textures with Python 3.10+."""
+
+from pathlib import Path
+import json
+import math
+import struct
+import zlib
+
+
+ROOT = Path(__file__).resolve().parents[2] / "src/main/resources/assets/blockspaceprogram"
+SIDES = ("north", "east", "south", "west")
+SQUARE = [(0, 0), (1, 0), (1, 1), (0, 1)]
+EPS = 1e-7
+
+
+def write(path, content):
+    path = ROOT / path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content + "\n", encoding="utf-8", newline="\n")
+
+
+def model(path, data):
+    write(path + ".json", json.dumps(data, indent=2))
+
+
+def texture(name, pixel):
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    size = 64
+    pixels = bytearray()
+    for z in range(size):
+        pixels.append(0)
+        for x in range(size):
+            value = int(pixel((x + 0.5) / size, (z + 0.5) / size))
+            pixels.extend((value, value, value, 255))
+    header = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)
+    path = ROOT / f"textures/block/fuel_tank_{name}.png"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
+
+
+def brushed(x, z):
+    return 2 * math.cos(math.tau * x) + 4 * math.sin(math.tau * z * 23) + 2 * math.sin(math.tau * z * 7)
+
+
+def plate(x, z):
+    radius = math.hypot(x - 0.5, z - 0.5)
+    ring = any(abs(radius - center) < 0.012 for center in (0.11, 0.23, 0.39))
+    return (88 if ring else 137) + brushed(x, z)
+
+
+def circle(mask):
+    cx = 1 if mask & 2 else 0 if mask & 8 else 0.5
+    cz = 1 if mask & 4 else 0 if mask & 1 else 0.5
+    return cx, cz, 1 if mask.bit_count() == 2 else 0.5
+
+
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def mix(a, b, amount):
+    return tuple(x + (y - x) * amount for x, y in zip(a, b))
+
+
+def section(profile):
+    if profile is None:
+        return SQUARE
+    cx, cz, radius = profile
+    polygon = SQUARE
+    limit = radius * math.cos(math.pi / 32)
+    for step in range(32):
+        angle = math.tau * (step + 0.5) / 32
+        normal = math.cos(angle), math.sin(angle)
+        edge = limit + dot(normal, (cx, cz))
+        clipped = []
+        for a, b in zip(polygon, polygon[1:] + polygon[:1]):
+            da, db = dot(a, normal) - edge, dot(b, normal) - edge
+            if da <= EPS:
+                clipped.append(a)
+            if (da < -EPS and db > EPS) or (da > EPS and db < -EPS):
+                clipped.append(mix(a, b, da / (da - db)))
+        polygon = clipped
+    points = [tuple(round(coord, 7) for coord in point) for point in polygon]
+    return [point for index, point in enumerate(points) if point != points[index - 1]]
+
+
+def boundary(a, b):
+    for axis, coord, side in ((0, 0, "west"), (0, 1, "east"), (1, 0, "north"), (1, 1, "south")):
+        if a[axis] == coord and b[axis] == coord:
+            return side
+    return None
+
+
+def edge_segments(points, mask, curved):
+    connections = {side for i, side in enumerate(SIDES) if mask & (1 << i)}
+    edges = [(a, b, boundary(a, b)) for a, b in zip(points, points[1:] + points[:1])]
+    for i, (_, _, side) in enumerate(edges):
+        if side in connections:
+            edges = edges[i + 1:] + edges[:i + 1]
+            break
+    visible = [(a, b, side, math.dist(a, b)) for a, b, side in edges if side not in connections]
+    if not visible:
+        return
+    length = sum(edge[3] for edge in visible)
+    scale = max(1, round(length)) / length if curved else 1
+    u = 0
+    for a, b, side, width in visible:
+        du = width * scale
+        offset = u % 1 if curved else 0
+        if offset + du > 1 + EPS:
+            corner = mix(a, b, (1 - offset) / du)
+            yield a, corner, side, offset, 1
+            yield corner, b, side, 0, offset + du - 1
+        else:
+            yield a, b, side, offset, min(1, offset + du)
+        u += du
+        if abs(u - round(u)) < EPS:
+            u = round(u)
+
+
+def outward(a, b):
+    return b[1] - a[1], a[0] - b[0]
+
+
+def unit(vector):
+    length = math.hypot(*vector)
+    return tuple(value / length for value in vector)
+
+
+class Obj:
+    def __init__(self):
+        self.lines = ["mtllib fuel_tank.mtl"]
+        self.indices = {prefix: {} for prefix in ("v", "vt", "vn")}
+        self.material = None
+
+    def group(self, name):
+        self.lines.append(f"g {name}")
+
+    def vertex_index(self, prefix, vector):
+        coords = tuple(round(value, 7) for value in vector)
+        indices = self.indices[prefix]
+        if coords not in indices:
+            indices[coords] = len(indices) + 1
+            self.lines.append(prefix + " " + " ".join(f"{value:.7g}" for value in coords))
+        return indices[coords]
+
+    def face(self, positions, uvs, normals, material):
+        if material != self.material:
+            self.lines.append(f"usemtl {material}")
+            self.material = material
+        vertices = []
+        for vertex in zip(positions, uvs, normals):
+            vertices.append("/".join(str(self.vertex_index(prefix, vector)) for prefix, vector in zip(self.indices, vertex)))
+        self.lines.append("f " + " ".join(vertices))
+
+
+def walls(obj, segments, profile, bands):
+    lo, hi = (0.125 if bands & 2 else 0), (0.875 if bands & 1 else 1)
+    strips = [(lo, hi, "paint")]
+    if bands & 2:
+        strips.insert(0, (0, lo, "band"))
+    if bands & 1:
+        strips.append((hi, 1, "band"))
+    for a, b, side, u1, u2 in segments:
+        if profile and side is None:
+            cx, cz, _ = profile
+            na, nb = (unit((x - cx, z - cz)) for x, z in (a, b))
+        else:
+            na = nb = unit(outward(a, b))
+        normals = [(x, 0, z) for x, z in (na, na, nb, nb)]
+        for low, high, material in strips:
+            verts = [(x, y, z) for (x, z), y in ((a, low), (a, high), (b, high), (b, low))]
+            uv = [(u1, 1 - low), (u1, 1 - high), (u2, 1 - high), (u2, 1 - low)]
+            obj.face(verts, uv, normals, material)
+
+
+def cap(obj, points, profile, top):
+    def uv(x, z):
+        if profile is None:
+            return x, z
+        cx, cz, radius = profile
+        return 0.5 + (x - cx) / (2 * radius), 0.5 + (z - cz) / (2 * radius)
+
+    center = tuple(sum(values) / len(points) for values in zip(*points))
+    facets = [points] if len(points) == 4 else [
+        [center, *points[i:i + 2], points[(i + 2) % len(points)]] if i + 1 < len(points)
+        else [center, points[i], points[0]] for i in range(0, len(points), 2)
+    ]
+    for facet in facets:
+        if top:
+            facet = facet[::-1]
+        obj.face([(x, int(top), z) for x, z in facet], [uv(x, z) for x, z in facet],
+                 [(0, 1 if top else -1, 0)] * len(facet), "cap")
+
+
+def item_model(textures):
+    elements = []
+    for low, high, material in ((0, 2, "band"), (2, 14, "paint"), (14, 16, "band")):
+        faces = {side: {"texture": f"#{material}"} for side in SIDES}
+        if low == 0:
+            faces["down"] = {"texture": "#cap"}
+        if high == 16:
+            faces["up"] = {"texture": "#cap"}
+        elements.append({"from": [0, low, 0], "to": [16, high, 16], "faces": faces})
+    model("models/item/fuel_tank", {"parent": "minecraft:block/block", "textures": textures, "elements": elements})
+
+
+def build():
+    textures = {name: f"blockspaceprogram:block/fuel_tank_{name}" for name in ("paint", "band", "cap")}
+    texture("paint", lambda x, z: 216 + brushed(x, z))
+    texture("band", lambda x, z: 76 + brushed(x, z))
+    texture("cap", plate)
+    write("models/block/fuel_tank.mtl", "\n\n".join(
+        f"newmtl {name}\nmap_Kd {sprite}" + ("\nneoforge_TintIndex 0" if name == "paint" else "")
+        for name, sprite in textures.items()))
+
+    obj = Obj()
+    rounded_masks = [mask for mask in range(16) if mask.bit_count() <= 2 and mask not in (5, 10)]
+    profiles = {0: None, **{16 | mask: circle(mask) for mask in rounded_masks}}
+    # The model data selects wall groups by horizontal mask and end bands, and caps by footprint.
+    for profile_id, profile in profiles.items():
+        points = section(profile)
+        masks = (profile_id & 15,) if profile else range(16)
+        for mask in masks:
+            segments = list(edge_segments(points, mask, profile is not None))
+            if segments:
+                for bands in range(4):
+                    obj.group(f"wall_{profile_id | mask:x}_{bands}")
+                    walls(obj, segments, profile, bands)
+        for side in ("up", "down"):
+            obj.group(f"cap_{profile_id:x}_{side}")
+            cap(obj, points, profile, side == "up")
+    write("models/block/fuel_tank.obj", "\n".join(obj.lines))
+    model("models/block/fuel_tank", {
+        "parent": "minecraft:block/block",
+        "loader": "blockspaceprogram:fuel_tank",
+        "model": "blockspaceprogram:models/block/fuel_tank.obj",
+        "emissive_ambient": False,
+        "textures": {"particle": textures["paint"]},
+    })
+    model("blockstates/fuel_tank", {"variants": {"": {"model": "blockspaceprogram:block/fuel_tank"}}})
+    item_model({"particle": textures["paint"], **textures})
+
+
+if __name__ == "__main__":
+    build()

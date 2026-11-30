@@ -15,6 +15,7 @@
     "blockspaceprogram:heat_shield",
     "blockspaceprogram:rcs_thruster",
     "blockspaceprogram:rcs_quad",
+    "blockspaceprogram:fuel_tank",
     "blockspaceprogram:tank_wall"
   ]
 }

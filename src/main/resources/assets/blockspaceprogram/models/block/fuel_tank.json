@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "blockspaceprogram:fuel_tank",
+  "model": "blockspaceprogram:models/block/fuel_tank.obj",
+  "emissive_ambient": false,
+  "textures": {
+    "particle": "blockspaceprogram:block/fuel_tank_paint"
+  }
+}

@@ -17,7 +17,7 @@ public final class ShipServerConfig {
     static final ModConfigSpec.IntValue LIFETIME;
     static final ModConfigSpec.IntValue MAX_REMOTE_SHIPS;
     public static final ModConfigSpec.DoubleValue COMMAND_POD_WHEEL_TORQUE;
-    static final ModConfigSpec.IntValue MAX_HULL_BLOCKS;
+    public static final ModConfigSpec.IntValue MAX_HULL_BLOCKS;
     static final ModConfigSpec.DoubleValue AERO_TORQUE_MULTIPLIER;
     static final ModConfigSpec.DoubleValue DEFAULT_HEAT_RESISTANCE;
     static final ModConfigSpec.BooleanValue EXPLOSION_DAMAGE_ENTITIES;
@@ -54,7 +54,7 @@ public final class ShipServerConfig {
                 .defineInRange("command_pod_wheel_torque", 1_500.0, 0.0, Double.MAX_VALUE);
         builder.pop();
         builder.push("hull");
-        MAX_HULL_BLOCKS = builder.comment("Maximum blocks in the connected hull collected by a ship assembler.")
+        MAX_HULL_BLOCKS = builder.comment("Maximum blocks in a connected hull or fuel tank group.")
                 .defineInRange("maxBlocks", 8192, 1, Integer.MAX_VALUE);
         builder.pop();
         builder.push("aerodynamics");
