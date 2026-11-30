@@ -21,6 +21,11 @@ abstract class PreparePlaneSeparationSources extends DefaultTask {
     void prepare() {
         files.sync {
             from baseSources
+            // The experiment provides its own model and connected block states for the same tank ID.
+            exclude 'java/io/github/jxt159753/blockspaceprogram/client/FuelTankModel.java'
+            exclude 'resources/assets/blockspaceprogram/blockstates/fuel_tank.json'
+            exclude 'resources/assets/blockspaceprogram/models/block/fuel_tank.*'
+            exclude 'resources/assets/blockspaceprogram/models/item/fuel_tank.json'
             into patchedSources
         }
         File output = patchedSources.get().asFile

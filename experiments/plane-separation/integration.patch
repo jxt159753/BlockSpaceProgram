@@ -1,8 +1,15 @@
 diff --git a/java/io/github/jxt159753/blockspaceprogram/BlockSpaceProgram.java b/java/io/github/jxt159753/blockspaceprogram/BlockSpaceProgram.java
-index 0ffb7d4..15c5eab 100644
 --- a/java/io/github/jxt159753/blockspaceprogram/BlockSpaceProgram.java
 +++ b/java/io/github/jxt159753/blockspaceprogram/BlockSpaceProgram.java
-@@ -43,6 +43,7 @@ import io.github.jxt159753.blockspaceprogram.part.PartRcsThruster;
+@@ -35,7 +35,6 @@
+ import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
+ import io.github.jxt159753.blockspaceprogram.part.CommandSeatBlock;
+ import io.github.jxt159753.blockspaceprogram.part.CombustionChamberBlock;
+-import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
+ import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
+ import io.github.jxt159753.blockspaceprogram.part.NozzleSegmentBlock;
+ import io.github.jxt159753.blockspaceprogram.part.PartConnector;
+@@ -44,6 +43,7 @@
  import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
  import io.github.jxt159753.blockspaceprogram.part.PartTemplate;
  import io.github.jxt159753.blockspaceprogram.part.PartTemplateRecipe;
@@ -10,17 +17,35 @@ index 0ffb7d4..15c5eab 100644
  import io.github.jxt159753.blockspaceprogram.part.RcsQuadBlock;
  import io.github.jxt159753.blockspaceprogram.part.RcsThrusterBlock;
  import io.github.jxt159753.blockspaceprogram.part.TankWallProperties;
-@@ -260,6 +261,9 @@ public final class BlockSpaceProgram {
+@@ -180,9 +180,7 @@
+             "fairing_panel", BlockBehaviour.Properties.of().strength(2.0F));
+     public static final DeferredBlock<Block> HEAT_SHIELD = BLOCKS.registerSimpleBlock(
+             "heat_shield", BlockBehaviour.Properties.of().strength(3.0F, 6.0F).requiresCorrectToolForDrops());
+-    public static final DeferredBlock<FuelTankBlock> FUEL_TANK = BLOCKS.registerBlock(
+-            "fuel_tank", FuelTankBlock::new,
+-            BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
++    public static final DeferredBlock<? extends Block> FUEL_TANK = PlaneSeparationBlocks.FUEL_TANK;
+     public static final DeferredBlock<Block> TANK_WALL = BLOCKS.registerSimpleBlock(
+             "tank_wall", BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
+     public static final DeferredBlock<TransparentBlock> TANK_WINDOW = BLOCKS.registerBlock(
+@@ -243,7 +241,6 @@
+         ITEMS.registerSimpleBlockItem(RCS_QUAD);
+         ITEMS.registerSimpleBlockItem(FAIRING_PANEL);
+         ITEMS.registerSimpleBlockItem(HEAT_SHIELD);
+-        ITEMS.registerSimpleBlockItem(FUEL_TANK);
+         ITEMS.registerSimpleBlockItem(TANK_WALL);
+         ITEMS.registerSimpleBlockItem(TANK_WINDOW);
+         CREATIVE_TABS.register("main", () -> CreativeModeTab.builder()
+@@ -264,6 +261,8 @@
+                     output.accept(FAIRING_PANEL);
                      output.accept(HEAT_SHIELD);
-                     output.accept(TANK_WALL);
-                     output.accept(TANK_WINDOW);
-+                    output.accept(PlaneSeparationBlocks.FUEL_TANK);
+                     output.accept(FUEL_TANK);
 +                    output.accept(PlaneSeparationBlocks.SEPARATOR_TANK);
 +                    output.accept(PlaneSeparationBlocks.SHROUD);
+                     output.accept(TANK_WALL);
+                     output.accept(TANK_WINDOW);
                      ItemStack largeEngine = PartTemplate.creativeLargeEngine(parameters.holders());
-                     if (!largeEngine.isEmpty()) {
-                         output.accept(largeEngine);
-@@ -282,6 +286,7 @@ public final class BlockSpaceProgram {
+@@ -288,6 +287,7 @@
          NeoForge.EVENT_BUS.addListener(TankWallInteraction::inspect);
          BLOCKS.register(modBus);
          ITEMS.register(modBus);
@@ -152,12 +177,10 @@ index 5de7bda..629530e 100644
 
      private boolean addConnectorFace(ShipDesign design, ShipDesign.Endpoint end) {
 diff --git a/resources/assets/blockspaceprogram/lang/en_us.json b/resources/assets/blockspaceprogram/lang/en_us.json
-index 0bc3e54..e40d951 100644
 --- a/resources/assets/blockspaceprogram/lang/en_us.json
 +++ b/resources/assets/blockspaceprogram/lang/en_us.json
-@@ -1,4 +1,9 @@
+@@ -1,4 +1,8 @@
  {
-+  "block.blockspaceprogram.fuel_tank": "Fuel Tank",
 +  "block.blockspaceprogram.separator_tank": "Separator Tank",
 +  "block.blockspaceprogram.interstage_shroud": "Interstage Shroud",
 +  "assembly.blockspaceprogram.plane_fixture_requires_air": "Plane separation fixture needs empty space.",
@@ -166,12 +189,10 @@ index 0bc3e54..e40d951 100644
    "orbit.blockspaceprogram.contact_distance": "Ship · %s m",
    "orbit.blockspaceprogram.warp.rate": "Orbital time %s×",
 diff --git a/resources/assets/blockspaceprogram/lang/zh_cn.json b/resources/assets/blockspaceprogram/lang/zh_cn.json
-index 4170658..cfdcc8f 100644
 --- a/resources/assets/blockspaceprogram/lang/zh_cn.json
 +++ b/resources/assets/blockspaceprogram/lang/zh_cn.json
-@@ -1,4 +1,9 @@
+@@ -1,4 +1,8 @@
  {
-+  "block.blockspaceprogram.fuel_tank": "整块燃料储箱",
 +  "block.blockspaceprogram.separator_tank": "分离储箱",
 +  "block.blockspaceprogram.interstage_shroud": "级间遮罩",
 +  "assembly.blockspaceprogram.plane_fixture_requires_air": "平面分离样例需要空地。",
@@ -180,16 +201,11 @@ index 4170658..cfdcc8f 100644
    "orbit.blockspaceprogram.contact_distance": "飞船 · %s 米",
    "orbit.blockspaceprogram.warp.rate": "轨道时间 %s 倍",
 diff --git a/resources/data/blockspaceprogram/data_maps/block/part_properties.json b/resources/data/blockspaceprogram/data_maps/block/part_properties.json
-index 907398f..9f8d7bf 100644
 --- a/resources/data/blockspaceprogram/data_maps/block/part_properties.json
 +++ b/resources/data/blockspaceprogram/data_maps/block/part_properties.json
-@@ -1,5 +1,16 @@
+@@ -1,5 +1,12 @@
  {
    "values": {
-+    "blockspaceprogram:fuel_tank": {
-+      "mass": 30.0,
-+      "fuel_capacity": { "blockspaceprogram:fuel": 50.0 }
-+    },
 +    "blockspaceprogram:separator_tank": {
 +      "mass": 30.0,
 +      "fuel_capacity": { "blockspaceprogram:fuel": 50.0 }

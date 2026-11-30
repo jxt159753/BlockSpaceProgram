@@ -30,7 +30,7 @@ if (providers.gradleProperty('fuelTankProbe').isPresent()) {
 }
 
 def generateAssets = tasks.register('generateFuelTankAssets', Exec) {
-    def generator = file("${experiment}/generate_assets.py")
+    def generator = file('models/fuel_tank/generate_prototype_assets.py')
     inputs.file generator
     outputs.dir assets
     commandLine providers.gradleProperty('fuelTankPython').getOrElse('python'), generator, assets.get().asFile
