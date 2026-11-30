@@ -1,0 +1,81 @@
+Minecraft 1.21.1 / NeoForge 21.1.267 / Java 21.0.11 / Windows 11
+
+Resource load (same assets; baseline block registration disabled; Java heap after GC)
+Baseline:
+ms=2934.7 heapMiB=260.55 states=0
+ms=3603.7 heapMiB=260.58 states=0
+ms=2368.7 heapMiB=260.62 states=0
+ms=2040.2 heapMiB=260.59 states=0
+Fuel tank variants:
+ms=5320.6 heapMiB=310.71 states=16384
+ms=5912.9 heapMiB=310.73 states=16384
+ms=6911.6 heapMiB=310.85 states=16384
+ms=6034.1 heapMiB=310.95 states=16384
+Earlier multipart run: reload started at 11:07:41; Java heap space error at 11:09:13, -Xmx3G.
+
+Baked vertex counts (standard client)
+json_tank SQUARE 1x1x2 corner top a=36 covered=32 up=1 internalDown=0 loose=0 tinted=4 color=f9801d
+json_tank SQUARE 2x2x2 corner top a=20 covered=16 up=1 internalDown=0 loose=0 tinted=2 color=f9801d
+json_tank SQUARE 3x3x2 corner top a=20 covered=16 up=1 internalDown=0 loose=0 tinted=2 color=f9801d
+json_tank SQUARE 5x5x2 corner top a=20 covered=16 up=1 internalDown=0 loose=0 tinted=2 color=f9801d
+json_tank ROUNDED 1x1x2 corner top a=148 covered=144 up=1 internalDown=0 loose=28 tinted=18 color=f9801d
+json_tank ROUNDED 2x2x2 corner top a=52 covered=48 up=1 internalDown=0 loose=8 tinted=6 color=f9801d
+json_tank ROUNDED 3x3x2 corner top a=52 covered=48 up=1 internalDown=0 loose=8 tinted=6 color=f9801d
+json_tank ROUNDED 5x5x2 corner top a=52 covered=48 up=1 internalDown=0 loose=8 tinted=6 color=f9801d
+fuel_tank SQUARE 1x1x2 corner top a=36 covered=32 up=1 internalDown=0 loose=0 tinted=4 color=f9801d
+fuel_tank SQUARE 2x2x2 corner top a=20 covered=16 up=1 internalDown=0 loose=0 tinted=2 color=f9801d
+fuel_tank SQUARE 3x3x2 corner top a=20 covered=16 up=1 internalDown=0 loose=0 tinted=2 color=f9801d
+fuel_tank SQUARE 5x5x2 corner top a=20 covered=16 up=1 internalDown=0 loose=0 tinted=2 color=f9801d
+fuel_tank ROUNDED 1x1x2 corner top a=336 covered=272 up=16 internalDown=0 loose=68 tinted=34 color=f9801d
+fuel_tank ROUNDED 2x2x2 corner top a=84 covered=64 up=5 internalDown=0 loose=16 tinted=8 color=f9801d
+fuel_tank ROUNDED 3x3x2 corner top a=84 covered=64 up=5 internalDown=0 loose=16 tinted=8 color=f9801d
+fuel_tank ROUNDED 5x5x2 corner top a=84 covered=64 up=5 internalDown=0 loose=16 tinted=8 color=f9801d
+
+Baked vertex counts (Iris with Complementary Reimagined)
+json_tank SQUARE 1x1x2 corner top a=36 covered=32 up=1 internalDown=0 loose=0 tinted=4 color=f9801d
+json_tank SQUARE 2x2x2 corner top a=20 covered=16 up=1 internalDown=0 loose=0 tinted=2 color=f9801d
+json_tank SQUARE 3x3x2 corner top a=20 covered=16 up=1 internalDown=0 loose=0 tinted=2 color=f9801d
+json_tank SQUARE 5x5x2 corner top a=20 covered=16 up=1 internalDown=0 loose=0 tinted=2 color=f9801d
+json_tank ROUNDED 1x1x2 corner top a=148 covered=144 up=1 internalDown=0 loose=28 tinted=18 color=f9801d
+json_tank ROUNDED 2x2x2 corner top a=52 covered=48 up=1 internalDown=0 loose=8 tinted=6 color=f9801d
+json_tank ROUNDED 3x3x2 corner top a=52 covered=48 up=1 internalDown=0 loose=8 tinted=6 color=f9801d
+json_tank ROUNDED 5x5x2 corner top a=52 covered=48 up=1 internalDown=0 loose=8 tinted=6 color=f9801d
+fuel_tank SQUARE 1x1x2 corner top a=36 covered=32 up=1 internalDown=0 loose=0 tinted=4 color=f9801d
+fuel_tank SQUARE 2x2x2 corner top a=20 covered=16 up=1 internalDown=0 loose=0 tinted=2 color=f9801d
+fuel_tank SQUARE 3x3x2 corner top a=20 covered=16 up=1 internalDown=0 loose=0 tinted=2 color=f9801d
+fuel_tank SQUARE 5x5x2 corner top a=20 covered=16 up=1 internalDown=0 loose=0 tinted=2 color=f9801d
+fuel_tank ROUNDED 1x1x2 corner top a=336 covered=272 up=16 internalDown=0 loose=68 tinted=34 color=f9801d
+fuel_tank ROUNDED 2x2x2 corner top a=84 covered=64 up=5 internalDown=0 loose=16 tinted=8 color=f9801d
+fuel_tank ROUNDED 3x3x2 corner top a=84 covered=64 up=5 internalDown=0 loose=16 tinted=8 color=f9801d
+fuel_tank ROUNDED 5x5x2 corner top a=84 covered=64 up=5 internalDown=0 loose=16 tinted=8 color=f9801d
+
+2x2x2 baked part vertices (JSON 1, 0.5, 0.25; OBJ 1, 0.5, 0.25)
+ slot0:1.0@416 slot1:0.5@416 slot2:0.25@416 slot3:1.0@672 slot4:0.5@672 slot5:0.25@672
+ slot0:1.0@416 slot1:0.5@416 slot2:0.25@416 slot3:1.0@672 slot4:0.5@672 slot5:0.25@672
+
+Plain
+bake json_tank mass=240.0 fuel={blockspaceprogram:fuel=400.0} fuel_tank mass=240.0 fuel={blockspaceprogram:fuel=400.0}
+step lowerUp=false upperDown=false
+contacts normalTankStates=2048 separatorStates=12288
+benchmark 8192 blocks shapeMs=44.4641 dyeMs=33.2574 shapeMs=43.5817 dyeMs=16.9851 shapeMs=34.8865 dyeMs=13.6006 8193=refused
+
+Sable, full-block collisions
+collision down=9.0/9.0 up=9.0/9.0 north=15.0/15.0 south=15.0/15.0 west=15.0/15.0 east=15.0/15.0 cornerCollision=true cornerSelection=false
+collision_drop worldOrigin=26.93,82,26.93 pillar=26,79,26
+DROP ticks=28 finalY=72.4964599609375 maxTiltRad=0.0765033497015246
+preview realPreview nodes=1 dry=915.0 fuel=1350.0 StagePerformance[deltaV=2933.3060234299387, thrustToWeight=1.8008233341773567, burnTime=109.221564375, thrust=( 0.000E+0  4.000E+4  0.000E+0), fullMass=2265.0, parachuteArea=0.0]
+flight_raw fuel=[400.0d,400.0d] localCOM=2.017352185089919 plot=[16, 4, 4, 0] stage=0
+BURN flight_raw fuel=[400.0d,314.2291326137869d] localCOM=2.0767029198988496 mass=1470.2291326137474 plot=[16, 4, 4, 0]
+SPLIT flight_raw fuel=[400.0, 314.2291326137869] primary=[8, 4, 0, 0] debris=[8, 0, 4, 0]
+flight_caps fuel=[400.0d,400.0d] localCOM=2.017352185089919 plot=[16, 8, 8, 0] stage=0
+BURN flight_caps fuel=[400.0d,314.2291326137869d] localCOM=2.0767029198988496 mass=1470.2291326137474 plot=[16, 8, 8, 0]
+SPLIT flight_caps fuel=[400.0, 314.2291326137869] primary=[8, 4, 4, 0] debris=[8, 4, 4, 0]
+
+Sable, rounded collisions
+collision down=9.0/8.25 up=9.0/8.25 north=15.0/15.0 south=15.0/15.0 west=15.0/15.0 east=15.0/15.0 cornerCollision=false cornerSelection=false
+collision_drop worldOrigin=26.93,82,26.93 pillar=26,79,26
+DROP ticks=28 finalY=72.46599578857422 maxTiltRad=0.0
+
+Plot counts are [number of physical tank blocks, exposed top caps, exposed bottom caps, state mismatches with layout].
+Fuel is in kg, local center of mass is in m, and drag areas are in m^2.
+For each collision direction, the reported values are from the stock hull projection and the 1/4-grid collision-shape sampling.

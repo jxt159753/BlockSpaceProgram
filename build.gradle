@@ -193,3 +193,7 @@ if (providers.gradleProperty('functionBlockModels').isPresent()) {
 if (providers.gradleProperty('planeSeparation').isPresent()) {
     apply from: 'experiments/plane-separation/plane-separation.gradle'
 }
+
+if (providers.gradleProperty('fuelTank').isPresent()) {
+    apply from: 'experiments/fuel-tank/fuel-tank.gradle'
+}

@@ -1,0 +1,15 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+
+[[mods]]
+modId = "bsp_fuel_tank"
+version = "1"
+displayName = "BlockSpaceProgram Fuel Tank Experiment"
+
+[[dependencies.bsp_fuel_tank]]
+modId = "blockspaceprogram"
+type = "required"
+versionRange = "[0.2,)"
+ordering = "AFTER"
+side = "BOTH"
