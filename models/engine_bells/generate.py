@@ -1,9 +1,11 @@
 """Regenerate the finished and modular engine models and textures with Python 3.10+.
 
 From the repository root: python models/engine_bells/generate.py
+To regenerate the #340 prototypes: python models/engine_bells/generate.py --chamber-squares
 The generated assets are checked in. Gradle does not run this script.
 """
 
+import argparse
 from dataclasses import dataclass
 import json
 from math import cos, pi, radians, sin, sqrt, tan, tau
@@ -418,8 +420,8 @@ def write_json(path, data):
     write_text(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
 
 
-def write_model(name, obj, **settings):
-    write_json(ASSETS / "models" / (name + ".json"), {
+def write_model(name, obj, *, assets=ASSETS, **settings):
+    write_json(assets / "models" / (name + ".json"), {
         "loader": "neoforge:obj",
         "model": f"{MOD}:models/{obj}.obj",
         "automatic_culling": False,
@@ -483,6 +485,80 @@ def generate_modular(library):
                 vertices += baked
                 write_model(obj, obj, ambientocclusion=False)
         print(f"modular {size}x{size}: {positions} positions, {vertices} baked vertices, outlet {2 * bore:.5f}")
+
+
+def chamber_head(size, variant):
+    center = size / 2
+    head = Mesh(center, center)
+    radius = .15 * (size - .12) if variant == "a" else (size - .2) / 2
+    shoulder = .30 if variant == "a" else .35
+    slope = (.17 - radius) / shoulder
+    neck = head.ring(0, .17, slope, 1, 24)
+    lower = head.ring(shoulder, radius, slope, .65, 24)
+    head.join(lower, neck, "copper")
+    body_top = .70 if variant == "a" else 1
+    head.join(head.ring(body_top, radius, 0, 0, 24), head.ring(shoulder, radius, 0, .65, 24), "copper")
+    if variant == "b":
+        head.disk(1, radius, 24, "copper", up=True)
+        return head
+
+    injector_radius = radius + .032
+    injector_rings = [head.ring(y, r, slope, v, 24) for y, r, slope, v in (
+        (.94, radius * .36, 3, 0),
+        (.89, radius * .85, 1.9, .24),
+        (.79, injector_radius, .30, .58),
+        (.69, injector_radius, 0, 1),
+    )]
+    for upper, bottom in zip(injector_rings, injector_rings[1:]):
+        head.join(upper, bottom, "steel")
+    head.disk(.94, radius * .36, 24, "steel", up=True)
+    head.lip(.69, radius, injector_radius, 24, "rim")
+
+    for side in ((1,) if size == 2 else (-1, 1)):
+        pump_x = center + side * (1.68 * radius + .085)
+        pump_radius = radius * .60
+        pump = Mesh(pump_x, center)
+        pump.cylinder(.71, .29, pump_radius, 12, "steel")
+        pump.cylinder(.75, .69, pump_radius + .018, 12, "rim")
+        pump.cylinder(.34, .28, pump_radius + .018, 12, "frame")
+        head.faces.extend(pump.faces)
+        for sign, material in ((-1, "alloy"), (1, "brass")):
+            z = center + sign * pump_radius * .53
+            head.pipe(((pump_x, .72, z), (pump_x, .83, z),
+                       (pump_x - side * .09, .92, z),
+                       (center + side * radius * .46, .92, z),
+                       (center + side * radius * .29, .90, z)),
+                      .029 if size == 2 else .037, material)
+
+    edge, inner = .025, size - .025
+    rim = .10
+    for x0, z0, x1, z1 in (
+        (edge, edge, inner, edge + rim), (edge, inner - rim, inner, inner),
+        (edge, edge + rim, edge + rim, inner - rim), (inner - rim, edge + rim, inner, inner - rim),
+        (edge + rim, center - .038, inner - rim, center + .038),
+        (center - .038, edge + rim, center + .038, center - .038),
+        (center - .038, center + .038, center + .038, inner - rim),
+    ):
+        head.box((x0, .93, z0), (x1, 1, z1), "frame")
+    return head
+
+
+def generate_chamber_squares():
+    assets = Path(__file__).resolve().parents[2] / "experiments/chamber-squares/resources/assets" / MOD
+    for variant in ("a", "b"):
+        for size in (2, 3):
+            head = chamber_head(size, variant)
+            positions = vertices = 0
+            for x in range(size):
+                for z in range(size):
+                    obj = f"block/engine_bells/head_{variant}_{size}_{x}_{z}"
+                    count, baked = modular_piece(head, x, z).write(assets / "models" / (obj + ".obj"),
+                                                                  (1, 1, 1), (x, 0, z))
+                    positions += count
+                    vertices += baked
+                    write_model(obj, obj, assets=assets, ambientocclusion=False)
+            assert positions <= {2: 1500, 3: 3000}[size], (variant, size, positions)
+            print(f"head {variant.upper()} {size}x{size}: {positions} positions, {vertices} baked vertices")
 
 
 def texture(path, material, rgb):
@@ -552,4 +628,9 @@ def generate():
 
 
 if __name__ == "__main__":
-    generate()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--chamber-squares", action="store_true")
+    if parser.parse_args().chamber_squares:
+        generate_chamber_squares()
+    else:
+        generate()

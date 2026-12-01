@@ -1,0 +1,80 @@
+Minecraft 1.21.1 / NeoForge 21.1.267 / Java 21.0.11 (Windows)
+Sable 2.0.6 / Iris 1.8.14-beta.1 / Sodium 0.8.13 / Complementary Reimagined r5.5.1
+
+baseline
+ISSUE340 baseline OK 2x2x20 head=1 engines=1 thrust=40000 N isp=330/200 s exit=2.775911 m^2 dry=2505 kg wet=6505 kg deltaV=3088.243 m/s twr=0.62704 | 3x3x30 head=1 engines=1 thrust=40000 N isp=400/160 s exit=6.514407 m^2 dry=8255 kg wet=21755 kg deltaV=3801.154 m/s twr=0.18749
+ISSUE340 legacy_seed OK saved [PartEngine[outlet=Outlet[point=(1.0, 0.0, 1.0), exhaust=down], performance=EnginePerformance[thrust=40000.0, vacuumSpecificImpulse=330.0, seaLevelSpecificImpulse=200.0], electricPower=0.0, exitArea=2.775911268711941]] and engines=1 thrust=40000 N isp=330/200 s exit=2.775911 m^2 dry=135 kg wet=185 kg deltaV=1019.664 m/s twr=22.04792
+
+a-vanilla-complete
+ISSUE340 world OK four legal layouts and L; full 3x3 spans (30,95,30) to (32,96,32)
+2x2 head quads in six orientations (vertices) down=1456 up=1456 north=1456 south=1456 west=1456 east=1456 | 3x3 head quads in six orientations (vertices) down=2136 up=2136 north=2136 south=2136 west=2136 east=2136
+cross-section model data round=true
+ISSUE340 cross_remove OK 30, 96, 30
+cross-section model data round=false
+ISSUE340 cross_restore OK 30, 96, 30
+cross-section model data round=true
+ISSUE340 invalid_place OK -13, 95, -13
+ISSUE340 invalid_bake OK bake rejected; copper and blocks retained
+Use four matching chambers behind the 2×2 nozzle.
+ISSUE340 invalid_hull OK wrench rejected layout with translation{key='block.blockspaceprogram.baking_table.chamber_square_2', args=[]}
+Use four matching chambers behind the 2×2 nozzle.
+ISSUE340 invalid_fill OK -13, 95, -13
+ISSUE340 valid_bake OK filled square baked successfully and cleared the table
+ISSUE340 preview_0 OK engines=1 thrust=40000 N isp=260/235 s exit=0.608212 m^2 dry=105 kg wet=155 kg deltaV=993.030 m/s twr=26.31526
+ISSUE340 preview_1 OK engines=1 thrust=160000 N isp=330/200 s exit=2.775911 m^2 dry=255 kg wet=305 kg deltaV=579.435 m/s twr=53.49331
+ISSUE340 preview_2 OK engines=1 thrust=40000 N isp=400/160 s exit=6.514407 m^2 dry=185 kg wet=235 kg deltaV=938.417 m/s twr=17.35687
+ISSUE340 preview_3 OK engines=1 thrust=360000 N isp=400/160 s exit=6.514407 m^2 dry=505 kg wet=555 kg deltaV=370.337 m/s twr=66.14375
+ISSUE340 cores OK 2x2x20 head=2 engines=1 thrust=160000 N isp=330/200 s exit=2.775911 m^2 dry=2625 kg wet=6625 kg deltaV=2995.970 m/s twr=2.46271 | 3x3x30 head=1 engines=1 thrust=40000 N isp=400/160 s exit=6.514407 m^2 dry=8255 kg wet=21755 kg deltaV=3801.154 m/s twr=0.18749 | 3x3x30 head=3 engines=1 thrust=360000 N isp=400/160 s exit=6.514407 m^2 dry=8575 kg wet=22075 kg deltaV=3709.247 m/s twr=1.66296
+ISSUE340 bake OK one engine each, dry mass 50/200/130/450 kg; L baked with 4 m^2
+ISSUE340 scales OK placed the 2x2 and 3x3 baked heads at 1x, 0.5x, 0.25x
+ISSUE340 occlusion OK stone block's east face visible through the chamber corner
+ISSUE340 launch OK sable=true
+ISSUE340 ignite OK requested 14% throttle
+ISSUE340 coast OK flight speed 0.77 m/s, stage 0, throttle 0.14, thrust 84000 N
+
+b-vanilla-verified
+ISSUE340 world OK four legal layouts and L; full 3x3 spans (30,95,30) to (32,96,32)
+2x2 head quads in six orientations (vertices) down=240 up=240 north=240 south=240 west=240 east=240 | 3x3 head quads in six orientations (vertices) down=768 up=768 north=768 south=768 west=768 east=768
+ISSUE340 preview_0 OK engines=1 thrust=40000 N isp=260/235 s exit=0.608212 m^2 dry=105 kg wet=155 kg deltaV=993.030 m/s twr=26.31526
+ISSUE340 preview_1 OK engines=1 thrust=160000 N isp=330/200 s exit=2.775911 m^2 dry=255 kg wet=305 kg deltaV=579.435 m/s twr=53.49331
+ISSUE340 preview_2 OK engines=1 thrust=40000 N isp=400/160 s exit=6.514407 m^2 dry=185 kg wet=235 kg deltaV=938.417 m/s twr=17.35687
+ISSUE340 preview_3 OK engines=1 thrust=360000 N isp=400/160 s exit=6.514407 m^2 dry=505 kg wet=555 kg deltaV=370.337 m/s twr=66.14375
+ISSUE340 bake OK one engine each, dry mass 50/200/130/450 kg; L baked with 4 m^2
+ISSUE340 scales OK placed the 2x2 and 3x3 baked heads at 1x, 0.5x, 0.25x
+ISSUE340 occlusion OK stone block's east face visible through the chamber corner
+ISSUE340 launch OK sable=true
+ISSUE340 ignite OK requested 14% throttle
+ISSUE340 coast OK flight speed 1.15 m/s, stage 0, throttle 0.14, thrust 84000 N
+
+a-iris-verified
+ISSUE340 world OK four legal layouts and L; full 3x3 spans (30,95,30) to (32,96,32)
+2x2 head quads in six orientations (vertices) down=1456 up=1456 north=1456 south=1456 west=1456 east=1456 | 3x3 head quads in six orientations (vertices) down=2136 up=2136 north=2136 south=2136 west=2136 east=2136
+cross-section model data round=true
+ISSUE340 cross_remove OK 30, 96, 30
+cross-section model data round=false
+ISSUE340 cross_restore OK 30, 96, 30
+cross-section model data round=true
+ISSUE340 preview_0 OK engines=1 thrust=40000 N isp=260/235 s exit=0.608212 m^2 dry=105 kg wet=155 kg deltaV=993.030 m/s twr=26.31526
+ISSUE340 preview_1 OK engines=1 thrust=160000 N isp=330/200 s exit=2.775911 m^2 dry=255 kg wet=305 kg deltaV=579.435 m/s twr=53.49331
+ISSUE340 preview_2 OK engines=1 thrust=40000 N isp=400/160 s exit=6.514407 m^2 dry=185 kg wet=235 kg deltaV=938.417 m/s twr=17.35687
+ISSUE340 preview_3 OK engines=1 thrust=360000 N isp=400/160 s exit=6.514407 m^2 dry=505 kg wet=555 kg deltaV=370.337 m/s twr=66.14375
+ISSUE340 bake OK one engine each, dry mass 50/200/130/450 kg; L baked with 4 m^2
+ISSUE340 launch OK sable=true
+ISSUE340 ignite OK requested 14% throttle
+ISSUE340 coast OK flight speed 0.77 m/s, stage 0, throttle 0.14, thrust 84000 N
+
+b-iris-verified
+ISSUE340 world OK four legal layouts and L; full 3x3 spans (30,95,30) to (32,96,32)
+2x2 head quads in six orientations (vertices) down=240 up=240 north=240 south=240 west=240 east=240 | 3x3 head quads in six orientations (vertices) down=768 up=768 north=768 south=768 west=768 east=768
+ISSUE340 preview_0 OK engines=1 thrust=40000 N isp=260/235 s exit=0.608212 m^2 dry=105 kg wet=155 kg deltaV=993.030 m/s twr=26.31526
+ISSUE340 preview_1 OK engines=1 thrust=160000 N isp=330/200 s exit=2.775911 m^2 dry=255 kg wet=305 kg deltaV=579.435 m/s twr=53.49331
+ISSUE340 preview_2 OK engines=1 thrust=40000 N isp=400/160 s exit=6.514407 m^2 dry=185 kg wet=235 kg deltaV=938.417 m/s twr=17.35687
+ISSUE340 preview_3 OK engines=1 thrust=360000 N isp=400/160 s exit=6.514407 m^2 dry=505 kg wet=555 kg deltaV=370.337 m/s twr=66.14375
+ISSUE340 bake OK one engine each, dry mass 50/200/130/450 kg; L baked with 4 m^2
+ISSUE340 launch OK sable=true
+ISSUE340 ignite OK requested 14% throttle
+ISSUE340 coast OK flight speed 1.15 m/s, stage 0, throttle 0.14, thrust 84000 N
+
+static
+ISSUE340 legacy_read OK restored [PartEngine[outlet=Outlet[point=(1.0, 0.0, 1.0), exhaust=down], performance=EnginePerformance[thrust=40000.0, vacuumSpecificImpulse=330.0, seaLevelSpecificImpulse=200.0], electricPower=0.0, exitArea=2.775911268711941]] and engines=1 thrust=40000 N isp=330/200 s exit=2.775911 m^2 dry=135 kg wet=185 kg deltaV=1019.664 m/s twr=22.04792
+ISSUE340 launch OK sable=false
