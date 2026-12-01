@@ -224,6 +224,7 @@ final class AssemblyViewport {
         var overlay = buffers.getBuffer(PREVIEW_LINES);
         if (hull != null) {
             hull.renderCuts(pose, overlay);
+            hull.renderArrows(pose, overlay);
         }
         for (ShipDesign.Node node : incoming) {
             renderBox(pose, overlay, node.bounds().inflate(0.008), previewColor);

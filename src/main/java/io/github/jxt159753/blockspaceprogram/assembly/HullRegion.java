@@ -200,6 +200,10 @@ public final class HullRegion {
         return BlockPos.of(storage.positions().getLong(0));
     }
 
+    BlockPos minimumBlock() {
+        return storage.positions().longStream().mapToObj(BlockPos::of).min(BlockPos::compareTo).orElseThrow();
+    }
+
     void forEach(BiConsumer<BlockPos, Material> consumer) {
         for (int i = 0; i < size(); i++) {
             consumer.accept(BlockPos.of(storage.positions().getLong(i)), storage.palette().get(storage.indices().getInt(i)));

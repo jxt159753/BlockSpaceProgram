@@ -12,11 +12,13 @@ import java.util.Set;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Direction.Axis;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Blocks;
@@ -161,12 +163,12 @@ public class HullRegionTest {
 
         var noActions = new AssemblyNetworking.NodeStages(-1, -1);
         var stages = List.of(noActions, noActions, noActions);
-        var confirmed = new AssemblyNetworking.ConfirmHull(1, 1, 3, stages, List.of(-1, 2)).apply(staged);
+        var confirmed = new AssemblyNetworking.ConfirmHull(1, 1, 3, stages, List.of(-1, 2), Map.of()).apply(staged);
         assertEquals(new ShipDesign(staged.nodes(), staged.moveSeparator(1, 2).links(), 3), confirmed);
         assertTrue(confirmed.isValid());
-        assertNull(new AssemblyNetworking.ConfirmHull(1, 1, 2, stages, List.of(-1, 2)).apply(staged));
-        assertNull(new AssemblyNetworking.ConfirmHull(1, 1, 3, stages, List.of(1, 2)).apply(staged));
-        assertNull(new AssemblyNetworking.ConfirmHull(1, 1, 3, stages.subList(0, 2), List.of(-1, 2)).apply(staged));
+        assertNull(new AssemblyNetworking.ConfirmHull(1, 1, 2, stages, List.of(-1, 2), Map.of()).apply(staged));
+        assertNull(new AssemblyNetworking.ConfirmHull(1, 1, 3, stages, List.of(1, 2), Map.of()).apply(staged));
+        assertNull(new AssemblyNetworking.ConfirmHull(1, 1, 3, stages.subList(0, 2), List.of(-1, 2), Map.of()).apply(staged));
 
         var falseContact = new ShipDesign.Endpoint(2, 0, Direction.WEST, new Vec3(0, 0.25, 0.5));
         var invalid = new ShipDesign(nodes, List.of(fixed, new ShipDesign.Link(hullFace, falseContact, true, true, 1)), 2);
@@ -272,13 +274,40 @@ public class HullRegionTest {
             buffer.writeNbt(tag);
             assertTrue(buffer.readableBytes() < ShipDesign.MAX_FLIGHT_LAYOUT_BYTES);
             buffer.clear();
-            var state = new AssemblyNetworking.State(1, 2, design, "", 0, null, 0, 0);
+            var state = new AssemblyNetworking.State(1, 2, design, "", 0, null, 0, 0, Map.of());
             AssemblyNetworking.State.CODEC.encode(buffer, state);
             assertTrue(buffer.readableBytes() < ShipDesign.MAX_FLIGHT_LAYOUT_BYTES);
             assertEquals(state, AssemblyNetworking.State.CODEC.decode(buffer));
             assertFalse(buffer.isReadable());
         } finally {
             buffer.release();
+        }
+    }
+
+    @Test
+    public void hullPreviewSynchronizesOptionalFairingSeams() {
+        var seams = Map.of(new BlockPos(-2, 7, 6), Axis.Z, new BlockPos(1, 2, -5), Axis.Y);
+        var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
+        try {
+            var state = new AssemblyNetworking.State(1, 2, ShipDesign.EMPTY, "", 0, null, 0, 0, seams);
+            AssemblyNetworking.State.CODEC.encode(buffer, state);
+            assertEquals(state, AssemblyNetworking.State.CODEC.decode(buffer));
+            assertFalse(buffer.isReadable());
+        } finally {
+            buffer.release();
+        }
+        var requestBuffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            for (var choices : List.of(Map.<BlockPos, Axis>of(), seams)) {
+                var request = new AssemblyNetworking.ConfirmHull(1, 2, 3,
+                        List.of(new AssemblyNetworking.NodeStages(0, -1)), List.of(2), choices);
+                AssemblyNetworking.ConfirmHull.CODEC.encode(requestBuffer, request);
+                assertEquals(request, AssemblyNetworking.ConfirmHull.CODEC.decode(requestBuffer));
+                assertFalse(requestBuffer.isReadable());
+                requestBuffer.clear();
+            }
+        } finally {
+            requestBuffer.release();
         }
     }
 

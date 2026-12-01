@@ -4,6 +4,7 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyMenu;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.Action;
+import io.github.jxt159753.blockspaceprogram.assembly.HullFairings;
 import io.github.jxt159753.blockspaceprogram.assembly.ParachuteDeployment;
 import io.github.jxt159753.blockspaceprogram.assembly.PartPose;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
@@ -22,7 +23,9 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.MenuAccess;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Direction.Axis;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.util.FormattedCharSequence;
@@ -43,6 +46,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     private static final int INVENTORY_COLUMNS = 12;
     private static final int SLOT = 18;
     private static final int CHIP = 15;
+    private static final int FAIRING_BUTTON_WIDTH = 23;
     private static final int RCS_CARD_HEIGHT = 78;
     private static final int STATS = 46;
     private static final int STAGE_STATS_Y = 25;
@@ -56,6 +60,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     private int viewTop;
     private int viewBottom;
     private int hullRevision;
+    private boolean canToggleFairings;
     private int inventoryTop;
     private int stageScroll;
     private int selectedSlot = -1;
@@ -116,6 +121,9 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         addStage = button(width - LEFT - 39, TOOLS_Y, 18, "plus", "add_stage", () -> edit(Action.ADD_STAGE, -1, -1));
         removeStage = button(width - LEFT - 19, TOOLS_Y, 19, "minus", "remove_stage", () -> edit(Action.REMOVE_STAGE, -1, -1));
         if (menu.isWorldAssembly()) {
+            var connection = minecraft.getConnection();
+            canToggleFairings = menu.isHullPreview() && connection != null
+                    && NetworkRegistry.hasChannel(connection, AssemblyNetworking.ToggleFairing.TYPE.id());
             assemble = button(LEFT, height - LEFT - 20, viewWidth, "world_assemble", "world_assemble_tip",
                     this::assemble);
             assemble.active = !menu.design().nodes().isEmpty();
@@ -208,7 +216,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         }
         graphics.drawString(font, text("stages"), stageLeft + 1, TOOLS_Y + 6, WHITE);
         viewport.render(graphics, frame, design, incoming, placementError == null, hover, showPorts, marker, !world && !stackMode);
-        drawStages(graphics, mouseY);
+        drawStages(graphics, mouseX, mouseY);
         if (world) {
             double maximumMass = menu.maximumMass();
             var facility = Facility.LAUNCH_PAD;
@@ -222,7 +230,8 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             graphics.drawString(font, text("world_fuel_capacity", facility.quantity(fuelCapacity)),
                     LEFT, viewTop - 12, WHITE);
             if (!menu.readOnly()) {
-                assemble.active = !design.nodes().isEmpty() && (viewport.hull() == null || !viewport.hull().hasFairingError());
+                assemble.active = !menu.fairingUpdatePending() && !design.nodes().isEmpty()
+                        && (viewport.hull() == null || !viewport.hull().hasFairingError());
             }
         } else {
             drawInventory(graphics, mouseX, mouseY);
@@ -252,8 +261,9 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         drawStatus(graphics, placementError);
         graphics.pose().popPose();
         if (!menu.readOnly()) {
-            addStage.active = (!world || !design.nodes().isEmpty()) && design.stageCount() < ShipDesign.MAX_STAGES;
-            removeStage.active = design.stageCount() > 1 && design.lastStageEmpty();
+            addStage.active = !menu.fairingUpdatePending() && (!world || !design.nodes().isEmpty())
+                    && design.stageCount() < ShipDesign.MAX_STAGES;
+            removeStage.active = !menu.fairingUpdatePending() && design.stageCount() > 1 && design.lastStageEmpty();
         }
         super.render(graphics, mouseX, mouseY, partialTick);
 
@@ -387,7 +397,9 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                 if (fairing.valid()) {
                     int link = fairing.links().getFirst();
                     int stage = design.links().get(link).separationStage();
-                    actions.get(stage).add(new StageAction(Action.MOVE_SEPARATOR, link, stage, text("fairing_action")));
+                    var id = canToggleFairings ? fairing.id(design) : null;
+                    var direction = id == null ? null : HullFairings.ejectionAxis(fairing.axis(), menu.fairingSeams().get(id));
+                    actions.get(stage).add(new StageAction(Action.MOVE_SEPARATOR, link, stage, text("fairing_action"), id, direction));
                 }
                 if (fairing.valid() || hull.hasFairingError()) {
                     fairing.links().forEach(fairingLinks::set);
@@ -449,7 +461,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         return text("parachute_descent", value(speed, 2));
     }
 
-    private void drawStages(GuiGraphics graphics, int mouseY) {
+    private void drawStages(GuiGraphics graphics, int mouseX, int mouseY) {
         int right = width - LEFT;
         graphics.fill(stageLeft, viewTop, right, viewBottom, 0xFF101925);
         graphics.enableScissor(stageLeft, viewTop, right, viewBottom);
@@ -477,8 +489,17 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                     case MOVE_PARACHUTE -> 0xFF3D6256;
                     default -> 0xFF714D39;
                 };
-                graphics.fill(stageLeft + 3, y, right - 3, y + CHIP - 2, background);
+                int actionRight = action.fairing() == null ? right - 3 : fairingButtonLeft() - 2;
+                graphics.fill(stageLeft + 3, y, actionRight, y + CHIP - 2, background);
                 graphics.drawString(font, action.label(), stageLeft + 7, y + 2, WHITE);
+                if (action.fairing() != null) {
+                    int left = fairingButtonLeft();
+                    boolean hovered = overFairingButton(mouseX) && mouseY >= Math.max(y, viewTop)
+                            && mouseY < Math.min(y + CHIP - 2, viewBottom);
+                    int color = menu.fairingUpdatePending() ? 0xFF2D3D50 : hovered ? 0xFF52759B : 0xFF3B526E;
+                    graphics.fill(left, y, right - 3, y + CHIP - 2, color);
+                    graphics.drawCenteredString(font, text("fairing_switch"), left + FAIRING_BUTTON_WIDTH / 2, y + 2, WHITE);
+                }
                 y += CHIP;
             }
         }
@@ -496,6 +517,16 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
 
     private void drawStageTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         var card = stageAt(mouseX, mouseY);
+        if (card != null && overFairingButton(mouseX)) {
+            var action = stageActionAt(card, mouseY);
+            if (action != null && action.direction() != null) {
+                int wrapWidth = Math.min(240, width - 2 * LEFT);
+                var lines = new ArrayList<>(font.split(text("fairing_switch_tip"), wrapWidth));
+                lines.addAll(font.split(HullFairings.ejectionMessage(action.direction()), wrapWidth));
+                graphics.renderTooltip(font, lines, mouseX, mouseY);
+                return;
+            }
+        }
         if (card != null && card.lowLaunchTwr()) {
             int y = viewTop + card.top() - stageScroll + STAGE_STATS_Y;
             if (mouseY >= y && mouseY < y + font.lineHeight) {
@@ -657,9 +688,13 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             }
             StageCard card = stageAt(x, y);
             if (card != null && !menu.readOnly()) {
-                int row = (int) y - (viewTop + card.top() - stageScroll) - card.statsHeight();
-                if (row >= 0 && row / CHIP < card.actions().size()) {
-                    dragged = card.actions().get(row / CHIP);
+                var action = stageActionAt(card, y);
+                if (action != null && !menu.fairingUpdatePending()) {
+                    if (action.fairing() != null && overFairingButton(x)) {
+                        menu.requestFairingToggle(action.fairing());
+                        return true;
+                    }
+                    dragged = action;
                     dragRevision = menu.revision();
                 }
                 return true;
@@ -746,6 +781,20 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         return null;
     }
 
+    @Nullable
+    private StageAction stageActionAt(StageCard card, double y) {
+        int row = (int) y - (viewTop + card.top() - stageScroll) - card.statsHeight();
+        return row >= 0 && row / CHIP < card.actions().size() && row % CHIP < CHIP - 2 ? card.actions().get(row / CHIP) : null;
+    }
+
+    private int fairingButtonLeft() {
+        return width - LEFT - 3 - FAIRING_BUTTON_WIDTH;
+    }
+
+    private boolean overFairingButton(double x) {
+        return x >= fairingButtonLeft() && x < width - LEFT - 3;
+    }
+
     @Override
     public void onClose() {
         minecraft.player.closeContainer();
@@ -766,7 +815,9 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
 
     private void assemble() {
         if (menu.isHullPreview()) {
-            PacketDistributor.sendToServer(AssemblyNetworking.ConfirmHull.of(menu));
+            if (!menu.fairingUpdatePending()) {
+                PacketDistributor.sendToServer(AssemblyNetworking.ConfirmHull.of(menu));
+            }
         } else {
             edit(Action.ASSEMBLE, -1, -1);
         }
@@ -780,7 +831,12 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         return Double.isFinite(value) ? String.format(Locale.ROOT, digits == 1 ? "%.1f" : "%.2f", value) : "—";
     }
 
-    private record StageAction(Action action, int index, int stage, Component label) {}
+    private record StageAction(Action action, int index, int stage, Component label, @Nullable BlockPos fairing,
+            @Nullable Axis direction) {
+        StageAction(Action action, int index, int stage, Component label) {
+            this(action, index, stage, label, null, null);
+        }
+    }
 
     private record StageCard(int stage, int top, StagePerformance performance, Component descent, List<StageAction> actions,
             boolean lowLaunchTwr) {

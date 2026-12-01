@@ -19,6 +19,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
@@ -26,6 +27,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3d;
+import org.joml.Vector4d;
 
 public final class HullFairings {
     static final TagKey<Block> PANELS = TagKey.create(Registries.BLOCK,
@@ -38,7 +41,8 @@ public final class HullFairings {
         return state != null && state.is(PANELS);
     }
 
-    static Partition split(Map<BlockPos, BlockState> structure, Partition hull) {
+    static Partition split(Map<BlockPos, BlockState> structure, Partition hull, BlockPos origin,
+            Map<BlockPos, Axis> seams) {
         var unseen = new LinkedHashSet<BlockPos>();
         structure.forEach((pos, state) -> {
             if (isPanel(state)) {
@@ -60,7 +64,8 @@ public final class HullFairings {
                 }
             }
             var axis = dominantNormal(contacts);
-            var lobes = supports.size() == 1 && axis != null ? divide(panels, axis) : List.of(panels);
+            var id = panels.stream().min(BlockPos::compareTo).orElseThrow().subtract(origin);
+            var lobes = supports.size() == 1 && axis != null ? divide(panels, axis, seams.get(id)) : List.of(panels);
             // Keep the real contacts in the preview graph even when assembly will be rejected.
             for (var lobe : lobes) {
                 int owner = hull.regions().size();
@@ -88,15 +93,40 @@ public final class HullFairings {
         return hull;
     }
 
-    private static List<List<BlockPos>> divide(List<BlockPos> panels, Direction axis) {
+    private static List<List<BlockPos>> divide(List<BlockPos> panels, Direction axis, @Nullable Axis seam) {
         var bounds = panels.stream().map(AABB::new).reduce(AABB::minmax).orElseThrow();
-        var plane = SplitPlane.of(axis, bounds);
+        seam = seam(axis, seam);
+        var plane = new SplitPlane(seam, ejectionAxis(axis, seam), bounds.getCenter());
         var unseen = new LinkedHashSet<>(panels);
         var lobes = new ArrayList<List<BlockPos>>();
         while (!unseen.isEmpty()) {
             lobes.add(flood(unseen, plane));
         }
         return lobes;
+    }
+
+    static Axis seam(Direction axis, @Nullable Axis requested) {
+        if (requested != null && requested != axis.getAxis()) {
+            return requested;
+        }
+        return axis.getAxis() == Axis.X ? Axis.Y : Axis.X;
+    }
+
+    public static Axis ejectionAxis(Direction axis, @Nullable Axis seam) {
+        var selected = seam(axis, seam);
+        return switch (axis.getAxis()) {
+            case X -> selected == Axis.Y ? Axis.Z : Axis.Y;
+            case Y -> selected == Axis.X ? Axis.Z : Axis.X;
+            case Z -> selected == Axis.X ? Axis.Y : Axis.X;
+        };
+    }
+
+    public static Component ejectionMessage(Axis direction) {
+        return Component.translatable(switch (direction) {
+            case X -> "assembly.blockspaceprogram.fairing_east_west";
+            case Y -> "assembly.blockspaceprogram.fairing_up_down";
+            case Z -> "assembly.blockspaceprogram.fairing_north_south";
+        });
     }
 
     private static List<BlockPos> flood(LinkedHashSet<BlockPos> unseen, @Nullable SplitPlane plane) {
@@ -199,7 +229,7 @@ public final class HullFairings {
         var axis = dominantNormal(contacts);
         if (axis == null || nodes.size() < 2) {
             String error = axis == null ? "hull_fairing_axis_tie" : "hull_fairing_one_lobe";
-            return new Group(nodes, links, -1, null, Vec3.ZERO, error, contacts);
+            return new Group(nodes, links, -1, axis, Vec3.ZERO, error, contacts);
         }
         // On a stepped support, average the planes of the bottom faces with the dominant normal.
         var base = Vec3.ZERO;
@@ -219,6 +249,48 @@ public final class HullFairings {
 
     private static BlockPos firstBlock(Node node) {
         return node.hullOrigin().offset(node.hull().firstBlock());
+    }
+
+    static ShipDesign retainStages(ShipDesign staged, ShipDesign rebuilt, Group previous, Group next) {
+        var oldIndices = new HashMap<Node, Integer>();
+        for (int i = 0; i < staged.nodes().size(); i++) {
+            var node = staged.nodes().get(i);
+            oldIndices.put(node.reframe(node.pose(), stage -> 0), i);
+        }
+        int[] newIndices = new int[staged.nodes().size()];
+        Arrays.fill(newIndices, -1);
+        var nodes = new ArrayList<Node>(rebuilt.nodes().size());
+        int stageCount = staged.stageCount();
+        for (int i = 0; i < rebuilt.nodes().size(); i++) {
+            var node = rebuilt.nodes().get(i);
+            var oldIndex = oldIndices.get(node.reframe(node.pose(), stage -> 0));
+            if (oldIndex != null) {
+                newIndices[oldIndex] = i;
+                node = staged.nodes().get(oldIndex);
+            }
+            nodes.add(node);
+            stageCount = Math.max(stageCount, 1 + Math.max(node.engineStage(), node.parachuteStage()));
+        }
+
+        var oldStages = new HashMap<Link, Integer>();
+        for (var link : staged.links()) {
+            int first = newIndices[link.first().node()];
+            int second = newIndices[link.second().node()];
+            if (first >= 0 && second >= 0) {
+                oldStages.put(link.withNodes(first, second).withStage(0), link.separationStage());
+            }
+        }
+        var fairingLinks = Set.copyOf(next.links());
+        int fairingStage = staged.links().get(previous.links().getFirst()).separationStage();
+        var links = new ArrayList<Link>(rebuilt.links().size());
+        for (int i = 0; i < rebuilt.links().size(); i++) {
+            var link = rebuilt.links().get(i);
+            int stage = fairingLinks.contains(i) ? fairingStage
+                    : oldStages.getOrDefault(link.withStage(0), link.separationStage());
+            links.add(link.withStage(stage));
+            stageCount = Math.max(stageCount, stage + 1);
+        }
+        return new ShipDesign(nodes, links, stageCount);
     }
 
     @Nullable
@@ -247,22 +319,88 @@ public final class HullFairings {
             return error == null;
         }
 
+        /** The lowest block position in the layout's frame. */
+        public BlockPos id(ShipDesign design) {
+            return nodes.stream().map(design.nodes()::get)
+                    .map(node -> node.hullOrigin().offset(node.hull().minimumBlock()))
+                    .min(BlockPos::compareTo).orElseThrow();
+        }
+
         public void assignLobes(ShipDesign design, int[] lobes) {
-            var bounds = nodes.stream().map(node -> design.nodes().get(node).bounds()).reduce(AABB::minmax).orElseThrow();
-            var plane = SplitPlane.of(axis, bounds);
+            // Every saved cut between panel nodes crosses the seam, including after a blueprint is rotated.
             for (int node : nodes) {
-                lobes[node] = plane.firstLobe(firstBlock(design.nodes().get(node))) ? 0 : 1;
+                lobes[node] = -1;
             }
+            var pending = new ArrayDeque<Integer>();
+            int start = nodes.getFirst();
+            lobes[start] = 0;
+            pending.add(start);
+            while (!pending.isEmpty()) {
+                int node = pending.remove();
+                for (int index : links) {
+                    var link = design.links().get(index);
+                    int other = link.other(node);
+                    if (other >= 0 && other != support && lobes[other] < 0 && isHullCut(link)) {
+                        lobes[other] = 1 - lobes[node];
+                        pending.add(other);
+                    }
+                }
+            }
+        }
+
+        public List<Ejection> ejections(ShipDesign design) {
+            var bodies = nodes.stream().map(index -> previewBody(design.nodes().get(index))).toList();
+            var radials = FairingSeparation.radials(new Vector3d(axis.getStepX(), axis.getStepY(), axis.getStepZ()), bodies);
+            var result = new ArrayList<Ejection>(nodes.size());
+            for (int i = 0; i < nodes.size(); i++) {
+                var center = bodies.get(i).offset();
+                var radial = radials.get(i).radial();
+                int node = nodes.get(i);
+                Vec3 direction = radial.lengthSquared() > 0
+                        ? new Vec3(radial.x(), radial.y(), radial.z()) : fallbackDirection(design, node);
+                result.add(new Ejection(node, new Vec3(center.x(), center.y(), center.z()), direction));
+            }
+            return result;
+        }
+
+        int fallbackLink(ShipDesign design, int node) {
+            var adjacent = links.stream().filter(index -> design.links().get(index).other(node) >= 0).toList();
+            return adjacent.stream().filter(index -> design.links().get(index).other(node) == support)
+                    .findFirst().orElse(adjacent.getFirst());
+        }
+
+        private Vec3 fallbackDirection(ShipDesign design, int node) {
+            var link = design.links().get(fallbackLink(design, node));
+            var first = design.nodes().get(link.first().node());
+            var normal = first.pose().rotation().rotate(link.first().normal());
+            return Vec3.atLowerCornerOf((link.first().node() == node ? normal.getOpposite() : normal).getNormal());
         }
     }
 
-    private record SplitPlane(Axis seam, Axis side, Vec3 center) {
-        static SplitPlane of(Direction axis, AABB bounds) {
-            var seam = axis.getAxis() == Axis.X ? Axis.Y : Axis.X;
-            var side = axis.getAxis() == Axis.Z ? Axis.Y : Axis.Z;
-            return new SplitPlane(seam, side, bounds.getCenter());
+    private static FairingSeparation.Body previewBody(Node node) {
+        var moment = new Vector4d();
+        node.hull().forEach((pos, material) -> {
+            double mass = material.mass() + material.fuelCapacity();
+            moment.add((pos.getX() + 0.5) * mass, (pos.getY() + 0.5) * mass, (pos.getZ() + 0.5) * mass, mass);
+        });
+        for (var cavity : node.hull().fuelCavities()) {
+            for (var column : cavity.columns()) {
+                double mass = cavity.capacityPerCell() * column.height();
+                var center = column.center();
+                moment.add(center.x * mass, center.y * mass, center.z * mass, mass);
+            }
         }
+        if (moment.w == 0) {
+            var center = Vec3.atCenterOf(firstBlock(node));
+            return new FairingSeparation.Body(new Vector3d(center.x, center.y, center.z), ShipFlightState.flightDryMass(0));
+        }
+        var center = node.point(new Vec3(moment.x / moment.w, moment.y / moment.w, moment.z / moment.w));
+        return new FairingSeparation.Body(new Vector3d(center.x, center.y, center.z), moment.w);
+    }
 
+    public record Ejection(int node, Vec3 center, Vec3 direction) {}
+
+    private record SplitPlane(Axis seam, Axis side, Vec3 center) {
         boolean firstLobe(BlockPos block) {
             double across = side.choose(block.getX(), block.getY(), block.getZ()) + 0.5 - side.choose(center.x, center.y, center.z);
             // The positive seam ray and the axis itself belong to the first semicircle.
