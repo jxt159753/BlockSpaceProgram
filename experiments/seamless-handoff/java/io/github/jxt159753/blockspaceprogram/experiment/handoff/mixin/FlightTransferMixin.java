@@ -12,9 +12,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight.Motion;
 import io.github.jxt159753.blockspaceprogram.experiment.handoff.HandoffExperiment;
 import io.github.jxt159753.blockspaceprogram.experiment.handoff.HandoffServerTrace;
 import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.TimeUnit;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -63,12 +61,12 @@ abstract class FlightTransferMixin {
     }
 
     @WrapOperation(method = "transfer", at = @At(value = "INVOKE", target =
-            "Lio/github/jxt159753/blockspaceprogram/assembly/AssembledShipEntity;restoreFromOrbit(Lnet/minecraft/server/level/ServerLevel;Ljava/util/UUID;Lnet/minecraft/nbt/CompoundTag;Lio/github/jxt159753/blockspaceprogram/assembly/SableShipFlight$Motion;Z)Lio/github/jxt159753/blockspaceprogram/assembly/AssembledShipEntity;"))
-    private AssembledShipEntity bsp$measureRestore(ServerLevel level, UUID id, CompoundTag tag, Motion motion,
+            "Lio/github/jxt159753/blockspaceprogram/assembly/AssembledShipEntity;restoreHandoff(Lnet/minecraft/server/level/ServerLevel;Lio/github/jxt159753/blockspaceprogram/assembly/AssembledShipEntity;Lio/github/jxt159753/blockspaceprogram/assembly/SableShipFlight$Motion;Z)Lio/github/jxt159753/blockspaceprogram/assembly/AssembledShipEntity;"))
+    private AssembledShipEntity bsp$measureRestore(ServerLevel level, AssembledShipEntity source, Motion motion,
             boolean reentry, Operation<AssembledShipEntity> original) {
         long start = System.nanoTime();
         try {
-            return original.call(level, id, tag, motion, reentry);
+            return original.call(level, source, motion, reentry);
         } finally {
             HandoffServerTrace.restored(start);
         }
