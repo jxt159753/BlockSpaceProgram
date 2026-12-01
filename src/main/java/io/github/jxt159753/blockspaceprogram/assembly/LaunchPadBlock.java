@@ -46,9 +46,6 @@ public final class LaunchPadBlock extends Block {
         }
         boolean hasHull = design.hasHull();
         boolean hasSable = ModList.get().isLoaded("sable");
-        if (hasHull && !hasSable) {
-            return reject(player, "hull_requires_sable");
-        }
         var rejection = ShipFacilityLimits.checkLaunch(player, design);
         if (rejection != null) {
             return reject(player, rejection);
@@ -71,9 +68,12 @@ public final class LaunchPadBlock extends Block {
         for (ShipDesign.Node node : design.nodes()) {
             if (node.hull() != null) {
                 BlockPos hullOrigin = BlockPos.containing(origin).offset(node.hullOrigin());
-                if (!node.hull().positionsMatch(pos -> isHullCellFree(level, hullOrigin.offset(pos)))) {
+                if (!node.hull().positionsMatch(pos -> isHullCellFree(level, hullOrigin.offset(pos), hasSable))) {
                     return reject(player, "blocked");
                 }
+                continue;
+            }
+            if (node.shell() != null) {
                 continue;
             }
             AABB box = node.bounds().move(origin);
@@ -104,13 +104,13 @@ public final class LaunchPadBlock extends Block {
                 && level.getWorldBorder().isWithinBounds(bounds) && level.hasChunksAt(min, max);
     }
 
-    private static boolean isHullCellFree(ServerLevel level, BlockPos pos) {
+    private static boolean isHullCellFree(ServerLevel level, BlockPos pos, boolean hasSable) {
         if (!level.isInWorldBounds(pos) || !level.isLoaded(pos) || !level.isEmptyBlock(pos)) {
             return false;
         }
         AABB cell = new AABB(pos);
         return level.getWorldBorder().isWithinBounds(cell) && level.getEntities(null, cell).isEmpty()
-                && !SableShipFlight.obstructs(level, cell);
+                && (!hasSable || !SableShipFlight.obstructs(level, cell));
     }
 
     private static boolean reject(ServerPlayer player, String reason) {

@@ -4,6 +4,8 @@
 
 ## 构建与复测
 
+在原型提交 `8aa2f547f0d74ab19122a745df87227229b19dc7` 上运行以下命令。
+
 ```powershell
 .\gradlew.bat build
 .\gradlew.bat -PproceduralShells build

@@ -50,7 +50,7 @@ final class LaunchPayment {
         for (ShipDesign.Node node : design.nodes()) {
             if (node.part() != null) {
                 remaining.merge(new Material(BlockSpaceProgram.BAKED_PART.get(), node.part()), 1, Integer::sum);
-            } else {
+            } else if (node.hull() != null) {
                 node.hull().forEach((pos, material) -> {
                     int count = blockItemCount(material.state());
                     if (count > 0) {

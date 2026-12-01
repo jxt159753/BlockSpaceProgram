@@ -65,7 +65,7 @@ final class ShipDisassembly {
                     BlockPos target = wrapping.fold(BlockPos.containing(frame.point(Vec3.atCenterOf(node.hullOrigin().offset(pos)))));
                     targets.put(target, palette.computeIfAbsent(material.state(), state -> rotate(state, rotation)));
                 });
-            } else {
+            } else if (node.part() != null) {
                 var pose = node.pose().in(frame);
                 var stack = new ItemStack(BlockSpaceProgram.BAKED_PART.get());
                 stack.set(BlockSpaceProgram.PART_DATA, node.part());

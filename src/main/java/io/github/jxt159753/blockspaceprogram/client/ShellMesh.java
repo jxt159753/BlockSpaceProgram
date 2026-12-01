@@ -1,0 +1,95 @@
+package io.github.jxt159753.blockspaceprogram.client;
+
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile;
+import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Point;
+import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Vertex;
+import io.github.jxt159753.blockspaceprogram.part.RevolvedShell;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+
+/** Bakes the shell into the same lit block-atlas mesh used by installed parts. */
+final class ShellMesh {
+    private static final int SECTORS_PER_PANEL = RevolvedProfile.SECTORS / 16;
+    private static final float TRIM_V = 2F / 32;
+
+    private ShellMesh() {}
+
+    static void bake(RevolvedShell shell, VertexConsumer vertices) {
+        var texture = ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "block/" + switch (shell.kind()) {
+            case INTERSTAGE -> "interstage_shell";
+            case FAIRING -> "fairing_panel";
+            case TANK -> "fuel_tank_paint";
+        });
+        var sprite = Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS).apply(texture);
+        var mesh = shell.mesh();
+        double bottom = shell.profile().rings().getFirst().y();
+        double top = shell.profile().rings().getLast().y();
+        double trim = Math.min(0.1, (top - bottom) / 2);
+        var bands = new Bands(bottom, bottom + trim, top - trim, top);
+        for (int i = 0; i < mesh.size(); i++) {
+            var quad = mesh.get(i);
+            int sector = i % SECTORS_PER_PANEL;
+            float u0 = sprite.getU((float) sector / SECTORS_PER_PANEL);
+            float u1 = sprite.getU((float) (sector + 1) / SECTORS_PER_PANEL);
+            var lowerLeft = quad.a();
+            var lowerRight = quad.d();
+            for (double split : new double[]{bands.lowerTrim(), bands.upperTrim()}) {
+                if (split > lowerLeft.position().y() && split < quad.b().position().y()) {
+                    var left = atHeight(lowerLeft, quad.b(), split);
+                    var right = atHeight(lowerRight, quad.c(), split);
+                    putQuad(vertices, sprite, bands, u0, u1, lowerLeft, left, right, lowerRight);
+                    lowerLeft = left;
+                    lowerRight = right;
+                }
+            }
+            putQuad(vertices, sprite, bands, u0, u1, lowerLeft, quad.b(), quad.c(), lowerRight);
+        }
+    }
+
+    private static Vertex atHeight(Vertex a, Vertex b, double y) {
+        double t = (y - a.position().y()) / (b.position().y() - a.position().y());
+        var normal = lerp(a.normal(), b.normal(), t);
+        double length = Math.sqrt(normal.x() * normal.x() + normal.y() * normal.y() + normal.z() * normal.z());
+        return new Vertex(lerp(a.position(), b.position(), t),
+                new Point(normal.x() / length, normal.y() / length, normal.z() / length));
+    }
+
+    private static Point lerp(Point a, Point b, double t) {
+        return new Point(Mth.lerp(t, a.x(), b.x()), Mth.lerp(t, a.y(), b.y()), Mth.lerp(t, a.z(), b.z()));
+    }
+
+    private static void putQuad(VertexConsumer buffer, TextureAtlasSprite sprite, Bands bands, float u0, float u1,
+            Vertex a, Vertex b, Vertex c, Vertex d) {
+        put(buffer, a, u0, sprite.getV(bands.v(a.position().y())));
+        put(buffer, b, u0, sprite.getV(bands.v(b.position().y())));
+        put(buffer, c, u1, sprite.getV(bands.v(c.position().y())));
+        put(buffer, d, u1, sprite.getV(bands.v(d.position().y())));
+    }
+
+    private static void put(VertexConsumer buffer, Vertex vertex, float u, float v) {
+        var p = vertex.position();
+        var normal = vertex.normal();
+        buffer.addVertex((float) p.x(), (float) p.y(), (float) p.z())
+                .setColor(-1).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT)
+                .setNormal((float) normal.x(), (float) normal.y(), (float) normal.z());
+    }
+
+    private record Bands(double bottom, double lowerTrim, double upperTrim, double top) {
+        float v(double y) {
+            if (y >= upperTrim) {
+                return (float) Mth.map(y, upperTrim, top, TRIM_V, 0);
+            }
+            if (y <= lowerTrim) {
+                return (float) Mth.map(y, bottom, lowerTrim, 1, 1 - TRIM_V);
+            }
+            return (float) Mth.map(y, lowerTrim, upperTrim, 1 - TRIM_V, TRIM_V);
+        }
+    }
+}

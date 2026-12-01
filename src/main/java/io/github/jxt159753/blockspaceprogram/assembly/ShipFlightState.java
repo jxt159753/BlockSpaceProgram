@@ -30,6 +30,7 @@ import org.joml.Vector3fc;
 /** Propellant, part damage, and the ship-local locations at which the flight systems act. */
 final class ShipFlightState {
     private static final double MASSLESS_FRAGMENT_DRY_MASS = 0.01;
+    private final ShipDesign design;
     private final List<Engine> engines = new ArrayList<>();
     private final List<ShipRcs.Thruster> rcsThrusters;
     private final BitSet firingEngines = new BitSet();
@@ -44,11 +45,13 @@ final class ShipFlightState {
     private final ImpactPart[] impactParts;
     private final Map<BlockPos, Cell> cells;
     private final Map<BlockPos, SolidBlock> hull;
+    private final List<AirMass> shellMass = new ArrayList<>();
+    private final BitSet shells = new BitSet();
     private final List<GroundContact.Box> collisionBoxes = new ArrayList<>();
     private final List<HullImpactBox> hullImpactBoxes = new ArrayList<>();
     private final double[] hullResistance;
     private final Vec3 seat;
-    private final AeroProjection aerodynamics;
+    private AeroProjection aerodynamics;
     private final ReentryHeating reentry;
     private final double weakestPart;
     private final BitSet commandPods = new BitSet();
@@ -61,7 +64,7 @@ final class ShipFlightState {
     private ShipRcs.Command rcsCommand;
 
     ShipFlightState(ShipDesign design, ShipPropellantData saved, BitSet savedDamage, int stage) {
-        aerodynamics = ShipAerodynamics.project(design, index -> false);
+        this.design = design;
         int count = design.nodes().size();
         parachutes = new ShipParachutes(design);
         fuel = new double[count];
@@ -97,7 +100,10 @@ final class ShipFlightState {
             electric[index] = ShipPropellantData.initialAmount(saved.electric(), count, index,
                     StagePerformance.electricCapacity(node), isDamaged(index));
 
-            if (node.hull() != null) {
+            if (node.shell() != null) {
+                shells.set(index);
+                addShellMass(node);
+            } else if (node.hull() != null) {
                 int part = index;
                 var storage = new LinkedHashMap<BlockPos, Double>();
                 double remaining = fuel[index];
@@ -154,7 +160,28 @@ final class ShipFlightState {
         seat = firstPod < 0 ? Vec3.ZERO : seat(design, new ShipSeat(firstPod, 0));
         weakestPart = weakest;
         updateWeakestHullImpact();
+        updateAerodynamics();
         reentry = new ReentryHeating(design, aerodynamics, ShipServerConfig.DEFAULT_HEAT_RESISTANCE.get(), this::isDamaged);
+    }
+
+    private void addShellMass(ShipDesign.Node node) {
+        var shell = node.shell();
+        if (shell.mass() == 0) {
+            return;
+        }
+        var profile = shell.profile();
+        var weights = new LinkedHashMap<BlockPos, Double>();
+        for (var sample : profile.samples(0, 2 * Math.PI, false)) {
+            var p = sample.position();
+            var cell = BlockPos.containing(node.point(new Vec3(p.x(), p.y(), p.z())));
+            weights.merge(cell, sample.weight(), Double::sum);
+        }
+        double massPerArea = shell.mass() / profile.area(false);
+        weights.forEach((pos, weight) -> shellMass.add(new AirMass(pos, weight * massPerArea, Vec3.ZERO)));
+    }
+
+    private void updateAerodynamics() {
+        aerodynamics = ShipAerodynamics.project(design, index -> shells.get(index) && isDamaged(index));
     }
 
     private static List<AirMass> cavityMassFractions(HullRegion hull, BlockPos origin, double capacity) {
@@ -290,7 +317,7 @@ final class ShipFlightState {
     }
 
     List<AirMass> airMass() {
-        var airMass = new ArrayList<AirMass>();
+        var airMass = new ArrayList<>(shellMass);
         for (var tank : tanks) {
             double remaining = fuel[tank.part];
             if (remaining > 0) {
@@ -440,6 +467,9 @@ final class ShipFlightState {
         }
         damagedParts.or(pendingDamage);
         updateWeakestHullImpact();
+        if (pendingDamage.intersects(shells)) {
+            updateAerodynamics();
+        }
         reentry.updateProjection(this::isDamaged);
         var hits = new ArrayList<DamagedNode>(pendingDamage.cardinality());
         for (int part = pendingDamage.nextSetBit(0); part >= 0; part = pendingDamage.nextSetBit(part + 1)) {

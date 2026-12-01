@@ -4,13 +4,37 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import org.jetbrains.annotations.Nullable;
 
 /** Remaining kg and J in blueprint node order, shared by the flight entity and the orbital store. */
 record ShipPropellantData(ListTag fuel, ListTag electric) {
     static final ShipPropellantData EMPTY = new ShipPropellantData(new ListTag(), new ListTag());
 
-    static ShipPropellantData read(CompoundTag tag) {
-        return new ShipPropellantData(tag.getList("Fuel", Tag.TAG_DOUBLE), tag.getList("Electric", Tag.TAG_DOUBLE));
+    static ShipPropellantData read(CompoundTag tag, @Nullable ShipDesign.SourceNodes source) {
+        var fuel = tag.getList("Fuel", Tag.TAG_DOUBLE);
+        var electric = tag.getList("Electric", Tag.TAG_DOUBLE);
+        return source == null ? new ShipPropellantData(fuel, electric)
+                : new ShipPropellantData(retain(fuel, source), retain(electric, source));
+    }
+
+    private static ListTag retain(ListTag amounts, ShipDesign.SourceNodes source) {
+        var retained = new ListTag();
+        if (amounts.size() == source.count()) {
+            source.retained().forEach(index -> retained.add(amounts.get(index)));
+        }
+        return retained;
+    }
+
+    ShipPropellantData inSourceOrder(ShipDesign.SourceNodes source) {
+        return new ShipPropellantData(expand(fuel, source), expand(electric, source));
+    }
+
+    private static ListTag expand(ListTag amounts, ShipDesign.SourceNodes source) {
+        var expanded = new ListTag();
+        for (int index : source.indices()) {
+            expanded.add(index < 0 ? DoubleTag.valueOf(0) : amounts.get(index));
+        }
+        return expanded;
     }
 
     void write(CompoundTag tag) {

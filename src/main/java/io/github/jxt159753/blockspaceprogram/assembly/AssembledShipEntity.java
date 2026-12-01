@@ -874,8 +874,32 @@ public final class AssembledShipEntity extends Entity {
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         entityData.set(LAUNCH_ROTATION, tag.getByte("LaunchRotation"));
-        setBlueprint(ItemStack.parseOptional(registryAccess(), tag.getCompound("Blueprint")));
-        if (design() == null && tag.contains("Blueprint", Tag.TAG_COMPOUND)) {
+        var blueprint = ItemStack.parseOptional(registryAccess(), tag.getCompound("Blueprint"));
+        var layout = design(blueprint);
+        var source = layout == null ? null : layout.sourceNodes();
+        if (source != null) {
+            var cleaned = new ShipDesign(layout.nodes(), layout.links(), layout.stageCount());
+            blueprint.set(blueprint.has(BlockSpaceProgram.FLIGHT_LAYOUT) ? BlockSpaceProgram.FLIGHT_LAYOUT
+                    : BlockSpaceProgram.SHIP_DESIGN, cleaned);
+            CustomData.update(DataComponents.CUSTOM_DATA, blueprint, data -> {
+                var saved = data.getCompound(SEATS);
+                var remapped = new CompoundTag();
+                for (String passenger : saved.getAllKeys()) {
+                    var seat = ShipSeat.fromId(saved.getInt(passenger));
+                    int index = source.index(seat.node());
+                    if (index >= 0) {
+                        remapped.putInt(passenger, seat.atNode(index).id());
+                    }
+                }
+                if (remapped.isEmpty()) {
+                    data.remove(SEATS);
+                } else {
+                    data.put(SEATS, remapped);
+                }
+            });
+        }
+        setBlueprint(blueprint);
+        if (layout == null && tag.contains("Blueprint", Tag.TAG_COMPOUND)) {
             LOGGER.warn("Discarding ship {} with an invalid saved layout", getUUID());
         }
         owner = tag.hasUUID(SAVED_OWNER_TAG) ? tag.getUUID(SAVED_OWNER_TAG) : null;
@@ -888,14 +912,18 @@ public final class AssembledShipEntity extends Entity {
                 LOGGER.warn("Ignoring invalid docking state for ship {}: {}", getUUID(), error.message());
                 getPersistentData().remove(DOCKING);
             });
+            if (source != null) {
+                setDockingState(docking.remap(source));
+            }
         }
         if (tag.hasUUID("FlightBody")) {
             bodyId = tag.getUUID("FlightBody");
-            savedPropellant = ShipPropellantData.read(tag);
+            savedPropellant = ShipPropellantData.read(tag, source);
             milestones = ShipMilestoneProgress.read(tag);
             entityData.set(FLYING, true);
             entityData.set(ACTIVE_STAGE, tag.contains("FlightStage") ? tag.getInt("FlightStage") : NO_SAVED_STAGE);
-            setDamagedParts(readDamagedParts(tag));
+            var damage = readDamagedParts(tag);
+            setDamagedParts(source == null ? damage : source.remap(damage));
             debrisSince = tag.contains("DebrisSince") ? tag.getLong("DebrisSince") : -1;
         }
     }

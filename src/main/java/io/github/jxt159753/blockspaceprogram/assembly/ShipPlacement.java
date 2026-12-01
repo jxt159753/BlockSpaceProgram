@@ -53,7 +53,7 @@ public final class ShipPlacement {
             return new Result(new ShipDesign(List.of(root), List.of(), design.stageCount()), null, 0, List.of(root));
         }
         int partCount = design.partCount();
-        if (partCount >= ShipDesign.MAX_PARTS) {
+        if (partCount >= ShipDesign.MAX_PARTS || design.nodes().size() >= ShipDesign.MAX_ASSEMBLY_NODES) {
             return rejected(design, "part_limit");
         }
         if (request.target() < 0 || request.target() >= design.nodes().size() || request.turns() < 0 || request.turns() > 3
@@ -63,6 +63,9 @@ public final class ShipPlacement {
 
         Node target = design.nodes().get(request.target());
         boolean surface = request.targetMarker() == -1;
+        if (target.shell() != null) {
+            return rejected(design, "target");
+        }
         if (target.hull() != null && !surface) {
             return rejected(design, "hull_no_stack");
         }
@@ -127,6 +130,7 @@ public final class ShipPlacement {
             PartPose mirrorPose = new PartPose(PartPose.snap(rotatedOrigin), rotatedBy(spin, rotation));
             Node mirror = Node.placed(part, mirrorPose);
             if (partCount + nodes.size() - design.nodes().size() >= ShipDesign.MAX_PARTS
+                    || nodes.size() >= ShipDesign.MAX_ASSEMBLY_NODES
                     || (!hasHull && !mirrorPose.valid()) || mirrorPose.position().distanceToSqr(rotatedOrigin) != 0
                     || overlapsParts(nodes, mirror.bounds()) || overlapsHull(nodes, mirror.bounds())) {
                 skipped++;

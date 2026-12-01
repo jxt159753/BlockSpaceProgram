@@ -178,7 +178,7 @@ final class AssemblyViewport {
         }
         for (ShipDesign.Branch branch : tree) {
             var node = design.nodes().get(branch.node());
-            if (node.part() != null) {
+            if (node.part() != null || node.shell() != null) {
                 renderPart(node, pose, buffers, LightTexture.FULL_BRIGHT);
             }
         }
@@ -189,6 +189,9 @@ final class AssemblyViewport {
         }
         for (ShipDesign.Branch branch : tree) {
             ShipDesign.Node node = design.nodes().get(branch.node());
+            if (node.shell() != null) {
+                continue;
+            }
             if (node.hull() != null) {
                 if (hull == null) {
                     LevelRenderer.renderLineBox(pose, lines, node.bounds(), 0.45F, 0.65F, 0.82F, 1);
@@ -271,7 +274,11 @@ final class AssemblyViewport {
     static void renderPart(ShipDesign.Node node, PoseStack pose, MultiBufferSource buffers, int light) {
         pose.pushPose();
         applyPartPose(node, pose);
-        PartMeshRenderer.render(node.part(), pose, buffers, light);
+        if (node.shell() != null) {
+            PartMeshRenderer.renderShell(node.shell(), pose, buffers, light);
+        } else {
+            PartMeshRenderer.render(node.part(), pose, buffers, light);
+        }
         pose.popPose();
     }
 
