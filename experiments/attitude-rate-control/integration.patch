@@ -1,0 +1,322 @@
+diff --git a/io/github/jxt159753/blockspaceprogram/assembly/RcsAllocator.java b/io/github/jxt159753/blockspaceprogram/assembly/RcsAllocator.java
+index 74203a3..ce23574 100644
+--- a/io/github/jxt159753/blockspaceprogram/assembly/RcsAllocator.java
++++ b/io/github/jxt159753/blockspaceprogram/assembly/RcsAllocator.java
+@@ -48,6 +48,24 @@ final class RcsAllocator {
+         return result == null ? 0 : result.force.dot(unit);
+     }
+
++    static double pureTorque(List<Jet> jets, Vector3dc unit) {
++        double upper = 0;
++        for (var jet : jets) {
++            upper += Math.max(0, jet.arm.cross(jet.direction, new Vector3d()).dot(unit)) * jet.thrust;
++        }
++        return upper > 0 ? new Problem(jets, 0).alongTorque(unit, upper) : 0;
++    }
++
++    private record Ray(Vector3dc direction, int offset, double distance) {
++        double along(double[] applied, double[] dual) {
++            double projection = 0;
++            for (int axis = 0; axis < 3; axis++) {
++                projection += direction.get(axis) * (applied[offset + axis] + dual[offset + axis]);
++            }
++            return Math.clamp((distance + projection) * 0.5, 0, distance);
++        }
++    }
++
+     private static Vector3d limit(Vector3d vector, double radius) {
+         double length = vector.length();
+         return length > radius ? vector.mul(radius / length) : vector;
+@@ -112,7 +130,7 @@ final class RcsAllocator {
+             if (distance <= epsilon) {
+                 return null;
+             }
+-            var result = solve(unit.mul(distance, new Vector3d()), torque, unit);
++            var result = solve(unit.mul(distance, new Vector3d()), torque, new Ray(unit, 0, distance / scale));
+             double achieved = result.force.dot(unit);
+             if (achieved <= epsilon || result.force.distance(unit.mul(achieved, new Vector3d())) > epsilon
+                     || result.torque.distance(torque) > epsilon / TORQUE_SCALE) {
+@@ -121,11 +139,22 @@ final class RcsAllocator {
+             return result;
+         }
+
++        double alongTorque(Vector3dc unit, double upper) {
++            var result = solve(new Vector3d(), unit.mul(upper, new Vector3d()),
++                    new Ray(unit, 3, upper * TORQUE_SCALE / scale));
++            double achieved = result.torque.dot(unit);
++            double epsilon = TOLERANCE * scale;
++            if (result.force.length() > epsilon
++                    || result.torque.distance(unit.mul(achieved, new Vector3d())) > epsilon / TORQUE_SCALE) {
++                return 0;
++            }
++            return achieved > epsilon / TORQUE_SCALE ? achieved : 0;
++        }
++
+         /** ADMM alternates the actuator bounds and the desired wrench in their respective spaces. */
+-        Result solve(Vector3dc force, Vector3dc torque, Vector3dc ray) {
++        Result solve(Vector3dc force, Vector3dc torque, Ray ray) {
+             var target = new double[DIMENSIONS];
+             setWrench(target, force.div(scale, new Vector3d()), torque.mul(TORQUE_SCALE / scale, new Vector3d()));
+-            double distance = force.length() / scale;
+             var wrench = target.clone();
+             var wrenchDual = new double[DIMENSIONS];
+             var bounded = new double[columns.length];
+@@ -189,14 +218,11 @@ final class RcsAllocator {
+                         error = Math.max(error, updateActuator(i + axis, wheel.get(axis), free, bounded, actuatorDual));
+                     }
+                 }
+-                // With a ray constraint, keep the requested torque and only shorten the requested force.
+-                double along = ray == null ? 0 : Math.clamp((distance
+-                        + ray.x() * (applied[0] + wrenchDual[0])
+-                        + ray.y() * (applied[1] + wrenchDual[1])
+-                        + ray.z() * (applied[2] + wrenchDual[2])) * 0.5, 0, distance);
++                double along = ray == null ? 0 : ray.along(applied, wrenchDual);
+                 for (int axis = 0; axis < DIMENSIONS; axis++) {
+                     double next = ray == null ? (target[axis] + applied[axis] + wrenchDual[axis]) * 0.5
+-                            : axis < 3 ? along * ray.get(axis) : target[axis];
++                            : axis >= ray.offset && axis < ray.offset + 3
++                                    ? along * ray.direction.get(axis - ray.offset) : target[axis];
+                     double residual = applied[axis] - next;
+                     wrenchDual[axis] += residual;
+                     error = Math.max(error, Math.max(Math.abs(residual), Math.abs(next - wrench[axis])));
+diff --git a/io/github/jxt159753/blockspaceprogram/assembly/SableShipFlight.java b/io/github/jxt159753/blockspaceprogram/assembly/SableShipFlight.java
+index de8aefd..e9d2894 100644
+--- a/io/github/jxt159753/blockspaceprogram/assembly/SableShipFlight.java
++++ b/io/github/jxt159753/blockspaceprogram/assembly/SableShipFlight.java
+@@ -2063,18 +2063,32 @@ public final class SableShipFlight implements ShipFlightControl {
+         var podRotation = pilotRotation();
+         // The local physics velocity omits the orbital frame's translation around the planet.
+         var attitudeVelocity = orbitalGravity == null ? linearVelocity : vector(orbitalVelocity).add(linearVelocity);
+-        var axes = controls.resolveAxes(keys, new Quaterniond(orientation).mul(podRotation), attitudeVelocity, angularVelocity);
++        int attitudeKeys = AttitudeRateTrials.keys(this, keys);
++        var settings = AttitudeRateTrials.settings(this);
++        var controlOrientation = new Quaterniond(orientation).mul(podRotation);
+         double wheelTorque = state.wheelTorque();
+-        var acceleration = podRotation.transform(new Vector3d(axes))
+-                .mul(ShipFlightControls.WHEEL_ACCELERATION / Math.max(1, axes.length()));
+         var massData = subLevel.getMassTracker();
+         var origin = body.plotOrigin();
++        var center = new Vector3d(massData.getCenterOfMass()).sub(origin.getX(), origin.getY(), origin.getZ());
++        long tick = subLevel.getLevel().getServer().getTickCount();
++        var jetAuthority = controls.rcsEnabled() && settings.planWithRcs() ? state.attitudeRcs(tick, center) : null;
++        var authority = new AttitudeRateController.Authority(massData.getInertiaTensor(), podRotation, wheelTorque,
++                jetAuthority == null ? AttitudeRateController.JetTorque.NONE : jetAuthority.torque());
++        AttitudeRateTrials.observe(this, authority, jetAuthority, dynamicPressure);
++        Vector3d acceleration;
++        if (settings.inputMode() == AttitudeRateController.InputMode.LEGACY) {
++            var axes = controls.resolveAxes(attitudeKeys, controlOrientation, attitudeVelocity, angularVelocity);
++            acceleration = podRotation.transform(new Vector3d(axes))
++                    .mul(ShipFlightControls.WHEEL_ACCELERATION / Math.max(1, axes.length()));
++        } else {
++            acceleration = controls.resolveTrialAcceleration(attitudeKeys, controlOrientation, attitudeVelocity,
++                    angularVelocity, seconds, settings, authority);
++        }
+         ShipRcs.Command rcs = null;
+         if (controls.rcsEnabled()) {
+-            var center = new Vector3d(massData.getCenterOfMass()).sub(origin.getX(), origin.getY(), origin.getZ());
+             var translation = podRotation.transform(controls.resolveTranslation(keys));
+             var torque = massData.getInertiaTensor().transform(acceleration, new Vector3d());
+-            rcs = state.rcsCommand(subLevel.getLevel().getServer().getTickCount(), center, translation, torque, wheelTorque);
++            rcs = state.rcsCommand(tick, center, translation, torque, wheelTorque);
+         }
+         var rcsImpulse = new Vector3d();
+         var rcsMoment = new Vector3d();
+@@ -2086,7 +2100,6 @@ public final class SableShipFlight implements ShipFlightControl {
+
+         boolean lifting = orientation.transform(impulse, new Vector3d()).dot(gravityVector)
+                 < -massData.getMass() * gravity * gravity * seconds;
+-        var center = new Vector3d(massData.getCenterOfMass()).sub(origin.getX(), origin.getY(), origin.getZ());
+         impulse.fma(seconds, parachuteForce);
+         moment.fma(seconds, parachuteMoment);
+         moment.sub(center.cross(impulse, new Vector3d()));
+diff --git a/io/github/jxt159753/blockspaceprogram/assembly/ShipFlightControls.java b/io/github/jxt159753/blockspaceprogram/assembly/ShipFlightControls.java
+index 5be6fcf..37aa56c 100644
+--- a/io/github/jxt159753/blockspaceprogram/assembly/ShipFlightControls.java
++++ b/io/github/jxt159753/blockspaceprogram/assembly/ShipFlightControls.java
+@@ -24,6 +24,7 @@ public final class ShipFlightControls {
+     private final Vector3d directAxes = new Vector3d();
+     private final Vector3d directTranslation = new Vector3d();
+     private final Quaterniond heading = new Quaterniond();
++    private boolean steeringHeading;
+     private AttitudeMode attitudeMode = AttitudeMode.MANUAL;
+     private ThrottleMode throttleMode = ThrottleMode.MANUAL;
+     private double throttleTarget;
+@@ -96,6 +97,7 @@ public final class ShipFlightControls {
+         throttle = source.throttle;
+         directAxes.set(source.directAxes);
+         heading.set(rotation).mul(source.heading);
++        steeringHeading = source.steeringHeading;
+         checkConnection(orientation);
+     }
+
+@@ -177,6 +179,7 @@ public final class ShipFlightControls {
+             throw new IllegalArgumentException("Attitude axes must be between -1 and 1");
+         }
+         attitudeMode = AttitudeMode.MANUAL;
++        steeringHeading = false;
+         directAxes.set(pitch, yaw, roll);
+     }
+
+@@ -211,6 +214,7 @@ public final class ShipFlightControls {
+
+     void setAttitudeMode(AttitudeMode mode, Quaterniondc orientation) {
+         attitudeMode = mode;
++        steeringHeading = false;
+         directAxes.zero();
+         heading.set(orientation);
+     }
+@@ -226,22 +230,11 @@ public final class ShipFlightControls {
+         if (attitudeMode == AttitudeMode.MANUAL) {
+             axes.set(directAxes);
+         } else {
+-            if ((attitudeMode == AttitudeMode.PROGRADE || attitudeMode == AttitudeMode.RETROGRADE)
+-                    && velocity.lengthSquared() >= MIN_TRACKING_SPEED_SQUARED) {
+-                var nose = orientation.transformPositiveY(new Vector3d());
+-                var direction = velocity.normalize(attitudeMode == AttitudeMode.PROGRADE ? 1 : -1, new Vector3d());
+-                heading.rotationTo(nose, direction).mul(orientation);
+-            }
++            trackVelocityDirection(orientation, velocity);
+             var rate = orientation.transformInverse(angularVelocity, new Vector3d());
+             axes.zero();
+             if (attitudeMode != AttitudeMode.KILL_ROTATION) {
+-                var error = orientation.conjugate(new Quaterniond()).mul(heading);
+-                axes.set(error.x(), error.y(), error.z());
+-                double sine = axes.length();
+-                if (sine > 0) {
+-                    double angle = 2 * Math.atan2(sine, Math.abs(error.w()));
+-                    axes.mul(Math.copySign(angle / sine, error.w()));
+-                }
++                axes.set(AttitudeRateController.rotationError(orientation, heading));
+             }
+             if (axes.lengthSquared() < ANGULAR_DEADBAND_SQUARED && rate.lengthSquared() < ANGULAR_DEADBAND_SQUARED) {
+                 axes.zero();
+@@ -255,6 +248,57 @@ public final class ShipFlightControls {
+                 pilotAxis(keys, ROLL_RIGHT, ROLL_LEFT, axes.z));
+     }
+
++    Vector3d resolveTrialAcceleration(int keys, Quaterniondc orientation, Vector3dc velocity,
++            Vector3dc angularVelocity, double seconds, AttitudeRateController.Settings settings,
++            AttitudeRateController.Authority authority) {
++        var pilot = new Vector3d(axis(keys, PITCH_DOWN, PITCH_UP), axis(keys, YAW_LEFT, YAW_RIGHT),
++                axis(keys, ROLL_RIGHT, ROLL_LEFT));
++        Vector3d acceleration;
++        if (attitudeMode == AttitudeMode.MANUAL) {
++            acceleration = authority.direct(blendPilotAxes(keys, pilot, new Vector3d(directAxes)));
++        } else {
++            trackVelocityDirection(orientation, velocity);
++            var rate = orientation.transformInverse(angularVelocity, new Vector3d());
++            if (attitudeMode == AttitudeMode.HOLD) {
++                if (pilot.lengthSquared() > 0) {
++                    steeringHeading = true;
++                } else if (steeringHeading && rate.length() <= AttitudeRateController.CAPTURE_RATE) {
++                    heading.set(orientation);
++                    steeringHeading = false;
++                }
++            }
++            var target = attitudeMode == AttitudeMode.KILL_ROTATION || steeringHeading
++                    ? new Vector3d()
++                    : AttitudeRateController.headingRate(AttitudeRateController.rotationError(orientation, heading), authority);
++            if (settings.inputMode() == AttitudeRateController.InputMode.RATE) {
++                blendPilotAxes(keys, AttitudeRateController.pilotRate(pilot, settings, authority), target);
++            }
++            // The allocator holds jet openings for one game tick across the physics substeps.
++            acceleration = target.sub(rate).div(Math.max(seconds, 0.05));
++            if (settings.inputMode() == AttitudeRateController.InputMode.ACCELERATION) {
++                blendPilotAxes(keys, authority.direct(pilot), acceleration);
++            }
++        }
++        authority.limit(acceleration);
++        axes.set(acceleration).div(WHEEL_ACCELERATION);
++        return authority.pilotRotation().transform(acceleration);
++    }
++
++    private void trackVelocityDirection(Quaterniondc orientation, Vector3dc velocity) {
++        if ((attitudeMode == AttitudeMode.PROGRADE || attitudeMode == AttitudeMode.RETROGRADE)
++                && velocity.lengthSquared() >= MIN_TRACKING_SPEED_SQUARED) {
++            var nose = orientation.transformPositiveY(new Vector3d());
++            var direction = velocity.normalize(attitudeMode == AttitudeMode.PROGRADE ? 1 : -1, new Vector3d());
++            heading.rotationTo(nose, direction).mul(orientation);
++        }
++    }
++
++    private static Vector3d blendPilotAxes(int keys, Vector3dc pilot, Vector3d automatic) {
++        return automatic.set((keys & (PITCH_DOWN | PITCH_UP)) == 0 ? automatic.x : pilot.x(),
++                (keys & (YAW_LEFT | YAW_RIGHT)) == 0 ? automatic.y : pilot.y(),
++                (keys & (ROLL_RIGHT | ROLL_LEFT)) == 0 ? automatic.z : pilot.z());
++    }
++
+     private static double pilotAxis(int keys, int positive, int negative, double automated) {
+         return (keys & (positive | negative)) != 0 ? axis(keys, positive, negative) : automated;
+     }
+diff --git a/io/github/jxt159753/blockspaceprogram/assembly/ShipFlightState.java b/io/github/jxt159753/blockspaceprogram/assembly/ShipFlightState.java
+index c0b758d..b642d9b 100644
+--- a/io/github/jxt159753/blockspaceprogram/assembly/ShipFlightState.java
++++ b/io/github/jxt159753/blockspaceprogram/assembly/ShipFlightState.java
+@@ -67,6 +67,9 @@ final class ShipFlightState {
+     private int stage;
+     private long rcsTick = Long.MIN_VALUE;
+     private ShipRcs.Command rcsCommand;
++    private long rcsSupplyTick = Long.MIN_VALUE;
++    private List<ShipRcs.Thruster> availableRcs = List.of();
++    private final AttitudeRcsAuthority attitudeRcs = new AttitudeRcsAuthority();
+
+     ShipFlightState(ShipDesign design, ShipPropellantData saved, BitSet savedDamage, int stage) {
+         this(design, saved, savedDamage, stage, new BitSet());
+@@ -585,13 +588,29 @@ final class ShipFlightState {
+         return hasIgnited(engine.stage, stage) && !isDamaged(engine.part);
+     }
+
+-    ShipRcs.Command rcsCommand(long tick, Vector3dc center, Vector3d translation, Vector3dc torque, double wheelLimit) {
+-        if (rcsTick != tick) {
+-            rcsTick = tick;
++    private List<ShipRcs.Thruster> availableRcs(long tick) {
++        if (rcsSupplyTick != tick) {
++            rcsSupplyTick = tick;
+             collectGroupFuel();
+             boolean powered = remainingElectric() > 0;
+-            var active = rcsThrusters.stream().filter(mount -> !isDamaged(mount.part()) && mount.supplied(groupFuel, powered))
++            availableRcs = rcsThrusters.stream().filter(mount -> !isDamaged(mount.part()) && mount.supplied(groupFuel, powered))
+                     .toList();
++        }
++        return availableRcs;
++    }
++
++    AttitudeRcsAuthority attitudeRcs(long tick, Vector3dc center) {
++        if (attitudeRcs.tick != tick) {
++            long start = System.nanoTime();
++            attitudeRcs.update(tick, start, availableRcs(tick), center);
++        }
++        return attitudeRcs;
++    }
++
++    ShipRcs.Command rcsCommand(long tick, Vector3dc center, Vector3d translation, Vector3dc torque, double wheelLimit) {
++        if (rcsTick != tick) {
++            rcsTick = tick;
++            var active = availableRcs(tick);
+             var jets = active.stream().map(mount -> mount.jet(center)).toList();
+             if (translation.lengthSquared() > 0) {
+                 translation.normalize().mul(RcsAllocator.availableAlong(jets, translation));
+diff --git a/io/github/jxt159753/blockspaceprogram/assembly/ShipServerConfig.java b/io/github/jxt159753/blockspaceprogram/assembly/ShipServerConfig.java
+index 7d7989c..d81751d 100644
+--- a/io/github/jxt159753/blockspaceprogram/assembly/ShipServerConfig.java
++++ b/io/github/jxt159753/blockspaceprogram/assembly/ShipServerConfig.java
+@@ -17,6 +17,8 @@ public final class ShipServerConfig {
+     static final ModConfigSpec.IntValue LIFETIME;
+     static final ModConfigSpec.IntValue MAX_REMOTE_SHIPS;
+     public static final ModConfigSpec.DoubleValue COMMAND_POD_WHEEL_TORQUE;
++    static final ModConfigSpec.DoubleValue ATTITUDE_STOP_DEGREES;
++    static final ModConfigSpec.DoubleValue ATTITUDE_RATE_CAP;
+     static final ModConfigSpec.DoubleValue FUEL_TRANSFER_RATE;
+     public static final ModConfigSpec.IntValue MAX_HULL_BLOCKS;
+     static final ModConfigSpec.DoubleValue AERO_TORQUE_MULTIPLIER;
+@@ -53,6 +55,10 @@ public final class ShipServerConfig {
+                 .defineInRange("maxRemoteShips", 8, 0, Integer.MAX_VALUE);
+         COMMAND_POD_WHEEL_TORQUE = builder.comment("Reaction wheel torque per intact command pod in newton-metres.")
+                 .defineInRange("command_pod_wheel_torque", 4_000.0, 0.0, Double.MAX_VALUE);
++        ATTITUDE_STOP_DEGREES = builder.comment("Braking angle budget for assisted attitude input, in degrees.")
++                .defineInRange("attitude_stop_degrees", 10.0, 0.1, 180.0);
++        ATTITUDE_RATE_CAP = builder.comment("Maximum assisted angular speed, in degrees per second.")
++                .defineInRange("attitude_rate_cap_degrees_per_second", 30.0, 0.1, 180.0);
+         FUEL_TRANSFER_RATE = builder.comment("Manual fuel transfer rate in kilograms per game second.")
+                 .defineInRange("fuel_transfer_rate", 100.0, 0.01, Double.MAX_VALUE);
+         builder.pop();

@@ -8,27 +8,19 @@ public final class OrbitalPlanner {
     public static final double PREDICTION_SECONDS = 3600;
     public static final double NODE_LEAD_SECONDS = 3;
     private static final double TAU = 2 * Math.PI;
-    private static final int APPROACH_STEPS = 720;
 
     private OrbitalPlanner() {}
 
     /** The classical window for same-direction, coplanar circular orbits around a common primary. */
     @Nullable
     public static TransferWindow hohmann(OrbitalSystem system, Orbit from, Orbit target, double now) {
-        if (!from.center().equals(target.center()) || from.elements().eccentricity() > 1e-6
-                || target.elements().eccentricity() > 1e-6) {
+        var phase = circularPhase(system, from, target, now);
+        if (phase == null) {
             return null;
         }
         double r1 = from.elements().semiMajorAxis();
         double r2 = target.elements().semiMajorAxis();
         if (Math.abs(r1 - r2) < 1) {
-            return null;
-        }
-        var departure = system.relativeState(from, now);
-        var destination = system.relativeState(target, now);
-        Vec3 normal = departure.position().cross(departure.velocity()).normalize();
-        Vec3 targetNormal = destination.position().cross(destination.velocity()).normalize();
-        if (normal.dot(targetNormal) < Math.cos(1e-3)) {
             return null;
         }
 
@@ -37,8 +29,6 @@ public final class OrbitalPlanner {
         double n2 = TAU / target.elements().period(mu);
         double transferAxis = (r1 + r2) / 2;
         double flightTime = hohmannTransferSeconds(transferAxis, mu);
-        double phase = Math.atan2(normal.dot(departure.position().cross(destination.position())),
-                departure.position().dot(destination.position()));
         double required = Math.IEEEremainder(Math.PI - n2 * flightTime, TAU);
         double relativeMotion = n2 - n1;
         double phaseAtLead = phase + relativeMotion * NODE_LEAD_SECONDS;
@@ -49,6 +39,23 @@ public final class OrbitalPlanner {
                 new Vec3(prograde, 0, 0)));
     }
 
+    @Nullable
+    public static Double circularPhase(OrbitalSystem system, Orbit from, Orbit target, double now) {
+        if (!from.center().equals(target.center()) || from.elements().eccentricity() > 1e-6
+                || target.elements().eccentricity() > 1e-6) {
+            return null;
+        }
+        var departure = system.relativeState(from, now);
+        var destination = system.relativeState(target, now);
+        Vec3 normal = departure.position().cross(departure.velocity()).normalize();
+        Vec3 targetNormal = destination.position().cross(destination.velocity()).normalize();
+        if (normal.dot(targetNormal) < Math.cos(1e-3)) {
+            return null;
+        }
+        return Math.atan2(normal.dot(departure.position().cross(destination.position())),
+                departure.position().dot(destination.position()));
+    }
+
     static double hohmannTransferSeconds(double transferAxis, double mu) {
         return Math.PI * transferAxis / Math.sqrt(mu / transferAxis);
     }
@@ -56,74 +63,20 @@ public final class OrbitalPlanner {
     /** Search a finite forecast interval and refine each sampled local minimum. */
     public static Approach closestApproach(DoubleFunction<OrbitalState> ship, DoubleFunction<OrbitalState> target,
                                            double from, double to) {
-        return closestApproach(ship, target, from, to, APPROACH_STEPS);
+        return closestApproach(ship, target, from, to, OrbitalApproach.SAMPLES);
     }
 
     static Approach closestApproach(DoubleFunction<OrbitalState> ship, DoubleFunction<OrbitalState> target,
                                     double from, double to, int steps) {
-        double step = (to - from) / steps;
-        var best = approach(ship, target, from);
-        double before = best.distanceSquared();
-        double middle = separation(ship, target, from + step);
-        best = closer(best, approach(ship, target, refineMinimum(ship, target, from, from + step)));
-        for (int i = 2; i <= steps; i++) {
-            double time = from + step * i;
-            double after = separation(ship, target, time);
-            if (middle <= before && middle <= after && (middle < before || middle < after)) {
-                double refined = refineMinimum(ship, target, time - 2 * step, time);
-                best = closer(best, approach(ship, target, refined));
-            }
-            before = middle;
-            middle = after;
-        }
-        best = closer(best, approach(ship, target, refineMinimum(ship, target, to - step, to)));
-        return closer(best, approach(ship, target, to));
-    }
-
-    private static Approach closer(Approach first, Approach second) {
-        return second.distanceSquared() < first.distanceSquared() ? second : first;
+        double time = OrbitalApproach.closestTime(t -> separation(ship, target, t), from, to, steps);
+        return approach(ship, target, time);
     }
 
     /** Resolve the first surface crossing when closestApproach predicts a path inside the target body. */
     public static Approach surfaceContact(DoubleFunction<OrbitalState> ship, DoubleFunction<OrbitalState> target,
                                           double from, Approach closest, double radius) {
-        double radiusSquared = radius * radius;
-        if (separation(ship, target, from) <= radiusSquared) {
-            return approach(ship, target, from);
-        }
-        double lo = from;
-        double hi = closest.seconds();
-        double step = (hi - lo) / APPROACH_STEPS;
-        for (int i = 1; i < APPROACH_STEPS; i++) {
-            double seconds = from + i * step;
-            if (separation(ship, target, seconds) <= radiusSquared) {
-                hi = seconds;
-                break;
-            }
-            lo = seconds;
-        }
-        for (int i = 0; i < 24; i++) {
-            double middle = (lo + hi) / 2;
-            if (separation(ship, target, middle) > radiusSquared) {
-                lo = middle;
-            } else {
-                hi = middle;
-            }
-        }
-        return approach(ship, target, hi);
-    }
-
-    private static double refineMinimum(DoubleFunction<OrbitalState> ship, DoubleFunction<OrbitalState> target,
-                                        double lo, double hi) {
-        for (int i = 0; i < 20; i++) {
-            double third = (hi - lo) / 3;
-            if (separation(ship, target, lo + third) < separation(ship, target, hi - third)) {
-                hi -= third;
-            } else {
-                lo += third;
-            }
-        }
-        return (lo + hi) / 2;
+        double time = OrbitalApproach.contactTime(t -> separation(ship, target, t), from, closest.seconds(), radius);
+        return approach(ship, target, time);
     }
 
     private static double separation(DoubleFunction<OrbitalState> ship, DoubleFunction<OrbitalState> target,

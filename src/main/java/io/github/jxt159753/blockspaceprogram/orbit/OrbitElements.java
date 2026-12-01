@@ -89,8 +89,41 @@ public record OrbitElements(double semiLatusRectum, double eccentricity, double 
             mean = kepler(anomaly, e, hyperbolic);
             rate = meanMotion(mu, a);
         }
-        double delta = (inward ? -mean : mean) - meanAnomalyAtEpoch - rate * (fromSeconds - epochSeconds);
+        return timeAtMeanAnomaly(inward ? -mean : mean, rate, fromSeconds);
+    }
+
+    /** First occurrence of the oriented true anomaly, including on open conics. */
+    double timeAtTrueAnomaly(double mu, double anomaly, double fromSeconds) {
+        double e = eccentricity;
+        double cosine = Math.cos(anomaly);
+        double sine = Math.sin(anomaly);
+        double rate;
+        double mean;
         if (e < 1) {
+            double eccentric = Math.atan2(Math.sqrt((1 - e) * (1 + e)) * sine, e + cosine);
+            mean = kepler(eccentric, e, false);
+            rate = meanMotion(mu, semiMajorAxis());
+        } else {
+            double denominator = 1 + e * cosine;
+            if (denominator <= 0) {
+                return Double.POSITIVE_INFINITY;
+            }
+            if (e == 1) {
+                double d = Math.tan(anomaly / 2);
+                mean = d * (1 + d * d / 3);
+                rate = 2 * meanMotion(mu, semiLatusRectum);
+            } else {
+                double hyperbolic = asinh(Math.sqrt((e - 1) * (e + 1)) * sine / denominator);
+                mean = kepler(hyperbolic, e, true);
+                rate = meanMotion(mu, -semiMajorAxis());
+            }
+        }
+        return timeAtMeanAnomaly(mean, rate, fromSeconds);
+    }
+
+    private double timeAtMeanAnomaly(double mean, double rate, double fromSeconds) {
+        double delta = mean - meanAnomalyAtEpoch - rate * (fromSeconds - epochSeconds);
+        if (eccentricity < 1) {
             delta %= TWO_PI;
             if (delta < 0) {
                 delta += TWO_PI;
@@ -136,17 +169,26 @@ public record OrbitElements(double semiLatusRectum, double eccentricity, double 
 
         double radius = Math.hypot(x, y);
         double speed = Math.sqrt(mu / semiLatusRectum);
+        var axes = axes();
+        return new OrbitalState(
+                axes.periapsis().scale(x).add(axes.transverse().scale(y)),
+                axes.periapsis().scale(-speed * (y / radius)).add(axes.transverse().scale(speed * (e + x / radius))));
+    }
+
+    Vec3 periapsisDirection() {
+        return axes().periapsis();
+    }
+
+    private Axes axes() {
         var node = new Vec3(Math.cos(longitudeOfAscendingNode), Math.sin(longitudeOfAscendingNode), 0);
         double cosI = Math.cos(inclination);
-        var acrossNode = new Vec3(-node.y * cosI, node.x * cosI, Math.sin(inclination));
+        var across = new Vec3(-node.y * cosI, node.x * cosI, Math.sin(inclination));
         double cosW = Math.cos(argumentOfPeriapsis);
         double sinW = Math.sin(argumentOfPeriapsis);
-        Vec3 periapsisAxis = node.scale(cosW).add(acrossNode.scale(sinW));
-        Vec3 transverseAxis = acrossNode.scale(cosW).subtract(node.scale(sinW));
-        return new OrbitalState(
-                periapsisAxis.scale(x).add(transverseAxis.scale(y)),
-                periapsisAxis.scale(-speed * (y / radius)).add(transverseAxis.scale(speed * (e + x / radius))));
+        return new Axes(node.scale(cosW).add(across.scale(sinW)), across.scale(cosW).subtract(node.scale(sinW)));
     }
+
+    private record Axes(Vec3 periapsis, Vec3 transverse) {}
 
     /** Fit the conic that has this position and velocity at the supplied epoch. */
     public static OrbitElements fromState(double mu, OrbitalState state, double epochSeconds) {

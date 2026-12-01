@@ -1,15 +1,16 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
-import io.github.jxt159753.blockspaceprogram.client.OrbitMap3dRenderer.Globe;
-import io.github.jxt159753.blockspaceprogram.client.OrbitMap3dRenderer.PixelRect;
-import io.github.jxt159753.blockspaceprogram.client.OrbitMap3dRenderer.Stroke;
-import io.github.jxt159753.blockspaceprogram.client.OrbitMap3dLabels.Priority;
-import io.github.jxt159753.blockspaceprogram.client.OrbitMap3dLabels.Rect;
-import io.github.jxt159753.blockspaceprogram.client.OrbitMap3dLabels.Request;
-import io.github.jxt159753.blockspaceprogram.client.OrbitMap3dView.Point;
-import io.github.jxt159753.blockspaceprogram.client.OrbitMap3dView.Segment;
-import io.github.jxt159753.blockspaceprogram.client.OrbitMap3dView.Sphere;
+import io.github.jxt159753.blockspaceprogram.client.OrbitalMapRenderer.Globe;
+import io.github.jxt159753.blockspaceprogram.client.OrbitalMapRenderer.PixelRect;
+import io.github.jxt159753.blockspaceprogram.client.OrbitalMapRenderer.Stroke;
+import io.github.jxt159753.blockspaceprogram.client.OrbitalMapLabels.Priority;
+import io.github.jxt159753.blockspaceprogram.client.OrbitalMapLabels.Rect;
+import io.github.jxt159753.blockspaceprogram.client.OrbitalMapLabels.Request;
+import io.github.jxt159753.blockspaceprogram.client.OrbitalMapViewport.Point;
+import io.github.jxt159753.blockspaceprogram.client.OrbitalMapViewport.Segment;
+import io.github.jxt159753.blockspaceprogram.client.OrbitalMapViewport.Sphere;
 import io.github.jxt159753.blockspaceprogram.orbit.ManeuverNode;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapOrbits;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitMap3dPlan;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitMap3dPlan.Kind;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitMap3dScenario;
@@ -42,7 +43,7 @@ final class OrbitMap3dScreen extends Screen {
     private static final int[] HANDLE_COLORS = {0xff6bf299, 0xffc8a8ff, 0xff63dcff};
     private static final int LEFT = 12;
     private static final int TOP = 50;
-    private final OrbitMap3dRenderer renderer = new OrbitMap3dRenderer();
+    private final OrbitalMapRenderer renderer = new OrbitalMapRenderer();
     private final List<ManeuverNode> burns = new ArrayList<>();
     private Mode mode;
     private OrbitMap3dScenario.Scene scene;
@@ -133,7 +134,7 @@ final class OrbitMap3dScreen extends Screen {
                 .findFirst().map(OrbitMap3dPlan.Marker::seconds).orElse(0.0) : 0;
         globes = scene.system().bodies().stream().map(body -> {
             double time = body.id().equals(OrbitalSystem.MOON) ? moonTime : 0;
-            return new Globe(body.id(), new Sphere(scene.system().bodyState(body.id(), time).position(), body.radius()),
+            return new Globe(body.id(), new Sphere(OrbitalMapOrbits.vector(scene.system().bodyState(body.id(), time).position()), body.radius()),
                     PlanetFrame.primeMeridian(scene.system(), body, time));
         }).toList();
         spheres = globes.stream().map(Globe::sphere).toList();
@@ -164,7 +165,7 @@ final class OrbitMap3dScreen extends Screen {
         pitch = 0.92;
         switch (mode) {
             case TRANSFER -> {
-                focus = spheres.get(1).center().scale(0.45);
+                focus = OrbitalMapOrbits.minecraftVector(spheres.get(1).center().scale(0.45));
                 minDistance = 52_000;
                 distance = desiredDistance = 970_000;
             }
@@ -175,7 +176,7 @@ final class OrbitMap3dScreen extends Screen {
 
     void focusGlobe(int index, double cameraDistance) {
         Sphere sphere = spheres.get(index);
-        focus = sphere.center();
+        focus = OrbitalMapOrbits.minecraftVector(sphere.center());
         minDistance = sphere.radius() * 1.12;
         distance = desiredDistance = Math.max(minDistance, cameraDistance);
     }
@@ -209,10 +210,10 @@ final class OrbitMap3dScreen extends Screen {
         int top = (int) Math.round(TOP * sy);
         var area = new PixelRect(left, top, (int) Math.round(right * sx) - left, (int) Math.round(bottom * sy) - top);
         distance += (desiredDistance - distance) * 0.24;
-        var view = OrbitMap3dView.lookingAt(area.width(), area.height(), focus, distance, yaw, pitch, spheres);
+        var view = OrbitalMapViewport.lookingAt(area.width(), area.height(), OrbitalMapOrbits.vector(focus), distance, yaw, pitch, spheres);
         var next = new Frame(view, area, sx, sy);
         next.overview = lunarOrbit.stream().allMatch(position -> {
-            var projected = view.project(position);
+            var projected = view.project(OrbitalMapOrbits.vector(position));
             return projected != null && view.contains(projected);
         });
         for (int i = 0; i < secondaryPlans.size(); i++) {
@@ -265,7 +266,7 @@ final class OrbitMap3dScreen extends Screen {
         if (hover != null && hover.type() == Type.GLOBE) {
             next.soi(hover.index());
         }
-        renderer.render(gui, area, view, globes, next.strokes, ClientOrbitalState.orbitSeconds(partialTick));
+        renderer.render(gui, area, view, globes, next.strokes, ClientOrbitalState.orbitSeconds(partialTick), 0);
         renderOverlay(gui, next, hover, mouseX, mouseY);
         renderPanel(gui);
         super.render(gui, mouseX, mouseY, partialTick);
@@ -319,7 +320,7 @@ final class OrbitMap3dScreen extends Screen {
         if (hover != null && hover.type() == Type.PATH) {
             requests.add(labelAt(hoverText(hover), Priority.SHIP, MUTED, Rect.at(mouseX, mouseY, 1, 1)));
         }
-        frame.labels = OrbitMap3dLabels.place(new Rect(LEFT, TOP, right, bottom), requests, blockers, frame::crossesOrbit);
+        frame.labels = OrbitalMapLabels.place(new Rect(LEFT, TOP, right, bottom), requests, blockers, frame::crossesOrbit);
         for (var label : frame.labels) {
             gui.drawString(font, label.text(), label.bounds().left(), label.bounds().top(), label.color(), true);
         }
@@ -329,7 +330,7 @@ final class OrbitMap3dScreen extends Screen {
     }
 
     private Request labelAt(Component content, Priority priority, int color, Rect anchor) {
-        return new Request(content, priority, color, OrbitMap3dLabels.around(anchor, font.width(content) + 1, font.lineHeight + 1));
+        return new Request(content, priority, color, OrbitalMapLabels.around(anchor, font.width(content) + 1, font.lineHeight + 1));
     }
 
     private static void diamond(GuiGraphics gui, int x, int y, int radius, int color) {
@@ -610,19 +611,19 @@ final class OrbitMap3dScreen extends Screen {
     record TimedStroke(Segment segment, double from, double to) {}
 
     final class Frame {
-        final OrbitMap3dView view;
+        final OrbitalMapViewport view;
         final PixelRect area;
         final double sx;
         final double sy;
         final List<Stroke> strokes = new ArrayList<>();
         final List<TimedStroke> tracks = new ArrayList<>();
         final List<Mark> marks = new ArrayList<>();
-        List<OrbitMap3dLabels.Placed> labels = List.of();
+        List<OrbitalMapLabels.Placed> labels = List.of();
         boolean overview;
         int secondaryTracks;
         final Segment[] axes = new Segment[6];
 
-        Frame(OrbitMap3dView view, PixelRect area, double sx, double sy) {
+        Frame(OrbitalMapViewport view, PixelRect area, double sx, double sy) {
             this.view = view;
             this.area = area;
             this.sx = sx;
@@ -632,7 +633,7 @@ final class OrbitMap3dScreen extends Screen {
         void path(List<Vec3> path, int color, float width, double from, double to) {
             double step = (to - from) / (path.size() - 1);
             for (int i = 1; i < path.size(); i++) {
-                var segment = view.project(path.get(i - 1), path.get(i));
+                var segment = view.project(OrbitalMapOrbits.vector(path.get(i - 1)), OrbitalMapOrbits.vector(path.get(i)));
                 if (segment != null) {
                     strokes.add(new Stroke(segment, color, width));
                     if (to > from) {
@@ -643,7 +644,7 @@ final class OrbitMap3dScreen extends Screen {
         }
 
         void mark(Vec3 position, Hit hit, int color, int radius) {
-            var point = view.project(position);
+            var point = view.project(OrbitalMapOrbits.vector(position));
             if (point != null && view.contains(point) && !view.hidden(point)) {
                 marks.add(new Mark(point, hit, color, radius));
             }
@@ -686,7 +687,7 @@ final class OrbitMap3dScreen extends Screen {
         }
 
         void handles(OrbitMap3dPlan.Node node) {
-            var point = view.project(node.position());
+            var point = view.project(OrbitalMapOrbits.vector(node.position()));
             if (point == null || view.hidden(point)) {
                 return;
             }
@@ -694,7 +695,7 @@ final class OrbitMap3dScreen extends Screen {
             double extent = 74 * point.z() / view.focal();
             for (int i = 0; i < axes.length; i++) {
                 var end = node.position().add(directions[i / 2].scale(i % 2 == 0 ? extent : -extent));
-                var segment = view.project(node.position(), end);
+                var segment = view.project(OrbitalMapOrbits.vector(node.position()), OrbitalMapOrbits.vector(end));
                 if (segment != null) {
                     axes[i] = segment;
                     strokes.add(new Stroke(segment, HANDLE_COLORS[i / 2], 2.5f));
@@ -712,7 +713,7 @@ final class OrbitMap3dScreen extends Screen {
                     for (int i = 0; i <= 64; i++) {
                         double a = Math.cos(i * Math.PI / 32) * radius;
                         double b = Math.sin(i * Math.PI / 32) * radius;
-                        ring.add(globe.sphere().center().add(axis == 0 ? 0 : a, axis == 1 ? 0 : axis == 0 ? a : b,
+                        ring.add(OrbitalMapOrbits.minecraftVector(globe.sphere().center()).add(axis == 0 ? 0 : a, axis == 1 ? 0 : axis == 0 ? a : b,
                                 axis == 2 ? 0 : b));
                     }
                     path(ring, 0xff53758f, 1, 0, 0);
@@ -744,7 +745,7 @@ final class OrbitMap3dScreen extends Screen {
         Hit pickMark(double mouseX, double mouseY, @Nullable Type type) {
             double x = mouseX * sx - area.left();
             double y = mouseY * sy - area.top();
-            double nearest = OrbitMap3dView.PICK_RADIUS * OrbitMap3dView.PICK_RADIUS + 1e-8;
+            double nearest = OrbitalMapViewport.PICK_RADIUS * OrbitalMapViewport.PICK_RADIUS + 1e-8;
             Hit hit = null;
             for (var mark : marks) {
                 double error = mark.point().distanceSquared(x, y);
@@ -763,7 +764,7 @@ final class OrbitMap3dScreen extends Screen {
             }
             double x = mouseX * sx - area.left();
             double y = mouseY * sy - area.top();
-            double nearest = OrbitMap3dView.PICK_RADIUS * OrbitMap3dView.PICK_RADIUS + 1e-8;
+            double nearest = OrbitalMapViewport.PICK_RADIUS * OrbitalMapViewport.PICK_RADIUS + 1e-8;
             Hit hit = includeMarks ? pickMark(mouseX, mouseY, null) : null;
             if (hit != null) {
                 return hit;

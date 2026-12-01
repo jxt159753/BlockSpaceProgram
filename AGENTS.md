@@ -80,6 +80,8 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 本模组内置的 RCS 方块为四向推力块 `rcs_quad`（#138、#196、#271）。每个喷嘴是零件数据中 `rcs` 列表里的一项。`rcs` 列表与发动机列表一样，在烘焙、按模板生成零件或组装船体时写入。RCS 独立于点火级和主发动机节流。燃料取自喷口所在的分离段，耗电规则与电推进相同。
 - RCS 喷口开度和反作用轮扭矩由同一个有界最小二乘分配器决定。分配器是 `assembly` 包中的纯计算，装配台读数和飞行共用。RCS 只在 Sable 的近地物理和轨道局部物理中工作，按轨道数据传播时不工作。
 - 反作用轮扭矩来自零件的 `wheel_torque` 和指令舱的内置扭矩。前者取自 `part_properties`，默认 0。后者取服务端配置 `[flight]` 的 `command_pod_wheel_torque`（#260）。
+- 内置飞控按每个轴实际可用的角加速度 α 工作（#285、#313）。α 等于可用扭矩除以该轴所需的扭矩，上限 1.5 rad/s²。可用扭矩是反作用轮扭矩，打开 RCS 时再加上 RCS 合力为零时的最大扭矩。RCS 的这部分缓存起来，只在可用喷口变化时重算。飞控是 `assembly` 包中的纯计算，状态只在运行时保存。
+- 手动以外的姿态模式中，姿态键控制转速，松键后多转的角度不超过服务端配置 `[flight]` 的 `attitude_stop_degrees`。新增姿态模式时沿用这条规则。手动模式和 CC 的 `setAxes` 是直接输入，满幅为该轴的 α。
 
 ### 气动、再入与回收
 
@@ -137,9 +139,10 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 ### 可选依赖
 
 - Sable 的类只在专门的类中引用，目前是 `SableShipFlight`、`SableHullInteractions`、`SableCollisionCellBlock`、`ShipLandingGear`、`ShipCollisionBody`、`SableCollisionDebugRenderer`、`SableParachuteRenderer`、`SableLandingLegRenderer`、`SableShipCamera`、`SableExhaustRaycast`、`SableShipRenderCulling` 和 `SableShipSounds`。其他代码先用 `ModList.get().isLoaded("sable")` 判断，再调用这些类。
-- 其他模组的联动放在 `compat/<模组 ID>` 包中，入口同样用 `isLoaded` 守住，不拆成单独的 JAR。已规划的有 CC:Tweaked（#42、#44）、Iris（#51、#52）、FTB Teams（#21、#69）和 Exotic Worlds（#165）。
+- 其他模组的联动放在 `compat/<模组 ID>` 包中，入口同样用 `isLoaded` 守住，不拆成单独的 JAR。已规划的有 CC:Tweaked（#42、#44）、Iris（#51、#52）、FTB Teams（#21、#69）、Exotic Worlds（#165）和 Distant Horizons（#298、#319）。
 - 上表中的包不能引用 `compat`。联动的实现由主类在 `isLoaded` 判断后接入。例如 `facility` 定义解析等级归属的接口，装了 FTB Teams 时，主类把它换成 `compat/ftbteams` 中的实现。
 - 母星东西环绕由 Exotic Worlds 实现，本模组不重写地形环绕、实体越缝和原版网络包的改写。`compat/exotic_worlds` 只负责本模组自己的周长、坐标比较和网络包（#165）。
+- Distant Horizons 的联动只在客户端生效（#298、#319）。`compileOnly` 引用 DH API 7.2.0（LGPL-3.0-only），API 版本不符时不启用。`client` 包定义远景接口，`compat/distanthorizons` 实现它。DH 的设置只用 API 的临时覆盖值和逐帧事件调整，不写进 DH 的配置文件，也不覆盖会写回配置文件的 `renderingEnabled()`。某一项已被其他模组覆盖时，本模组不动它。
 - 新增依赖（包括 `compileOnly`）属于架构决策，须先在 issue 中定下。复制其他模组的源码之前，须确认其许可证允许以 PolyForm Perimeter 1.0.1 再授权，例如 MIT、Apache-2.0 和 BSD，并保留原有的版权和许可证声明。GPL、LGPL 这类著佐权许可的代码不能复制进来。把其他模组打包进本模组的 JAR 之前，须确认其许可证允许再分发，并随 JAR 附上它的许可证。只在编译期引用公开 API 的不受此限，例如 FTB Teams（All Rights Reserved）。
 
 ### 注册、附属与存档兼容

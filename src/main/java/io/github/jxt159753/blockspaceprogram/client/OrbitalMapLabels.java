@@ -6,8 +6,8 @@ import java.util.List;
 import java.util.function.Predicate;
 import net.minecraft.network.chat.Component;
 
-final class OrbitMap3dLabels {
-    private OrbitMap3dLabels() {}
+final class OrbitalMapLabels {
+    private OrbitalMapLabels() {}
 
     enum Priority { NODE, APPROACH, SOI, APSIS, IMPACT, BODY, SHIP }
 
