@@ -25,6 +25,7 @@
     { "name": "PixelPadding", "type": "float", "count": 2, "values": [0, 0] },
     { "name": "Horizon", "type": "float", "count": 1, "values": [-1] },
     { "name": "SurfaceMapWeight", "type": "float", "count": 1, "values": [0] },
+    { "name": "NightSideBrightness", "type": "float", "count": 1, "values": [0] },
     { "name": "SurfaceCircumference", "type": "float", "count": 1, "values": [0] },
     { "name": "OverlayCenter", "type": "float", "count": 4, "values": [0, 0, 0, 0] },
     { "name": "SurfaceMapSampling", "type": "float", "count": 2, "values": [1, 1] },

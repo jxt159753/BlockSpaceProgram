@@ -164,17 +164,25 @@ public final class OrbitalSystem {
         if (!Double.isFinite(fromSeconds) || !Double.isFinite(toSeconds) || fromSeconds > toSeconds) {
             throw new IllegalArgumentException("Expected an ordered finite propagation interval");
         }
-        Crossing crossing;
-        while ((crossing = nextCrossing(orbit, fromSeconds, toSeconds)) != null) {
-            double epoch = crossing.seconds();
-            CelestialBody nextCenter = body(crossing.center());
-            OrbitalState relative = absoluteState(orbit, epoch).subtract(bodyState(nextCenter.id(), epoch));
-            Orbit next = new Orbit(nextCenter.id(), OrbitElements.fromState(nextCenter.gravitationalParameter(), relative, epoch));
+        Orbit next;
+        while ((next = nextPatch(orbit, fromSeconds, toSeconds)) != null) {
             onCrossing.accept(orbit, next);
             orbit = next;
-            fromSeconds = epoch;
+            fromSeconds = next.elements().epochSeconds();
         }
         return orbit;
+    }
+
+    @Nullable
+    Orbit nextPatch(Orbit orbit, double fromSeconds, double toSeconds) {
+        var crossing = nextCrossing(orbit, fromSeconds, toSeconds);
+        if (crossing == null) {
+            return null;
+        }
+        double epoch = crossing.seconds();
+        var center = body(crossing.center());
+        var relative = absoluteState(orbit, epoch).subtract(bodyState(center.id(), epoch));
+        return new Orbit(center.id(), OrbitElements.fromState(center.gravitationalParameter(), relative, epoch));
     }
 
     boolean mayCross(Orbit orbit) {

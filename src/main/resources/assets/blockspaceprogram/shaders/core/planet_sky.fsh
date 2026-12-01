@@ -26,6 +26,7 @@ uniform float SurfaceCircumference;
 // World center and its toroidal texture coordinates, in blocks.
 uniform vec4 OverlayCenter;
 uniform float SurfaceMapWeight;
+uniform float NightSideBrightness;
 // Cells per radian at the equator, followed by the minimum squared cosine of latitude.
 uniform vec2 SurfaceMapSampling;
 uniform float SurfaceMapEdgeWarp;
@@ -323,7 +324,7 @@ vec3 atmosphericSurface(vec3 normal, vec3 ray, vec3 worldNormal, float light, fl
     float farSurface = TerrainClip > 0.0 ? smoothstep(nearField, 2.5 * nearField, distance) : 1.0;
     float clouds = cloudOpacity(normal, footprint) * mix(0.04, 1.0, farSurface);
     float daylight = pow(light, 0.65);
-    vec3 color = mix(ground * (0.035 + 0.965 * daylight), CLOUD_COLOR * daylight, clouds);
+    vec3 color = mix(ground * max(0.035 + 0.965 * daylight, NightSideBrightness), CLOUD_COLOR * daylight, clouds);
     float reflection = max(0.0, dot(reflect(-LightDirection, worldNormal), -ray));
     float glint = pow(reflection, 84.0) * smoothstep(0.0, 0.08, light);
     float fresnel = 0.02 + 0.98 * pow(1.0 - clamp(dot(-ray, worldNormal), 0.0, 1.0), 5.0);
@@ -405,7 +406,7 @@ void main() {
                 // Limit the grazing-angle gain to keep albedo detail visible from close orbit.
                 reflected = min(reflected, 1.05) * mix(0.49, 1.0, litFraction);
                 float earthshine = 0.10 * (1.0 - litFraction) * StarBrightness;
-                color = lunarSurface(fixedNormal, footprint) * (reflected + earthshine);
+                color = lunarSurface(fixedNormal, footprint) * max(reflected + earthshine, NightSideBrightness);
             } else {
                 color = atmosphericSurface(fixedNormal, ray, normal, light, footprint, distance);
             }

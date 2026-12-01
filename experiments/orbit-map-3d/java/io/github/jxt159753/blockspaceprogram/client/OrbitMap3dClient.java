@@ -296,7 +296,7 @@ final class OrbitMap3dClient {
         }
         LOGGER.info("Orbit map picking: gui={} viewport={}x{} tolerance_px={} handles={} path_hits={} path_misses={} "
                         + "handle_hits={} handle_misses={}",
-                guiScale, frame.view.width(), frame.view.height(), OrbitMap3dView.PICK_RADIUS, visible,
+                guiScale, frame.view.width(), frame.view.height(), OrbitalMapViewport.PICK_RADIUS, visible,
                 tracks.hits(), tracks.misses(), handles.hits(), handles.misses());
     }
 
@@ -318,7 +318,7 @@ final class OrbitMap3dClient {
         private void measure(Frame frame, Type target, int index, double x, double y, int offset) {
             var hit = frame.pick(frame.mouseX(x), frame.mouseY(y), true);
             boolean found = hit != null && hit.type() == target && (index == -1 || hit.index() == index);
-            if (offset <= OrbitMap3dView.PICK_RADIUS) {
+            if (offset <= OrbitalMapViewport.PICK_RADIUS) {
                 expectedHits++;
                 if (found) {
                     hits++;
