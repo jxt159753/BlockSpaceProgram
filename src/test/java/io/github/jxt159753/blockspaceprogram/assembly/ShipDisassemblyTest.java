@@ -27,6 +27,26 @@ public class ShipDisassemblyTest {
     }
 
     @Test
+    public void keepsTheNearestClearPlacement() {
+        assertEquals(0, ShipDisassembly.firstClearLift(lift -> true));
+    }
+
+    @Test
+    public void prefersOneBlockOfLiftWhenItClearsTheObstruction() {
+        assertEquals(1, ShipDisassembly.firstClearLift(lift -> lift >= 1));
+    }
+
+    @Test
+    public void triesTwoBlocksWhenBothLowerPlacementsAreBlocked() {
+        assertEquals(2, ShipDisassembly.firstClearLift(lift -> lift >= 2));
+    }
+
+    @Test
+    public void rejectsPlacementIfItNeedsMoreThanTwoBlocksOfLift() {
+        assertEquals(-1, ShipDisassembly.firstClearLift(lift -> lift >= 3));
+    }
+
+    @Test
     public void snapsNearEveryProperCubeRotation() {
         for (var rotation : OctahedralGroup.values()) {
             if (!ShipCollisionLayout.isRotation(rotation)) {
