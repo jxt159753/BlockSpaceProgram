@@ -434,7 +434,6 @@
   "surface_map.blockspaceprogram.unknown_body": "天體系統中沒有維度 %s。",
   "surface_map.blockspaceprogram.unavailable": "維度 %s 暫無可用色彩圖。",
   "surface_map.blockspaceprogram.cell": "色彩圖中 %s, %s 處的生態域為 %s",
-  "block.blockspaceprogram.rcs_thruster": "RCS 推力器",
   "block.blockspaceprogram.rcs_quad": "四向 RCS 推力塊",
   "key.blockspaceprogram.toggle_rcs": "切換 RCS",
   "key.blockspaceprogram.translate_left": "向左平移",

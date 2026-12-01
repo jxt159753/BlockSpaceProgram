@@ -434,7 +434,6 @@
   "surface_map.blockspaceprogram.unknown_body": "No celestial body has the dimension ID %s.",
   "surface_map.blockspaceprogram.unavailable": "No surface map is available for %s.",
   "surface_map.blockspaceprogram.cell": "Surface map biome at %s, %s: %s",
-  "block.blockspaceprogram.rcs_thruster": "RCS Thruster",
   "block.blockspaceprogram.rcs_quad": "Quad RCS Block",
   "key.blockspaceprogram.toggle_rcs": "Toggle RCS",
   "key.blockspaceprogram.translate_left": "Translate Left",

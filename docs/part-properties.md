@@ -95,16 +95,11 @@
 
 ## RCS 性能
 
-在数据包的 `data/blockspaceprogram/data_maps/block/rcs_performance.json` 中按方块配置。数值按单个喷口计。下面是两种推力器的内置条目。
+在数据包的 `data/blockspaceprogram/data_maps/block/rcs_performance.json` 中按方块配置。数值按单个喷口计。下面是四向 RCS 推力块的内置条目。
 
 ```json
 {
   "values": {
-    "blockspaceprogram:rcs_thruster": {
-      "thrust": 350,
-      "isp": 220,
-      "electric_power": 0
-    },
     "blockspaceprogram:rcs_quad": {
       "thrust": 350,
       "isp": 220,
