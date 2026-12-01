@@ -43,7 +43,7 @@ public final class BakedPartItem extends Item {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         BakedPart part = stack.get(BlockSpaceProgram.PART_DATA);
-        if (part == null || !player.isSecondaryUseActive()) {
+        if (part == null || part.proceduralTank().isPresent() || !player.isSecondaryUseActive()) {
             return InteractionResultHolder.pass(stack);
         }
         if (!level.isClientSide) {
@@ -82,7 +82,7 @@ public final class BakedPartItem extends Item {
             tooltip.add(Component.translatable("item.blockspaceprogram.baked_part.connector",
                     Component.translatable("connector.blockspaceprogram." + connector.kind().getSerializedName()),
                     Component.translatable("direction.blockspaceprogram." + connector.normal().getName()),
-                    connector.width() * part.scale(), connector.height() * part.scale(), center.x, center.y, center.z));
+                    connector.scaledWidth(part.scale()), connector.scaledHeight(part.scale()), center.x, center.y, center.z));
         }
         tooltip.addAll(part.fuelTooltips());
     }

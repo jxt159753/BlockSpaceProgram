@@ -672,7 +672,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
             return contact != null && contact.distanceToSqr(point) == 0;
         }
         return attached.marker() == -1 && point.distanceToSqr(Vec3.atCenterOf(cell).relative(normal, 0.5)) == 0
-                && ShipPlacement.coversHullFace(part.bounds(), cell, normal);
+                && ShipPlacement.fitsHullFace(part, cell, normal);
     }
 
     private boolean validStage(int stage, boolean hasAction) {

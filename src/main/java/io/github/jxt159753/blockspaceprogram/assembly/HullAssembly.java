@@ -87,7 +87,7 @@ public final class HullAssembly {
         var contacts = new LinkedHashMap<PlacedPartEntity, Contact>();
         var groups = new LinkedHashMap<WorldAssembly.Group, List<PlacedPartEntity>>();
         // The query must include the origins of parts whose bounds reach the hull.
-        var nearbyParts = level.getEntitiesOfClass(PlacedPartEntity.class, bounds.inflate(BakedPart.MAX_SIDE),
+        var nearbyParts = level.getEntitiesOfClass(PlacedPartEntity.class, bounds.inflate(BakedPart.MAX_EXTENT),
                 PlacedPartEntity::isPickable);
         nearbyParts.sort(Comparator.comparing(PlacedPartEntity::getUUID));
         boolean hasFairing = structure.values().stream().anyMatch(HullFairings::isPanel);
@@ -332,7 +332,7 @@ public final class HullAssembly {
                         }
                     }
                 }
-                if ((panel || rigid == null) && ShipPlacement.coversHullFace(box, block, normal)) {
+                if ((panel || rigid == null) && ShipPlacement.fitsHullFace(part, local, normal)) {
                     rigid = new Contact(block, Vec3.atCenterOf(local).relative(normal, 0.5), normal, -1);
                     if (panel) {
                         return rigid;

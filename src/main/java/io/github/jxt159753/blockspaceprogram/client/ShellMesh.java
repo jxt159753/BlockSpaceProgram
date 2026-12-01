@@ -2,8 +2,10 @@ package io.github.jxt159753.blockspaceprogram.client;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.part.ProceduralTank;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Point;
+import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Quad;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Vertex;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedShell;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial.Kind;
@@ -13,22 +15,24 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 
 /** Bakes the shell into the same lit block-atlas mesh used by installed parts. */
 final class ShellMesh {
     private static final int SECTORS_PER_PANEL = RevolvedProfile.SECTORS / 16;
     private static final float TRIM_V = 2F / 32;
+    private static final double TANK_RIM = 0.10;
+    private static final double TANK_HALF_SEAM = 1.0 / 32;
 
     private ShellMesh() {}
 
     static void bake(RevolvedShell shell, VertexConsumer vertices) {
-        var texture = ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "block/" + switch (shell.kind()) {
+        var sprite = sprite(switch (shell.kind()) {
             case INTERSTAGE -> "interstage_shell";
             case FAIRING -> "fairing_shell";
             case TANK -> "fuel_tank_paint";
         });
-        var sprite = Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS).apply(texture);
         var mesh = shell.mesh();
         boolean open = shell.kind() != Kind.TANK;
         double bottom = shell.profile().rings().getFirst().y();
@@ -54,6 +58,60 @@ final class ShellMesh {
             }
             putQuad(vertices, sprite, bands, u0, u1, lowerLeft, quad.b(), quad.c(), lowerRight, open);
         }
+    }
+
+    static void bakeTank(ProceduralTank tank, VertexConsumer vertices) {
+        var paint = sprite("fuel_tank_paint");
+        var seam = sprite("fuel_tank_band");
+        var cap = sprite("fuel_tank_cap");
+        var mesh = tank.mesh();
+        int tint = FastColor.ARGB32.multiply(0xFFE0E0E0, 0xFF000000 | tank.color().getTextureDiffuseColor());
+        double axis = tank.axis();
+        double height = tank.profile().height();
+        for (int i = 0; i < RevolvedProfile.SECTORS; i++) {
+            var quad = mesh.get(i);
+            float u = (i % 4) / 4F;
+            tankStrip(vertices, quad, paint, axis, u, 0, TANK_RIM, -1);
+            double from = TANK_RIM;
+            for (int metre = 1; metre + TANK_HALF_SEAM < height - TANK_RIM; metre++) {
+                tankStrip(vertices, quad, paint, axis, u, from, metre - TANK_HALF_SEAM, tint);
+                tankStrip(vertices, quad, seam, axis, u, metre - TANK_HALF_SEAM, metre + TANK_HALF_SEAM, -1);
+                from = metre + TANK_HALF_SEAM;
+            }
+            tankStrip(vertices, quad, paint, axis, u, from, height - TANK_RIM, tint);
+            tankStrip(vertices, quad, paint, axis, u, height - TANK_RIM, height, -1);
+        }
+        var rings = tank.profile().rings();
+        for (int i = RevolvedProfile.SECTORS; i < mesh.size(); i++) {
+            var quad = mesh.get(i);
+            double radius = quad.a().normal().y() < 0 ? rings.getFirst().radius() : rings.getLast().radius();
+            putCapVertex(vertices, cap, quad.a(), axis, radius);
+            putCapVertex(vertices, cap, quad.b(), axis, radius);
+            putCapVertex(vertices, cap, quad.c(), axis, radius);
+            putCapVertex(vertices, cap, quad.d(), axis, radius);
+        }
+    }
+
+    private static TextureAtlasSprite sprite(String name) {
+        var texture = ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "block/" + name);
+        return Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS).apply(texture);
+    }
+
+    private static void tankStrip(VertexConsumer vertices, Quad quad, TextureAtlasSprite sprite, double axis,
+            float u, double bottom, double top, int color) {
+        float u0 = sprite.getU(u), u1 = sprite.getU(u + 0.25F);
+        float v0 = sprite.getV0(), v1 = sprite.getV1();
+        put(vertices, atHeight(quad.a(), quad.b(), bottom), u0, v1, 1, axis, color, 0);
+        put(vertices, atHeight(quad.a(), quad.b(), top), u0, v0, 1, axis, color, 0);
+        put(vertices, atHeight(quad.d(), quad.c(), top), u1, v0, 1, axis, color, 0);
+        put(vertices, atHeight(quad.d(), quad.c(), bottom), u1, v1, 1, axis, color, 0);
+    }
+
+    private static void putCapVertex(VertexConsumer vertices, TextureAtlasSprite sprite, Vertex vertex, double axis,
+            double radius) {
+        float u = sprite.getU((float) (vertex.position().x() / (2 * radius) + 0.5));
+        float v = sprite.getV((float) (vertex.position().z() / (2 * radius) + 0.5));
+        put(vertices, vertex, u, v, 1, axis, -1, 0);
     }
 
     private static Vertex atHeight(Vertex a, Vertex b, double y) {
@@ -88,10 +146,15 @@ final class ShellMesh {
     }
 
     private static void put(VertexConsumer buffer, Vertex vertex, float u, float v, int side) {
+        put(buffer, vertex, u, v, side, 0, -1, LightTexture.FULL_BRIGHT);
+    }
+
+    private static void put(VertexConsumer buffer, Vertex vertex, float u, float v, int side, double axis, int color,
+            int light) {
         var p = vertex.position();
         var normal = vertex.normal();
-        buffer.addVertex((float) p.x(), (float) p.y(), (float) p.z())
-                .setColor(-1).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT)
+        buffer.addVertex((float) (p.x() + axis), (float) p.y(), (float) (p.z() + axis))
+                .setColor(color).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
                 .setNormal(side * (float) normal.x(), side * (float) normal.y(), side * (float) normal.z());
     }
 

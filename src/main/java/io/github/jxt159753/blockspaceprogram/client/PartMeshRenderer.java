@@ -128,7 +128,7 @@ public final class PartMeshRenderer {
 
     static void renderItem(BakedPart part, PoseStack poses, MultiBufferSource buffers, int light, int overlay) {
         Mesh mesh = getMesh(part, false);
-        var size = part.modelToLocal(part.geometry().size());
+        var size = part.modelToLocal(part.modelSize());
         float fit = (float) (1.0 / Math.max(1.0, Math.max(size.x, Math.max(size.y, size.z))));
         poses.pushPose();
         poses.translate((1 - size.x * fit) / 2, (1 - size.y * fit) / 2, (1 - size.z * fit) / 2);
@@ -150,6 +150,10 @@ public final class PartMeshRenderer {
     }
 
     private static Mesh getMesh(BakedPart part, boolean animatedLegs) {
+        if (part.proceduralTank().isPresent()) {
+            var tank = part.proceduralTank().get();
+            return getMesh(tank, 0, (cutout, translucent) -> ShellMesh.bakeTank(tank, cutout));
+        }
         var geometry = part.geometry();
         var key = new MeshKey(geometry, part.displayModel(), animatedLegs && !part.landingLegs().isEmpty());
         return getMesh(key, geometry.blocks().size(), (cutout, translucent) -> {

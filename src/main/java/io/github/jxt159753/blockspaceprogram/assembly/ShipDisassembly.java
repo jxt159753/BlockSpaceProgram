@@ -176,7 +176,7 @@ final class ShipDisassembly {
             Set<PlacedPartEntity> excluded, AABB bounds, WorldWrapping.XAxis wrapping, int lift) {
         ServerLevel level = player.serverLevel();
         var occupied = new HashSet<BlockPos>();
-        for (var part : level.getEntitiesOfClass(PlacedPartEntity.class, bounds.move(0, lift, 0).inflate(BakedPart.MAX_SIDE),
+        for (var part : level.getEntitiesOfClass(PlacedPartEntity.class, bounds.move(0, lift, 0).inflate(BakedPart.MAX_EXTENT),
                 part -> part.isPickable() && !excluded.contains(part))) {
             for (BlockPos pos : WorldPartPlacement.coveredBlocks(part.getBoundingBox())) {
                 occupied.add(wrapping.fold(pos.immutable()));

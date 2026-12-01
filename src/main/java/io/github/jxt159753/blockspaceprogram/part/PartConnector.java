@@ -100,12 +100,35 @@ public record PartConnector(Kind kind, Vec3 center, Direction normal, int width,
     }
 
     public boolean allowsScale(float scale) {
-        return !kind.isStack() || Objects.requireNonNullElse(
-                BlockSpaceProgram.STACK_INTERFACE.get().builtInRegistryHolder().getData(SIZES), DEFAULT_SIZES)
-                .contains(sizeInQuarters(scale));
+        return !kind.isStack() || allowedStackSizes().contains(sizeInQuarters(scale));
+    }
+
+    public boolean isAllowed() {
+        return !kind.isStack() || allowedStackSizes().contains(sizeQuarters);
+    }
+
+    private static List<Integer> allowedStackSizes() {
+        return Objects.requireNonNullElse(
+                BlockSpaceProgram.STACK_INTERFACE.get().builtInRegistryHolder().getData(SIZES), DEFAULT_SIZES);
+    }
+
+    public double scaledWidth(float scale) {
+        return kind.isStack() ? sizeQuarters / 4.0 : width * scale;
+    }
+
+    public double scaledHeight(float scale) {
+        return kind.isStack() ? sizeQuarters / 4.0 : height * scale;
     }
 
     public AABB modelFace() {
+        return modelFace(width, height);
+    }
+
+    public AABB modelFace(float scale) {
+        return modelFace(scaledWidth(scale) / scale, scaledHeight(scale) / scale);
+    }
+
+    private AABB modelFace(double width, double height) {
         Direction u = tangent(normal);
         Direction v = secondTangent(normal);
         Vec3 half = Vec3.atLowerCornerOf(u.getNormal()).scale(width / 2.0)

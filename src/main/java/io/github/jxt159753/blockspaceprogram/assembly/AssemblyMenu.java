@@ -2,6 +2,8 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.Action;
+import io.github.jxt159753.blockspaceprogram.part.ProceduralTank;
+import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
@@ -15,6 +17,7 @@ import net.minecraft.core.Direction.Axis;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -23,6 +26,7 @@ import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.MenuConstructor;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -43,6 +47,8 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     private final AssemblyHistory history;
     @Nullable
     private AssemblyNetworking.History historyHints;
+    @Nullable
+    private ShellMaterial tankMaterial;
     @Nullable
     private WorldAssembly.Inspection worldView;
     @Nullable
@@ -204,6 +210,42 @@ public final class AssemblyMenu extends AbstractContainerMenu {
 
     public boolean readOnly() {
         return readOnly;
+    }
+
+    @Nullable
+    public ShellMaterial tankMaterial() {
+        return tankMaterial;
+    }
+
+    void receiveTankMaterial(ShellMaterial material) {
+        tankMaterial = material;
+    }
+
+    void generateTank(ServerPlayer player, AssemblyNetworking.GenerateTank request) {
+        if (!ProceduralTank.validDimensions(request.bottom(), request.top(), request.length())
+                || request.color() < 0 || request.color() >= DyeColor.values().length) {
+            return;
+        }
+        var tank = ProceduralTank.create(request.bottom(), request.top(), request.length(), DyeColor.byId(request.color()));
+        var material = ShellMaterial.get(ShellMaterial.Kind.TANK);
+        var stats = tank.stats(material);
+        if (!stats.finite()) {
+            sync(player, "tank_material_invalid", 0);
+            return;
+        }
+        var ingredient = BlockSpaceProgram.FUEL_TANK.get().asItem();
+        boolean creative = player.hasInfiniteMaterials();
+        if (!creative && inventory.countItem(ingredient) < stats.cost()) {
+            sync(player, "tank_material_insufficient", stats.cost());
+            return;
+        }
+        var output = new ItemStack(BlockSpaceProgram.BAKED_PART.get());
+        output.set(BlockSpaceProgram.PART_DATA, tank.bake(material));
+        if (!creative) {
+            ContainerHelper.clearOrCountMatchingItems(inventory, stack -> stack.is(ingredient), stats.cost(), false);
+            inventory.setChanged();
+        }
+        inventory.placeItemBackInInventory(output);
     }
 
     void loadDraft(ServerPlayer player) {

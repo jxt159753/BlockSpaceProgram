@@ -41,13 +41,13 @@ final class SableShipRendering {
         return (plumes != hull || reentry != hull) && isVisible(frustum, pose, plumes.minmax(reentry).move(ship.position()));
     }
 
-    static int displayModelLight(AssembledShipEntity ship, ShipDesign.Node node, float partialTick, int light) {
+    static int partLight(AssembledShipEntity ship, ShipDesign.Node node, float partialTick, int light) {
         var plot = Sable.HELPER.getContainingClient(ship);
         if (plot == null) {
             return light;
         }
         // Sable attenuates sky light at the shared entity probe, which can sit inside the hull.
-        var center = node.point(node.part().geometry().size().scale(0.5)).add(ship.getPosition(partialTick));
+        var center = node.point(node.part().modelSize().scale(0.5)).add(ship.getPosition(partialTick));
         var world = plot.renderPose(partialTick).transformPosition(center);
         int worldLight = LevelRenderer.getLightColor(ship.level(), BlockPos.containing(world));
         return LightTexture.pack(Math.max(LightTexture.block(light), LightTexture.block(worldLight)),

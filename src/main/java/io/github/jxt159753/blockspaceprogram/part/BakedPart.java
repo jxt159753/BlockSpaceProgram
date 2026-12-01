@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.part;
 
 import com.mojang.logging.LogUtils;
+import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.Decoder;
@@ -45,17 +46,19 @@ public record BakedPart(
         Optional<Component> name,
         List<PartParachute> parachutes,
         List<PartRcsThruster> rcs,
-        List<PartLandingLeg> landingLegs) {
+        List<PartLandingLeg> landingLegs,
+        Optional<ProceduralTank> proceduralTank) {
 
     private static final Logger LOGGER = LogUtils.getLogger();
     public static final int MAX_SIDE = 9;
     public static final int MAX_BLOCKS = MAX_SIDE * MAX_SIDE * MAX_SIDE;
+    public static final int MAX_EXTENT = Math.max(MAX_SIDE, ProceduralTank.MAX_LENGTH / 4);
     private static final int MAX_RCS_OUTLETS = MAX_BLOCKS * RcsQuadBlock.NOZZLE_COUNT;
     static final List<Float> SCALES = List.of(1.0F, 0.5F, 0.25F);
     private static final Codec<Float> SCALE_CODEC = Codec.floatRange(Float.MIN_VALUE, 1.0F)
             .xmap(BakedPart::migrateScale, scale -> scale);
 
-    public static final Codec<BakedPart> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    private static final Codec<BakedPart> BLOCK_PART_CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Geometry.CODEC.fieldOf("blocks").forGetter(BakedPart::geometry),
             BlockPartProperties.CODEC.fieldOf("properties").forGetter(BakedPart::properties),
             Vec3.CODEC.fieldOf("center_of_mass").forGetter(BakedPart::centerOfMass),
@@ -71,6 +74,12 @@ public record BakedPart(
             PartRcsThruster.CODEC.listOf(0, MAX_RCS_OUTLETS).optionalFieldOf("rcs", List.of()).forGetter(BakedPart::rcs),
             PartLandingLeg.CODEC.listOf(0, MAX_BLOCKS).optionalFieldOf("landing_legs", List.of()).forGetter(BakedPart::landingLegs)
     ).apply(instance, BakedPart::fromSaved));
+    private static final Codec<BakedPart> TANK_PART_CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            ProceduralTank.CODEC.fieldOf("procedural_tank").forGetter(part -> part.proceduralTank().orElseThrow()),
+            BlockPartProperties.CODEC.fieldOf("properties").forGetter(BakedPart::properties)
+    ).apply(instance, BakedPart::tank));
+    public static final Codec<BakedPart> CODEC = Codec.either(BLOCK_PART_CODEC, TANK_PART_CODEC)
+            .xmap(Either::unwrap, part -> part.proceduralTank().isPresent() ? Either.right(part) : Either.left(part));
 
     private static final StreamCodec<ByteBuf, BlockPartProperties> PROPERTIES_STREAM =
             ByteBufCodecs.fromCodec(BlockPartProperties.CODEC);
@@ -98,9 +107,18 @@ public record BakedPart(
     private static final int ENGINE_AREA_FIELDS = 1 << 13;
     private static final int LANDING_LEG_FIELDS = 1 << 14;
     private static final int LANDING_LEG_GEOMETRY_FIELDS = 1 << 15;
+    private static final int PROCEDURAL_TANK_FIELDS = 1 << 16;
     private static final StreamCodec<ByteBuf, Optional<ResourceLocation>> DISPLAY_MODEL_STREAM =
             ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC);
+    private static final StreamCodec<ByteBuf, ProceduralTank> PROCEDURAL_TANK_STREAM =
+            ByteBufCodecs.fromCodec(ProceduralTank.CODEC);
     public static final StreamCodec<RegistryFriendlyByteBuf, BakedPart> STREAM_CODEC = StreamCodec.of((buffer, part) -> {
+        if (part.proceduralTank().isPresent()) {
+            buffer.writeVarInt(PROCEDURAL_TANK_FIELDS);
+            PROCEDURAL_TANK_STREAM.encode(buffer, part.proceduralTank().orElseThrow());
+            PROPERTIES_STREAM.encode(buffer, part.properties());
+            return;
+        }
         boolean hasTemplateFields = part.isTemplatePart();
         boolean hasParachutes = !part.parachutes().isEmpty();
         boolean hasRcs = !part.rcs().isEmpty();
@@ -140,6 +158,9 @@ public record BakedPart(
         }
     }, buffer -> {
         int header = buffer.readVarInt();
+        if (header == PROCEDURAL_TANK_FIELDS) {
+            return tank(PROCEDURAL_TANK_STREAM.decode(buffer), PROPERTIES_STREAM.decode(buffer));
+        }
         boolean hasTemplateFields = (header & TEMPLATE_FIELDS) != 0;
         boolean hasParachutes = (header & PARACHUTE_FIELDS) != 0;
         boolean hasRcs = (header & RCS_FIELDS) != 0;
@@ -175,12 +196,20 @@ public record BakedPart(
             throw new IllegalArgumentException("Part scale must be 1, 1/2 or 1/4");
         }
         types = Set.copyOf(types);
-        // Derive the stored size for older items and whenever an item changes scale.
-        connectors = connectors.stream().map(connector -> connector.atScale(scale)).toList();
+        // Derive block connector sizes for older items and whenever an item changes scale.
+        connectors = proceduralTank.isPresent() ? proceduralTank.get().connectors()
+                : connectors.stream().map(connector -> connector.atScale(scale)).toList();
         engines = List.copyOf(engines);
         parachutes = List.copyOf(parachutes);
         rcs = List.copyOf(rcs);
         landingLegs = List.copyOf(landingLegs);
+    }
+
+    static BakedPart tank(ProceduralTank tank, BlockPartProperties properties) {
+        // Flight computes the tank's mass distribution from the collision cells at its installed pose.
+        return new BakedPart(Geometry.EMPTY, properties, tank.centerOfVolume(),
+                new InertiaTensor(0, 0, 0, 0, 0, 0), Set.of(PartType.FUEL_TANK), 1, List.of(), List.of(),
+                Optional.empty(), Optional.of(tank.name()), List.of(), List.of(), List.of(), Optional.of(tank));
     }
 
     private static BakedPart fromSaved(Geometry geometry, BlockPartProperties properties, Vec3 center,
@@ -190,6 +219,14 @@ public record BakedPart(
         return new BakedPart(geometry, properties, center, inertia, types, scale, connectors,
                 engines.orElseGet(() -> legacyEngines(geometry, properties, types)),
                 displayModel, name, parachutes, rcs, landingLegs);
+    }
+
+    public BakedPart(Geometry geometry, BlockPartProperties properties, Vec3 centerOfMass, InertiaTensor inertia,
+            Set<PartType> types, float scale, List<PartConnector> connectors, List<PartEngine> engines,
+            Optional<ResourceLocation> displayModel, Optional<Component> name, List<PartParachute> parachutes,
+            List<PartRcsThruster> rcs, List<PartLandingLeg> landingLegs) {
+        this(geometry, properties, centerOfMass, inertia, types, scale, connectors, engines, displayModel, name,
+                parachutes, rcs, landingLegs, Optional.empty());
     }
 
     public BakedPart(Geometry geometry, BlockPartProperties properties, Vec3 centerOfMass, InertiaTensor inertia,
@@ -247,11 +284,13 @@ public record BakedPart(
     }
 
     boolean isTemplatePart() {
-        // Every template supplies a name, including ones rendered as blocks.
         return name.isPresent() || displayModel.isPresent();
     }
 
     public BakedPart withScale(float newScale) {
+        if (proceduralTank.isPresent()) {
+            return this;
+        }
         return new BakedPart(geometry, properties, centerOfMass, inertia, types, newScale, connectors, engines,
                 displayModel, name, parachutes, rcs, landingLegs);
     }
@@ -264,6 +303,9 @@ public record BakedPart(
     }
 
     public float nextScale() {
+        if (proceduralTank.isPresent()) {
+            return scale;
+        }
         int current = SCALES.indexOf(scale);
         for (int offset = 1; offset < SCALES.size(); offset++) {
             float candidate = SCALES.get((current + offset) % SCALES.size());
@@ -281,7 +323,11 @@ public record BakedPart(
 
     /** The simplified collider, in the same scaled local frame as model points and connectors. */
     public AABB localBounds() {
-        return new AABB(Vec3.ZERO, modelToLocal(geometry.size()));
+        return new AABB(Vec3.ZERO, modelToLocal(modelSize()));
+    }
+
+    public Vec3 modelSize() {
+        return proceduralTank.map(ProceduralTank::modelSize).orElse(geometry.size());
     }
 
     public static Optional<BakedPart> bake(Map<BlockPos, BlockState> structure) {
@@ -330,6 +376,7 @@ public record BakedPart(
 
     /** The unscaled model is shared by all instances of the same structure. */
     public static final class Geometry {
+        private static final Geometry EMPTY = new Geometry(List.of());
         private static final Codec<List<StructureBlock>> BLOCKS_CODEC = StructureBlock.CODEC.listOf(1, MAX_BLOCKS)
                 .validate(blocks -> blocks.stream().map(StructureBlock::pos).distinct().count() == blocks.size()
                         ? DataResult.success(blocks) : DataResult.error(() -> "Duplicate block positions in part"));

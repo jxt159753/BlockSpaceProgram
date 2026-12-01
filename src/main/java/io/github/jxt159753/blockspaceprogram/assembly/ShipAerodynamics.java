@@ -4,6 +4,8 @@ import io.github.jxt159753.blockspaceprogram.assembly.AeroProjection.Grid;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
 import io.github.jxt159753.blockspaceprogram.part.ProfileProjection;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Point;
+import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Quad;
+import java.util.List;
 import java.util.function.IntPredicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
@@ -20,15 +22,21 @@ final class ShipAerodynamics {
             }
             var node = design.nodes().get(index);
             if (node.shell() != null) {
-                addShell(grid, node, index);
+                addProfile(grid, node, index, node.shell().mesh(), 0, node.shell().dragCoefficient());
                 continue;
             }
             if (node.hull() != null) {
                 addHull(grid, node, index);
                 continue;
             }
-            int width = Math.round(node.part().scale() * 4);
-            for (var block : node.part().blocks()) {
+            var part = node.part();
+            if (part.proceduralTank().isPresent()) {
+                var tank = part.proceduralTank().get();
+                addProfile(grid, node, index, tank.mesh(), tank.axis(), part.properties().dragCoefficient());
+                continue;
+            }
+            int width = Math.round(part.scale() * 4);
+            for (var block : part.blocks()) {
                 if (block.state().isAir()) {
                     continue;
                 }
@@ -41,13 +49,12 @@ final class ShipAerodynamics {
         return grid.summarize(design.nodes().size());
     }
 
-    private static void addShell(Grid grid, ShipDesign.Node node, int index) {
-        var shell = node.shell();
-        ProfileProjection.rasterize(shell.mesh(), point -> {
-            var transformed = node.point(new Vec3(point.x(), point.y(), point.z()));
+    private static void addProfile(Grid grid, ShipDesign.Node node, int index, List<Quad> mesh, double axisOffset, double drag) {
+        ProfileProjection.rasterize(mesh, point -> {
+            var transformed = node.point(new Vec3(point.x() + axisOffset, point.y(), point.z() + axisOffset));
             return new Point(transformed.x, transformed.y, transformed.z);
         }, (axis, positive, depth, u, v) ->
-                grid.addFace(AeroProjection.Side.of(axis, positive ? 1 : -1), depth, u, v, 1, index, shell.dragCoefficient()));
+                grid.addFace(AeroProjection.Side.of(axis, positive ? 1 : -1), depth, u, v, 1, index, drag));
     }
 
     static BlockPos shipQuarter(ShipDesign.Node node, BlockPos modelPoint) {

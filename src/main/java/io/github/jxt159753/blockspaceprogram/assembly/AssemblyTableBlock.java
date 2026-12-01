@@ -27,6 +27,7 @@ public final class AssemblyTableBlock extends Block {
                     getName()), buffer -> AssemblyMenu.writeOpenData(buffer, serverPlayer, false)).ifPresent(id -> {
                         if (serverPlayer.containerMenu instanceof AssemblyMenu menu && menu.containerId == id) {
                             menu.loadDraft(serverPlayer);
+                            AssemblyNetworking.sendTankMaterial(serverPlayer, id);
                         }
                     });
         }

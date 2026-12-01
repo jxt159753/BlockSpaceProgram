@@ -143,7 +143,7 @@ final class HullPreview {
         if (marker.kind() != PartConnector.Kind.SEPARATION) {
             return false;
         }
-        separations.add(node.transform(marker.modelFace()));
+        separations.add(node.transform(marker.modelFace(node.part().scale())));
         return true;
     }
 

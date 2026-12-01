@@ -15,7 +15,7 @@ public record RevolvedShell(Kind kind, RevolvedProfile profile, double mass, dou
                     : DataResult.error(() -> "Non-finite ring height")).fieldOf("height").forGetter(Ring::y),
             ShellMaterial.NONNEGATIVE.fieldOf("radius").forGetter(Ring::radius)
     ).apply(instance, Ring::new));
-    private static final Codec<RevolvedProfile> PROFILE_CODEC = RING_CODEC.listOf(2, RevolvedProfile.MAX_RINGS)
+    static final Codec<RevolvedProfile> PROFILE_CODEC = RING_CODEC.listOf(2, RevolvedProfile.MAX_RINGS)
             .comapFlatMap(RevolvedShell::decodeProfile, RevolvedProfile::rings);
     public static final Codec<RevolvedShell> CODEC = RecordCodecBuilder.<RevolvedShell>create(instance -> instance.group(
             Kind.CODEC.fieldOf("kind").forGetter(RevolvedShell::kind),
