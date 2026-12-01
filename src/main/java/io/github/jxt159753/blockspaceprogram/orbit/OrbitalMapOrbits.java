@@ -31,6 +31,10 @@ public record OrbitalMapOrbits(OrbitalSystem system, Orbit orbit, CelestialBody 
         return node == null ? null : new Burn(node.seconds(), vector(node.deltaV()));
     }
 
+    public static ManeuverNode node(Burn burn) {
+        return new ManeuverNode(burn.seconds(), minecraftVector(burn.deltaV()));
+    }
+
     public OrbitVector normal() {
         var relative = relative(epoch());
         return relative.position().cross(relative.velocity()).normalize();
@@ -108,8 +112,7 @@ public record OrbitalMapOrbits(OrbitalSystem system, Orbit orbit, CelestialBody 
     @Nullable
     public Conic<ResourceLocation> burn(Burn burn) {
         try {
-            var node = new ManeuverNode(burn.seconds(), minecraftVector(burn.deltaV()));
-            return new OrbitalMapOrbits(system, node.apply(system, orbit));
+            return new OrbitalMapOrbits(system, node(burn).apply(system, orbit));
         } catch (IllegalArgumentException ignored) {
             // Dragging through zero tangential velocity can briefly leave no conic to preview.
             return null;

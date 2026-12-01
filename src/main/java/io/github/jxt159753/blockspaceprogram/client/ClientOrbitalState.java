@@ -3,11 +3,15 @@ package io.github.jxt159753.blockspaceprogram.client;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.orbit.FlightTrajectory;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitElements;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitVector;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Burn;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSavedData;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalShipView;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSystem;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -23,6 +27,7 @@ import org.jetbrains.annotations.Nullable;
 @EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID, value = Dist.CLIENT)
 public final class ClientOrbitalState {
     private static final Map<UUID, OrbitalShipView> SHIPS = new HashMap<>();
+    private static final Map<UUID, ManeuverPlan> PLANS = new HashMap<>();
     private static OrbitalSystem system = OrbitalSystem.legacy();
     @Nullable private static OrbitalMapShip liveShip;
     private static long orbitTicks;
@@ -68,6 +73,10 @@ public final class ClientOrbitalState {
         return liveShip;
     }
 
+    static ManeuverPlan maneuverPlan(UUID ship) {
+        return PLANS.computeIfAbsent(ship, ignored -> new ManeuverPlan());
+    }
+
     public static void receiveTrajectory(Optional<FlightTrajectory> sample) {
         var flight = sample.orElse(null);
         var body = flight == null ? null : system.findBody(flight.center());
@@ -103,11 +112,38 @@ public final class ClientOrbitalState {
     @SubscribeEvent
     public static void onDisconnect(ClientPlayerNetworkEvent.LoggingOut event) {
         SHIPS.clear();
+        PLANS.clear();
         liveShip = null;
         system = OrbitalSystem.legacy();
         orbitTicks = 0;
         hasClock = false;
         elapsedTicks = 0;
         roundTripMillis = 0;
+    }
+
+    static final class ManeuverPlan {
+        private List<Burn> burns = List.of();
+        // Expired nodes stay at their last predicted position even if the map was closed when time passed.
+        private final Map<Burn, OrbitVector> positions = new HashMap<>();
+
+        List<Burn> burns() {
+            return burns;
+        }
+
+        void setBurns(List<Burn> next) {
+            burns = OrbitalMapForecast.chronological(next);
+            positions.keySet().retainAll(burns);
+        }
+
+        @Nullable
+        OrbitVector lastPosition(Burn burn) {
+            return positions.get(burn);
+        }
+
+        void rememberPositions(OrbitalMapForecast<?> forecast) {
+            for (var node : forecast.nodes()) {
+                positions.put(node.burn(), node.position());
+            }
+        }
     }
 }

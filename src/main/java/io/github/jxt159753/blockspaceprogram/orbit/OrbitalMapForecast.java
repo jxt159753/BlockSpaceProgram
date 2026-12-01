@@ -8,7 +8,7 @@ import java.util.function.DoubleUnaryOperator;
 import org.jetbrains.annotations.Nullable;
 
 /** Map prediction over conics supplied by the orbital propagator. All times are absolute orbit seconds. */
-public record OrbitalMapForecast<B>(Track<B> coast, @Nullable Track<B> preview, @Nullable OrbitVector nodePosition) {
+public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Node<B>> nodes, @Nullable Track<B> preview) {
     private static final int MAX_PATCHES = 3;
     private static final int SEGMENTS = 192;
     private static final double UNBOUND_SECONDS = 4 * 3600;
@@ -32,21 +32,55 @@ public record OrbitalMapForecast<B>(Track<B> coast, @Nullable Track<B> preview, 
 
     public static <B> OrbitalMapForecast<B> calculate(Conic<B> conic, boolean live, @Nullable Burn burn,
                                                      @Nullable OrbitVector referenceNormal, double now) {
+        return calculatePlan(conic, live, burn == null ? List.of() : List.of(burn), referenceNormal, now);
+    }
+
+    public static List<Burn> chronological(List<Burn> burns) {
+        return burns.stream().sorted(Comparator.comparingDouble(Burn::seconds)).toList();
+    }
+
+    public static <B> OrbitalMapForecast<B> calculatePlan(Conic<B> conic, boolean live, List<Burn> burns,
+                                                         @Nullable OrbitVector referenceNormal, double now) {
         double from = Math.max(now, conic.epoch());
+        var future = chronological(burns).stream().filter(burn -> burn.seconds() >= from).toList();
         var coast = trace(conic, live, from, Double.POSITIVE_INFINITY, true, MAX_PATCHES, referenceNormal, Detail.MARKERS).track();
-        if (burn == null || burn.seconds() < from) {
-            return new OrbitalMapForecast<>(coast, null, null);
+        if (future.isEmpty()) {
+            return new OrbitalMapForecast<>(coast, coast, List.of(), null);
         }
         // A transfer window can fall after the first revolution shown on the map.
-        var departure = trace(conic, live, from, burn.seconds(), false, MAX_PATCHES, null, Detail.STATES);
-        if (departure.stopped()) {
-            return new OrbitalMapForecast<>(coast, null, null);
+        var arrival = trace(conic, live, from, future.getFirst().seconds(), false, MAX_PATCHES,
+                referenceNormal, live ? Detail.MARKERS : Detail.STATES);
+        var departure = !live || arrival.stopped() ? coast : arrival.track();
+        int patches = arrival.patches();
+        var nodes = new ArrayList<Node<B>>(future.size());
+        var legs = new ArrayList<Leg<B>>();
+        var markers = new ArrayList<Marker<B>>();
+        for (int index = 0; index < future.size() && !arrival.stopped(); index++) {
+            var burn = future.get(index);
+            var relative = arrival.conic().relative(burn.seconds());
+            var frame = ManeuverFrame.from(relative.position(), relative.velocity());
+            var position = arrival.conic().absolute(burn.seconds()).position();
+            var changed = arrival.conic().burn(burn);
+            if (changed == null) {
+                nodes.add(new Node<>(burn, position, frame, null));
+                break;
+            }
+            boolean last = index + 1 == future.size();
+            double until = last ? Double.POSITIVE_INFINITY : future.get(index + 1).seconds();
+            arrival = trace(changed, false, burn.seconds(), until, last, MAX_PATCHES - patches,
+                    referenceNormal, Detail.MARKERS);
+            patches += arrival.patches();
+            var after = arrival.track();
+            nodes.add(new Node<>(burn, position, frame, after));
+            for (var marker : after.markers()) {
+                markers.add(new Marker<>(marker.kind(), marker.seconds(), marker.position(), marker.body(),
+                        marker.altitude(), legs.size() + marker.leg()));
+            }
+            legs.addAll(after.legs());
         }
-        var position = departure.conic().absolute(burn.seconds()).position();
-        var changed = departure.conic().burn(burn);
-        var preview = changed == null ? null : trace(changed, false, burn.seconds(), Double.POSITIVE_INFINITY, true,
-                MAX_PATCHES - departure.patches(), referenceNormal, Detail.MARKERS).track();
-        return new OrbitalMapForecast<>(coast, preview, position);
+        var preview = legs.isEmpty() ? null : new Track<>(List.copyOf(legs), List.copyOf(markers),
+                legs.getFirst().from(), legs.getLast().to());
+        return new OrbitalMapForecast<>(coast, departure, List.copyOf(nodes), preview);
     }
 
     public static <B> Track<B> background(Conic<B> conic, boolean live, double now) {
@@ -113,8 +147,10 @@ public record OrbitalMapForecast<B>(Track<B> coast, @Nullable Track<B> preview, 
                 var leg = conic;
                 var times = annotate ? markers.subList(first, markers.size()).stream().map(Marker::seconds).sorted().toList()
                         : List.<Double>of();
+                int segments = fullRevolution || !Double.isFinite(conic.period()) ? SEGMENTS
+                        : Math.clamp((int) Math.ceil(SEGMENTS * (end - from) / conic.period()), 16, SEGMENTS);
                 var points = detail == Detail.STATES ? List.<Point>of()
-                        : sample(t -> leg.absolute(t).position(), from, end, times);
+                        : sample(t -> leg.absolute(t).position(), from, end, times, segments);
                 legs.add(new Leg<>(leg, from, end, points));
             }
             if (patch == null || patches == patchLimit) {
@@ -187,14 +223,15 @@ public record OrbitalMapForecast<B>(Track<B> coast, @Nullable Track<B> preview, 
     }
 
     public static List<Point> revolution(Conic<?> conic) {
-        return sample(t -> conic.relative(t).position(), conic.epoch(), conic.epoch() + span(conic), List.of());
+        return sample(t -> conic.relative(t).position(), conic.epoch(), conic.epoch() + span(conic), List.of(), SEGMENTS);
     }
 
-    private static List<Point> sample(DoubleFunction<OrbitVector> at, double from, double to, List<Double> markerTimes) {
-        var points = new ArrayList<Point>(SEGMENTS + 1 + markerTimes.size());
+    private static List<Point> sample(DoubleFunction<OrbitVector> at, double from, double to, List<Double> markerTimes,
+                                      int segments) {
+        var points = new ArrayList<Point>(segments + 1 + markerTimes.size());
         int marker = 0;
-        for (int index = 0; index <= SEGMENTS; index++) {
-            double time = index == SEGMENTS ? to : from + (to - from) * index / SEGMENTS;
+        for (int index = 0; index <= segments; index++) {
+            double time = index == segments ? to : from + (to - from) * index / segments;
             while (marker < markerTimes.size() && markerTimes.get(marker) < time) {
                 double seconds = markerTimes.get(marker++);
                 points.add(new Point(seconds, at.apply(seconds)));
@@ -257,6 +294,7 @@ public record OrbitalMapForecast<B>(Track<B> coast, @Nullable Track<B> preview, 
 
     public record Motion(OrbitVector position, OrbitVector velocity) {}
     public record Burn(double seconds, OrbitVector deltaV) {}
+    public record Node<B>(Burn burn, OrbitVector position, ManeuverFrame frame, @Nullable Track<B> after) {}
     public record Patch<B>(double seconds, B body, boolean entry, Conic<B> next) {}
     public record Point(double seconds, OrbitVector position) {}
     public record Leg<B>(Conic<B> conic, double from, double to, List<Point> points) {}

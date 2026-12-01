@@ -82,6 +82,58 @@ public final class OrbitalShipPropulsion {
         return propulsion;
     }
 
+    /** Estimates live propulsion from a fuel reading or, if unavailable, the synced total. */
+    @Nullable
+    public static VacuumPropulsion estimateLive(AssembledShipEntity ship, @Nullable FuelTransfer.Reading reading) {
+        var design = ship.design();
+        if (design == null) {
+            return null;
+        }
+        var groups = StagePerformance.tankGroups(design);
+        var damage = ship.damagedParts();
+        int stage = ship.activeStage();
+        var engineGroups = new VacuumPropulsion.Builder(groups.length);
+        double[] groupFuel = new double[groups.length];
+        double dryMass = 0;
+        double capacity = 0;
+        for (int index = 0; index < groups.length; index++) {
+            var node = design.nodes().get(index);
+            dryMass += node.dryMass();
+            if (!damage.get(index)) {
+                double tank = StagePerformance.fuelCapacity(node);
+                groupFuel[groups[index]] += tank;
+                capacity += tank;
+                if (ShipFlightState.hasIgnited(node.engineStage(), stage)) {
+                    StagePerformance.addVacuumEngines(engineGroups, groups[index], node);
+                }
+            }
+        }
+        if (!readFuelGroups(groupFuel, reading)) {
+            double fill = capacity > 0 ? Math.clamp(ship.fuel() / capacity, 0, 1) : 0;
+            for (int group = 0; group < groupFuel.length; group++) {
+                groupFuel[group] *= fill;
+            }
+        }
+        return engineGroups.build(ShipFlightState.flightDryMass(dryMass) + Arrays.stream(groupFuel).sum(), groupFuel, ship.electric());
+    }
+
+    private static boolean readFuelGroups(double[] fuel, @Nullable FuelTransfer.Reading reading) {
+        if (reading == null) {
+            return false;
+        }
+        // A staging or damage update can arrive before the fuel snapshot for the new layout.
+        for (var segment : reading.segments()) {
+            int group = segment.id() - 1;
+            if (group < 0 || group >= fuel.length || Math.abs(fuel[group] - segment.capacity()) > 1e-6) {
+                return false;
+            }
+        }
+        for (var segment : reading.segments()) {
+            fuel[segment.id() - 1] = segment.fuel();
+        }
+        return true;
+    }
+
     public int stage() {
         return stage;
     }

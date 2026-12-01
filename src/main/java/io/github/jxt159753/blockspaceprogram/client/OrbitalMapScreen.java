@@ -4,21 +4,30 @@ import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.NODE;
 import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.SHIP;
 import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.TARGET;
 
+import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.FuelTransferNetworking;
+import io.github.jxt159753.blockspaceprogram.assembly.OrbitalShipPropulsion;
 import io.github.jxt159753.blockspaceprogram.assembly.VacuumPropulsion;
+import io.github.jxt159753.blockspaceprogram.client.ClientOrbitalState.ManeuverPlan;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapLabels.Rect;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.Contact;
+import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.Handle;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.MarkerKey;
 import io.github.jxt159753.blockspaceprogram.orbit.CelestialBody;
+import io.github.jxt159753.blockspaceprogram.orbit.ManeuverBudget;
 import io.github.jxt159753.blockspaceprogram.orbit.ManeuverNode;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitVector;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Approach;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Burn;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Track;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapOrbits;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalNetworking;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalPlanner;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSavedData.ManeuverResult;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalShipView;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSystem;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -27,8 +36,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.navigation.ScreenDirection;
@@ -36,7 +47,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
@@ -44,8 +54,8 @@ final class OrbitalMapScreen extends Screen {
     private static final int WHITE = 0xffe6f0ff;
     private static final int MUTED = 0xff9fb4cc;
     private static final int PLAN = NODE;
-    private static final int AXIS_TOP = 148;
-    private static final int AXIS_HEIGHT = 12;
+    private static final int RED = 0xffff877e;
+    private static final int AXIS_HEIGHT = 14;
     private static final Direction.Axis[] AXES = Direction.Axis.values();
     private static final String[] AXIS_NAMES = { "prograde", "normal", "radial" };
     private static final int MAP_LEFT = 8;
@@ -53,10 +63,13 @@ final class OrbitalMapScreen extends Screen {
     private static final int BUTTON_Y = 31;
     private static final int BUTTON_HEIGHT = 17;
     private static final long DOUBLE_CLICK_MS = 350;
+    private static final int MAX_NODES = 8;
+    private static final double MIN_NODE_GAP = 1;
+    private static final Pattern DECIMAL = Pattern.compile("[+-]?[0-9]*(?:[.,][0-9]*)?");
 
     private final OrbitalMapScene scene = new OrbitalMapScene();
     private final Map<UUID, OrbitalMapShip> ships = new HashMap<>();
-    private final Tooltip manualBurnTip = Tooltip.create(text("manual_burn_tip"));
+    private final EditBox[] fields = new EditBox[AXES.length];
     private Map<UUID, OrbitalShipView> lastShips = Map.of();
     @Nullable private OrbitalMapShip lastLiveShip;
     @Nullable private OrbitalSystem lastSystem;
@@ -64,17 +77,30 @@ final class OrbitalMapScreen extends Screen {
     private Rect mapBounds;
     private int panelLeft;
     private int panelWidth;
+    private int panelRow;
+    private int nodeTop;
     private Button shipButton;
     private Button targetButton;
     private Button focusShipButton;
     private Button hohmannButton;
     private Button clearButton;
+    private Button previousNode;
+    private Button nextNode;
     private Button executeButton;
     private Button cancelButton;
     @Nullable private TargetMenu menu;
     @Nullable private UUID selectedShip;
     @Nullable private Contact target;
-    @Nullable private ManeuverNode draft;
+    @Nullable private Burn draft;
+    @Nullable private Burn armed;
+    @Nullable private Burn selectedBurn;
+    @Nullable private ManeuverPlan livePlan;
+    private List<Burn> burns = List.of();
+    @Nullable private VacuumPropulsion propulsion;
+    @Nullable private ManeuverBudget budget;
+    @Nullable private FuelTransferNetworking.Snapshot fuel;
+    private int fuelRequestDelay;
+    private int liveStage = -1;
     @Nullable private OrbitalMapForecast<ResourceLocation> forecast;
     @Nullable private OrbitalMapForecast<ResourceLocation> targetForecast;
     @Nullable private Approach approach;
@@ -84,13 +110,15 @@ final class OrbitalMapScreen extends Screen {
     @Nullable private Contact lastContact;
     @Nullable private MarkerKey selectedMarker;
     private long lastContactMillis;
-    private boolean nodeSelected;
+    private boolean updatingFields;
     private boolean awaitingServer;
     private boolean shipPicked;
     private int mapPress = -1;
     private boolean rotating;
     private boolean dragged;
-    private int draggingAxis = -1;
+    private boolean pressedManeuver;
+    @Nullable private Handle draggingHandle;
+    @Nullable private Track<ResourceLocation> dragPath;
 
     OrbitalMapScreen() {
         super(text("title"));
@@ -102,14 +130,30 @@ final class OrbitalMapScreen extends Screen {
         menu = null;
         panelWidth = Math.clamp(width / 3, 139, 210);
         panelLeft = width - panelWidth - 8;
+        panelRow = height < 255 ? 10 : 12;
+        nodeTop = 50 + 7 * panelRow;
         mapBounds = new Rect(MAP_LEFT, MAP_TOP, panelLeft - 6, height - 31);
         shipButton = addButton("ship_button", 0, BUTTON_Y, this::cycleShip);
         targetButton = addButton("target_button", 1, BUTTON_Y, this::openTargetMenu);
-        hohmannButton = addButton("hohmann_button", 0, 198, this::planTransfer);
+        hohmannButton = addButton("hohmann_button", 0, nodeTop + 102, this::planTransfer);
         hohmannButton.setTooltip(Tooltip.create(text("hohmann_tip")));
-        clearButton = addButton("clear_button", 1, 198, () -> setDraft(null));
-        executeButton = addButton("execute_button", 0, 218, () -> send(Optional.ofNullable(draft)));
-        cancelButton = addButton("cancel_button", 1, 218, () -> send(Optional.empty()));
+        int clearWidth = Math.min(68, panelWidth - 85);
+        clearButton = addRenderableWidget(Button.builder(text("clear_button"), button -> changeNode(selectedBurn, null))
+                .bounds(panelLeft + panelWidth - clearWidth - 6, nodeTop, clearWidth, 16).build());
+        previousNode = addNodeButton("‹", "previous_node", 6, -1);
+        nextNode = addNodeButton("›", "next_node", 62, 1);
+        executeButton = addButton("execute_button", 1, nodeTop + 102, () -> send(Optional.ofNullable(draft)));
+        cancelButton = addButton("cancel_button", 1, nodeTop + 102, () -> send(Optional.empty()));
+        for (int axis = 0; axis < fields.length; axis++) {
+            int left = panelLeft + panelWidth / 2;
+            var field = new EditBox(font, left, axisY(axis), panelLeft + panelWidth - 33 - left, 13, text(AXIS_NAMES[axis]));
+            field.setMaxLength(24);
+            field.setFilter(value -> DECIMAL.matcher(value).matches());
+            field.setTextColorUneditable(MUTED);
+            final int index = axis;
+            field.setResponder(value -> editComponent(index, value));
+            fields[axis] = addRenderableWidget(field);
+        }
         addCameraButton("overview", 0, () -> scene.focus(null));
         focusShipButton = addCameraButton("focus_ship", 1, () -> scene.focus(new Contact(null, selectedShip)));
         addCameraButton("focus_body", 2, this::focusBody);
@@ -117,6 +161,15 @@ final class OrbitalMapScreen extends Screen {
         if (first) {
             focusBody();
         }
+    }
+
+    private Button addNodeButton(String label, String tooltip, int offset, int step) {
+        return addRenderableWidget(Button.builder(Component.literal(label), button -> cycleNode(step))
+                .tooltip(Tooltip.create(text(tooltip))).bounds(panelLeft + offset, nodeTop, 16, 16).build());
+    }
+
+    private int axisY(int axis) {
+        return nodeTop + 18 + axis * AXIS_HEIGHT;
     }
 
     private Button addButton(String label, int column, int y, Runnable action) {
@@ -146,6 +199,9 @@ final class OrbitalMapScreen extends Screen {
 
     @Override
     public void tick() {
+        if (fuelRequestDelay > 0) {
+            fuelRequestDelay--;
+        }
         refresh(false);
     }
 
@@ -172,34 +228,70 @@ final class OrbitalMapScreen extends Screen {
         }
         // A handoff can temporarily remove a ship from the stream while its destination loads.
         var selected = selectedView();
-        var armed = selected == null ? null : selected.maneuver().orElse(null);
-        if (armed != null && draft != null) {
+        armed = selected == null ? null : OrbitalMapOrbits.maneuver(selected.maneuver().orElse(null));
+        if (armed != null) {
             draft = null;
-            nodeSelected = true;
         }
-        var node = armed == null ? draft : armed;
         double now = ClientOrbitalState.orbitSeconds(0);
-        if (changed || shipsChanged || lastSystem != system || now < lastForecast || now >= lastForecast + 1) {
+        livePlan = selected != null && selected.isLive() ? ClientOrbitalState.maneuverPlan(selectedShip) : null;
+        var single = armed == null ? draft : armed;
+        burns = livePlan != null ? livePlan.burns() : single == null ? List.of() : List.of(single);
+        if (selectedBurn == null || !burns.contains(selectedBurn)) {
+            selectedBurn = burns.stream().filter(burn -> burn.seconds() >= now).findFirst()
+                    .orElse(burns.isEmpty() ? null : burns.getFirst());
+        }
+        boolean expiredSinceForecast = burns.stream().anyMatch(burn -> burn.seconds() >= lastForecast && burn.seconds() < now);
+        if (changed || shipsChanged || lastSystem != system || now < lastForecast || now >= lastForecast + 1 || expiredSinceForecast) {
             lastSystem = system;
             lastForecast = now;
-            updateForecast(system, selected, node, now);
+            updateForecast(system, selected, now);
+            updateBudget(selected, now);
         }
         shipButton.active = ships.size() > 1 || selected == null && !ships.isEmpty();
         targetButton.active = true;
         focusShipButton.active = selected != null;
         hohmannButton.active = armed == null && window != null
-                && window.node().seconds() <= now + ManeuverNode.MAX_LEAD_SECONDS && window.node().valid();
-        clearButton.active = draft != null;
-        var budget = burnEstimate(selected, draft);
-        boolean liveSelected = selected != null && selected.isLive();
-        executeButton.setTooltip(liveSelected ? manualBurnTip : null);
-        executeButton.active = !liveSelected && !awaitingServer && armed == null && draft != null && draft.seconds() > now
+                && window.node().seconds() <= now + ManeuverNode.MAX_LEAD_SECONDS && window.node().valid()
+                && canAdd(window.node().seconds());
+        clearButton.visible = previousNode.visible = nextNode.visible = selectedBurn != null;
+        clearButton.active = armed == null && selectedBurn != null;
+        int index = selectedBurn == null ? -1 : burns.indexOf(selectedBurn);
+        previousNode.active = index > 0;
+        nextNode.active = index >= 0 && index < burns.size() - 1;
+        executeButton.visible = selected != null && livePlan == null && armed == null;
+        executeButton.active = executeButton.visible && !awaitingServer && draft != null && draft.seconds() > now
                 && forecast != null && forecast.preview() != null && !forecast.preview().legs().isEmpty()
-                && budget != null && budget.supplies(draft.deltaV().length());
-        cancelButton.active = !awaitingServer && armed != null;
+                && budget != null && budget.supplied() && budget.seconds() > 0 && !propulsion.thrustCancels();
+        cancelButton.visible = armed != null;
+        cancelButton.active = cancelButton.visible && !awaitingServer;
+        refreshFields(now);
     }
 
-    private void updateForecast(OrbitalSystem system, @Nullable OrbitalMapShip selected, @Nullable ManeuverNode node, double now) {
+    private void updateBudget(@Nullable OrbitalMapShip selected, double now) {
+        liveStage = -1;
+        propulsion = selected == null ? null : selected.propulsion().orElse(null);
+        budget = null;
+        if (selected == null || selectedBurn == null || isExpired(selectedBurn, now)) {
+            return;
+        }
+        if (selected.isLive()) {
+            var ship = liveEntity(selected);
+            if (ship != null) {
+                if (fuelRequestDelay == 0 && minecraft.player != null && minecraft.player.getVehicle() == ship) {
+                    FuelTransferClient.requestReading(ship);
+                    fuelRequestDelay = 20;
+                }
+                liveStage = ship.activeStage();
+                var reading = fuel != null && fuel.shipId() == ship.getId() ? fuel.reading() : null;
+                propulsion = OrbitalShipPropulsion.estimateLive(ship, reading);
+            }
+        }
+        if (propulsion != null) {
+            budget = ManeuverBudget.estimate(propulsion, burns, selectedBurn, now);
+        }
+    }
+
+    private void updateForecast(OrbitalSystem system, @Nullable OrbitalMapShip selected, double now) {
         CelestialBody targetBody = target == null || target.body() == null ? null : system.findBody(target.body());
         var targetShip = target == null ? null : ships.get(target.ship());
         var selectedOrbit = selected == null ? null : selected.orbit();
@@ -207,8 +299,10 @@ final class OrbitalMapScreen extends Screen {
         var current = selectedOrbit == null ? null : new OrbitalMapOrbits(system, selectedOrbit);
         var destination = targetOrbit == null ? null : new OrbitalMapOrbits(system, targetOrbit);
         var reference = destination == null ? OrbitVector.NORTH : destination.normal();
-        forecast = current == null ? null : OrbitalMapForecast.calculate(current, selected.isLive(),
-                OrbitalMapOrbits.maneuver(node), reference, now);
+        forecast = current == null ? null : OrbitalMapForecast.calculatePlan(current, selected.isLive(), burns, reference, now);
+        if (livePlan != null && forecast != null) {
+            livePlan.rememberPositions(forecast);
+        }
         targetForecast = targetShip == null || destination == null ? null
                 : OrbitalMapForecast.calculate(destination, targetShip.isLive(),
                         OrbitalMapOrbits.maneuver(targetShip.maneuver().orElse(null)),
@@ -237,9 +331,8 @@ final class OrbitalMapScreen extends Screen {
         graphics.drawString(font, title, 8, 8, WHITE);
         var clock = text("clock", duration(now));
         graphics.drawString(font, clock, width - 8 - font.width(clock), 8, MUTED);
-        var selected = selectedView();
-        var node = selected == null ? draft : selected.maneuver().orElse(draft);
-        var data = new OrbitalMapScene.Data(selectedShip, target, forecast, targetForecast, approach, node, nodeSelected, selectedMarker);
+        var data = new OrbitalMapScene.Data(selectedShip, target, forecast, targetForecast, approach, burns, selectedBurn,
+                livePlan, armed != null, dragPath, selectedMarker);
         var main = minecraft.getMainRenderTarget();
         scene.render(graphics, font, mapBounds, main.viewWidth / (double) width, main.viewHeight / (double) height,
                 mouseX, mouseY, ClientOrbitalState.system(), ships, data, now);
@@ -272,30 +365,33 @@ final class OrbitalMapScreen extends Screen {
         double altitude = live ? selected.position(system, now).distanceTo(system.bodyState(body.id(), now).position()) - body.radius()
                 : system.relativeState(orbit, now).position().length() - body.radius();
         var altitudeText = text("altitude", altitude(altitude, live));
+        int line = 52;
         panelLine(graphics, text("selected", shortId(selectedShip), bodyName(body.id())), 52, SHIP);
         if (elements == null) {
-            panelLine(graphics, text(selected.status() == OrbitalMapShip.FlightStatus.LANDED ? "landed" : "vertical_flight"), 64, WHITE);
-            panelLine(graphics, altitudeText, 76, WHITE);
+            panelLine(graphics, text(selected.status() == OrbitalMapShip.FlightStatus.LANDED ? "landed" : "vertical_flight"),
+                    line + panelRow, WHITE);
+            panelLine(graphics, altitudeText, line + 2 * panelRow, WHITE);
         } else {
             double periapsis = elements.periapsis() - body.radius();
             boolean showPeriapsis = !live || periapsis >= 0;
             panelPair(graphics, showPeriapsis ? text("periapsis", altitude(periapsis, live)) : altitudeText,
-                    text("apoapsis", altitude(elements.apoapsis() - body.radius(), live)), 64);
+                    text("apoapsis", altitude(elements.apoapsis() - body.radius(), live)), line + panelRow);
             var impact = forecast == null ? null : forecast.coast().impact();
             var period = text("period", duration(elements.period(body.gravitationalParameter())));
             if (impact != null) {
-                panelLine(graphics, text("surface_time", duration(impact.seconds() - now)), 76, WHITE);
+                panelLine(graphics, text("surface_time", duration(impact.seconds() - now)), line + 2 * panelRow, WHITE);
             } else if (showPeriapsis) {
-                panelPair(graphics, altitudeText, period, 76);
+                panelPair(graphics, altitudeText, period, line + 2 * panelRow);
             } else {
-                panelLine(graphics, period, 76, WHITE);
+                panelLine(graphics, period, line + 2 * panelRow, WHITE);
             }
         }
-        panelLine(graphics, target == null ? text("no_target") : text("target", target.label()), 88, TARGET);
+        panelLine(graphics, target == null ? text("no_target") : text("target", target.label()), line + 3 * panelRow, TARGET);
         if (window != null) {
-            panelLine(graphics, text("phase", degrees(window.currentPhase()), degrees(window.departurePhase())), 100, TARGET);
+            panelLine(graphics, text("phase", degrees(window.currentPhase()), degrees(window.departurePhase())),
+                    line + 4 * panelRow, TARGET);
         } else if (phase != null) {
-            panelLine(graphics, text("phase_only", degrees(phase)), 100, TARGET);
+            panelLine(graphics, text("phase_only", degrees(phase)), line + 4 * panelRow, TARGET);
         }
         if (approach != null) {
             var label = "closest";
@@ -303,53 +399,71 @@ final class OrbitalMapScreen extends Screen {
                     && approach.distance() < system.sphereOfInfluence(target.body())) {
                 label = "encounter";
             }
-            panelLine(graphics, text(label, distance(approach.distance()), number(approach.relativeSpeed(), 0)), 112, TARGET);
+            panelLine(graphics, text(label, distance(approach.distance()), number(approach.relativeSpeed(), 0)),
+                    line + 5 * panelRow, TARGET);
             panelLine(graphics, text(approach.contact() ? "surface_time" : "approach_time",
-                    duration(approach.seconds() - now)), 124, MUTED);
+                    duration(approach.seconds() - now)), line + 6 * panelRow, MUTED);
         }
 
-        if (elements == null) {
+        if (selectedBurn == null) {
+            if (elements != null) {
+                panelLine(graphics, window == null ? text("place_node")
+                        : text("window", duration(window.node().seconds() - now)), nodeTop + 6, MUTED);
+            }
+            if (propulsion != null && !live) {
+                panelLine(graphics, text("propellant", number(propulsion.fuel(), 1), energy(propulsion.electric())),
+                        nodeTop + 22, MUTED);
+            }
             return;
         }
-        var armed = selected.maneuver().orElse(null);
-        var node = armed == null ? draft : armed;
-        if (node == null) {
-            panelLine(graphics, window == null ? text("place_node")
-                    : text("window", duration(window.node().seconds() - now)), 137, MUTED);
-        } else {
-            boolean burning = armed != null && node.seconds() < Math.max(now, elements.epochSeconds());
-            var label = armed != null ? "armed" : node.seconds() < now ? "expired" : "node";
-            var summary = burning ? text("burning", number(node.deltaV().length(), 2))
-                    : text(label, duration(node.seconds() - now), number(node.deltaV().length(), 1));
-            panelLine(graphics, summary, 137, PLAN);
-            for (int i = 0; i < AXES.length; i++) {
-                int y = AXIS_TOP + i * AXIS_HEIGHT;
-                if (armed == null) {
-                    graphics.fill(panelLeft + 5, y, panelLeft + panelWidth - 5, y + AXIS_HEIGHT - 1,
-                            draggingAxis == i ? 0xff4b412f : 0xff293449);
-                }
-                double deltaV = node.deltaV().get(AXES[i]);
-                panelLine(graphics, text(AXIS_NAMES[i], String.format(Locale.ROOT, "%+.1f", deltaV)), y + 2, WHITE);
-            }
+        var node = selectedBurn;
+        boolean expired = isExpired(node, now);
+        int color = expired ? OrbitalMapScene.EXPIRED : PLAN;
+        graphics.drawCenteredString(font, text("node_count", burns.indexOf(node) + 1, burns.size()), panelLeft + 42,
+                nodeTop + 4, color);
+        for (int axis = 0; axis < AXES.length; axis++) {
+            int y = axisY(axis) + 2;
+            panelLine(graphics, text(AXIS_NAMES[axis]), y, expired ? color : OrbitalMapScene.axisColor(axis));
+            graphics.drawString(font, text("delta_v_unit"), panelLeft + panelWidth - 29, y, MUTED);
         }
-        var budget = burnEstimate(selected, node);
-        var propulsion = selected.propulsion().orElse(null);
-        if (propulsion != null && propulsion.thrustCancels()) {
-            panelLine(graphics, text("result.no_thrust"), 186, PLAN);
-        } else if (!live && node != null && node.deltaV().lengthSqr() > 0) {
-            double deltaV = node.deltaV().length();
-            if (budget != null && budget.supplies(deltaV)) {
-                panelLine(graphics, text("burn", number(budget.seconds(), 2), number(budget.fuel(), 1),
-                        energy(budget.electric())), 186, PLAN);
-            } else if (propulsion != null && propulsion.electricityLimits(deltaV)) {
-                panelLine(graphics, text("result.insufficient_electricity"), 186, PLAN);
-            } else {
-                panelLine(graphics, text("result.insufficient_fuel"), 186, PLAN);
+        var amount = number(node.deltaV().length(), 2);
+        boolean burning = armed != null && elements != null && node.seconds() < Math.max(now, elements.epochSeconds());
+        var summary = expired ? text("expired_delta_v", amount) : burning ? text("burning", amount)
+                : text(armed == null ? "node" : "armed", duration(node.seconds() - now), amount);
+        panelLine(graphics, summary, nodeTop + 62, color);
+        if (expired || !burning && !hasPlacement(node)) {
+            if (!expired) {
+                panelLine(graphics, text("node_unreachable"), nodeTop + 74, MUTED);
             }
-        } else if (propulsion != null) {
-            panelLine(graphics, text("propellant", number(propulsion.fuel(), 1), energy(propulsion.electric())),
-                    186, MUTED);
+            return;
         }
+        if (budget == null) {
+            panelLine(graphics, text("no_propulsion_estimate"), nodeTop + 74, MUTED);
+            return;
+        }
+        if (!live && propulsion.thrustCancels()) {
+            panelLine(graphics, text("result.no_thrust"), nodeTop + 74, RED);
+            return;
+        }
+        boolean supplied = budget.supplied();
+        var burn = live ? text(supplied ? "burn_time" : "burn_until_empty", number(budget.seconds(), 2))
+                : text("burn", number(budget.seconds(), 2), number(budget.fuel(), 1), energy(budget.electric()));
+        panelLine(graphics, burn, nodeTop + 74, supplied ? WHITE : RED);
+        if (live) {
+            var remaining = number(Math.abs(budget.remainingDeltaV()), 2);
+            var label = supplied ? liveStage < 0 ? text("stage_remaining", remaining)
+                    : text("stage_number_remaining", liveStage + 1, remaining)
+                    : text("stage_shortfall", remaining);
+            panelLine(graphics, label, nodeTop + 86, supplied ? SHIP : RED);
+        } else if (!supplied) {
+            var key = propulsion.electricityLimits(node.deltaV().length()) ? "result.insufficient_electricity"
+                    : "result.insufficient_fuel";
+            panelLine(graphics, text(key), nodeTop + 86, RED);
+        }
+    }
+
+    private boolean hasPlacement(Burn burn) {
+        return forecast != null && forecast.nodes().stream().anyMatch(node -> node.burn().equals(burn));
     }
 
     private void panelLine(GuiGraphics graphics, Component value, int y, int color) {
@@ -387,15 +501,28 @@ final class OrbitalMapScreen extends Screen {
             return true;
         }
         if (inMap(x, y) && (button == 0 || button == 1)) {
+            if (getFocused() instanceof EditBox) {
+                setFocused(null);
+                refreshFields(ClientOrbitalState.orbitSeconds(0));
+            }
             mapPress = button;
             dragged = false;
+            var maneuver = button == 0 ? scene.maneuverAt(x, y) : null;
+            pressedManeuver = maneuver != null && burns.contains(maneuver.burn());
+            if (pressedManeuver) {
+                selectBurn(maneuver.burn());
+                rotating = false;
+                lastContact = null;
+                if (canEdit(ClientOrbitalState.orbitSeconds(0))) {
+                    draggingHandle = maneuver.handle();
+                    if (draggingHandle == null) {
+                        startMovingNode();
+                    }
+                }
+                return true;
+            }
             rotating = button == 1 || scene.contactAt(x, y) == null && scene.markerAt(x, y) == null
                     && !Double.isFinite(orbitAt(x, y));
-            return true;
-        }
-        if (button == 0 && draft != null && x >= panelLeft && x < panelLeft + panelWidth
-                && y >= AXIS_TOP && y < AXIS_TOP + AXES.length * AXIS_HEIGHT) {
-            draggingAxis = (int) (y - AXIS_TOP) / AXIS_HEIGHT;
             return true;
         }
         return super.mouseClicked(x, y, button);
@@ -407,7 +534,7 @@ final class OrbitalMapScreen extends Screen {
 
     private double orbitAt(double x, double y) {
         double now = ClientOrbitalState.orbitSeconds(0);
-        return scene.orbitAt(x, y, now + OrbitalPlanner.NODE_LEAD_SECONDS, now + ManeuverNode.MAX_LEAD_SECONDS);
+        return scene.orbitAt(x, y, now + OrbitalPlanner.NODE_LEAD_SECONDS, now + ManeuverNode.MAX_LEAD_SECONDS, false);
     }
 
     private void clickMap(double x, double y) {
@@ -424,19 +551,15 @@ final class OrbitalMapScreen extends Screen {
         } else {
             var mark = scene.markerAt(x, y);
             if (mark != null) {
-                if (mark.equals(MarkerKey.NODE)) {
-                    nodeSelected = !nodeSelected;
-                } else {
-                    selectedMarker = mark.equals(selectedMarker) ? null : mark;
-                }
+                selectedMarker = mark.equals(selectedMarker) ? null : mark;
                 lastContact = null;
                 return;
             }
             var selected = selectedView();
-            if (selected != null && selected.maneuver().isEmpty()) {
+            if (selected != null && armed == null) {
                 double seconds = orbitAt(x, y);
-                if (Double.isFinite(seconds)) {
-                    setDraft(new ManeuverNode(seconds, draft == null ? Vec3.ZERO : draft.deltaV()));
+                if (Double.isFinite(seconds) && canAdd(seconds)) {
+                    changeNode(null, new Burn(seconds, draft == null ? OrbitVector.ZERO : draft.deltaV()));
                     lastContact = null;
                     return;
                 }
@@ -461,15 +584,17 @@ final class OrbitalMapScreen extends Screen {
             dragged = true;
             if (rotating) {
                 scene.rotate(dx, dy);
+            } else if (canEdit(ClientOrbitalState.orbitSeconds(0))) {
+                if (draggingHandle != null) {
+                    double sensitivity = hasShiftDown() ? 0.1 : hasControlDown() ? 10 : 2;
+                    int axis = draggingHandle.axis();
+                    double value = Math.clamp(component(selectedBurn, axis) + sensitivity * draggingHandle.motion(dx, dy),
+                            -ManeuverNode.MAX_COMPONENT, ManeuverNode.MAX_COMPONENT);
+                    changeComponent(axis, Math.round(value * 1000) / 1000.0);
+                } else if (dragPath != null) {
+                    moveNode(x, y);
+                }
             }
-            return true;
-        }
-        if (button == 0 && draggingAxis >= 0 && draft != null) {
-            var axis = AXES[draggingAxis];
-            double sensitivity = hasShiftDown() ? 0.1 : hasControlDown() ? 10 : 2;
-            double value = Math.clamp(draft.deltaV().get(axis) + dx * sensitivity,
-                    -ManeuverNode.MAX_COMPONENT, ManeuverNode.MAX_COMPONENT);
-            setDraft(new ManeuverNode(draft.seconds(), draft.deltaV().with(axis, value)));
             return true;
         }
         return super.mouseDragged(x, y, button, dx, dy);
@@ -482,13 +607,11 @@ final class OrbitalMapScreen extends Screen {
         }
         if (mapPress == button) {
             mapPress = -1;
-            if (button == 0 && !dragged && inMap(x, y)) {
+            dragPath = null;
+            draggingHandle = null;
+            if (button == 0 && !dragged && !pressedManeuver && inMap(x, y)) {
                 clickMap(x, y);
             }
-            return true;
-        }
-        if (button == 0 && draggingAxis >= 0) {
-            draggingAxis = -1;
             return true;
         }
         return super.mouseReleased(x, y, button);
@@ -520,6 +643,11 @@ final class OrbitalMapScreen extends Screen {
             if (menu.keyPressed(key, scanCode, modifiers)) {
                 return true;
             }
+        }
+        if (getFocused() instanceof EditBox && (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER)) {
+            setFocused(null);
+            refreshFields(ClientOrbitalState.orbitSeconds(0));
+            return true;
         }
         return super.keyPressed(key, scanCode, modifiers);
     }
@@ -573,7 +701,7 @@ final class OrbitalMapScreen extends Screen {
 
     private void planTransfer() {
         if (window != null) {
-            setDraft(window.node());
+            changeNode(null, OrbitalMapOrbits.maneuver(window.node()));
         }
     }
 
@@ -586,8 +714,13 @@ final class OrbitalMapScreen extends Screen {
             target = null;
         }
         draft = null;
+        burns = List.of();
+        selectedBurn = null;
+        fuel = null;
+        fuelRequestDelay = 0;
+        dragPath = null;
+        draggingHandle = null;
         feedback = null;
-        nodeSelected = false;
         selectedMarker = null;
         awaitingServer = false;
         lastForecast = Double.NEGATIVE_INFINITY;
@@ -597,18 +730,134 @@ final class OrbitalMapScreen extends Screen {
         return id != null && id.equals(selectedShip);
     }
 
-    private void setDraft(@Nullable ManeuverNode next) {
-        draft = next;
-        nodeSelected = next != null;
+    private boolean canAdd(double seconds) {
+        return livePlan == null || burns.size() < MAX_NODES
+                && burns.stream().noneMatch(burn -> Math.abs(burn.seconds() - seconds) < MIN_NODE_GAP);
+    }
+
+    private void cycleNode(int step) {
+        int index = burns.indexOf(selectedBurn) + step;
+        selectBurn(burns.get(index));
+    }
+
+    private void selectBurn(Burn burn) {
+        if (!burn.equals(selectedBurn)) {
+            selectedBurn = burn;
+            selectedMarker = null;
+            refresh(true);
+        }
+    }
+
+    private void changeNode(@Nullable Burn old, @Nullable Burn next) {
+        if (Objects.equals(old, next)) {
+            return;
+        }
+        selectedBurn = next;
+        if (livePlan == null) {
+            draft = next;
+        } else {
+            var updated = new ArrayList<>(burns);
+            int index = old == null ? -1 : updated.indexOf(old);
+            if (index >= 0) {
+                updated.remove(index);
+            }
+            if (next != null) {
+                updated.add(next);
+            } else if (!updated.isEmpty()) {
+                selectedBurn = updated.get(Math.min(index, updated.size() - 1));
+            }
+            livePlan.setBurns(updated);
+        }
         selectedMarker = null;
         feedback = null;
         refresh(true);
     }
 
-    private void send(Optional<ManeuverNode> node) {
+    private void startMovingNode() {
+        var ship = selectedView();
+        var conic = new OrbitalMapOrbits(ClientOrbitalState.system(), ship.orbit());
+        var earlier = burns.subList(0, burns.indexOf(selectedBurn));
+        var before = OrbitalMapForecast.calculatePlan(conic, ship.isLive(), earlier, null, ClientOrbitalState.orbitSeconds(0));
+        dragPath = before.planned();
+    }
+
+    private void moveNode(double x, double y) {
+        int index = burns.indexOf(selectedBurn);
+        double now = ClientOrbitalState.orbitSeconds(0);
+        double earliest = now + OrbitalPlanner.NODE_LEAD_SECONDS;
+        double latest = now + ManeuverNode.MAX_LEAD_SECONDS;
+        if (index > 0) {
+            earliest = Math.max(earliest, burns.get(index - 1).seconds() + MIN_NODE_GAP);
+        }
+        if (index + 1 < burns.size()) {
+            latest = Math.min(latest, burns.get(index + 1).seconds() - MIN_NODE_GAP);
+        }
+        double seconds = scene.orbitAt(x, y, earliest, latest, true);
+        if (Double.isFinite(seconds)) {
+            changeNode(selectedBurn, new Burn(seconds, selectedBurn.deltaV()));
+        }
+    }
+
+    private boolean canEdit(double now) {
+        var ship = selectedView();
+        return armed == null && !awaitingServer && selectedBurn != null && !isExpired(selectedBurn, now)
+                && ship != null && ship.orbit() != null;
+    }
+
+    private boolean isExpired(Burn burn, double now) {
+        return armed == null && burn.seconds() < now;
+    }
+
+    private void refreshFields(double now) {
+        updatingFields = true;
+        boolean visible = selectedBurn != null && selectedView() != null;
+        boolean editable = canEdit(now);
+        for (int axis = 0; axis < fields.length; axis++) {
+            var field = fields[axis];
+            field.visible = visible;
+            field.setEditable(editable);
+            if (visible && (!field.isFocused() || !editable)) {
+                String value = BigDecimal.valueOf(component(selectedBurn, axis)).stripTrailingZeros().toPlainString();
+                if (!field.getValue().equals(value)) {
+                    field.setValue(value);
+                }
+                field.setTextColor(WHITE);
+            }
+        }
+        updatingFields = false;
+    }
+
+    private void editComponent(int axis, String input) {
+        if (updatingFields || !canEdit(ClientOrbitalState.orbitSeconds(0))) {
+            return;
+        }
+        double value;
+        try {
+            value = Double.parseDouble(input.replace(',', '.'));
+        } catch (NumberFormatException ignored) {
+            fields[axis].setTextColor(RED);
+            return;
+        }
+        boolean valid = Math.abs(value) <= ManeuverNode.MAX_COMPONENT;
+        fields[axis].setTextColor(valid ? WHITE : RED);
+        if (valid) {
+            changeComponent(axis, value);
+        }
+    }
+
+    private static double component(Burn burn, int axis) {
+        return OrbitalMapOrbits.minecraftVector(burn.deltaV()).get(AXES[axis]);
+    }
+
+    private void changeComponent(int axis, double value) {
+        var deltaV = OrbitalMapOrbits.minecraftVector(selectedBurn.deltaV()).with(AXES[axis], value);
+        changeNode(selectedBurn, new Burn(selectedBurn.seconds(), OrbitalMapOrbits.vector(deltaV)));
+    }
+
+    private void send(Optional<Burn> node) {
         feedback = null;
         awaitingServer = true;
-        OrbitalNetworking.sendManeuver(selectedShip, node);
+        OrbitalNetworking.sendManeuver(selectedShip, node.map(OrbitalMapOrbits::node));
         refresh(false);
     }
 
@@ -620,18 +869,34 @@ final class OrbitalMapScreen extends Screen {
         }
     }
 
+    void receiveFuel(FuelTransferNetworking.Snapshot snapshot) {
+        if (minecraft.player != null && minecraft.player.getVehicle() instanceof AssembledShipEntity ship
+                && snapshot.shipId() == ship.getId() && selectedShipEquals(ship.getUUID())) {
+            fuel = snapshot;
+            updateBudget(selectedView(), ClientOrbitalState.orbitSeconds(0));
+        }
+    }
+
     @Nullable
     private OrbitalMapShip selectedView() {
         return ships.get(selectedShip);
     }
 
     @Nullable
-    private static VacuumPropulsion.Burn burnEstimate(@Nullable OrbitalMapShip selected, @Nullable ManeuverNode node) {
-        if (selected == null || node == null) {
-            return null;
+    private AssembledShipEntity liveEntity(OrbitalMapShip selected) {
+        var id = selected.sample().ship();
+        if (minecraft.player != null && minecraft.player.getRootVehicle() instanceof AssembledShipEntity ship
+                && id.equals(ship.getUUID())) {
+            return ship;
         }
-        return selected.propulsion().filter(propulsion -> !propulsion.thrustCancels())
-                .map(propulsion -> propulsion.estimate(node.deltaV().length())).orElse(null);
+        if (minecraft.level != null) {
+            for (var entity : minecraft.level.entitiesForRendering()) {
+                if (entity instanceof AssembledShipEntity ship && id.equals(ship.getUUID())) {
+                    return ship;
+                }
+            }
+        }
+        return null;
     }
 
     private List<UUID> sortedShips() {

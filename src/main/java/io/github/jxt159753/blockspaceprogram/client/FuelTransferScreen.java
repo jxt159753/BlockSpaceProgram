@@ -85,7 +85,7 @@ final class FuelTransferScreen extends Screen {
             rebuildButtons();
         }
         if (ticks++ % 5 == 0) {
-            send(Action.READ);
+            FuelTransferClient.requestReading(ship);
         }
     }
 

@@ -75,6 +75,66 @@ public class OrbitalMapForecastTest {
     }
 
     @Test
+    public void ordersNodesAndUsesTheArrivalConicForLunarCapture() {
+        var home = OrbitalSystem.legacy().body(OrbitalSystem.MOTHER_PLANET);
+        double mu = home.gravitationalParameter();
+        double parking = 69_000;
+        double lunarRadius = 590_000;
+        double transferAxis = (parking + lunarRadius) / 2;
+        double transferTime = OrbitalPlanner.hohmannTransferSeconds(transferAxis, mu);
+        double launchTime = 65;
+        double lunarPhase = Math.PI - Math.sqrt(mu / lunarRadius) / lunarRadius * (transferTime + launchTime)
+                + Math.sqrt(mu / parking) / parking * launchTime - 0.24;
+        var system = OrbitalSystem.withMoonOrbit(homeOrbit(lunarRadius, 0, 0, lunarPhase).elements());
+        var initial = new OrbitalMapOrbits(system, homeOrbit(parking, 0, 0, 0));
+        double boost = Math.sqrt(mu / parking) * (Math.sqrt(lunarRadius / transferAxis) - 1);
+        var departure = new Burn(launchTime, new OrbitVector(boost, 0, 0));
+        var flyby = OrbitalMapForecast.calculate(initial, true, departure, OrbitVector.NORTH, 1).preview();
+        var arrival = flyby.legs().stream().filter(leg -> leg.conic().center().equals(OrbitalSystem.MOON))
+                .findFirst().orElseThrow().conic();
+        double periapsis = flyby.markers().stream().filter(marker -> marker.kind() == Kind.PERIAPSIS
+                        && marker.body().equals(OrbitalSystem.MOON))
+                .findFirst().orElseThrow().seconds();
+        var moon = system.body(OrbitalSystem.MOON);
+        var entry = arrival.relative(periapsis);
+        double captureDeltaV = Math.sqrt(moon.gravitationalParameter() / entry.position().length()) - entry.velocity().length();
+        var capture = new Burn(periapsis, new OrbitVector(captureDeltaV, 0, 0));
+        var expired = new Burn(0, new OrbitVector(5_000, 0, 0));
+
+        var plan = OrbitalMapForecast.calculatePlan(initial, true, List.of(capture, expired, departure), OrbitVector.NORTH, 1);
+
+        assertEquals(List.of(departure, capture), plan.nodes().stream().map(OrbitalMapForecast.Node::burn).toList());
+        assertEquals(launchTime, plan.departure().to(), 0);
+        var second = plan.nodes().getLast();
+        var incoming = plan.nodes().getFirst().after().legs().getLast();
+        var closed = second.after().legs().getFirst();
+        assertEquals(OrbitalSystem.MOON, incoming.conic().center());
+        assertEquals(OrbitalSystem.MOON, closed.conic().center());
+        assertEquals(periapsis, incoming.to(), 0);
+        assertEquals(periapsis, closed.from(), 0);
+        assertEquals(0, incoming.points().getLast().position().subtract(second.position()).length(), 1e-6);
+        assertEquals(0, closed.points().getFirst().position().subtract(second.position()).length(), 1e-6);
+        var atBurn = incoming.conic().relative(periapsis);
+        assertEquals(ManeuverFrame.from(atBurn.position(), atBurn.velocity()), second.frame());
+        assertEquals(1, second.after().legs().size());
+        assertEquals(closed.conic().period(), closed.to() - closed.from(), 1e-8);
+        var end = closed.conic().relative(closed.to());
+        assertEquals(0, end.position().subtract(atBurn.position()).length(), 1e-6);
+    }
+
+    @Test
+    public void convertsVelocityAlignedComponentsOnAnEccentricOrbit() {
+        var frame = ManeuverFrame.from(new OrbitVector(4, 0, 0), new OrbitVector(3, 4, 0));
+        var components = new OrbitVector(10, -3, 5);
+        var impulse = frame.toInertial(components);
+        assertEquals(10, impulse.dot(frame.prograde()), 1e-12);
+        assertEquals(-3, impulse.dot(frame.normal()), 1e-12);
+        assertEquals(5, impulse.dot(frame.radialOut()), 1e-12);
+        assertTrue(frame.radialOut().x() > 0);
+        assertEquals(0, frame.prograde().dot(frame.radialOut()), 1e-12);
+    }
+
+    @Test
     public void patchesAtMostThreeTimesAndStopsAtTheNextBoundary() {
         var result = OrbitalMapForecast.calculate(new StepConic(0, 0), false, null, null, 0).coast();
         assertEquals(List.of(0, 1, 2, 3), result.legs().stream().map(leg -> leg.conic().center()).toList());

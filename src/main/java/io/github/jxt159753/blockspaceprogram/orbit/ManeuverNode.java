@@ -1,5 +1,8 @@
 package io.github.jxt159753.blockspaceprogram.orbit;
 
+import static io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapOrbits.minecraftVector;
+import static io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapOrbits.vector;
+
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -41,13 +44,8 @@ public record ManeuverNode(double seconds, Vec3 deltaV) {
 
     Orbit apply(OrbitalSystem system, Orbit orbit, double seconds, double fraction) {
         var before = system.relativeState(orbit, seconds);
-        Vec3 motion = before.velocity();
-        Vec3 momentum = before.position().cross(motion);
-        Vec3 prograde = motion.scale(1 / motion.length());
-        Vec3 normal = momentum.scale(1 / momentum.length());
-        Vec3 radialOut = prograde.cross(normal);
-        Vec3 velocity = motion.add(prograde.scale(deltaV.x * fraction)).add(normal.scale(deltaV.y * fraction))
-                .add(radialOut.scale(deltaV.z * fraction));
+        var axes = ManeuverFrame.from(vector(before.position()), vector(before.velocity()));
+        var velocity = before.velocity().add(minecraftVector(axes.toInertial(vector(deltaV).scale(fraction))));
         double mu = system.body(orbit.center()).gravitationalParameter();
         return new Orbit(orbit.center(), OrbitElements.fromState(mu, new OrbitalState(before.position(), velocity), seconds));
     }
