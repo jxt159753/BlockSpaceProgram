@@ -1655,11 +1655,7 @@ public final class SableShipFlight implements ShipFlightControl {
             for (int i = 0; i < lobes.size(); i++) {
                 var radial = radials.get(i);
                 if (radial.radial().lengthSquared() == 0) {
-                    int node = fairing.nodes().get(i);
-                    var links = fairing.links().stream().filter(index -> design.links().get(index).other(node) >= 0).toList();
-                    int fallback = links.stream().filter(index -> design.links().get(index).other(node) == fairing.support())
-                            .findFirst().orElse(links.getFirst());
-                    handled.remove(fallback);
+                    handled.remove(fairing.fallbackLink(design, fairing.nodes().get(i)));
                 } else {
                     kicksBySupport.computeIfAbsent(support, key -> new ArrayList<>()).add(new FairingLobe(lobes.get(i), radial));
                 }

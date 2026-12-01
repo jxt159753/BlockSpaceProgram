@@ -2,10 +2,14 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.Action;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction.Axis;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -43,6 +47,8 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     private HullAssembly.Target hullTarget;
     @Nullable
     private HullAssembly.Snapshot hullSnapshot;
+    private Map<BlockPos, Axis> clientFairingSeams = Map.of();
+    private boolean fairingUpdatePending;
     private ShipDesign design = ShipDesign.EMPTY;
     private int revision;
     private double seaLevelDensity;
@@ -248,6 +254,21 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         return design;
     }
 
+    public Map<BlockPos, Axis> fairingSeams() {
+        return hullSnapshot == null ? clientFairingSeams : hullSnapshot.fairingSeams();
+    }
+
+    public boolean fairingUpdatePending() {
+        return fairingUpdatePending;
+    }
+
+    public void requestFairingToggle(BlockPos fairing) {
+        if (!fairingUpdatePending) {
+            fairingUpdatePending = true;
+            PacketDistributor.sendToServer(new AssemblyNetworking.ToggleFairing(fairing, AssemblyNetworking.ConfirmHull.of(this)));
+        }
+    }
+
     public int revision() {
         return revision;
     }
@@ -291,6 +312,8 @@ public final class AssemblyMenu extends AbstractContainerMenu {
             design = state.design();
         }
         revision = state.revision();
+        clientFairingSeams = state.fairingSeams();
+        fairingUpdatePending = false;
         seaLevelDensity = state.seaLevelDensity();
         surfaceGravity = state.surfaceGravity();
         message = state.notice();
@@ -460,7 +483,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     }
 
     public void editHullStages(Action action, int index, int stage) {
-        if (isHullPreview() && !design.nodes().isEmpty()) {
+        if (isHullPreview() && !design.nodes().isEmpty() && !fairingUpdatePending) {
             design = editStages(design, action, index, stage);
         }
     }
@@ -483,11 +506,12 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         };
     }
 
-    void confirmHull(ServerPlayer player, AssemblyNetworking.ConfirmHull request) {
+    @Nullable
+    private HullAssembly.Inspection unchangedHull(ServerPlayer player, Map<BlockPos, Axis> fairingSeams) {
         if (hullTarget == null) {
-            return;
+            return null;
         }
-        var current = HullAssembly.inspect(hullTarget);
+        var current = HullAssembly.inspect(hullTarget, fairingSeams);
         var snapshot = current.snapshot();
         if (!Objects.equals(hullSnapshot, snapshot)) {
             hullSnapshot = snapshot;
@@ -499,8 +523,62 @@ public final class AssemblyMenu extends AbstractContainerMenu {
                 notice.append(" ").append(detail);
             }
             sync(player, notice.withStyle(ChatFormatting.GOLD));
+            return null;
+        }
+        return current;
+    }
+
+    void toggleFairing(ServerPlayer player, BlockPos id, AssemblyNetworking.ConfirmHull request) {
+        var current = unchangedHull(player, fairingSeams());
+        if (current == null || current.snapshot() == null) {
             return;
         }
+        var snapshot = current.snapshot();
+        var fairing = findFairing(snapshot.design(), id);
+        var staged = request.apply(snapshot.design());
+        if (fairing == null || staged == null) {
+            sync(player, "hull_invalid_stages", 0);
+            return;
+        }
+        var seams = new HashMap<>(snapshot.fairingSeams());
+        Axis nextSeam = HullFairings.ejectionAxis(fairing.axis(), seams.get(id));
+        if (nextSeam == HullFairings.seam(fairing.axis(), null)) {
+            seams.remove(id);
+        } else {
+            seams.put(id, nextSeam);
+        }
+        var updated = HullAssembly.inspect(hullTarget, seams);
+        var rebuilt = updated.snapshot();
+        var next = rebuilt == null ? null : findFairing(rebuilt.design(), id);
+        if (next == null) {
+            var error = updated.error();
+            if (error != null) {
+                player.displayClientMessage(error, true);
+            }
+            sync(player, "", 0, error);
+            return;
+        }
+        hullSnapshot = rebuilt;
+        design = HullFairings.retainStages(staged, rebuilt.design(), fairing, next);
+        revision++;
+        var direction = HullFairings.ejectionMessage(HullFairings.ejectionAxis(next.axis(), nextSeam));
+        player.displayClientMessage(direction, true);
+        var detail = updated.error() == null ? hullExhaustWarning(hullTarget, rebuilt) : updated.error();
+        sync(player, detail == null ? direction : direction.copy().append(" ").append(detail));
+    }
+
+    @Nullable
+    private static HullFairings.Group findFairing(ShipDesign design, BlockPos id) {
+        return HullFairings.groups(design).stream().filter(group -> group.valid() && group.id(design).equals(id))
+                .findFirst().orElse(null);
+    }
+
+    void confirmHull(ServerPlayer player, AssemblyNetworking.ConfirmHull request) {
+        var current = unchangedHull(player, request.fairingSeams());
+        if (current == null) {
+            return;
+        }
+        var snapshot = current.snapshot();
         if (current.error() != null || snapshot == null) {
             if (current.error() != null) {
                 player.displayClientMessage(current.error(), true);
@@ -548,7 +626,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
             }
         }
         PacketDistributor.sendToPlayer(player, new AssemblyNetworking.State(containerId, revision, design, feedback, count,
-                notice, density, gravity));
+                notice, density, gravity, fairingSeams()));
         if (history != null) {
             AssemblyNetworking.sendHistory(player, containerId, history.nextUndo(), history.nextRedo());
         }
