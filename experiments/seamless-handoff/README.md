@@ -15,7 +15,7 @@
 
 ## 环境与复测
 
-Minecraft 1.21.1、NeoForge 21.1.267、Sable 2.0.6、Java 21.0.11。客户端使用 Windows 11、GeForce RTX 5070 Laptop GPU 和 960×540 窗口。12 区块用原版渲染器。32 区块的光影组合为 Sodium 0.8.13、Iris 1.8.14-beta.1 和 Complementary Reimagined r5.5.1。
+本体基线为 `ddc3fa1`。Minecraft 1.21.1、NeoForge 21.1.267、Sable 2.0.6、Java 21.0.11。客户端使用 Windows 11、GeForce RTX 5070 Laptop GPU 和 960×540 窗口。12 区块用原版渲染器。32 区块的光影组合为 Sodium 0.8.13、Iris 1.8.14-beta.1 和 Complementary Reimagined r5.5.1。
 
 小船由指令舱、储箱和成品发动机组成，共 3 个节点。大船有 63 个节点和 8,188 个船体方块，包含成品发动机、整流罩和普通船体。测试指令把载人飞船放到交接高度附近，再由游戏正常触发交接。
 
@@ -36,16 +36,24 @@ Minecraft 1.21.1、NeoForge 21.1.267、Sable 2.0.6、Java 21.0.11。客户端使
 | 原版 12，基线 | 大 | 745–837 ms | 631–683 ms |
 | 原版 12，原型 | 小 | 53–234 ms | 8–18 ms |
 | 原版 12，原型 | 大 | 29–106 ms | 8–13 ms |
+| 单人原版 12，基线 | 小／大 | 593–886 ms | 564–747 ms |
+| 单人原版 12，原型 | 小／大 | 50–186 ms | 7–21 ms |
 | 光影 32，基线 | 小 | 520–824 ms | 6–67 ms |
 | 光影 32，基线 | 大 | 540–669 ms | 6–16 ms |
 | 光影 32，原型 | 小 | 595–992 ms | 5–68 ms |
 | 光影 32，原型 | 大 | 550–771 ms | 7–19 ms |
 
-原版一次母星上升基线中，释放区块缓冲用了 234 ms，创建区段网格和缓冲用了 373 ms，`Services.create` 用了 0.60 ms。同一组的原型首个目标世界画面在 65 ms 出现，Sable 船体在 561 ms 定型。大型母星再入时，原型在约 20 ms 显示首帧，约 4.6 秒换回真实子层级。Iris 测试中，`setLevel` 仍耗时数百毫秒。反编译 Iris 1.8.14-beta.1 确认 `MixinMinecraft_PipelineManagement.iris$resetPipeline` 在切换维度时调用 `PipelineManager.destroyPipeline` 和 `preparePipeline`。这是源码定位，单个 Iris 方法的耗时尚未单独测量。
+原版一次母星上升基线中，释放区块缓冲用了 234 ms，创建区段网格和缓冲用了 373 ms，`Services.create` 用了 0.60 ms。同一组的原型首个目标世界画面在 65 ms 出现，Sable 船体在 561 ms 定型。大型母星再入时，原型在约 20 ms 显示首帧，约 4.6 秒换回真实子层级。
+
+Iris 1.8.14-beta.1 的 `MixinMinecraft_PipelineManagement.iris$resetPipeline` 在切换维度时调用 `PipelineManager.destroyPipeline` 和 `preparePipeline`。贴图修正后的五次光影复测中，销毁管线耗时 10–18 ms，准备管线耗时 397–586 ms。
+
+表格列出完整场景组。另一次光影小船点火补录在交接前后窗口内录到 4.21 秒的最长帧，`setLevel` 用了 587 ms。该长帧的其余耗时尚未定位。
+
+原始 60 fps 光影录像里，短时间内仍出现多帧画面几乎相同。表中取载荷前 0.2 秒到载荷后 2 秒，缩小世界画面后用相邻帧的平均像素差不大于 0.10 判定。录像为固定帧率，数据包含采样产生的重复帧。 [录像逐帧比较](evidence/frame-repeats.csv)
 
 ### 服务端超过 50 ms
 
-大型飞船的 `restoreFromOrbit` 单次就超过 100 ms。12 区块专用服有一次大型下降总耗时约 3.8 秒，`restoreFromOrbit` 约 162 ms。该样本未对余下阶段单独计时。
+大型飞船的 `restoreFromOrbit` 单次就超过 100 ms。12 区块专用服中，大船下降的基线和原型各有一次总耗时超过 3 秒。原型样本总耗时 4.34 秒，`restoreFromOrbit` 占 143 ms，`changeDimension` 占 2.27 ms，移除旧船占 0.63 ms。其余开销尚未定位。
 
 Sable 2.0.6 的 `SubLevelContainer.allocateNewSubLevel` 创建 plot 后触发 `SubLevelPhysicsSystem.onSubLevelAdded`。观察者调用 `ServerSubLevel.buildMassTracker` 和 `PhysicsPipeline.add`。公开的 `SubLevelPhysicsSystem.setPaused(boolean)` 暂停整个维度的物理系统。检查的 `ServerSubLevel`、`RigidBodyHandle` 和 `PhysicsPipeline` 公开方法里，未找到让单个已建子层级保持停用并随时激活的入口。可以先在越阈前计算目标碰撞格和质量。拆分 plot 方块写入之前，要验证未完成的子层级如何参与物理、区块跟踪和清理。
 
@@ -55,7 +63,14 @@ Sable 2.0.6 的 `SubLevelContainer.allocateNewSubLevel` 创建 plot 后触发 `S
 - 位姿表的 `raw_error` 比较替身外推与首个可用的 Sable 位姿。`last_proxy_to_real` 是最后显示的替身和切换帧间的差，包含帧间真实运动。大船下降需要明显的位置修正。现有数据无法确认 0.05 格和 0.1° 目标。 [位姿记录](evidence/pose.csv)
 - 上升后仍能看到母星的区块叠加。日志记录了下降时新叠加块开始淡入的时点。原版和光影均绘出了替身和轨道天空。HUD 在重新骑乘前会短暂少显示飞行数据。原版粒子随维度卸载而清空，替身绘制的是几何喷流。
 - 在光影下的点火大船截图中，取两侧各自从 `(465, 197)` 开始的 10×10 像素船体区域。截图 Rec.709 亮度均值由 216.76 降至 179.50，差 17.2%。这是旧帧与首个替身帧的样本。切换到真实船体的亮度差和各喷口的长宽差尚未逐项量化。 [点火大船截图](evidence/iris32-large-powered-up.jpg)
-- 波形以 48 kHz PCM 录制，按 5 ms 窗口对比交接前电平。32 区块的基线大船有约 695 ms 的近静音间隔，原型大船样本未检出近静音间隔。原型小船同组的交接前音量不足以测断音。录音左声道为基线，右声道为原型。 [录音测量](evidence/audio.csv) · [双声道录音](evidence/iris32-large-engine.wav)
+- 波形以 48 kHz PCM 录制，按 5 ms 窗口对比交接前电平。32 区块光影基线在小船、大船分别录到 655 ms、695 ms 的近静音间隔。原型大船和补录的新小船均未检出近静音间隔。双声道录音左侧为基线，右侧为原型。 [录音测量](evidence/audio.csv) · [小船录音](evidence/iris32-small-engine.wav) · [大船录音](evidence/iris32-large-engine.wav)
+- 贴图修正后的光影大船点火复测在替身帧记录到 `proxy_engine` 和 `proxy_rcs`。两者使用交接前的喷口状态。光影复测日志里未再出现升空时的旧贴图绑定错误。
+
+## 接收界面和兼容性
+
+- 32 秒延时测试中，鼠标保持捕获。测试向原版鼠标流程注入两次位移，首次位移在载荷后 3.393 秒进入摄像机。提示在 5.004 秒出现，原版接收界面在 30.045 秒退出。测试延后了替身交回真船的时点。玩家在目标区块尚未到达时的落体状态还需单独复测。 [角落提示](evidence/wait-corner.jpg)
+- 仅装普通 JAR 的客户端连接实验专用服，使用 `FlightLoading` 完成母星入轨。无 Sable 的实验专用服启动成功。没有飞船交接载荷的下界传送仍走原版接收界面。
+- `./gradlew build` 和 `./gradlew -PseamlessHandoff build` 均通过。JAR 检查确认普通构建里没有原型类和实验 Mixin 配置。
 
 ## 并排录像
 

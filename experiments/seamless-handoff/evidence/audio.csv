@@ -6,3 +6,9 @@ baseline-dedicated-32,large,powered-up,99.9,4.0,695,14.3219
 live-single-12,small,powered-up,0.5,,,0.5275
 live-single-12,large,powered-up,0.5,,,13.633
 baseline-single-12,small,powered-up,0.5,,,1.0292
+baseline-single-12,large,powered-up,0.5,,,10.3336
+baseline-dedicated-power,small,powered-up,319.1,12.8,645,1.2183
+baseline-dedicated-power,large,powered-up,0.5,,,9.414
+recheck-iris32,large,powered-up,0.5,,,7.5362
+recheck-vanilla12,large,powered-up,0.5,,,9.1141
+live-iris-power,small,powered-up,286.3,11.5,0,1.158
