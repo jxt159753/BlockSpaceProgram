@@ -79,7 +79,9 @@ public final class LiveShipHandoff {
     private long sampleAt;
     private double presented;
     private long trackingAt;
-    private long readyAt;
+    private boolean drewProxy;
+    private boolean aligned;
+    private int alignedFrames;
     private long matchedAt;
     private double yaw;
     private double pitch;
@@ -252,12 +254,6 @@ public final class LiveShipHandoff {
         var estimate = t.estimate();
         var ship = t.destination();
         var actual = ship == null ? null : SableShipRendering.handoffPose(ship, partialTick);
-        boolean ready = actual != null && SableShipCamera.handoffReady(game, ship, t.payload.marker().seated());
-        if (!ready) {
-            t.readyAt = 0;
-        } else if (t.readyAt == 0) {
-            t.readyAt = now;
-        }
         var track = actual == null ? t.trackingPose(partialTick) : actual;
         if (track == null) {
             t.trackingAt = 0;
@@ -265,21 +261,25 @@ public final class LiveShipHandoff {
             t.pose = estimate;
         } else {
             if (t.trackingAt == 0) {
-                t.trackingAt = now;
+                // There is no displayed proxy to reconcile when the true pose is ready for the first frame.
+                t.trackingAt = !t.drewProxy && actual != null ? now - MATCH_NS : now;
             }
             // Keep both ends of the blend moving until the destination plot can take over.
             t.matchWeight = smooth(now - t.trackingAt, MATCH_NS);
             t.pose = t.matchWeight == 1 ? track : estimate.blend(track, t.matchWeight);
-            // Give the proxy time to draw with the destination's HUD and effects before the swap.
-            if (t.matchWeight == 1 && ready && now - t.readyAt >= MATCH_NS) {
-                t.matchedAt = now;
-                if (t.loops != null) {
-                    ShipSoundClient.putLoops(ship, t.loops);
-                    t.loops = null;
-                }
-                FlightCaptionClient.resumeAfterHandoff();
-                ShipFlightClient.handoffReady(ship);
+        }
+        t.aligned = t.matchWeight == 1 && actual != null
+                && SableShipCamera.handoffReady(game, ship, t.payload.marker().seated());
+        if (!t.aligned) {
+            t.alignedFrames = 0;
+        } else if (t.alignedFrames >= 3) {
+            t.matchedAt = now;
+            if (t.loops != null) {
+                ShipSoundClient.putLoops(ship, t.loops);
+                t.loops = null;
             }
+            FlightCaptionClient.resumeAfterHandoff();
+            ShipFlightClient.handoffReady(ship);
         }
         var desired = t.attachedView();
         if (t.matchedAt != 0) {
@@ -372,6 +372,11 @@ public final class LiveShipHandoff {
             var stack = event.getPoseStack();
             var buffers = Minecraft.getInstance().renderBuffers().bufferSource();
             t.renderModel(stack, event.getCamera(), buffers, false);
+            t.drewProxy = true;
+            if (t.aligned) {
+                // Count drawn frames: a long renderer frame can outlast the entire pose blend.
+                t.alignedFrames++;
+            }
         } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL && t == null) {
             capture(event.getCamera());
         }
