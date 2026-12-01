@@ -247,7 +247,7 @@ public final class PlanetSkyClient {
     public static boolean render(ClientLevel level, Camera camera, float partialTick, Matrix4f view,
                                  Matrix4f projection, boolean isFoggy) {
         return !BlockSpaceProgram.isIrisShaderPackInUse()
-                && render(level, camera, partialTick, view, projection, isFoggy, false);
+                && render(level, camera, partialTick, view, projection, isFoggy, false, ascentViewDistance());
     }
 
     @SubscribeEvent
@@ -278,12 +278,13 @@ public final class PlanetSkyClient {
         var position = camera.getBlockPosition();
         boolean isFoggy = level.effects().isFoggyAt(position.getX(), position.getY())
                 || game.gui.getBossOverlay().shouldCreateWorldFog();
+        // DH coverage supplies its own fade. Resolve the sky at vanilla distance so the globe has its final color.
         return render(level, camera, event.getPartialTick().getGameTimeDeltaPartialTick(false), event.getModelViewMatrix(),
-                event.getProjectionMatrix(), isFoggy, maskWithWorldDepth);
+                event.getProjectionMatrix(), isFoggy, maskWithWorldDepth, viewDistance());
     }
 
     private static boolean render(ClientLevel level, Camera camera, float partialTick, Matrix4f view,
-                                  Matrix4f projection, boolean isFoggy, boolean afterShaderPack) {
+                                  Matrix4f projection, boolean isFoggy, boolean afterShaderPack, int ascentDistance) {
         var dimension = level.dimension().location();
         var planet = PlanetFlightProperties.clientIn(dimension);
         var region = orbitalViewIn(level);
@@ -310,7 +311,6 @@ public final class PlanetSkyClient {
         }
         double altitude = planet == null ? 0 : position.y - planet.seaLevel();
         double cloudAltitude = planet != null && planet.hasAtmosphere() ? level.effects().getCloudHeight() - planet.seaLevel() : 0;
-        int ascentDistance = planet == null ? 0 : ascentViewDistance();
         float globeOpacity = planet == null ? 0 : AscentSky.globeOpacity(altitude, ascentDistance, cloudAltitude);
         float nadirOpacity = planet == null ? 0 : AscentSky.nadirOpacity(altitude, ascentDistance);
         double radius = home != null ? home.radius() : planet == null ? 0 : planet.radius();
