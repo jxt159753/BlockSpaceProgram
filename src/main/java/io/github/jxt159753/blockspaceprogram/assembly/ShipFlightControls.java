@@ -10,20 +10,24 @@ import org.joml.Vector3dc;
 import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.*;
 import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightInput.*;
 
-/** Arbitrates the pilot and automation and resolves their setpoints into normalized actuator inputs. */
+/** Arbitrates pilot and automation inputs for thrust, translation and attitude. */
 public final class ShipFlightControls {
     private static final double THROTTLE_STEP = 0.05;
-    static final double WHEEL_ACCELERATION = 1.5;
-    private static final double ATTITUDE_GAIN = 6;
-    private static final double ANGULAR_DAMPING = 4.5;
     private static final double VERTICAL_SPEED_GAIN = 1.5;
     private static final double MIN_TRACKING_SPEED_SQUARED = 0.01;
-    private static final double ANGULAR_DEADBAND_SQUARED = 1e-6;
+    private static final double RATE_RESPONSE_SECONDS = 0.05;
+    private static final double CAPTURE_RATE = 0.001;
+    private static final double BRAKING_PROGRESS = 1e-5;
+    private static final double BRAKING_SETTLE_SECONDS = 0.25;
 
     private final Vector3d axes = new Vector3d();
     private final Vector3d directAxes = new Vector3d();
     private final Vector3d directTranslation = new Vector3d();
     private final Quaterniond heading = new Quaterniond();
+    @Nullable private Vector3dc maneuverDirection;
+    private boolean steeringHeading;
+    private double lowestBrakingRate;
+    private double brakingSettleSeconds;
     private AttitudeMode attitudeMode = AttitudeMode.MANUAL;
     private ThrottleMode throttleMode = ThrottleMode.MANUAL;
     private double throttleTarget;
@@ -89,13 +93,21 @@ public final class ShipFlightControls {
 
     void inheritForHandoff(ShipFlightControls source, Quaterniondc rotation, Quaterniondc orientation) {
         remote = source.remote;
-        attitudeMode = source.attitudeMode;
         throttleMode = source.throttleMode;
         throttleTarget = source.throttleTarget;
         pilotThrottle = source.pilotThrottle;
         throttle = source.throttle;
-        directAxes.set(source.directAxes);
-        heading.set(rotation).mul(source.heading);
+        maneuverDirection = null;
+        if (source.attitudeMode == AttitudeMode.MANEUVER) {
+            setAttitudeMode(AttitudeMode.HOLD, orientation);
+        } else {
+            attitudeMode = source.attitudeMode;
+            directAxes.set(source.directAxes);
+            heading.set(rotation).mul(source.heading);
+            steeringHeading = source.steeringHeading;
+            lowestBrakingRate = source.lowestBrakingRate;
+            brakingSettleSeconds = source.brakingSettleSeconds;
+        }
         checkConnection(orientation);
     }
 
@@ -177,6 +189,7 @@ public final class ShipFlightControls {
             throw new IllegalArgumentException("Attitude axes must be between -1 and 1");
         }
         attitudeMode = AttitudeMode.MANUAL;
+        steeringHeading = false;
         directAxes.set(pitch, yaw, roll);
     }
 
@@ -211,8 +224,19 @@ public final class ShipFlightControls {
 
     void setAttitudeMode(AttitudeMode mode, Quaterniondc orientation) {
         attitudeMode = mode;
+        steeringHeading = false;
         directAxes.zero();
         heading.set(orientation);
+    }
+
+    void setManeuverDirection(@Nullable Vector3dc direction) {
+        maneuverDirection = direction;
+    }
+
+    AttitudeMode nextAttitudeMode() {
+        var modes = AttitudeMode.values();
+        var next = modes[(attitudeMode.ordinal() + 1) % modes.length];
+        return next == AttitudeMode.MANEUVER && maneuverDirection == null ? AttitudeMode.MANUAL : next;
     }
 
     static Quaterniond heading(double pitch, double yaw, double roll) {
@@ -222,37 +246,71 @@ public final class ShipFlightControls {
         return new Quaterniond().rotationYXZ(Math.toRadians(yaw), Math.toRadians(pitch), Math.toRadians(roll));
     }
 
-    Vector3dc resolveAxes(int keys, Quaterniondc orientation, Vector3dc velocity, Vector3dc angularVelocity) {
+    Vector3d resolveAttitudeAcceleration(int keys, Quaterniondc orientation, Quaterniondc shipOrientation, Vector3dc velocity,
+            Vector3dc angularVelocity, double seconds, AttitudeRateController.Limits limits,
+            AttitudeRateController.Authority authority) {
+        var pilot = new Vector3d(axis(keys, PITCH_DOWN, PITCH_UP), axis(keys, YAW_LEFT, YAW_RIGHT),
+                axis(keys, ROLL_RIGHT, ROLL_LEFT));
         if (attitudeMode == AttitudeMode.MANUAL) {
-            axes.set(directAxes);
-        } else {
-            if ((attitudeMode == AttitudeMode.PROGRADE || attitudeMode == AttitudeMode.RETROGRADE)
-                    && velocity.lengthSquared() >= MIN_TRACKING_SPEED_SQUARED) {
-                var nose = orientation.transformPositiveY(new Vector3d());
-                var direction = velocity.normalize(attitudeMode == AttitudeMode.PROGRADE ? 1 : -1, new Vector3d());
-                heading.rotationTo(nose, direction).mul(orientation);
-            }
-            var rate = orientation.transformInverse(angularVelocity, new Vector3d());
-            axes.zero();
-            if (attitudeMode != AttitudeMode.KILL_ROTATION) {
-                var error = orientation.conjugate(new Quaterniond()).mul(heading);
-                axes.set(error.x(), error.y(), error.z());
-                double sine = axes.length();
-                if (sine > 0) {
-                    double angle = 2 * Math.atan2(sine, Math.abs(error.w()));
-                    axes.mul(Math.copySign(angle / sine, error.w()));
-                }
-            }
-            if (axes.lengthSquared() < ANGULAR_DEADBAND_SQUARED && rate.lengthSquared() < ANGULAR_DEADBAND_SQUARED) {
-                axes.zero();
-            } else {
-                axes.mul(ATTITUDE_GAIN).fma(-ANGULAR_DAMPING, rate).div(WHEEL_ACCELERATION);
-                axes.set(Math.clamp(axes.x, -1, 1), Math.clamp(axes.y, -1, 1), Math.clamp(axes.z, -1, 1));
+            blendPilotAxes(keys, pilot, axes.set(directAxes));
+            return authority.pilotRotation().transform(authority.direct(axes));
+        }
+
+        trackDirection(orientation, shipOrientation, velocity);
+        var rate = orientation.transformInverse(angularVelocity, new Vector3d());
+        boolean steering = pilot.lengthSquared() > 0;
+        if (attitudeMode == AttitudeMode.HOLD) {
+            if (steering) {
+                steeringHeading = true;
+                lowestBrakingRate = Double.POSITIVE_INFINITY;
+                brakingSettleSeconds = 0;
+            } else if (steeringHeading && brakingComplete(rate.length(), seconds)) {
+                heading.set(orientation);
+                steeringHeading = false;
             }
         }
-        return axes.set(pilotAxis(keys, PITCH_DOWN, PITCH_UP, axes.x),
-                pilotAxis(keys, YAW_LEFT, YAW_RIGHT, axes.y),
-                pilotAxis(keys, ROLL_RIGHT, ROLL_LEFT, axes.z));
+        var target = attitudeMode == AttitudeMode.KILL_ROTATION || steeringHeading
+                ? new Vector3d()
+                : AttitudeRateController.headingRate(AttitudeRateController.rotationError(orientation, heading), authority);
+        blendPilotAxes(keys, steering ? AttitudeRateController.pilotRate(pilot, limits, authority) : pilot, target);
+        // RCS openings are held for a game tick across the physics substeps.
+        var acceleration = authority.limit(target.sub(rate).div(Math.max(seconds, RATE_RESPONSE_SECONDS)));
+        axes.set(acceleration).div(AttitudeRateController.MAX_ACCELERATION);
+        return authority.pilotRotation().transform(acceleration);
+    }
+
+    private boolean brakingComplete(double rate, double seconds) {
+        if (rate <= CAPTURE_RATE) {
+            return true;
+        }
+        // Keep braking while making progress. A sustained external torque can leave a residual spin.
+        if (rate < lowestBrakingRate - BRAKING_PROGRESS) {
+            lowestBrakingRate = rate;
+            brakingSettleSeconds = 0;
+            return false;
+        }
+        brakingSettleSeconds += seconds;
+        return brakingSettleSeconds >= BRAKING_SETTLE_SECONDS;
+    }
+
+    private void trackDirection(Quaterniondc orientation, Quaterniondc shipOrientation, Vector3dc velocity) {
+        var direction = switch (attitudeMode) {
+            case PROGRADE, RETROGRADE -> velocity.lengthSquared() >= MIN_TRACKING_SPEED_SQUARED
+                    ? velocity.normalize(attitudeMode == AttitudeMode.PROGRADE ? 1 : -1, new Vector3d()) : null;
+            case MANEUVER -> maneuverDirection;
+            default -> null;
+        };
+        if (direction != null) {
+            var nose = (attitudeMode == AttitudeMode.MANEUVER ? shipOrientation : orientation)
+                    .transformPositiveY(new Vector3d());
+            heading.rotationTo(nose, direction).mul(orientation);
+        }
+    }
+
+    private static void blendPilotAxes(int keys, Vector3dc pilot, Vector3d automatic) {
+        automatic.set((keys & (PITCH_DOWN | PITCH_UP)) == 0 ? automatic.x : pilot.x(),
+                (keys & (YAW_LEFT | YAW_RIGHT)) == 0 ? automatic.y : pilot.y(),
+                (keys & (ROLL_RIGHT | ROLL_LEFT)) == 0 ? automatic.z : pilot.z());
     }
 
     private static double pilotAxis(int keys, int positive, int negative, double automated) {

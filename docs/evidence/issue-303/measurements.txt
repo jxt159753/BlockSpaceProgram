@@ -1,0 +1,48 @@
+Minecraft 1.21.1 / NeoForge 21.1.267 / Windows 11 / Java 21.0.11
+Sable 2.0.6, except the static launch and the legacy seed
+Iris 1.8.14-beta.1 / Sodium 0.8.13 / Complementary Reimagined r5.5.1
+Prototype #284: 2x2 baked nozzle = 1488 render vertices
+
+Previous build (#302)
+ISSUE303 legacy_seed OK baked exit areas [1.0, 4.0, 9.0], saved old part items and hull blueprint
+
+Vanilla client / terrain and baked parts
+ISSUE303 groups_center OK 3x3 corner=14,95,15 across X/Z chunk edges
+verified 18 tiles with 3x3 circular=true
+ISSUE303 protrude OK changed 17, 95, 16
+verified 19 tiles with 3x3 circular=false
+ISSUE303 restore OK changed 17, 95, 16
+verified 18 tiles with 3x3 circular=true
+ISSUE303 occlusion OK full east stone face retained
+ISSUE303 groups_corner OK 3x3 corner=14,95,15 across X/Z chunk edges
+ISSUE303 preview OK hull exit areas [0.608212337734984, 2.775911268711941, 6.514406526483795]
+ISSUE303 bake OK baked exit areas [0.608212337734984, 2.775911268711941, 6.514406526483795], L area 4.0
+
+Vanilla client / Sable flight
+ISSUE303 launch OK sable=true origin=(34.0, 113.0, 27.0)
+ISSUE303 point OK origin=(34.00000222716678, 113.00740098260061, 27.00000110046696) throttle=0.0 stage=0
+ISSUE303 ignite OK requested 58 percent throttle
+ISSUE303 point OK origin=(35.649180064601104, 122.47676755618511, 30.24572261382396) throttle=0.58 stage=0
+
+Iris client / Sable flight
+ISSUE303 groups_center OK 3x3 corner=14,95,15 across X/Z chunk edges
+verified 18 tiles with 3x3 circular=true
+ISSUE303 groups_corner OK 3x3 corner=14,95,15 across X/Z chunk edges
+ISSUE303 preview OK hull exit areas [0.608212337734984, 2.775911268711941, 6.514406526483795]
+ISSUE303 bake OK baked exit areas [0.608212337734984, 2.775911268711941, 6.514406526483795], L area 4.0
+ISSUE303 launch OK sable=true origin=(34.0, 113.0, 27.0)
+ISSUE303 point OK origin=(34.0000015650102, 113.00056269447758, 27.00000055447568) throttle=0.0 stage=0
+ISSUE303 ignite OK requested 58 percent throttle
+ISSUE303 point OK origin=(35.59493681256856, 122.45505601097922, 30.246255276066343) throttle=0.58 stage=0
+
+Restart with the previous save / no Sable
+ISSUE303 legacy_read OK loaded previous-build part items [1.0, 4.0, 9.0] and hull blueprint [1.0, 4.0, 9.0]
+ISSUE303 launch OK sable=false origin=(34.0, 113.0, 27.0)
+
+Final build / all six directions / vanilla client
+lip boundaries, seams and plume centers verified [down:1, down:2, down:3, up:1, up:2, up:3, north:1, north:2, north:3, south:1, south:2, south:3, west:1, west:2, west:3, east:1, east:2, east:3], maximum lip difference 5.551115123125783E-17
+2x2 baked cutout vertices down=1488 up=1488 north=1488 south=1488 west=1488 east=1488 iris=false
+
+Final build / all six directions / Iris client
+lip boundaries, seams and plume centers verified [down:1, down:2, down:3, up:1, up:2, up:3, north:1, north:2, north:3, south:1, south:2, south:3, west:1, west:2, west:3, east:1, east:2, east:3], maximum lip difference 5.551115123125783E-17
+2x2 baked cutout vertices down=1488 up=1488 north=1488 south=1488 west=1488 east=1488 iris=true

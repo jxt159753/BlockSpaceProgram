@@ -1,4 +1,4 @@
-"""Regenerate the finished engine models and textures with Python 3.10+.
+"""Regenerate the finished and modular engine models and textures with Python 3.10+.
 
 From the repository root: python models/engine_bells/generate.py
 The generated assets are checked in. Gradle does not run this script.
@@ -59,6 +59,10 @@ class Vertex:
     position: tuple
     uv: tuple
     normal: tuple
+
+    def between(self, other, fraction):
+        return Vertex(lerp(self.position, other.position, fraction), lerp(self.uv, other.uv, fraction),
+                      lerp(self.normal, other.normal, fraction))
 
 
 class Mesh:
@@ -172,7 +176,7 @@ class Mesh:
         for a, b in zip(ring, ring[1:]):
             self.face(end_material, tip, Vertex(a.position, a.uv, tangent), Vertex(b.position, b.uv, tangent))
 
-    def write(self, path, size):
+    def write(self, path, size, cell=(0, 0, 0)):
         positions, uvs, normals = {}, {}, {}
 
         def index(values, entry):
@@ -187,7 +191,7 @@ class Mesh:
                 current = material
             indices = []
             for vertex in face:
-                position = tuple(p / axis for p, axis in zip(vertex.position, size))
+                position = tuple((p - lower) / axis for p, lower, axis in zip(vertex.position, cell, size))
                 assert all(-1e-7 <= value <= 1 + 1e-7 for value in position), (path.name, position)
                 # The display renderer stretches each axis independently. Store the normal before that transform.
                 normal = unit(tuple(n * axis for n, axis in zip(vertex.normal, size)))
@@ -232,14 +236,14 @@ def coat(shell, outer):
     return tuple((t, ridge, outer if material == "alloy" else material) for t, ridge, material in shell)
 
 
-def add_bell(mesh, length, bore, throat, angle, *, shell, compact=False, wall_ratio=.031):
+def add_bell(mesh, length, bore, throat, angle, *, shell, compact=False, wall_ratio=.031, shell_scale=1):
     sample = bell_profile(length, throat, bore, angle)
     sides = 24
-    wall = wall_ratio * bore
+    wall = wall_ratio * bore * shell_scale
     previous = None
     for t, ridge, material in shell:
         y, radius, slope = sample(t)
-        ring = mesh.ring(y, radius + wall + ridge * bore, slope, t, sides)
+        ring = mesh.ring(y, radius + wall + ridge * bore * shell_scale, slope, t, sides)
         if previous is not None:
             mesh.join(previous, ring, material)
         previous = ring
@@ -253,7 +257,7 @@ def add_bell(mesh, length, bore, throat, angle, *, shell, compact=False, wall_ra
             mesh.join(previous, ring, "throat" if t <= .24 else "liner", reverse=True)
         previous = ring
     _, lip_ridge, lip_material = shell[-1]
-    mesh.lip(0, bore, bore + wall + lip_ridge * bore, sides, lip_material)
+    mesh.lip(0, bore, bore + wall + lip_ridge * bore * shell_scale, sides, lip_material)
     mesh.disk(length, throat + wall, sides, "throat", up=False)
     return sample
 
@@ -414,6 +418,73 @@ def write_json(path, data):
     write_text(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
 
 
+def write_model(name, obj, **settings):
+    write_json(ASSETS / "models" / (name + ".json"), {
+        "loader": "neoforge:obj",
+        "model": f"{MOD}:models/{obj}.obj",
+        "automatic_culling": False,
+        "emissive_ambient": False,
+        "textures": {"particle": f"{MOD}:block/engine_bells/alloy"},
+        **settings,
+    })
+
+
+def clip(face, axis, edge, sign):
+    result = []
+    for a, b in zip(face, (*face[1:], face[0])):
+        da = sign * (a.position[axis] - edge)
+        db = sign * (b.position[axis] - edge)
+        if da >= 0:
+            result.append(a)
+        if da * db < 0:
+            result.append(a.between(b, da / (da - db)))
+    return result
+
+
+def modular_piece(mesh, x, z):
+    piece = Mesh(x + .5, z + .5)
+    for material, face in mesh.faces:
+        for axis, edge, sign in ((0, x, 1), (0, x + 1, -1), (2, z, 1), (2, z + 1, -1)):
+            if face:
+                face = clip(face, axis, edge, sign)
+        if len(face) < 3:
+            continue
+        # NeoForge's OBJ loader supports triangles and quads.
+        polygons = [face] if len(face) <= 4 else [(face[0], a, b) for a, b in zip(face[1:], face[2:])]
+        for poly in polygons:
+            if any(sum(n * n for n in cross(subtract(a.position, poly[0].position),
+                                            subtract(b.position, poly[0].position))) > 1e-18
+                   for a, b in zip(poly[1:], poly[2:])):
+                piece.face(material, *poly)
+    return piece
+
+
+def generate_modular(library):
+    models = ASSETS / "models"
+    write_text(models / "block/engine_bells/engine_bells.mtl", library)
+    chamber = Mesh(.5, .5)
+    chamber.cylinder(1, .84, .40, 16, "steel")
+    chamber.cylinder(.84, .21, .27, 16, "copper")
+    chamber.cylinder(.21, 0, .192, 16, "steel")
+    obj = "block/engine_bells/chamber"
+    chamber.write(models / (obj + ".obj"), (1, 1, 1))
+    write_model("block/combustion_chamber", obj, parent="minecraft:block/block", ambientocclusion=False)
+
+    for size, angle in ((1, 30), (2, 57), (3, 70)):
+        bell = Mesh(size / 2, size / 2)
+        bore = (size - .12) / 2
+        add_bell(bell, 1, bore, .17, angle, shell=STANDARD_SHELL, shell_scale=.55)
+        positions = vertices = 0
+        for x in range(size):
+            for z in range(size):
+                obj = f"block/engine_bells/nozzle_{size}_{x}_{z}"
+                count, baked = modular_piece(bell, x, z).write(models / (obj + ".obj"), (1, 1, 1), (x, 0, z))
+                positions += count
+                vertices += baked
+                write_model(obj, obj, ambientocclusion=False)
+        print(f"modular {size}x{size}: {positions} positions, {vertices} baked vertices, outlet {2 * bore:.5f}")
+
+
 def texture(path, material, rgb):
     size = 32
     rng = random.Random(material)
@@ -474,15 +545,10 @@ def generate():
         name = engine.name
         count, baked = build(engine).write(models / "engine_bells" / (name + ".obj"), engine.size)
         assert count <= (800 if name == "small_engine" else 3000), (name, count)
-        write_json(models / (name + ".json"), {
-            "loader": "neoforge:obj",
-            "model": f"{MOD}:models/part/engine_bells/{name}.obj",
-            "automatic_culling": False,
-            "emissive_ambient": False,
-            "textures": {"particle": f"{MOD}:block/engine_bells/alloy"},
-        })
+        write_model(f"part/{name}", f"part/engine_bells/{name}")
         print(f"{name}: {count} positions, {baked} baked vertices, outlet {engine.diameter:.5f}, "
               f"length/diameter {engine.length / engine.diameter:.3f}")
+    generate_modular(library)
 
 
 if __name__ == "__main__":

@@ -136,7 +136,7 @@ public final class OrbitalRegionClient {
         var next = new ArrayList<Marker>();
         UUID ownShip = game.player.getRootVehicle().getUUID();
         for (var entry : positions.entrySet()) {
-            if (RENDERED_SHIPS.contains(entry.getKey()) || ownShip.equals(entry.getKey())) {
+            if (RENDERED_SHIPS.contains(entry.getKey()) || ownShip.equals(entry.getKey()) || LiveShipHandoff.hides(entry.getKey())) {
                 continue;
             }
             Vec3 delta = OrbitalRegion.toLocal(entry.getValue().subtract(observer));

@@ -17,9 +17,11 @@ import io.github.jxt159753.blockspaceprogram.orbit.CelestialBody;
 import io.github.jxt159753.blockspaceprogram.orbit.ManeuverBudget;
 import io.github.jxt159753.blockspaceprogram.orbit.ManeuverNode;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitVector;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalFlightControl.WarpResult;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Approach;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Burn;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Kind;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Track;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapOrbits;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalNetworking;
@@ -27,6 +29,7 @@ import io.github.jxt159753.blockspaceprogram.orbit.OrbitalPlanner;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSavedData.ManeuverResult;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalShipView;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSystem;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalTimeWarp;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -36,6 +39,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.regex.Pattern;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -59,9 +63,10 @@ final class OrbitalMapScreen extends Screen {
     private static final Direction.Axis[] AXES = Direction.Axis.values();
     private static final String[] AXIS_NAMES = { "prograde", "normal", "radial" };
     private static final int MAP_LEFT = 8;
-    private static final int MAP_TOP = 51;
     private static final int BUTTON_Y = 31;
     private static final int BUTTON_HEIGHT = 17;
+    private static final int JUMP_Y = BUTTON_Y + BUTTON_HEIGHT + 3;
+    private static final int MAP_TOP = JUMP_Y + BUTTON_HEIGHT + 3;
     private static final long DOUBLE_CLICK_MS = 350;
     private static final int MAX_NODES = 8;
     private static final double MIN_NODE_GAP = 1;
@@ -88,6 +93,11 @@ final class OrbitalMapScreen extends Screen {
     private Button nextNode;
     private Button executeButton;
     private Button cancelButton;
+    private Button jumpNodeButton;
+    private Button jumpApoapsisButton;
+    private Button jumpPeriapsisButton;
+    @Nullable private CompletableFuture<WarpResult> jumpCheck;
+    private WarpResult jumpStatus = WarpResult.NOT_IN_ORBIT;
     @Nullable private TargetMenu menu;
     @Nullable private UUID selectedShip;
     @Nullable private Contact target;
@@ -154,9 +164,14 @@ final class OrbitalMapScreen extends Screen {
             field.setResponder(value -> editComponent(index, value));
             fields[axis] = addRenderableWidget(field);
         }
-        addCameraButton("overview", 0, () -> scene.focus(null));
-        focusShipButton = addCameraButton("focus_ship", 1, () -> scene.focus(new Contact(null, selectedShip)));
-        addCameraButton("focus_body", 2, this::focusBody);
+        addMapButton("overview", 0, BUTTON_Y, () -> scene.focus(null));
+        focusShipButton = addMapButton("focus_ship", 1, BUTTON_Y, () -> scene.focus(new Contact(null, selectedShip)));
+        addMapButton("focus_body", 2, BUTTON_Y, this::focusBody);
+        jumpNodeButton = addMapButton("warp_node", 0, JUMP_Y, () -> jumpTo(nodeJumpSeconds()));
+        jumpApoapsisButton = addMapButton("warp_apoapsis", 1, JUMP_Y,
+                () -> jumpTo(apsisJumpSeconds(Kind.APOAPSIS, ClientOrbitalState.orbitSeconds(0))));
+        jumpPeriapsisButton = addMapButton("warp_periapsis", 2, JUMP_Y,
+                () -> jumpTo(apsisJumpSeconds(Kind.PERIAPSIS, ClientOrbitalState.orbitSeconds(0))));
         refresh(true);
         if (first) {
             focusBody();
@@ -178,10 +193,10 @@ final class OrbitalMapScreen extends Screen {
                 .bounds(panelLeft + 6 + column * (buttonWidth + 3), y, buttonWidth, BUTTON_HEIGHT).build());
     }
 
-    private Button addCameraButton(String label, int column, Runnable action) {
+    private Button addMapButton(String label, int column, int y, Runnable action) {
         int buttonWidth = (mapBounds.right() - mapBounds.left() - 6) / 3;
         return addRenderableWidget(Button.builder(text(label), button -> action.run())
-                .bounds(MAP_LEFT + column * (buttonWidth + 3), BUTTON_Y, buttonWidth, BUTTON_HEIGHT).build());
+                .bounds(MAP_LEFT + column * (buttonWidth + 3), y, buttonWidth, BUTTON_HEIGHT).build());
     }
 
     @Override
@@ -264,7 +279,60 @@ final class OrbitalMapScreen extends Screen {
                 && budget != null && budget.supplied() && budget.seconds() > 0 && !propulsion.thrustCancels();
         cancelButton.visible = armed != null;
         cancelButton.active = cancelButton.visible && !awaitingServer;
+        refreshJumpButtons(selected, now);
         refreshFields(now);
+    }
+
+    private void refreshJumpButtons(@Nullable OrbitalMapShip selected, double now) {
+        var server = minecraft.getSingleplayerServer();
+        if (server == null || server.isPublished()) {
+            jumpCheck = null;
+            jumpStatus = WarpResult.MULTIPLAYER;
+        } else if (minecraft.player != null && (jumpCheck == null || jumpCheck.isDone())) {
+            if (jumpCheck != null) {
+                jumpStatus = jumpCheck.getNow(WarpResult.NOT_IN_ORBIT);
+            }
+            var pilot = minecraft.player.getUUID();
+            jumpCheck = server.submit(() -> OrbitalTimeWarp.jumpAvailability(server, pilot));
+        }
+        String blocked = switch (jumpStatus) {
+            case MULTIPLAYER -> "warp_multiplayer";
+            case NOT_COASTING -> "warp_coast";
+            case BUSY -> "warp_busy";
+            case STARTED -> selected != null && selected.isLive() ? null : "warp_select_live";
+            default -> "warp_in_orbit";
+        };
+        updateJumpButton(jumpNodeButton, nodeJumpSeconds(), now, blocked, "warp_node_tip", "warp_no_node");
+        updateJumpButton(jumpApoapsisButton, apsisJumpSeconds(Kind.APOAPSIS, now), now, blocked,
+                "warp_apoapsis_tip", "warp_no_apsis");
+        updateJumpButton(jumpPeriapsisButton, apsisJumpSeconds(Kind.PERIAPSIS, now), now, blocked,
+                "warp_periapsis_tip", "warp_no_apsis");
+    }
+
+    private static void updateJumpButton(Button button, double seconds, double now, @Nullable String blocked,
+                                         String tip, String missing) {
+        String disabled = blocked != null ? blocked : !Double.isFinite(seconds) ? missing
+                : seconds <= now ? "warp_too_close" : null;
+        button.active = disabled == null;
+        button.setTooltip(Tooltip.create(text(disabled == null ? tip : disabled)));
+    }
+
+    private double nodeJumpSeconds() {
+        return selectedBurn != null && budget != null && budget.seconds() > 0 && hasPlacement(selectedBurn)
+                ? budget.ignitionSeconds(selectedBurn) - 30 : Double.NaN;
+    }
+
+    private double apsisJumpSeconds(Kind kind, double now) {
+        return forecast == null ? Double.NaN : forecast.coast().markers().stream()
+                .filter(marker -> marker.kind() == kind && marker.seconds() >= now)
+                .mapToDouble(marker -> marker.seconds() - 10).min().orElse(Double.NaN);
+    }
+
+    private void jumpTo(double seconds) {
+        if (minecraft.player != null && Double.isFinite(seconds) && seconds > ClientOrbitalState.orbitSeconds(0)) {
+            // Brigadier's double reader accepts decimal notation.
+            minecraft.player.connection.sendCommand("bsp_warp to " + BigDecimal.valueOf(seconds).toPlainString());
+        }
     }
 
     private void updateBudget(@Nullable OrbitalMapShip selected, double now) {
@@ -767,6 +835,9 @@ final class OrbitalMapScreen extends Screen {
                 selectedBurn = updated.get(Math.min(index, updated.size() - 1));
             }
             livePlan.setBurns(updated);
+            if (old != null && next == null) {
+                ClientManeuver.nodeDeleted(selectedShip, old);
+            }
         }
         selectedMarker = null;
         feedback = null;

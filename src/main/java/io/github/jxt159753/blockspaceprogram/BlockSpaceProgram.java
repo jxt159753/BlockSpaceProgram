@@ -19,6 +19,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipBlueprintItem;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightInput;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipServerConfig;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings;
 import io.github.jxt159753.blockspaceprogram.assembly.TankWallInteraction;
 import io.github.jxt159753.blockspaceprogram.collision.CollisionCellBlock;
 import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
@@ -215,6 +216,8 @@ public final class BlockSpaceProgram {
             "ship_blueprint", ShipBlueprintItem::new, new Item.Properties().stacksTo(1));
     public static final DeferredItem<Item> SHIP_ASSEMBLER = ITEMS.registerItem(
             "ship_assembler", ShipAssemblerItem::new, new Item.Properties().stacksTo(1));
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ShipWrenchSettings>> SHIP_WRENCH_SETTINGS =
+            COMPONENTS.registerComponentType("ship_wrench_settings", builder -> builder.persistent(ShipWrenchSettings.CODEC));
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<BakedPart>> PART_DATA =
             COMPONENTS.registerComponentType("part_data", builder -> builder.persistent(BakedPart.CODEC)
                     .networkSynchronized(BakedPart.STREAM_CODEC));

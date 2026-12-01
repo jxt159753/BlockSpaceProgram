@@ -67,4 +67,22 @@ public class ShipAerodynamicsTest {
         assertEquals(1, drag.exposedArea(Side.NEG_Y, 0), 0);
         assertEquals(0, drag.exposedArea(Side.NEG_Y, 1), 0);
     }
+
+    @Test
+    public void stackedHullBlocksUseTheFrontNodeOnEachSide() {
+        var stone = Blocks.STONE.defaultBlockState();
+        var hull = HullRegion.capture(Map.of(BlockPos.ZERO, stone), BlockPos.ZERO);
+        var design = new ShipDesign(List.of(Node.hull(hull, new BlockPos(-2, 3, -1)),
+                Node.hull(hull, new BlockPos(-2, 4, -1))), List.of(), 1);
+
+        var projection = ShipAerodynamics.project(design, index -> false);
+        assertEquals(1, projection.area(Side.POS_Y), 0);
+        assertEquals(0, projection.exposedArea(Side.POS_Y, 0), 0);
+        assertEquals(1, projection.exposedArea(Side.POS_Y, 1), 0);
+        assertEquals(1, projection.exposedArea(Side.NEG_Y, 0), 0);
+        assertEquals(0, projection.exposedArea(Side.NEG_Y, 1), 0);
+        assertEquals(2, projection.area(Side.POS_X), 0);
+        assertEquals(new Vector3d(-1.5, 5, -0.5),
+                projection.centerOfPressure(new Vector3d(0, 1, 0), new Vector3d()));
+    }
 }

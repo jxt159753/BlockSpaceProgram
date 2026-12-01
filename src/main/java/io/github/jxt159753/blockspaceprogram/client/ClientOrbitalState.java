@@ -54,6 +54,10 @@ public final class ClientOrbitalState {
     }
 
     public static double orbitSeconds(float partialTick) {
+        double handoff = LiveShipHandoff.orbitSeconds();
+        if (!Double.isNaN(handoff)) {
+            return handoff;
+        }
         return hasClock ? interpolatedSeconds(orbitTicks, elapsedTicks, partialTick, roundTripMillis) : orbitSeconds();
     }
 
@@ -77,13 +81,22 @@ public final class ClientOrbitalState {
         return PLANS.computeIfAbsent(ship, ignored -> new ManeuverPlan());
     }
 
+    static List<Burn> maneuvers(UUID ship) {
+        var plan = PLANS.get(ship);
+        return plan == null ? List.of() : plan.burns();
+    }
+
     public static void receiveTrajectory(Optional<FlightTrajectory> sample) {
         var flight = sample.orElse(null);
+        if (flight != null) {
+            LiveShipHandoff.sampleClock(flight.orbitTicks(), flight.ship());
+        }
         var body = flight == null ? null : system.findBody(flight.center());
         liveShip = body == null ? null : OrbitalMapShip.live(system, body, flight);
     }
 
     public static void receiveClock(long ticks) {
+        LiveShipHandoff.sampleClock(ticks, null);
         orbitTicks = ticks;
         hasClock = true;
         elapsedTicks = 0;

@@ -168,10 +168,6 @@ if (providers.gradleProperty('rcsAllocation').isPresent()) {
     apply from: 'experiments/rcs-allocation/rcs-allocation.gradle'
 }
 
-if (providers.gradleProperty('attitudeRateControl').isPresent()) {
-    apply from: 'experiments/attitude-rate-control/attitude-rate-control.gradle'
-}
-
 if (providers.gradleProperty('dockingCapacity').isPresent()) {
     apply from: 'experiments/docking-capacity/docking-capacity.gradle'
 }
@@ -198,6 +194,10 @@ if (providers.gradleProperty('functionBlockModels').isPresent()) {
 
 if (providers.gradleProperty('fuelTank').isPresent()) {
     apply from: 'experiments/fuel-tank/fuel-tank.gradle'
+}
+
+if (providers.gradleProperty('smoothBlockTanks').isPresent()) {
+    apply from: 'experiments/smooth-block-tanks/smooth-block-tanks.gradle'
 }
 
 

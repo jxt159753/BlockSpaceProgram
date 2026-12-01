@@ -113,6 +113,27 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
         return preview == null || preview.legs().isEmpty() ? coast : preview;
     }
 
+    /** Capture the next node's post-burn conic so thrust cannot move the target during execution. */
+    @Nullable
+    public static Execution execution(Conic<?> conic, Burn burn, double now) {
+        double from = Math.max(now, conic.epoch());
+        if (burn.seconds() < from || !(burn.deltaV().length() > 0)) {
+            return null;
+        }
+        var arrival = trace(conic, true, from, burn.seconds(), false, MAX_PATCHES, null, Detail.STATES);
+        if (arrival.stopped()) {
+            return null;
+        }
+        var before = arrival.conic();
+        var after = before.burn(burn);
+        if (after == null) {
+            return null;
+        }
+        var motion = before.relative(burn.seconds());
+        var direction = ManeuverFrame.from(motion.position(), motion.velocity()).toInertial(burn.deltaV()).normalize();
+        return new Execution(after, direction);
+    }
+
     private static <B> Trace<B> trace(Conic<B> conic, boolean live, double from, double until, boolean fullRevolution,
                                      int patchLimit, @Nullable OrbitVector reference, Detail detail) {
         var legs = new ArrayList<Leg<B>>();
@@ -294,6 +315,11 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
 
     public record Motion(OrbitVector position, OrbitVector velocity) {}
     public record Burn(double seconds, OrbitVector deltaV) {}
+    public record Execution(Conic<?> planned, OrbitVector direction) {
+        public double remainingDeltaV(double now, OrbitVector actualVelocity) {
+            return planned.absolute(now).velocity().subtract(actualVelocity).length();
+        }
+    }
     public record Node<B>(Burn burn, OrbitVector position, ManeuverFrame frame, @Nullable Track<B> after) {}
     public record Patch<B>(double seconds, B body, boolean entry, Conic<B> next) {}
     public record Point(double seconds, OrbitVector position) {}

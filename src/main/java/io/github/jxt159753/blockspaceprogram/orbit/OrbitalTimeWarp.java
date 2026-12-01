@@ -1,5 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.orbit;
 
+import com.mojang.brigadier.arguments.DoubleArgumentType;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.OrbitalShipPropulsion;
 import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight;
@@ -17,11 +18,12 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import org.jetbrains.annotations.Nullable;
 
 /** Session-only warp rate for the private integrated server. */
-final class OrbitalTimeWarp {
+public final class OrbitalTimeWarp {
     private static final int[] RATES = { 1, 5, 10, 50, 100, 1_000, 10_000, 100_000 };
     private static final String MESSAGE = "orbit.blockspaceprogram.warp.";
     private int gear;
@@ -36,7 +38,11 @@ final class OrbitalTimeWarp {
                 .then(Commands.literal("slower")
                         .executes(context -> changeRate(context.getSource().getPlayerOrException(), -1)))
                 .then(Commands.literal("stop")
-                        .executes(context -> changeRate(context.getSource().getPlayerOrException(), -RATES.length))));
+                        .executes(context -> changeRate(context.getSource().getPlayerOrException(), -RATES.length)))
+                .then(Commands.literal("to")
+                        .then(Commands.argument("orbital_seconds", DoubleArgumentType.doubleArg(0))
+                                .executes(context -> jump(context.getSource().getPlayerOrException(),
+                                        DoubleArgumentType.getDouble(context, "orbital_seconds"))))));
     }
 
     static boolean canUse(ServerPlayer player) {
@@ -46,6 +52,41 @@ final class OrbitalTimeWarp {
 
     static boolean isPrivateWorld(MinecraftServer server) {
         return server.isSingleplayer() && !server.isPublished();
+    }
+
+    /** Check on the integrated server thread so the map sees the same local physics activity as the command. */
+    public static WarpResult jumpAvailability(MinecraftServer server, UUID playerId) {
+        if (!isPrivateWorld(server)) {
+            return WarpResult.MULTIPLAYER;
+        }
+        var player = server.getPlayerList().getPlayer(playerId);
+        if (player == null || !canUse(player)) {
+            return WarpResult.FORBIDDEN;
+        }
+        var space = jumpLevel(player);
+        return space == null ? WarpResult.NOT_IN_ORBIT : warpAvailability(space);
+    }
+
+    @Nullable
+    private static ServerLevel jumpLevel(ServerPlayer player) {
+        return ModList.get().isLoaded("sable") && player.isAlive() && OrbitalRegion.referenceFor(player) != null
+                && SableShipFlight.carriedShip(player) != null ? player.serverLevel() : null;
+    }
+
+    private static int jump(ServerPlayer player, double seconds) {
+        var space = jumpLevel(player);
+        var server = player.serverLevel().getServer();
+        var result = space == null ? WarpResult.NOT_IN_ORBIT
+                : OrbitalRegion.get(server).timeWarp().warpTo(space, OrbitalSavedData.get(server), player, seconds);
+        switch (result) {
+            case STARTED -> { return 1; }
+            case BUSY -> player.sendSystemMessage(BenchmarkReport.text("orbital_busy"));
+            case NOT_IN_ORBIT -> player.displayClientMessage(Component.translatable(MESSAGE + "in_orbit"), true);
+            case NOT_COASTING -> player.displayClientMessage(Component.translatable(MESSAGE + "coast"), true);
+            case INVALID_TIME -> player.displayClientMessage(Component.translatable(MESSAGE + "invalid_time"), true);
+            default -> throw new IllegalStateException("Unexpected warp result " + result);
+        }
+        return 0;
     }
 
     private static int changeRate(ServerPlayer player, int change) {
@@ -83,15 +124,22 @@ final class OrbitalTimeWarp {
         if (!(seconds > data.orbitSeconds() && tick > data.orbitTicks() && tick < Long.MAX_VALUE)) {
             return WarpResult.INVALID_TIME;
         }
-        if (OrbitalRegion.get(space.getServer()).benchmarking()) {
-            return WarpResult.BUSY;
+        var availability = warpAvailability(space);
+        if (availability != WarpResult.STARTED) {
+            return availability;
         }
-        if (!SableShipFlight.isCoasting(space)) {
-            return WarpResult.NOT_COASTING;
-        }
+        // The ship's predicted apsides can differ from the region's reference within the normal rebase threshold.
+        OrbitalRegion.get(space.getServer()).rebaseForWarp(space, data, owner);
         target = new Target(owner.getUUID(), (long) tick);
         setGear(space, RATES.length - 1);
         return WarpResult.STARTED;
+    }
+
+    private static WarpResult warpAvailability(ServerLevel space) {
+        if (OrbitalRegion.get(space.getServer()).benchmarking()) {
+            return WarpResult.BUSY;
+        }
+        return SableShipFlight.isCoasting(space) ? WarpResult.STARTED : WarpResult.NOT_COASTING;
     }
 
     int nextStep(ServerLevel space, OrbitalSavedData data) {

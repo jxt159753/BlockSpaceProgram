@@ -1,0 +1,83 @@
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
+
+abstract class PrepareSmoothTankSources extends DefaultTask {
+    @InputDirectory @PathSensitive(PathSensitivity.RELATIVE)
+    abstract DirectoryProperty getBaseSources()
+
+    @InputFile @PathSensitive(PathSensitivity.NONE)
+    abstract RegularFileProperty getIntegrationPatch()
+
+    @OutputDirectory
+    abstract DirectoryProperty getPreparedSources()
+
+    @Inject
+    abstract FileSystemOperations getFiles()
+
+    @Inject
+    abstract ExecOperations getProcesses()
+
+    @TaskAction
+    void prepare() {
+        files.sync {
+            from baseSources
+            into preparedSources
+        }
+        processes.exec {
+            workingDir preparedSources.get().asFile
+            environment 'GIT_CEILING_DIRECTORIES', preparedSources.get().asFile.parent
+            def patch = integrationPatch.get().asFile.getText('UTF-8').replace('\r\n', '\n')
+            standardInput = new ByteArrayInputStream(patch.getBytes('UTF-8'))
+            commandLine 'git', 'apply', '--whitespace=nowarn', '-'
+        }
+    }
+}
+
+def experiment = 'experiments/smooth-block-tanks'
+def prepare = tasks.register('prepareSmoothTankSources', PrepareSmoothTankSources) {
+    baseSources = layout.projectDirectory.dir('src/main/java')
+    integrationPatch = layout.projectDirectory.file("${experiment}/integration.patch")
+    preparedSources = layout.buildDirectory.dir('generated/smoothTankSources')
+}
+sourceSets.main.java.setSrcDirs(sourceSets.main.java.srcDirs - file('src/main/java'))
+sourceSets.main.java.srcDirs("${experiment}/java")
+sourceSets.main.java.srcDir(prepare.flatMap { it.preparedSources })
+sourceSets.main.resources.srcDir("${experiment}/resources")
+sourceSets.test.java.srcDir("${experiment}/test")
+
+tasks.named('generateModMetadata', ProcessResources) {
+    inputs.property('smoothBlockTanks', true)
+    doLast { task ->
+        new File(task.destinationDir, 'META-INF/neoforge.mods.toml')
+                .append('\n[[mixins]]\nconfig="bsp_smooth_block_tanks.mixins.json"\n', 'UTF-8')
+    }
+}
+tasks.named('jar', Jar) {
+    archiveClassifier = 'smooth-block-tanks'
+}
+
+def run = providers.gradleProperty('smoothTankRun').getOrElse('default')
+def visibility = providers.gradleProperty('smoothTankVisibility').getOrElse('context')
+def transition = providers.gradleProperty('smoothTankTransition').getOrElse('taper')
+def world = providers.gradleProperty('smoothTankWorld').isPresent().toString()
+neoForge.runs.register('smoothTankServer') {
+    server()
+    gameDirectory = file("runs/smoothBlockTanks/${run}/server")
+    programArgument '--nogui'
+    systemProperty 'bsp.smoothTanks.visibility', visibility
+    systemProperty 'bsp.smoothTanks.transition', transition
+}
+tasks.named('runSmoothTankServer', JavaExec) {
+    standardInput = System.in
+}
+neoForge.runs.register('smoothTankClient') {
+    client()
+    gameDirectory = file("runs/smoothBlockTanks/${run}/client")
+    programArguments.addAll '--username', 'TankProbe', '--width', '1280', '--height', '720'
+    systemProperty 'bsp.smoothTanks.visibility', visibility
+    systemProperty 'bsp.smoothTanks.transition', transition
+    systemProperty 'bsp.smoothTanks.world', world
+    if (providers.gradleProperty('smoothTankJoin').isPresent()) {
+        programArguments.addAll '--quickPlayMultiplayer', providers.gradleProperty('smoothTankJoin').get()
+    }
+}

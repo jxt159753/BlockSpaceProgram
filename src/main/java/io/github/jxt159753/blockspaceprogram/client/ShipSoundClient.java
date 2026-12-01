@@ -28,6 +28,7 @@ public final class ShipSoundClient {
     private static final Map<AssembledShipEntity, FlightSounds> FLIGHTS = new IdentityHashMap<>();
     private static final int IGNITION_LEAD_TICKS = 4;
     private static final int SOUND_RETRY_TICKS = 10;
+    private static boolean handoffReset;
 
     private ShipSoundClient() {}
 
@@ -52,6 +53,9 @@ public final class ShipSoundClient {
             if (!(entity instanceof AssembledShipEntity ship) || ship.isRemoved() || !ship.isFlyingShip()) {
                 continue;
             }
+            if (LiveShipHandoff.hides(ship.getUUID())) {
+                continue;
+            }
             var design = ship.design();
             var frame = SableShipSounds.frame(ship, game.player);
             if (design == null || frame == null) {
@@ -66,6 +70,32 @@ public final class ShipSoundClient {
                     ShipSoundMix.pitch(density, frame.onboard()));
             FLIGHTS.computeIfAbsent(ship, ignored -> new FlightSounds()).update(ship, design, playback);
         }
+    }
+
+    static @Nullable FlightSounds takeLoops(AssembledShipEntity source) {
+        return FLIGHTS.remove(source);
+    }
+
+    static void putLoops(AssembledShipEntity target, FlightSounds loops) {
+        loops.tickOffset = loops.lastTick - target.tickCount;
+        FLIGHTS.put(target, loops);
+    }
+
+    public static void resetForHandoff(Runnable stop) {
+        handoffReset = LiveShipHandoff.hasLoops();
+        try {
+            stop.run();
+        } finally {
+            handoffReset = false;
+        }
+    }
+
+    public static boolean isHandoffReset() {
+        return handoffReset;
+    }
+
+    public static boolean keepLoop(SoundInstance sound) {
+        return LiveShipHandoff.keepsSound(sound);
     }
 
     static void explosion(Minecraft game, ShipExplosion explosion, boolean onboard) {
@@ -104,12 +134,14 @@ public final class ShipSoundClient {
         }
     }
 
-    private static final class FlightSounds {
+    static final class FlightSounds {
         private final EngineLoop chemical = new EngineLoop(BlockSpaceProgram.SHIP_ENGINE_CHEMICAL.get());
         private final EngineLoop electric = new EngineLoop(BlockSpaceProgram.SHIP_ENGINE_ELECTRIC.get());
         private final Loop rcs = new Loop(BlockSpaceProgram.SHIP_RCS.get());
         private final Loop reentry = new Loop(BlockSpaceProgram.SHIP_REENTRY.get());
         private boolean initialized;
+        private int tickOffset;
+        private int lastTick;
 
         void update(AssembledShipEntity ship, ShipDesign design, Playback playback) {
             var firing = ship.firingEngines();
@@ -137,7 +169,8 @@ public final class ShipSoundClient {
                 }
             }
 
-            int tick = ship.tickCount;
+            int tick = ship.tickCount + tickOffset;
+            lastTick = tick;
             float throttle = ship.throttle() * 0.01F;
             chemical.update(tick, playback, chemicalThrust, throttle, initialized);
             electric.update(tick, playback, electricThrust, throttle, initialized);
@@ -155,6 +188,11 @@ public final class ShipSoundClient {
             electric.loop.stop(sounds);
             rcs.stop(sounds);
             reentry.stop(sounds);
+        }
+
+        boolean owns(SoundInstance sound) {
+            return chemical.loop.playing == sound || electric.loop.playing == sound
+                    || rcs.playing == sound || reentry.playing == sound;
         }
     }
 

@@ -9,6 +9,9 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.part.PartEngine;
+import java.util.BitSet;
+import java.util.UUID;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderStateShard;
@@ -84,13 +87,19 @@ final class EnginePlumeRenderer {
 
     static void render(AssembledShipEntity ship, ShipDesign design, float partialTick, PoseStack poses,
             MultiBufferSource buffers) {
+        render(Visuals.capture(ship), design, ship.getUUID(), partialTick, poses, buffers);
+    }
+
+    static void render(Visuals visuals, ShipDesign design, UUID ship, float partialTick, PoseStack poses,
+            MultiBufferSource buffers) {
         if (BlockSpaceProgram.isIrisShaderPackInUse()) {
             if (BlockSpaceProgram.isIrisShadowPass()) {
                 return;
             }
             buffers = AFTER_SKY;
         }
-        renderPlumes(ship, design, partialTick, poses.last().pose(), buffers);
+        renderPlumes(visuals, design, animationTick() + (double) partialTick, animationSeed(ship),
+                poses.last().pose(), buffers);
     }
 
     static void drawAfterSky() {
@@ -142,20 +151,18 @@ final class EnginePlumeRenderer {
         return node.point(outlet.point()).relative(exhaust, OUTLET_OFFSET);
     }
 
-    private static void renderPlumes(AssembledShipEntity ship, ShipDesign design, float partialTick, Matrix4f pose,
+    private static void renderPlumes(Visuals visuals, ShipDesign design, double tick, int shipSeed, Matrix4f pose,
             MultiBufferSource buffers) {
-        var firing = ship.firingEngines();
-        byte[] rcs = ship.rcsOpenings();
-        float throttle = ship.throttle() * 0.01F;
+        var firing = visuals.firing();
+        byte[] rcs = visuals.rcs();
+        float throttle = visuals.throttle();
         if ((firing.isEmpty() || throttle == 0) && rcs.length == 0) {
             return;
         }
 
         var buffer = buffers.getBuffer(ADDITIVE);
-        float density = Mth.clamp(ship.relativeAirDensity(), 0, 1);
-        double tick = ship.tickCount + (double) partialTick;
+        float density = visuals.density();
         double seconds = tick / TICKS_PER_SECOND;
-        int shipSeed = animationSeed(ship.getId());
         int engineIndex = 0;
         int rcsIndex = 0;
         for (var node : design.nodes()) {
@@ -211,8 +218,19 @@ final class EnginePlumeRenderer {
         return scale * (float) Math.sqrt(exitArea / Math.PI);
     }
 
-    static int animationSeed(int shipId) {
-        return Mth.murmurHash3Mixer(shipId);
+    static int animationSeed(UUID ship) {
+        return Mth.murmurHash3Mixer(ship.hashCode());
+    }
+
+    static int animationTick() {
+        return Minecraft.getInstance().gui.getGuiTicks();
+    }
+
+    record Visuals(BitSet firing, byte[] rcs, float throttle, float density) {
+        static Visuals capture(AssembledShipEntity ship) {
+            return new Visuals(ship.firingEngines(), ship.rcsOpenings(), ship.throttle() * 0.01F,
+                    Mth.clamp(ship.relativeAirDensity(), 0, 1));
+        }
     }
 
     // Smoke particles evaluate the same outer plume length at the last client tick.

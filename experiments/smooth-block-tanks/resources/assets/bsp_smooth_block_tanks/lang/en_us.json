@@ -1,0 +1,7 @@
+{
+  "smooth_tanks.blockspaceprogram.states": "Block states: fuel tank %s, separator tank %s, shroud %s, fairing panel %s",
+  "smooth_tanks.blockspaceprogram.fixture": "Fixture seat at %s",
+  "smooth_tanks.blockspaceprogram.columns": "Built %s world-rendering benchmark columns",
+  "smooth_tanks.blockspaceprogram.inspect": "Hull nodes: %s, separations: %s. Wet mass / fuel: %s",
+  "smooth_tanks.blockspaceprogram.profile": "Node %s, axis (%s, %s), base Y %s, %s rings: %s"
+}

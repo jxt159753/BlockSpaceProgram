@@ -1,0 +1,17 @@
+columns,sample,change,recompute_ns
+1,1,remove,446900
+1,2,restore,315300
+1,3,remove,423700
+1,4,restore,379900
+1,5,remove,494800
+1,6,restore,199000
+1,7,remove,224400
+1,8,restore,244500
+20,1,remove,7189500
+20,2,restore,6476900
+20,3,remove,5598200
+20,4,restore,7648900
+20,5,remove,7560700
+20,6,restore,5915200
+20,7,remove,4862800
+20,8,restore,6235600

@@ -1,5 +1,7 @@
 # 实时维度交接原型
 
+本页保留 #314 的原型与实测。复现原型时请使用固定提交。当前分支的 `-PseamlessHandoff` 构建复用同一批测试飞船，`handoffMode=baseline` 选择停帧过渡，`handoffMode=live` 选择 #326 的实时交接。停包用例可以用 `-PhandoffStallMillis=6000` 延迟换维度后的服务端步骤。逐帧数据写入客户端运行目录的 `handoff326-*.csv`。 [#314 原型版本](https://github.com/jxt159753/BlockSpaceProgram/tree/523bd94eb53e9621d4c8a917e0fc20a967c92ce7/experiments/seamless-handoff)
+
 建议继续验证方案 A。原版渲染器在 12 区块视距下，区块缓冲按需分配后，`LevelRenderer.setLevel` 从 511–683 ms 降到 8–18 ms。部分场景的最长帧达到 100 ms 目标。Iris 仍有 550–992 ms 的最长帧，大船下降时替身与真实船体也有可见差异。建议暂缓将原型用于正式版本。方案 C 可以去掉加载文字，停帧仍会保留。 [Issue #314](https://github.com/jxt159753/BlockSpaceProgram/issues/314)
 
 ## 原型
@@ -29,6 +31,8 @@
 ## 分段记录
 
 客户端各事件以收到 `flight_handoff` 为 0 ms。名称以 `_ms` 结尾的是函数耗时。首帧分为 `world_frame` 和 `uncovered_frame`，旧停帧遮罩存在时两者会分开。最长帧取载荷前 2 秒到接收界面退出后 2 秒。录像经固定 60 fps 采样，重复帧计数会包含录制采样。服务器总耗时对上升从 `OrbitalRegion.enter` 开始，下降从 `SableShipFlight.transfer` 开始，结束于 `transfer` 返回。乘员列按迁移顺序记录各次 `changeDimension`。区段在世界高度之外时，原版可以直接标记就绪，`section_compiled` 仍以检测到已编译区段为准。 [逐场景时间](evidence/timings.csv)
+
+`tick_ms` 记录成功交接所在的完整服务端刻。给测试服 JVM 添加 `-Dbsp.handoff.audit=true` 后，日志还会记录新船与目标位姿、线速度和角速度的差值，以及推进剂、分级和乘员的比对结果。
 
 | 专用服测试 | 船 | 最长帧范围 | 客户端重建渲染层 |
 | --- | --- | --- | --- |

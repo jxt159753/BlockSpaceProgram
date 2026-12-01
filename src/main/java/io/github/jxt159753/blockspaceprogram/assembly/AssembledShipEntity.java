@@ -278,13 +278,29 @@ public final class AssembledShipEntity extends Entity {
     }
 
     public CompoundTag orbitSnapshot() {
-        var tag = new CompoundTag();
+        return saveOrbitSnapshot(new CompoundTag());
+    }
+
+    CompoundTag handoffSnapshot() {
+        // Both levels use the same registries. Keep the live blueprint out of the NBT codec round trip.
+        return saveOrbitSnapshot(new HandoffSnapshot(entityData.get(BLUEPRINT).copy()));
+    }
+
+    private CompoundTag saveOrbitSnapshot(CompoundTag tag) {
         // Players keep their own data and cross dimensions as the same server-side entity.
         if (!saveAsPassenger(tag) || snapshotSize(tag) != getSelfAndPassengers()
                 .filter(member -> !(member instanceof Player)).count()) {
             throw new IllegalArgumentException("The ship and all of its passengers must be serializable");
         }
         return tag;
+    }
+
+    private static final class HandoffSnapshot extends CompoundTag {
+        private final ItemStack blueprint;
+
+        private HandoffSnapshot(ItemStack blueprint) {
+            this.blueprint = blueprint;
+        }
     }
 
     @Nullable
@@ -556,6 +572,12 @@ public final class AssembledShipEntity extends Entity {
         }
     }
 
+    void acceptManeuverAttitude(ServerPlayer pilot, @Nullable Vec3 direction) {
+        if (flight != null && isPilot(pilot)) {
+            flight.updateManeuverAttitude(pilot, direction);
+        }
+    }
+
     @Override
     protected AABB makeBoundingBox() {
         ShipDesign design = design();
@@ -644,12 +666,18 @@ public final class AssembledShipEntity extends Entity {
             stack = player.getOffhandItem();
         }
         ShipDesign design = design();
-        if (isFlyingShip() && design != null && player.isSecondaryUseActive() && stack.is(BlockSpaceProgram.SHIP_ASSEMBLER.get())
-                && (hullHit != null || bakedPod(design) != null)) {
-            if (player instanceof ServerPlayer serverPlayer && flight != null) {
-                flight.disassemble(serverPlayer);
+        if (stack.is(BlockSpaceProgram.SHIP_ASSEMBLER.get())) {
+            if (player.getItemInHand(hand).isEmpty()) {
+                return InteractionResult.PASS;
             }
-            return InteractionResult.sidedSuccess(level().isClientSide);
+            if (ShipWrenchSettings.get(stack).mode() == ShipWrenchSettings.Mode.DISASSEMBLE
+                    && isFlyingShip() && design != null && (hullHit != null || bakedPod(design) != null)) {
+                if (player instanceof ServerPlayer serverPlayer && flight != null) {
+                    flight.disassemble(serverPlayer);
+                }
+                return InteractionResult.sidedSuccess(level().isClientSide);
+            }
+            return hullHit == null ? InteractionResult.sidedSuccess(level().isClientSide) : InteractionResult.PASS;
         }
         if (stack.is(BlockSpaceProgram.SHIP_BLUEPRINT.get()) && !stack.has(BlockSpaceProgram.SHIP_DESIGN)
                 && player.getAbilities().mayBuild && !player.isSpectator() && design != null && design.isValid()) {
@@ -788,6 +816,11 @@ public final class AssembledShipEntity extends Entity {
             }
         }
         return closest;
+    }
+
+    public boolean isPilot(Player player) {
+        return getFirstPassenger() == player && player.isAlive() && !player.isSpectator()
+                && canPilotFrom(assignedSeat(player));
     }
 
     boolean canPilotFrom(ShipSeat seat) {
@@ -937,7 +970,8 @@ public final class AssembledShipEntity extends Entity {
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         entityData.set(LAUNCH_ROTATION, tag.getByte("LaunchRotation"));
-        var blueprint = ItemStack.parseOptional(registryAccess(), tag.getCompound("Blueprint"));
+        var blueprint = tag instanceof HandoffSnapshot snapshot
+                ? snapshot.blueprint : ItemStack.parseOptional(registryAccess(), tag.getCompound("Blueprint"));
         var layout = design(blueprint);
         var source = layout == null ? null : layout.sourceNodes();
         if (source != null) {
@@ -994,7 +1028,9 @@ public final class AssembledShipEntity extends Entity {
 
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
-        tag.put("Blueprint", entityData.get(BLUEPRINT).saveOptional(registryAccess()));
+        if (!(tag instanceof HandoffSnapshot)) {
+            tag.put("Blueprint", entityData.get(BLUEPRINT).saveOptional(registryAccess()));
+        }
         tag.putByte("LaunchRotation", entityData.get(LAUNCH_ROTATION));
         if (owner != null) {
             tag.putUUID(SAVED_OWNER_TAG, owner);
