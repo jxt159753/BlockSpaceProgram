@@ -79,11 +79,11 @@
 
 `blockspaceprogram:fuel_tank` 在 `part_properties.json` 中的默认值为 `mass: 30`、`fuel_capacity: {"blockspaceprogram:fuel": 50}` 和 `heat_resistance: 800`，单位分别为 kg、kg 和 K。烘焙零件和直接组装的船体逐块累加燃料容量。发射时装满，飞行中只在各自的分离段内供给燃料。
 
-方形、圆角和颜色不影响属性。空手查看容量、换形和染色共用服务器 `[hull] maxBlocks` 上限，默认 8,192 块。储箱跨区块时，请先加载整组储箱所在的区块。 [燃料舱示例](part-baking.md#燃料舱示例)
+方形、圆角和颜色不影响属性。用造船扳手可按单块、一层或整组查看容量、换形和涂装。整组操作与空手查看整组共用服务端 `[hull] maxBlocks` 上限，默认 8,192 块。跨区块时请先加载所选范围所在的区块。 [造船扳手](vab.md#造船扳手) · [燃料舱示例](part-baking.md#燃料舱示例)
 
 ## 整流罩板
 
-`blockspaceprogram:fairing_panel` 的默认干质量为 10 kg，迎风阻力系数为 0.30，耐热温度为 800 K。空手右击显示整组的质量，读数按当前数据映射逐块累加。方形、圆角、斜面和染色是显示效果。碰撞和气动投影按整格计算。Sable 将 `#blockspaceprogram:fairings` 方块的接触摩擦设为 0，让抛离的罩瓣沿所贴段滑开。 [整流罩搭法](vab.md#直接用方块搭整流罩)
+`blockspaceprogram:fairing_panel` 的默认干质量为 10 kg，迎风阻力系数为 0.30，耐热温度为 800 K。空手右击显示整组质量，造船扳手的「查看」模式显示所选范围的质量。两种读数都按当前数据映射逐块累加。方形、圆角、斜面和染色是显示效果。碰撞和气动投影按整格计算。Sable 将 `#blockspaceprogram:fairings` 方块的接触摩擦设为 0，让抛离的罩瓣沿所贴段滑开。 [整流罩搭法](vab.md#直接用方块搭整流罩)
 
 ## 空腔燃料舱
 
