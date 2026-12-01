@@ -5,9 +5,7 @@ import io.github.jxt159753.blockspaceprogram.orbit.CelestialBody;
 import io.github.jxt159753.blockspaceprogram.orbit.FlightTrajectory;
 import io.github.jxt159753.blockspaceprogram.orbit.ManeuverNode;
 import io.github.jxt159753.blockspaceprogram.orbit.Orbit;
-import io.github.jxt159753.blockspaceprogram.orbit.OrbitElements;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalShipView;
-import io.github.jxt159753.blockspaceprogram.orbit.OrbitalState;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSystem;
 import io.github.jxt159753.blockspaceprogram.orbit.PlanetFrame;
 import java.util.Optional;
@@ -18,8 +16,6 @@ import org.jetbrains.annotations.Nullable;
 record OrbitalMapShip(ResourceLocation center, @Nullable OrbitalShipView view, @Nullable FlightTrajectory sample,
                       @Nullable FlightStatus status) {
     private static final double STATIONARY_SPEED = 0.5;
-    // A radial state can acquire a tiny tangential component when converted from the absolute frame.
-    private static final double MIN_TANGENTIAL_SPEED = 0.001;
 
     static OrbitalMapShip stored(OrbitalShipView view) {
         return new OrbitalMapShip(view.orbit().center(), view, null, null);
@@ -29,7 +25,7 @@ record OrbitalMapShip(ResourceLocation center, @Nullable OrbitalShipView view, @
         double seconds = sample.seconds();
         var relative = sample.state().subtract(system.bodyState(body.id(), seconds));
         var surface = PlanetFrame.surfaceVelocity(system, body, relative.position(), seconds);
-        var elements = fit(body, relative, seconds);
+        var elements = FlightTrajectory.fit(body, relative, seconds);
         if (relative.velocity().distanceToSqr(surface) < STATIONARY_SPEED * STATIONARY_SPEED
                 && (elements == null || elements.periapsis() < body.radius())) {
             // Surface rotation alone can give a parked ship a conic through the body.
@@ -40,20 +36,6 @@ record OrbitalMapShip(ResourceLocation center, @Nullable OrbitalShipView view, @
         }
         var view = new OrbitalShipView(new Orbit(body.id(), elements), Optional.empty(), Optional.empty());
         return new OrbitalMapShip(body.id(), view, sample, null);
-    }
-
-    @Nullable
-    private static OrbitElements fit(CelestialBody body, OrbitalState state, double seconds) {
-        Vec3 position = state.position();
-        if (position.cross(state.velocity()).lengthSqr()
-                <= position.lengthSqr() * MIN_TANGENTIAL_SPEED * MIN_TANGENTIAL_SPEED) {
-            return null;
-        }
-        try {
-            return OrbitElements.fromState(body.gravitationalParameter(), state, seconds);
-        } catch (IllegalArgumentException error) {
-            return null;
-        }
     }
 
     boolean isLive() {

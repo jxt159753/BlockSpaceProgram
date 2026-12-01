@@ -73,6 +73,23 @@ RCS 可在 Sable 的近地和轨道局部物理区使用。工作的喷口会随
 
 在游戏目录的 `config/blockspaceprogram-client.toml` 中编辑 `[camera]` 段。将 `shake_enabled` 设为 `false` 可关闭震动，默认开启。`shake_strength` 的范围是 0.0–2.0，默认 1.0，设为 0.5 时震动幅度减半。
 
+## 飞行阶段字幕
+
+坐在飞船上的乘员会看到飞行阶段字幕。打开轨道地图时，字幕显示在地图上方。在游戏目录的 `config/blockspaceprogram-client.toml` 中将 `[captions]` 的 `enabled` 设为 `false` 可关闭字幕，默认开启。
+
+| 阶段 | 触发条件 |
+| --- | --- |
+| 起飞 | 飞船脱离地面支撑，竖直速度超过 1 m/s |
+| 最大动压 | 上升时的动压峰值超过 5 kPa，此后动压连续 1 秒低于峰值的 90% |
+| 越过卡门线 | 上升穿过天体配置的 `karman_line` |
+| 离开大气层 | 上升穿过 `atmosphere_top` |
+| 进入轨道 | 轨道地图估算的远点有限，且近点海拔高于该天体的大气层顶。真空天体使用 `orbit_handoff.descent_altitude` 作为近点阈值 |
+| 进入影响球 | 轨道中心天体改变 |
+| 再入大气层 | 从大气层顶上方下降穿过 `atmosphere_top` |
+| 着陆 | 离地后重新得到地面支撑，速度降至 0.5 m/s 或以下。字幕显示接地时的速度读数 |
+
+真空天体跳过最大动压、卡门线、离开大气层和再入。高度阶段再次触发前，飞船要先回到对应阈值的 95% 以下。起飞、最大动压和每个天体的入轨字幕在着陆后重新启用。飞船存档保留已触发的阶段。
+
 ## 内置飞控
 
 按 J 依次切换手动、消除旋转、保持航向、顺向和逆向。保持航向记录切换时的姿态。顺向和逆向将船体 +Y 轴分别对准速度方向和反方向。速度低于 0.1 m/s 时保持最近一次目标姿态。
@@ -157,6 +174,7 @@ RCS 可在 Sable 的近地和轨道局部物理区使用。工作的喷口会随
   "surface_gravity": 9.8,
   "sea_level_density": 1.225,
   "atmosphere_top": 4000,
+  "karman_line": 3000,
   "scale_height": 1000,
   "orbit_handoff": {
     "ascent_altitude": 6000,
@@ -166,6 +184,8 @@ RCS 可在 Sable 的近地和轨道局部物理区使用。工作的喷口会随
 ```
 
 距离单位为 m，`surface_gravity` 的单位为 m/s²，`sea_level_density` 的单位为 kg/m³。没有专用天体参数的维度使用 Sable 的维度重力和气压。修改数据包后执行 `/reload`。 [母星参数设计 #4](https://github.com/jxt159753/BlockSpaceProgram/issues/4)
+
+`karman_line` 为可选字段，单位为 m，表示卡门线的海拔。母星默认为 3,000 m，卫星省略此字段。省略时飞船跳过卡门线阶段。
 
 玩家、生物和掉落物的重力乘以当前维度的 `surface_gravity / 9.8`。母星默认沿用原版重力。没有 `ship_flight` 参数的维度保留原有重力。修改参数并执行 `/reload` 后，已加载的实体也会采用新重力。
 

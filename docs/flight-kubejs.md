@@ -52,3 +52,17 @@ NativeEvents.onEvent(BspShipOrbitEvent, event => {
 ```
 
 Java 模组也可以订阅同一组事件。安装 Sable 后可以复测飞行交接、着陆和分级。 [飞船驾驶](flight.md) · [轨道数据](orbit.md)
+
+## 飞行阶段事件
+
+`assembly.ShipMilestoneEvent` 在服务端主线程发布。`stage()` 返回 `liftoff`、`max_q`、`karman_line`、`left_atmosphere`、`orbit`、`soi_enter`、`reentry` 或 `landed`。`shipId()` 和 `ownerId()` 分别返回飞船和所有者的 UUID。无主飞船的 `ownerId()` 为 `null`。`bodyId()` 返回所在天体的 ID，`soi_enter` 返回新进入的天体。
+
+`orbit` 阶段要求轨道闭合且估算的近点海拔高于阈值。`ShipOrbitEvent` 的 `ENTERED_ORBIT` 仍表示轨道层交接完成。无人飞船达到阶段条件时也会发布事件，乘员关闭字幕也会正常发布。 [飞行阶段的触发条件](flight.md#飞行阶段字幕)
+
+```js
+const BspShipMilestoneEvent = Java.loadClass('io.github.jxt159753.blockspaceprogram.assembly.ShipMilestoneEvent')
+
+NativeEvents.onEvent(BspShipMilestoneEvent, event => {
+  console.info(`[BSP] ${event.stage()} ship=${event.shipId()} owner=${event.ownerId()} body=${event.bodyId()}`)
+})
+```

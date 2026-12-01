@@ -109,6 +109,11 @@ public final class OrbitalSavedData extends SavedData {
         handoffControls.put(ship.id(), controls);
     }
 
+    void updateShipData(OrbitingShip ship, CompoundTag shipData) {
+        ships.put(ship.id(), ship.withShipData(shipData));
+        setDirty();
+    }
+
     @Nullable
     ShipFlightControls handoffControls(UUID id) {
         return handoffControls.get(id);

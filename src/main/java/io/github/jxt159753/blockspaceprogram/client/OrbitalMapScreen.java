@@ -197,6 +197,7 @@ final class OrbitalMapScreen extends Screen {
         graphics.drawString(font, text("map_controls"), 8, height - 24, MUTED);
         graphics.drawString(font, text("view_controls"), 8, height - 12, MUTED);
         super.render(graphics, mouseX, mouseY, partialTick);
+        FlightCaptionClient.render(graphics);
     }
 
     private OrbitalMapViewport.Frame frame(double seconds) {
