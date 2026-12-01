@@ -54,7 +54,17 @@
 
 ## 成品发动机
 
-用一个高炉、一个避雷针和一个铜锭无序合成大型发动机。合成器也能制作，创造模式下还可以从 BlockSpaceProgram 标签页取出。它占用 `3×2×3` 格，干质量为 220 kg，顶面有一个 `3×3` 堆叠接口。喷口朝下，额定推力为 80,000 N，真空和海平面比冲分别为 350 s 和 235 s。
+在工作台或合成器中，用一个高炉和表中的材料无序合成。创造模式下也可以从 BlockSpaceProgram 标签页取出大型发动机。每款顶面有一个覆盖整个顶面的堆叠接口，喷口朝下，抗冲击速度为 12 m/s。
+
+| 成品 | 尺寸（格） | 额定推力（kN） | 真空 / 海平面比冲（s） | 干质量（kg） | 单口直径（格） | 单口面积（m²） | 高炉之外的材料 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| 小型发动机 | 1×1×1 | 12 | 320 / 250 | 25 | 0.8 | 0.503 | 铜锭 |
+| 海平面发动机 | 1×2×1 | 45 | 300 / 275 | 70 | 0.85 | 0.567 | 铁锭 |
+| 中型发动机 | 2×3×2 | 150 | 310 / 280 | 280 | 1.8 | 2.545 | 铁块 |
+| 真空发动机 | 3×6×3 | 70 | 390 / 150 | 160 | 2.8 | 6.158 | 铜块 |
+| 大型发动机 | 3×2×3 | 4 × 20 | 350 / 235 | 220 | 1.2 | 1.131 | 避雷针、铜锭 |
+
+新制作的大型发动机有四个喷口，点火时合计 80 kN。旧单喷口零件也显示四燃烧室模型，仍按存档数据从底部中心喷出一股尾焰。
 
 制作成品时不受烘焙台尺寸上限限制。装配台的零件数上限和发射台的满油质量上限按常规检查。用成品右击烘焙台会看到拆解提示，物品会保留。
 
@@ -71,10 +81,24 @@
   ],
   "engines": [
     {
-      "outlet": {"position": [1.5, 0, 1.5], "face": "down"},
-      "performance": {"thrust": 80000, "vacuum_specific_impulse": 350, "sea_level_specific_impulse": 235},
-      "electric_power": 0,
-      "exit_area": 5.0625
+      "outlet": {"position": [0.75, 0, 0.75], "face": "down"},
+      "performance": {"thrust": 20000, "vacuum_specific_impulse": 350, "sea_level_specific_impulse": 235},
+      "exit_area": 1.1309733552923256
+    },
+    {
+      "outlet": {"position": [2.25, 0, 0.75], "face": "down"},
+      "performance": {"thrust": 20000, "vacuum_specific_impulse": 350, "sea_level_specific_impulse": 235},
+      "exit_area": 1.1309733552923256
+    },
+    {
+      "outlet": {"position": [0.75, 0, 2.25], "face": "down"},
+      "performance": {"thrust": 20000, "vacuum_specific_impulse": 350, "sea_level_specific_impulse": 235},
+      "exit_area": 1.1309733552923256
+    },
+    {
+      "outlet": {"position": [2.25, 0, 2.25], "face": "down"},
+      "performance": {"thrust": 20000, "vacuum_specific_impulse": 350, "sea_level_specific_impulse": 235},
+      "exit_area": 1.1309733552923256
     }
   ],
   "properties": {"mass": 220, "impact_resistance": 12},
@@ -86,14 +110,16 @@
 - `size` 是未缩放的 `[x, y, z]` 尺寸，每边为 1 到 9 格。原点位于包围盒的最小角，碰撞格填满整个包围盒。
 - `connectors` 是接口列表，可为空。`kind` 支持 `stack`、`separation`、`docking` 和 `surface`。`center` 是接口中心，`normal` 是所在面的外法线。`width` 和 `height` 为未缩放的整格尺寸，接口须完全落在所在面上，堆叠类接口须为正方形。
 - `engines` 是发动机列表，可为空。`outlet.position` 是喷口在未缩放零件坐标中的位置，须落在 `outlet.face` 指定的面上。`face` 是排气方向，推力方向与它相反。`performance.thrust` 的单位为 N，`performance.vacuum_specific_impulse` 和 `performance.sea_level_specific_impulse` 的单位为 s。`electric_power` 是满推力耗电功率，单位为 W，省略时为 0。
-- `exit_area` 是未缩放的喷口出口面积，单位为 m²，省略时为 1。尾焰出口半径为 `sqrt(exit_area / π) × 零件缩放比例`。大型发动机模型的开口为 2.25 × 2.25 格，面积为 5.0625 m²。
+- `exit_area` 是未缩放的喷口出口面积，单位为 m²，省略时为 1。尾焰出口半径为 `sqrt(exit_area / π) × 零件缩放比例`。大型发动机的每个圆口直径为 1.2 格，面积为 `π × 0.6²` m²。
 - `rcs` 是独立的 RCS 列表，省略时为空。每项使用相同的 `outlet` 结构，`position` 须位于零件包围盒内或边界上。`performance` 包含 `thrust`、`isp` 和可选的 `electric_power`。
 - `properties` 沿用 `part_properties` 的字段和默认值。`mass`、`fuel_capacity`、`electric_capacity`、`heat_resistance`、`impact_resistance` 和 `wheel_torque` 写入零件。`thrust`、`vacuum_specific_impulse`、`sea_level_specific_impulse` 和 `electric_power` 的零件级读数从 `engines` 汇总。飞行时从填充模板的铁块读取阻力系数。 [零件属性数据包](part-properties.md)
 - `display_model` 可省略。省略时成品按填充包围盒的铁块结构渲染。
 
 `normal` 和 `face` 接受 `down`、`up`、`north`、`south`、`west` 和 `east`。制作时选择接口尺寸配置允许的最大比例。
 
-模型 ID `<命名空间>:part/<名称>` 指向 `assets/<命名空间>/models/part/<名称>.json`。用 Blockbench 导出原版方块模型，把模型坐标限制在 0–16 内。渲染时各轴独立转换为 `模型坐标 × size ÷ 16`，再应用零件比例。例如模板尺寸为 `[3, 2, 3]` 时，模型坐标 `[8, 16, 8]` 对应未缩放的 `[1.5, 2, 1.5]`。
+模型 ID `<命名空间>:part/<名称>` 指向 `assets/<命名空间>/models/part/<名称>.json`。内置钟形喷管使用 `neoforge:obj` 加载器，OBJ 坐标在 0–1 内，贴图放在 `textures/block/engine_bells/`。
+
+使用 Blockbench 导出的原版方块模型时，把模型坐标限制在 0–16 内。渲染时各轴独立转换为 `模型坐标 × size ÷ 16`，再应用零件比例。例如模板尺寸为 `[3, 2, 3]` 时，模型坐标 `[8, 16, 8]` 对应未缩放的 `[1.5, 2, 1.5]`。
 
 ### 合成配方
 

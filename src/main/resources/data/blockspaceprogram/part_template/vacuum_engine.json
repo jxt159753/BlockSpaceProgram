@@ -1,0 +1,35 @@
+{
+  "name": {
+    "translate": "part_template.blockspaceprogram.vacuum_engine",
+    "fallback": "Vacuum Engine"
+  },
+  "size": [3, 6, 3],
+  "connectors": [
+    {
+      "kind": "stack",
+      "center": [1.5, 6, 1.5],
+      "normal": "up",
+      "width": 3,
+      "height": 3
+    }
+  ],
+  "engines": [
+    {
+      "outlet": {
+        "position": [1.5, 0, 1.5],
+        "face": "down"
+      },
+      "performance": {
+        "thrust": 70000,
+        "vacuum_specific_impulse": 390,
+        "sea_level_specific_impulse": 150
+      },
+      "exit_area": 6.157521601035993
+    }
+  ],
+  "properties": {
+    "mass": 160,
+    "impact_resistance": 12
+  },
+  "display_model": "blockspaceprogram:part/vacuum_engine"
+}

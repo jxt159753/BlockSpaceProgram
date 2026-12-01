@@ -16,16 +16,51 @@
   "engines": [
     {
       "outlet": {
-        "position": [1.5, 0, 1.5],
+        "position": [0.75, 0, 0.75],
         "face": "down"
       },
       "performance": {
-        "thrust": 80000,
+        "thrust": 20000,
         "vacuum_specific_impulse": 350,
         "sea_level_specific_impulse": 235
       },
-      "electric_power": 0,
-      "exit_area": 5.0625
+      "exit_area": 1.1309733552923256
+    },
+    {
+      "outlet": {
+        "position": [2.25, 0, 0.75],
+        "face": "down"
+      },
+      "performance": {
+        "thrust": 20000,
+        "vacuum_specific_impulse": 350,
+        "sea_level_specific_impulse": 235
+      },
+      "exit_area": 1.1309733552923256
+    },
+    {
+      "outlet": {
+        "position": [0.75, 0, 2.25],
+        "face": "down"
+      },
+      "performance": {
+        "thrust": 20000,
+        "vacuum_specific_impulse": 350,
+        "sea_level_specific_impulse": 235
+      },
+      "exit_area": 1.1309733552923256
+    },
+    {
+      "outlet": {
+        "position": [2.25, 0, 2.25],
+        "face": "down"
+      },
+      "performance": {
+        "thrust": 20000,
+        "vacuum_specific_impulse": 350,
+        "sea_level_specific_impulse": 235
+      },
+      "exit_area": 1.1309733552923256
     }
   ],
   "properties": {

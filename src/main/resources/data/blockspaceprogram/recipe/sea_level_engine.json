@@ -1,0 +1,9 @@
+{
+  "type": "blockspaceprogram:part_template",
+  "category": "equipment",
+  "template": "blockspaceprogram:sea_level_engine",
+  "ingredients": [
+    {"item": "minecraft:blast_furnace"},
+    {"item": "minecraft:iron_ingot"}
+  ]
+}

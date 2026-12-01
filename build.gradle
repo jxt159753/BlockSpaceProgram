@@ -190,10 +190,6 @@ if (providers.gradleProperty('functionBlockModels').isPresent()) {
     apply from: 'experiments/function-block-models/function-block-models.gradle'
 }
 
-if (providers.gradleProperty('engineBells').isPresent()) {
-    apply from: 'experiments/engine-bells/engine-bells.gradle'
-}
-
 if (providers.gradleProperty('fuelTank').isPresent()) {
     apply from: 'experiments/fuel-tank/fuel-tank.gradle'
 }

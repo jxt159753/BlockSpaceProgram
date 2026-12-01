@@ -1,0 +1,9 @@
+{
+  "loader": "neoforge:obj",
+  "model": "blockspaceprogram:models/part/engine_bells/medium_engine.obj",
+  "automatic_culling": false,
+  "emissive_ambient": false,
+  "textures": {
+    "particle": "blockspaceprogram:block/engine_bells/alloy"
+  }
+}

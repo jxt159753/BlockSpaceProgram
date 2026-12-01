@@ -1,0 +1,35 @@
+{
+  "name": {
+    "translate": "part_template.blockspaceprogram.sea_level_engine",
+    "fallback": "Sea Level Engine"
+  },
+  "size": [1, 2, 1],
+  "connectors": [
+    {
+      "kind": "stack",
+      "center": [0.5, 2, 0.5],
+      "normal": "up",
+      "width": 1,
+      "height": 1
+    }
+  ],
+  "engines": [
+    {
+      "outlet": {
+        "position": [0.5, 0, 0.5],
+        "face": "down"
+      },
+      "performance": {
+        "thrust": 45000,
+        "vacuum_specific_impulse": 300,
+        "sea_level_specific_impulse": 275
+      },
+      "exit_area": 0.5674501730546563
+    }
+  ],
+  "properties": {
+    "mass": 70,
+    "impact_resistance": 12
+  },
+  "display_model": "blockspaceprogram:part/sea_level_engine"
+}

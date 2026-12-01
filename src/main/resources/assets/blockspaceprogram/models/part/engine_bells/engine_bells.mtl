@@ -1,0 +1,53 @@
+newmtl alloy
+map_Kd blockspaceprogram:block/engine_bells/alloy
+
+newmtl steel
+map_Kd blockspaceprogram:block/engine_bells/steel
+
+newmtl rim
+map_Kd blockspaceprogram:block/engine_bells/rim
+
+newmtl copper
+map_Kd blockspaceprogram:block/engine_bells/copper
+
+newmtl graphite
+map_Kd blockspaceprogram:block/engine_bells/graphite
+
+newmtl liner
+map_Kd blockspaceprogram:block/engine_bells/liner
+
+newmtl throat
+map_Kd blockspaceprogram:block/engine_bells/throat
+
+newmtl plum
+map_Kd blockspaceprogram:block/engine_bells/plum
+
+newmtl foil
+map_Kd blockspaceprogram:block/engine_bells/foil
+
+newmtl brass
+map_Kd blockspaceprogram:block/engine_bells/brass
+
+newmtl cooling_tubes
+map_Kd blockspaceprogram:block/engine_bells/cooling_tubes
+
+newmtl soot
+map_Kd blockspaceprogram:block/engine_bells/soot
+
+newmtl quilt
+map_Kd blockspaceprogram:block/engine_bells/quilt
+
+newmtl manifold
+map_Kd blockspaceprogram:block/engine_bells/manifold
+
+newmtl medium_extension
+map_Kd blockspaceprogram:block/engine_bells/medium_extension
+
+newmtl frost
+map_Kd blockspaceprogram:block/engine_bells/frost
+
+newmtl frame
+map_Kd blockspaceprogram:block/engine_bells/frame
+
+newmtl cluster_bronze
+map_Kd blockspaceprogram:block/engine_bells/cluster_bronze
