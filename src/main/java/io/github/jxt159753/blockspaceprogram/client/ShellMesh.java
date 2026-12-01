@@ -6,6 +6,7 @@ import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Point;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Vertex;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedShell;
+import io.github.jxt159753.blockspaceprogram.part.ShellMaterial.Kind;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -29,6 +30,7 @@ final class ShellMesh {
         });
         var sprite = Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS).apply(texture);
         var mesh = shell.mesh();
+        boolean open = shell.kind() != Kind.TANK;
         double bottom = shell.profile().rings().getFirst().y();
         double top = shell.profile().rings().getLast().y();
         double trim = Math.min(0.1, (top - bottom) / 2);
@@ -44,12 +46,12 @@ final class ShellMesh {
                 if (split > lowerLeft.position().y() && split < quad.b().position().y()) {
                     var left = atHeight(lowerLeft, quad.b(), split);
                     var right = atHeight(lowerRight, quad.c(), split);
-                    putQuad(vertices, sprite, bands, u0, u1, lowerLeft, left, right, lowerRight);
+                    putQuad(vertices, sprite, bands, u0, u1, lowerLeft, left, right, lowerRight, open);
                     lowerLeft = left;
                     lowerRight = right;
                 }
             }
-            putQuad(vertices, sprite, bands, u0, u1, lowerLeft, quad.b(), quad.c(), lowerRight);
+            putQuad(vertices, sprite, bands, u0, u1, lowerLeft, quad.b(), quad.c(), lowerRight, open);
         }
     }
 
@@ -66,19 +68,30 @@ final class ShellMesh {
     }
 
     private static void putQuad(VertexConsumer buffer, TextureAtlasSprite sprite, Bands bands, float u0, float u1,
-            Vertex a, Vertex b, Vertex c, Vertex d) {
-        put(buffer, a, u0, sprite.getV(bands.v(a.position().y())));
-        put(buffer, b, u0, sprite.getV(bands.v(b.position().y())));
-        put(buffer, c, u1, sprite.getV(bands.v(c.position().y())));
-        put(buffer, d, u1, sprite.getV(bands.v(d.position().y())));
+            Vertex a, Vertex b, Vertex c, Vertex d, boolean open) {
+        float va = sprite.getV(bands.v(a.position().y()));
+        float vb = sprite.getV(bands.v(b.position().y()));
+        float vc = sprite.getV(bands.v(c.position().y()));
+        float vd = sprite.getV(bands.v(d.position().y()));
+        put(buffer, a, u0, va, 1);
+        put(buffer, b, u0, vb, 1);
+        put(buffer, c, u1, vc, 1);
+        put(buffer, d, u1, vd, 1);
+        if (open) {
+            // Open ends expose the inside of the shell in the same culled render layer.
+            put(buffer, d, u1, vd, -1);
+            put(buffer, c, u1, vc, -1);
+            put(buffer, b, u0, vb, -1);
+            put(buffer, a, u0, va, -1);
+        }
     }
 
-    private static void put(VertexConsumer buffer, Vertex vertex, float u, float v) {
+    private static void put(VertexConsumer buffer, Vertex vertex, float u, float v, int side) {
         var p = vertex.position();
         var normal = vertex.normal();
         buffer.addVertex((float) p.x(), (float) p.y(), (float) p.z())
                 .setColor(-1).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT)
-                .setNormal((float) normal.x(), (float) normal.y(), (float) normal.z());
+                .setNormal(side * (float) normal.x(), side * (float) normal.y(), side * (float) normal.z());
     }
 
     private record Bands(double bottom, double lowerTrim, double upperTrim, double top) {
