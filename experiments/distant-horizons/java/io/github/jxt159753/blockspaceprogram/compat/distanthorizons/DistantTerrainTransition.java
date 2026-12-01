@@ -13,10 +13,11 @@ final class DistantTerrainTransition {
     }
 
     static float fade(double altitude, int distance, double radius, double atmosphereTop) {
-        // Airless worlds have no atmosphere top to use as a cutoff.
-        double ceiling = atmosphereTop > 0 ? atmosphereTop * 0.95 : radius * 0.10;
+        // Reach the BSP sky before the last tenth of the atmosphere.
+        double ceiling = atmosphereTop > 0 ? atmosphereTop * 0.90 : radius * 0.10;
         double end = Math.min(distance * 1.25, ceiling);
-        double progress = Math.clamp(2 * altitude / end - 1, 0, 1);
+        double start = end * 0.55;
+        double progress = Math.clamp((altitude - start) / (end - start), 0, 1);
         return (float) (progress * progress * (3 - 2 * progress));
     }
 }

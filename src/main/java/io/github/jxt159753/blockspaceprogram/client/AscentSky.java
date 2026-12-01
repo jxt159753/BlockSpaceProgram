@@ -1,7 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
 /** Height-dependent sky and terrain transitions, in blocks above the profile's sea level. */
-final class AscentSky {
+public final class AscentSky {
     private AscentSky() {}
 
     static float globeOpacity(double altitude, double viewDistance, double cloudAltitude) {
@@ -27,7 +27,7 @@ final class AscentSky {
         return 1 - smooth((altitude - start) / (end - start));
     }
 
-    static float fogOffset(double altitude, double viewDistance, double atmosphereTop) {
+    public static float fogOffset(double altitude, double viewDistance, double atmosphereTop) {
         // A vanilla cylinder uses max(horizontal, vertical) distance. Move both fog planes
         // beyond the ground below the camera, then beyond the far clip plane at the top.
         return (float) (Math.max(0, altitude) * smooth(altitude / viewDistance)

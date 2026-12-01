@@ -1,4 +1,5 @@
 sourceSets.main.java.srcDir('experiments/distant-horizons/java')
+sourceSets.main.resources.srcDir('experiments/distant-horizons/resources')
 sourceSets.test.java.srcDir('experiments/distant-horizons/test')
 
 repositories {
@@ -17,7 +18,7 @@ tasks.named('jar', Jar) {
     archiveClassifier = 'distant-horizons'
 }
 
-def fadeMode = providers.gradleProperty('distantHorizonsFade').getOrElse('cut')
+def fadeMode = providers.gradleProperty('distantHorizonsFade').getOrElse('blend')
 neoForge.runs.named('client') {
     systemProperty 'blockspaceprogram.distantHorizons', fadeMode
 }

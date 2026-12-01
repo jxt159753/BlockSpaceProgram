@@ -15,16 +15,18 @@ public class DistantTerrainTransitionTest {
 
     @Test
     public void fadeTracksLodDistanceWithinTheAtmosphere() {
-        assertEquals(0, DistantTerrainTransition.fade(1_280, 2_048, 60_000, 4_000), 0);
-        assertEquals(0.5F, DistantTerrainTransition.fade(1_920, 2_048, 60_000, 4_000), 0);
+        assertEquals(0, DistantTerrainTransition.fade(1_408, 2_048, 60_000, 4_000), 0);
+        assertEquals(0.5F, DistantTerrainTransition.fade(1_984, 2_048, 60_000, 4_000), 0);
         assertEquals(1, DistantTerrainTransition.fade(2_560, 2_048, 60_000, 4_000), 0);
-        assertEquals(1, DistantTerrainTransition.fade(3_800, 4_096, 60_000, 4_000), 0);
+        assertEquals(0, DistantTerrainTransition.fade(1_980, 4_096, 60_000, 4_000), 0);
+        assertEquals(0.5F, DistantTerrainTransition.fade(2_790, 4_096, 60_000, 4_000), 0);
+        assertEquals(1, DistantTerrainTransition.fade(3_600, 4_096, 60_000, 4_000), 0);
     }
 
     @Test
     public void airlessWorldFadesByATenthOfItsRadius() {
-        assertEquals(0, DistantTerrainTransition.fade(600, 4_096, 12_000, 0), 0);
-        assertEquals(0.5F, DistantTerrainTransition.fade(900, 4_096, 12_000, 0), 0);
+        assertEquals(0, DistantTerrainTransition.fade(660, 4_096, 12_000, 0), 0);
+        assertEquals(0.5F, DistantTerrainTransition.fade(930, 4_096, 12_000, 0), 0);
         assertEquals(1, DistantTerrainTransition.fade(1_200, 4_096, 12_000, 0), 0);
     }
 }

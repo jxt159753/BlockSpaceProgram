@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.function.IntSupplier;
+import java.util.function.Predicate;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -58,11 +59,13 @@ public final class PlanetSkyClient {
     private static LightingSample lightingSample;
     private static ShaderInstance shader;
     private static IntSupplier distantTerrainDistance = () -> 0;
+    private static Predicate<RenderLevelStageEvent> distantTerrainSky = event -> false;
 
     private PlanetSkyClient() {}
 
-    public static void setDistantTerrainDistance(IntSupplier query) {
-        distantTerrainDistance = query;
+    public static void setDistantTerrain(IntSupplier distanceInBlocks, Predicate<RenderLevelStageEvent> composeSky) {
+        distantTerrainDistance = distanceInBlocks;
+        distantTerrainSky = composeSky;
     }
 
     @SubscribeEvent
@@ -253,17 +256,10 @@ public final class PlanetSkyClient {
 
     @SubscribeEvent
     public static void renderAfterShaderPack(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || !BlockSpaceProgram.isIrisShaderPackInUse()) {
-            return;
-        }
-        var game = Minecraft.getInstance();
-        var level = game.level;
-        var camera = event.getCamera();
-        var position = camera.getBlockPosition();
-        boolean isFoggy = level.effects().isFoggyAt(position.getX(), position.getY())
-                || game.gui.getBossOverlay().shouldCreateWorldFog();
-        render(level, camera, event.getPartialTick().getGameTimeDeltaPartialTick(false), event.getModelViewMatrix(),
-                event.getProjectionMatrix(), isFoggy, true);
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
+        boolean composed = distantTerrainSky.test(event);
+        if (!BlockSpaceProgram.isIrisShaderPackInUse()) return;
+        if (!composed) renderPostSky(event, true);
         // The post-composition sky covers pixels with no world depth. Draw additive flight effects over it.
         var modelView = RenderSystem.getModelViewStack();
         modelView.pushMatrix().mul(event.getModelViewMatrix());
@@ -275,6 +271,19 @@ public final class PlanetSkyClient {
             modelView.popMatrix();
             RenderSystem.applyModelViewMatrix();
         }
+    }
+
+    /** Draw the full sky to the current target, optionally masking it with the world's depth. */
+    public static boolean renderPostSky(RenderLevelStageEvent event, boolean maskWithWorldDepth) {
+        var game = Minecraft.getInstance();
+        var level = game.level;
+        if (level == null) return false;
+        var camera = event.getCamera();
+        var position = camera.getBlockPosition();
+        boolean isFoggy = level.effects().isFoggyAt(position.getX(), position.getY())
+                || game.gui.getBossOverlay().shouldCreateWorldFog();
+        return render(level, camera, event.getPartialTick().getGameTimeDeltaPartialTick(false), event.getModelViewMatrix(),
+                event.getProjectionMatrix(), isFoggy, maskWithWorldDepth);
     }
 
     private static boolean render(ClientLevel level, Camera camera, float partialTick, Matrix4f view,

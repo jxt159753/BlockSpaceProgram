@@ -1,0 +1,8 @@
+{
+  "vertex": "blockspaceprogram:distant_sky_blend",
+  "fragment": "blockspaceprogram:distant_sky_blend",
+  "attributes": ["Position"],
+  "blend": { "func": "add", "srcrgb": "one", "dstrgb": "1-srcalpha" },
+  "samplers": [{ "name": "SkyLayer" }],
+  "uniforms": [{ "name": "Opacity", "type": "float", "count": 1, "values": [0] }]
+}
