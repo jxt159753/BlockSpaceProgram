@@ -12,8 +12,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-import static net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
-
 public final class ShipCollisionLayout {
     private static final int QUARTERS = 4;
 
@@ -100,7 +98,7 @@ public final class ShipCollisionLayout {
             BlockPos max = maximum(corner, opposite);
             // At quarter scale the mount already occupies the smallest representable collision cell.
             if (side > 1 && block.state().getBlock() instanceof LandingLegBlock) {
-                Direction extension = rotation.rotate(block.state().getValue(FACING));
+                Direction extension = rotation.rotate(block.state().getValue(LandingLegBlock.FACING));
                 if (extension.getAxisDirection() == Direction.AxisDirection.POSITIVE) {
                     max = max.relative(extension.getOpposite(), side / 2);
                 } else {

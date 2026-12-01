@@ -26,6 +26,7 @@
 | `setAttitudeMode(mode)` | 接受 `manual`、`kill_rotation`、`hold`、`prograde`、`retrograde`。选择 `hold` 时记录当前姿态 |
 | `holdAttitude(pitch, yaw, roll)` | 保持指定姿态，角度单位为度，按 Y、X、Z 顺序表示旋转 |
 | `stage()` | 请求进入下一级。有后续级时返回 `true`。用分级事件确认已执行 |
+| `setLandingLegs(deployed)` | 对已加载的实体飞船发送收放指令。`true` 展开，`false` 收起。指令被接受时返回 `true`。任一支腿接地时拒绝收起并返回 `false` |
 | `releaseControl()` | 主动交还控制权，关闭节流、清除电脑的平移指令并保持当前姿态。交还成功时返回 `true` |
 
 | 遥测字段 | 单位或含义 |
@@ -41,6 +42,7 @@
 | `throttle`、`axes` | 仲裁后的节流与姿态输入。姿态表键为 `pitch`、`yaw`、`roll` |
 | `rcs`、`translation` | RCS 开关状态和仲裁后的平移输入。平移表键为 `x`、`y`、`z`。RCS 关闭时各分量为 0 |
 | `stage`、`attitudeMode`、`throttleMode`、`landed` | 当前级（从 1 开始，待分级为 0）、模式 ID、着陆状态。节流模式 ID 为 `manual`、`direct`、`vertical_speed`、`thrust_to_weight` |
+| `landing_legs` | 有完好的支腿正在收放时为 `moving`。收放完成后，至少一条完好的支腿展开时为 `deployed`，其余情况为 `retracted` |
 | `planet` | 当前天体的 `seaLevel`、`radius`、`surfaceGravity`、`seaLevelDensity`、`atmosphereTop`、`scaleHeight`。维度没有配置时为 `nil` |
 
 电脑可用 `os.pullEvent()` 读取 `bsp_ship_fuel_depleted`、`bsp_ship_electric_depleted`、`bsp_ship_landed` 或 `bsp_ship_stage`。参数依次为事件名、外设连接名、飞船 UUID 和当前级。燃料事件表示正在供油的组耗尽。电量事件对应 `ShipFlightEvent.Kind.ELECTRIC_DEPLETED`，每次电推进烧完全船电量时发出一次。

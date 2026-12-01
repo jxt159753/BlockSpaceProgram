@@ -272,12 +272,16 @@ final class AssemblyViewport {
     }
 
     static void renderPart(ShipDesign.Node node, PoseStack pose, MultiBufferSource buffers, int light) {
+        renderPart(node, pose, buffers, light, false);
+    }
+
+    static void renderPart(ShipDesign.Node node, PoseStack pose, MultiBufferSource buffers, int light, boolean animatedLegs) {
         pose.pushPose();
         applyPartPose(node, pose);
         if (node.shell() != null) {
             PartMeshRenderer.renderShell(node.shell(), pose, buffers, light);
         } else {
-            PartMeshRenderer.render(node.part(), pose, buffers, light);
+            PartMeshRenderer.render(node.part(), pose, buffers, light, animatedLegs);
         }
         pose.popPose();
     }

@@ -670,6 +670,17 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     }
 
     private void sync(ServerPlayer player, String feedback, int count, @Nullable Component notice) {
+        if (flightShip == null && ShipLandingLeg.tooHigh(design)) {
+            var warning = Component.translatable("assembly.blockspaceprogram." + ShipLandingLeg.SHORT_LEG_MESSAGE)
+                    .withStyle(ChatFormatting.GOLD);
+            if (notice != null) {
+                notice = notice.copy().append(" ").append(warning);
+            } else if (!feedback.isEmpty()) {
+                notice = Component.translatable("assembly.blockspaceprogram." + feedback, count).append(" ").append(warning);
+            } else {
+                notice = warning;
+            }
+        }
         double density = 0;
         double gravity = 0;
         if (design.nodes().stream().anyMatch(node -> node.parachuteStage() >= 0)) {

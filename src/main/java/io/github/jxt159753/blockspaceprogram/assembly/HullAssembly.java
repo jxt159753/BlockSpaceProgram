@@ -226,6 +226,7 @@ public final class HullAssembly {
             return message("hull_changed");
         }
         data.consume(level, snapshot.groups().keySet(), snapshot.parts());
+        ship.activeFlight().initializeLandingLegs();
         player.displayClientMessage(snapshot.bypass() == null ? message("world_assembled")
                 : message("hull_bypassed", wrapping.fold(snapshot.bypass()).toShortString()), true);
         return null;
