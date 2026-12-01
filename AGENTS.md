@@ -152,6 +152,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 
 - 玩家可见的文字使用语言键，同时写入 `lang/en_us.json` 和 `lang/zh_cn.json`。`en_us` 是缺键时的回退语言，必须完整。
 - 语言键沿用现有格式 `<功能>.blockspaceprogram.<名称>`，例如 `assembly.blockspaceprogram.save`、`flight.blockspaceprogram.status`。注册对象的键由注册 ID 决定，例如 `block.blockspaceprogram.launch_pad`。
+- 新增可获取的方块或物品时，随实现一起添加中英文用途说明。用途键用 `tooltip.blockspaceprogram.<注册名>`，用法键用 `tooltip.blockspaceprogram.<注册名>.usage.<序号>`，从 1 开始。
 - 服务端发给玩家的文字用 `Component.translatable` 构造，原样发给客户端，由每个客户端按自己的语言显示。包括聊天消息、动作栏、命令反馈，以及物品和实体的自定义名称。
 - 不在服务端用 `getString()` 或 `Language.getInstance()` 把要给玩家看的文字解析成字符串。专用服只加载 `en_us`，其他玩家会看到英文。单人游戏里解析出的是房主的语言，所以这类错误在单人游戏里看不出来。
 - 数据包中玩家可见的字段用文本组件（`ComponentSerialization.CODEC`），不用纯字符串。本模组自带的数据写成 `{"translate": "<键>", "fallback": "<英文>"}`，键写进语言文件。整合包作者也可以直接写字符串。

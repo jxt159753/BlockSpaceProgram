@@ -74,8 +74,4 @@ public record ParachuteDeployment(Phase phase, double progress, boolean recovere
             case FULL_OPEN -> Math.fma(performance.dragArea() - performance.semiDragArea(), progress, performance.semiDragArea());
         };
     }
-
-    public static double terminalSpeed(double mass, double gravity, double density, double dragArea) {
-        return Math.sqrt(2 * mass * gravity / (density * dragArea));
-    }
 }
