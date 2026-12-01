@@ -66,3 +66,27 @@ NativeEvents.onEvent(BspShipMilestoneEvent, event => {
   console.info(`[BSP] ${event.stage()} ship=${event.shipId()} owner=${event.ownerId()} body=${event.bodyId()}`)
 })
 ```
+
+## 着陆后输送燃料
+
+用 `flightControl().fuelStatus()` 读取 `layout()`、当前级剩余真空 `deltaV()`（m/s）、`segments()` 和 `order()`。空闲时 `order()` 返回 `null`。段的 `id()` 与界面一样从 1 开始，`separationStage()` 从 0 开始，`-1` 表示无分离级。段的 `fuel()` 和 `capacity()` 单位为 kg。
+
+例子在着陆时从第二段向第一段补油，并将成功的请求写入服务端日志。脚本可用同一份布局编号调用 `stopFuelTransfer(layout)`。启停都返回是否接受请求。对接或分级后重新读取布局和段号。
+
+```js
+const LandingEvent = Java.loadClass('io.github.jxt159753.blockspaceprogram.assembly.ShipFlightEvent')
+
+NativeEvents.onEvent(LandingEvent, event => {
+  if (String(event.kind()) !== 'LANDED') return
+  const flight = event.ship().flightControl()
+  if (flight == null) return
+  const reading = flight.fuelStatus()
+  const segments = reading.segments()
+  if (segments.size() < 2) return
+  const source = segments.get(1).id()
+  const target = segments.get(0).id()
+  if (flight.startFuelTransfer(reading.layout(), source, target)) {
+    console.info(`[BSP] Fuel transfer started ship=${event.shipId()} from=${source} to=${target}`)
+  }
+})
+```

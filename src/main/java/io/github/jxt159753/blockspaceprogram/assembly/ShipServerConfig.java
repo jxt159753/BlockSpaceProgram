@@ -17,6 +17,7 @@ public final class ShipServerConfig {
     static final ModConfigSpec.IntValue LIFETIME;
     static final ModConfigSpec.IntValue MAX_REMOTE_SHIPS;
     public static final ModConfigSpec.DoubleValue COMMAND_POD_WHEEL_TORQUE;
+    static final ModConfigSpec.DoubleValue FUEL_TRANSFER_RATE;
     public static final ModConfigSpec.IntValue MAX_HULL_BLOCKS;
     static final ModConfigSpec.DoubleValue AERO_TORQUE_MULTIPLIER;
     static final ModConfigSpec.DoubleValue DEFAULT_HEAT_RESISTANCE;
@@ -52,6 +53,8 @@ public final class ShipServerConfig {
                 .defineInRange("maxRemoteShips", 8, 0, Integer.MAX_VALUE);
         COMMAND_POD_WHEEL_TORQUE = builder.comment("Reaction wheel torque per intact command pod in newton-metres.")
                 .defineInRange("command_pod_wheel_torque", 4_000.0, 0.0, Double.MAX_VALUE);
+        FUEL_TRANSFER_RATE = builder.comment("Manual fuel transfer rate in kilograms per game second.")
+                .defineInRange("fuel_transfer_rate", 100.0, 0.01, Double.MAX_VALUE);
         builder.pop();
         builder.push("hull");
         MAX_HULL_BLOCKS = builder.comment("Maximum blocks in a connected hull or fuel tank group.")

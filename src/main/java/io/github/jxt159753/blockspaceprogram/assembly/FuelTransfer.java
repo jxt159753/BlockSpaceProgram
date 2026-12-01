@@ -29,13 +29,17 @@ public final class FuelTransfer {
         this.fuel = fuel;
         this.damaged = damaged;
         for (int node = 0; node < groups.length; node++) {
-            segments.computeIfAbsent(groups[node], group -> new ArrayList<>()).add(node);
+            segments.computeIfAbsent(groups[node] + 1, group -> new ArrayList<>()).add(node);
         }
         segments.replaceAll((group, members) -> List.copyOf(members));
     }
 
     int group(int node) {
         return groups[node];
+    }
+
+    long layout() {
+        return layout;
     }
 
     @Nullable
@@ -65,10 +69,10 @@ public final class FuelTransfer {
         if (previous == null) {
             return;
         }
-        int source = indices[previous.source()];
-        int target = indices[previous.target()];
+        int source = indices[previous.source() - 1];
+        int target = indices[previous.target() - 1];
         if (source >= 0 && target >= 0) {
-            start(layout, group(source), group(target));
+            start(layout, group(source) + 1, group(target) + 1);
         }
     }
 
@@ -78,22 +82,20 @@ public final class FuelTransfer {
         }
     }
 
-    double tick(double limit, TankWriter writer) {
+    void tick(double limit, TankWriter writer) {
         if (order == null) {
-            return 0;
+            return;
         }
         double supply = available(order.source(), false);
         double room = available(order.target(), true);
         double moved = Math.min(limit, Math.min(supply, room));
         if (moved > 0) {
-            // Add first so the mass tracker's running total remains positive.
-            distribute(order.target(), moved, true, writer);
             distribute(order.source(), moved, false, writer);
+            distribute(order.target(), moved, true, writer);
         }
         if (moved >= supply || moved >= room) {
             order = null;
         }
-        return moved;
     }
 
     private void distribute(int group, double remaining, boolean fill, TankWriter writer) {
@@ -124,9 +126,9 @@ public final class FuelTransfer {
 
     Reading reading(double deltaV) {
         var result = new ArrayList<Segment>(segments.size());
-        segments.forEach((group, members) -> {
-            double amount = available(group, false);
-            result.add(new Segment(group, separationStages[group], members, amount, amount + available(group, true)));
+        segments.forEach((id, members) -> {
+            double amount = available(id, false);
+            result.add(new Segment(id, separationStages[id - 1], members, amount, amount + available(id, true)));
         });
         return new Reading(layout, List.copyOf(result), order, deltaV);
     }
@@ -136,18 +138,10 @@ public final class FuelTransfer {
         void set(int node, double remaining);
     }
 
+    /** Segment IDs are one-based. Node indices and separation stages are zero-based. */
     public record Segment(int id, int separationStage, List<Integer> nodes, double fuel, double capacity) {}
 
     public record Order(int source, int target) {}
 
     public record Reading(long layout, List<Segment> segments, @Nullable Order order, double deltaV) {}
-
-    /** Server-thread interface for passengers, CC:Tweaked and KubeJS. */
-    public interface Control {
-        Reading fuelStatus();
-
-        boolean startFuelTransfer(long layout, int source, int target);
-
-        boolean stopFuelTransfer(long layout);
-    }
 }

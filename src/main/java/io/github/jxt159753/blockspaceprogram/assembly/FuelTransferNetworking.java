@@ -33,8 +33,11 @@ public final class FuelTransferNetworking {
         registrar.playToServer(Request.TYPE, Request.CODEC, (request, context) -> {
             if (context.player() instanceof ServerPlayer player && player.isAlive() && !player.isSpectator()
                     && player.getVehicle() instanceof AssembledShipEntity ship && ship.getId() == request.shipId()
-                    && ship.flightControl() instanceof FuelTransfer.Control control
                     && NetworkRegistry.hasChannel(player.connection, Snapshot.TYPE.id())) {
+                var control = ship.flightControl();
+                if (control == null) {
+                    return;
+                }
                 switch (request.action()) {
                     case READ -> {}
                     case START -> control.startFuelTransfer(request.layout(), request.source(), request.target());
