@@ -85,7 +85,8 @@ public final class ShipWrenchClient {
     }
 
     static void confirm(Minecraft game, InteractionHand hand, ItemStack stack, ShipWrenchSettings settings) {
-        if (canUseWrench(game) && game.player.getItemInHand(hand) == stack && !settings.equals(ShipWrenchSettings.get(stack))) {
+        if (canUseWrench(game) && ItemStack.matches(game.player.getItemInHand(hand), stack)
+                && !settings.equals(ShipWrenchSettings.get(stack))) {
             PacketDistributor.sendToServer(new UpdateWrench(hand, settings));
         }
     }
