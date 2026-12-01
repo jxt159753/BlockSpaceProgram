@@ -24,6 +24,7 @@ public final class ShipFlightControls {
     private final Vector3d directAxes = new Vector3d();
     private final Vector3d directTranslation = new Vector3d();
     private final Quaterniond heading = new Quaterniond();
+    @Nullable private Vector3dc maneuverDirection;
     private AttitudeMode attitudeMode = AttitudeMode.MANUAL;
     private ThrottleMode throttleMode = ThrottleMode.MANUAL;
     private double throttleTarget;
@@ -89,13 +90,18 @@ public final class ShipFlightControls {
 
     void inheritForHandoff(ShipFlightControls source, Quaterniondc rotation, Quaterniondc orientation) {
         remote = source.remote;
-        attitudeMode = source.attitudeMode;
         throttleMode = source.throttleMode;
         throttleTarget = source.throttleTarget;
         pilotThrottle = source.pilotThrottle;
         throttle = source.throttle;
-        directAxes.set(source.directAxes);
-        heading.set(rotation).mul(source.heading);
+        maneuverDirection = null;
+        if (source.attitudeMode == AttitudeMode.MANEUVER) {
+            setAttitudeMode(AttitudeMode.HOLD, orientation);
+        } else {
+            attitudeMode = source.attitudeMode;
+            directAxes.set(source.directAxes);
+            heading.set(rotation).mul(source.heading);
+        }
         checkConnection(orientation);
     }
 
@@ -215,6 +221,16 @@ public final class ShipFlightControls {
         heading.set(orientation);
     }
 
+    void setManeuverDirection(@Nullable Vector3dc direction) {
+        maneuverDirection = direction;
+    }
+
+    AttitudeMode nextAttitudeMode() {
+        var modes = AttitudeMode.values();
+        var next = modes[(attitudeMode.ordinal() + 1) % modes.length];
+        return next == AttitudeMode.MANEUVER && maneuverDirection == null ? AttitudeMode.MANUAL : next;
+    }
+
     static Quaterniond heading(double pitch, double yaw, double roll) {
         if (!Double.isFinite(pitch) || !Double.isFinite(yaw) || !Double.isFinite(roll)) {
             throw new IllegalArgumentException("Attitude angles must be finite");
@@ -222,14 +238,20 @@ public final class ShipFlightControls {
         return new Quaterniond().rotationYXZ(Math.toRadians(yaw), Math.toRadians(pitch), Math.toRadians(roll));
     }
 
-    Vector3dc resolveAxes(int keys, Quaterniondc orientation, Vector3dc velocity, Vector3dc angularVelocity) {
+    Vector3dc resolveAxes(int keys, Quaterniondc orientation, Quaterniondc shipOrientation,
+            Vector3dc velocity, Vector3dc angularVelocity) {
         if (attitudeMode == AttitudeMode.MANUAL) {
             axes.set(directAxes);
         } else {
-            if ((attitudeMode == AttitudeMode.PROGRADE || attitudeMode == AttitudeMode.RETROGRADE)
-                    && velocity.lengthSquared() >= MIN_TRACKING_SPEED_SQUARED) {
-                var nose = orientation.transformPositiveY(new Vector3d());
-                var direction = velocity.normalize(attitudeMode == AttitudeMode.PROGRADE ? 1 : -1, new Vector3d());
+            var direction = switch (attitudeMode) {
+                case PROGRADE, RETROGRADE -> velocity.lengthSquared() >= MIN_TRACKING_SPEED_SQUARED
+                        ? velocity.normalize(attitudeMode == AttitudeMode.PROGRADE ? 1 : -1, new Vector3d()) : null;
+                case MANEUVER -> maneuverDirection;
+                default -> null;
+            };
+            if (direction != null) {
+                var nose = (attitudeMode == AttitudeMode.MANEUVER ? shipOrientation : orientation)
+                        .transformPositiveY(new Vector3d());
                 heading.rotationTo(nose, direction).mul(orientation);
             }
             var rate = orientation.transformInverse(angularVelocity, new Vector3d());

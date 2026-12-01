@@ -77,6 +77,11 @@ public final class ClientOrbitalState {
         return PLANS.computeIfAbsent(ship, ignored -> new ManeuverPlan());
     }
 
+    static List<Burn> maneuvers(UUID ship) {
+        var plan = PLANS.get(ship);
+        return plan == null ? List.of() : plan.burns();
+    }
+
     public static void receiveTrajectory(Optional<FlightTrajectory> sample) {
         var flight = sample.orElse(null);
         var body = flight == null ? null : system.findBody(flight.center());

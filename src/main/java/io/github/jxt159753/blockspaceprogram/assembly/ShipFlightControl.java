@@ -41,7 +41,7 @@ public interface ShipFlightControl {
     boolean releaseRemote(BooleanSupplier connection);
 
     enum AttitudeMode {
-        MANUAL, KILL_ROTATION, HOLD, PROGRADE, RETROGRADE;
+        MANUAL, KILL_ROTATION, HOLD, PROGRADE, RETROGRADE, MANEUVER;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);

@@ -6,6 +6,7 @@ import org.joml.Vector3d;
 import org.junit.Test;
 
 import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode.HOLD;
+import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode.MANEUVER;
 import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode.PROGRADE;
 import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode.RETROGRADE;
 import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.ThrottleMode.*;
@@ -20,12 +21,12 @@ public class ShipFlightControlsTest {
         var still = new Vector3d();
         controls.setAxes(0.3, 0.4, 0.5);
 
-        var pitchOverride = controls.resolveAxes(PITCH_UP, orientation, still, still);
+        var pitchOverride = controls.resolveAxes(PITCH_UP, orientation, orientation, still, still);
         assertEquals(-1, pitchOverride.x(), 0);
         assertEquals(0.4, pitchOverride.y(), 0);
         assertEquals(0.5, pitchOverride.z(), 0);
-        assertEquals(0.3, controls.resolveAxes(0, orientation, still, still).x(), 0);
-        assertEquals(0, controls.resolveAxes(PITCH_UP | PITCH_DOWN, orientation, still, still).x(), 0);
+        assertEquals(0.3, controls.resolveAxes(0, orientation, orientation, still, still).x(), 0);
+        assertEquals(0, controls.resolveAxes(PITCH_UP | PITCH_DOWN, orientation, orientation, still, still).x(), 0);
     }
 
     @Test
@@ -108,9 +109,9 @@ public class ShipFlightControlsTest {
         assertTrue(controls.checkConnection(heading));
         assertEquals(0, controls.resolveThrottle(0, 0, 0, 0, 0), 0);
         assertEquals(HOLD, controls.attitudeMode());
-        assertEquals(0, controls.resolveAxes(0, heading, still, still).lengthSquared(), 0);
+        assertEquals(0, controls.resolveAxes(0, heading, heading, still, still).lengthSquared(), 0);
         var disturbed = new Quaterniond(heading).rotateX(0.1);
-        assertTrue(controls.resolveAxes(0, disturbed, still, still).x() < 0);
+        assertTrue(controls.resolveAxes(0, disturbed, disturbed, still, still).x() < 0);
     }
 
     @Test
@@ -127,9 +128,9 @@ public class ShipFlightControlsTest {
         assertEquals(HOLD, target.attitudeMode());
         assertEquals(0.05, target.resolveThrottle(0, 0, 0, 0, 0), 1e-9);
         var still = new Vector3d();
-        assertEquals(0, target.resolveAxes(0, targetHeading, still, still).lengthSquared(), 0);
+        assertEquals(0, target.resolveAxes(0, targetHeading, targetHeading, still, still).lengthSquared(), 0);
         var disturbed = new Quaterniond(targetHeading).rotateX(0.1);
-        assertTrue(target.resolveAxes(0, disturbed, still, still).x() < 0);
+        assertTrue(target.resolveAxes(0, disturbed, disturbed, still, still).x() < 0);
     }
 
     @Test
@@ -157,7 +158,7 @@ public class ShipFlightControlsTest {
         assertEquals(0, target.resolveThrottle(0, 0, 0, 0, 0), 0);
         assertEquals(HOLD, target.attitudeMode());
         var still = new Vector3d();
-        assertEquals(0, target.resolveAxes(0, arrivalAttitude, still, still).lengthSquared(), 0);
+        assertEquals(0, target.resolveAxes(0, arrivalAttitude, arrivalAttitude, still, still).lengthSquared(), 0);
     }
 
     @Test
@@ -181,9 +182,34 @@ public class ShipFlightControlsTest {
         var velocity = new Vector3d(1, 0, 0);
         var still = new Vector3d();
         controls.setAttitudeMode(PROGRADE, orientation);
-        assertTrue(controls.resolveAxes(0, orientation, velocity, still).z() < 0);
-        assertTrue(controls.resolveAxes(0, orientation, still, still).z() < 0);
+        assertTrue(controls.resolveAxes(0, orientation, orientation, velocity, still).z() < 0);
+        assertTrue(controls.resolveAxes(0, orientation, orientation, still, still).z() < 0);
         controls.setAttitudeMode(RETROGRADE, orientation);
-        assertTrue(controls.resolveAxes(0, orientation, velocity, still).z() > 0);
+        assertTrue(controls.resolveAxes(0, orientation, orientation, velocity, still).z() > 0);
+    }
+
+    @Test
+    public void maneuverTracksTheShipNoseWithARotatedPilotSeatAndClearsOnHandoff() {
+        var source = new ShipFlightControls();
+        var ship = new Quaterniond();
+        var seat = new Quaterniond().rotationZ(-Math.PI / 2);
+        var still = new Vector3d();
+        source.setAttitudeMode(RETROGRADE, seat);
+        assertEquals(ShipFlightControl.AttitudeMode.MANUAL, source.nextAttitudeMode());
+
+        source.setManeuverDirection(new Vector3d(1, 0, 0));
+        assertEquals(MANEUVER, source.nextAttitudeMode());
+        source.setAttitudeMode(MANEUVER, seat);
+        assertTrue(source.resolveAxes(0, seat, ship, still, still).z() < 0);
+        assertEquals(1, source.resolveAxes(ROLL_RIGHT, seat, ship, still, still).z(), 0);
+        assertEquals(ShipFlightControl.AttitudeMode.MANUAL, source.nextAttitudeMode());
+
+        var restored = new ShipFlightControls();
+        var arrival = new Quaterniond().rotationY(0.4);
+        restored.inheritForHandoff(source, new Quaterniond().rotationX(0.4), arrival);
+        assertEquals(HOLD, restored.attitudeMode());
+        assertEquals(0, restored.resolveAxes(0, arrival, arrival, still, still).lengthSquared(), 0);
+        restored.setAttitudeMode(RETROGRADE, arrival);
+        assertEquals(ShipFlightControl.AttitudeMode.MANUAL, restored.nextAttitudeMode());
     }
 }
