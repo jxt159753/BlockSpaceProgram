@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Map;
+import java.util.function.IntSupplier;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -56,8 +57,13 @@ public final class PlanetSkyClient {
     private static OrbitalView orbitalView;
     private static LightingSample lightingSample;
     private static ShaderInstance shader;
+    private static IntSupplier distantTerrainDistance = () -> 0;
 
     private PlanetSkyClient() {}
+
+    public static void setDistantTerrainDistance(IntSupplier query) {
+        distantTerrainDistance = query;
+    }
 
     @SubscribeEvent
     public static void registerShader(RegisterShadersEvent event) throws IOException {
@@ -128,7 +134,7 @@ public final class PlanetSkyClient {
         } else if (event.getMode() == FogRenderer.FogMode.FOG_TERRAIN) {
             var planet = PlanetFlightProperties.clientIn(level.dimension().location());
             if (planet != null && y > planet.seaLevel()) {
-                float offset = AscentSky.fogOffset(y - planet.seaLevel(), viewDistance(), planet.atmosphereTop());
+                float offset = AscentSky.fogOffset(y - planet.seaLevel(), ascentViewDistance(), planet.atmosphereTop());
                 event.setNearPlaneDistance(event.getNearPlaneDistance() + offset);
                 event.setFarPlaneDistance(event.getFarPlaneDistance() + offset);
                 event.setCanceled(true);
@@ -159,12 +165,16 @@ public final class PlanetSkyClient {
         return Minecraft.getInstance().options.getEffectiveRenderDistance() * 16;
     }
 
+    private static int ascentViewDistance() {
+        return Math.max(viewDistance(), distantTerrainDistance.getAsInt());
+    }
+
     public static float cloudOpacity(ClientLevel level, double y) {
         if (orbitalViewIn(level) != null) return 0;
         var planet = PlanetFlightProperties.clientIn(level.dimension().location());
         if (planet == null) return 1;
         return planet.hasAtmosphere() ? AscentSky.cloudOpacity(y - planet.seaLevel(),
-                level.effects().getCloudHeight() - planet.seaLevel(), viewDistance(), planet.atmosphereTop()) : 0;
+                level.effects().getCloudHeight() - planet.seaLevel(), ascentViewDistance(), planet.atmosphereTop()) : 0;
     }
 
     private static boolean skyBlocked(Camera camera) {
@@ -295,8 +305,9 @@ public final class PlanetSkyClient {
         }
         double altitude = planet == null ? 0 : position.y - planet.seaLevel();
         double cloudAltitude = planet != null && planet.hasAtmosphere() ? level.effects().getCloudHeight() - planet.seaLevel() : 0;
-        float globeOpacity = planet == null ? 0 : AscentSky.globeOpacity(altitude, viewDistance(), cloudAltitude);
-        float nadirOpacity = planet == null ? 0 : AscentSky.nadirOpacity(altitude, viewDistance());
+        int ascentDistance = planet == null ? 0 : ascentViewDistance();
+        float globeOpacity = planet == null ? 0 : AscentSky.globeOpacity(altitude, ascentDistance, cloudAltitude);
+        float nadirOpacity = planet == null ? 0 : AscentSky.nadirOpacity(altitude, ascentDistance);
         double radius = home != null ? home.radius() : planet == null ? 0 : planet.radius();
         double distance = radius + Math.max(altitude, 0);
         double ratio = planet == null ? 0 : radius / distance;

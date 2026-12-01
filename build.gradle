@@ -198,3 +198,7 @@ if (providers.gradleProperty('fuelTank').isPresent()) {
 if (providers.gradleProperty('fuelTransfer').isPresent()) {
     apply from: 'experiments/fuel-transfer/fuel-transfer.gradle'
 }
+
+if (providers.gradleProperty('distantHorizons').isPresent()) {
+    apply from: 'experiments/distant-horizons/distant-horizons.gradle'
+}
