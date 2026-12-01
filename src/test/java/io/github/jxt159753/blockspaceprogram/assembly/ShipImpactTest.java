@@ -1,0 +1,82 @@
+package io.github.jxt159753.blockspaceprogram.assembly;
+
+import io.github.jxt159753.blockspaceprogram.assembly.GroundContact.Box;
+import java.util.List;
+import org.joml.Quaterniond;
+import org.joml.Vector3d;
+import org.junit.Test;
+
+import static org.junit.Assert.*;
+
+public class ShipImpactTest {
+    private static final Vector3d ZERO = new Vector3d();
+    private static final Vector3d UP = new Vector3d(0, 1, 0);
+    private static final Box CELL = new Box(0, 0, 0, 1, 1, 1);
+    private static final Box FLOOR = new Box(0, -1, 0, 1, 0, 1);
+
+    @Test
+    public void projectionUsesOnlyTheComponentTowardTheSurface() {
+        assertEquals(10, ShipImpact.closingSpeed(new Vector3d(12, -10, 0), ZERO, ZERO, ZERO, UP), 1e-9);
+        assertEquals(0, ShipImpact.closingSpeed(new Vector3d(12, 0, 0), ZERO, ZERO, ZERO, UP), 1e-9);
+        assertEquals(-3, ShipImpact.closingSpeed(new Vector3d(12, 3, 0), ZERO, ZERO, ZERO, UP), 1e-9);
+        assertEquals(8, ShipImpact.closingSpeed(new Vector3d(8, -2, 0), ZERO, ZERO, ZERO, new Vector3d(-1, 0, 0)), 1e-9);
+    }
+
+    @Test
+    public void spinChangesTheNormalSpeedOnOppositeSidesOfTheCenterOfMass() {
+        var center = new Vector3d(11, 3, 7);
+        var linear = new Vector3d(0, -5, 0);
+        var angular = new Vector3d(0, 0, 3);
+        assertEquals(11, ShipImpact.closingSpeed(linear, angular, center, new Vector3d(9, 1, 7), UP), 1e-9);
+        assertEquals(-1, ShipImpact.closingSpeed(linear, angular, center, new Vector3d(13, 1, 7), UP), 1e-9);
+    }
+
+    @Test
+    public void damageRequiresStrictlyExceedingTheBlockResistance() {
+        assertEquals(0, ShipImpact.excess(4, 6), 1e-9);
+        assertEquals(0, ShipImpact.excess(6, 6), 1e-9);
+        assertEquals(2, ShipImpact.excess(10, 8), 1e-9);
+        assertEquals(0, ShipImpact.excess(10, 14), 1e-9);
+    }
+
+    @Test
+    public void floorAndWallContactsGivePointsOnTheirNearestFace() {
+        var probe = new ShipImpact.Probe(new Vector3d(0, 0.25, 0), new Quaterniond());
+        probe.select(CELL);
+        var floorContact = probe.nearestFace(FLOOR, List.of(FLOOR));
+        assertNotNull(floorContact);
+        assertEquals(new Vector3d(0.5, 0, 0.5), floorContact.point());
+        assertEquals(UP, floorContact.normal());
+
+        var wall = new Box(1.1, 0, 0, 2.1, 1, 1);
+        var wallContact = probe.nearestFace(wall, List.of(wall));
+        assertNotNull(wallContact);
+        assertEquals(new Vector3d(-1, -0.0, -0.0), wallContact.normal());
+        assertEquals(1.1, wallContact.point().x(), 1e-9);
+
+        var tooLow = new Box(0, -2, 0, 1, -0.01, 1);
+        assertNull(probe.nearestFace(tooLow, List.of(tooLow)));
+    }
+
+    @Test
+    public void aSeamInFlatGroundCannotTurnAHorizontalSlideIntoAnImpact() {
+        var adjacentFloor = new Box(-1, -1, 0, 0, 0, 1);
+        var probe = new ShipImpact.Probe(new Vector3d(0.1, -0.01, 0), new Quaterniond());
+        probe.select(CELL);
+        assertEquals(UP, probe.nearestFace(FLOOR, List.of(FLOOR, adjacentFloor)).normal());
+        assertNull(probe.nearestFace(adjacentFloor, List.of(FLOOR, adjacentFloor)));
+
+        var step = new Box(-1, 0, 0, 0, 1, 1);
+        var contact = probe.nearestFace(step, List.of(FLOOR, step));
+        assertNotNull(contact);
+        assertEquals(1, contact.normal().x(), 1e-9);
+    }
+
+    @Test
+    public void theEmptyCornerOfARotatedCellDoesNotTouchASmallObstacle() {
+        var probe = new ShipImpact.Probe(new Vector3d(), new Quaterniond().rotateY(Math.PI / 4));
+        probe.select(new Box(-0.5, 0, -0.5, 0.5, 1, 0.5));
+        var obstacle = new Box(0.62, -1, 0.62, 1, 0, 1);
+        assertNull(probe.nearestFace(obstacle, List.of(obstacle)));
+    }
+}

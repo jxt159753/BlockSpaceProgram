@@ -60,7 +60,16 @@
 
 烘焙时将各方块的电量容量相加。没有燃烧室时，零件的 `electric_power` 取有推力方块的功率加权平均值，权重为各方块的推力。汇总功率与汇总推力一起平分给各个带标签的喷口。有燃烧室时，推力、比冲和耗电由 `engine_performance` 提供。内置燃烧室的额定推力为 40,000 N。拼装发动机的功率按台记录，功率大于零的发动机同时消耗燃料和电力。 [拼装发动机](engines.md)
 
-零件烘焙时取组成方块中最低的耐冲击速度。旧零件和蓝图中的零件使用 8 m/s 的默认耐冲击速度。 [着陆和撞击损坏](flight.md#着陆)
+建立或重建飞行状态时，系统从当前 `part_properties` 逐块读取船体的耐冲击速度。烘焙零件保存烘焙时取到的最低值。没有保存该字段的旧零件使用默认值 8 m/s。 [着陆和撞击损坏](flight.md#着陆)
+
+| 方块 | 耐冲击速度 |
+| --- | ---: |
+| 整块燃料储箱 `fuel_tank`、分离储箱 `separator_tank`、储箱壁 `tank_wall`、储箱观察窗 `tank_window` | 6 m/s |
+| 整流罩板 `fairing_panel`、级间遮罩 `interstage_shroud` | 6 m/s |
+| 燃烧室 `combustion_chamber`、喷管段 `nozzle_segment`、四向 RCS `rcs_quad`、降落伞 `parachute` | 8 m/s |
+| 指令舱座椅 `command_seat` | 10 m/s |
+| 隔热罩 `heat_shield` | 14 m/s |
+| 原版方块及其他未配置的方块 | 8 m/s |
 
 烘焙时将方块的 `wheel_torque` 相加。飞行时只有完好零件提供扭矩。指令舱的内置扭矩可在服务端配置中调整。 [RCS 与反作用轮](flight.md#rcs-平移)
 

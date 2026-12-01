@@ -62,7 +62,7 @@ public final class HullRegion {
     static HullRegion capture(Map<BlockPos, BlockState> structure, BlockPos origin, Vec3 selection) {
         var blocks = structure.keySet().stream().sorted()
                 .map(pos -> new StructureBlock(pos.subtract(origin), structure.get(pos))).toList();
-        var summary = PartSummary.calculate(blocks).orElseThrow(() -> new IllegalStateException("Invalid hull properties"));
+        var summary = PartSummary.calculateHull(blocks).orElseThrow(() -> new IllegalStateException("Invalid hull properties"));
         var palette = new ArrayList<Material>();
         var lookup = new HashMap<BlockState, Integer>();
         var positions = new long[blocks.size()];

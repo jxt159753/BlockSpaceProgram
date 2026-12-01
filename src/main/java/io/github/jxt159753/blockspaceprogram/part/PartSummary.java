@@ -48,12 +48,23 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
         return calculate(blocks, PartRcsThruster::lookup);
     }
 
+    /** Hull collision resistance is read per block when the flight state is built. */
+    public static Optional<PartSummary> calculateHull(List<StructureBlock> blocks) {
+        return calculate(blocks, PartRcsThruster::lookup, TankWallProperties::lookup, false);
+    }
+
     static Optional<PartSummary> calculate(List<StructureBlock> blocks, Function<BlockState, PartRcsThruster.Performance> rcsProfiles) {
         return calculate(blocks, rcsProfiles, TankWallProperties::lookup);
     }
 
     static Optional<PartSummary> calculate(List<StructureBlock> blocks, Function<BlockState, PartRcsThruster.Performance> rcsProfiles,
             Function<BlockState, TankWallProperties> tankWalls) {
+        return calculate(blocks, rcsProfiles, tankWalls, true);
+    }
+
+    private static Optional<PartSummary> calculate(List<StructureBlock> blocks,
+            Function<BlockState, PartRcsThruster.Performance> rcsProfiles, Function<BlockState, TankWallProperties> tankWalls,
+            boolean saveImpactResistance) {
         List<BlockPartProperties> contributions = blocks.stream()
                 .map(block -> BlockPartProperties.get(block.state())).toList();
         boolean hasChamber = blocks.stream().anyMatch(block -> ModularEngines.isChamber(block.state()));
@@ -140,7 +151,8 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
 
         BlockPartProperties properties = new BlockPartProperties(mass, fuelCapacity, rating.thrust(), rating.vacuumSpecificImpulse(),
                 rating.seaLevelSpecificImpulse(), BlockPartProperties.DEFAULT_DRAG_COEFFICIENT, Double.isFinite(heat) ? heat : 0,
-                electricCapacity, electricPower, impactResistance, wheelTorque);
+                electricCapacity, electricPower,
+                saveImpactResistance ? impactResistance : BlockPartProperties.DEFAULT_IMPACT_RESISTANCE, wheelTorque);
         var parachutes = PartParachute.bake(blocks);
         var rcs = PartRcsThruster.bake(blocks, rcsProfiles);
         return Optional.of(new PartSummary(properties, center, new InertiaTensor(xx, yy, zz, xy, xz, yz),

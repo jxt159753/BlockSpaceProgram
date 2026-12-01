@@ -12,7 +12,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.registries.datamaps.DataMapType;
 import net.neoforged.neoforge.registries.datamaps.RegisterDataMapTypesEvent;
 
-/** Block properties used by part baking and the flight aerodynamics snapshot. */
+/** Block properties used by part baking, hull assembly and flight. */
 public record BlockPartProperties(
         double mass,
         Map<ResourceLocation, Double> fuelCapacity,
@@ -28,7 +28,7 @@ public record BlockPartProperties(
 
     static final double DEFAULT_DRAG_COEFFICIENT = 1.0;
     private static final double DEFAULT_MASS = 1.0;
-    private static final double DEFAULT_IMPACT_RESISTANCE = 8.0;
+    static final double DEFAULT_IMPACT_RESISTANCE = 8.0;
     private static final BlockPartProperties DEFAULT = new BlockPartProperties(
             DEFAULT_MASS, Map.of(), 0, 0, 0, DEFAULT_DRAG_COEFFICIENT, 0, 0, 0, DEFAULT_IMPACT_RESISTANCE, 0);
     private static final BlockPartProperties AIR = new BlockPartProperties(0, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, 0);
