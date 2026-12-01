@@ -100,8 +100,10 @@ public final class PartMeshRenderer {
         // Sable draws hull blocks in the terrain pass. The entity sheets use different lighting in shader packs.
         drawBuffered(mesh.cutout(), RenderType.cutoutMipped(), poses.last(), buffers, light, OverlayTexture.NO_OVERLAY, -1);
         buffers.endBatch(RenderType.cutoutMipped());
-        drawBuffered(mesh.translucent(), RenderType.translucent(), poses.last(), buffers, light, OverlayTexture.NO_OVERLAY, -1);
-        buffers.endBatch(RenderType.translucent());
+        if (!BlockSpaceProgram.isIrisShadowPass()) {
+            drawBuffered(mesh.translucent(), RenderType.translucent(), poses.last(), buffers, light, OverlayTexture.NO_OVERLAY, -1);
+            buffers.endBatch(RenderType.translucent());
+        }
     }
 
     private static Mesh hullMesh(ShipDesign design) {

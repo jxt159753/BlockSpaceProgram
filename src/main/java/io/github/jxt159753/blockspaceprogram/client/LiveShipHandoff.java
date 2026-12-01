@@ -1,5 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.LiveHandoff;
@@ -23,6 +24,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.util.Mth;
@@ -375,20 +377,8 @@ public final class LiveShipHandoff {
         var t = proxy();
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES && t != null) {
             var stack = event.getPoseStack();
-            var offset = position(t.pose.anchor()).subtract(event.getCamera().getPosition());
-            var game = Minecraft.getInstance();
-            stack.pushPose();
-            stack.translate(offset.x, offset.y, offset.z);
-            stack.mulPose(new Quaternionf(t.pose.orientation()));
-            var buffers = game.renderBuffers().bufferSource();
-            if (t.design.hasHull()) {
-                PartMeshRenderer.renderHandoffHull(t.design, stack, buffers, t.hullLight);
-            }
-            PartRenderingClient.renderShipParts(t.design, t.damage, stack, buffers, true, index -> t.lights[index]);
-            EnginePlumeRenderer.render(t.plumes, t.design, t.payload.marker().ship(),
-                    event.getCamera().getPartialTickTime(), stack, buffers);
-            buffers.endBatch();
-            stack.popPose();
+            var buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+            t.renderModel(stack, event.getCamera(), buffers, false);
             if (!t.drewProxy) {
                 t.drewProxy = true;
                 t.frameAt = System.nanoTime();
@@ -396,6 +386,29 @@ public final class LiveShipHandoff {
         } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL && t == null) {
             capture(event.getCamera());
         }
+    }
+
+    public static void renderShadow(PoseStack stack, Camera camera) {
+        var t = proxy();
+        if (t != null) {
+            t.renderModel(stack, camera, Minecraft.getInstance().renderBuffers().bufferSource(), true);
+        }
+    }
+
+    private void renderModel(PoseStack stack, Camera camera, MultiBufferSource.BufferSource buffers, boolean shadow) {
+        var offset = position(pose.anchor()).subtract(camera.getPosition());
+        stack.pushPose();
+        stack.translate(offset.x, offset.y, offset.z);
+        stack.mulPose(new Quaternionf(pose.orientation()));
+        if (design.hasHull()) {
+            PartMeshRenderer.renderHandoffHull(design, stack, buffers, hullLight);
+        }
+        PartRenderingClient.renderShipParts(design, damage, stack, buffers, true, index -> lights[index]);
+        if (!shadow) {
+            EnginePlumeRenderer.render(plumes, design, payload.marker().ship(), camera.getPartialTickTime(), stack, buffers);
+        }
+        buffers.endBatch();
+        stack.popPose();
     }
 
     private static void capture(Camera camera) {

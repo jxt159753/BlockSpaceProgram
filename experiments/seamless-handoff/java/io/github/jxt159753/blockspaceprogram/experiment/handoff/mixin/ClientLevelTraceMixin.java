@@ -19,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.At;
 abstract class ClientLevelTraceMixin {
     @WrapMethod(method = "setLevel")
     private void bsp$measureSetLevel(ClientLevel level, ReceivingLevelScreen.Reason reason, Operation<Void> original) {
+        HandoffClientTrace.beforeLevelChange(level);
         long start = System.nanoTime();
         original.call(level, reason);
         if (HandoffClientTrace.tracks(level)) {

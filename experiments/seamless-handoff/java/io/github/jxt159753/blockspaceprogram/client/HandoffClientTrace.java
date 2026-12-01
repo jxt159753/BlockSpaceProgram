@@ -50,7 +50,7 @@ public final class HandoffClientTrace {
     private final Map<String, Double> stages = new LinkedHashMap<>();
     private long end;
     private long longest;
-    private final ViewSample before;
+    private @Nullable ViewSample before;
     private final ArrayList<String> samples = new ArrayList<>();
     private @Nullable ViewSample lastView;
 
@@ -92,6 +92,14 @@ public final class HandoffClientTrace {
     public static boolean releaseFixtureHold() {
         return current == null || !Boolean.getBoolean("bsp.handoff.fixture")
                 || System.nanoTime() - current.started >= Long.getLong("bsp.handoff.holdMillis", 0) * 1_000_000L;
+    }
+
+    public static void beforeLevelChange(ClientLevel level) {
+        var trace = current;
+        if (trace != null && tracks(level)) {
+            trace.before = previousView;
+            trace.lastView = previousView;
+        }
     }
 
     public static boolean tracks(ClientLevel level) {
