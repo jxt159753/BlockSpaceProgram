@@ -31,7 +31,7 @@ import org.joml.Vector3d;
 import org.joml.Vector4d;
 
 public final class HullFairings {
-    static final TagKey<Block> PANELS = TagKey.create(Registries.BLOCK,
+    public static final TagKey<Block> PANELS = TagKey.create(Registries.BLOCK,
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "fairings"));
     private static final Direction[] SIDES = Direction.values();
 

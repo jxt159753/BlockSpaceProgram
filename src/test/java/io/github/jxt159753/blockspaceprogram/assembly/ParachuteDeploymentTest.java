@@ -11,8 +11,8 @@ public class ParachuteDeploymentTest {
 
     @Test
     public void predictsTerminalSpeedFromDragArea() {
-        assertEquals(6.325, ParachuteDeployment.terminalSpeed(1_000, 9.8, 1.225, 400), 0.0005);
-        assertEquals(28.284, ParachuteDeployment.terminalSpeed(1_000, 9.8, 1.225, 20), 0.0005);
+        assertEquals(6.325, ParachutePerformance.terminalSpeed(1_000, 9.8, 1.225, 400), 0.0005);
+        assertEquals(28.284, ParachutePerformance.terminalSpeed(1_000, 9.8, 1.225, 20), 0.0005);
     }
 
     @Test

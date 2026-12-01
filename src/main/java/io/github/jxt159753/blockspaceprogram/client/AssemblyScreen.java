@@ -5,7 +5,6 @@ import io.github.jxt159753.blockspaceprogram.assembly.AssemblyMenu;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.Action;
 import io.github.jxt159753.blockspaceprogram.assembly.HullFairings;
-import io.github.jxt159753.blockspaceprogram.assembly.ParachuteDeployment;
 import io.github.jxt159753.blockspaceprogram.assembly.PartPose;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipPlacement;
@@ -14,6 +13,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipServerConfig;
 import io.github.jxt159753.blockspaceprogram.assembly.StagePerformance;
 import io.github.jxt159753.blockspaceprogram.facility.Facility;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart;
+import io.github.jxt159753.blockspaceprogram.part.ParachutePerformance;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
@@ -456,7 +456,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         if (performance.parachuteArea() == 0) {
             return text("parachute_none_retained");
         }
-        double speed = ParachuteDeployment.terminalSpeed(performance.fullMass(), menu.surfaceGravity(),
+        double speed = ParachutePerformance.terminalSpeed(performance.fullMass(), menu.surfaceGravity(),
                 density, performance.parachuteArea());
         return text("parachute_descent", value(speed, 2));
     }
