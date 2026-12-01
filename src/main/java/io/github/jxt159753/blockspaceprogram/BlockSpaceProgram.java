@@ -43,6 +43,7 @@ import io.github.jxt159753.blockspaceprogram.part.NozzleSegmentBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
 import io.github.jxt159753.blockspaceprogram.part.PartParachute;
 import io.github.jxt159753.blockspaceprogram.part.PartRcsThruster;
+import io.github.jxt159753.blockspaceprogram.part.PartBlockItem;
 import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartTemplate;
 import io.github.jxt159753.blockspaceprogram.part.PartTemplateRecipe;
@@ -236,22 +237,22 @@ public final class BlockSpaceProgram {
             RECIPES.register("part_template", PartTemplateRecipe.Serializer::new);
 
     static {
-        ITEMS.registerSimpleBlockItem(BAKING_TABLE);
-        ITEMS.registerSimpleBlockItem(COMMAND_SEAT);
-        ITEMS.registerSimpleBlockItem(ASSEMBLY_TABLE);
-        ITEMS.registerSimpleBlockItem(LAUNCH_PAD);
-        ITEMS.registerSimpleBlockItem(FLIGHT_TERMINAL);
-        ITEMS.registerSimpleBlockItem(COMBUSTION_CHAMBER);
-        ITEMS.registerSimpleBlockItem(NOZZLE_SEGMENT);
-        ITEMS.registerSimpleBlockItem(PARACHUTE);
-        ITEMS.registerSimpleBlockItem(RCS_QUAD);
-        ITEMS.registerSimpleBlockItem(FAIRING_PANEL);
-        ITEMS.registerSimpleBlockItem(HEAT_SHIELD);
-        ITEMS.registerSimpleBlockItem(FUEL_TANK);
-        ITEMS.registerSimpleBlockItem(SEPARATOR_TANK);
-        ITEMS.registerSimpleBlockItem(INTERSTAGE_SHROUD);
-        ITEMS.registerSimpleBlockItem(TANK_WALL);
-        ITEMS.registerSimpleBlockItem(TANK_WINDOW);
+        registerPartBlockItem(BAKING_TABLE, 2);
+        registerPartBlockItem(COMMAND_SEAT, 2);
+        registerPartBlockItem(ASSEMBLY_TABLE, 2);
+        registerPartBlockItem(LAUNCH_PAD, 2);
+        registerPartBlockItem(FLIGHT_TERMINAL, 2);
+        registerPartBlockItem(COMBUSTION_CHAMBER, 2);
+        registerPartBlockItem(NOZZLE_SEGMENT, 2);
+        registerPartBlockItem(PARACHUTE, 2);
+        registerPartBlockItem(RCS_QUAD, 2);
+        registerPartBlockItem(FAIRING_PANEL, 2);
+        registerPartBlockItem(HEAT_SHIELD, 2);
+        registerPartBlockItem(FUEL_TANK, 2);
+        registerPartBlockItem(SEPARATOR_TANK, 2);
+        registerPartBlockItem(INTERSTAGE_SHROUD, 2);
+        registerPartBlockItem(TANK_WALL, 2);
+        registerPartBlockItem(TANK_WINDOW, 1);
         CREATIVE_TABS.register("main", () -> CreativeModeTab.builder()
                 .title(Component.translatable("itemGroup.blockspaceprogram.main"))
                 .icon(() -> new ItemStack(LAUNCH_PAD.get()))
@@ -365,7 +366,11 @@ public final class BlockSpaceProgram {
     private static DeferredBlock<PartConnectorBlock> registerConnector(String name, PartConnector.Kind kind) {
         var block = BLOCKS.registerBlock(name, properties -> new PartConnectorBlock(properties, kind),
                 BlockBehaviour.Properties.of().strength(2.0F));
-        ITEMS.registerSimpleBlockItem(block);
+        registerPartBlockItem(block, 2);
         return block;
+    }
+
+    private static void registerPartBlockItem(DeferredBlock<? extends Block> block, int usageLines) {
+        ITEMS.registerItem(block.getId().getPath(), properties -> new PartBlockItem(block.get(), properties, usageLines));
     }
 }

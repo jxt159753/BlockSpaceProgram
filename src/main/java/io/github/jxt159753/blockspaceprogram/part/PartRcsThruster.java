@@ -33,7 +33,7 @@ public record PartRcsThruster(PartEngine.Outlet outlet, Performance performance)
 
     private static final DataMapType<Block, Performance> PROFILES = DataMapType.builder(
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "rcs_performance"),
-            Registries.BLOCK, Performance.CODEC).build();
+            Registries.BLOCK, Performance.CODEC).synced(Performance.CODEC, false).build();
     static final Codec<PartRcsThruster> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             PartEngine.Outlet.CODEC.fieldOf("outlet").forGetter(PartRcsThruster::outlet),
             Performance.CODEC.fieldOf("performance").forGetter(PartRcsThruster::performance)

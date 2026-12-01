@@ -45,8 +45,10 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 public final class HullAssembly {
-    private static final TagKey<Block> HULL_BOUNDARY = TagKey.create(Registries.BLOCK,
+    public static final TagKey<Block> HULL_BOUNDARY = TagKey.create(Registries.BLOCK,
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "hull_boundary"));
+    public static final TagKey<Block> HULL_INTERACTIVE = TagKey.create(Registries.BLOCK,
+            ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "hull_interactive"));
     private static final Direction[] SIDES = Direction.values();
 
     private HullAssembly() {}
@@ -217,7 +219,7 @@ public final class HullAssembly {
             return message("world_bounds");
         }
         var first = level.getBlockState(start);
-        if (first.isAir() || first.is(HULL_BOUNDARY)) {
+        if (isBoundary(first)) {
             return message("hull_start");
         }
         if (!BakingTableBlock.canCopyBlock(level, start, first)) {
@@ -241,7 +243,7 @@ public final class HullAssembly {
                     return message("world_bounds");
                 }
                 var state = level.getBlockState(next);
-                if (state.isAir() || state.is(HULL_BOUNDARY)) {
+                if (isBoundary(state)) {
                     continue;
                 }
                 if (!BakingTableBlock.canCopyBlock(level, next, state)) {
@@ -259,6 +261,10 @@ public final class HullAssembly {
             }
         }
         return unsupported == null ? null : unsupported(unsupported);
+    }
+
+    private static boolean isBoundary(BlockState state) {
+        return state.isAir() || state.is(HULL_BOUNDARY) || state.canBeReplaced() || state.liquid();
     }
 
     private static boolean sharesCell(AABB box, Map<BlockPos, BlockState> structure) {

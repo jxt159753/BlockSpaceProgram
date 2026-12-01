@@ -25,7 +25,7 @@ import org.joml.Vector3d;
 public final class ModularEngines {
     private static final DataMapType<Block, Chamber> PROFILES = DataMapType.builder(
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "engine_performance"),
-            Registries.BLOCK, Chamber.CODEC).build();
+            Registries.BLOCK, Chamber.CODEC).synced(Chamber.CODEC, false).build();
 
     private ModularEngines() {}
 
@@ -41,7 +41,7 @@ public final class ModularEngines {
         return state.getBlock() instanceof CombustionChamberBlock || profiles.apply(state) != null;
     }
 
-    private static Chamber profile(BlockState state) {
+    static Chamber profile(BlockState state) {
         return state.getBlockHolder().getData(PROFILES);
     }
 
