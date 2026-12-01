@@ -1,0 +1,15 @@
+{
+  "vertex": "blockspaceprogram:shader_pack_tint",
+  "fragment": "blockspaceprogram:shader_pack_tint_composite",
+  "attributes": ["Position"],
+  "samplers": [
+    { "name": "SkyLayer" }
+  ],
+  "uniforms": [
+    { "name": "ClipToWorld", "type": "matrix4x4", "count": 16, "values": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] },
+    { "name": "HorizonY", "type": "float", "count": 1, "values": [0] },
+    { "name": "Gain", "type": "float", "count": 3, "values": [1, 1, 1] },
+    { "name": "Offset", "type": "float", "count": 3, "values": [0, 0, 0] },
+    { "name": "Strength", "type": "float", "count": 1, "values": [0] }
+  ]
+}

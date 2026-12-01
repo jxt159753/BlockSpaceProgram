@@ -218,3 +218,7 @@ if (providers.gradleProperty('distantHorizons').isPresent()) {
 if (providers.gradleProperty('seamlessHandoff').isPresent()) {
     apply from: 'experiments/seamless-handoff/seamless-handoff.gradle'
 }
+
+if (providers.gradleProperty('shaderPackTint').isPresent()) {
+    apply from: 'experiments/shader-pack-tint/shader-pack-tint.gradle'
+}
