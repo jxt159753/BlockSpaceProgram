@@ -23,7 +23,9 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings;
 import io.github.jxt159753.blockspaceprogram.assembly.TankWallInteraction;
 import io.github.jxt159753.blockspaceprogram.collision.CollisionCellBlock;
 import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
+import io.github.jxt159753.blockspaceprogram.client.PlanetSkyClient;
 import io.github.jxt159753.blockspaceprogram.compat.computercraft.FlightPeripheral;
+import io.github.jxt159753.blockspaceprogram.compat.distanthorizons.DistantHorizonsAscent;
 import io.github.jxt159753.blockspaceprogram.compat.exotic_worlds.ExoticWorldsCompat;
 import io.github.jxt159753.blockspaceprogram.compat.ftbteams.FtbTeamsFacilityOwnerResolver;
 import io.github.jxt159753.blockspaceprogram.compat.iris.IrisCompat;
@@ -347,6 +349,9 @@ public final class BlockSpaceProgram {
         if (ModList.get().isLoaded("iris")) {
             irisShaderPackInUse = IrisCompat::isShaderPackInUse;
             irisShadowPass = IrisCompat::isRenderingShadowPass;
+        }
+        if (FMLEnvironment.dist.isClient() && ModList.get().isLoaded("distanthorizons")) {
+            PlanetSkyClient.setDistantTerrain(DistantHorizonsAscent.install(modBus));
         }
         if (ModList.get().isLoaded("exotic_worlds")) {
             worldWrapping = ExoticWorldsCompat.register();
