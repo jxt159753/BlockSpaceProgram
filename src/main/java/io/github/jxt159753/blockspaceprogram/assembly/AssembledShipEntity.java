@@ -278,13 +278,29 @@ public final class AssembledShipEntity extends Entity {
     }
 
     public CompoundTag orbitSnapshot() {
-        var tag = new CompoundTag();
+        return saveOrbitSnapshot(new CompoundTag());
+    }
+
+    CompoundTag handoffSnapshot() {
+        // Both levels use the same registries. Keep the live blueprint out of the NBT codec round trip.
+        return saveOrbitSnapshot(new HandoffSnapshot(entityData.get(BLUEPRINT).copy()));
+    }
+
+    private CompoundTag saveOrbitSnapshot(CompoundTag tag) {
         // Players keep their own data and cross dimensions as the same server-side entity.
         if (!saveAsPassenger(tag) || snapshotSize(tag) != getSelfAndPassengers()
                 .filter(member -> !(member instanceof Player)).count()) {
             throw new IllegalArgumentException("The ship and all of its passengers must be serializable");
         }
         return tag;
+    }
+
+    private static final class HandoffSnapshot extends CompoundTag {
+        private final ItemStack blueprint;
+
+        private HandoffSnapshot(ItemStack blueprint) {
+            this.blueprint = blueprint;
+        }
     }
 
     @Nullable
@@ -937,7 +953,8 @@ public final class AssembledShipEntity extends Entity {
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         entityData.set(LAUNCH_ROTATION, tag.getByte("LaunchRotation"));
-        var blueprint = ItemStack.parseOptional(registryAccess(), tag.getCompound("Blueprint"));
+        var blueprint = tag instanceof HandoffSnapshot snapshot
+                ? snapshot.blueprint : ItemStack.parseOptional(registryAccess(), tag.getCompound("Blueprint"));
         var layout = design(blueprint);
         var source = layout == null ? null : layout.sourceNodes();
         if (source != null) {
@@ -994,7 +1011,9 @@ public final class AssembledShipEntity extends Entity {
 
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
-        tag.put("Blueprint", entityData.get(BLUEPRINT).saveOptional(registryAccess()));
+        if (!(tag instanceof HandoffSnapshot)) {
+            tag.put("Blueprint", entityData.get(BLUEPRINT).saveOptional(registryAccess()));
+        }
         tag.putByte("LaunchRotation", entityData.get(LAUNCH_ROTATION));
         if (owner != null) {
             tag.putUUID(SAVED_OWNER_TAG, owner);

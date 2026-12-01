@@ -190,16 +190,27 @@ public final class OrbitalRegion {
     }
 
     @Nullable
-    private Region allocate(ServerLevel space) {
+    private Vec3 nextSlotOrigin(ServerLevel space) {
         for (var region : regions.values()) {
             if (region.reference == null && ShipOrbitHandoff.validPosition(space, region.origin)) {
-                return region;
+                return region.origin;
             }
         }
-        int slot = regions.size();
-        if (!ShipOrbitHandoff.validPosition(space, slotOrigin(slot))) {
+        Vec3 origin = slotOrigin(regions.size());
+        return ShipOrbitHandoff.validPosition(space, origin) ? origin : null;
+    }
+
+    @Nullable
+    private Region allocate(ServerLevel space) {
+        Vec3 origin = nextSlotOrigin(space);
+        if (origin == null) {
             return null;
         }
+        var available = regions.get(origin);
+        if (available != null) {
+            return available;
+        }
+        int slot = regions.size();
         var region = new Region();
         addSlot(slot, region);
         storage.set(storageId(slot), region);
@@ -270,12 +281,24 @@ public final class OrbitalRegion {
 
     @Nullable
     private Region entryRegion(ServerLevel space, OrbitalSavedData data, OrbitalState state) {
+        var nearby = existingEntryRegion(space, data, state);
+        return nearby == null ? allocate(space) : nearby;
+    }
+
+    @Nullable
+    Vec3 entryPosition(ServerLevel space, OrbitalSavedData data, OrbitalState state) {
+        var nearby = existingEntryRegion(space, data, state);
+        return nearby == null ? nextSlotOrigin(space) : nearby.frame(data).local(state).position();
+    }
+
+    @Nullable
+    private Region existingEntryRegion(ServerLevel space, OrbitalSavedData data, OrbitalState state) {
         var occupied = occupiedRegions(space);
         if (OrbitalTimeWarp.isPrivateWorld(space.getServer()) && !occupied.isEmpty()) {
             return occupied.iterator().next();
         }
         var nearby = nearestRegion(snapshots(occupied, data), state);
-        return nearby == null ? allocate(space) : nearby.region();
+        return nearby == null ? null : nearby.region();
     }
 
     private void registerEntry(Region region, Entity entity, Orbit orbit, Frame frame) {
@@ -358,12 +381,12 @@ public final class OrbitalRegion {
                     var descent = pendingDescents.get(id);
                     if (descent == null) {
                         descent = ShipOrbitHandoff.regionDescent(space.getServer(), data.system(),
-                                frame.absolute(localState(ship)), frame.seconds(), forecast);
+                                ship, frame.absolute(localState(ship)), frame.seconds(), forecast);
                     }
                     if (descent == null) {
                         continue;
                     }
-                    if (!descent.ready()) {
+                    if (!descent.ready(ship)) {
                         // Keep the first crossing's position and velocity while the terrain finishes loading.
                         pendingDescents.put(id, descent);
                         continue;
