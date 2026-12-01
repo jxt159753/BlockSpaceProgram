@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.client;
 import java.util.List;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
 
 /** Camera and projected geometry shared by the depth pass and the mouse hit test. */
 record OrbitMap3dView(int width, int height, Vec3 eye, Vec3 right, Vec3 up, Vec3 forward,
@@ -30,6 +31,32 @@ record OrbitMap3dView(int width, int height, Vec3 eye, Vec3 right, Vec3 up, Vec3
 
     double focal() {
         return height * 0.5 / TAN_HALF_FOV;
+    }
+
+    double halfWidth() {
+        return TAN_HALF_FOV * width / height;
+    }
+
+    Matrix4f clipToWorld() {
+        Vec3 x = right.scale(halfWidth());
+        Vec3 y = up.scale(TAN_HALF_FOV);
+        // The sky shader expects inertial axes so its body-fixed cross products retain their handedness.
+        return new Matrix4f((float) x.x, (float) x.y, (float) x.z, 0,
+                (float) y.x, (float) y.y, (float) y.z, 0,
+                (float) forward.x, (float) forward.y, (float) forward.z, 0,
+                0, 0, 0, 1);
+    }
+
+    @Nullable
+    ClipBounds sphereBounds(Sphere sphere) {
+        Vec3 center = toCamera(sphere.center());
+        double radius = sphere.radius();
+        if (center.z + radius < near) {
+            return null;
+        }
+        var x = AxisBounds.project(center.x, center.z, radius, halfWidth());
+        var y = AxisBounds.project(center.y, center.z, radius, TAN_HALF_FOV);
+        return x.min >= x.max || y.min >= y.max ? null : new ClipBounds(x.min, y.min, x.max, y.max);
     }
 
     double depthOffset() {
@@ -149,4 +176,18 @@ record OrbitMap3dView(int width, int height, Vec3 eye, Vec3 right, Vec3 up, Vec3
     }
 
     record Sphere(Vec3 center, double radius) {}
+
+    record ClipBounds(float left, float bottom, float right, float top) {}
+
+    private record AxisBounds(float min, float max) {
+        static AxisBounds project(double offset, double depth, double radius, double tangent) {
+            if (depth <= radius) {
+                return new AxisBounds(-1, 1);
+            }
+            double edge = radius * Math.sqrt(offset * offset + depth * depth - radius * radius);
+            double divisor = (depth * depth - radius * radius) * tangent;
+            return new AxisBounds((float) Math.max(-1, (offset * depth - edge) / divisor),
+                    (float) Math.min(1, (offset * depth + edge) / divisor));
+        }
+    }
 }

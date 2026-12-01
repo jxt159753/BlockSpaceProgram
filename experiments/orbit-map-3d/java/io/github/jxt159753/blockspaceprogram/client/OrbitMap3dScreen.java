@@ -3,6 +3,9 @@ package io.github.jxt159753.blockspaceprogram.client;
 import io.github.jxt159753.blockspaceprogram.client.OrbitMap3dRenderer.Globe;
 import io.github.jxt159753.blockspaceprogram.client.OrbitMap3dRenderer.PixelRect;
 import io.github.jxt159753.blockspaceprogram.client.OrbitMap3dRenderer.Stroke;
+import io.github.jxt159753.blockspaceprogram.client.OrbitMap3dLabels.Priority;
+import io.github.jxt159753.blockspaceprogram.client.OrbitMap3dLabels.Rect;
+import io.github.jxt159753.blockspaceprogram.client.OrbitMap3dLabels.Request;
 import io.github.jxt159753.blockspaceprogram.client.OrbitMap3dView.Point;
 import io.github.jxt159753.blockspaceprogram.client.OrbitMap3dView.Segment;
 import io.github.jxt159753.blockspaceprogram.client.OrbitMap3dView.Sphere;
@@ -10,8 +13,10 @@ import io.github.jxt159753.blockspaceprogram.orbit.ManeuverNode;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitMap3dPlan;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitMap3dPlan.Kind;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitMap3dScenario;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalPlanner;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSystem;
 import io.github.jxt159753.blockspaceprogram.orbit.PlanetFrame;
+import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -32,6 +37,8 @@ final class OrbitMap3dScreen extends Screen {
     private static final int OUTBOUND = 0xffffbf68;
     private static final int FLYBY = 0xff6cebc7;
     private static final int RETURN = 0xffb8a4ff;
+    private static final int SECONDARY = 0x647892ae;
+    private static final int TARGET = 0xfff095c3;
     private static final int[] HANDLE_COLORS = {0xff6bf299, 0xffc8a8ff, 0xff63dcff};
     private static final int LEFT = 12;
     private static final int TOP = 50;
@@ -41,7 +48,8 @@ final class OrbitMap3dScreen extends Screen {
     private OrbitMap3dScenario.Scene scene;
     private OrbitMap3dPlan coast;
     private OrbitMap3dPlan plan;
-    private List<List<Vec3>> backgroundPaths;
+    private List<OrbitMap3dPlan> secondaryPlans;
+    private List<Vec3> lunarOrbit;
     private List<Vec3> ships;
     private List<Globe> globes;
     private List<Sphere> spheres;
@@ -52,6 +60,10 @@ final class OrbitMap3dScreen extends Screen {
     private double desiredDistance;
     private double minDistance;
     private int selected;
+    private int targetShip;
+    private List<MarkedEvent> events;
+    private OrbitalPlanner.Approach approach;
+    private Hit selectedMarker;
     private int right;
     private int bottom;
     private Frame frame;
@@ -97,19 +109,24 @@ final class OrbitMap3dScreen extends Screen {
         burns.clear();
         burns.addAll(scene.burns());
         coast = OrbitMap3dPlan.calculate(scene.system(), scene.ship(), 0, List.of());
-        var paths = new ArrayList<List<Vec3>>();
+        var plans = new ArrayList<OrbitMap3dPlan>();
         var positions = new ArrayList<Vec3>();
         positions.add(scene.system().absoluteState(scene.ship(), 0).position());
         for (var orbit : scene.otherShips()) {
-            var flight = OrbitMap3dPlan.calculate(scene.system(), orbit, 0, List.of());
-            for (var leg : flight.legs()) {
-                paths.add(leg.points());
-            }
+            plans.add(OrbitMap3dPlan.calculate(scene.system(), orbit, 0, List.of()));
             positions.add(scene.system().absoluteState(orbit, 0).position());
         }
-        backgroundPaths = List.copyOf(paths);
+        secondaryPlans = List.copyOf(plans);
         ships = List.copyOf(positions);
-        selected = 0;
+        var lunar = new ArrayList<Vec3>(97);
+        var moonOrbit = scene.system().body(OrbitalSystem.MOON).orbit();
+        double lunarPeriod = moonOrbit.elements().period(scene.system().body(moonOrbit.center()).gravitationalParameter());
+        for (int i = 0; i <= 96; i++) {
+            lunar.add(scene.system().bodyState(OrbitalSystem.MOON, lunarPeriod * i / 96).position());
+        }
+        lunarOrbit = List.copyOf(lunar);
+        selected = mode == Mode.PICKING ? 0 : -1;
+        targetShip = 0;
         recalculate();
         double moonTime = mode == Mode.TRANSFER ? plan.markers().stream()
                 .filter(marker -> marker.body().equals(OrbitalSystem.MOON) && marker.kind() == Kind.PERIAPSIS)
@@ -117,7 +134,7 @@ final class OrbitMap3dScreen extends Screen {
         globes = scene.system().bodies().stream().map(body -> {
             double time = body.id().equals(OrbitalSystem.MOON) ? moonTime : 0;
             return new Globe(body.id(), new Sphere(scene.system().bodyState(body.id(), time).position(), body.radius()),
-                    PlanetFrame.primeMeridian(scene.system(), body, time), body.id().equals(OrbitalSystem.MOTHER_PLANET));
+                    PlanetFrame.primeMeridian(scene.system(), body, time));
         }).toList();
         spheres = globes.stream().map(Globe::sphere).toList();
         frame = null;
@@ -127,6 +144,19 @@ final class OrbitMap3dScreen extends Screen {
 
     private void recalculate() {
         plan = OrbitMap3dPlan.calculate(scene.system(), scene.ship(), 0, burns);
+        var markers = new ArrayList<MarkedEvent>();
+        for (var marker : plan.markers()) {
+            markers.add(new MarkedEvent(marker, false));
+        }
+        approach = null;
+        if (targetShip > 0) {
+            for (var marker : secondaryPlans.get(targetShip - 1).markers()) {
+                markers.add(new MarkedEvent(marker, true));
+            }
+            approach = plan.closestTo(scene.system(), scene.otherShips().get(targetShip - 1));
+        }
+        events = List.copyOf(markers);
+        selectedMarker = null;
     }
 
     private void resetCamera() {
@@ -148,6 +178,12 @@ final class OrbitMap3dScreen extends Screen {
         focus = sphere.center();
         minDistance = sphere.radius() * 1.12;
         distance = desiredDistance = Math.max(minDistance, cameraDistance);
+    }
+
+    void focusDaySide() {
+        yaw = Math.PI / 2;
+        pitch = 0.55;
+        focusGlobe(0, 222_000);
     }
 
     @Override
@@ -175,8 +211,21 @@ final class OrbitMap3dScreen extends Screen {
         distance += (desiredDistance - distance) * 0.24;
         var view = OrbitMap3dView.lookingAt(area.width(), area.height(), focus, distance, yaw, pitch, spheres);
         var next = new Frame(view, area, sx, sy);
-        for (var path : backgroundPaths) {
-            next.path(path, 0xff294a65, 2, 0, 0);
+        next.overview = lunarOrbit.stream().allMatch(position -> {
+            var projected = view.project(position);
+            return projected != null && view.contains(projected);
+        });
+        for (int i = 0; i < secondaryPlans.size(); i++) {
+            boolean target = i + 1 == targetShip;
+            if (target || !next.overview) {
+                int before = next.strokes.size();
+                for (var leg : secondaryPlans.get(i).legs()) {
+                    next.path(leg.points(), target ? TARGET : SECONDARY, target ? 2 : 1, 0, 0);
+                }
+                if (!target && next.strokes.size() > before) {
+                    next.secondaryTracks++;
+                }
+            }
         }
         for (var leg : coast.legs()) {
             if (mode != Mode.TRANSFER || leg.center().equals(OrbitalSystem.MOTHER_PLANET)) {
@@ -193,30 +242,33 @@ final class OrbitMap3dScreen extends Screen {
         }
         for (int i = 0; i < plan.nodes().size(); i++) {
             var node = plan.nodes().get(i);
-            next.mark(node.position(), new Hit(Type.NODE, i, node.burn().seconds()), 0xfffff2d1, i == selected ? 3 : 2);
+            next.mark(node.position(), new Hit(Type.NODE, i, node.burn().seconds()), 0xfffff2d1, i == selected ? 3 : 1);
             if (i == selected) {
                 next.handles(node);
             }
         }
-        for (int i = 0; i < plan.markers().size(); i++) {
-            var marker = plan.markers().get(i);
-            next.mark(marker.position(), new Hit(Type.EVENT, i, marker.seconds()), color(marker.kind()), 2);
+        for (int i = 0; i < events.size(); i++) {
+            var event = events.get(i);
+            var marker = event.marker();
+            next.mark(marker.position(), new Hit(Type.EVENT, i, marker.seconds()),
+                    event.target() ? TARGET : color(marker.kind()), 1);
+        }
+        if (approach != null) {
+            next.approach(approach);
         }
         for (int i = 0; i < ships.size(); i++) {
-            next.mark(ships.get(i), new Hit(Type.SHIP, i, 0), i == 0 ? 0xffe4f6ff : 0xff7ca6c8, i == 0 ? 3 : 1);
+            next.mark(ships.get(i), new Hit(Type.SHIP, i, 0),
+                    i == 0 ? 0xffe4f6ff : i == targetShip ? TARGET : 0xcc7c9db8, i == 0 || i == targetShip ? 2 : 0);
         }
         frame = next;
         Hit hover = frame.pick(mouseX, mouseY, true);
         if (hover != null && hover.type() == Type.GLOBE) {
             next.soi(hover.index());
         }
-        renderer.render(gui, area, view, globes, next.strokes);
-        renderOverlay(gui, next, hover);
+        renderer.render(gui, area, view, globes, next.strokes, ClientOrbitalState.orbitSeconds(partialTick));
+        renderOverlay(gui, next, hover, mouseX, mouseY);
         renderPanel(gui);
         super.render(gui, mouseX, mouseY, partialTick);
-        if (hover != null) {
-            renderTooltip(gui, hover, mouseX, mouseY);
-        }
         renderNanos = System.nanoTime() - start;
     }
 
@@ -224,37 +276,90 @@ final class OrbitMap3dScreen extends Screen {
     public void renderBackground(GuiGraphics gui, int mouseX, int mouseY, float delta) {
     }
 
-    private void renderOverlay(GuiGraphics gui, Frame frame, @Nullable Hit hover) {
+    private void renderOverlay(GuiGraphics gui, Frame frame, @Nullable Hit hover, int mouseX, int mouseY) {
         gui.renderOutline(LEFT - 1, TOP - 1, right - LEFT + 2, bottom - TOP + 2, BORDER);
         gui.enableScissor(LEFT, TOP, right, bottom);
+        var requests = new ArrayList<Request>();
+        var blockers = new ArrayList<Rect>();
         for (int i = 0; i < globes.size(); i++) {
             Globe globe = globes.get(i);
-            var point = frame.view.project(globe.sphere().center());
-            var edge = frame.view.project(globe.sphere().center().subtract(frame.view.up().scale(globe.sphere().radius())));
-            if (point != null && edge != null && frame.view.contains(point)) {
-                int x = frame.guiX(point);
-                int y = frame.guiY(edge) + 5;
-                var name = bodyName(globe.id());
-                gui.drawCenteredString(font, name, x, y, hover != null && hover.type() == Type.GLOBE
-                        && hover.index() == i ? 0xffa3e2ff : TEXT);
+            var bounds = frame.globeRect(globe.sphere());
+            if (bounds != null) {
+                blockers.add(bounds);
+                boolean hovered = hover != null && hover.type() == Type.GLOBE && hover.index() == i;
+                var text = hovered ? hoverText(hover) : bodyName(globe.id());
+                requests.add(labelAt(text, Priority.BODY, hovered ? 0xffa3e2ff : TEXT, bounds));
             }
         }
         for (var mark : frame.marks) {
+            var hit = mark.hit();
             int x = frame.guiX(mark.point());
             int y = frame.guiY(mark.point());
             int radius = mark.radius();
-            gui.fill(x - radius - 1, y - radius - 1, x + radius + 2, y + radius + 2, 0xff0b1523);
-            gui.fill(x - radius, y - radius, x + radius + 1, y + radius + 1, mark.color());
-            if (mark.hit().type() == Type.EVENT && mode != Mode.LOAD) {
-                var feature = plan.markers().get(mark.hit().index());
-                gui.drawString(font, shortEvent(feature.kind()), x + 6, y - 11, mark.color(), true);
-            } else if (mark.hit().type() == Type.NODE && mark.hit().index() == selected) {
-                gui.drawString(font, label("node_number", selected + 1), x + 7, y - 10, TEXT, true);
+            Rect anchor = Rect.at(x - radius, y - radius, 1 + 2 * radius, 1 + 2 * radius);
+            blockers.add(anchor);
+            if (hit.type() == Type.NODE) {
+                diamond(gui, x, y, radius + 1, 0xff0b1523);
+                diamond(gui, x, y, radius, mark.color());
+            } else {
+                if (radius > 0) {
+                    var outline = anchor.inflate(1);
+                    gui.fill(outline.left(), outline.top(), outline.right(), outline.bottom(), 0xff0b1523);
+                }
+                gui.fill(anchor.left(), anchor.top(), anchor.right(), anchor.bottom(), mark.color());
             }
+            boolean active = hit.type() == Type.NODE && hit.index() == selected;
+            boolean selectedEvent = hit.equals(selectedMarker);
+            boolean belongsToNode = hit.type() == Type.EVENT && belongsToSelectedNode(events.get(hit.index()));
+            if (hit.equals(hover) || active || selectedEvent || belongsToNode) {
+                var text = active && !hit.equals(hover) ? label("node_number", selected + 1) : hoverText(hit);
+                requests.add(labelAt(text, priority(hit), mark.color() | 0xff000000, anchor));
+            }
+        }
+        if (hover != null && hover.type() == Type.PATH) {
+            requests.add(labelAt(hoverText(hover), Priority.SHIP, MUTED, Rect.at(mouseX, mouseY, 1, 1)));
+        }
+        frame.labels = OrbitMap3dLabels.place(new Rect(LEFT, TOP, right, bottom), requests, blockers, frame::crossesOrbit);
+        for (var label : frame.labels) {
+            gui.drawString(font, label.text(), label.bounds().left(), label.bounds().top(), label.color(), true);
         }
         gui.disableScissor();
         gui.drawString(font, getTitle(), LEFT, 9, TEXT, false);
         gui.drawString(font, label("controls"), LEFT, bottom + 10, MUTED, false);
+    }
+
+    private Request labelAt(Component content, Priority priority, int color, Rect anchor) {
+        return new Request(content, priority, color, OrbitMap3dLabels.around(anchor, font.width(content) + 1, font.lineHeight + 1));
+    }
+
+    private static void diamond(GuiGraphics gui, int x, int y, int radius, int color) {
+        for (int dy = -radius; dy <= radius; dy++) {
+            int extent = radius - Math.abs(dy);
+            gui.fill(x - extent, y + dy, x + extent + 1, y + dy + 1, color);
+        }
+    }
+
+    private boolean belongsToSelectedNode(MarkedEvent event) {
+        if (event.target() || selected < 0 || selected >= plan.nodes().size()) {
+            return false;
+        }
+        double time = event.marker().seconds();
+        return time >= plan.nodes().get(selected).burn().seconds()
+                && (selected + 1 == plan.nodes().size() || time < plan.nodes().get(selected + 1).burn().seconds());
+    }
+
+    private Priority priority(Hit hit) {
+        return switch (hit.type()) {
+            case NODE, HANDLE -> Priority.NODE;
+            case APPROACH -> Priority.APPROACH;
+            case EVENT -> switch (events.get(hit.index()).marker().kind()) {
+                case ENTRY, EXIT -> Priority.SOI;
+                case APOAPSIS, PERIAPSIS -> Priority.APSIS;
+                case IMPACT -> Priority.IMPACT;
+            };
+            case GLOBE -> Priority.BODY;
+            default -> Priority.SHIP;
+        };
     }
 
     private void renderPanel(GuiGraphics gui) {
@@ -279,7 +384,7 @@ final class OrbitMap3dScreen extends Screen {
             }
             y += 3;
         }
-        if (selected < plan.nodes().size()) {
+        if (selected >= 0 && selected < plan.nodes().size()) {
             var node = plan.nodes().get(selected).burn();
             gui.hLine(x, width - LEFT - 11, y + 2, BORDER);
             y += 11;
@@ -294,6 +399,8 @@ final class OrbitMap3dScreen extends Screen {
             }
         }
         if (mode == Mode.LOAD) {
+            gui.drawString(font, targetShip == 0 ? label("target_hint") : label("target_ship", targetShip + 1),
+                    x, bottom - 36, MUTED, false);
             gui.drawString(font, label("load_counts", globes.size(), ships.size(), plan.nodes().size()),
                     x, bottom - 21, MUTED, false);
         }
@@ -305,8 +412,8 @@ final class OrbitMap3dScreen extends Screen {
         return y + 13;
     }
 
-    private void renderTooltip(GuiGraphics gui, Hit hit, int x, int y) {
-        Component tooltip = switch (hit.type()) {
+    private Component hoverText(Hit hit) {
+        return switch (hit.type()) {
             case GLOBE -> {
                 Globe globe = globes.get(hit.index());
                 double radius = scene.system().sphereOfInfluence(globe.id());
@@ -317,8 +424,9 @@ final class OrbitMap3dScreen extends Screen {
             case NODE -> label("node_time", hit.index() + 1, plan.nodes().size(), time(hit.seconds()));
             case SHIP -> label("ship", hit.index() + 1);
             case PATH -> label("track_time", time(hit.seconds()));
+            case APPROACH -> label("approach", decimal(approach.distance() / 1_000), time(hit.seconds()));
             case EVENT -> {
-                var marker = plan.markers().get(hit.index());
+                var marker = events.get(hit.index()).marker();
                 var text = shortEvent(marker.kind());
                 yield marker.kind() == Kind.APOAPSIS || marker.kind() == Kind.PERIAPSIS
                         ? label("apsis_tip", text, decimal(marker.altitude() / 1000), time(marker.seconds()))
@@ -326,9 +434,6 @@ final class OrbitMap3dScreen extends Screen {
             }
             case CAMERA -> null;
         };
-        if (tooltip != null) {
-            gui.renderTooltip(font, tooltip, x, y);
-        }
     }
 
     @Override
@@ -336,7 +441,16 @@ final class OrbitMap3dScreen extends Screen {
         if (super.mouseClicked(x, y, button)) {
             return true;
         }
-        if (frame == null || !frame.contains(x, y) || button > 1) {
+        if (frame == null || !frame.contains(x, y) || button > 2) {
+            return false;
+        }
+        if (button == 2) {
+            Hit ship = frame.pickMark(x, y, Type.SHIP);
+            if (ship != null && ship.index() > 0) {
+                targetShip = targetShip == ship.index() ? 0 : ship.index();
+                recalculate();
+                return true;
+            }
             return false;
         }
         Hit hit = button == 0 ? frame.pick(x, y, true) : null;
@@ -368,6 +482,9 @@ final class OrbitMap3dScreen extends Screen {
             if (hit.type() == Type.NODE) {
                 selected = hit.index();
             }
+        } else if (hit != null && (hit.type() == Type.EVENT || hit.type() == Type.APPROACH)) {
+            selectedMarker = hit.equals(selectedMarker) ? null : hit;
+            drag = null;
         }
         return true;
     }
@@ -482,11 +599,13 @@ final class OrbitMap3dScreen extends Screen {
         }
     }
 
-    enum Type { HANDLE, NODE, PATH, EVENT, GLOBE, SHIP, CAMERA }
+    enum Type { HANDLE, NODE, PATH, APPROACH, EVENT, GLOBE, SHIP, CAMERA }
 
     record Hit(Type type, int index, double seconds) {}
 
     record Mark(Point point, Hit hit, int color, int radius) {}
+
+    private record MarkedEvent(OrbitMap3dPlan.Marker marker, boolean target) {}
 
     record TimedStroke(Segment segment, double from, double to) {}
 
@@ -498,6 +617,9 @@ final class OrbitMap3dScreen extends Screen {
         final List<Stroke> strokes = new ArrayList<>();
         final List<TimedStroke> tracks = new ArrayList<>();
         final List<Mark> marks = new ArrayList<>();
+        List<OrbitMap3dLabels.Placed> labels = List.of();
+        boolean overview;
+        int secondaryTracks;
         final Segment[] axes = new Segment[6];
 
         Frame(OrbitMap3dView view, PixelRect area, double sx, double sy) {
@@ -525,6 +647,42 @@ final class OrbitMap3dScreen extends Screen {
             if (point != null && view.contains(point) && !view.hidden(point)) {
                 marks.add(new Mark(point, hit, color, radius));
             }
+        }
+
+        void approach(OrbitalPlanner.Approach approach) {
+            Vec3 a = approach.shipPosition();
+            Vec3 b = approach.targetPosition();
+            mark(a, new Hit(Type.APPROACH, 0, approach.seconds()), TARGET, 1);
+            mark(b, new Hit(Type.APPROACH, 1, approach.seconds()), TARGET, 1);
+            for (int start = 0; start < 10; start += 2) {
+                path(List.of(a.lerp(b, start / 10d), a.lerp(b, (start + 1) / 10d)), TARGET, 1, 0, 0);
+            }
+        }
+
+        @Nullable
+        Rect globeRect(Sphere sphere) {
+            var bounds = view.sphereBounds(sphere);
+            if (bounds == null) {
+                return null;
+            }
+            return new Rect((int) Math.floor(mouseX((1 + bounds.left()) * view.width() / 2d)),
+                    (int) Math.floor(mouseY((1 - bounds.top()) * view.height() / 2d)),
+                    (int) Math.ceil(mouseX((1 + bounds.right()) * view.width() / 2d)),
+                    (int) Math.ceil(mouseY((1 - bounds.bottom()) * view.height() / 2d)));
+        }
+
+        boolean crossesOrbit(Rect bounds) {
+            double left = bounds.left() * sx - area.left();
+            double top = bounds.top() * sy - area.top();
+            var pixels = new Rectangle2D.Double(left, top, (bounds.right() - bounds.left()) * sx,
+                    (bounds.bottom() - bounds.top()) * sy);
+            for (var stroke : strokes) {
+                var line = stroke.segment();
+                if (pixels.intersectsLine(line.a().x(), line.a().y(), line.b().x(), line.b().y())) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         void handles(OrbitMap3dPlan.Node node) {
@@ -583,6 +741,22 @@ final class OrbitMap3dScreen extends Screen {
         }
 
         @Nullable
+        Hit pickMark(double mouseX, double mouseY, @Nullable Type type) {
+            double x = mouseX * sx - area.left();
+            double y = mouseY * sy - area.top();
+            double nearest = OrbitMap3dView.PICK_RADIUS * OrbitMap3dView.PICK_RADIUS + 1e-8;
+            Hit hit = null;
+            for (var mark : marks) {
+                double error = mark.point().distanceSquared(x, y);
+                if ((type == null || mark.hit().type() == type) && error <= nearest) {
+                    nearest = error;
+                    hit = mark.hit();
+                }
+            }
+            return hit;
+        }
+
+        @Nullable
         Hit pick(double mouseX, double mouseY, boolean includeMarks) {
             if (!contains(mouseX, mouseY)) {
                 return null;
@@ -590,16 +764,7 @@ final class OrbitMap3dScreen extends Screen {
             double x = mouseX * sx - area.left();
             double y = mouseY * sy - area.top();
             double nearest = OrbitMap3dView.PICK_RADIUS * OrbitMap3dView.PICK_RADIUS + 1e-8;
-            Hit hit = null;
-            if (includeMarks) {
-                for (var mark : marks) {
-                    double error = mark.point().distanceSquared(x, y);
-                    if (error <= nearest) {
-                        nearest = error;
-                        hit = mark.hit();
-                    }
-                }
-            }
+            Hit hit = includeMarks ? pickMark(mouseX, mouseY, null) : null;
             if (hit != null) {
                 return hit;
             }
@@ -608,7 +773,7 @@ final class OrbitMap3dScreen extends Screen {
                 double at = track.segment().fraction(x, y);
                 var close = track.segment().at(at);
                 double error = close.distanceSquared(x, y);
-                if (error <= nearest && !view.hidden(close)) {
+                if (error <= nearest && view.contains(close) && !view.hidden(close)) {
                     nearest = error;
                     hit = new Hit(Type.PATH, i, track.from() + (track.to() - track.from()) * track.segment().worldFraction(at));
                 }

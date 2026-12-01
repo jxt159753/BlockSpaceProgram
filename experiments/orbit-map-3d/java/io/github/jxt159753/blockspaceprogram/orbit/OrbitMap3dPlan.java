@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.List;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 /** Patch the conics with the same SOI solver used by orbital coasting. */
 public record OrbitMap3dPlan(List<Leg> legs, List<Node> nodes, List<Marker> markers) {
@@ -34,6 +35,24 @@ public record OrbitMap3dPlan(List<Leg> legs, List<Node> nodes, List<Marker> mark
     private static double viewSpan(OrbitalSystem system, Orbit orbit) {
         double period = orbit.elements().period(system.body(orbit.center()).gravitationalParameter());
         return Double.isFinite(period) ? period : UNBOUND_SPAN;
+    }
+
+    @Nullable
+    public OrbitalPlanner.Approach closestTo(OrbitalSystem system, Orbit target) {
+        if (legs.isEmpty()) {
+            return null;
+        }
+        double from = legs.getFirst().from();
+        double to = legs.getLast().to();
+        return OrbitalPlanner.closestApproach(seconds -> {
+            for (int i = legs.size() - 1; i > 0; i--) {
+                var leg = legs.get(i);
+                if (seconds >= leg.from()) {
+                    return system.absoluteState(leg.orbit(), seconds);
+                }
+            }
+            return system.absoluteState(legs.getFirst().orbit(), seconds);
+        }, system.forecast(target, from, to), from, to);
     }
 
     private static final class Builder {
@@ -97,7 +116,7 @@ public record OrbitMap3dPlan(List<Leg> legs, List<Node> nodes, List<Marker> mark
                 for (int i = 0; i <= SEGMENTS; i++) {
                     points.add(system.absoluteState(orbit, time + (end - time) * i / SEGMENTS).position());
                 }
-                legs.add(new Leg(orbit.center(), time, end, !nodes.isEmpty(), List.copyOf(points)));
+                legs.add(new Leg(orbit, time, end, !nodes.isEmpty(), List.copyOf(points)));
                 var elements = orbit.elements();
                 double period = elements.period(mu);
                 if (Double.isFinite(period) && elements.eccentricity() > 1e-5) {
@@ -131,7 +150,11 @@ public record OrbitMap3dPlan(List<Leg> legs, List<Node> nodes, List<Marker> mark
         }
     }
 
-    public record Leg(ResourceLocation center, double from, double to, boolean planned, List<Vec3> points) {}
+    public record Leg(Orbit orbit, double from, double to, boolean planned, List<Vec3> points) {
+        public ResourceLocation center() {
+            return orbit.center();
+        }
+    }
 
     public record Node(ManeuverNode burn, Vec3 position, Vec3 prograde, Vec3 normal, Vec3 radial) {}
 

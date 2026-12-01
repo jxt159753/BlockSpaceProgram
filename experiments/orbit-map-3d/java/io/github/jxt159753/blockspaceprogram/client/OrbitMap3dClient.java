@@ -2,10 +2,12 @@ package io.github.jxt159753.blockspaceprogram.client;
 
 import com.mojang.logging.LogUtils;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
 import io.github.jxt159753.blockspaceprogram.client.OrbitMap3dScreen.Frame;
 import io.github.jxt159753.blockspaceprogram.client.OrbitMap3dScreen.Mode;
 import io.github.jxt159753.blockspaceprogram.client.OrbitMap3dScreen.Type;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSystem;
+import io.github.jxt159753.blockspaceprogram.orbit.PlanetFrame;
 import java.util.Arrays;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -25,15 +27,17 @@ import org.slf4j.Logger;
 final class OrbitMap3dClient {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final boolean VERIFY = Boolean.getBoolean("bsp.orbitMap3d.verify");
+    private static final boolean VERIFY_RELOAD = Boolean.getBoolean("bsp.orbitMap3d.verifyReload");
     private static final int WARMUP = 80;
     private static final long[] INTERVAL = new long[240];
     private static final long[] MAP_CPU = new long[INTERVAL.length];
     private static final int[] OFFSETS = {0, 2, 4, 6, 8, 10};
     private static OrbitMap3dScreen probe;
-    private static int stage;
+    private static Stage stage = Stage.PICKING_2;
     private static int frames;
     private static long previous;
     private static int waitedTicks;
+    private static float cloudBefore;
 
     @SubscribeEvent
     public static void registerCommand(RegisterClientCommandsEvent event) {
@@ -49,10 +53,9 @@ final class OrbitMap3dClient {
         if (!VERIFY || probe != null || game.player == null || game.screen != null) {
             return;
         }
-        var texture = SurfaceMapClient.texture(OrbitalSystem.MOTHER_PLANET);
-        if (texture == null) {
+        if (!ClientOrbitalState.hasClock()) {
             if (++waitedTicks == 1_200) {
-                LOGGER.error("Orbit map verification timed out waiting for the mother planet surface map");
+                LOGGER.error("Orbit map verification timed out waiting for the orbital clock");
                 game.stop();
             }
             return;
@@ -62,48 +65,45 @@ final class OrbitMap3dClient {
         scale(game, 2);
         probe = new OrbitMap3dScreen(Mode.PICKING);
         game.setScreen(probe);
-        LOGGER.info("Orbit map test: {}x{} limit={} vsync={} GL={} profile=0x{} renderer={}",
+        LOGGER.info("Orbit map test: {}x{} limit={} vsync={} GL={} profile=0x{} renderer={} iris_active={}",
                 game.getMainRenderTarget().viewWidth, game.getMainRenderTarget().viewHeight,
                 game.options.framerateLimit().get(), game.options.enableVsync().get(),
                 GL11.glGetString(GL11.GL_VERSION), Integer.toHexString(GL11.glGetInteger(GL32.GL_CONTEXT_PROFILE_MASK)),
-                GL11.glGetString(GL11.GL_RENDERER));
-        int bytes = 0;
-        for (int width = texture.width(), height = width / 2; width > 0; width /= 2, height = Math.max(1, height / 2)) {
-            bytes += width * height * 4;
-        }
-        LOGGER.info("Orbit map reuses surface texture id={} width={} rgba8_mip_bytes={} additional_texture_bytes=0",
-                texture.id(), texture.width(), bytes);
+                GL11.glGetString(GL11.GL_RENDERER), BlockSpaceProgram.isIrisShaderPackInUse());
     }
 
     @SubscribeEvent
     public static void afterFrame(RenderFrameEvent.Post event) {
-        if (probe == null || Minecraft.getInstance().screen != probe || probe.frame() == null || stage > 5) {
+        var game = Minecraft.getInstance();
+        if (probe == null || stage == Stage.DONE || game.level == null) {
             return;
         }
-        var game = Minecraft.getInstance();
         long now = System.nanoTime();
         int frameIndex = frames++ - WARMUP;
-        if (stage == 4 && frameIndex >= 0) {
+        if ((stage == Stage.LOAD || stage == Stage.BASELINE) && frameIndex >= 0) {
             INTERVAL[frameIndex] = now - previous;
-            MAP_CPU[frameIndex] = probe.renderNanos;
+            if (stage == Stage.LOAD) {
+                MAP_CPU[frameIndex] = probe.renderNanos;
+            }
         }
         previous = now;
         switch (stage) {
-            case 0, 1 -> {
-                if (frames == WARMUP) {
+            case PICKING_2, PICKING_3 -> {
+                if (frames == (stage == Stage.PICKING_2 ? 480 : WARMUP)) {
                     int guiScale = game.options.guiScale().get();
                     pick(probe.frame(), guiScale);
                     capture(game, "picking-" + guiScale);
-                    if (stage == 0) {
+                    if (stage == Stage.PICKING_2) {
                         scale(game, 3);
+                        advance(Stage.PICKING_3);
                     } else {
                         probe.show(Mode.TRANSFER);
                         scale(game, 2);
+                        advance(Stage.TRANSFER);
                     }
-                    advance();
                 }
             }
-            case 2 -> {
+            case TRANSFER -> {
                 if (frames == WARMUP) {
                     for (var leg : probe.plan().legs()) {
                         LOGGER.info("Orbit map leg: body={} from_s={} to_s={} planned={} samples={}",
@@ -111,44 +111,148 @@ final class OrbitMap3dClient {
                     }
                     capture(game, "transfer");
                     probe.focusGlobe(1, 310_000);
-                    advance();
+                    advance(Stage.FLYBY);
                 }
             }
-            case 3 -> {
+            case FLYBY -> {
                 if (frames == WARMUP) {
                     capture(game, "flyby");
                     probe.show(Mode.LOAD);
-                    advance();
+                    advance(Stage.LOAD);
                 }
             }
-            case 4 -> {
+            case LOAD -> {
                 if (frameIndex == INTERVAL.length - 1) {
                     Arrays.sort(INTERVAL);
                     Arrays.sort(MAP_CPU);
-                    LOGGER.info("Orbit map load: bodies={} ships={} nodes={} strokes={} sample={} frame_ms_p50={} "
-                                    + "frame_ms_p95={} frame_ms_max={} screen_cpu_ms_p50={} screen_cpu_ms_p95={}",
+                    var frame = probe.frame();
+                    LOGGER.info("Orbit map load: bodies={} ships={} nodes={} strokes={} overview={} secondary_tracks={} "
+                                    + "labels={} label_overlaps={} sample={} frame_ms_p50={} frame_ms_p95={} frame_ms_max={} "
+                                    + "screen_cpu_ms_p50={} screen_cpu_ms_p95={}",
                             probe.frame().view.spheres().size(), probe.shipCount(), probe.plan().nodes().size(),
-                            probe.frame().strokes.size(), INTERVAL.length, ms(INTERVAL, 50), ms(INTERVAL, 95),
-                            ms(INTERVAL, 100), ms(MAP_CPU, 50), ms(MAP_CPU, 95));
+                            frame.strokes.size(), frame.overview, frame.secondaryTracks, frame.labels.size(),
+                            labelOverlaps(frame), INTERVAL.length, ms(INTERVAL, 50), ms(INTERVAL, 95), ms(INTERVAL, 100),
+                            ms(MAP_CPU, 50), ms(MAP_CPU, 95));
+                    logCamera(game, "load");
                     capture(game, "load");
-                    advance();
+                    closeMap(game);
+                    advance(Stage.BASELINE);
                 }
             }
-            case 5 -> {
+            case BASELINE -> {
+                if (frameIndex == INTERVAL.length - 1) {
+                    Arrays.sort(INTERVAL);
+                    LOGGER.info("Orbit map baseline: sample={} frame_ms_p50={} frame_ms_p95={} frame_ms_max={}",
+                            INTERVAL.length, ms(INTERVAL, 50), ms(INTERVAL, 95), ms(INTERVAL, 100));
+                    logCamera(game, "baseline");
+                    if (VERIFY_RELOAD) {
+                        prepareReload(game);
+                        advance(Stage.SKY_BEFORE);
+                    } else {
+                        advance(Stage.FINISH);
+                    }
+                }
+            }
+            case SKY_BEFORE -> {
+                if (frames == 240) {
+                    if (game.player.getY() < 199_000) {
+                        LOGGER.error("Orbit map reload probe did not reach the sky camera. Verify operator permissions");
+                        advance(Stage.FINISH);
+                        return;
+                    }
+                    logCamera(game, "sky before");
+                    capture(game, "cloud-sky-before");
+                    probe.show(Mode.PICKING);
+                    probe.focusDaySide();
+                    game.setScreen(probe);
+                    advance(Stage.MAP_BEFORE);
+                }
+            }
+            case MAP_BEFORE -> {
+                if (frames == WARMUP) {
+                    cloudBefore = cloudOpacity();
+                    capture(game, "cloud-map-before");
+                    LOGGER.info("Orbit map reload ready: cloud_opacity={}; change the data pack and run /reload", cloudBefore);
+                    advance(Stage.RELOAD_WAIT);
+                }
+            }
+            case RELOAD_WAIT -> {
+                float cloudAfter = cloudOpacity();
+                if (cloudAfter != cloudBefore) {
+                    LOGGER.info("Orbit map appearance after /reload: cloud_opacity {} -> {}", cloudBefore, cloudAfter);
+                    capture(game, "cloud-map-after");
+                    closeMap(game);
+                    advance(Stage.SKY_AFTER);
+                } else if (frames == 12_000) {
+                    LOGGER.error("Orbit map reload probe timed out without a new appearance");
+                    advance(Stage.FINISH);
+                }
+            }
+            case SKY_AFTER -> {
+                if (frames == WARMUP) {
+                    logCamera(game, "sky after");
+                    capture(game, "cloud-sky-after");
+                    advance(Stage.FINISH);
+                }
+            }
+            case FINISH -> {
                 if (frames == WARMUP) {
                     game.stop();
-                    advance();
+                    advance(Stage.DONE);
                 }
             }
-            default -> {
+            case DONE -> {
             }
         }
     }
 
-    private static void advance() {
-        stage++;
+    private static int labelOverlaps(Frame frame) {
+        int overlaps = 0;
+        for (int i = 0; i < frame.labels.size(); i++) {
+            for (int j = i + 1; j < frame.labels.size(); j++) {
+                if (frame.labels.get(i).bounds().overlaps(frame.labels.get(j).bounds())) {
+                    overlaps++;
+                }
+            }
+        }
+        return overlaps;
+    }
+
+    private static void prepareReload(Minecraft game) {
+        var dimension = OrbitalSystem.MOTHER_PLANET;
+        var planet = PlanetFlightProperties.clientIn(dimension);
+        var system = ClientOrbitalState.system();
+        var body = system.body(dimension);
+        var position = PlanetFrame.atOrbit(system, body, planet.seaLevel(),
+                PlanetSkyProjection.SUN_DIRECTION.scale(body.radius() + 200_000.0),
+                ClientOrbitalState.orbitSeconds(0)).dimensionPosition();
+        game.options.hideGui = true;
+        game.player.connection.sendCommand("gamemode spectator");
+        game.player.connection.sendCommand("execute in minecraft:overworld run tp @s " + position.x + " "
+                + position.y + " " + position.z + " 0 90");
+    }
+
+    private static float cloudOpacity() {
+        return PlanetSkyClient.appearance(OrbitalSystem.MOTHER_PLANET).cloudOpacity();
+    }
+
+    private static void logCamera(Minecraft game, String scene) {
+        var camera = game.gameRenderer.getMainCamera();
+        LOGGER.info("Orbit map camera {}: {} yaw={} pitch={}", scene, camera.getPosition(), camera.getYRot(), camera.getXRot());
+    }
+
+    private static void closeMap(Minecraft game) {
+        game.setScreen(null);
+        game.mouseHandler.releaseMouse();
+    }
+
+    private static void advance(Stage next) {
+        stage = next;
         frames = 0;
     }
+
+    private enum Stage { PICKING_2, PICKING_3, TRANSFER, FLYBY, LOAD, BASELINE, SKY_BEFORE, MAP_BEFORE, RELOAD_WAIT,
+                         SKY_AFTER, FINISH, DONE }
 
     private static void scale(Minecraft game, int scale) {
         game.options.guiScale().set(scale);

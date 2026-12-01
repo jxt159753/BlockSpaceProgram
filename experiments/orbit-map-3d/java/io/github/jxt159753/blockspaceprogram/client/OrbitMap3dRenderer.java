@@ -11,6 +11,7 @@ import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import java.io.IOException;
+import java.util.Comparator;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -28,17 +29,16 @@ import org.lwjgl.opengl.GL30;
 
 @EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID, value = Dist.CLIENT)
 final class OrbitMap3dRenderer implements AutoCloseable {
-    private static ShaderInstance globeShader;
+    private static ShaderInstance depthShader;
     private static ShaderInstance lineShader;
-    private static final Vec3 SUN = new Vec3(-0.52, -0.71, 0.47).normalize();
     private static final Matrix4f IDENTITY = new Matrix4f();
     private TextureTarget target;
     private VertexBuffer lineBuffer;
 
     @SubscribeEvent
     public static void registerShaders(RegisterShadersEvent event) throws IOException {
-        event.registerShader(new ShaderInstance(event.getResourceProvider(), id("orbit_map_globe"),
-                DefaultVertexFormat.POSITION), shader -> globeShader = shader);
+        event.registerShader(new ShaderInstance(event.getResourceProvider(), id("orbit_map_depth"),
+                DefaultVertexFormat.POSITION), shader -> depthShader = shader);
         event.registerShader(new ShaderInstance(event.getResourceProvider(), id("orbit_map_stroke"),
                 DefaultVertexFormat.POSITION_COLOR), shader -> lineShader = shader);
     }
@@ -47,7 +47,8 @@ final class OrbitMap3dRenderer implements AutoCloseable {
         return ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, name);
     }
 
-    void render(GuiGraphics graphics, PixelRect area, OrbitMap3dView view, List<Globe> globes, List<Stroke> lines) {
+    void render(GuiGraphics graphics, PixelRect area, OrbitMap3dView view, List<Globe> globes, List<Stroke> lines,
+                double seconds) {
         graphics.flush();
         var main = Minecraft.getInstance().getMainRenderTarget();
         var previousShader = RenderSystem.getShader();
@@ -67,19 +68,29 @@ final class OrbitMap3dRenderer implements AutoCloseable {
             RenderSystem.enableDepthTest();
             RenderSystem.depthFunc(GL11.GL_LEQUAL);
             RenderSystem.disableBlend();
-            for (var globe : globes) {
-                drawGlobe(view, globe, 0);
+            GL11.glDrawBuffer(GL11.GL_NONE);
+            try {
+                for (var globe : globes) {
+                    drawDepth(view, globe.sphere());
+                }
+            } finally {
+                GL11.glDrawBuffer(GL30.GL_COLOR_ATTACHMENT0);
             }
 
             RenderSystem.depthMask(false);
+            RenderSystem.disableDepthTest();
             RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
-            for (var globe : globes) {
-                if (globe.atmosphere()) {
-                    drawGlobe(view, globe, 0.095f);
+            RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
+            if (PlanetSkyClient.beginMapBodies(view.clipToWorld(), view.width(), view.height(), seconds)) {
+                // The sky shader has premultiplied alpha and no depth output.
+                for (var globe : globes.stream().sorted(Comparator.comparingDouble(
+                        (Globe body) -> body.sphere().center().distanceToSqr(view.eye())).reversed()).toList()) {
+                    PlanetSkyClient.drawMapBody(globe.id(), globe.sphere().center().subtract(view.eye()),
+                            globe.sphere().radius(), globe.prime());
                 }
             }
-            RenderSystem.disableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.enableDepthTest();
             drawLines(view, lines);
 
             GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, target.frameBufferId);
@@ -113,47 +124,22 @@ final class OrbitMap3dRenderer implements AutoCloseable {
         }
     }
 
-    private static void drawGlobe(OrbitMap3dView view, Globe globe, float halo) {
-        Vec3 center = view.toCamera(globe.sphere().center());
-        double radius = globe.sphere().radius();
-        double halfWidth = OrbitMap3dView.TAN_HALF_FOV * view.width() / view.height();
-        double halfHeight = OrbitMap3dView.TAN_HALF_FOV;
-        double extent = radius * (1 + halo);
-        if (center.z + extent < view.near()) {
+    private static void drawDepth(OrbitMap3dView view, OrbitMap3dView.Sphere sphere) {
+        var bounds = view.sphereBounds(sphere);
+        if (bounds == null) {
             return;
         }
-        var x = Bounds.project(center.x, center.z, extent, halfWidth);
-        var y = Bounds.project(center.y, center.z, extent, halfHeight);
-        if (x.min() >= x.max() || y.min() >= y.max()) {
-            return;
-        }
-
-        var shader = globeShader;
-        shader.safeGetUniform("RayScale").set((float) halfWidth, (float) halfHeight);
+        var shader = depthShader;
+        shader.safeGetUniform("RayScale").set((float) view.halfWidth(), (float) OrbitMap3dView.TAN_HALF_FOV);
         shader.safeGetUniform("Depth").set((float) view.depthOffset(), (float) view.depthScale());
-        shader.safeGetUniform("CenterInRadii").set(center.scale(1 / radius).toVector3f());
-        shader.safeGetUniform("Radius").set((float) radius);
-        shader.safeGetUniform("PrimeMeridian").set(view.direction(globe.prime()).toVector3f());
-        shader.safeGetUniform("North").set(view.direction(OrbitMap3dView.NORTH).toVector3f());
-        shader.safeGetUniform("West").set(view.direction(globe.prime().cross(OrbitMap3dView.NORTH)).toVector3f());
-        shader.safeGetUniform("Sun").set(view.direction(SUN).toVector3f());
-        shader.safeGetUniform("Halo").set(halo);
-        shader.safeGetUniform("Rocky").set(globe.atmosphere() ? 0 : 1);
-        shader.safeGetUniform("SurfaceSeed").set(PlanetSkyProjection.surfaceSeed(globe.id().toString()));
-
-        var texture = SurfaceMapClient.texture(globe.id());
-        shader.safeGetUniform("SurfaceMapWeight").set(texture == null ? 0.0f : 1.0f);
-        shader.setSampler("SurfaceMap", texture == null ? null : texture.id());
-        if (texture != null) {
-            float width = texture.width();
-            shader.safeGetUniform("SurfaceMapSampling").set((float) (width / (2 * Math.PI)), 4 / (width * width));
-        }
+        shader.safeGetUniform("CenterInRadii").set(view.toCamera(sphere.center()).scale(1 / sphere.radius()).toVector3f());
+        shader.safeGetUniform("Radius").set((float) sphere.radius());
         RenderSystem.setShader(() -> shader);
         var vertices = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
-        vertices.addVertex(x.min(), y.min(), 0);
-        vertices.addVertex(x.max(), y.min(), 0);
-        vertices.addVertex(x.max(), y.max(), 0);
-        vertices.addVertex(x.min(), y.max(), 0);
+        vertices.addVertex(bounds.left(), bounds.bottom(), 0);
+        vertices.addVertex(bounds.right(), bounds.bottom(), 0);
+        vertices.addVertex(bounds.right(), bounds.top(), 0);
+        vertices.addVertex(bounds.left(), bounds.top(), 0);
         BufferUploader.drawWithShader(vertices.buildOrThrow());
     }
 
@@ -216,21 +202,9 @@ final class OrbitMap3dRenderer implements AutoCloseable {
         }
     }
 
-    private record Bounds(float min, float max) {
-        static Bounds project(double offset, double depth, double radius, double tangent) {
-            if (depth <= radius) {
-                return new Bounds(-1, 1);
-            }
-            double edge = radius * Math.sqrt(offset * offset + depth * depth - radius * radius);
-            double divisor = (depth * depth - radius * radius) * tangent;
-            return new Bounds((float) Math.max(-1, (offset * depth - edge) / divisor),
-                    (float) Math.min(1, (offset * depth + edge) / divisor));
-        }
-    }
-
     record PixelRect(int left, int top, int width, int height) {}
 
-    record Globe(ResourceLocation id, OrbitMap3dView.Sphere sphere, Vec3 prime, boolean atmosphere) {}
+    record Globe(ResourceLocation id, OrbitMap3dView.Sphere sphere, Vec3 prime) {}
 
     record Stroke(OrbitMap3dView.Segment segment, int color, float width) {}
 }

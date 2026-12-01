@@ -1,31 +1,9 @@
 def experiment = 'experiments/orbit-map-3d'
 def run = providers.gradleProperty('orbitMap3dRun').getOrElse('vanilla')
+def serverRun = providers.gradleProperty('orbitMap3dServerRun').getOrElse('server')
 def join = providers.gradleProperty('orbitMap3dJoin')
 def verify = providers.gradleProperty('orbitMap3dVerify').isPresent()
-def sky = layout.projectDirectory.file('src/main/resources/assets/blockspaceprogram/shaders/core/planet_sky.fsh')
-def surface = layout.buildDirectory.dir('generated/orbitMap3dSurface')
-
-def generateSurface = tasks.register('generateOrbitMap3dSurface') {
-    inputs.file sky
-    outputs.dir surface
-    doLast {
-        // Keep the map's texture coordinates and fallback terrain identical to the sky shader.
-        String shader = sky.asFile.getText('UTF-8')
-        def section = { String first, String after ->
-            int start = shader.indexOf(first)
-            int end = shader.indexOf(after, start)
-            if (start < 0 || end < 0) {
-                throw new GradleException("Missing sky surface code: ${first}")
-            }
-            shader.substring(start, end)
-        }
-        def output = surface.get().file('assets/blockspaceprogram/shaders/include/orbit_map_3d_surface.glsl').asFile
-        output.parentFile.mkdirs()
-        output.setText(section('const float TWO_PI', 'bool knownColumn(') +
-                section('// Basin centers', 'float cloudOpacity(') +
-                section('vec4 proceduralSurface(', 'vec3 atmosphericSurface('), 'UTF-8')
-    }
-}
+def verifyReload = providers.gradleProperty('orbitMap3dVerifyReload').isPresent()
 
 sourceSets {
     orbitMap3d {
@@ -33,10 +11,6 @@ sourceSets {
         resources.srcDirs = ["${experiment}/resources"]
     }
     test.java.srcDir "${experiment}/test"
-}
-
-tasks.named('processOrbitMap3dResources') {
-    from(generateSurface)
 }
 
 neoForge.addModdingDependenciesTo(sourceSets.orbitMap3d)
@@ -48,8 +22,12 @@ dependencies {
 
 neoForge.runs.register('orbitMap3dServer') {
     server()
-    gameDirectory = file('runs/orbitMap3d/server')
+    gameDirectory = file("runs/orbitMap3d/${serverRun}")
     programArgument '--nogui'
+}
+
+tasks.named('runOrbitMap3dServer', JavaExec) {
+    standardInput = System.in
 }
 
 neoForge.runs.register('orbitMap3dClient') {
@@ -57,6 +35,7 @@ neoForge.runs.register('orbitMap3dClient') {
     gameDirectory = file("runs/orbitMap3d/${run}")
     programArguments.addAll '--username', 'OrbitProbe', '--width', '1920', '--height', '1080'
     systemProperty 'bsp.orbitMap3d.verify', verify.toString()
+    systemProperty 'bsp.orbitMap3d.verifyReload', verifyReload.toString()
     if (join.isPresent()) {
         programArguments.addAll '--quickPlayMultiplayer', join.get()
     }

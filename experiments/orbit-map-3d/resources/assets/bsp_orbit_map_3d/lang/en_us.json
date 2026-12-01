@@ -37,5 +37,8 @@
   "orbit_map_3d.blockspaceprogram.soi": "%s · SOI %s km",
   "orbit_map_3d.blockspaceprogram.track_time": "T+%s",
   "orbit_map_3d.blockspaceprogram.ship": "Ship %s",
-  "orbit_map_3d.blockspaceprogram.load_counts": "%s bodies · %s ships · %s nodes"
+  "orbit_map_3d.blockspaceprogram.load_counts": "%s bodies · %s ships · %s nodes",
+  "orbit_map_3d.blockspaceprogram.target_hint": "Middle-click a ship to target",
+  "orbit_map_3d.blockspaceprogram.target_ship": "Target · Ship %s",
+  "orbit_map_3d.blockspaceprogram.approach": "Closest approach · %s km · T+%s"
 }

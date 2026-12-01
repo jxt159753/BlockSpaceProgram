@@ -310,29 +310,14 @@ public final class PlanetSkyClient {
         }
         Vec3 pole = observer == null ? new Vec3(0, 0, -1) : observer.toLocal(PlanetSkyProjection.NORTH_POLE);
         float weather = level.getRainLevel(partialTick);
-        float daylight = Mth.clamp(((float) sun.y + 0.18F) / 0.33F, 0, 1);
-        float starBrightness = 0.8F * (1 - density * daylight) * (1 - density * weather);
         var target = Minecraft.getInstance().getMainRenderTarget();
-        shader.safeGetUniform("ClipToWorld").set(new Matrix4f(view).invert().mul(new Matrix4f(projection).invert()));
-        shader.safeGetUniform("PixelPadding").set(4.0F / target.width, 4.0F / target.height);
-        shader.safeGetUniform("Density").set(density);
         // Let the globe's shell take over from the ground gradient as the air thins.
         float skyDensity = AscentSky.skyDensity(density, globeOpacity);
-        shader.safeGetUniform("SkyDensity").set(skyDensity);
-        shader.safeGetUniform("Weather").set(weather);
-        shader.safeGetUniform("StarBrightness").set(starBrightness);
-        shader.safeGetUniform("Horizon").set(horizon);
-        shader.safeGetUniform("BodyOpacity").set(1.0F, 1.0F);
-        shader.safeGetUniform("LightDirection").set(sun.toVector3f());
-        shader.safeGetUniform("BodyPole").set(pole.toVector3f());
-        var air = appearances.getOrDefault(dimension, Appearance.DEFAULT).atmosphere();
+        float starBrightness = setView(new Matrix4f(view).invert().mul(new Matrix4f(projection).invert()),
+                target.width, target.height, sun, pole, seconds, density, skyDensity, weather, horizon);
+        var air = appearance(dimension).atmosphere();
         setColor("AmbientExtinction", air.extinction());
         shader.safeGetUniform("LunarHaloStrength").set(air.halo());
-        double cloudAngle = (seconds % CLOUD_REVOLUTION_SECONDS) * (2 * Math.PI / CLOUD_REVOLUTION_SECONDS);
-        shader.safeGetUniform("CloudRotation").set((float) Math.cos(cloudAngle), (float) Math.sin(cloudAngle));
-        shader.setSampler("SurfaceMap", null);
-        shader.setSampler("LoadedSurface", null);
-        shader.safeGetUniform("SurfaceCircumference").set(0.0F);
         if (afterShaderPack) {
             // Shader packs can replace sky colors during composition. The main target still has world depth.
             RenderSystem.enableDepthTest();
@@ -373,6 +358,53 @@ public final class PlanetSkyClient {
         return true;
     }
 
+    private static float setView(Matrix4f clipToWorld, int width, int height, Vec3 sun, Vec3 pole, double seconds,
+                                 float density, float skyDensity, float weather, float horizon) {
+        float daylight = Mth.clamp(((float) sun.y + 0.18F) / 0.33F, 0, 1);
+        float starBrightness = 0.8F * (1 - density * daylight) * (1 - density * weather);
+        shader.safeGetUniform("ClipToWorld").set(clipToWorld);
+        shader.safeGetUniform("PixelPadding").set(4.0F / width, 4.0F / height);
+        shader.safeGetUniform("Density").set(density);
+        shader.safeGetUniform("SkyDensity").set(skyDensity);
+        shader.safeGetUniform("Weather").set(weather);
+        shader.safeGetUniform("StarBrightness").set(starBrightness);
+        shader.safeGetUniform("Horizon").set(horizon);
+        shader.safeGetUniform("BodyOpacity").set(1.0F, 1.0F);
+        shader.safeGetUniform("LightDirection").set(sun.toVector3f());
+        shader.safeGetUniform("BodyPole").set(pole.toVector3f());
+        double cloudAngle = (seconds % CLOUD_REVOLUTION_SECONDS) * (2 * Math.PI / CLOUD_REVOLUTION_SECONDS);
+        shader.safeGetUniform("CloudRotation").set((float) Math.cos(cloudAngle), (float) Math.sin(cloudAngle));
+        shader.setSampler("SurfaceMap", null);
+        shader.setSampler("LoadedSurface", null);
+        shader.safeGetUniform("SurfaceCircumference").set(0.0F);
+        return starBrightness;
+    }
+
+    static Appearance appearance(ResourceLocation dimension) {
+        return appearances.getOrDefault(dimension, Appearance.DEFAULT);
+    }
+
+    /** Set up a vacuum view in inertial axes. The caller owns the framebuffer and depth state. */
+    static boolean beginMapBodies(Matrix4f clipToWorld, int width, int height, double seconds) {
+        if (shader == null) {
+            return false;
+        }
+        setView(clipToWorld, width, height, PlanetSkyProjection.SUN_DIRECTION, PlanetSkyProjection.NORTH_POLE,
+                seconds, 0, 0, 0, -1);
+        return true;
+    }
+
+    static void drawMapBody(ResourceLocation dimension, Vec3 displacement, double radius, Vec3 primeMeridian) {
+        double distance = displacement.length();
+        if (distance <= radius) {
+            return;
+        }
+        var properties = PlanetFlightProperties.clientIn(dimension);
+        int mode = properties != null && properties.hasAtmosphere() ? ATMOSPHERIC_BODY : ROCKY_BODY;
+        drawBody(new Disc(mode, displacement.scale(1 / distance), primeMeridian, radius, distance, distance - radius,
+                dimension, properties, 0), false);
+    }
+
     private static void renderBodies(OrbitalSystem system, PlanetSkyProjection.Observer observer, Vec3 eye, double seconds,
                                      @Nullable ResourceLocation localDimension, float globeOpacity, float nadirOpacity, float horizon) {
         var visible = new ArrayList<Disc>();
@@ -408,11 +440,11 @@ public final class PlanetSkyClient {
     private record Disc(int mode, Vec3 direction, Vec3 primeMeridian, double radius, double distance, double altitude,
                         ResourceLocation dimension, @Nullable PlanetFlightProperties properties, double surfaceWidth) {}
 
-    private static void drawBody(Disc disc, boolean hasBodyFrame) {
+    private static void drawBody(Disc disc, boolean useSurfaceMap) {
         shader.safeGetUniform("SurfaceCircumference").set(0.0F);
         shader.setSampler("LoadedSurface", null);
         if (disc.surfaceWidth() > 0) LoadedSurface.bind(shader, disc.dimension(), disc.surfaceWidth());
-        var appearance = appearances.getOrDefault(disc.dimension(), Appearance.DEFAULT);
+        var appearance = appearance(disc.dimension());
         double relativeRadius = disc.radius() / disc.distance();
         if (disc.mode() == ROCKY_BODY) {
             setColor("HighlandColor", appearance.moonSurface().highlandColor());
@@ -437,7 +469,7 @@ public final class PlanetSkyClient {
         }
         shader.safeGetUniform("SurfaceDetailStrength").set(appearance.surfaceDetailStrength());
         var map = appearance.surfaceMap();
-        var texture = hasBodyFrame && map.enabled() ? SurfaceMapClient.texture(disc.dimension()) : null;
+        var texture = useSurfaceMap && map.enabled() ? SurfaceMapClient.texture(disc.dimension()) : null;
         float weight = texture == null ? 0 : 1 - SurfaceMapBlend.proceduralWeight(
                 disc.altitude(), map.blendStart(), map.blendEnd());
         shader.safeGetUniform("SurfaceMapWeight").set(weight);

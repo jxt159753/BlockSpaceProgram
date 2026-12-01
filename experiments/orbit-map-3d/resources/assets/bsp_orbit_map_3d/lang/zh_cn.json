@@ -37,5 +37,8 @@
   "orbit_map_3d.blockspaceprogram.soi": "%s · 影响球 %s km",
   "orbit_map_3d.blockspaceprogram.track_time": "T+%s",
   "orbit_map_3d.blockspaceprogram.ship": "飞船 %s",
-  "orbit_map_3d.blockspaceprogram.load_counts": "%s 个天体 · %s 艘飞船 · %s 个节点"
+  "orbit_map_3d.blockspaceprogram.load_counts": "%s 个天体 · %s 艘飞船 · %s 个节点",
+  "orbit_map_3d.blockspaceprogram.target_hint": "中键点击飞船以设为目标",
+  "orbit_map_3d.blockspaceprogram.target_ship": "目标 · 飞船 %s",
+  "orbit_map_3d.blockspaceprogram.approach": "最近点 · %s km · T+%s"
 }
