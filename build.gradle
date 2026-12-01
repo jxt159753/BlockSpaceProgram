@@ -206,3 +206,7 @@ if (providers.gradleProperty('fuelTransfer').isPresent()) {
 if (providers.gradleProperty('orbitMap3d').isPresent()) {
     apply from: 'experiments/orbit-map-3d/orbit-map-3d.gradle'
 }
+
+if (providers.gradleProperty('distantHorizons').isPresent()) {
+    apply from: 'experiments/distant-horizons/distant-horizons.gradle'
+}
