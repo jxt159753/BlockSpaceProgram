@@ -1,0 +1,25 @@
+def assets = layout.buildDirectory.dir('generated/engineBellAssets')
+def generator = file('models/engine_bells/generate.py')
+def languages = ['assets/blockspaceprogram/lang/en_us.json', 'assets/blockspaceprogram/lang/zh_cn.json']
+def generateAssets = tasks.register('generateEngineBellAssets', Exec) {
+    inputs.files generator, languages.collect { file("src/main/resources/${it}") }
+    outputs.dir assets
+    commandLine providers.gradleProperty('engineBellsPython').getOrElse('python'), generator, assets.get().asFile
+}
+
+sourceSets.main.java.srcDir 'experiments/engine-bells/java'
+sourceSets.test.java.srcDir 'experiments/engine-bells/test'
+sourceSets.main.resources.exclude(languages)
+sourceSets.main.resources.exclude(
+        'assets/blockspaceprogram/models/part/large_engine.json',
+        'assets/blockspaceprogram/models/block/combustion_chamber.json')
+tasks.named('processResources') {
+    from(generateAssets)
+}
+
+neoForge.runs.named('client') {
+    gameDirectory = file('runs/engine-bells/client')
+}
+neoForge.runs.named('server') {
+    gameDirectory = file('runs/engine-bells/server')
+}

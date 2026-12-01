@@ -1,0 +1,72 @@
+Minecraft 1.21.1 / NeoForge 21.1.267 / Java 21.0.11 / Windows 11
+Sable 2.0.6, except the static-flight trial
+RTX 5070 Laptop GPU, NVIDIA 621.01
+Iris 1.8.14-beta.1 / Sodium 0.8.13 / Complementary Reimagined r5.5.1
+
+NeoForge - recipe, placement and flight records
+ISSUE259 gallery OK small_engine=(1.0, 1.0, 1.0) thrust=12000.0 mass=25.0 lip=(0.5, 0.0, 0.5) area=0.5026548245743669 | sea_level_engine=(1.0, 2.0, 1.0) thrust=45000.0 mass=70.0 lip=(0.5, 0.0, 0.5) area=0.5674501730546563 | medium_engine=(2.0, 3.0, 2.0) thrust=150000.0 mass=280.0 lip=(1.0, 0.0, 1.0) area=2.5446900494077327 | vacuum_engine=(3.0, 3.0, 3.0) thrust=70000.0 mass=160.0 lip=(1.5, 0.0, 1.5) area=6.157521601035993 | large_engine=(3.0, 2.0, 3.0) thrust=80000.0 mass=220.0 lip=(1.5, 0.0, 1.5) area=5.0625
+ISSUE259 scales OK 15 placed entities at 1, 0.5, 0.25
+ISSUE259 vab OK opened assembly table with five templates
+ISSUE259 groups_center OK poses groups at 7, 95, 15
+ISSUE259 protrude OK 17, 95, 16
+ISSUE259 restore OK 17, 95, 16
+ISSUE259 groups_corner OK poses groups at 7, 95, 15
+ISSUE259 occlusion OK full east stone face retained next to sliced nozzle
+ISSUE259 groups_preview OK engines=3
+ISSUE259 flight_finished OK sable=true nodes=6 world=(7.0, 115.0, 30.0) max=AABB[0.0, 0.0, 0.0] -> [14.0, 5.0, 3.0]
+ISSUE259 point_finished OK world=(6.999960315083847, 114.00122030554058, 30.000261630046825)
+ISSUE259 flight_groups OK sable=true nodes=1 world=(45.0, 115.0, 30.0) max=AABB[0.0, 0.0, 0.0] -> [10.0, 4.0, 3.0]
+ISSUE259 point_groups OK world=(45.000001186050525, 114.94881536822555, 30.000000928162564)
+blockspaceprogram:part/small_engine=2032 blockspaceprogram:part/sea_level_engine=2416 blockspaceprogram:part/medium_engine=2416 blockspaceprogram:part/vacuum_engine=2512 blockspaceprogram:part/large_engine=2416 iris=false
+7, 95, 15 curved=true 10, 95, 15 curved=true 14, 95, 15 curved=true 16, 95, 17 curved=true  2x2 six faces 1488 vertices each
+7, 95, 15 curved=true 10, 95, 15 curved=true 14, 95, 15 curved=false 16, 95, 17 curved=false  2x2 six faces 1488 vertices each
+7, 95, 15 curved=true 10, 95, 15 curved=true 14, 95, 15 curved=true 16, 95, 17 curved=true  2x2 six faces 1488 vertices each
+
+Iris - recipe, placement and flight records
+ISSUE259 gallery OK small_engine=(1.0, 1.0, 1.0) thrust=12000.0 mass=25.0 lip=(0.5, 0.0, 0.5) area=0.5026548245743669 | sea_level_engine=(1.0, 2.0, 1.0) thrust=45000.0 mass=70.0 lip=(0.5, 0.0, 0.5) area=0.5674501730546563 | medium_engine=(2.0, 3.0, 2.0) thrust=150000.0 mass=280.0 lip=(1.0, 0.0, 1.0) area=2.5446900494077327 | vacuum_engine=(3.0, 3.0, 3.0) thrust=70000.0 mass=160.0 lip=(1.5, 0.0, 1.5) area=6.157521601035993 | large_engine=(3.0, 2.0, 3.0) thrust=80000.0 mass=220.0 lip=(1.5, 0.0, 1.5) area=5.0625
+ISSUE259 scales OK 15 placed entities at 1, 0.5, 0.25
+ISSUE259 vab OK opened assembly table with five templates
+ISSUE259 groups_center OK poses groups at 7, 95, 15
+ISSUE259 protrude OK 17, 95, 16
+ISSUE259 restore OK 17, 95, 16
+ISSUE259 groups_corner OK poses groups at 7, 95, 15
+ISSUE259 occlusion OK full east stone face retained next to sliced nozzle
+ISSUE259 groups_preview OK engines=3
+ISSUE259 flight_finished OK sable=true nodes=6 world=(7.0, 115.0, 30.0) max=AABB[0.0, 0.0, 0.0] -> [14.0, 5.0, 3.0]
+ISSUE259 point_finished OK world=(7.000000307269013, 114.98663156437789, 30.00000061805048)
+ISSUE259 flight_groups OK sable=true nodes=1 world=(45.0, 115.0, 30.0) max=AABB[0.0, 0.0, 0.0] -> [10.0, 4.0, 3.0]
+ISSUE259 point_groups OK world=(44.99999988205681, 114.79986474210695, 30.000008609725906)
+ISSUE259 flight_plume OK sable=true nodes=2 world=(-13.0, 115.0, 30.0) max=AABB[0.0, -1.0, 0.0] -> [3.0, 8.0, 3.0]
+ISSUE259 point_plume OK world=(-13.000000481135002, 115.78236807426869, 30.000000004624148) throttle=0.8
+ISSUE259 flight_modular_plume OK sable=true nodes=1 world=(22.0, 115.0, 30.0) max=AABB[0.0, 0.0, 0.0] -> [10.0, 4.0, 3.0]
+ISSUE259 point_modular_plume OK world=(23.806114103052373, 125.13698787855778, 34.07403524260883) throttle=0.8
+blockspaceprogram:part/small_engine=2032 blockspaceprogram:part/sea_level_engine=2416 blockspaceprogram:part/medium_engine=2416 blockspaceprogram:part/vacuum_engine=2512 blockspaceprogram:part/large_engine=2416 iris=true
+7, 95, 15 curved=true 10, 95, 15 curved=true 14, 95, 15 curved=true 16, 95, 17 curved=true  2x2 six faces 1488 vertices each
+7, 95, 15 curved=true 10, 95, 15 curved=true 14, 95, 15 curved=false 16, 95, 17 curved=false  2x2 six faces 1488 vertices each
+7, 95, 15 curved=true 10, 95, 15 curved=true 14, 95, 15 curved=true 16, 95, 17 curved=true  2x2 six faces 1488 vertices each
+
+Without Sable - recipe, placement and flight records
+ISSUE259 gallery OK small_engine=(1.0, 1.0, 1.0) thrust=12000.0 mass=25.0 lip=(0.5, 0.0, 0.5) area=0.5026548245743669 | sea_level_engine=(1.0, 2.0, 1.0) thrust=45000.0 mass=70.0 lip=(0.5, 0.0, 0.5) area=0.5674501730546563 | medium_engine=(2.0, 3.0, 2.0) thrust=150000.0 mass=280.0 lip=(1.0, 0.0, 1.0) area=2.5446900494077327 | vacuum_engine=(3.0, 3.0, 3.0) thrust=70000.0 mass=160.0 lip=(1.5, 0.0, 1.5) area=6.157521601035993 | large_engine=(3.0, 2.0, 3.0) thrust=80000.0 mass=220.0 lip=(1.5, 0.0, 1.5) area=5.0625
+ISSUE259 flight_finished OK sable=false nodes=6 world=(7.0, 115.0, 30.0) max=AABB[0.0, 0.0, 0.0] -> [14.0, 5.0, 3.0]
+ISSUE259 point_finished OK world=(7.0, 115.0, 30.0)
+blockspaceprogram:part/small_engine=2032 blockspaceprogram:part/sea_level_engine=2416 blockspaceprogram:part/medium_engine=2416 blockspaceprogram:part/vacuum_engine=2512 blockspaceprogram:part/large_engine=2416 iris=false
+
+NeoForge - 3x3 cluster frame intervals (ms)
+cluster finished n=480 p50=4.566 p95=7.847 iris=false
+cluster modular n=480 p50=3.360 p95=6.168 iris=false
+cluster modular n=480 p50=4.601 p95=7.287 iris=false
+cluster finished n=480 p50=4.154 p95=6.926 iris=false
+cluster modular n=480 p50=3.051 p95=5.676 iris=false
+cluster finished n=480 p50=3.041 p95=6.218 iris=false
+cluster finished n=480 p50=2.693 p95=5.912 iris=false
+cluster modular n=480 p50=3.017 p95=6.548 iris=false
+
+Iris - 3x3 cluster frame intervals (ms)
+cluster finished n=480 p50=9.657 p95=14.148 iris=true
+cluster modular n=480 p50=7.177 p95=9.133 iris=true
+cluster modular n=480 p50=6.497 p95=9.109 iris=true
+cluster finished n=480 p50=6.910 p95=9.333 iris=true
+cluster modular n=480 p50=6.754 p95=9.616 iris=true
+cluster finished n=480 p50=6.706 p95=9.696 iris=true
+cluster finished n=480 p50=6.812 p95=9.792 iris=true
+cluster modular n=480 p50=6.405 p95=9.085 iris=true
