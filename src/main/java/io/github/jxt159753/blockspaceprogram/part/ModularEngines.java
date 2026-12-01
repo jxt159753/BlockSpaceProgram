@@ -13,6 +13,7 @@ import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -34,8 +35,12 @@ public final class ModularEngines {
         event.register(PROFILES);
     }
 
-    static boolean isChamber(BlockState state) {
+    public static boolean isChamber(BlockState state) {
         return isChamber(state, ModularEngines::profile);
+    }
+
+    public static boolean isAlignedChamber(BlockState state, Direction facing) {
+        return PartEngine.exhaustDirection(state) == facing && isChamber(state);
     }
 
     private static boolean isChamber(BlockState state, Function<BlockState, Chamber> profiles) {
@@ -81,7 +86,7 @@ public final class ModularEngines {
             int maxColumn = minColumn;
             int minRow = block.pos().get(rowAxis);
             int maxRow = minRow;
-            BlockState chamber = null;
+            var attached = new HashMap<BlockPos, BlockState>();
             pending.add(block.pos());
             while (!pending.isEmpty()) {
                 BlockPos segment = pending.removeFirst();
@@ -95,10 +100,7 @@ public final class ModularEngines {
                 outlets.add(new Vector3d(point.x, point.y, point.z));
                 BlockState adjacent = chambers.get(segment.relative(facing.getOpposite()));
                 if (adjacent != null && PartEngine.exhaustDirection(adjacent) == facing) {
-                    if (chamber != null) {
-                        throw new SharedNozzle();
-                    }
-                    chamber = adjacent;
+                    attached.put(segment, adjacent);
                 }
                 for (Direction side : sides) {
                     BlockPos neighbor = segment.relative(side);
@@ -107,24 +109,52 @@ public final class ModularEngines {
                     }
                 }
             }
-            Chamber profile = chamber == null ? null : profiles.apply(chamber);
+            if (attached.isEmpty()) {
+                continue;
+            }
+            int count = outlets.size();
+            int square = NozzleSquare.sideLength(maxColumn - minColumn + 1, maxRow - minRow + 1, count);
+            double exitArea = count;
+            if (square > 0) {
+                var layout = new Block[square * square];
+                for (var entry : attached.entrySet()) {
+                    int column = entry.getKey().get(columnAxis) - minColumn;
+                    int row = entry.getKey().get(rowAxis) - minRow;
+                    layout[row * square + column] = entry.getValue().getBlock();
+                }
+                if (ChamberSquare.sideLength(square, cell -> layout[cell]) == ChamberSquare.INVALID) {
+                    throw new InvalidChamberSquare(square);
+                }
+                double radius = (square - ROUND_NOZZLE_DIAMETER_INSET) / 2;
+                exitArea = Math.PI * radius * radius;
+            } else if (attached.size() > 1) {
+                throw new SharedNozzle();
+            }
+
+            Chamber profile = profiles.apply(attached.values().iterator().next());
             if (profile != null) {
                 var center = EnginePerformance.outletCenter(outlets);
                 var outlet = new PartEngine.Outlet(new Vec3(center.x, center.y, center.z), facing);
-                int count = outlets.size();
-                int square = NozzleSquare.sideLength(maxColumn - minColumn + 1, maxRow - minRow + 1, count);
-                double exitArea = count;
-                if (square > 0) {
-                    double radius = (square - ROUND_NOZZLE_DIAMETER_INSET) / 2;
-                    exitArea = Math.PI * radius * radius;
-                }
-                engines.add(new PartEngine(outlet, profile.rating(count), profile.electricPower(), exitArea));
+                engines.add(new PartEngine(outlet, profile.rating(count, attached.size()),
+                        profile.electricPower() * attached.size(), exitArea));
             }
         }
         return engines;
     }
 
     public static final class SharedNozzle extends RuntimeException {}
+
+    public static final class InvalidChamberSquare extends RuntimeException {
+        private final int nozzleSide;
+
+        private InvalidChamberSquare(int nozzleSide) {
+            this.nozzleSide = nozzleSide;
+        }
+
+        public Component message() {
+            return Component.translatable("block.blockspaceprogram.baking_table.chamber_square_" + nozzleSide);
+        }
+    }
 
     record Tier(int segments, double vacuum, double seaLevel) {
         private static final Codec<Tier> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -153,7 +183,7 @@ public final class ModularEngines {
                 TIERS.fieldOf("tiers").forGetter(Chamber::tiers)
         ).apply(instance, Chamber::new));
 
-        EnginePerformance rating(int segments) {
+        EnginePerformance rating(int segments, int chamberCount) {
             Tier selected = tiers.getFirst();
             for (Tier tier : tiers) {
                 if (tier.segments() > segments) {
@@ -161,7 +191,7 @@ public final class ModularEngines {
                 }
                 selected = tier;
             }
-            return new EnginePerformance(thrust, selected.vacuum(), selected.seaLevel());
+            return new EnginePerformance(thrust * chamberCount, selected.vacuum(), selected.seaLevel());
         }
     }
 }

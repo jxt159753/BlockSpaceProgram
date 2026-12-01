@@ -62,9 +62,11 @@
 
 ## 复测
 
+先检出原型 PR #345 合并时的提交 `0b46817b62751b16961d2419ca7cc3217310d6d3`。下列 Gradle 开关和模型生成参数适用于该提交。 [原型合并提交](https://github.com/jxt159753/BlockSpaceProgram/commit/0b46817b62751b16961d2419ca7cc3217310d6d3)
+
 1. 在仓库根目录运行 `.\gradlew.bat --offline -PchamberSquares build`。原型构建运行 358 项测试。用 `python models/engine_bells/generate.py --chamber-squares` 重新生成网格。
 2. 用 `.\gradlew.bat -PchamberSquares runServer` 和 `.\gradlew.bat -PchamberSquares -PchamberHead=A runClient` 启动原型。服务端和客户端分别使用 `runs/chamber-squares/server` 和 `runs/chamber-squares/client`。两端加入 Sable 2.0.6。第二轮客户端使用 `-PchamberHead=B`。
 3. 按上表搭建四个试件，所有喷口均朝下。给每组加储箱和指令座椅，用造船扳手打开组装预览。推力和比冲取该节点的发动机数据，Δv 取首级。烘焙时单独保留发动机方块，用铜锭操作烘焙台。试飞时给发动机分级点火。
 4. 用 `/fill 30 95 30 32 95 32 blockspaceprogram:nozzle_segment[facing=down]` 放置跨区块喷管，在上一层铺满同朝向燃烧室。移除并补回 `(30,96,30)` 的燃烧室，从另一侧观察是否残留分块。
 
-维护者确认外观后，按 #340 的决定开正式实现 issue。
+维护者选定方案 B。 [正式实现 #346](https://github.com/jxt159753/BlockSpaceProgram/issues/346)

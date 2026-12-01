@@ -580,6 +580,9 @@ public final class AssemblyMenu extends AbstractContainerMenu {
             var detail = current.error() == null && snapshot != null ? hullExhaustWarning(hullTarget, snapshot) : current.error();
             if (detail != null) {
                 notice.append(" ").append(detail);
+                if (snapshot == null) {
+                    player.displayClientMessage(detail, true);
+                }
             }
             sync(player, notice.withStyle(ChatFormatting.GOLD));
             return null;
