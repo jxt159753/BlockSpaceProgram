@@ -26,6 +26,7 @@ import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3d;
 import org.joml.Quaternionf;
 import org.lwjgl.glfw.GLFW;
 
@@ -187,6 +188,15 @@ public final class SableShipCamera {
     static Vec3 handoffAnchor(AssembledShipEntity ship, float partialTick) {
         if (Sable.HELPER.getContaining(ship) instanceof ClientSubLevel plot) {
             return plot.renderPose(partialTick).transformPosition(ship.getPosition(partialTick));
+        }
+        return null;
+    }
+
+    @Nullable
+    static Vec3 shipNose(AssembledShipEntity ship, float partialTick) {
+        if (Sable.HELPER.getContaining(ship) instanceof ClientSubLevel plot) {
+            var nose = plot.renderPose(partialTick).orientation().transformPositiveY(new Vector3d());
+            return new Vec3(nose.x, nose.y, nose.z);
         }
         return null;
     }

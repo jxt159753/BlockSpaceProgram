@@ -585,12 +585,26 @@ public final class OrbitalRegion {
         if (changedAnchor) {
             entity = region.members.values().stream().findFirst().orElse(null);
         }
-        if (entity == null) {
+        if (entity != null) {
+            rebase(space, data, region, entity, changedAnchor);
+        }
+    }
+
+    void rebaseForWarp(ServerLevel space, OrbitalSavedData data, ServerPlayer player) {
+        if (player.serverLevel() != space) {
             return;
         }
+        var ship = SableShipFlight.carriedShip(player);
+        var region = ship == null ? null : regionFor(ship);
+        if (region != null) {
+            rebase(space, data, region, ship, true);
+        }
+    }
+
+    private static void rebase(ServerLevel space, OrbitalSavedData data, Region region, Entity entity, boolean force) {
         var local = localState(entity);
         Vec3 displacement = local.position().subtract(region.origin);
-        if (!changedAnchor && displacement.lengthSqr() <= REBASE_DISTANCE * REBASE_DISTANCE
+        if (!force && displacement.lengthSqr() <= REBASE_DISTANCE * REBASE_DISTANCE
                 && local.velocity().lengthSqr() <= REBASE_SPEED * REBASE_SPEED) {
             return;
         }

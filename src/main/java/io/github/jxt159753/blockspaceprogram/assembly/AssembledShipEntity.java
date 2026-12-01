@@ -556,6 +556,12 @@ public final class AssembledShipEntity extends Entity {
         }
     }
 
+    void acceptManeuverAttitude(ServerPlayer pilot, @Nullable Vec3 direction) {
+        if (flight != null && isPilot(pilot)) {
+            flight.updateManeuverAttitude(pilot, direction);
+        }
+    }
+
     @Override
     protected AABB makeBoundingBox() {
         ShipDesign design = design();
@@ -794,6 +800,11 @@ public final class AssembledShipEntity extends Entity {
             }
         }
         return closest;
+    }
+
+    public boolean isPilot(Player player) {
+        return getFirstPassenger() == player && player.isAlive() && !player.isSpectator()
+                && canPilotFrom(assignedSeat(player));
     }
 
     boolean canPilotFrom(ShipSeat seat) {
