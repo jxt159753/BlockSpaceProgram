@@ -247,7 +247,7 @@ public final class PlanetSkyClient {
     public static boolean render(ClientLevel level, Camera camera, float partialTick, Matrix4f view,
                                  Matrix4f projection, boolean isFoggy) {
         return !BlockSpaceProgram.isIrisShaderPackInUse()
-                && render(level, camera, partialTick, view, projection, isFoggy, false, ascentViewDistance());
+                && render(level, camera, partialTick, view, projection, isFoggy, false);
     }
 
     @SubscribeEvent
@@ -278,13 +278,12 @@ public final class PlanetSkyClient {
         var position = camera.getBlockPosition();
         boolean isFoggy = level.effects().isFoggyAt(position.getX(), position.getY())
                 || game.gui.getBossOverlay().shouldCreateWorldFog();
-        // DH coverage supplies its own fade. Resolve the sky at vanilla distance so the globe has its final color.
         return render(level, camera, event.getPartialTick().getGameTimeDeltaPartialTick(false), event.getModelViewMatrix(),
-                event.getProjectionMatrix(), isFoggy, maskWithWorldDepth, viewDistance());
+                event.getProjectionMatrix(), isFoggy, maskWithWorldDepth);
     }
 
     private static boolean render(ClientLevel level, Camera camera, float partialTick, Matrix4f view,
-                                  Matrix4f projection, boolean isFoggy, boolean afterShaderPack, int ascentDistance) {
+                                  Matrix4f projection, boolean isFoggy, boolean afterShaderPack) {
         var dimension = level.dimension().location();
         var planet = PlanetFlightProperties.clientIn(dimension);
         var region = orbitalViewIn(level);
@@ -311,8 +310,9 @@ public final class PlanetSkyClient {
         }
         double altitude = planet == null ? 0 : position.y - planet.seaLevel();
         double cloudAltitude = planet != null && planet.hasAtmosphere() ? level.effects().getCloudHeight() - planet.seaLevel() : 0;
-        float globeOpacity = planet == null ? 0 : AscentSky.globeOpacity(altitude, ascentDistance, cloudAltitude);
-        float nadirOpacity = planet == null ? 0 : AscentSky.nadirOpacity(altitude, ascentDistance);
+        int distanceInBlocks = viewDistance();
+        float globeOpacity = planet == null ? 0 : AscentSky.globeOpacity(altitude, distanceInBlocks, cloudAltitude);
+        float nadirOpacity = planet == null ? 0 : AscentSky.nadirOpacity(altitude, distanceInBlocks);
         double radius = home != null ? home.radius() : planet == null ? 0 : planet.radius();
         double distance = radius + Math.max(altitude, 0);
         double ratio = planet == null ? 0 : radius / distance;
@@ -328,8 +328,7 @@ public final class PlanetSkyClient {
         float weather = level.getRainLevel(partialTick);
         var target = Minecraft.getInstance().getMainRenderTarget();
         // Let the globe's shell take over from the ground gradient as the air thins.
-        float skyDensity = AscentSky.skyDensity(density, planet == null ? 0
-                : AscentSky.globeOpacity(altitude, viewDistance(), cloudAltitude));
+        float skyDensity = AscentSky.skyDensity(density, globeOpacity);
         float starBrightness = setView(new Matrix4f(view).invert().mul(new Matrix4f(projection).invert()),
                 target.width, target.height, sun, pole, seconds, density, skyDensity, weather, horizon);
         var air = appearance(dimension).atmosphere();

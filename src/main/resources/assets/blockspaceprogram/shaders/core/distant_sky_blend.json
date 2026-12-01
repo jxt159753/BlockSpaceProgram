@@ -5,7 +5,9 @@
   "samplers": [{ "name": "SkyLayer" }, { "name": "DistantDepth" }],
   "uniforms": [
     { "name": "DistantDepthRange", "type": "float", "count": 2, "values": [0, 1] },
-    { "name": "Opacity", "type": "float", "count": 1, "values": [0] },
-    { "name": "ReplaceSky", "type": "int", "count": 1, "values": [0] }
+    { "name": "DistantClipToWorld", "type": "matrix4x4", "count": 16, "values": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] },
+    { "name": "DistantEdgeRange", "type": "float", "count": 2, "values": [0, 1] },
+    { "name": "HorizonY", "type": "float", "count": 1, "values": [1] },
+    { "name": "Opacity", "type": "float", "count": 1, "values": [0] }
   ]
 }

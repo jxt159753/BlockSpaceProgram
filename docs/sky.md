@@ -118,6 +118,8 @@
 
 升空时，DH 远景逐渐融入星球球面。下表是默认天体参数下的海拔，淡化完成后停止绘制 DH 地形。无光影和 Iris 使用相同的淡化区间。
 
+两种渲染路径都在 DH 视距的 70% 到 95% 之间淡化远景外缘，远景覆盖之外由球面填补。启用 Iris 光影包时，DH 远景按平面绘制。本模组按球面边缘裁掉地平线以上的远景，并沿用 Iris 1.8.14-beta.1 的投影方式还原远景的距离。Iris 改变投影方式时，这里的还原也需要更新。 [Iris 的 LOD 投影](https://github.com/IrisShaders/Iris/blob/12ea3bf16b39c0a70ec31dc9de1483c77bd3ccc3/common/src/main/java/net/irisshaders/iris/compat/dh/LodRendererEvents.java#L307-L317)
+
 | 天体 | DH 视距 | 开始淡化 | 停绘 DH |
 | --- | ---: | ---: | ---: |
 | 母星 | 128 区块 | 1,408 m | 2,560 m |

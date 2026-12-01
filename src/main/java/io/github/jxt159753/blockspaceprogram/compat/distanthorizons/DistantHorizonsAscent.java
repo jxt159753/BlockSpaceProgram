@@ -15,6 +15,7 @@ import com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhAp
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
 import io.github.jxt159753.blockspaceprogram.client.AscentSky;
+import io.github.jxt159753.blockspaceprogram.client.ClientOrbitalState;
 import io.github.jxt159753.blockspaceprogram.client.DistantTerrain;
 import io.github.jxt159753.blockspaceprogram.client.PlanetSkyClient;
 import java.util.Objects;
@@ -28,6 +29,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.GameShuttingDownEvent;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
 import org.slf4j.Logger;
 
 public final class DistantHorizonsAscent implements DistantTerrain {
@@ -38,6 +40,7 @@ public final class DistantHorizonsAscent implements DistantTerrain {
     private Integer appliedCurvature;
     private Boolean appliedClouds;
     private boolean renderedDistantTerrain;
+    @Nullable private Matrix4f distantClipToWorld;
 
     private DistantHorizonsAscent() {}
 
@@ -53,6 +56,7 @@ public final class DistantHorizonsAscent implements DistantTerrain {
         modBus.addListener(ascent.blend::registerShader);
         NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Pre event) -> {
             ascent.renderedDistantTerrain = false;
+            ascent.distantClipToWorld = null;
             ascent.updateOverrides(currentPlanet());
         });
         NeoForge.EVENT_BUS.addListener((GameShuttingDownEvent event) -> {
@@ -64,13 +68,13 @@ public final class DistantHorizonsAscent implements DistantTerrain {
         DhApi.events.bind(DhApiBeforeRenderEvent.class, new DhApiBeforeRenderEvent() {
             @Override
             public void beforeRender(DhApiCancelableEventParam<DhApiRenderParam> event) {
-                cancelAboveCutoff(event);
+                ascent.beforeTerrainRender(event, true);
             }
         });
         DhApi.events.bind(DhApiBeforeDeferredRenderEvent.class, new DhApiBeforeDeferredRenderEvent() {
             @Override
             public void beforeRender(DhApiCancelableEventParam<DhApiRenderParam> event) {
-                cancelAboveCutoff(event);
+                ascent.beforeTerrainRender(event, false);
             }
         });
         DhApi.events.bind(DhApiAfterRenderEvent.class, new DhApiAfterRenderEvent() {
@@ -101,10 +105,23 @@ public final class DistantHorizonsAscent implements DistantTerrain {
         return ascent;
     }
 
-    private static void cancelAboveCutoff(DhApiCancelableEventParam<DhApiRenderParam> event) {
+    private void beforeTerrainRender(DhApiCancelableEventParam<DhApiRenderParam> event, boolean captureProjection) {
         var planet = currentPlanet();
         int distance = renderDistance();
-        if (planet != null && distance > 0 && opacity(planet, activeCamera(), distance) >= 1) event.cancelEvent();
+        if (planet == null || distance <= 0) return;
+        if (opacity(planet, activeCamera(), distance) >= 1) {
+            event.cancelEvent();
+        } else if (captureProjection && !BlockSpaceProgram.isIrisShadowPass()) {
+            var render = event.value;
+            if (BlockSpaceProgram.isIrisShaderPackInUse()) {
+                var projection = new Matrix4f().setTransposed(render.mcProjectionMatrix.getValuesAsArray());
+                var modelView = new Matrix4f().setTransposed(render.mcModelViewMatrix.getValuesAsArray());
+                distantClipToWorld = DistantTerrainTransition.irisClipToWorld(projection, modelView,
+                        render.nearClipPlane, render.farClipPlane);
+            } else {
+                distantClipToWorld = new Matrix4f().setTransposed(render.dhInverseMvmProjectionMatrix.getValuesAsArray());
+            }
+        }
     }
 
     @Nullable
@@ -165,8 +182,17 @@ public final class DistantHorizonsAscent implements DistantTerrain {
         int distance = renderDistance();
         if (planet == null || distance <= 0) return false;
         float opacity = opacity(planet, event.getCamera(), distance);
-        boolean iris = BlockSpaceProgram.isIrisShaderPackInUse();
-        return opacity < 1 && (iris || opacity > 0) && blend.compose(event, opacity, iris);
+        if (opacity >= 1) return false;
+
+        float horizonY = 1;
+        if (BlockSpaceProgram.isIrisShaderPackInUse()) {
+            var dimension = Minecraft.getInstance().level.dimension().location();
+            var body = ClientOrbitalState.system().findBody(dimension);
+            double radius = body == null ? planet.radius() : body.radius();
+            double altitude = event.getCamera().getPosition().y - planet.seaLevel();
+            horizonY = DistantTerrainTransition.horizonY(radius, altitude);
+        }
+        return blend.compose(event, opacity, distance, distantClipToWorld, horizonY);
     }
 
     private static void moveFog(DhApiBeforeFogRenderEvent.EventParam event) {

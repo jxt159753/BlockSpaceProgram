@@ -18,6 +18,8 @@ import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
 
@@ -35,11 +37,12 @@ final class DistantSkyBlend {
         }
     }
 
-    boolean compose(RenderLevelStageEvent event, float opacity, boolean iris) {
+    boolean compose(RenderLevelStageEvent event, float opacity, int distance, @Nullable Matrix4f distantClipToWorld,
+                    float horizonY) {
         var renderer = DhApi.Delayed.renderProxy;
         var depth = renderer.getDhDepthTextureGlId();
-        // DH already rendered. Keep its pixels if there is no depth texture to classify them.
-        if (shader == null || !depth.success) return true;
+        // DH already rendered. Keep its pixels when this frame's depth or projection is unavailable.
+        if (shader == null || !depth.success || distantClipToWorld == null) return true;
         float depthMin = renderer.getDepthRange() == EDhApiDepthRange.NEG_ONE_TO_POS_ONE ? -1 : 0;
         float farDepth = depthMin + renderer.getDepthDirection().farDepth * (1 - depthMin);
 
@@ -72,8 +75,11 @@ final class DistantSkyBlend {
             shader.setSampler("SkyLayer", layer.getColorTextureId());
             shader.setSampler("DistantDepth", depth.payload);
             shader.safeGetUniform("DistantDepthRange").set(depthMin, farDepth);
+            shader.safeGetUniform("DistantClipToWorld").set(distantClipToWorld);
+            shader.safeGetUniform("DistantEdgeRange").set((float) (DistantTerrainTransition.EDGE_START * distance),
+                    (float) (DistantTerrainTransition.EDGE_END * distance));
+            shader.safeGetUniform("HorizonY").set(horizonY);
             shader.safeGetUniform("Opacity").set(opacity);
-            shader.safeGetUniform("ReplaceSky").set(iris ? 1 : 0);
             RenderSystem.setShader(() -> shader);
             var quad = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
             quad.addVertex(-1, -1, 0);
