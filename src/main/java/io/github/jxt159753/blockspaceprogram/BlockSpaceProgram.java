@@ -48,7 +48,6 @@ import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartTemplate;
 import io.github.jxt159753.blockspaceprogram.part.PartTemplateRecipe;
 import io.github.jxt159753.blockspaceprogram.part.RcsQuadBlock;
-import io.github.jxt159753.blockspaceprogram.part.RcsThrusterBlock;
 import io.github.jxt159753.blockspaceprogram.part.SeparatorTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.TankWallProperties;
 import io.github.jxt159753.blockspaceprogram.sky.SkyNetworking;
@@ -174,9 +173,6 @@ public final class BlockSpaceProgram {
             "nozzle_segment", NozzleSegmentBlock::new, BlockBehaviour.Properties.of().strength(2.5F).noOcclusion());
     public static final DeferredBlock<Block> PARACHUTE = BLOCKS.registerBlock(
             "parachute", Block::new, BlockBehaviour.Properties.of().strength(2.0F).noOcclusion());
-    public static final DeferredBlock<RcsThrusterBlock> RCS_THRUSTER = BLOCKS.registerBlock(
-            "rcs_thruster", RcsThrusterBlock::new,
-            BlockBehaviour.Properties.of().strength(3.0F, 6.0F).requiresCorrectToolForDrops().noOcclusion());
     public static final DeferredBlock<RcsQuadBlock> RCS_QUAD = BLOCKS.registerBlock(
             "rcs_quad", RcsQuadBlock::new,
             BlockBehaviour.Properties.of().strength(3.0F, 6.0F).requiresCorrectToolForDrops().noOcclusion());
@@ -249,7 +245,6 @@ public final class BlockSpaceProgram {
         registerPartBlockItem(COMBUSTION_CHAMBER, 2);
         registerPartBlockItem(NOZZLE_SEGMENT, 2);
         registerPartBlockItem(PARACHUTE, 2);
-        registerPartBlockItem(RCS_THRUSTER, 2);
         registerPartBlockItem(RCS_QUAD, 2);
         registerPartBlockItem(FAIRING_PANEL, 2);
         registerPartBlockItem(HEAT_SHIELD, 2);
@@ -271,7 +266,6 @@ public final class BlockSpaceProgram {
                     output.accept(COMBUSTION_CHAMBER);
                     output.accept(NOZZLE_SEGMENT);
                     output.accept(PARACHUTE);
-                    output.accept(RCS_THRUSTER);
                     output.accept(RCS_QUAD);
                     output.accept(FAIRING_PANEL);
                     output.accept(HEAT_SHIELD);
