@@ -45,8 +45,10 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 public final class HullAssembly {
-    private static final TagKey<Block> HULL_BOUNDARY = TagKey.create(Registries.BLOCK,
+    public static final TagKey<Block> HULL_BOUNDARY = TagKey.create(Registries.BLOCK,
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "hull_boundary"));
+    public static final TagKey<Block> HULL_INTERACTIVE = TagKey.create(Registries.BLOCK,
+            ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "hull_interactive"));
     private static final Direction[] SIDES = Direction.values();
 
     private HullAssembly() {}

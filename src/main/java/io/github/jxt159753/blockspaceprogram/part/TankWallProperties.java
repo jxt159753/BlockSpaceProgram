@@ -22,7 +22,7 @@ public record TankWallProperties(ResourceLocation fuel, double capacityPerCell) 
     ).apply(instance, TankWallProperties::new));
     private static final DataMapType<Block, TankWallProperties> DATA_MAP = DataMapType.builder(
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "tank_wall"), Registries.BLOCK, CODEC)
-            .build();
+            .synced(CODEC, false).build();
 
     public static void register(RegisterDataMapTypesEvent event) {
         event.register(DATA_MAP);

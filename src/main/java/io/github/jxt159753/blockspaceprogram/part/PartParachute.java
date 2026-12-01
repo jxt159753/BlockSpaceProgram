@@ -11,9 +11,11 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.registries.datamaps.DataMapType;
 import net.neoforged.neoforge.registries.datamaps.RegisterDataMapTypesEvent;
+import org.jetbrains.annotations.Nullable;
 
 /** A baked parachute centered on its block in unscaled model coordinates. */
 public record PartParachute(Vec3 center, ParachutePerformance performance) {
@@ -29,7 +31,7 @@ public record PartParachute(Vec3 center, ParachutePerformance performance) {
             ? DataResult.success(performance) : DataResult.error(() -> "semi_drag_area cannot exceed drag_area"));
     private static final DataMapType<Block, ParachutePerformance> PROFILES = DataMapType.builder(
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "parachute_performance"),
-            Registries.BLOCK, PERFORMANCE).build();
+            Registries.BLOCK, PERFORMANCE).synced(PERFORMANCE, false).build();
 
     static final Codec<PartParachute> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Vec3.CODEC.fieldOf("center").forGetter(PartParachute::center),
@@ -51,10 +53,15 @@ public record PartParachute(Vec3 center, ParachutePerformance performance) {
         event.register(PROFILES);
     }
 
+    @Nullable
+    static ParachutePerformance lookup(BlockState state) {
+        return state.getBlockHolder().getData(PROFILES);
+    }
+
     static List<PartParachute> bake(List<BakedPart.StructureBlock> blocks) {
         var parachutes = new ArrayList<PartParachute>();
         for (var block : blocks) {
-            var performance = block.state().getBlockHolder().getData(PROFILES);
+            var performance = lookup(block.state());
             if (performance != null) {
                 parachutes.add(new PartParachute(Vec3.atCenterOf(block.pos()), performance));
             }
