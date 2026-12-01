@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### English
+
+- BlockSpaceProgram is now licensed under the PolyForm Perimeter License 1.0.1 instead of MIT. You may still use, modify and redistribute the mod, but not to provide others with a product that competes with it. Version 0.2.0 and earlier remain available under MIT.
+- Increase the built-in reaction wheel torque per command pod from 1,500 to 4,000 N·m. Existing worlds keep their configured value. To adopt the new default, manually set `[flight].command_pod_wheel_torque` to `4000.0` in the server config used by the world.
+
+### 简体中文
+
+- 许可证由 MIT 改为 PolyForm Perimeter 1.0.1。仍可使用、修改和再分发本模组，但不能用它向他人提供与本模组竞争的产品。0.2.0 及更早的版本仍可按 MIT 使用。
+- 将每个指令舱的内置反作用轮扭矩从 1,500 提高到 4,000 N·m。已有存档保留原配置值。要使用新的默认值，请手动将该存档使用的服务端配置中的 `[flight].command_pod_wheel_torque` 改为 `4000.0`。
+
 ## 0.2.0
 
 ### English

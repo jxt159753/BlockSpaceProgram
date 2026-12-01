@@ -84,6 +84,11 @@ public final class PartTooltips {
                     OVERWORLD_SEA_LEVEL_DENSITY, parachute.dragArea());
             tooltip.add(stat("parachute_descent_speed", number(speed, "m/s"), number(PARACHUTE_REFERENCE_MASS, "kg")));
         }
+        var leg = PartLandingLeg.lookup(state);
+        if (leg != null) {
+            tooltip.add(stat("landing_leg_travel", number(leg.travel(), "m")));
+            tooltip.add(stat("landing_leg_touchdown_speed", number(leg.maxTouchdownSpeed(), "m/s")));
+        }
         var wall = TankWallProperties.lookup(state);
         if (wall != null) {
             addStat(tooltip, "tank_cell_capacity", wall.capacityPerCell(), 0, "kg");
