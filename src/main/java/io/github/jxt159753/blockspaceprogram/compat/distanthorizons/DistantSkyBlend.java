@@ -1,11 +1,14 @@
 package io.github.jxt159753.blockspaceprogram.compat.distanthorizons;
 
 import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import com.seibel.distanthorizons.api.DhApi;
+import com.seibel.distanthorizons.api.enums.config.EDhApiDepthRange;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.client.PlanetSkyClient;
 import java.io.IOException;
@@ -16,6 +19,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL14;
 
 final class DistantSkyBlend {
     private TextureTarget layer;
@@ -31,9 +35,13 @@ final class DistantSkyBlend {
         }
     }
 
-    boolean compose(RenderLevelStageEvent event, float opacity) {
-        if (shader == null || opacity >= 1) return false;
-        if (opacity <= 0) return true;
+    boolean compose(RenderLevelStageEvent event, float opacity, boolean iris) {
+        var renderer = DhApi.Delayed.renderProxy;
+        var depth = renderer.getDhDepthTextureGlId();
+        // DH already rendered. Keep its pixels if there is no depth texture to classify them.
+        if (shader == null || !depth.success) return true;
+        float depthMin = renderer.getDepthRange() == EDhApiDepthRange.NEG_ONE_TO_POS_ONE ? -1 : 0;
+        float farDepth = depthMin + renderer.getDepthDirection().farDepth * (1 - depthMin);
 
         var scene = Minecraft.getInstance().getMainRenderTarget();
         if (layer == null) {
@@ -57,10 +65,15 @@ final class DistantSkyBlend {
         RenderSystem.depthFunc(GL11.GL_LEQUAL);
         RenderSystem.depthMask(false);
         RenderSystem.enableBlend();
+        RenderSystem.blendEquation(GL14.GL_FUNC_ADD);
+        RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
         GL11.glDepthRange(1, 1);
         try {
             shader.setSampler("SkyLayer", layer.getColorTextureId());
+            shader.setSampler("DistantDepth", depth.payload);
+            shader.safeGetUniform("DistantDepthRange").set(depthMin, farDepth);
             shader.safeGetUniform("Opacity").set(opacity);
+            shader.safeGetUniform("ReplaceSky").set(iris ? 1 : 0);
             RenderSystem.setShader(() -> shader);
             var quad = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
             quad.addVertex(-1, -1, 0);

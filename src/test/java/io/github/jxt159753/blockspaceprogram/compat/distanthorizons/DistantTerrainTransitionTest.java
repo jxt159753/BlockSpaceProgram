@@ -25,8 +25,19 @@ public class DistantTerrainTransitionTest {
 
     @Test
     public void airlessWorldFadesByATenthOfItsRadius() {
-        assertEquals(0, DistantTerrainTransition.fade(660, 4_096, 12_000, 0), 0);
-        assertEquals(0.5F, DistantTerrainTransition.fade(930, 4_096, 12_000, 0), 0);
-        assertEquals(1, DistantTerrainTransition.fade(1_200, 4_096, 12_000, 0), 0);
+        for (int distance : new int[] {2_048, 4_096}) {
+            assertEquals(0, DistantTerrainTransition.fade(660, distance, 12_000, 0), 0);
+            assertEquals(0.5F, DistantTerrainTransition.fade(930, distance, 12_000, 0), 0);
+            assertEquals(1, DistantTerrainTransition.fade(1_200, distance, 12_000, 0), 0);
+        }
+    }
+
+    @Test
+    public void fogThicknessReturnsAsTheFogColorBrightens() {
+        assertEquals(0, DistantTerrainTransition.fogThicknessWeight(0), 0);
+        assertEquals(0, DistantTerrainTransition.fogThicknessWeight(40), 0);
+        assertEquals(0.5F, DistantTerrainTransition.fogThicknessWeight(52), 0);
+        assertEquals(1, DistantTerrainTransition.fogThicknessWeight(64), 0);
+        assertEquals(1, DistantTerrainTransition.fogThicknessWeight(255), 0);
     }
 }

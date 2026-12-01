@@ -4,15 +4,18 @@ import com.mojang.logging.LogUtils;
 import com.seibel.distanthorizons.api.DhApi;
 import com.seibel.distanthorizons.api.interfaces.config.IDhApiConfigValue;
 import com.seibel.distanthorizons.api.interfaces.config.client.IDhApiGraphicsConfig;
+import com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiAfterRenderEvent;
 import com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiBeforeDeferredRenderEvent;
 import com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiBeforeFogRenderEvent;
 import com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiBeforeGenericObjectRenderEvent;
 import com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiBeforeRenderEvent;
 import com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiCancelableEventParam;
+import com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiEventParam;
 import com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiRenderParam;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
 import io.github.jxt159753.blockspaceprogram.client.AscentSky;
+import io.github.jxt159753.blockspaceprogram.client.DistantTerrain;
 import io.github.jxt159753.blockspaceprogram.client.PlanetSkyClient;
 import java.util.Objects;
 import net.minecraft.client.Camera;
@@ -21,33 +24,41 @@ import net.minecraft.util.Mth;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.GameShuttingDownEvent;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
-final class DistantHorizonsAscent {
+public final class DistantHorizonsAscent implements DistantTerrain {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String CONFIG_OWNER = "BlockSpaceProgram";
+    private static final float AIRLESS_FOG_SHIFT = 4;
+    private final DistantSkyBlend blend = new DistantSkyBlend();
     private Integer appliedCurvature;
     private Boolean appliedClouds;
+    private boolean renderedDistantTerrain;
 
-    static void install(IEventBus modBus) {
-        if ("off".equalsIgnoreCase(System.getProperty("blockspaceprogram.distantHorizons"))) return;
-        if (DhApi.getApiMajorVersion() != 7 || DhApi.getApiMinorVersion() < 2) {
-            LOGGER.warn("The Distant Horizons experiment requires DH API 7.2 or later in the 7.x series");
-            return;
+    private DistantHorizonsAscent() {}
+
+    @Nullable
+    public static DistantTerrain install(IEventBus modBus) {
+        int major = DhApi.getApiMajorVersion();
+        int minor = DhApi.getApiMinorVersion();
+        if (major != 7 || minor < 2) {
+            LOGGER.warn("Distant Horizons integration requires API 7.2 or later in the 7.x series (found {}.{})", major, minor);
+            return null;
         }
         var ascent = new DistantHorizonsAscent();
-        var blend = new DistantSkyBlend();
-        modBus.addListener(blend::registerShader);
-        NeoForge.EVENT_BUS.addListener((GameShuttingDownEvent event) -> blend.close());
-        PlanetSkyClient.setDistantTerrain(DistantHorizonsAscent::visibleDistance, event -> {
-            var planet = currentPlanet();
-            int distance = renderDistance();
-            return planet != null && distance > 0 && blend.compose(event, opacity(planet, event.getCamera(), distance));
+        modBus.addListener(ascent.blend::registerShader);
+        NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Pre event) -> {
+            ascent.renderedDistantTerrain = false;
+            ascent.updateOverrides(currentPlanet());
         });
-        NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Pre event) -> ascent.updateOverrides(currentPlanet()));
+        NeoForge.EVENT_BUS.addListener((GameShuttingDownEvent event) -> {
+            ascent.updateOverrides(null);
+            ascent.blend.close();
+        });
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> ascent.updateOverrides(null));
 
         DhApi.events.bind(DhApiBeforeRenderEvent.class, new DhApiBeforeRenderEvent() {
@@ -60,6 +71,12 @@ final class DistantHorizonsAscent {
             @Override
             public void beforeRender(DhApiCancelableEventParam<DhApiRenderParam> event) {
                 cancelAboveCutoff(event);
+            }
+        });
+        DhApi.events.bind(DhApiAfterRenderEvent.class, new DhApiAfterRenderEvent() {
+            @Override
+            public void afterRender(DhApiEventParam<Void> event) {
+                if (!BlockSpaceProgram.isIrisShadowPass()) ascent.renderedDistantTerrain = true;
             }
         });
         DhApi.events.bind(DhApiBeforeFogRenderEvent.class, new DhApiBeforeFogRenderEvent() {
@@ -80,7 +97,8 @@ final class DistantHorizonsAscent {
                 }
             }
         });
-        LOGGER.info("Enabled the Distant Horizons sky crossfade experiment");
+        LOGGER.info("Enabled the Distant Horizons integration (API {}.{})", major, minor);
+        return ascent;
     }
 
     private static void cancelAboveCutoff(DhApiCancelableEventParam<DhApiRenderParam> event) {
@@ -130,12 +148,25 @@ final class DistantHorizonsAscent {
         return graphics != null && graphics.renderingEnabled().getValue() ? 16 * graphics.chunkRenderDistance().getValue() : 0;
     }
 
-    private static int visibleDistance() {
+    @Override
+    public int viewDistanceBlocks() {
         var planet = currentPlanet();
         int distance = renderDistance();
         if (planet == null || distance <= 0) return 0;
         int vanilla = 16 * Minecraft.getInstance().options.getEffectiveRenderDistance();
         return Mth.lerpInt(opacity(planet, activeCamera(), distance), Math.max(distance, vanilla), vanilla);
+    }
+
+    @Override
+    public boolean composeSky(RenderLevelStageEvent event) {
+        // DH retains its texture between frames, including when its render pass is cancelled.
+        if (!renderedDistantTerrain) return false;
+        var planet = currentPlanet();
+        int distance = renderDistance();
+        if (planet == null || distance <= 0) return false;
+        float opacity = opacity(planet, event.getCamera(), distance);
+        boolean iris = BlockSpaceProgram.isIrisShaderPackInUse();
+        return opacity < 1 && (iris || opacity > 0) && blend.compose(event, opacity, iris);
     }
 
     private static void moveFog(DhApiBeforeFogRenderEvent.EventParam event) {
@@ -147,13 +178,14 @@ final class DistantHorizonsAscent {
         if (altitude <= 0) return;
 
         var fog = event.getFogRenderParam();
-        float shift = planet.hasAtmosphere() ? AscentSky.fogOffset(altitude, distance, planet.atmosphereTop()) / distance : 4;
+        float shift = planet.hasAtmosphere() ? AscentSky.fogOffset(altitude, distance, planet.atmosphereTop()) / distance
+                : AIRLESS_FOG_SHIFT;
         fog.setFarFogStartPercent(fog.getFarFogStartPercent() + shift);
         fog.setFarFogEndPercent(fog.getFarFogEndPercent() + shift);
         // Nonzero minimum thickness and height fog can still darken a frame after moving the far planes.
         var color = fog.getFogColor();
         int brightest = Math.max(color.getRed(), Math.max(color.getGreen(), color.getBlue()));
-        float weight = Mth.clamp((brightest - 40) / 24.0F, 0, 1);
+        float weight = DistantTerrainTransition.fogThicknessWeight(brightest);
         fog.setFarFogMinThickness(fog.getFarFogMinThickness() * weight);
         fog.setFarFogMaxThickness(fog.getFarFogMaxThickness() * weight);
         fog.setHeightFogMinThickness(fog.getHeightFogMinThickness() * weight);

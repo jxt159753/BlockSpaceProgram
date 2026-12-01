@@ -1,0 +1,11 @@
+{
+  "vertex": "blockspaceprogram:distant_sky_blend",
+  "fragment": "blockspaceprogram:distant_sky_blend",
+  "attributes": ["Position"],
+  "samplers": [{ "name": "SkyLayer" }, { "name": "DistantDepth" }],
+  "uniforms": [
+    { "name": "DistantDepthRange", "type": "float", "count": 2, "values": [0, 1] },
+    { "name": "Opacity", "type": "float", "count": 1, "values": [0] },
+    { "name": "ReplaceSky", "type": "int", "count": 1, "values": [0] }
+  ]
+}

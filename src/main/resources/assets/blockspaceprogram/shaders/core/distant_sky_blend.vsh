@@ -1,6 +1,7 @@
 #version 150
 
 in vec3 Position;
+
 out vec2 skyUv;
 
 void main() {

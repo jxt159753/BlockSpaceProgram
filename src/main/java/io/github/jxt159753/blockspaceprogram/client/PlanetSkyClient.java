@@ -17,8 +17,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Map;
-import java.util.function.IntSupplier;
-import java.util.function.Predicate;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -58,14 +56,12 @@ public final class PlanetSkyClient {
     private static OrbitalView orbitalView;
     private static LightingSample lightingSample;
     private static ShaderInstance shader;
-    private static IntSupplier distantTerrainDistance = () -> 0;
-    private static Predicate<RenderLevelStageEvent> distantTerrainSky = event -> false;
+    private static DistantTerrain distantTerrain;
 
     private PlanetSkyClient() {}
 
-    public static void setDistantTerrain(IntSupplier distanceInBlocks, Predicate<RenderLevelStageEvent> composeSky) {
-        distantTerrainDistance = distanceInBlocks;
-        distantTerrainSky = composeSky;
+    public static void setDistantTerrain(@Nullable DistantTerrain terrain) {
+        distantTerrain = terrain;
     }
 
     @SubscribeEvent
@@ -169,7 +165,7 @@ public final class PlanetSkyClient {
     }
 
     private static int ascentViewDistance() {
-        return Math.max(viewDistance(), distantTerrainDistance.getAsInt());
+        return Math.max(viewDistance(), distantTerrain == null ? 0 : distantTerrain.viewDistanceBlocks());
     }
 
     public static float cloudOpacity(ClientLevel level, double y) {
@@ -257,7 +253,7 @@ public final class PlanetSkyClient {
     @SubscribeEvent
     public static void renderAfterShaderPack(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
-        boolean composed = distantTerrainSky.test(event);
+        boolean composed = distantTerrain != null && distantTerrain.composeSky(event);
         if (!BlockSpaceProgram.isIrisShaderPackInUse()) return;
         if (!composed) renderPostSky(event, true);
         // The post-composition sky covers pixels with no world depth. Draw additive flight effects over it.
@@ -332,7 +328,8 @@ public final class PlanetSkyClient {
         float weather = level.getRainLevel(partialTick);
         var target = Minecraft.getInstance().getMainRenderTarget();
         // Let the globe's shell take over from the ground gradient as the air thins.
-        float skyDensity = AscentSky.skyDensity(density, globeOpacity);
+        float skyDensity = AscentSky.skyDensity(density, planet == null ? 0
+                : AscentSky.globeOpacity(altitude, viewDistance(), cloudAltitude));
         float starBrightness = setView(new Matrix4f(view).invert().mul(new Matrix4f(projection).invert()),
                 target.width, target.height, sun, pole, seconds, density, skyDensity, weather, horizon);
         var air = appearance(dimension).atmosphere();
