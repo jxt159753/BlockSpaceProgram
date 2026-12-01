@@ -7,6 +7,7 @@ import dev.ryanhcode.sable.mixinterface.entity.entity_sublevel_collision.LevelEx
 import dev.ryanhcode.sable.mixinterface.player_freezing.PlayerFreezeExtension;
 import dev.ryanhcode.sable.network.packets.tcp.ClientboundFreezePlayerPacket;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -23,7 +24,6 @@ import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import org.joml.Vector3d;
 import org.joml.Vector3d;
 
 final class SableHullInteractions {
@@ -52,10 +52,13 @@ final class SableHullInteractions {
         if (event.getEntity() instanceof ServerPlayer player) {
             var level = player.serverLevel();
             var pos = event.getPos();
+            var stack = event.getItemStack();
             boolean emptyHands = player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty();
-            boolean flyingPanel = (emptyHands || event.getItemStack().getItem() instanceof DyeItem)
-                    && level.getBlockState(pos).getBlock() instanceof ConnectedHullBlock && inSubLevel(level, pos);
-            if (flyingPanel && (!emptyHands || player.isShiftKeyDown())) {
+            boolean appearanceEdit = stack.getItem() instanceof DyeItem
+                    || stack.is(BlockSpaceProgram.SHIP_ASSEMBLER.get()) && ShipWrenchSettings.get(stack).mode().editsHull();
+            boolean flyingPanel = (emptyHands || appearanceEdit) && level.getBlockState(pos).getBlock() instanceof ConnectedHullBlock
+                    && inSubLevel(level, pos);
+            if (flyingPanel && appearanceEdit) {
                 notifyPlayer(player);
                 event.setCancellationResult(InteractionResult.CONSUME);
                 event.setCanceled(true);

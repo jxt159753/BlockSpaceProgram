@@ -12,6 +12,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
@@ -29,11 +30,13 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.BlockHitResult;
+import org.jetbrains.annotations.Nullable;
 
 public abstract class ConnectedHullBlock extends Block {
     public static final EnumProperty<Shape> SHAPE = EnumProperty.create("shape", Shape.class);
     public static final EnumProperty<DyeColor> COLOR = EnumProperty.create("color", DyeColor.class);
     private static final Direction[] DIRECTIONS = Direction.values();
+    private static final Direction[] HORIZONTAL = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
 
     private final String messagePrefix;
 
@@ -65,7 +68,11 @@ public abstract class ConnectedHullBlock extends Block {
 
     protected abstract boolean connectsTo(BlockState state, BlockState neighbor, Direction side);
 
-    protected abstract Component groupStatus(Collection<BlockState> blocks);
+    public abstract Component selectionStatus(Collection<BlockState> blocks);
+
+    protected boolean supportsLayer(BlockState state) {
+        return true;
+    }
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
@@ -74,14 +81,9 @@ public abstract class ConnectedHullBlock extends Block {
             return InteractionResult.PASS;
         }
         if (level instanceof ServerLevel server) {
-            if (player.isShiftKeyDown()) {
-                editCluster(server, pos, player, SHAPE, state.getValue(SHAPE).opposite());
-            } else {
-                var blocks = collect(server, pos, player);
-                if (!blocks.isEmpty()) {
-                    player.displayClientMessage(groupStatus(blocks.values()), true);
-                }
-            }
+            var selection = collect(server, pos, state, Scope.GROUP, BlockSpaceProgram.maxHullBlocks());
+            player.displayClientMessage(selection.error() != null
+                    ? selection.error() : selectionStatus(selection.blocks().values()), true);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
@@ -92,19 +94,15 @@ public abstract class ConnectedHullBlock extends Block {
         if (!(stack.getItem() instanceof DyeItem dye)) {
             return super.useItemOn(stack, state, level, pos, player, hand, hit);
         }
-        if (level instanceof ServerLevel server && editCluster(server, pos, player, COLOR, dye.getDyeColor())) {
+        if (level instanceof ServerLevel server && edit(server, player, Map.of(pos, state), COLOR, dye.getDyeColor())) {
             stack.consume(1, player);
         }
         return ItemInteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    private <T extends Comparable<T>> boolean editCluster(ServerLevel level, BlockPos start, Player player,
-            Property<T> property, T value) {
-        if (!player.getAbilities().mayBuild) {
-            return false;
-        }
-        var blocks = collect(level, start, player);
-        if (blocks.keySet().stream().anyMatch(pos -> !level.mayInteract(player, pos))) {
+    public static <T extends Comparable<T>> boolean edit(ServerLevel level, Player player,
+            Map<BlockPos, BlockState> blocks, Property<T> property, T value) {
+        if (!player.getAbilities().mayBuild || blocks.keySet().stream().anyMatch(pos -> !level.mayInteract(player, pos))) {
             return false;
         }
         boolean changed = false;
@@ -118,19 +116,26 @@ public abstract class ConnectedHullBlock extends Block {
         return changed;
     }
 
-    private Map<BlockPos, BlockState> collect(ServerLevel level, BlockPos start, Player player) {
-        int limit = BlockSpaceProgram.maxHullBlocks();
+    public Selection collect(Level level, BlockPos start, BlockState state, Scope scope, int groupLimit) {
+        if (scope == Scope.SINGLE) {
+            return new Selection(Map.of(start, state), null);
+        }
+        boolean layer = scope == Scope.LAYER;
+        if (layer && !supportsLayer(state)) {
+            return Selection.rejected(Component.translatable("wrench.blockspaceprogram.layer_vertical"));
+        }
         var blocks = new HashMap<BlockPos, BlockState>();
-        // Search the loaded chunks before applying any changes to the group.
+        // Use loaded chunks on both sides so previewing or editing never loads terrain.
         var chunks = new Long2ObjectOpenHashMap<LevelChunk>();
         var pending = new ArrayDeque<BlockPos>();
-        blocks.put(start, level.getBlockState(start));
+        blocks.put(start, state);
         pending.add(start);
         var next = new BlockPos.MutableBlockPos();
+        var directions = layer ? HORIZONTAL : DIRECTIONS;
         while (!pending.isEmpty()) {
             var pos = pending.remove();
-            var state = blocks.get(pos);
-            for (var side : DIRECTIONS) {
+            var current = blocks.get(pos);
+            for (var side : directions) {
                 next.setWithOffset(pos, side);
                 if (level.isOutsideBuildHeight(next) || blocks.containsKey(next)) {
                     continue;
@@ -142,23 +147,48 @@ public abstract class ConnectedHullBlock extends Block {
                 if (chunk == null) {
                     chunk = level.getChunkSource().getChunkNow(chunkX, chunkZ);
                     if (chunk == null) {
-                        player.displayClientMessage(Component.translatable(messagePrefix + ".unloaded"), true);
-                        return Map.of();
+                        return Selection.rejected(Component.translatable(messagePrefix + ".unloaded"));
                     }
                     chunks.put(chunkKey, chunk);
                 }
                 var neighbor = chunk.getBlockState(next);
-                if (connectsTo(state, neighbor, side)) {
-                    if (blocks.size() == limit) {
-                        player.displayClientMessage(Component.translatable(messagePrefix + ".limit", limit), true);
-                        return Map.of();
-                    }
-                    var adjacent = next.immutable();
-                    blocks.put(adjacent, neighbor);
-                    pending.add(adjacent);
+                if (!connectsTo(current, neighbor, side)
+                        || layer && neighbor.getBlock() instanceof ConnectedHullBlock hull && !hull.supportsLayer(neighbor)) {
+                    continue;
                 }
+                if (!layer && blocks.size() == groupLimit) {
+                    return Selection.rejected(Component.translatable(messagePrefix + ".limit", groupLimit));
+                }
+                var adjacent = next.immutable();
+                blocks.put(adjacent, neighbor);
+                pending.add(adjacent);
             }
         }
-        return blocks;
+        return new Selection(blocks, null);
+    }
+
+    public record Selection(Map<BlockPos, BlockState> blocks, @Nullable Component error) {
+        private static Selection rejected(Component error) {
+            return new Selection(Map.of(), error);
+        }
+    }
+
+    public enum Scope implements StringRepresentable {
+        SINGLE("single"), LAYER("layer"), GROUP("group");
+
+        private final String name;
+
+        Scope(String name) {
+            this.name = name;
+        }
+
+        @Override
+        public String getSerializedName() {
+            return name;
+        }
+
+        public Component label() {
+            return Component.translatable("wrench.blockspaceprogram.scope." + name);
+        }
     }
 }

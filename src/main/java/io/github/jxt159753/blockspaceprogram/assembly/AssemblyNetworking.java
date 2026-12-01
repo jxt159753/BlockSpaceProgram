@@ -73,6 +73,11 @@ public final class AssemblyNetworking {
                 menu.generateTank(player, payload);
             }
         });
+        registrar.optional().playToServer(UpdateWrench.TYPE, UpdateWrench.CODEC, (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player) {
+                payload.apply(player);
+            }
+        });
         registrar.playToServer(Place.TYPE, Place.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) {
                 AssemblyMenu menu = activeMenu(player, payload.container(), payload.revision());
@@ -189,6 +194,35 @@ public final class AssemblyNetworking {
 
         @Override
         public Type<GenerateTank> type() {
+            return TYPE;
+        }
+    }
+
+    public record UpdateWrench(int hand, int mode, int scope, int color) implements CustomPacketPayload {
+        public static final Type<UpdateWrench> TYPE = payloadType("update_ship_wrench");
+        private static final StreamCodec<FriendlyByteBuf, UpdateWrench> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, UpdateWrench::hand, ByteBufCodecs.VAR_INT, UpdateWrench::mode,
+                ByteBufCodecs.VAR_INT, UpdateWrench::scope, ByteBufCodecs.VAR_INT, UpdateWrench::color, UpdateWrench::new);
+
+        public UpdateWrench(InteractionHand hand, ShipWrenchSettings settings) {
+            this(hand.ordinal(), settings.mode().ordinal(), settings.scope().ordinal(), settings.color().getId());
+        }
+
+        private void apply(ServerPlayer player) {
+            var hands = InteractionHand.values();
+            if (hand < 0 || hand >= hands.length) {
+                return;
+            }
+            var stack = player.getItemInHand(hands[hand]);
+            var settings = ShipWrenchSettings.fromIds(mode, scope, color);
+            if (stack.is(BlockSpaceProgram.SHIP_ASSEMBLER.get()) && settings != null) {
+                stack.set(BlockSpaceProgram.SHIP_WRENCH_SETTINGS, settings);
+                player.getInventory().setChanged();
+            }
+        }
+
+        @Override
+        public Type<UpdateWrench> type() {
             return TYPE;
         }
     }
