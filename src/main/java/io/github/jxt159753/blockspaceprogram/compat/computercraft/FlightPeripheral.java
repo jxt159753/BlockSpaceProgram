@@ -123,6 +123,36 @@ public final class FlightPeripheral implements IPeripheral {
     }
 
     @LuaFunction(mainThread = true)
+    public final Map<String, Object> getFuelTransfer() throws LuaException {
+        var reading = boundFlight().fuelStatus();
+        var result = new LinkedHashMap<String, Object>();
+        result.put("layout", reading.layout());
+        result.put("deltaV", reading.deltaV());
+        result.put("segments", reading.segments().stream().map(segment -> Map.of(
+                "id", segment.id(), "stage", segment.separationStage() + 1,
+                "fuel", segment.fuel(), "capacity", segment.capacity())).toList());
+        if (reading.order() != null) {
+            result.put("source", reading.order().source());
+            result.put("target", reading.order().target());
+        }
+        return result;
+    }
+
+    @LuaFunction(mainThread = true)
+    public final boolean startFuelTransfer(IComputerAccess computer, IArguments args) throws LuaException {
+        long layout = args.getLong(0);
+        int source = args.getInt(1);
+        int target = args.getInt(2);
+        return commandFlight(computer).startFuelTransfer(layout, source, target);
+    }
+
+    @LuaFunction(mainThread = true)
+    public final boolean stopFuelTransfer(IComputerAccess computer, IArguments args) throws LuaException {
+        long layout = args.getLong(0);
+        return commandFlight(computer).stopFuelTransfer(layout);
+    }
+
+    @LuaFunction(mainThread = true)
     public final void setThrottle(IComputerAccess computer, IArguments args) throws LuaException {
         double throttle = args.getFiniteDouble(0);
         if (throttle < 0 || throttle > 1) {

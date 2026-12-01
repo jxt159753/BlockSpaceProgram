@@ -14,6 +14,7 @@ import java.util.BitSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.DoubleTag;
@@ -37,7 +38,9 @@ final class ShipFlightState {
     private final double[] rcsOpenings;
     private final List<Tank> tanks = new ArrayList<>();
     private final ShipParachutes parachutes;
+    private final FuelTransfer fuelTransfer;
     private final double[] fuel;
+    private final double[] committedFuel;
     private final double[] electric;
     private final double[] partWheelTorque;
     private final double[] groupFuel;
@@ -58,6 +61,7 @@ final class ShipFlightState {
     private final BitSet damagedParts;
     private final BitSet pendingDamage = new BitSet();
     private final ImpactHit[] pendingImpacts;
+    private boolean fuelMassDirty;
     private double weakestHullImpact;
     private int stage;
     private long rcsTick = Long.MIN_VALUE;
@@ -79,6 +83,7 @@ final class ShipFlightState {
         this.stage = stage;
         damagedParts = savedDamage.get(0, count);
         int[] groups = StagePerformance.tankGroups(design);
+        double[] capacities = new double[count];
         rcsThrusters = ShipRcs.mounts(design, groups);
         rcsOpenings = new double[rcsThrusters.size()];
         double dryMass = design.nodes().stream().mapToDouble(ShipDesign.Node::dryMass).sum();
@@ -96,6 +101,7 @@ final class ShipFlightState {
             partWheelTorque[index] = properties == null ? 0 : properties.wheelTorque();
             int group = groups[index];
             double capacity = StagePerformance.fuelCapacity(node);
+            capacities[index] = capacity;
             fuel[index] = ShipPropellantData.initialAmount(saved.fuel(), count, index, capacity, isDamaged(index));
             electric[index] = ShipPropellantData.initialAmount(saved.electric(), count, index,
                     StagePerformance.electricCapacity(node), isDamaged(index));
@@ -149,6 +155,8 @@ final class ShipFlightState {
                 commandPods.set(index);
             }
         }
+        committedFuel = fuel.clone();
+        fuelTransfer = new FuelTransfer(groups, separationStages(design, groups), capacities, fuel, damagedParts);
         if (extraMass > 0) {
             var first = hullBlocks.firstEntry();
             hullBlocks.put(first.getKey(), new SolidBlock(first.getValue().state(), first.getValue().mass() + extraMass));
@@ -182,6 +190,21 @@ final class ShipFlightState {
 
     private void updateAerodynamics() {
         aerodynamics = ShipAerodynamics.project(design, index -> shells.get(index) && isDamaged(index));
+    }
+
+    private static int[] separationStages(ShipDesign design, int[] groups) {
+        int[] stages = new int[groups.length];
+        Arrays.fill(stages, -1);
+        for (var branch : design.tree(Set.of())) {
+            int group = groups[branch.node()];
+            if (branch.parent() >= 0 && group != 0 && group != groups[branch.parent()]) {
+                int stage = design.links().get(branch.link()).separationStage();
+                if (stage >= 0 && (stages[group] < 0 || stage < stages[group])) {
+                    stages[group] = stage;
+                }
+            }
+        }
+        return stages;
     }
 
     private static List<AirMass> cavityMassFractions(HullRegion hull, BlockPos origin, double capacity) {
@@ -351,6 +374,7 @@ final class ShipFlightState {
 
     ShipFlightState withGraph(ShipDesign design, int stage) {
         var updated = new ShipFlightState(design, savePropellant(), damagedParts, stage);
+        updated.fuelTransfer.inherit(fuelTransfer.order());
         for (int index = 0; index < fuel.length; index++) {
             updated.parachutes.copyNode(parachutes, index, index);
             updated.reentry.copyNode(reentry, index, index);
@@ -367,6 +391,7 @@ final class ShipFlightState {
         }
         var fragment = new ShipFlightState(design, new ShipPropellantData(remainingFuel, remainingElectric),
                 ShipNodeBits.remap(damagedParts, indices), stage);
+        fragment.fuelTransfer.inherit(fuelTransfer.order(), indices);
         for (int index = 0; index < members.size(); index++) {
             fragment.parachutes.copyNode(parachutes, members.get(index), index);
             fragment.reentry.copyNode(reentry, members.get(index), index);
@@ -460,7 +485,7 @@ final class ShipFlightState {
         return reentry.heatRatio();
     }
 
-    List<DamagedNode> applyDamage(ShipCollisionBody body) {
+    List<DamagedNode> applyDamage() {
         pendingDamage.andNot(damagedParts);
         if (pendingDamage.isEmpty()) {
             return List.of();
@@ -477,17 +502,9 @@ final class ShipFlightState {
             hits.add(new DamagedNode(part, fuel[part], impact == null ? null : impact.point()));
             pendingImpacts[part] = null;
             electric[part] = 0;
-        }
-        boolean drained = false;
-        for (Tank tank : tanks) {
-            if (pendingDamage.get(tank.part)) {
-                drained |= setFuel(tank, 0, body);
-            }
+            setFuel(part, 0);
         }
         pendingDamage.clear();
-        if (drained) {
-            body.subLevel().updateMergedMassData(0);
-        }
         return hits;
     }
 
@@ -495,6 +512,26 @@ final class ShipFlightState {
 
     AeroProjection aerodynamics() {
         return aerodynamics;
+    }
+
+    FuelTransfer fuelTransfer() {
+        return fuelTransfer;
+    }
+
+    void transferFuel(double limit) {
+        fuelTransfer.tick(limit, this::setFuel);
+    }
+
+    double remainingDeltaV(ShipDesign design, double mass) {
+        collectGroupFuel();
+        var propulsion = new VacuumPropulsion.Builder(fuel.length);
+        for (int index = 0; index < fuel.length; index++) {
+            var node = design.nodes().get(index);
+            if (!isDamaged(index) && hasIgnited(node.engineStage(), stage)) {
+                StagePerformance.addVacuumEngines(propulsion, fuelTransfer.group(index), node);
+            }
+        }
+        return propulsion.build(mass, groupFuel, remainingElectric()).estimate(Double.POSITIVE_INFINITY).deltaV();
     }
 
     double remainingFuel() {
@@ -555,7 +592,7 @@ final class ShipFlightState {
         return rcsCommand;
     }
 
-    Depletion burn(double throttle, double pressure, double seconds, ShipCollisionBody body,
+    Depletion burn(double throttle, double pressure, double seconds,
             Vector3d impulse, Vector3d momentAboutOrigin, List<ShipRcs.Firing> firings,
             Vector3d rcsImpulse, Vector3d rcsMomentAboutOrigin) {
         if ((!(throttle > 0) || engines.isEmpty()) && firings.isEmpty()) {
@@ -565,15 +602,11 @@ final class ShipFlightState {
         double charge = remainingElectric();
         boolean fuelDepleted = burnImpulses(throttle, pressure, seconds, charge, impulse, momentAboutOrigin,
                 firings, rcsImpulse, rcsMomentAboutOrigin);
-        boolean burned = false;
         for (Tank tank : tanks) {
             int group = tank.group;
             if (fuel[tank.part] > 0 && supply.fuel(group) < groupFuel[group]) {
-                burned |= setFuel(tank, fuel[tank.part] * (supply.fuel(group) / groupFuel[group]), body);
+                setFuel(tank.part, fuel[tank.part] * (supply.fuel(group) / groupFuel[group]));
             }
-        }
-        if (burned) {
-            body.subLevel().updateMergedMassData(0);
         }
         if (supply.electric() < charge) {
             double fraction = supply.electric() / charge;
@@ -656,16 +689,39 @@ final class ShipFlightState {
         return fuelDepleted;
     }
 
-    private boolean setFuel(Tank tank, double remaining, ShipCollisionBody body) {
-        double change = remaining - fuel[tank.part];
-        if (change == 0) {
-            return false;
+    private void setFuel(int part, double remaining) {
+        if (fuel[part] != remaining) {
+            fuel[part] = remaining;
+            fuelMassDirty = true;
         }
-        fuel[tank.part] = remaining;
+    }
+
+    void commitFuelMass(ShipCollisionBody body) {
+        if (!fuelMassDirty) {
+            return;
+        }
+        // Apply each tank's net change after all substeps. Add mass before removing it.
+        for (Tank tank : tanks) {
+            double change = fuel[tank.part] - committedFuel[tank.part];
+            if (change > 0) {
+                applyFuelMassChange(tank, body, change);
+            }
+        }
+        for (Tank tank : tanks) {
+            double change = fuel[tank.part] - committedFuel[tank.part];
+            if (change < 0) {
+                applyFuelMassChange(tank, body, change);
+            }
+        }
+        body.subLevel().updateMergedMassData(0);
+        fuelMassDirty = false;
+    }
+
+    private void applyFuelMassChange(Tank tank, ShipCollisionBody body, double change) {
         tank.cells.forEach((pos, cell) -> body.changeCellMass(pos, cells.get(pos), change * cell.mass()));
         tank.hullFuelFractions.forEach((pos, fraction) -> body.changeHullBlockMass(pos, change * fraction));
         tank.airMassFractions.forEach(air -> body.changeAirMass(air, change));
-        return true;
+        committedFuel[tank.part] = fuel[tank.part];
     }
 
     private record ImpactPart(AABB bounds, double resistance) {}

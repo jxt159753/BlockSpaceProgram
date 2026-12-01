@@ -6,6 +6,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.FuelTransferNetworking;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
@@ -30,11 +31,15 @@ public final class FuelTransferClient {
     @SubscribeEvent
     public static void open(ClientTickEvent.Post event) {
         var game = Minecraft.getInstance();
+        if (!OPEN.consumeClick() || game.screen != null || game.player == null || game.player.isSpectator()) {
+            return;
+        }
         var listener = game.getConnection();
-        if (OPEN.consumeClick() && game.screen == null && game.player != null
-                && game.player.getVehicle() instanceof AssembledShipEntity ship && ship.isFlyingShip()
+        if (game.player.getVehicle() instanceof AssembledShipEntity ship && ship.isFlyingShip()
                 && listener != null && FuelTransferNetworking.available(listener)) {
             game.setScreen(new FuelTransferScreen(ship));
+        } else {
+            game.player.displayClientMessage(Component.translatable("fuel_transfer.blockspaceprogram.unavailable"), true);
         }
     }
 

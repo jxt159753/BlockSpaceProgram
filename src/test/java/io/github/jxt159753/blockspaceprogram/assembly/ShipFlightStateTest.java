@@ -62,7 +62,7 @@ public class ShipFlightStateTest {
         assertEquals(bits(0, 70), state.firingEngines());
         assertEquals(new Vector3d(-50, 50, 0), impulse);
 
-        state.burn(0, 0, 0.05, null, new Vector3d(), new Vector3d(), List.of(), new Vector3d(), new Vector3d());
+        state.burn(0, 0, 0.05, new Vector3d(), new Vector3d(), List.of(), new Vector3d(), new Vector3d());
         assertTrue(state.firingEngines().isEmpty());
     }
 
@@ -86,7 +86,7 @@ public class ShipFlightStateTest {
         assertArrayEquals(new double[]{0, 0.5, 0, 0}, state.rcsOpenings(), 0);
         assertEquals(new Vector3d(0, 10, 0), impulse);
 
-        state.burn(0, 0, 0.05, null, new Vector3d(), new Vector3d(), List.of(), new Vector3d(), new Vector3d());
+        state.burn(0, 0, 0.05, new Vector3d(), new Vector3d(), List.of(), new Vector3d(), new Vector3d());
         assertArrayEquals(new double[4], state.rcsOpenings(), 0);
     }
 
