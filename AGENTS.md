@@ -132,10 +132,10 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 
 ### 维度交接画面
 
-- 随船换维度时，客户端不显示加载界面，画面一直实时渲染（#314、#326）。服务端在换维度前，随 `flight_handoff` 发送目标维度中飞船的位姿、速度、加速度、角速度、轨道时钟和轨道区域视图。没有协商这个载荷的连接，退回 #179 的停帧过渡。普通传送走原版加载界面。
+- 随船换维度时，客户端不显示加载界面，画面一直实时渲染（#314、#326）。服务端在换维度前，用 `flight_handoff_live` 载荷发送目标维度中飞船的位姿、速度、加速度、角速度、轨道时钟和轨道区域视图。没有协商这个通道的连接仍收到原来的 `flight_handoff`，退回 #179 的停帧过渡。普通传送走原版加载界面。
 - 真实的 Sable 子层级定型之前，客户端按零件图画替身。替身只存在于客户端，不进 Sable，不参与碰撞。网格、光照和尾焰与真实船体共用同一套代码。替身按服务端时间外推，镜头挂在替身上。
 - 本模组的飞行循环音不随换维度停止。已加载区块的叠加层按天体保留，不随世界卸载清空。
-- 原版区块渲染只改 GPU 缓冲的分配和释放时机，不改编译和绘制，装 Sodium 时不改变它的行为（#327）。涉及 Iris 管线的改动放在 `compat/iris`。
+- 原版区块渲染只改 GPU 缓冲的分配和释放时机，不改编译和绘制，装 Sodium 时不改变它的行为（#327）。开光影时不复用 Iris 管线，换维度照常重建。复用后第一帧会残留旧维度的画面（#327）。
 
 ### 与整合包的边界
 
@@ -147,6 +147,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 ### 可选依赖
 
 - Sable 的类只在专门的类中引用，目前是 `SableShipFlight`、`SableHullInteractions`、`SableCollisionCellBlock`、`ShipLandingGear`、`ShipCollisionBody`、`SableCollisionDebugRenderer`、`SableParachuteRenderer`、`SableLandingLegRenderer`、`SableShipCamera`、`SableExhaustRaycast`、`SableShipRendering` 和 `SableShipSounds`。其他代码先用 `ModList.get().isLoaded("sable")` 判断，再调用这些类。
+- 注入 Sable 内部类的 mixin 用 `@Pseudo` 按类名指定目标，不引用 Sable 的类。目前只有 `HandoffPlotVisibilityMixin`，在替身期间隐藏真实船体的子层级（#326）。新增这类 mixin 前，先在 issue 中说明为什么不能用 Sable 的公开接口。
 - 其他模组的联动放在 `compat/<模组 ID>` 包中，入口同样用 `isLoaded` 守住，不拆成单独的 JAR。已规划的有 CC:Tweaked（#42、#44）、Iris（#51、#52）、FTB Teams（#21、#69）、Exotic Worlds（#165）和 Distant Horizons（#298、#319）。
 - 上表中的包不能引用 `compat`。联动的实现由主类在 `isLoaded` 判断后接入。例如 `facility` 定义解析等级归属的接口，装了 FTB Teams 时，主类把它换成 `compat/ftbteams` 中的实现。
 - 母星东西环绕由 Exotic Worlds 实现，本模组不重写地形环绕、实体越缝和原版网络包的改写。`compat/exotic_worlds` 只负责本模组自己的周长、坐标比较和网络包（#165）。
