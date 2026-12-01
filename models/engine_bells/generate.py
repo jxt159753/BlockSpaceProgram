@@ -12,6 +12,7 @@ import zlib
 
 MOD = "blockspaceprogram"
 BASE = Path(__file__).resolve().parents[2] / "src/main/resources"
+LARGE_TEMPLATE = Path("data") / MOD / "part_template/large_engine.json"
 MATERIALS = {
     "alloy": (105, 112, 119),
     "steel": (78, 89, 96),
@@ -20,6 +21,17 @@ MATERIALS = {
     "graphite": (54, 57, 66),
     "liner": (68, 60, 58),
     "throat": (88, 59, 44),
+    "plum": (73, 48, 65),
+    "foil": (207, 157, 67),
+    "brass": (163, 120, 64),
+    "cooling_tubes": (120, 130, 140),
+    "soot": (42, 40, 39),
+    "quilt": (171, 183, 187),
+    "manifold": (125, 164, 169),
+    "medium_extension": (59, 77, 83),
+    "frost": (201, 217, 218),
+    "frame": (53, 68, 80),
+    "cluster_bronze": (111, 83, 65),
 }
 
 
@@ -96,11 +108,55 @@ class Mesh:
 
         self.join(band(bore, 0), band(outer, 1), material, reverse=True)
 
-    def pipe(self, points, radius, material, sides=6):
+    def box(self, lower, upper, material):
+        x0, y0, z0 = lower
+        x1, y1, z1 = upper
+        points = ((x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
+                  (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1))
+        uv = ((0, 0), (1, 0), (1, 1), (0, 1))
+        for indices in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4),
+                        (3, 7, 6, 2), (0, 4, 7, 3), (1, 2, 6, 5)):
+            quad = [points[i] for i in indices]
+            normal = unit(cross(subtract(quad[1], quad[0]), subtract(quad[2], quad[0])))
+            self.face(material, *(Vertex(point, tex, normal) for point, tex in zip(quad, uv)))
+
+    def sphere(self, y, radius, material, sides=12):
         rings = []
-        for i, center in enumerate(points):
-            tangent = unit(subtract(points[min(i + 1, len(points) - 1)], points[max(0, i - 1)]))
-            right = unit(cross((0, 0, 1), tangent))
+        for i in range(1, 5):
+            angle = pi * i / 5
+            rings.append(self.ring(y + radius * cos(angle), radius * sin(angle),
+                                   cos(angle) / sin(angle), i / 5, sides))
+        for a, b in zip(rings, rings[1:]):
+            self.join(a, b, material)
+        for i, (end, ring) in enumerate(((1, rings[0]), (-1, rings[-1]))):
+            pole = Vertex((self.center_x, y + end * radius, self.center_z), (.5, i), (0, end, 0))
+            for a, b in zip(ring, ring[1:]):
+                self.face(material, pole, *((b, a) if end > 0 else (a, b)))
+
+    def torus(self, y, radius, tube, material):
+        previous = None
+        for j in range(9):
+            angle = tau * j / 8
+            radial, vertical = cos(angle), sin(angle)
+            r = radius + tube * radial
+            ring = []
+            for i in range(25):
+                theta = tau * i / 24
+                dx, dz = cos(theta), sin(theta)
+                position = (self.center_x + r * dx, y + tube * vertical, self.center_z + r * dz)
+                ring.append(Vertex(position, (i / 24, j / 8), (radial * dx, vertical, radial * dz)))
+            if previous:
+                self.join(previous, ring, material, reverse=True)
+            previous = ring
+
+    def pipe(self, points, radius, material, sides=6, tip_material=None):
+        tangents = [unit(subtract(points[min(i + 1, len(points) - 1)], points[max(0, i - 1)]))
+                    for i in range(len(points))]
+        axis = min((2, 0, 1), key=lambda axis: max(abs(t[axis]) for t in tangents))
+        reference = tuple(int(i == axis) for i in range(3))
+        rings = []
+        for i, (center, tangent) in enumerate(zip(points, tangents)):
+            right = unit(cross(reference, tangent))
             forward = cross(tangent, right)
             ring = []
             for j in range(sides + 1):
@@ -109,12 +165,14 @@ class Mesh:
                 position = tuple(x + radius * n for x, n in zip(center, normal))
                 ring.append(Vertex(position, (j / sides, i / (len(points) - 1)), normal))
             rings.append(ring)
-        for a, b in zip(rings, rings[1:]):
-            self.join(a, b, material)
+        end_material = tip_material or material
+        for i, (a, b) in enumerate(zip(rings, rings[1:])):
+            self.join(a, b, end_material if i == len(rings) - 2 else material)
         ring = rings[-1]
+        tangent = tangents[-1]
         tip = Vertex(points[-1], (.5, .5), tangent)
         for a, b in zip(ring, ring[1:]):
-            self.face(material, tip, Vertex(a.position, a.uv, tangent), Vertex(b.position, b.uv, tangent))
+            self.face(end_material, tip, Vertex(a.position, a.uv, tangent), Vertex(b.position, b.uv, tangent))
 
     def write(self, path, size, cell=(0, 0, 0)):
         positions, uvs, normals = {}, {}, {}
@@ -165,40 +223,39 @@ def bell_profile(length, throat, bore, throat_angle):
     return sample
 
 
-def add_bell(mesh, length, bore, throat, angle, *, vacuum=False, compact=False, shell_scale=1):
+STANDARD_SHELL = ((0, 0, "alloy"), (.18, 0, "alloy"), (.24, 0, "alloy"), (.26, .036, "rim"),
+                  (.30, .036, "rim"), (.32, 0, "rim"), (.55, 0, "alloy"), (.78, 0, "alloy"),
+                  (.975, 0, "alloy"), (.984, .030, "rim"), (1, .030, "rim"))
+COMPACT_SHELL = ((0, 0, "alloy"), (.18, 0, "alloy"), (.26, .036, "rim"), (.32, .036, "rim"),
+                 (.36, 0, "rim"), (.68, 0, "alloy"), (.975, 0, "alloy"), (1, .030, "rim"))
+
+
+def coat(shell, outer):
+    return tuple((t, ridge, outer if material == "alloy" else material) for t, ridge, material in shell)
+
+
+def add_bell(mesh, length, bore, throat, angle, *, shell=STANDARD_SHELL, compact=False, shell_scale=1, wall_ratio=.031):
     sample = bell_profile(length, throat, bore, angle)
     sides = 24
-    wall = (0.020 if vacuum else 0.031) * bore * shell_scale
-    # An upper reinforcement band and a raised rolled edge both follow the bell profile.
-    stations = ((0, 0), (.18, 0), (.24, 0), (.26, .036), (.30, .036), (.32, 0),
-                (.55, 0), (.78, 0), (.975, 0), (.984, .030), (1, .030))
-    inner = (0, .24, .55, .78, 1)
-    if compact:
-        stations = ((0, 0), (.18, 0), (.26, .036), (.32, .036), (.36, 0), (.68, 0), (.975, 0), (1, .030))
-        inner = (0, .18, .68, 1)
-    if vacuum:
-        stations = sorted((*stations, (1 / 3, 0)))
+    wall = wall_ratio * bore * shell_scale
     previous = None
-    start = 0
-    for t, ridge in stations:
+    for t, ridge, material in shell:
         y, radius, slope = sample(t)
         ring = mesh.ring(y, radius + wall + ridge * bore * shell_scale, slope, t, sides)
         if previous is not None:
-            material = "rim" if .26 <= t <= (.36 if compact else .32) or t >= .984 else "alloy"
-            if vacuum and start >= 1 / 3 and material != "rim":
-                material = "graphite"
             mesh.join(previous, ring, material)
         previous = ring
-        start = t
 
     previous = None
+    inner = (0, .18, .68, 1) if compact else (0, .24, .55, .78, 1)
     for t in inner:
         y, radius, slope = sample(t)
         ring = mesh.ring(y, radius, slope, t, sides, inside=True)
         if previous is not None:
             mesh.join(previous, ring, "throat" if t <= .24 else "liner", reverse=True)
         previous = ring
-    mesh.lip(0, bore, bore + wall + .030 * bore * shell_scale, sides, "rim")
+    _, lip_ridge, lip_material = shell[-1]
+    mesh.lip(0, bore, bore + wall + lip_ridge * bore * shell_scale, sides, lip_material)
     mesh.disk(length, throat + wall, sides, "throat", up=False)
     return sample
 
@@ -222,19 +279,42 @@ ENGINES = (
     Engine("small_engine", "Small Engine", "小型发动机", (1, 1, 1), .8, .53, 45, 12000, 320, 250, 25),
     Engine("sea_level_engine", "Sea Level Engine", "海平面发动机", (1, 2, 1), .85, 1.05, 30, 45000, 300, 275, 70),
     Engine("medium_engine", "Medium Engine", "中型发动机", (2, 3, 2), 1.8, 2.05, 30, 150000, 310, 280, 280),
-    Engine("vacuum_engine", "Vacuum Engine", "真空发动机", (3, 3, 3), 2.8, 2.25, 30, 70000, 390, 150, 160),
-    Engine("large_engine", "Large Engine", "大型发动机", (3, 2, 3), 2 * sqrt(5.0625 / pi), 1.32, 48, 80000, 350, 235, 220),
+    Engine("vacuum_engine", "Vacuum Engine", "真空发动机", (3, 6, 3), 2.8, 4.55, 30, 70000, 390, 150, 160),
 )
+QUAD_CENTERS = tuple((x, z) for z in (.75, 2.25) for x in (.75, 2.25))
+QUAD_DIAMETER = 1.2
+QUAD_LENGTH = 1.42
 
 
-def finished_engine(engine):
-    width, height, depth = engine.size
+def pressure_fed(engine):
+    mesh = Mesh(.5, .5)
+    length = engine.length
+    bore = engine.diameter / 2
+    add_bell(mesh, length, bore, .088, engine.angle, shell=coat(COMPACT_SHELL, "plum"), compact=True)
+    mesh.join(mesh.ring(.69, .136, 0, 0, 16), mesh.ring(length, .101, .19, 1, 16), "plum")
+    mesh.cylinder(.72, .665, .205, 16, "steel")
+    mesh.join(mesh.ring(.8, .216, 0, 0, 16), mesh.ring(.691, .229, 0, 1, 16), "foil")
+    mesh.disk(.8, .216, 16, "foil", up=True)
+    for x in (.367, .633):
+        valve = Mesh(x, .52)
+        valve.sphere(.875, .097, "brass")
+        mesh.faces.extend(valve.faces)
+        mesh.pipe(((x, .875, .52), (x, .836, .52), ((.5 + x) / 2, .708, .52)), .027, "brass")
+    for angle in (pi / 2, 7 * pi / 6, 11 * pi / 6):
+        dx, dz = cos(angle), sin(angle)
+        x, z = .5 + .365 * dx, .5 + .365 * dz
+        mesh.pipe(((.5 + .13 * dx, .617, .5 + .13 * dz), (x, .974, z)), .018, "rim")
+        mesh.box((x - .035, .962, z - .035), (x + .035, 1, z + .035), "rim")
+    return mesh
+
+
+def gas_generator(size, diameter, length, angle, *, legacy=False):
+    width, height, depth = size
     cx, cz = width / 2, depth / 2
-    length, diameter = engine.length, engine.diameter
     bore = diameter / 2
     mesh = Mesh(cx, cz)
-    profile = add_bell(mesh, length, bore, diameter * .11, engine.angle,
-                       vacuum=engine.name == "vacuum_engine", compact=engine.name == "small_engine")
+    shell = STANDARD_SHELL if legacy else coat(STANDARD_SHELL, "cooling_tubes")
+    profile = add_bell(mesh, length, bore, diameter * .11, angle, shell=shell)
     head = height - length
 
     def y(fraction):
@@ -259,10 +339,88 @@ def finished_engine(engine):
 
     # The exhaust hugs the asymmetric side of the bell and stops above its outlet.
     exhaust = [(px, y(.38), pz), (px + diameter * .025, y(.11), cz)]
-    for t in (.40, .74):
+    for t in ((.40, .74) if legacy else (.40, .69, .77)):
         py, radius, _ = profile(t)
         exhaust.append((min(cx + radius + diameter * .06, width - diameter * .035), py, cz))
-    mesh.pipe(exhaust, diameter * .025, "graphite")
+    mesh.pipe(exhaust, diameter * .025, "graphite", tip_material=None if legacy else "soot")
+    if not legacy:
+        for dx, dz in ((-1, 0), (0, 1)):
+            base = (cx + .292 * dx, y(.91), cz + .292 * dz)
+            pivot = (cx + .155 * dx, y(.40), cz + .155 * dz)
+            mesh.pipe((base, lerp(base, pivot, .62)), .039, "steel", sides=8)
+            mesh.pipe((lerp(base, pivot, .5), pivot), .021, "rim", sides=8)
+    return mesh
+
+
+def manifold_engine(engine):
+    mesh = Mesh(1, 1)
+    length = engine.length
+    bore = engine.diameter / 2
+    joint = .36
+    stations = sorted((*STANDARD_SHELL, (joint, 0, "alloy")))
+    shell = tuple((t, ridge, ("cooling_tubes" if t <= joint else "medium_extension") if material == "alloy" else material)
+                  for t, ridge, material in stations)
+    profile = add_bell(mesh, length, bore, .198, engine.angle, shell=shell)
+    ring_y, radius, _ = profile(joint)
+    tube = engine.diameter * .04
+    ring_radius = radius + .05
+    mesh.torus(ring_y, ring_radius, tube, "manifold")
+    mesh.cylinder(2.84, length, .267, 16, "copper")
+    for y in (2.18, 2.36, 2.54, 2.72):
+        mesh.cylinder(y + .052, y, .292, 16, "rim")
+    mesh.box((.63, 2.82, .65), (1.37, 3, 1.35), "steel")
+    pump = Mesh(1.50, 1.04)
+    pump.cylinder(2.79, 2.22, .224, 12, "quilt")
+    pump.cylinder(2.87, 2.75, .183, 12, "steel")
+    mesh.faces.extend(pump.faces)
+    mesh.pipe(((1.5, 2.54, 1.04), (1.27, 2.58, 1.04), (1.19, 2.72, 1.04)), .066, "steel")
+    mesh.pipe(((1.51, 2.37, 1.04), (1.68, 2.10, 1.04), (1.70, ring_y + .28, 1.04),
+               (1 + ring_radius, ring_y, 1.04)), .072, "manifold", sides=8)
+    return mesh
+
+
+def expander_engine(engine):
+    mesh = Mesh(1.5, 1.5)
+    shell = ((0, 0, "copper"), (.083, 0, "copper"), (.094, .032, "rim"), (.111, .032, "rim"),
+             (.122, 0, "rim"), (.24, 0, "graphite"), (.375, 0, "graphite"), (.388, .021, "steel"),
+             (.398, .021, "steel"), (.409, 0, "steel"), (.55, 0, "graphite"), (.639, 0, "graphite"),
+             (.650, .021, "steel"), (.661, .021, "steel"), (.672, 0, "steel"), (.78, 0, "graphite"),
+             (.848, 0, "graphite"), (.860, .020, "steel"), (.871, .020, "steel"), (.882, 0, "steel"),
+             (.975, 0, "graphite"), (.984, .030, "rim"), (1, .030, "rim"))
+    length = engine.length
+    add_bell(mesh, length, engine.diameter / 2, .308, engine.angle, shell=shell, wall_ratio=.019)
+    mesh.cylinder(5.12, length, .28, 16, "copper")
+    mesh.cylinder(5.26, 5.08, .303, 16, "rim")
+    mesh.cylinder(5.65, 5.22, .25, 16, "steel")
+    mesh.cylinder(5.71, 5.58, .279, 16, "frost")
+    mesh.cylinder(6, 5.68, .251, 12, "steel")
+    for side in (-1, 1):
+        x = 1.5 + side * .18
+        mid = 1.5 + side * .385
+        z = 1.5 + side * .135
+        mesh.pipe(((x, 5.93, z), (mid, 5.76, z), (mid, 5.38, z),
+                   (1.5 + side * .28, 5.12, z), (x, 5.10, z)), .065, "frost", sides=8)
+    return mesh
+
+
+def quad_engine():
+    mesh = Mesh(1.5, 1.5)
+    mesh.box((.15, 1.92, .15), (2.85, 2, 2.85), "frame")
+    mesh.box((1.35, 1.83, .15), (1.65, 1.92, 2.85), "steel")
+    mesh.box((.15, 1.83, 1.35), (1.35, 1.92, 1.65), "steel")
+    mesh.box((1.65, 1.83, 1.35), (2.85, 1.92, 1.65), "steel")
+    mesh.cylinder(1.91, 1.51, .26, 16, "frame")
+    mesh.cylinder(1.76, 1.68, .303, 16, "rim")
+    shell = coat(COMPACT_SHELL, "cluster_bronze")
+    for x, z in QUAD_CENTERS:
+        chamber = Mesh(x, z)
+        add_bell(chamber, QUAD_LENGTH, QUAD_DIAMETER / 2, .132, 30, shell=shell, compact=True)
+        chamber.cylinder(1.78, QUAD_LENGTH, .171, 16, "copper")
+        chamber.cylinder(1.93, 1.75, .216, 12, "frame")
+        mesh.faces.extend(chamber.faces)
+        pump = (1.5 + (x - 1.5) * .19, 1.79, 1.5 + (z - 1.5) * .19)
+        elbow = (1.5 + (x - 1.5) * .8, 1.825, 1.5 + (z - 1.5) * .8)
+        mesh.pipe((pump, elbow, (x, 1.67, z)), .052, "cluster_bronze", sides=8)
     return mesh
 
 
@@ -321,6 +479,20 @@ def texture(path, material, rgb):
         row = bytearray([0])
         for x in range(size):
             mark = (x % 4 == 0) * -15 + (x % 4 == 1) * 8 if material == "copper" else 0
+            if material == "cooling_tubes":
+                mark += (-28, -10, 11, 17)[x % 4] + (y in (2, 29)) * -9
+            if material == "foil":
+                fold = (x + y * 2 + (y // 5) * 3) % 11
+                mark += (-41, 27, 12, 0, 0, -8, -12, -9, 0, 12, 25)[fold]
+            if material == "quilt":
+                rise, fall = (x + y) % 8, (x - y) % 8
+                mark += -35 if 0 in (rise, fall) else 20 - 4 * (rise + fall)
+            if material == "frost":
+                mark += (y in (5, 6, 17, 18, 29, 30)) * -17 + (x % 5 == 1) * 8
+            if material == "frame":
+                mark += (x in (2, 29) or y in (2, 29)) * 26
+            if material == "cluster_bronze":
+                mark += (x % 8 == 0) * -16 + (y % 16 == 9) * 13
             if material == "alloy":
                 mark += (y in (1, 14, 27)) * 13 - (y in (2, 15, 28)) * 12
             if material == "graphite":
@@ -351,18 +523,11 @@ def generate(out):
 
     english, chinese = (json.loads((BASE / "assets" / MOD / "lang" / (locale + ".json")).read_text(encoding="utf-8"))
                         for locale in ("en_us", "zh_cn"))
-    for engine in ENGINES:
+    builders = (pressure_fed, lambda engine: gas_generator(engine.size, engine.diameter, engine.length, engine.angle),
+                manifold_engine, expander_engine)
+    for engine, build in zip(ENGINES, builders, strict=True):
         width, height, depth = engine.size
-        obj = f"part/engine_bells/{engine.name}"
-        path = assets / "models" / (obj + ".obj")
-        vertices, baked = finished_engine(engine).write(path, engine.size)
-        assert vertices <= (800 if engine.name == "small_engine" else 3000)
-        model(assets, f"part/{engine.name}", obj)
-        print(f"{engine.name}: {vertices} positions, {baked} baked vertices, outlet {engine.diameter:.5f}, "
-              f"length/diameter {engine.length / engine.diameter:.3f}")
-        if engine.name == "large_engine":
-            continue  # Existing display model ID, template, plume, and recipe are identical for old and new stacks.
-
+        write_part(assets, engine.name, build(engine), engine.size, engine.diameter, engine.length)
         key = f"part_template.{MOD}.{engine.name}"
         english[key], chinese[key] = engine.english, engine.chinese
         write_json(data / "part_template" / (engine.name + ".json"), {
@@ -383,6 +548,7 @@ def generate(out):
             "type": f"{MOD}:part_template", "category": "equipment", "template": f"{MOD}:{engine.name}",
             "ingredients": [{"item": "minecraft:blast_furnace"}, {"item": "minecraft:" + ingredient}],
         })
+    generate_large(assets, out)
     for locale, translations in (("en_us", english), ("zh_cn", chinese)):
         write_json(assets / "lang" / (locale + ".json"), translations)
 
@@ -403,6 +569,34 @@ def generate(out):
                 obj = f"block/engine_bells/nozzle_{size}_{x}_{z}"
                 modular_piece(bell, x, z).write(assets / "models" / (obj + ".obj"), (1, 1, 1), (x, 0, z))
                 model(assets, obj, obj, ambientocclusion=False)
+
+
+def write_part(assets, name, mesh, size, diameter, length):
+    obj = f"part/engine_bells/{name}"
+    count, baked = mesh.write(assets / "models" / (obj + ".obj"), size)
+    assert count <= (800 if name == "small_engine" else 3000), (name, count)
+    model(assets, f"part/{name}", obj)
+    print(f"{name}: {count} positions, {baked} baked vertices, outlet {diameter:.5f}, "
+          f"length/diameter {length / diameter:.3f}")
+
+
+def generate_large(assets, out):
+    template = json.loads((BASE / LARGE_TEMPLATE).read_text(encoding="utf-8"))
+    size = template["size"]
+    original = template["engines"][0]
+    legacy_diameter = 2 * sqrt(original["exit_area"] / pi)
+    legacy = gas_generator(size, legacy_diameter, 1.32, 48, legacy=True)
+    # Old stacks still have a single outlet and a stored reference to this model.
+    write_part(assets, "large_engine", legacy, size, legacy_diameter, 1.32)
+    write_part(assets, "large_engine_quad", quad_engine(), size, QUAD_DIAMETER, QUAD_LENGTH)
+    performance = original["performance"] | {"thrust": original["performance"]["thrust"] / len(QUAD_CENTERS)}
+    template["engines"] = [
+        original | {"outlet": {"position": [x, 0, z], "face": "down"}, "performance": performance,
+                    "exit_area": pi * (QUAD_DIAMETER / 2) ** 2}
+        for x, z in QUAD_CENTERS
+    ]
+    template["display_model"] = f"{MOD}:part/large_engine_quad"
+    write_json(out / LARGE_TEMPLATE, template)
 
 
 if __name__ == "__main__":
