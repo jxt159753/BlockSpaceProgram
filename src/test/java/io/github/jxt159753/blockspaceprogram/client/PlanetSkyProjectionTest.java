@@ -14,6 +14,8 @@ import io.github.jxt159753.blockspaceprogram.sky.SkyNetworking.OrbitalView;
 import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaterniond;
+import org.joml.Vector3d;
 import org.junit.Test;
 
 public class PlanetSkyProjectionTest {
@@ -108,6 +110,25 @@ public class PlanetSkyProjectionTest {
                 }
             }
         }
+    }
+
+    @Test
+    public void firstHandoffSkyUsesTheSourceObserverInTheNewCameraAxes() {
+        double seconds = 300;
+        var source = surface(new Vec3(1_000, 5_063, -275), seconds);
+        var target = surface(new Vec3(2_000, 4_900, -285), seconds);
+        var frame = new Quaterniond().rotationAxis(.8, 0, 1, 0);
+        var correction = PlanetSkyProjection.HandoffCorrection.between(source, target, frame);
+        var first = correction.apply(target, 1);
+        assertVector(source.position(), first.position());
+        for (var body : M3.bodies()) {
+            Vec3 center = M3.bodyState(body.id(), seconds).position();
+            Vec3 direction = source.toLocal(center.subtract(source.position())).normalize();
+            var rotated = frame.transform(new Vector3d(direction.x, direction.y, direction.z));
+            assertVector(new Vec3(rotated.x, rotated.y, rotated.z),
+                    first.toLocal(center.subtract(first.position())).normalize());
+        }
+        assertVector(target.position(), correction.apply(target, 0).position());
     }
 
     private static PlanetSkyProjection.Observer surface(Vec3 camera, double seconds) {

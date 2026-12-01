@@ -161,6 +161,9 @@ public final class SableShipCamera {
 
     private static void onPress(Predicate<KeyMapping> matches) {
         var game = Minecraft.getInstance();
+        if (LiveShipHandoff.transparent(game.screen)) {
+            return;
+        }
         boolean loading = game.screen instanceof ReceivingLevelScreen;
         if (game.getOverlay() != null || game.screen != null && !loading) {
             return;

@@ -3,13 +3,22 @@
   "minVersion": "0.8",
   "package": "io.github.jxt159753.blockspaceprogram.experiment.handoff.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["FlightTransferMixin", "OrbitalEntryMixin", "OrbitalRegionMixin", "ServerTickTraceMixin"],
-  "client": [
-    "ClientLevelTraceMixin", "ClientPacketTraceMixin", "FlightSoundAccess", "FlightSoundsMixin",
-    "GameCameraMixin", "GameCameraMixin$MouseMixin", "IrisPipelineTraceMixin", "LegacyHandoffMixin", "LevelLoadTraceMixin",
-    "LoadedSurfaceMixin", "PartsRenderMixin", "PlanetSkyMixin", "PlumePhaseMixin", "PreviewCameraAccess",
-    "RendererResetTraceMixin", "SoundEngineAccess", "SoundManagerAccess", "TerrainViewAreaMixin",
-    "TerrainVertexBufferMixin"
+  "mixins": [
+    "FlightTransferMixin",
+    "FlightTransferMixin$Network",
+    "OrbitalEntryMixin",
+    "ServerTickTraceMixin"
   ],
-  "injectors": { "defaultRequire": 1 }
+  "client": [
+    "ClientLevelTraceMixin",
+    "ClientPacketTraceMixin",
+    "IrisPipelineTraceMixin",
+    "LegacyHandoffMixin",
+    "LiveHandoffTraceMixin",
+    "LevelLoadTraceMixin",
+    "RendererResetTraceMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

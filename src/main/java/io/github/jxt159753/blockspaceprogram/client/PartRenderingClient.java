@@ -4,6 +4,9 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
+import java.util.BitSet;
+import java.util.function.IntUnaryOperator;
 import io.github.jxt159753.blockspaceprogram.assembly.PartPose;
 import io.github.jxt159753.blockspaceprogram.assembly.PlacedPartEntity;
 import java.io.IOException;
@@ -147,6 +150,16 @@ public final class PartRenderingClient {
         }
     }
 
+    static void renderShipParts(ShipDesign design, BitSet damage, PoseStack poses, MultiBufferSource buffers,
+            boolean flying, IntUnaryOperator light) {
+        for (int index = 0; index < design.nodes().size(); index++) {
+            var node = design.nodes().get(index);
+            if (node.part() != null || node.shell() != null && !damage.get(index)) {
+                AssemblyViewport.renderPart(node, poses, buffers, light.applyAsInt(index), flying);
+            }
+        }
+    }
+
     private static final class AssembledShipRenderer extends EntityRenderer<AssembledShipEntity> {
         private AssembledShipRenderer(EntityRendererProvider.Context context) {
             super(context);
@@ -169,6 +182,9 @@ public final class PartRenderingClient {
         @Override
         public void render(AssembledShipEntity entity, float yaw, float partialTick, PoseStack poses,
                 MultiBufferSource buffers, int light) {
+            if (LiveShipHandoff.hides(entity.getUUID())) {
+                return;
+            }
             var design = entity.design();
             if (design != null) {
                 poses.pushPose();
@@ -180,17 +196,8 @@ public final class PartRenderingClient {
                 if (!flying && design.hasHull()) {
                     PartMeshRenderer.renderHull(design, poses, buffers, light);
                 }
-                var damage = entity.damagedParts();
-                for (int index = 0; index < design.nodes().size(); index++) {
-                    var node = design.nodes().get(index);
-                    var part = node.part();
-                    if (part != null || node.shell() != null && !damage.get(index)) {
-                        int partLight = sable && part != null
-                                && (part.displayModel().isPresent() || part.proceduralTank().isPresent())
-                                ? SableShipRendering.partLight(entity, node, partialTick, light) : light;
-                        AssemblyViewport.renderPart(node, poses, buffers, partLight, flying);
-                    }
-                }
+                renderShipParts(design, entity.damagedParts(), poses, buffers, flying, index -> sable
+                        ? SableShipRendering.partLight(entity, design.nodes().get(index), partialTick, light) : light);
                 if (flying) {
                     ReentryFlameRenderer.render(entity, design, partialTick, poses, buffers);
                     EnginePlumeRenderer.render(entity, design, partialTick, poses, buffers);

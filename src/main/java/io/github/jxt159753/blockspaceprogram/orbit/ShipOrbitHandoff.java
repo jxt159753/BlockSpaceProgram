@@ -336,13 +336,14 @@ final class ShipOrbitHandoff {
             return requestHandoffChunks(level, frame.dimensionPosition(), ship.activeFlight().handoffRadius() + 1);
         }
 
-        boolean transfer(AssembledShipEntity ship) {
+        boolean transfer(AssembledShipEntity ship, long orbitTicks) {
             var flight = ship.activeFlight();
             var before = flight.motion();
             var localToInertial = OrbitalRegion.toInertialRotation();
             var motion = toDimension(frame, WorldWrapping.in(level).fold(frame.dimensionPosition()), velocity,
                     new Quaterniond(localToInertial).mul(before.orientation()), OrbitalRegion.toInertial(before.angularVelocity()));
-            return flight.transfer(level, motion, frame.dimensionToInertialRotation().conjugate().mul(localToInertial), true) != null;
+            return flight.transfer(level, motion, frame.dimensionToInertialRotation().conjugate().mul(localToInertial),
+                    true, orbitTicks, null, null) != null;
         }
     }
 

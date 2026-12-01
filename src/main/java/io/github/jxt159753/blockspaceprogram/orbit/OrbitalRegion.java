@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.orbit;
 import com.mojang.logging.LogUtils;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.HandoffRegion;
 import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight;
 import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight.Motion;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipServerConfig;
@@ -271,7 +272,10 @@ public final class OrbitalRegion {
                 motion.angularVelocity().z));
         var local = frame.localMotion(absolute, new Quaterniond(rotation).mul(motion.orientation()),
                 new Vec3(angular.x, angular.y, angular.z));
-        var restored = ship.activeFlight().transfer(space, local, transform, false);
+        var reference = region.reference == null ? orbit : region.reference;
+        var view = new HandoffRegion(region.origin, Orbit.CODEC.encodeStart(NbtOps.INSTANCE, reference).getOrThrow());
+        var restored = ship.activeFlight().transfer(space, local, transform, false, data.orbitTicks(), view,
+                frame.gravity(local.center()));
         if (restored == null) {
             return false;
         }
@@ -393,7 +397,7 @@ public final class OrbitalRegion {
                     }
                     pendingDescents.remove(id);
                     var propellant = ship.propellant();
-                    if (descent.transfer(ship)) {
+                    if (descent.transfer(ship, data.orbitTicks())) {
                         region.members.remove(id);
                         assignments.remove(id);
                         transferred = true;

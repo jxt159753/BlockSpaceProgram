@@ -22,6 +22,9 @@ uniform float TerrainClip;
 uniform vec2 CloudRotation;
 uniform sampler2D SurfaceMap;
 uniform sampler2D LoadedSurface;
+uniform sampler2D LoadedSurfaceFade;
+uniform float SurfaceOverlayOpacity;
+uniform int SurfaceTileFading;
 uniform float SurfaceCircumference;
 // World center and its toroidal texture coordinates, in blocks.
 uniform vec4 OverlayCenter;
@@ -143,7 +146,8 @@ vec4 loadedSurface(vec4 base, vec3 normal, vec2 uv, float footprint) {
     float blocks = footprint * SurfaceCircumference / (TWO_PI * max(0.001, length(normal.xz)));
     vec4 top = textureLod(LoadedSurface, p / size, log2(max(1.0, blocks)));
     top.a = clamp((255.0 * top.a - 128.0) / 127.0, 0.0, 1.0);
-    return mix(base, top, smoothstep(0.0, 6.0, edge));
+    float fade = SurfaceTileFading == 0 ? 1.0 : texelFetch(LoadedSurfaceFade, ivec2(mod(p, size) / 16.0), 0).r;
+    return mix(base, top, smoothstep(0.0, 6.0, edge) * fade * SurfaceOverlayOpacity);
 }
 
 // Basin centers and chord radii. Overlapping basins form the larger maria.

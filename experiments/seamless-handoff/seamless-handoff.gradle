@@ -1,53 +1,9 @@
-import groovy.json.JsonOutput
-import groovy.json.JsonSlurper
-
 def experiment = 'experiments/seamless-handoff'
 def mode = providers.gradleProperty('handoffMode').getOrElse('live')
 def run = providers.gradleProperty('handoffRun').getOrElse(mode)
-def shaderSource = file('src/main/resources/assets/blockspaceprogram/shaders/core')
-def generated = layout.buildDirectory.dir('generated/seamlessHandoff')
-
-def generateShader = tasks.register('generateHandoffShader') {
-    def programFile = new File(shaderSource, 'planet_sky.json')
-    def fragmentFile = new File(shaderSource, 'planet_sky.fsh')
-    inputs.files(programFile, fragmentFile)
-    outputs.dir(generated)
-    doLast {
-        def directory = generated.get().dir('assets/bsp_seamless_handoff/shaders/core').asFile
-        directory.mkdirs()
-        def program = new JsonSlurper().parse(programFile)
-        program.fragment = 'bsp_seamless_handoff:planet_sky'
-        program.samplers.add([name: 'LoadedSurfaceAge'])
-        program.uniforms.add([name: 'LoadedSurfaceWeight', type: 'float', count: 1, values: [1.0]])
-        program.uniforms.add([name: 'LoadedSurfaceFades', type: 'int', count: 1, values: [0]])
-        new File(directory, 'planet_sky.json').setText(JsonOutput.toJson(program), 'UTF-8')
-
-        def fragment = fragmentFile.getText('UTF-8')
-        def blend = 'return mix(base, top, smoothstep(0.0, 6.0, edge));'
-        if (!fragment.contains(blend)) {
-            throw new GradleException('Planet sky shader no longer provides the loaded surface blend')
-        }
-        fragment = fragment.replace('uniform sampler2D LoadedSurface;',
-                '''uniform sampler2D LoadedSurface;
-uniform sampler2D LoadedSurfaceAge;
-uniform float LoadedSurfaceWeight;
-uniform int LoadedSurfaceFades;''')
-                .replace(blend, '''float weight = LoadedSurfaceWeight;
-    if (LoadedSurfaceFades != 0) {
-        ivec2 tile = ivec2(floor(mod(p, size) / 16.0));
-        weight *= texelFetch(LoadedSurfaceAge, tile, 0).r;
-    }
-    return mix(base, top, weight * smoothstep(0.0, 6.0, edge));''')
-        new File(directory, 'planet_sky.fsh').setText(fragment, 'UTF-8')
-    }
-}
-
 sourceSets.main.java.srcDir "${experiment}/java"
-sourceSets.main.resources.srcDirs "${experiment}/resources", generated
+sourceSets.main.resources.srcDir "${experiment}/resources"
 sourceSets.test.java.srcDir "${experiment}/test"
-tasks.named('processResources') {
-    dependsOn generateShader
-}
 tasks.named('generateModMetadata', ProcessResources) {
     inputs.property('seamlessHandoff', true)
     doLast { task ->
@@ -63,6 +19,7 @@ neoForge.runs.register('seamlessHandoffServer') {
     server()
     gameDirectory = file("runs/seamlessHandoff/${run}/server")
     programArgument '--nogui'
+    systemProperty 'bsp.handoff.stallMillis', providers.gradleProperty('handoffStallMillis').getOrElse('0')
     systemProperty 'bsp.handoff.mode', mode
     systemProperty 'bsp.handoff.fixture', providers.gradleProperty('handoffFixture').isPresent().toString()
 }

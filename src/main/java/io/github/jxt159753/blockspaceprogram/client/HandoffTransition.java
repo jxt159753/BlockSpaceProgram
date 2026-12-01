@@ -14,6 +14,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.ReceivingLevelScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -33,7 +34,8 @@ import org.lwjgl.opengl.GL30;
 
 @EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID, value = Dist.CLIENT)
 public final class HandoffTransition {
-    private static final long SHOW_HINT_MS = 750;
+    static final long SHOW_HINT_MS = 5_000;
+    static final Component WAITING = Component.translatable("flight.blockspaceprogram.handoff_waiting");
     private static final long LEVEL_CAMERA_MS = 400;
     @Nullable private static HandoffTransition active;
 
@@ -60,6 +62,7 @@ public final class HandoffTransition {
     }
 
     public static void receive(Handoff marker) {
+        LiveShipHandoff.clear();
         clear();
         var game = Minecraft.getInstance();
         var camera = game.gameRenderer.getMainCamera();
@@ -98,6 +101,10 @@ public final class HandoffTransition {
     }
 
     private static ReceivingLevelScreen screen(boolean enteringOrbit, BooleanSupplier ready, ReceivingLevelScreen.Reason reason) {
+        var live = LiveShipHandoff.screen(enteringOrbit, ready, reason);
+        if (live != null) {
+            return live;
+        }
         var transition = active;
         if (transition == null || transition.revealed != 0
                 || enteringOrbit != transition.marker.target().equals(BlockSpaceProgram.ORBITAL_SPACE.location())) {
@@ -262,10 +269,9 @@ public final class HandoffTransition {
 
         @Override
         public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-            if (transition.image == null || Util.getMillis() - transition.started >= SHOW_HINT_MS) {
-                super.render(graphics, mouseX, mouseY, partialTick);
-            } else {
-                renderBackground(graphics, mouseX, mouseY, partialTick);
+            renderBackground(graphics, mouseX, mouseY, partialTick);
+            if (Util.getMillis() - transition.started >= SHOW_HINT_MS) {
+                graphics.drawString(font, WAITING, 8, 8, 0xFFFFFF);
             }
         }
 

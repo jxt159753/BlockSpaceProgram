@@ -401,6 +401,7 @@
   "flight.blockspaceprogram.parachute.full_open": "全开",
   "flight.blockspaceprogram.stage": "第 %s 级",
   "flight.blockspaceprogram.stage_waiting": "等待第 1 级",
+  "flight.blockspaceprogram.handoff_waiting": "正在等待飞船抵达……",
   "flight.blockspaceprogram.stage_failed": "分级分离失败。请重试。",
   "flight.blockspaceprogram.landing_legs_grounded": "支腿已接地，无法收起。",
   "caption.blockspaceprogram.liftoff": "起飞",

@@ -307,6 +307,7 @@ public final class PlanetSkyClient {
             } else if (home != null) {
                 observer = PlanetSkyProjection.onSurface(system, home, planet, position, seconds);
             }
+            observer = LiveShipHandoff.correctSky(observer);
         }
         float density = region == null ? (float) Math.sqrt(planet.relativeDensityAt(position.y)) : 0;
         if (density > 0 && (isFoggy || observer == null)) {
@@ -397,6 +398,7 @@ public final class PlanetSkyClient {
         shader.safeGetUniform("CloudRotation").set((float) Math.cos(cloudAngle), (float) Math.sin(cloudAngle));
         shader.setSampler("SurfaceMap", null);
         shader.setSampler("LoadedSurface", null);
+        shader.setSampler("LoadedSurfaceFade", null);
         shader.safeGetUniform("SurfaceCircumference").set(0.0F);
         return starBrightness;
     }
@@ -447,7 +449,7 @@ public final class PlanetSkyClient {
                 Vec3 primeMeridian = observer.toLocal(PlanetFrame.primeMeridian(system, body, seconds));
                 double altitude = (eye == observer.position() ? distance : eye.distanceTo(center)) - body.radius();
                 visible.add(new Disc(mode, direction, primeMeridian, body.radius(), distance, altitude, body.id(),
-                        properties, local ? PlanetFrame.worldWidth(body) : 0));
+                        properties, local || localDimension == null ? PlanetFrame.worldWidth(body) : 0));
             }
         }
         visible.sort(Comparator.comparingDouble(Disc::distance).reversed());
@@ -465,8 +467,9 @@ public final class PlanetSkyClient {
 
     private static void drawBody(Disc disc, boolean useSurfaceMap) {
         shader.safeGetUniform("SurfaceCircumference").set(0.0F);
+        shader.safeGetUniform("SurfaceTileFading").set(0);
         shader.setSampler("LoadedSurface", null);
-        if (disc.surfaceWidth() > 0) LoadedSurface.bind(shader, disc.dimension(), disc.surfaceWidth());
+        shader.setSampler("LoadedSurfaceFade", null);
         var appearance = appearance(disc.dimension());
         double relativeRadius = disc.radius() / disc.distance();
         if (disc.mode() == ROCKY_BODY) {
@@ -492,6 +495,12 @@ public final class PlanetSkyClient {
         }
         shader.safeGetUniform("SurfaceDetailStrength").set(appearance.surfaceDetailStrength());
         var map = appearance.surfaceMap();
+        if (useSurfaceMap && disc.surfaceWidth() > 0) {
+            var level = Minecraft.getInstance().level;
+            float opacity = level != null && level.dimension().equals(BlockSpaceProgram.ORBITAL_SPACE)
+                    ? 1 - SurfaceMapBlend.proceduralWeight(disc.altitude(), map.blendStart(), map.blendEnd()) : 1;
+            LoadedSurface.bind(shader, disc.dimension(), disc.surfaceWidth(), opacity);
+        }
         var texture = useSurfaceMap && map.enabled() ? SurfaceMapClient.texture(disc.dimension()) : null;
         float weight = texture == null ? 0 : 1 - SurfaceMapBlend.proceduralWeight(
                 disc.altitude(), map.blendStart(), map.blendEnd());
