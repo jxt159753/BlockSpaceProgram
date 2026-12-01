@@ -227,6 +227,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 涉及 Sable 的功能，还要在不装 Sable 的专用服上确认模组能加载，功能按设计退化。
 - 涉及存档的改动，须完整重启服务器后再核对一遍。
 - 客户端画面如果只通过了编译、没有进游戏看过，在 PR 中注明「待复测」。
+- 脚本在后台启动的验证客户端不抓鼠标，以免把维护者的鼠标限制在窗口里或移到窗口中央。探针模组用客户端 mixin 在 `MouseHandler#grabMouse` 开头取消调用，由 JVM 参数 `-Dbspqa.noMouseGrab=true` 开关，启动脚本默认传入。视角用 `setYRot` 和 `setXRot` 设定。不要改用 `releaseMouse()`，它会先把鼠标移到窗口中央。需要手动操作时，启动时去掉这个参数。这个 mixin 只放在 `runs/` 下的探针里，不进 `src/`。
 
 ### PR 与 issue 更新
 
