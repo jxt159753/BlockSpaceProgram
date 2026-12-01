@@ -33,6 +33,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
+import org.joml.Vector3f;
 
 final class ReentryFlameRenderer {
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID,
@@ -147,7 +148,7 @@ final class ReentryFlameRenderer {
             return;
         }
         double length = mesh.size() * wakeLengthFactor(heat);
-        float strength = brightness * heat * smooth((heat - WAKE_THRESHOLD) / 0.16F);
+        float strength = 0.72F * brightness * heat * smooth((heat - WAKE_THRESHOLD) / 0.16F);
         for (var ribbon : mesh.wake()) {
             drawWake(buffer, pose, flow, ribbon, length, phase, strength);
         }
@@ -166,6 +167,14 @@ final class ReentryFlameRenderer {
         float endU = u + (float) Math.sqrt(ribbon.lengthSquared()) * 0.55F;
         float middleU = (u + endU) * 0.5F;
         var middle = ribbon.a().lerp(ribbon.b(), 0.5, new Vector3d());
+        // Fade edge-on ribbons so their visible width does not collapse into a bright line.
+        var eye = pose.pose().transformPosition(new Vector3f((float) middle.x, (float) middle.y, (float) middle.z));
+        var plane = ribbon.b().sub(ribbon.a(), new Vector3d()).cross(flow);
+        var normal = pose.pose().transformDirection(new Vector3f((float) plane.x, (float) plane.y, (float) plane.z));
+        float magnitude = eye.length() * normal.length();
+        if (magnitude > 0) {
+            brightness *= smooth(Math.abs(normal.dot(eye) / magnitude) / 0.40F);
+        }
         var outward = new Vector3d(ribbon.outward()).fma(-ribbon.outward().dot(flow), flow);
         var farOffset = wakeOffset(flow, outward, length, WAKE[0]);
         var point = new Vector3d();
