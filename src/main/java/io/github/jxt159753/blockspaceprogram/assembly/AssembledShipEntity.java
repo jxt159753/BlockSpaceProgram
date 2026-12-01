@@ -387,7 +387,8 @@ public final class AssembledShipEntity extends Entity {
         return damagedParts().cardinality();
     }
 
-    BitSet damagedParts() {
+    /** Returns a snapshot of the synced damage bits in design node order. */
+    public BitSet damagedParts() {
         return BitSet.valueOf(entityData.get(DAMAGED_PARTS).getLongArray(DAMAGE));
     }
 
