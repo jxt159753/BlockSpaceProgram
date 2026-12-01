@@ -1,0 +1,4 @@
+on frames=1102 median=3.553 p95=6.328 ms
+off frames=1390 median=2.792 p95=5.151 ms
+off frames=1347 median=2.728 p95=5.239 ms
+on frames=1300 median=3.074 p95=5.004 ms
