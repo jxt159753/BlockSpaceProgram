@@ -103,7 +103,7 @@ final class ReentryFlameRenderer {
         state.update(design, ship.damagedParts(), wind.normalize(), tick);
 
         double seconds = tick / TICKS_PER_SECOND;
-        int seed = EnginePlumeRenderer.animationSeed(ship.getId());
+        int seed = EnginePlumeRenderer.animationSeed(ship.getUUID());
         float jitter = EnginePlumeRenderer.jitter(seconds, seed);
         float phase = (float) Mth.frac(seed * 0x1.0p-24 - seconds * FLOW_LENGTHS_PER_SECOND * FLOW_REPEATS);
         var target = BlockSpaceProgram.isIrisShaderPackInUse() ? AFTER_SKY : buffers;

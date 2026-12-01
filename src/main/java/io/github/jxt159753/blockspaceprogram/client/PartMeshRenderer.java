@@ -88,7 +88,24 @@ public final class PartMeshRenderer {
     }
 
     static void renderHull(ShipDesign design, PoseStack poses, MultiBufferSource buffers, int light) {
-        var mesh = getMesh(design, design.hullBlockCount(), (cutout, translucent) -> {
+        renderMesh(hullMesh(design), poses, buffers, light);
+    }
+
+    static void renderHandoffHull(ShipDesign design, PoseStack poses, MultiBufferSource.BufferSource buffers, int light) {
+        var mesh = hullMesh(design);
+        if (!BlockSpaceProgram.isIrisShaderPackInUse()) {
+            renderMesh(mesh, poses, buffers, light);
+            return;
+        }
+        // Sable draws hull blocks in the terrain pass. The entity sheets use different lighting in shader packs.
+        drawBuffered(mesh.cutout(), RenderType.cutoutMipped(), poses.last(), buffers, light, OverlayTexture.NO_OVERLAY, -1);
+        buffers.endBatch(RenderType.cutoutMipped());
+        drawBuffered(mesh.translucent(), RenderType.translucent(), poses.last(), buffers, light, OverlayTexture.NO_OVERLAY, -1);
+        buffers.endBatch(RenderType.translucent());
+    }
+
+    private static Mesh hullMesh(ShipDesign design) {
+        return getMesh(design, design.hullBlockCount(), (cutout, translucent) -> {
             var blocks = new ArrayList<BakedPart.StructureBlock>();
             for (var node : design.nodes()) {
                 if (node.hull() != null) {
@@ -100,7 +117,6 @@ public final class PartMeshRenderer {
             int minY = Mth.floor(bounds.minY);
             bakeBlocks(new PartBlockView(blocks, minY, Mth.ceil(bounds.maxY) - minY), false, cutout, translucent);
         });
-        renderMesh(mesh, poses, buffers, light);
     }
 
     static void renderShell(RevolvedShell shell, PoseStack poses, MultiBufferSource buffers, int light) {

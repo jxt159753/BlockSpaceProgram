@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.client.FlightCaptionClient;
 import io.github.jxt159753.blockspaceprogram.client.HandoffTransition;
+import io.github.jxt159753.blockspaceprogram.client.LiveShipHandoff;
 import io.github.jxt159753.blockspaceprogram.client.SeatedPlayerRotation;
 import io.github.jxt159753.blockspaceprogram.client.ShipExplosionEffects;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
@@ -17,6 +18,7 @@ import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -54,6 +56,12 @@ public final class AssemblyNetworking {
         registrar.optional().playToClient(Handoff.TYPE, Handoff.CODEC, (payload, context) -> {
             SeatedPlayerRotation.captureHandoff(payload);
             HandoffTransition.receive(payload);
+        });
+        registrar.optional().playToClient(LiveHandoff.TYPE, LiveHandoff.CODEC, (payload, context) -> {
+            SeatedPlayerRotation.captureHandoff(payload.marker());
+            if (!LiveShipHandoff.receive(payload)) {
+                HandoffTransition.receive(payload.marker());
+            }
         });
         registrar.optional().playToClient(ShipExplosion.TYPE, ShipExplosion.CODEC,
                 (payload, context) -> ShipExplosionEffects.receive(payload, false));
@@ -193,10 +201,14 @@ public final class AssemblyNetworking {
         }
     }
 
-    static void sendHandoff(ServerPlayer player, AssembledShipEntity destination, Quaterniondc rotation, boolean seated) {
-        if (NetworkRegistry.hasChannel(player.connection, Handoff.TYPE.id())) {
-            PacketDistributor.sendToPlayer(player, new Handoff(destination.level().dimension().location(),
-                    destination.getUUID(), destination.getId(), new Quaternionf(rotation), seated));
+    static void sendHandoff(ServerPlayer player, AssembledShipEntity destination, Quaterniondc rotation,
+            boolean seated, @Nullable HandoffState state) {
+        var marker = new Handoff(destination.level().dimension().location(), destination.getUUID(),
+                destination.getId(), new Quaternionf(rotation), seated);
+        if (state != null && NetworkRegistry.hasChannel(player.connection, LiveHandoff.TYPE.id())) {
+            PacketDistributor.sendToPlayer(player, new LiveHandoff(marker, state));
+        } else if (NetworkRegistry.hasChannel(player.connection, Handoff.TYPE.id())) {
+            PacketDistributor.sendToPlayer(player, marker);
         }
     }
 
@@ -295,6 +307,43 @@ public final class AssemblyNetworking {
 
         @Override
         public Type<Handoff> type() {
+            return TYPE;
+        }
+    }
+
+    public record HandoffRegion(Vec3 origin, Tag reference) {
+        private static final StreamCodec<FriendlyByteBuf, HandoffRegion> CODEC = StreamCodec.of((buffer, region) -> {
+            buffer.writeVec3(region.origin());
+            buffer.writeNbt(region.reference());
+        }, buffer -> new HandoffRegion(buffer.readVec3(), buffer.readNbt()));
+    }
+
+    public record HandoffState(long orbitTicks, UUID plot, Vec3 sourceAnchor, Vec3 center, Vec3 anchor,
+                               Quaternionf orientation, Vec3 velocity, Vec3 acceleration, Vec3 angularVelocity,
+                               @Nullable HandoffRegion region) {}
+
+    // The original channel still negotiates with clients that only support the frozen handoff.
+    public record LiveHandoff(Handoff marker, HandoffState state) implements CustomPacketPayload {
+        private static final Type<LiveHandoff> TYPE = payloadType("flight_handoff_live");
+        static final StreamCodec<FriendlyByteBuf, LiveHandoff> CODEC = StreamCodec.of((buffer, handoff) -> {
+            Handoff.CODEC.encode(buffer, handoff.marker());
+            var state = handoff.state();
+            buffer.writeVarLong(state.orbitTicks());
+            buffer.writeUUID(state.plot());
+            buffer.writeVec3(state.sourceAnchor());
+            buffer.writeVec3(state.center());
+            buffer.writeVec3(state.anchor());
+            buffer.writeQuaternion(state.orientation());
+            buffer.writeVec3(state.velocity());
+            buffer.writeVec3(state.acceleration());
+            buffer.writeVec3(state.angularVelocity());
+            buffer.writeNullable(state.region(), HandoffRegion.CODEC::encode);
+        }, buffer -> new LiveHandoff(Handoff.CODEC.decode(buffer), new HandoffState(buffer.readVarLong(),
+                buffer.readUUID(), buffer.readVec3(), buffer.readVec3(), buffer.readVec3(), buffer.readQuaternion(),
+                buffer.readVec3(), buffer.readVec3(), buffer.readVec3(), buffer.readNullable(HandoffRegion.CODEC::decode))));
+
+        @Override
+        public Type<LiveHandoff> type() {
             return TYPE;
         }
     }

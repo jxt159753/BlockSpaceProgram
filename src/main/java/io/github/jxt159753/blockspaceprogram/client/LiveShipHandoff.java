@@ -1,0 +1,535 @@
+package io.github.jxt159753.blockspaceprogram.client;
+
+import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.LiveHandoff;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
+import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
+import io.github.jxt159753.blockspaceprogram.orbit.Orbit;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSavedData;
+import io.github.jxt159753.blockspaceprogram.sky.SkyNetworking.OrbitalView;
+import java.util.BitSet;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.BooleanSupplier;
+import net.minecraft.Util;
+import net.minecraft.client.Camera;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.ReceivingLevelScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Quaterniond;
+import org.joml.Quaterniondc;
+import org.joml.Quaternionf;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
+
+@EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID, value = Dist.CLIENT)
+public final class LiveShipHandoff {
+    private static final long MATCH_NS = 150_000_000L;
+    private static final long CAMERA_CONTINUITY_NS = 500_000_000L;
+    private static final double CAMERA_STEP_BLOCKS = 0.04;
+    private static final double CAMERA_STEP_RADIANS = Math.toRadians(0.15);
+    private static @Nullable SourceFrame lastFrame;
+    private static @Nullable LiveHandoff pending;
+    private static long receivedAt;
+    private static @Nullable LiveShipHandoff active;
+
+    private final LiveHandoff payload;
+    private final ClientLevel target;
+    private final HandoffMotion.Pose initial;
+    private final Vector3d center;
+    private final Vector3d plotAnchor;
+    private final @Nullable PlanetSkyProjection.Observer sourceSky;
+    private final Vector3d eyeOffset;
+    private final Vector3d focus;
+    private final Quaterniond viewOffset;
+    private final CameraType view;
+    private final ShipDesign design;
+    private final BitSet damage;
+    private final int hullLight;
+    private final int[] lights;
+    private final EnginePlumeRenderer.Visuals plumes;
+    private final @Nullable ShipFlightClient.Hud hud;
+    private final boolean pilot;
+    private final long started = Util.getMillis();
+    private HandoffMotion.Pose pose;
+    private @Nullable ShipSoundClient.FlightSounds loops;
+    private long sampleTicks;
+    private long sampleAt;
+    private long frameAt;
+    private boolean drewProxy;
+    private double presented;
+    private long trackingAt;
+    private long matchingAt;
+    private @Nullable HandoffMotion.Pose matchStart;
+    private long matchedAt;
+    private double yaw;
+    private double pitch;
+    private final float initialPitch;
+    private @Nullable HandoffMotion.Pose cameraLocal;
+    private @Nullable PlanetSkyProjection.HandoffCorrection skyCorrection;
+    private double matchWeight;
+
+    private LiveShipHandoff(LiveHandoff payload, ClientLevel target, SourceFrame source, Minecraft game) {
+        this.payload = payload;
+        this.target = target;
+        var state = payload.state();
+        var ship = source.ship();
+        design = ship.design();
+        damage = ship.damagedParts();
+        view = source.view();
+        initialPitch = game.player.getXRot();
+        pilot = ship.getFirstPassenger() == game.player;
+        sampleTicks = state.orbitTicks();
+        sampleAt = System.nanoTime();
+        Vec3 oldAnchor = position(source.pose().anchor());
+        var wrapping = WorldWrapping.in(ship.level());
+        Vec3 sourceAnchor = wrapping.nearestCopy(oldAnchor, state.sourceAnchor());
+        Vec3 oldEye = wrapping.nearestCopy(oldAnchor, source.eye());
+        initial = HandoffMotion.transform(source.pose(), new Quaterniond(payload.marker().rotation()),
+                vector(sourceAnchor), vector(state.anchor()));
+        var targetOrientation = new Quaterniond(state.orientation());
+        plotAnchor = targetOrientation.conjugate().transform(vector(state.anchor().subtract(state.center())));
+        sourceSky = PlanetSkyProjection.atCamera(ClientOrbitalState.system(), ship.level().dimension().location(),
+                source.orbitalView(), source.eye(), state.orbitTicks() / (double) OrbitalSavedData.TICKS_PER_SECOND);
+        pose = initial;
+        var poseCorrection = new Quaterniond(initial.orientation()).mul(new Quaterniond(state.orientation()).conjugate());
+        center = new Vector3d(initial.anchor()).add(poseCorrection.transform(vector(state.center().subtract(state.anchor()))));
+        var inverse = new Quaterniond(source.pose().orientation()).conjugate();
+        eyeOffset = inverse.transform(vector(oldEye.subtract(oldAnchor)));
+        viewOffset = inverse.mul(new Quaterniond(source.rotation()));
+        var forward = viewOffset.transform(new Vector3d(0, 0, -1));
+        double zoom = forward.dot(vector(design.bounds().getCenter()).sub(eyeOffset));
+        focus = new Vector3d(eyeOffset).fma(Math.max(0, zoom), forward);
+        int baseLight = game.getEntityRenderDispatcher().getPackedLightCoords(ship, source.partialTick());
+        hullLight = LevelRenderer.getLightColor(ship.level(), BlockPos.containing(oldAnchor));
+        lights = design.nodes().stream().mapToInt(node -> SableShipRendering.partLight(ship, node,
+                source.partialTick(), baseLight)).toArray();
+        plumes = EnginePlumeRenderer.Visuals.capture(ship);
+        hud = !payload.marker().seated() ? null : ShipFlightClient.Hud.capture(ship, game.level);
+        loops = ShipSoundClient.takeLoops(ship);
+        FlightCaptionClient.pauseForHandoff();
+    }
+
+    public static boolean receive(LiveHandoff payload) {
+        clear();
+        var game = Minecraft.getInstance();
+        if (game.level == null || game.player == null || !ModList.get().isLoaded("sable")
+                || game.level.dimension().location().equals(payload.marker().target())
+                || game.screen != null || lastFrame == null || !lastFrame.ship().getUUID().equals(payload.marker().ship())) {
+            return false;
+        }
+        HandoffTransition.clear();
+        pending = payload;
+        receivedAt = Util.getMillis();
+        return true;
+    }
+
+    public static void beforeLevelChange(ClientLevel level) {
+        var payload = pending;
+        clear();
+        if (payload == null || !level.dimension().location().equals(payload.marker().target())) {
+            return;
+        }
+        var game = Minecraft.getInstance();
+        var source = lastFrame;
+        if (source != null && source.ship().level() == game.level && source.ship().design() != null
+                && source.ship().getUUID().equals(payload.marker().ship())) {
+            active = new LiveShipHandoff(payload, level, source, game);
+        } else {
+            HandoffTransition.receive(payload.marker());
+        }
+    }
+
+    public static void afterLevelChange(ClientLevel level) {
+        var t = active;
+        if (t == null || level != t.target) {
+            return;
+        }
+        lastFrame = null;
+        var state = t.payload.state();
+        ClientOrbitalState.receiveClock(state.orbitTicks());
+        var region = state.region();
+        if (region != null) {
+            Optional<Orbit> reference = Orbit.CODEC.parse(NbtOps.INSTANCE, region.reference()).result();
+            PlanetSkyClient.receiveOrbitalView(new OrbitalView(t.payload.marker().target(), region.origin(), reference));
+        }
+        if (!level.dimension().equals(BlockSpaceProgram.ORBITAL_SPACE)) {
+            LoadedSurface.beginDescent(level);
+        }
+        if (t.sourceSky != null) {
+            var sky = PlanetSkyProjection.atCamera(ClientOrbitalState.system(), t.payload.marker().target(),
+                    PlanetSkyClient.orbitalViewIn(level), t.attachedView().position(), orbitSeconds());
+            if (sky != null) {
+                t.skyCorrection = PlanetSkyProjection.HandoffCorrection.between(t.sourceSky, sky,
+                        new Quaterniond(t.payload.marker().rotation()));
+            }
+        }
+    }
+
+    static PlanetSkyProjection.@Nullable Observer correctSky(PlanetSkyProjection.@Nullable Observer observer) {
+        var t = proxy();
+        return observer == null || t == null || t.skyCorrection == null ? observer
+                : t.skyCorrection.apply(observer, 1 - t.matchWeight);
+    }
+
+    static @Nullable ReceivingLevelScreen screen(boolean enteringOrbit, BooleanSupplier ready, ReceivingLevelScreen.Reason reason) {
+        var t = active;
+        if (t != null && enteringOrbit == t.target.dimension().equals(BlockSpaceProgram.ORBITAL_SPACE)) {
+            return new Loading(ready, reason, t);
+        }
+        return null;
+    }
+
+    public static boolean transparent(@Nullable Screen screen) {
+        return screen instanceof Loading;
+    }
+
+    static void sampleClock(long ticks, @Nullable UUID ship) {
+        var t = proxy();
+        if (t != null && ticks > t.sampleTicks && (ship == null || t.payload.marker().ship().equals(ship))) {
+            t.sampleTicks = ticks;
+            t.sampleAt = System.nanoTime();
+        }
+    }
+
+    static double orbitSeconds() {
+        var t = proxy();
+        return t == null ? Double.NaN : t.payload.state().orbitTicks() / (double) OrbitalSavedData.TICKS_PER_SECOND + t.presented;
+    }
+
+    public static boolean turn(double yaw, double pitch) {
+        var t = active;
+        if (t == null || Minecraft.getInstance().level != t.target) {
+            return false;
+        }
+        double yawChange = -yaw * 0.15;
+        double pitchChange = Math.clamp(t.pitch + pitch * 0.15, -90 - t.initialPitch, 90 - t.initialPitch) - t.pitch;
+        t.yaw += yawChange;
+        t.pitch += pitchChange;
+        if (t.cameraLocal != null) {
+            var look = new Quaterniond(t.cameraLocal.orientation()).rotateY(Math.toRadians(yawChange))
+                    .rotateX(Math.toRadians(-pitchChange));
+            var eye = t.orbitEye(t.cameraLocal.anchor(), t.cameraLocal.orientation(), look);
+            t.cameraLocal = new HandoffMotion.Pose(eye, look);
+        }
+        return t.matchedAt == 0;
+    }
+
+    public static boolean holdPlayer(LocalPlayer player) {
+        var t = proxy();
+        return t != null && player.level() == t.target && t.payload.marker().seated() && !player.isPassenger();
+    }
+
+    public static @Nullable View camera(Camera camera, float partialTick) {
+        var game = Minecraft.getInstance();
+        var t = active;
+        if (t == null || game.level != t.target || camera.getEntity() != game.player) {
+            return null;
+        }
+        long now = System.nanoTime();
+        if (t.matchedAt != 0) {
+            return t.settleCamera(game, camera, partialTick);
+        }
+
+        if (!t.drewProxy) {
+            return t.attachedView();
+        }
+        var state = t.payload.state();
+        if (t.frameAt != 0) {
+            double serverSeconds = (t.sampleTicks - state.orbitTicks()) / (double) OrbitalSavedData.TICKS_PER_SECOND;
+            t.presented = HandoffMotion.advance(t.presented, (now - t.frameAt) / 1e9,
+                    serverSeconds, (now - t.sampleAt) / 1e9);
+        }
+        t.frameAt = now;
+        var estimate = HandoffMotion.extrapolate(t.initial, t.center, vector(state.velocity()),
+                vector(state.acceleration()), vector(state.angularVelocity()), t.presented);
+        var ship = t.destination();
+        var actual = ship == null ? null : SableShipRendering.handoffPose(ship, partialTick);
+        if (actual == null || !SableShipCamera.handoffReady(game, ship, t.payload.marker().seated())) {
+            t.matchingAt = 0;
+            t.matchWeight = 0;
+            var track = actual == null ? SableShipRendering.handoffPose(t.target, state.plot(), t.plotAnchor, partialTick) : actual;
+            if (track == null) {
+                t.trackingAt = 0;
+                t.pose = estimate;
+            } else {
+                if (t.trackingAt == 0) {
+                    t.trackingAt = now;
+                }
+                t.pose = estimate.blend(track, smooth(now - t.trackingAt, MATCH_NS));
+            }
+        } else {
+            if (t.matchingAt == 0) {
+                t.matchingAt = now;
+                t.matchStart = t.pose;
+            }
+            // A finalized plot can advance from its initial pose on the same frame as the passenger arrives.
+            t.matchWeight = smooth(now - t.matchingAt, MATCH_NS);
+            t.pose = t.matchStart.blend(actual, t.matchWeight);
+            if (t.matchWeight == 1) {
+                t.matchedAt = now;
+                if (t.loops != null) {
+                    ShipSoundClient.putLoops(ship, t.loops);
+                    t.loops = null;
+                }
+                FlightCaptionClient.resumeAfterHandoff();
+                ShipFlightClient.handoffReady(ship);
+            }
+        }
+        var desired = t.attachedView();
+        if (t.matchedAt != 0) {
+            t.cameraLocal = t.localView(desired);
+            t.alignPlayer(camera, game.player, desired.rotation());
+        }
+        return desired;
+    }
+
+    private View attachedView() {
+        var look = new Quaterniond(viewOffset).rotateY(Math.toRadians(yaw)).rotateX(Math.toRadians(-pitch));
+        return worldView(new HandoffMotion.Pose(orbitEye(eyeOffset, viewOffset, look), look));
+    }
+
+    private Vector3dc orbitEye(Vector3dc eye, Quaterniondc from, Quaterniondc to) {
+        if (view.isFirstPerson()) {
+            return eye;
+        }
+        var turn = new Quaterniond(to).mul(new Quaterniond(from).conjugate());
+        return turn.transform(new Vector3d(eye).sub(focus)).add(focus);
+    }
+
+    private HandoffMotion.Pose localView(View camera) {
+        var inverse = new Quaterniond(pose.orientation()).conjugate();
+        var eye = inverse.transform(vector(camera.position()).sub(pose.anchor()));
+        return new HandoffMotion.Pose(eye, inverse.mul(new Quaterniond(camera.rotation())));
+    }
+
+    private View worldView(HandoffMotion.Pose local) {
+        return new View(position(pose.toWorld(local.anchor())),
+                new Quaternionf(new Quaterniond(pose.orientation()).mul(local.orientation())));
+    }
+
+    private void alignPlayer(Camera camera, LocalPlayer player, Quaternionf rotation) {
+        var angles = HandoffCameraAngles.resolve(rotation, SableShipCamera.inheritedRotation(camera),
+                view.isMirrored(), player.getYRot());
+        player.yRotO = angles.yaw();
+        player.setYRot(angles.yaw());
+        player.yHeadRotO = angles.yaw();
+        player.setYHeadRot(angles.yaw());
+        player.xRotO = angles.pitch();
+        player.setXRot(angles.pitch());
+    }
+
+    private @Nullable View settleCamera(Minecraft game, Camera camera, float partialTick) {
+        var ship = destination();
+        var current = ship == null ? null : SableShipRendering.handoffPose(ship, partialTick);
+        if (current == null || game.options.getCameraType() != view) {
+            clear();
+            return null;
+        }
+        pose = current;
+        var next = localView(new View(camera.getPosition(), camera.rotation()));
+        double offset = cameraLocal.anchor().distance(next.anchor());
+        double angle = HandoffMotion.angle(cameraLocal.orientation(), next.orientation());
+        double step = Math.min(1, Math.min(CAMERA_STEP_BLOCKS / offset, CAMERA_STEP_RADIANS / angle));
+        if (step == 1 && System.nanoTime() - matchedAt >= CAMERA_CONTINUITY_NS) {
+            clear();
+            return null;
+        }
+        cameraLocal = cameraLocal.blend(next, step);
+        return worldView(cameraLocal);
+    }
+
+    @SubscribeEvent
+    public static void beforeFrame(RenderFrameEvent.Pre event) {
+        var t = proxy();
+        if (t != null) {
+            Minecraft.getInstance().options.setCameraType(t.view);
+        }
+    }
+
+    @SubscribeEvent
+    public static void render(RenderLevelStageEvent event) {
+        if (BlockSpaceProgram.isIrisShadowPass()) {
+            return;
+        }
+        var t = proxy();
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES && t != null) {
+            var stack = event.getPoseStack();
+            var offset = position(t.pose.anchor()).subtract(event.getCamera().getPosition());
+            var game = Minecraft.getInstance();
+            stack.pushPose();
+            stack.translate(offset.x, offset.y, offset.z);
+            stack.mulPose(new Quaternionf(t.pose.orientation()));
+            var buffers = game.renderBuffers().bufferSource();
+            if (t.design.hasHull()) {
+                PartMeshRenderer.renderHandoffHull(t.design, stack, buffers, t.hullLight);
+            }
+            PartRenderingClient.renderShipParts(t.design, t.damage, stack, buffers, true, index -> t.lights[index]);
+            EnginePlumeRenderer.render(t.plumes, t.design, t.payload.marker().ship(),
+                    event.getCamera().getPartialTickTime(), stack, buffers);
+            buffers.endBatch();
+            stack.popPose();
+            if (!t.drewProxy) {
+                t.drewProxy = true;
+                t.frameAt = System.nanoTime();
+            }
+        } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL && t == null) {
+            capture(event.getCamera());
+        }
+    }
+
+    private static void capture(Camera camera) {
+        var game = Minecraft.getInstance();
+        lastFrame = null;
+        if (!ModList.get().isLoaded("sable") || camera.getEntity() != game.player) {
+            return;
+        }
+        var ship = SableShipRendering.cameraShip(game);
+        if (ship == null || ship.design() == null) {
+            return;
+        }
+        float partialTick = camera.getPartialTickTime();
+        var pose = SableShipRendering.handoffPose(ship, partialTick);
+        if (pose != null) {
+            lastFrame = new SourceFrame(ship, pose, camera.getPosition(), new Quaternionf(camera.rotation()),
+                    partialTick, game.options.getCameraType(), PlanetSkyClient.orbitalViewIn(game.level));
+        }
+    }
+
+    static @Nullable ShipFlightClient.Hud hud() {
+        var t = proxy();
+        return t == null ? null : t.hud;
+    }
+
+    static boolean canBufferStage() {
+        var t = proxy();
+        return t != null && t.pilot;
+    }
+
+    static boolean proxyActive() {
+        return proxy() != null;
+    }
+
+    static boolean hides(UUID ship) {
+        var t = proxy();
+        return t != null && t.payload.marker().ship().equals(ship);
+    }
+
+    public static Iterable<?> visiblePlots(Iterable<?> plots) {
+        var t = proxy();
+        return t == null ? plots : SableShipRendering.visiblePlots(plots, t.payload.state().plot());
+    }
+
+    static boolean keepsSound(net.minecraft.client.resources.sounds.SoundInstance sound) {
+        return active != null && active.loops != null && active.loops.owns(sound);
+    }
+
+    static boolean hasLoops() {
+        return active != null && active.loops != null;
+    }
+
+    private @Nullable AssembledShipEntity destination() {
+        return target.getEntity(payload.marker().entityId()) instanceof AssembledShipEntity ship
+                && ship.getUUID().equals(payload.marker().ship()) && ship.design() != null ? ship : null;
+    }
+
+    private static @Nullable LiveShipHandoff proxy() {
+        var t = active;
+        return t != null && t.matchedAt == 0 && Minecraft.getInstance().level == t.target ? t : null;
+    }
+
+    @SubscribeEvent
+    public static void tick(ClientTickEvent.Post event) {
+        if (pending != null && Util.getMillis() - receivedAt > 30_000) {
+            pending = null;
+        }
+    }
+
+    @SubscribeEvent
+    public static void disconnect(ClientPlayerNetworkEvent.LoggingOut event) {
+        clear();
+        lastFrame = null;
+    }
+
+    static void clear() {
+        pending = null;
+        var t = active;
+        active = null;
+        if (t != null && t.matchedAt == 0) {
+            FlightCaptionClient.resumeAfterHandoff();
+            ShipFlightClient.cancelHandoffStage();
+            if (t.loops != null) {
+                t.loops.stop(Minecraft.getInstance().getSoundManager());
+            }
+        }
+    }
+
+    static Vector3d vector(Vec3 value) {
+        return new Vector3d(value.x, value.y, value.z);
+    }
+
+    private static Vec3 position(Vector3dc value) {
+        return new Vec3(value.x(), value.y(), value.z());
+    }
+
+    private static double smooth(long elapsed, long duration) {
+        return Mth.smoothstep(Math.clamp(elapsed / (double) duration, 0, 1));
+    }
+
+    public record View(Vec3 position, Quaternionf rotation) {}
+
+    public interface CameraPosition {
+        void bsp$setHandoffPosition(Vec3 position);
+    }
+
+    private record SourceFrame(AssembledShipEntity ship, HandoffMotion.Pose pose, Vec3 eye, Quaternionf rotation,
+                               float partialTick, CameraType view, @Nullable OrbitalView orbitalView) {}
+
+    private static final class Loading extends ReceivingLevelScreen {
+        private final LiveShipHandoff handoff;
+
+        Loading(BooleanSupplier ready, Reason reason, LiveShipHandoff handoff) {
+            super(() -> ready.getAsBoolean() && (active != handoff || handoff.matchedAt != 0), reason);
+            this.handoff = handoff;
+        }
+
+        @Override
+        public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            if (Util.getMillis() - handoff.started >= HandoffTransition.SHOW_HINT_MS) {
+                graphics.drawString(font, HandoffTransition.WAITING, 8, 8, 0xFFFFFF);
+            }
+        }
+
+        @Override
+        public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {}
+
+        @Override
+        public void onClose() {
+            if (active == handoff && handoff.matchedAt == 0) {
+                clear();
+            }
+            super.onClose();
+            KeyMapping.setAll();
+        }
+    }
+}

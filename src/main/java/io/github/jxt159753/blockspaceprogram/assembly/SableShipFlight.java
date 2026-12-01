@@ -70,6 +70,7 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniond;
+import org.joml.Quaternionf;
 import org.joml.Quaterniondc;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
@@ -116,6 +117,7 @@ public final class SableShipFlight implements ShipFlightControl {
     private int keys;
     private int pressedKeys;
     private boolean stageRequested;
+    private final Vector3d nonGravityAcceleration = new Vector3d();
     private boolean staging;
     private boolean disassembling;
     private boolean restoring;
@@ -694,8 +696,10 @@ public final class SableShipFlight implements ShipFlightControl {
 
     /** Rebuild the body before moving its occupants, and leave the source intact if travel is rejected. */
     @Nullable
-    public AssembledShipEntity transfer(ServerLevel target, Motion after, Quaterniondc rotation, boolean reentry) {
+    public AssembledShipEntity transfer(ServerLevel target, Motion after, Quaterniondc rotation, boolean reentry,
+            long orbitTicks, @Nullable AssemblyNetworking.HandoffRegion region, @Nullable Vec3 orbitalAcceleration) {
         var before = motion();
+        var sourceAnchor = worldPoint(Vec3.ZERO);
         var source = body.subLevel().getLevel();
         boolean hasHull = ship.design().hasHull();
         List<Crew> crew = source.players().stream().filter(this::carries).map(player -> {
@@ -721,13 +725,19 @@ public final class SableShipFlight implements ShipFlightControl {
         if (inputExpiresAt > source.getGameTime()) {
             next.inputExpiresAt = target.getGameTime() + inputExpiresAt - source.getGameTime();
         }
+        Vec3 destinationGravity = orbitalAcceleration != null ? orbitalAcceleration
+                : vec(next.gravityAt(PlanetFlightProperties.in(target), vector(after.center())));
+        Vec3 acceleration = destinationGravity.add(vec(rotation.transform(nonGravityAcceleration, new Vector3d())));
+        var preview = new AssemblyNetworking.HandoffState(orbitTicks, next.bodyId(), sourceAnchor,
+                after.center(), next.worldPoint(Vec3.ZERO), new Quaternionf(after.orientation()), after.velocity(),
+                acceleration, after.angularVelocity(), region);
         var moved = new ArrayList<Crew>();
         for (var member : crew) {
             var player = member.player();
             Vec3 position = member.seat() != null ? next.seatPosition(player, member.seat())
                     : after.center().add(vec(rotation.transform(vector(member.position().subtract(before.center())))));
             Vec3 velocity = member.standing() ? Vec3.ZERO : next.velocityAt(position);
-            if (next.moveCrew(member, ship, position, velocity, rotation)) {
+            if (next.moveCrew(member, ship, position, velocity, rotation, preview)) {
                 moved.add(member);
                 if (member.standing()) {
                     SableHullInteractions.awaitPlot(player, next.body.subLevel(), position);
@@ -738,7 +748,7 @@ public final class SableShipFlight implements ShipFlightControl {
             }
             for (var previous : moved.reversed()) {
                 Vec3 savedVelocity = previous.standing() ? Vec3.ZERO : previous.velocity();
-                if (moveCrew(previous, replacement, previous.position(), savedVelocity, new Quaterniond(rotation).conjugate())) {
+                if (moveCrew(previous, replacement, previous.position(), savedVelocity, new Quaterniond(rotation).conjugate(), null)) {
                     if (previous.standing()) {
                         SableHullInteractions.awaitPlot(previous.player(), body.subLevel(), previous.position());
                     } else if (previous.seat() != null) {
@@ -755,14 +765,15 @@ public final class SableShipFlight implements ShipFlightControl {
         return replacement;
     }
 
-    private boolean moveCrew(Crew member, AssembledShipEntity source, Vec3 position, Vec3 velocity, Quaterniondc rotation) {
+    private boolean moveCrew(Crew member, AssembledShipEntity source, Vec3 position, Vec3 velocity, Quaterniondc rotation,
+            @Nullable AssemblyNetworking.HandoffState preview) {
         var player = member.player();
-        AssemblyNetworking.sendHandoff(player, ship, rotation, member.seat() != null);
+        AssemblyNetworking.sendHandoff(player, ship, rotation, member.seat() != null, preview);
         if (movePlayer(player, body.subLevel().getLevel(), position, velocity, member.yaw(), member.pitch())) {
             return true;
         }
         // A veto leaves the player in the source dimension. Cancel the unused marker.
-        AssemblyNetworking.sendHandoff(player, source, new Quaterniond(), member.seat() != null);
+        AssemblyNetworking.sendHandoff(player, source, new Quaterniond(), member.seat() != null, null);
         return false;
     }
 
@@ -2159,6 +2170,9 @@ public final class SableShipFlight implements ShipFlightControl {
             state.aerodynamics().addDragMoment(windward, drag, center, torqueTime, moment);
         }
         impulse.fma(seconds, drag);
+        // The destination has its own gravity. Carry only the acceleration from the ship's applied forces.
+        orientation.transform(impulse, nonGravityAcceleration).div(mass * seconds)
+                .add(flights.baseGravity).sub(gravityVector);
         if (impulse.lengthSquared() > 0 || moment.lengthSquared() > 0) {
             if (restoring) {
                 // Rapier uses the restored mass and inertia after its next step. Apply the equivalent

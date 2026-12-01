@@ -383,6 +383,7 @@
   "flight.blockspaceprogram.parachute.full_open": "Fully open",
   "flight.blockspaceprogram.stage": "Stage %s",
   "flight.blockspaceprogram.stage_waiting": "Awaiting stage 1",
+  "flight.blockspaceprogram.handoff_waiting": "Waiting for the ship to arrive…",
   "flight.blockspaceprogram.stage_failed": "Stage separation failed. Try again.",
   "flight.blockspaceprogram.landing_legs_grounded": "A landing leg is touching the ground.",
   "caption.blockspaceprogram.liftoff": "Liftoff",

@@ -7,8 +7,10 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.BiomeColors;
@@ -37,6 +39,7 @@ import net.neoforged.neoforge.client.event.TextureAtlasStitchedEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
+import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
 
@@ -44,24 +47,40 @@ import org.lwjgl.opengl.GL30;
 public final class LoadedSurface {
     private static final long EMPTY = Long.MIN_VALUE;
     private static final int SIDE = SurfaceWindow.SIDE;
-    private static final long[] owners = new long[SurfaceWindow.CHUNKS * SurfaceWindow.CHUNKS];
-    private static final BitSet dirty = new BitSet(owners.length);
+    private static final int TILE_SIDE = SurfaceWindow.CHUNKS;
+    private static final long FADE_MILLIS = 500;
+    private static final Map<ResourceLocation, LoadedSurface> surfaces = new HashMap<>();
     private static final Map<BlockState, Swatch> swatches = new IdentityHashMap<>();
     private static final Map<TextureAtlasSprite, Integer> colors = new IdentityHashMap<>();
     private static final RandomSource random = RandomSource.create(0);
     private static ClientLevel level;
-    private static SurfaceWindow window;
-    private static NativeImage pixels;
-    private static int texture;
+    private static ClientLevel descent;
 
-    private LoadedSurface() {}
+    private final long[] owners = new long[TILE_SIDE * TILE_SIDE];
+    private final long[] fadeFrom = new long[owners.length];
+    private final BitSet dirty = new BitSet(owners.length);
+    private final BitSet fading = new BitSet(owners.length);
+    private final NativeImage pixels = new NativeImage(SIDE, SIDE, true);
+    private NativeImage fadePixels;
+    private SurfaceWindow window;
+    private int texture;
+    private int fadeTexture;
+
+    private LoadedSurface() {
+        Arrays.fill(owners, EMPTY);
+    }
+
+    static void beginDescent(ClientLevel world) {
+        descent = world;
+    }
 
     @SubscribeEvent
     public static void load(ChunkEvent.Load event) {
         if (event.getLevel() instanceof ClientLevel world && event.getChunk() instanceof LevelChunk chunk
-                && world == Minecraft.getInstance().level && locate(world)) {
+                && world == Minecraft.getInstance().level) {
+            var surface = locate(world);
             var pos = chunk.getPos();
-            if (window.contains(pos.x, pos.z)) sample(chunk);
+            if (surface != null && surface.window.contains(pos.x, pos.z)) surface.sample(chunk);
         }
     }
 
@@ -71,27 +90,32 @@ public final class LoadedSurface {
         if (world != null) locate(world);
     }
 
-    private static boolean locate(ClientLevel world) {
+    private static @Nullable LoadedSurface locate(ClientLevel world) {
         var game = Minecraft.getInstance();
-        if (game.player == null || game.player.level() != world) return false;
-        if (PlanetFlightProperties.clientIn(world.dimension().location()) == null) return false;
+        var dimension = world.dimension().location();
+        if (game.player == null || game.player.level() != world
+                || PlanetFlightProperties.clientIn(dimension) == null) return null;
         var camera = game.gameRenderer.getMainCamera();
         var pos = camera.isInitialized() && camera.getEntity().level() == world
                 ? camera.getBlockPosition() : game.player.blockPosition();
         int cx = pos.getX() >> 4;
         int cz = pos.getZ() >> 4;
-        if (world == level && window.chunkX() == cx && window.chunkZ() == cz) return true;
-        if (world != level) {
-            clear();
-            level = world;
-            pixels = new NativeImage(SIDE, SIDE, true);
+        var surface = surfaces.computeIfAbsent(dimension, ignored -> new LoadedSurface());
+        var previous = world == level ? surface.window : null;
+        level = world;
+        if (previous == null || previous.chunkX() != cx || previous.chunkZ() != cz) {
+            surface.moveWindow(world, previous, cx, cz);
         }
-        var previous = window;
+        return surface;
+    }
+
+    private void moveWindow(ClientLevel world, @Nullable SurfaceWindow previous, int cx, int cz) {
         window = new SurfaceWindow(cx, cz);
         for (int i = 0; i < owners.length; i++) {
             long owner = owners[i];
             if (owner != EMPTY && !window.contains(ChunkPos.getX(owner), ChunkPos.getZ(owner))) {
                 owners[i] = EMPTY;
+                fading.clear(i);
                 pixels.fillRect(i % SurfaceWindow.CHUNKS * 16, i / SurfaceWindow.CHUNKS * 16, 16, 16, 0);
                 dirty.set(i);
             }
@@ -104,12 +128,19 @@ public final class LoadedSurface {
                 if (chunk != null) sample(chunk);
             }
         }
-        return true;
     }
 
-    private static void sample(LevelChunk chunk) {
+    private void sample(LevelChunk chunk) {
         var pos = chunk.getPos();
         int tile = SurfaceWindow.tile(pos.x, pos.z);
+        if (owners[tile] != pos.toLong()) {
+            if (chunk.getLevel() == descent) {
+                fadeFrom[tile] = Util.getMillis();
+                fading.set(tile);
+            } else {
+                fading.clear(tile);
+            }
+        }
         owners[tile] = pos.toLong();
         var cursor = new BlockPos.MutableBlockPos();
         for (int z = pos.getMinBlockZ(); z <= pos.getMaxBlockZ(); z++) {
@@ -122,17 +153,18 @@ public final class LoadedSurface {
 
     public static void blockChanged(ClientLevel world, BlockPos pos) {
         if (world != level) return;
+        var surface = surfaces.get(world.dimension().location());
         int x = pos.getX(), z = pos.getZ();
         int tile = SurfaceWindow.tile(x >> 4, z >> 4);
-        if (owners[tile] != ChunkPos.asLong(x >> 4, z >> 4)) return;
+        if (surface.owners[tile] != ChunkPos.asLong(x >> 4, z >> 4)) return;
         var chunk = world.getChunkSource().getChunk(x >> 4, z >> 4, ChunkStatus.FULL, false);
         if (chunk != null && pos.getY() >= chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z)) {
-            column(chunk, x, z, new BlockPos.MutableBlockPos());
-            dirty.set(tile);
+            surface.column(chunk, x, z, new BlockPos.MutableBlockPos());
+            surface.dirty.set(tile);
         }
     }
 
-    private static void column(LevelChunk chunk, int x, int z, BlockPos.MutableBlockPos pos) {
+    private void column(LevelChunk chunk, int x, int z, BlockPos.MutableBlockPos pos) {
         int y = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
         int color = 0;
         if (y >= level.getMinBuildHeight()) {
@@ -180,8 +212,14 @@ public final class LoadedSurface {
         return alpha == 0 ? 0 : FastColor.ARGB32.color(255, (int) (red / alpha), (int) (green / alpha), (int) (blue / alpha));
     }
 
-    static void bind(ShaderInstance shader, ResourceLocation dimension, double circumference) {
-        if (level == null || !level.dimension().location().equals(dimension)) return;
+    static void bind(ShaderInstance shader, ResourceLocation dimension, double circumference, float opacity) {
+        var surface = surfaces.get(dimension);
+        if (surface != null && opacity > 0) {
+            surface.bind(shader, circumference, opacity);
+        }
+    }
+
+    private void bind(ShaderInstance shader, double circumference, float opacity) {
         if (texture == 0 || !dirty.isEmpty()) {
             if (texture == 0) {
                 texture = TextureUtil.generateTextureId();
@@ -203,15 +241,46 @@ public final class LoadedSurface {
         shader.safeGetUniform("SurfaceCircumference").set((float) circumference);
         shader.safeGetUniform("OverlayCenter").set(window.longitudeCenter(circumference), (float) window.centerZ(),
                 (float) SurfaceWindow.texel(window.centerX()), (float) SurfaceWindow.texel(window.centerZ()));
+        shader.safeGetUniform("SurfaceOverlayOpacity").set(opacity);
+        if (!fading.isEmpty()) {
+            bindFades(shader);
+        }
+    }
+
+    private void bindFades(ShaderInstance shader) {
+        if (fadeTexture == 0) {
+            fadeTexture = TextureUtil.generateTextureId();
+            TextureUtil.prepareImage(fadeTexture, 0, TILE_SIDE, TILE_SIDE);
+            fadePixels = new NativeImage(TILE_SIDE, TILE_SIDE, false);
+        }
+        fadePixels.fillRect(0, 0, TILE_SIDE, TILE_SIDE, -1);
+        long now = Util.getMillis();
+        for (int tile = fading.nextSetBit(0); tile >= 0; tile = fading.nextSetBit(tile + 1)) {
+            long elapsed = now - fadeFrom[tile];
+            if (elapsed >= FADE_MILLIS) {
+                fading.clear(tile);
+            } else {
+                int fade = (int) (255 * elapsed / FADE_MILLIS);
+                fadePixels.setPixelRGBA(tile % TILE_SIDE, tile / TILE_SIDE, 0xFF000000 | fade);
+            }
+        }
+        GlStateManager._bindTexture(fadeTexture);
+        fadePixels.upload(0, 0, 0, 0, 0, TILE_SIDE, TILE_SIDE, false, false);
+        shader.setSampler("LoadedSurfaceFade", fadeTexture);
+        shader.safeGetUniform("SurfaceTileFading").set(1);
     }
 
     @SubscribeEvent
     public static void unload(LevelEvent.Unload event) {
-        if (event.getLevel() == level) clear();
+        if (event.getLevel() == level) level = null;
+        if (event.getLevel() == descent) descent = null;
     }
 
     @SubscribeEvent
-    public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { clear(); }
+    public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
+        descent = null;
+        clear();
+    }
 
     @SubscribeEvent
     public static void restitch(TextureAtlasStitchedEvent event) {
@@ -219,15 +288,17 @@ public final class LoadedSurface {
     }
 
     private static void clear() {
-        if (texture != 0) TextureUtil.releaseTextureId(texture);
-        if (pixels != null) pixels.close();
-        texture = 0;
-        pixels = null;
+        surfaces.values().forEach(LoadedSurface::close);
+        surfaces.clear();
         level = null;
-        window = null;
         swatches.clear();
         colors.clear();
-        dirty.clear();
-        Arrays.fill(owners, EMPTY);
+    }
+
+    private void close() {
+        if (texture != 0) TextureUtil.releaseTextureId(texture);
+        pixels.close();
+        if (fadeTexture != 0) TextureUtil.releaseTextureId(fadeTexture);
+        if (fadePixels != null) fadePixels.close();
     }
 }

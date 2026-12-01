@@ -2,7 +2,7 @@
   "vertex": "blockspaceprogram:planet_sky",
   "fragment": "blockspaceprogram:planet_sky",
   "attributes": ["Position"],
-  "samplers": [{ "name": "SurfaceMap" }, { "name": "LoadedSurface" }],
+  "samplers": [{ "name": "SurfaceMap" }, { "name": "LoadedSurface" }, { "name": "LoadedSurfaceFade" }],
   "uniforms": [
     { "name": "ClipToWorld", "type": "matrix4x4", "count": 16, "values": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] },
     { "name": "Mode", "type": "int", "count": 1, "values": [0] },
@@ -27,6 +27,8 @@
     { "name": "SurfaceMapWeight", "type": "float", "count": 1, "values": [0] },
     { "name": "NightSideBrightness", "type": "float", "count": 1, "values": [0] },
     { "name": "SurfaceCircumference", "type": "float", "count": 1, "values": [0] },
+    { "name": "SurfaceOverlayOpacity", "type": "float", "count": 1, "values": [1] },
+    { "name": "SurfaceTileFading", "type": "int", "count": 1, "values": [0] },
     { "name": "OverlayCenter", "type": "float", "count": 4, "values": [0, 0, 0, 0] },
     { "name": "SurfaceMapSampling", "type": "float", "count": 2, "values": [1, 1] },
     { "name": "SurfaceMapEdgeWarp", "type": "float", "count": 1, "values": [0.7] },

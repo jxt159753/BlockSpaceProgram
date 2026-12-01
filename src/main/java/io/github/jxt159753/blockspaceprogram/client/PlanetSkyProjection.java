@@ -6,11 +6,17 @@ import io.github.jxt159753.blockspaceprogram.orbit.OrbitalRegion;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSystem;
 import io.github.jxt159753.blockspaceprogram.orbit.PlanetFrame;
 import io.github.jxt159753.blockspaceprogram.sky.SkyNetworking.OrbitalView;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix3d;
 import org.joml.Matrix4f;
+import org.joml.Quaterniond;
+import org.joml.Quaterniondc;
+import org.joml.Vector3d;
 import org.joml.Quaternionf;
 import org.joml.Quaternionfc;
+import org.jetbrains.annotations.Nullable;
 
 final class PlanetSkyProjection {
     static final Vec3 NORTH_POLE = new Vec3(0, 0, 1);
@@ -48,6 +54,16 @@ final class PlanetSkyProjection {
         return dayTime - Math.floorMod(dayTime, DAY_TICKS) + ticks;
     }
 
+    static @Nullable Observer atCamera(OrbitalSystem system, ResourceLocation dimension, @Nullable OrbitalView region,
+            Vec3 eye, double seconds) {
+        if (region != null) {
+            return inOrbit(system, region, eye, seconds);
+        }
+        var body = system.findBody(dimension);
+        var properties = PlanetFlightProperties.clientIn(dimension);
+        return body == null || properties == null ? null : onSurface(system, body, properties, eye, seconds);
+    }
+
     static Observer onSurface(OrbitalSystem system, CelestialBody body, PlanetFlightProperties properties, Vec3 camera,
                               double seconds) {
         var frame = PlanetFrame.atDimension(system, body, properties.seaLevel(),
@@ -76,7 +92,30 @@ final class PlanetSkyProjection {
         return new OrbitalLighting(surface.toDimensionDirection(SUN_DIRECTION), new Quaternionf(rotation));
     }
 
+    record HandoffCorrection(Vec3 translation, Quaterniond rotation) {
+        static HandoffCorrection between(Observer source, Observer target, Quaterniondc sourceToTarget) {
+            var rotation = source.toInertial().mul(new Quaterniond(sourceToTarget).conjugate()).mul(target.toInertial().conjugate());
+            return new HandoffCorrection(source.position().subtract(target.position()), rotation);
+        }
+
+        Observer apply(Observer target, double weight) {
+            var turn = new Quaterniond().slerp(rotation, weight);
+            return new Observer(target.position().add(translation.scale(weight)), rotate(turn, target.east()),
+                    rotate(turn, target.up()), rotate(turn, target.south()));
+        }
+
+        private static Vec3 rotate(Quaterniondc rotation, Vec3 axis) {
+            var direction = rotation.transform(new Vector3d(axis.x, axis.y, axis.z));
+            return new Vec3(direction.x, direction.y, direction.z);
+        }
+    }
+
     record Observer(Vec3 position, Vec3 east, Vec3 up, Vec3 south) {
+        Quaterniond toInertial() {
+            return new Quaterniond().setFromNormalized(new Matrix3d(east.x, east.y, east.z,
+                    up.x, up.y, up.z, south.x, south.y, south.z));
+        }
+
         Vec3 toLocal(Vec3 vector) {
             return new Vec3(vector.dot(east), vector.dot(up), vector.dot(south));
         }

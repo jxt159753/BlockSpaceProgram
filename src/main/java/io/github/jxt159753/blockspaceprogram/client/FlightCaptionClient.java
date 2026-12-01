@@ -24,6 +24,8 @@ public final class FlightCaptionClient {
     private static final int QUEUE_LIMIT = 3;
     private static final ArrayDeque<Component> WAITING = new ArrayDeque<>();
     @Nullable private static Display current;
+    private static long pausedAt = -1;
+    private static long pauseDuration;
 
     private FlightCaptionClient() {}
 
@@ -31,7 +33,7 @@ public final class FlightCaptionClient {
         if (!ShipClientConfig.CAPTIONS_ENABLED.getAsBoolean()) {
             return;
         }
-        long now = Util.getMillis();
+        long now = time();
         advance(now);
         if (current == null) {
             current = new Display(caption, now);
@@ -47,7 +49,7 @@ public final class FlightCaptionClient {
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
         if (ShipClientConfig.CAPTIONS_ENABLED.getAsBoolean()) {
-            advance(Util.getMillis());
+            advance(time());
         } else {
             clear();
         }
@@ -61,7 +63,7 @@ public final class FlightCaptionClient {
     @SubscribeEvent
     public static void renderHud(RenderGuiEvent.Post event) {
         var game = Minecraft.getInstance();
-        if (game.screen == null && !game.options.hideGui) {
+        if ((game.screen == null || LiveShipHandoff.transparent(game.screen)) && !game.options.hideGui) {
             render(event.getGuiGraphics());
         }
     }
@@ -70,7 +72,7 @@ public final class FlightCaptionClient {
         if (current == null || !ShipClientConfig.CAPTIONS_ENABLED.getAsBoolean()) {
             return;
         }
-        long now = Util.getMillis();
+        long now = time();
         advance(now);
         if (current == null) {
             return;
@@ -127,6 +129,23 @@ public final class FlightCaptionClient {
     private static void clear() {
         current = null;
         WAITING.clear();
+        pausedAt = -1;
+        pauseDuration = 0;
+    }
+
+    static void pauseForHandoff() {
+        pausedAt = Util.getMillis();
+    }
+
+    static void resumeAfterHandoff() {
+        if (pausedAt >= 0) {
+            pauseDuration += Util.getMillis() - pausedAt;
+            pausedAt = -1;
+        }
+    }
+
+    private static long time() {
+        return (pausedAt >= 0 ? pausedAt : Util.getMillis()) - pauseDuration;
     }
 
     private static final class Display {

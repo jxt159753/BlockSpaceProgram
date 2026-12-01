@@ -6,10 +6,14 @@ import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.ParachuteDeployment;
 import io.github.jxt159753.blockspaceprogram.assembly.ParachuteDeployment.Phase;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightInput;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
@@ -17,6 +21,8 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
@@ -27,11 +33,15 @@ import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
+import org.jetbrains.annotations.Nullable;
 
 import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightInput.*;
 
 @EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID, value = Dist.CLIENT)
 public final class ShipFlightClient {
+    private static int pendingStages;
+    private static @Nullable AssembledShipEntity stageShip;
+    private static boolean releaseStage;
     private static final KeyMapping ROLL_LEFT_KEY = key("roll_left", GLFW.GLFW_KEY_Z);
     private static final KeyMapping ROLL_RIGHT_KEY = key("roll_right", GLFW.GLFW_KEY_C);
     private static final KeyMapping THROTTLE_UP_KEY = key("throttle_up", GLFW.GLFW_KEY_R);
@@ -88,7 +98,11 @@ public final class ShipFlightClient {
         if (!FlightKeyContext.PILOT.isActive()) {
             LANDING_LEGS_KEY.setDown(false);
         }
+        if (LiveShipHandoff.proxyActive()) {
+            return;
+        }
         if (game.player == null || !(game.player.getVehicle() instanceof AssembledShipEntity ship) || !ship.isFlyingShip()) {
+            cancelHandoffStage();
             return;
         }
         var options = game.options;
@@ -105,7 +119,53 @@ public final class ShipFlightClient {
                     | (toggleRcs ? TOGGLE_RCS : 0) | flag(TOGGLE_RCS_KEY, TOGGLE_RCS)
                     | (toggleLandingLegs ? TOGGLE_LANDING_LEGS : 0) | flag(LANDING_LEGS_KEY, TOGGLE_LANDING_LEGS);
         }
+        if (stageShip == ship && pendingStages > 0) {
+            keys = keys & ~STAGE;
+            if (!releaseStage) {
+                keys |= STAGE;
+                pendingStages--;
+            }
+            releaseStage = !releaseStage;
+            if (pendingStages == 0) {
+                stageShip = null;
+            }
+        } else if (stageShip != null) {
+            cancelHandoffStage();
+        }
         PacketDistributor.sendToServer(new ShipFlightInput(ship.getId(), keys));
+    }
+
+    @SubscribeEvent
+    public static void bufferKeyboardStage(InputEvent.Key event) {
+        if (event.getAction() == GLFW.GLFW_PRESS && LiveShipHandoff.canBufferStage()
+                && Minecraft.getInstance().options.keyJump.matches(event.getKey(), event.getScanCode())) {
+            pendingStages++;
+        }
+    }
+
+    @SubscribeEvent
+    public static void bufferMouseStage(InputEvent.MouseButton.Post event) {
+        if (event.getAction() == GLFW.GLFW_PRESS && LiveShipHandoff.canBufferStage()
+                && Minecraft.getInstance().options.keyJump.matchesMouse(event.getButton())) {
+            pendingStages++;
+        }
+    }
+
+    static void handoffReady(AssembledShipEntity ship) {
+        if (pendingStages > 0) {
+            stageShip = ship;
+            releaseStage = true;
+        }
+    }
+
+    static void cancelHandoffStage() {
+        pendingStages = 0;
+        stageShip = null;
+    }
+
+    @SubscribeEvent
+    public static void disconnect(ClientPlayerNetworkEvent.LoggingOut event) {
+        cancelHandoffStage();
     }
 
     private static int flag(KeyMapping mapping, int key) {
@@ -149,48 +209,61 @@ public final class ShipFlightClient {
     @SubscribeEvent
     public static void registerHud(RegisterGuiLayersEvent event) {
         event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "flight_status"),
-                (graphics, tick) -> {
-                    var game = Minecraft.getInstance();
-                    if (!game.options.hideGui && game.player != null
-                            && game.player.getVehicle() instanceof AssembledShipEntity ship && ship.isFlyingShip()) {
-                        var status = Component.translatable("flight.blockspaceprogram.status", ship.throttle(),
-                                String.format(Locale.ROOT, "%.1f", ship.fuel()),
-                                String.format(Locale.ROOT, "%.0f", ship.electric()));
-                        int stage = ship.activeStage();
-                        status.append("   ").append(stage < 0 ? Component.translatable("flight.blockspaceprogram.stage_waiting")
-                                : Component.translatable("flight.blockspaceprogram.stage", stage + 1));
-                        int damagedParts = ship.damagedPartCount();
-                        if (damagedParts > 0) {
-                            status.append("   ").append(Component.translatable("flight.blockspaceprogram.damage", damagedParts)
-                                    .withStyle(ChatFormatting.RED));
-                        }
-                        graphics.drawCenteredString(game.font, status, graphics.guiWidth() / 2, graphics.guiHeight() - 85, 0xFFFFFF);
-                        var modes = Component.translatable("flight.blockspaceprogram.modes",
-                                Component.translatable("flight.blockspaceprogram.attitude." + ship.attitudeMode().id()),
-                                Component.translatable("flight.blockspaceprogram.throttle." + ship.throttleMode().id()));
-                        modes.append("   ").append(Component.translatable(ship.rcsEnabled()
-                                ? "flight.blockspaceprogram.rcs_on" : "flight.blockspaceprogram.rcs_off"));
-                        graphics.drawCenteredString(game.font, modes, graphics.guiWidth() / 2, graphics.guiHeight() - 97, 0xFFFFFF);
-                        int row = graphics.guiHeight() - 109;
-                        float heat = ship.reentryHeatRatio();
-                        if (heat > 0) {
-                            var heatStatus = Component.translatable("flight.blockspaceprogram.reentry_heat", Math.round(100 * heat))
-                                    .withStyle(heat > 1 ? ChatFormatting.RED : ChatFormatting.GOLD);
-                            graphics.drawCenteredString(game.font, heatStatus, graphics.guiWidth() / 2, row, 0xFFFFFF);
-                            row -= 12;
-                        }
-                        byte[] parachutes = ship.parachuteStates();
-                        if (parachutes.length > 0) {
-                            graphics.drawCenteredString(game.font, parachuteStatus(parachutes), graphics.guiWidth() / 2, row, 0xFFFFFF);
-                            row -= 12;
-                        }
-                        var orbit = OrbitalRegionClient.flightOrbit(game.level, ship.getUUID());
-                        if (orbit != null) {
-                            var heights = Component.translatable("flight.blockspaceprogram.orbit_heights", orbit.altitude(), orbit.periapsis());
-                            graphics.drawCenteredString(game.font, heights, graphics.guiWidth() / 2, row, 0xFFFFFF);
-                        }
-                    }
-                });
+                (graphics, tick) -> renderHud(graphics, Minecraft.getInstance()));
+    }
+
+    private static void renderHud(GuiGraphics graphics, Minecraft game) {
+        if (game.options.hideGui || game.player == null) {
+            return;
+        }
+        Hud hud = LiveShipHandoff.hud();
+        if (hud == null && game.player.getVehicle() instanceof AssembledShipEntity ship && ship.isFlyingShip()) {
+            hud = Hud.capture(ship, game.level);
+        }
+        if (hud != null) {
+            int row = graphics.guiHeight() - 85;
+            for (var line : hud.lines()) {
+                graphics.drawCenteredString(game.font, line, graphics.guiWidth() / 2, row, 0xFFFFFF);
+                row -= 12;
+            }
+        }
+    }
+
+    record Hud(List<Component> lines) {
+        static Hud capture(AssembledShipEntity ship, ClientLevel level) {
+            var lines = new ArrayList<Component>();
+            var status = Component.translatable("flight.blockspaceprogram.status", ship.throttle(),
+                    String.format(Locale.ROOT, "%.1f", ship.fuel()), String.format(Locale.ROOT, "%.0f", ship.electric()));
+            int stage = ship.activeStage();
+            status.append("   ").append(stage < 0 ? Component.translatable("flight.blockspaceprogram.stage_waiting")
+                    : Component.translatable("flight.blockspaceprogram.stage", stage + 1));
+            int damaged = ship.damagedPartCount();
+            if (damaged > 0) {
+                status.append("   ").append(Component.translatable("flight.blockspaceprogram.damage", damaged)
+                        .withStyle(ChatFormatting.RED));
+            }
+            lines.add(status);
+            var modes = Component.translatable("flight.blockspaceprogram.modes",
+                    Component.translatable("flight.blockspaceprogram.attitude." + ship.attitudeMode().id()),
+                    Component.translatable("flight.blockspaceprogram.throttle." + ship.throttleMode().id()));
+            modes.append("   ").append(Component.translatable(ship.rcsEnabled()
+                    ? "flight.blockspaceprogram.rcs_on" : "flight.blockspaceprogram.rcs_off"));
+            lines.add(modes);
+            float heat = ship.reentryHeatRatio();
+            if (heat > 0) {
+                lines.add(Component.translatable("flight.blockspaceprogram.reentry_heat", Math.round(100 * heat))
+                        .withStyle(heat > 1 ? ChatFormatting.RED : ChatFormatting.GOLD));
+            }
+            byte[] parachutes = ship.parachuteStates();
+            if (parachutes.length > 0) {
+                lines.add(parachuteStatus(parachutes));
+            }
+            var orbit = OrbitalRegionClient.flightOrbit(level, ship.getUUID());
+            if (orbit != null) {
+                lines.add(Component.translatable("flight.blockspaceprogram.orbit_heights", orbit.altitude(), orbit.periapsis()));
+            }
+            return new Hud(lines);
+        }
     }
 
     private static Component parachuteStatus(byte[] states) {
