@@ -1,6 +1,6 @@
 # 飞船段间燃料输送原型
 
-用 `-PfuelTransfer` 启用原型。实体飞船的乘员按默认键 `U` 打开燃料界面，可以查看每个分离段的余量、容量和分离级，以及当前级的剩余真空 Δv。选中的来源段在船体上描青色边框，目标段描橙色边框。 [设计决策 #273](https://github.com/jxt159753/BlockSpaceProgram/issues/273)
+燃料输送已进入正式模组。用 `-PfuelTransfer` 启用专用服复测场景。 [玩家说明](../../docs/flight.md#段间燃料输送) · [设计决策 #273](https://github.com/jxt159753/BlockSpaceProgram/issues/273) · [原型源码与记录](https://github.com/jxt159753/BlockSpaceProgram/blob/89d5a874365d447df1b6c552229b01a1d4a879ff/experiments/fuel-transfer/README.md)
 
 ## 原型规则
 
@@ -24,11 +24,12 @@
 
 1. 用 `bsp_fuel_trial pad` 在发射台生成两级火箭。执行 `tick freeze`，再执行 `bsp_fuel_trial start FuelPad 1 2` 和 `tick step 100`。步进结束后用 `bsp_fuel_trial read FuelPad` 读取结果。
 2. 用 `bsp_fuel_trial dock` 摆放两艘对接船。步进几刻，确认 `FuelStation` 已包含两段。执行 `bsp_fuel_trial start FuelStation 2 1`，步进一部分后读取燃料。用 `bsp_dock ship <FuelStation 的 UUID> release 1` 解除对接，再读取 `FuelStation` 和 `FuelTanker`，核对各自余量和指令状态。
-3. 用 `bsp_fuel_trial wide` 生成总计 8,192 块的双段船体。执行 `bsp_fuel_trial start FuelWide 1 2`，放行至少 100 刻。日志记录前 100 刻输送、逐块更新质量和提交合并质量数据的总耗时。
-4. 让两个测试玩家执行 `bsp_fuel_trial board FuelPad 1` 和 `bsp_fuel_trial board FuelPad 2` 入座。第二个客户端可用 `-PfuelTransferPlayer=FuelCrew` 启动。让专用服推进，等待两端收到挂载和船体数据。两端按 `U`，依次发出相反方向的输送请求。切到船外视角查看段轮廓。
-5. 在 `FuelPad` 输送进行中冻结游戏刻，记录余量后正常保存并重启服务器。再次读取 `FuelPad`。另一次输送中，用 `bsp_ship orbit <UUID> minecraft:overworld 100000 0 0 0 0 0` 将无人船写入轨道层，再用 `bsp_ship position <UUID> 1.5 82 1.5 0 0 0` 恢复实体并核对余量。
+3. 让一名测试玩家入座。在 `FuelPad` 输送期间执行 `bsp_fuel_trial stage FuelPad`，放行几刻，确认两段分开，留在主船上的输送指令为空闲。
+4. 用 `bsp_fuel_trial wide` 生成总计 8,192 块的双段船体。用 `bsp_fuel_trial throttle FuelWide 1` 点火，再用 `bsp_fuel_trial start FuelWide 1 2` 同时输送。
+5. 重新生成 `FuelPad`。让两个测试玩家执行 `bsp_fuel_trial board FuelPad 1` 和 `bsp_fuel_trial board FuelPad 2` 入座。第二个客户端可用 `-PfuelTransferPlayer=FuelCrew` 启动。让专用服推进，等待两端收到挂载和船体数据。两端按 `U`，依次发出相反方向的输送请求。切到船外视角查看段轮廓。
+6. 在 `FuelPad` 输送进行中冻结游戏刻，记录余量后正常保存并重启服务器。再次读取 `FuelPad`。另一次输送中，用 `bsp_ship orbit <UUID> minecraft:overworld 100000 0 0 0 0 0` 将无人船写入轨道层，再用 `bsp_ship position <UUID> 1.5 82 1.5 0 0 0` 恢复实体并核对余量。
 
-## 实测
+## 原型实测
 
 Windows 11，Intel Core Ultra 9 275HX，Java 21.0.11。专用服运行 Minecraft 1.21.1、NeoForge 21.1.267、Sable 2.0.6 和 CC:Tweaked 1.120.2。发射台、解除对接和耗时测试在没有客户端接入时测量，基线为 `45a4382`。
 
@@ -68,29 +69,4 @@ Windows 11，Intel Core Ultra 9 275HX，Java 21.0.11。专用服运行 Minecraft
 
 ## 自动化接口
 
-以下接口已通过编译检查。Lua 和 KubeJS 脚本的游戏内联动尚待复测。
-
-CC:Tweaked 用已绑定飞船的飞控终端。读取返回的 `layout` 用于校验段号对应的布局。Lua 段号与界面一致。启停遵循飞控终端的远程控制权限。
-
-```lua
-local terminal = peripheral.find("bsp_flight_terminal")
-local reading = terminal.getFuelTransfer()
-terminal.startFuelTransfer(reading.layout, reading.segments[2].id, reading.segments[1].id)
--- terminal.stopFuelTransfer(reading.layout)
-```
-
-KubeJS 可在服务端通过现有飞船实体的 `flightControl()` 调用。Java 接口的段号从 0 起算，直接使用读数中的 `id()` 即可。
-
-```javascript
-const FlightEvent = Java.loadClass('io.github.jxt159753.blockspaceprogram.assembly.ShipFlightEvent')
-NativeEvents.onEvent(FlightEvent, event => {
-  if (String(event.kind()) !== 'LANDED') return
-  const flight = event.ship().flightControl()
-  if (flight == null) return
-  const reading = flight.fuelStatus()
-  const segments = reading.segments()
-  if (segments.size() >= 2) {
-    flight.startFuelTransfer(reading.layout(), segments.get(1).id(), segments.get(0).id())
-  }
-})
-```
+Lua 和 KubeJS 的段号与界面一致，从 1 开始。 [CC:Tweaked 接口](../../docs/flight-computercraft.md#段间燃料输送) · [KubeJS 接口](../../docs/flight-kubejs.md#着陆后输送燃料)

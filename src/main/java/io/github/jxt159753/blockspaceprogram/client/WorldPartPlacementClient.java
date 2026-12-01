@@ -35,7 +35,8 @@ import org.lwjgl.glfw.GLFW;
 
 @EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID, value = Dist.CLIENT)
 public final class WorldPartPlacementClient {
-    private static final KeyMapping SURFACE = key("placement_surface", GLFW.GLFW_KEY_G);
+    private static final KeyMapping SURFACE = new KeyMapping("key.blockspaceprogram.placement_surface",
+            FlightKeyContext.PLACEMENT, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, "key.categories.blockspaceprogram");
     private static final KeyMapping SOURCE = key("placement_source", GLFW.GLFW_KEY_H);
     private static final KeyMapping TURN = key("placement_turn", GLFW.GLFW_KEY_B);
     private static final KeyMapping SYMMETRY = key("placement_symmetry", GLFW.GLFW_KEY_N);

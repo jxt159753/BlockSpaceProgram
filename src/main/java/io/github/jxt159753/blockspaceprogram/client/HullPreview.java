@@ -49,7 +49,7 @@ final class HullPreview {
         for (int i = 0; i < design.nodes().size(); i++) {
             var node = design.nodes().get(i);
             if (node.hull() == null) {
-                nodeBounds.add(List.of(node.bounds()));
+                nodeBounds.add(node.shell() == null ? List.of(node.bounds()) : List.of());
                 continue;
             }
             int owner = i;

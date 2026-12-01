@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.client.FlightCaptionClient;
 import io.github.jxt159753.blockspaceprogram.client.HandoffTransition;
 import io.github.jxt159753.blockspaceprogram.client.ShipExplosionEffects;
 import io.netty.buffer.ByteBuf;
@@ -38,6 +39,10 @@ public final class AssemblyNetworking {
             HashMap::new, BlockPos.STREAM_CODEC,
             StreamCodec.of((FriendlyByteBuf buffer, Axis axis) -> buffer.writeEnum(axis), buffer -> buffer.readEnum(Axis.class)),
             ShipDesign.MAX_HULL_NODES);
+    private static final StreamCodec<FriendlyByteBuf, Map<Integer, Interstage.Status>> INTERSTAGES_CODEC = ByteBufCodecs.map(
+            HashMap::new, ByteBufCodecs.VAR_INT, StreamCodec.of(
+                    (FriendlyByteBuf buffer, Interstage.Status status) -> buffer.writeEnum(status),
+                    buffer -> buffer.readEnum(Interstage.Status.class)), ShipDesign.MAX_ASSEMBLY_NODE_LINKS);
 
     private AssemblyNetworking() {}
 
@@ -49,6 +54,8 @@ public final class AssemblyNetworking {
                 (payload, context) -> ShipExplosionEffects.receive(payload, false));
         registrar.optional().playToClient(OnboardShipExplosion.TYPE, OnboardShipExplosion.CODEC,
                 (payload, context) -> ShipExplosionEffects.receive(payload.explosion(), true));
+        registrar.optional().playToClient(FlightCaption.TYPE, FlightCaption.CODEC,
+                (payload, context) -> FlightCaptionClient.receive(payload.caption()));
         registrar.playToServer(Place.TYPE, Place.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) {
                 AssemblyMenu menu = activeMenu(player, payload.container(), payload.revision());
@@ -90,6 +97,15 @@ public final class AssemblyNetworking {
                 }
             }
         });
+        registrar.optional().playToServer(ToggleInterstage.TYPE, ToggleInterstage.CODEC, (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player) {
+                var request = payload.confirmation();
+                AssemblyMenu menu = activeMenu(player, request.container(), request.revision());
+                if (menu != null) {
+                    menu.toggleInterstage(player, payload.link(), request);
+                }
+            }
+        });
         registrar.versioned("2").playToServer(WorldPlace.TYPE, WorldPlace.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player
                     && player.serverLevel().getEntity(payload.target()) instanceof PlacedPartEntity part) {
@@ -118,6 +134,27 @@ public final class AssemblyNetworking {
         if (NetworkRegistry.hasChannel(player.connection, Handoff.TYPE.id())) {
             PacketDistributor.sendToPlayer(player, new Handoff(destination.level().dimension().location(),
                     destination.getUUID(), destination.getId(), new Quaternionf(rotation), seated));
+        }
+    }
+
+    static void sendFlightCaption(AssembledShipEntity ship, String stage, Component caption) {
+        var payload = new FlightCaption(stage, caption);
+        for (var passenger : ship.getPassengers()) {
+            if (passenger instanceof ServerPlayer player && NetworkRegistry.hasChannel(player.connection, FlightCaption.TYPE.id())) {
+                PacketDistributor.sendToPlayer(player, payload);
+            }
+        }
+    }
+
+    private record FlightCaption(String stage, Component caption) implements CustomPacketPayload {
+        private static final Type<FlightCaption> TYPE = payloadType("flight_caption");
+        private static final StreamCodec<RegistryFriendlyByteBuf, FlightCaption> CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, FlightCaption::stage,
+                ComponentSerialization.STREAM_CODEC, FlightCaption::caption, FlightCaption::new);
+
+        @Override
+        public Type<FlightCaption> type() {
+            return TYPE;
         }
     }
 
@@ -279,9 +316,13 @@ public final class AssemblyNetworking {
 
         public static ConfirmHull of(AssemblyMenu menu) {
             var design = menu.design();
+            // Generated shells are appended by the server and have no staging actions.
             return new ConfirmHull(menu.containerId, menu.revision(), design.stageCount(),
-                    design.nodes().stream().map(node -> new NodeStages(node.engineStage(), node.parachuteStage())).toList(),
-                    design.links().stream().map(ShipDesign.Link::separationStage).toList(), menu.fairingSeams());
+                    design.nodes().stream().filter(node -> node.shell() == null)
+                            .map(node -> new NodeStages(node.engineStage(), node.parachuteStage())).toList(),
+                    design.links().stream().filter(link -> design.nodes().get(link.first().node()).shell() == null
+                            && design.nodes().get(link.second().node()).shell() == null)
+                            .map(ShipDesign.Link::separationStage).toList(), menu.fairingSeams());
         }
 
         @Nullable
@@ -297,7 +338,7 @@ public final class AssemblyNetworking {
                 if (!validStage(node.engineStage(), stages.engine()) || !validStage(node.parachuteStage(), stages.parachute())) {
                     return null;
                 }
-                stagedNodes.add(new ShipDesign.Node(node.part(), node.pose(), stages.engine(), stages.parachute(), node.hull()));
+                stagedNodes.add(node.withStages(stages.engine(), stages.parachute()));
             }
             var stagedLinks = new ArrayList<ShipDesign.Link>(separators.size());
             for (int i = 0; i < separators.size(); i++) {
@@ -325,6 +366,17 @@ public final class AssemblyNetworking {
 
         @Override
         public Type<ConfirmHull> type() {
+            return TYPE;
+        }
+    }
+
+    public record ToggleInterstage(int link, ConfirmHull confirmation) implements CustomPacketPayload {
+        public static final Type<ToggleInterstage> TYPE = payloadType("hull_preview_toggle_interstage");
+        private static final StreamCodec<FriendlyByteBuf, ToggleInterstage> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, ToggleInterstage::link, ConfirmHull.CODEC, ToggleInterstage::confirmation, ToggleInterstage::new);
+
+        @Override
+        public Type<ToggleInterstage> type() {
             return TYPE;
         }
     }
@@ -367,7 +419,8 @@ public final class AssemblyNetworking {
     }
 
     public record State(int container, int revision, ShipDesign design, String message, int count,
-            @Nullable Component notice, double seaLevelDensity, double surfaceGravity, Map<BlockPos, Axis> fairingSeams)
+            @Nullable Component notice, double seaLevelDensity, double surfaceGravity, Map<BlockPos, Axis> fairingSeams,
+            Map<Integer, Interstage.Status> interstages)
             implements CustomPacketPayload {
         private static final Type<State> TYPE = payloadType("assembly_state");
         static final StreamCodec<RegistryFriendlyByteBuf, State> CODEC = StreamCodec.of((buffer, payload) -> {
@@ -376,7 +429,8 @@ public final class AssemblyNetworking {
             ShipDesign.FLIGHT_STREAM_CODEC.encode(buffer, payload.design());
             buffer.writeUtf(payload.message(), 64);
             buffer.writeVarInt(payload.count());
-            boolean hasSeams = !payload.fairingSeams().isEmpty();
+            boolean hasInterstages = !payload.interstages().isEmpty();
+            boolean hasSeams = !payload.fairingSeams().isEmpty() || hasInterstages;
             if (payload.notice() != null || payload.seaLevelDensity() > 0 || hasSeams) {
                 ComponentSerialization.STREAM_CODEC.encode(buffer, payload.notice() == null ? Component.empty() : payload.notice());
             }
@@ -386,6 +440,9 @@ public final class AssemblyNetworking {
             }
             if (hasSeams) {
                 FAIRING_SEAMS_CODEC.encode(buffer, payload.fairingSeams());
+            }
+            if (hasInterstages) {
+                INTERSTAGES_CODEC.encode(buffer, payload.interstages());
             }
         }, buffer -> {
             int container = buffer.readVarInt();
@@ -397,7 +454,8 @@ public final class AssemblyNetworking {
             double density = buffer.isReadable() ? buffer.readDouble() : 0;
             double gravity = buffer.isReadable() ? buffer.readDouble() : 0;
             return new State(container, revision, design, message, count, Component.empty().equals(notice) ? null : notice,
-                    density, gravity, buffer.isReadable() ? Map.copyOf(FAIRING_SEAMS_CODEC.decode(buffer)) : Map.of());
+                    density, gravity, buffer.isReadable() ? Map.copyOf(FAIRING_SEAMS_CODEC.decode(buffer)) : Map.of(),
+                    buffer.isReadable() ? Map.copyOf(INTERSTAGES_CODEC.decode(buffer)) : Map.of());
         });
 
         @Override

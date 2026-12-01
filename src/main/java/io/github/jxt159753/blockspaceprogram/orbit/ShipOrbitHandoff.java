@@ -47,6 +47,11 @@ final class ShipOrbitHandoff {
                 continue;
             }
             var body = system.findBody(level.dimension().location());
+            if (body != null) {
+                for (var ship : SableShipFlight.activeShips(level)) {
+                    OrbitalMilestones.inDimension(level, system, body, ship, data.orbitSeconds());
+                }
+            }
             var boundary = boundary(level, body);
             double ascentY = boundary == null ? Double.POSITIVE_INFINITY : boundary.seaLevel() + boundary.ascent();
             var ascents = SableShipFlight.takeAscents(level, ascentY);

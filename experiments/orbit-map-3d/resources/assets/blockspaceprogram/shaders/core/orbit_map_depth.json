@@ -1,0 +1,11 @@
+{
+  "vertex": "blockspaceprogram:orbit_map_depth",
+  "fragment": "blockspaceprogram:orbit_map_depth",
+  "attributes": ["Position"],
+  "uniforms": [
+    { "name": "RayScale", "type": "float", "count": 2, "values": [1, 1] },
+    { "name": "Depth", "type": "float", "count": 2, "values": [1, 1] },
+    { "name": "CenterInRadii", "type": "float", "count": 3, "values": [0, 0, 2] },
+    { "name": "Radius", "type": "float", "count": 1, "values": [1] }
+  ]
+}

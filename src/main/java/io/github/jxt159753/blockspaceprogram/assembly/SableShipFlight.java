@@ -19,6 +19,7 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.CaptureLimits;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.Port;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.PortKey;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipMilestoneEvent.Stage;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody;
 import java.util.ArrayList;
 import java.util.BitSet;
@@ -29,6 +30,7 @@ import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -129,6 +131,9 @@ public final class SableShipFlight implements ShipFlightControl {
     @Nullable private BlockPos assemblyPad;
     private boolean airborne;
     private boolean landed;
+    private double previousMilestoneAltitude = Double.NaN;
+    private double approachSpeed;
+    private double touchdownSpeed;
     private final Vector3f reentryWindward = new Vector3f();
 
     private SableShipFlight(AssembledShipEntity ship, ShipCollisionBody body, ShipFlightState state, ShipDesign design,
@@ -187,6 +192,9 @@ public final class SableShipFlight implements ShipFlightControl {
                             flight.probeHullImpacts();
                         }
                         flight.applyDamage();
+                        if (lastSubstep) {
+                            flight.finishFuelTick();
+                        }
                     }
                 }
             }
@@ -194,7 +202,7 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     private void applyDamage() {
-        var hits = state.applyDamage(body);
+        var hits = state.applyDamage();
         if (hits.isEmpty()) {
             return;
         }
@@ -243,7 +251,7 @@ public final class SableShipFlight implements ShipFlightControl {
                 flight.state.recordImpact(flight.body.plotOrigin(), cell, point, speed);
                 var pose = flight.body.subLevel().logicalPose();
                 if (pose.transformPosition(new Vector3d(point)).y < pose.position().y()) {
-                    flight.supportAt = level.getGameTime();
+                    flight.recordSupport(level.getGameTime(), speed);
                 }
             }
         }
@@ -253,7 +261,8 @@ public final class SableShipFlight implements ShipFlightControl {
         if (design.nodes().stream().noneMatch(node -> node.dryMass() > 0)) {
             throw new IllegalArgumentException("A flying ship needs positive dry mass");
         }
-        var state = new ShipFlightState(design, ShipPropellantData.EMPTY, new BitSet(), ShipFlightState.initialStage(design));
+        var state = new ShipFlightState(design, ShipPropellantData.EMPTY, new BitSet(), ShipFlightState.initialStage(design),
+                ShipLandingLegs.nodes(design));
         var origin = new Vector3d(ship.getX(), ship.getY(), ship.getZ());
         var rotation = new Quaterniond(PartPose.orientation(ship.launchRotation())).normalize();
         var flight = spawn(ship, level, design, state, origin, rotation);
@@ -271,7 +280,7 @@ public final class SableShipFlight implements ShipFlightControl {
         return flight;
     }
 
-    private static SableShipFlight spawn(AssembledShipEntity ship, ServerLevel level, ShipDesign design,
+    static SableShipFlight spawn(AssembledShipEntity ship, ServerLevel level, ShipDesign design,
             ShipFlightState state, Vector3dc origin, Quaterniondc orientation) {
         var body = ShipCollisionBody.spawn(level, ship.getName().getString(), state.cells(), state.hull(), state.airMass(),
                 origin, orientation);
@@ -279,6 +288,19 @@ public final class SableShipFlight implements ShipFlightControl {
         tag.putUUID(OWNER, ship.getUUID());
         body.subLevel().setUserDataTag(tag);
         return new SableShipFlight(ship, body, state, design, false);
+    }
+
+    void initializeLandingLegs() {
+        // World assembly consumes the original blocks before probing the terrain.
+        if (!landingGear.hasGroundContact(body, state, true)) {
+            return;
+        }
+        var pose = body.subLevel().logicalPose();
+        var origin = pose.transformPosition(vector(plotPosition()));
+        if (!GroundContact.supported(state.collisionBoxes(), origin, pose.orientation(), 0.5, this::terrainBoxes)) {
+            state.landingLegs().startDeployed();
+            ship.setRetractedLandingLegs(state.landingLegs().retracted());
+        }
     }
 
     static boolean obstructs(Level level, AABB bounds) {
@@ -371,7 +393,7 @@ public final class SableShipFlight implements ShipFlightControl {
     private static ShipFlightState savedState(AssembledShipEntity ship, ShipDesign design, ShipPropellantData savedPropellant,
             int savedStage) {
         int stage = savedStage < -1 ? ShipFlightState.initialStage(design) : Math.min(savedStage, design.stageCount() - 1);
-        return new ShipFlightState(design, savedPropellant, ship.damagedParts(), stage);
+        return new ShipFlightState(design, savedPropellant, ship.damagedParts(), stage, ship.retractedLandingLegs());
     }
 
     void attach() {
@@ -493,7 +515,8 @@ public final class SableShipFlight implements ShipFlightControl {
     public static boolean isCoasting(ServerLevel level) {
         var flights = LEVELS.get(level);
         return flights == null || flights.active.values().stream().filter(SableShipFlight::isActive)
-                .noneMatch(flight -> flight.stageRequested || flight.controls.requestsThrust(flight.keys));
+                .noneMatch(flight -> flight.stageRequested || flight.controls.requestsThrust(flight.keys)
+                        || flight.state.fuelTransfer().order() != null);
     }
 
     public static void freezeOrbitalPhysics(ServerLevel level, boolean freeze) {
@@ -1103,6 +1126,28 @@ public final class SableShipFlight implements ShipFlightControl {
         return new Propellant(state.remainingFuel(), state.remainingElectric());
     }
 
+    @Override
+    public FuelTransfer.Reading fuelStatus() {
+        return state.fuelTransfer().reading(state.remainingDeltaV(ship.design(), mass()));
+    }
+
+    @Override
+    public boolean startFuelTransfer(long layout, int source, int target) {
+        return isActive() && state.fuelTransfer().start(layout, source, target);
+    }
+
+    @Override
+    public boolean stopFuelTransfer(long layout) {
+        return isActive() && state.fuelTransfer().stop(layout);
+    }
+
+    private void finishFuelTick() {
+        if (state.fuelTransfer().order() != null) {
+            state.transferFuel(ShipServerConfig.FUEL_TRANSFER_RATE.get() * GAME_TICK_SECONDS);
+        }
+        state.commitFuelMass(body);
+    }
+
     boolean isDebris() {
         return state.isDebris();
     }
@@ -1133,7 +1178,7 @@ public final class SableShipFlight implements ShipFlightControl {
                 || !pilot.isAlive() || !ship.canPilotFrom(ship.assignedSeat(pilot))) {
             clearInput();
         } else if (ship.level().getGameTime() >= inputExpiresAt) {
-            keys &= STAGE | CYCLE_ATTITUDE | CYCLE_THROTTLE | TOGGLE_RCS;
+            keys &= STAGE | CYCLE_ATTITUDE | CYCLE_THROTTLE | TOGGLE_RCS | TOGGLE_LANDING_LEGS;
             pressedKeys = 0;
             controls.clearPilot();
         } else {
@@ -1150,6 +1195,9 @@ public final class SableShipFlight implements ShipFlightControl {
             }
             if ((pressedKeys & TOGGLE_RCS) != 0) {
                 controls.setRcs(!controls.rcsEnabled());
+            }
+            if ((pressedKeys & TOGGLE_LANDING_LEGS) != 0) {
+                setLandingLegs(!state.landingLegs().deploying(state.damagedParts()));
             }
             controls.tickPilot(keys | (pressedKeys & CUTOFF));
             stageRequested |= (pressedKeys & STAGE) != 0;
@@ -1181,6 +1229,9 @@ public final class SableShipFlight implements ShipFlightControl {
     void syncStatus(boolean newFlightState) {
         ship.setFlightStatus((float) state.remainingFuel(), state.remainingElectric(), state.stage(), controls.rcsEnabled());
         ship.setParachuteStates(state.parachutes().snapshot());
+        if (newFlightState) {
+            ship.setRetractedLandingLegs(state.landingLegs().retracted());
+        }
         long tick = ship.level().getGameTime();
         if (tick % 4 == 0 || ship.reentryHeatRatio() == 0) {
             ship.setReentryStatus(state.reentryHeatRatio(), reentryWindward);
@@ -1204,7 +1255,7 @@ public final class SableShipFlight implements ShipFlightControl {
                 mass, state.remainingFuel(), state.remainingElectric(), thrust, state.availableThrust().length(), gravity,
                 gravity > 0 ? thrust / (mass * gravity) : 0, controls.throttle(), state.stage(),
                 controls.attitudeMode(), controls.throttleMode(), vec(controls.axes()), landed, planet, motion.velocity().y,
-                controls.rcsEnabled(), vec(controls.resolveTranslation(keys)));
+                controls.rcsEnabled(), vec(controls.resolveTranslation(keys)), state.landingLegs().status(state.damagedParts()));
     }
 
     @Override
@@ -1243,6 +1294,24 @@ public final class SableShipFlight implements ShipFlightControl {
             return false;
         }
         stageRequested = true;
+        return true;
+    }
+
+    @Override
+    public boolean setLandingLegs(boolean deployed) {
+        var legs = state.landingLegs();
+        var damaged = state.damagedParts();
+        if (!isActive() || !legs.hasWorkingLegs(damaged)) {
+            return false;
+        }
+        if (!deployed && landingGear.hasGroundContact(body, state, false)) {
+            if (ship.getFirstPassenger() instanceof ServerPlayer pilot) {
+                pilot.displayClientMessage(Component.translatable("flight.blockspaceprogram.landing_legs_grounded"), true);
+            }
+            return false;
+        }
+        legs.request(deployed, damaged);
+        ship.setRetractedLandingLegs(legs.retracted());
         return true;
     }
 
@@ -1311,6 +1380,7 @@ public final class SableShipFlight implements ShipFlightControl {
         long now = ship.level().getGameTime();
         long cutoff = now - LANDING_CONTACT_TICKS;
         var velocity = body.pipeline().getLinearVelocity(body.subLevel(), new Vector3d());
+        boolean trackMilestones = !debris && !isInSpace() && !ship.isBenchmark();
         boolean slow = velocity.lengthSquared() <= LANDING_SPEED_SQUARED;
         if (landingGear.grounded()) {
             supportAt = now;
@@ -1320,7 +1390,7 @@ public final class SableShipFlight implements ShipFlightControl {
             var pose = body.subLevel().logicalPose();
             var origin = pose.transformPosition(vector(plotPosition()));
             if (GroundContact.supported(state.collisionBoxes(), origin, pose.orientation(), this::terrainBoxes)) {
-                supportAt = now;
+                recordSupport(now, velocity.length());
             }
         }
         if (supportAt < cutoff) {
@@ -1344,10 +1414,66 @@ public final class SableShipFlight implements ShipFlightControl {
                 airborne = false;
                 state.parachutes().recover();
                 if (!debris) {
+                    if (trackMilestones) {
+                        ship.milestones().landed();
+                        reportMilestone(Stage.LANDED, Stage.LANDED.captionWithDetails(
+                                String.format(Locale.ROOT, "%.1f", touchdownSpeed)));
+                    }
                     postFlightEvent(ShipFlightEvent.Kind.LANDED, state.stage());
                 }
+                approachSpeed = 0;
+                touchdownSpeed = 0;
             }
         }
+        if (trackMilestones) {
+            updateMilestones(supportAt >= cutoff || assemblyPad != null, velocity.y);
+        }
+    }
+
+    private void recordSupport(long now, double contactSpeed) {
+        if (airborne && supportAt < now - LANDING_CONTACT_TICKS) {
+            touchdownSpeed = approachSpeed > 0 ? approachSpeed : contactSpeed;
+        }
+        supportAt = now;
+    }
+
+    private void updateMilestones(boolean supported, double verticalSpeed) {
+        var progress = ship.milestones();
+        if (supported) {
+            progress.onGround();
+        }
+        if (progress.liftoff(airborne, verticalSpeed)) {
+            reportMilestone(Stage.LIFTOFF, Stage.LIFTOFF.caption());
+        }
+        var dimension = ship.level().dimension().location();
+        var profile = PlanetFlightProperties.profile(dimension);
+        if (profile == null || !profile.flight().hasAtmosphere()) {
+            previousMilestoneAltitude = Double.NaN;
+            return;
+        }
+        double peak = progress.takeMaxQ(dimension);
+        if (peak > 0) {
+            reportMilestone(Stage.MAX_Q, Stage.MAX_Q.captionWithDetails(String.format(Locale.ROOT, "%.1f", peak / 1_000)));
+        }
+        var planet = profile.flight();
+        double altitude = body.subLevel().logicalPose().position().y() - planet.seaLevel();
+        double previous = previousMilestoneAltitude;
+        previousMilestoneAltitude = altitude;
+        var karman = profile.karmanLine();
+        if (karman.isPresent() && progress.cross(dimension, Stage.KARMAN_LINE, previous, altitude, karman.get())) {
+            reportMilestone(Stage.KARMAN_LINE, Stage.KARMAN_LINE.captionWithDetails(
+                    String.format(Locale.ROOT, "%.2f", altitude / 1_000)));
+        }
+        if (progress.cross(dimension, Stage.LEFT_ATMOSPHERE, previous, altitude, planet.atmosphereTop())) {
+            reportMilestone(Stage.LEFT_ATMOSPHERE, Stage.LEFT_ATMOSPHERE.caption());
+        }
+        if (progress.cross(dimension, Stage.REENTRY, previous, altitude, planet.atmosphereTop())) {
+            reportMilestone(Stage.REENTRY, Stage.REENTRY.caption());
+        }
+    }
+
+    private void reportMilestone(Stage stage, Component caption) {
+        ShipMilestoneEvent.report(ship, stage, ship.level().dimension().location(), caption);
     }
 
     private void postFlightEvent(ShipFlightEvent.Kind kind, int stage) {
@@ -1457,10 +1583,14 @@ public final class SableShipFlight implements ShipFlightControl {
         if (parts > maxParts) {
             return Component.translatable("docking.blockspaceprogram.parts_limit", parts, maxParts);
         }
-        int hulls = primary.nodes().size() + incoming.nodes().size() - parts;
+        int hulls = primary.hullNodeCount() + incoming.hullNodeCount();
         int maxHulls = ShipServerConfig.MAX_MERGED_HULL_NODES.get();
         if (hulls > maxHulls) {
             return Component.translatable("docking.blockspaceprogram.hulls_limit", hulls, maxHulls);
+        }
+        int nodes = primary.nodes().size() + incoming.nodes().size();
+        if (nodes > ShipDesign.MAX_MERGED_NODES) {
+            return Component.translatable("docking.blockspaceprogram.nodes_limit", nodes, ShipDesign.MAX_MERGED_NODES);
         }
         int stages = primary.stageCount() + incoming.stageCount();
         int maxStages = ShipServerConfig.MAX_MERGED_STAGES.get();
@@ -1530,6 +1660,7 @@ public final class SableShipFlight implements ShipFlightControl {
         var incomingStanding = other.hullRiders(incoming.layout);
         ship.useFlightFragment(layout, next);
         ship.setDockingState(docking);
+        ship.milestones().merge(other.ship.milestones());
         detach();
         next.attach();
         existing.forEach(rider -> next.moveRider(rider.player(), rider.seat()));
@@ -1670,6 +1801,7 @@ public final class SableShipFlight implements ShipFlightControl {
                     } else {
                         owner.inheritOwner(ship);
                     }
+                    owner.milestones().merge(ship.milestones());
                 }
                 // A hull fragment stays on the block grid even if its root pod is tilted or off-grid.
                 boolean hasHull = members.stream().anyMatch(member -> design.nodes().get(member).hull() != null);
@@ -1896,6 +2028,15 @@ public final class SableShipFlight implements ShipFlightControl {
             drag.set(windward).mul(-force);
         }
         dynamicPressure = (float) (0.5 * density * speed * speed);
+        if (airborne && linearVelocity.y < 0 && supportAt < subLevel.getLevel().getGameTime() - LANDING_CONTACT_TICKS
+                && (approachSpeed == 0 || linearVelocity.lengthSquared() > LANDING_SPEED_SQUARED)) {
+            // Retain an approach sample before the solver stops a body with no collision-cell callback.
+            approachSpeed = linearVelocity.length();
+        }
+        if (planet != null && planet.hasAtmosphere() && !isDebris() && !ship.isBenchmark()) {
+            ship.milestones().samplePressure(subLevel.getLevel().dimension().location(), dynamicPressure,
+                    linearVelocity.y > 0, seconds);
+        }
         double heatMultiplier = profile == null ? ReentryTemperature.DEFAULT_MULTIPLIER : profile.reentryHeatMultiplier();
         if (state.updateHeating(windward, density, speed, heatMultiplier, seconds)) {
             reentryWindward.set(windward);
@@ -1937,13 +2078,12 @@ public final class SableShipFlight implements ShipFlightControl {
         }
         var rcsImpulse = new Vector3d();
         var rcsMoment = new Vector3d();
-        var depletion = state.burn(throttle, Math.min(1, pressure), seconds, body, impulse, moment,
+        var depletion = state.burn(throttle, Math.min(1, pressure), seconds, impulse, moment,
                 rcs == null ? List.of() : rcs.firings(), rcsImpulse, rcsMoment);
         fuelDepleted |= depletion.fuel();
         electricDepleted |= depletion.electric();
         thrust = impulse.length() / seconds;
 
-        massData = subLevel.getMassTracker();
         boolean lifting = orientation.transform(impulse, new Vector3d()).dot(gravityVector)
                 < -massData.getMass() * gravity * gravity * seconds;
         var center = new Vector3d(massData.getCenterOfMass()).sub(origin.getX(), origin.getY(), origin.getZ());

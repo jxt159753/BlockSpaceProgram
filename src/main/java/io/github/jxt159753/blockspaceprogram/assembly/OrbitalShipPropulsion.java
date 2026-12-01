@@ -14,15 +14,20 @@ import org.jetbrains.annotations.Nullable;
 /** Reads and writes the same per-part propellant saved by the local flight entity. */
 public final class OrbitalShipPropulsion {
     private final CompoundTag shipData;
+    @Nullable
+    private final ShipDesign.SourceNodes sourceNodes;
     private final double[] partFuel;
     private final double[] partElectric;
     private final int[] groups;
     private final VacuumPropulsion propulsion;
     private final int stage;
+    private final ShipFlightControl.LandingLegStatus landingLegs;
 
     private OrbitalShipPropulsion(CompoundTag shipData, ShipDesign design, int stage, ShipPropellantData saved, BitSet damage) {
         this.shipData = shipData;
+        sourceNodes = design.sourceNodes();
         this.stage = stage;
+        landingLegs = ShipLandingLegs.savedStatus(design, AssembledShipEntity.readRetractedLandingLegs(shipData, sourceNodes), damage);
         int count = design.nodes().size();
         partFuel = new double[count];
         partElectric = new double[count];
@@ -67,8 +72,10 @@ public final class OrbitalShipPropulsion {
         if (stage < -1) {
             stage = ShipFlightState.initialStage(design);
         }
-        return new OrbitalShipPropulsion(shipData, design, stage, ShipPropellantData.read(shipData),
-                AssembledShipEntity.readDamagedParts(shipData));
+        var source = design.sourceNodes();
+        var damage = AssembledShipEntity.readDamagedParts(shipData);
+        return new OrbitalShipPropulsion(shipData, design, stage, ShipPropellantData.read(shipData, source),
+                source == null ? damage : source.remap(damage));
     }
 
     public VacuumPropulsion propulsion() {
@@ -77,6 +84,10 @@ public final class OrbitalShipPropulsion {
 
     public int stage() {
         return stage;
+    }
+
+    public ShipFlightControl.LandingLegStatus landingLegs() {
+        return landingLegs;
     }
 
     public CompoundTag afterBurn(VacuumPropulsion.Burn burn) {
@@ -88,7 +99,8 @@ public final class OrbitalShipPropulsion {
             electric.add(DoubleTag.valueOf(partElectric[i] * electricFraction));
         }
         var updated = shipData.copy();
-        new ShipPropellantData(fuel, electric).write(updated);
+        var propellant = new ShipPropellantData(fuel, electric);
+        (sourceNodes == null ? propellant : propellant.inSourceOrder(sourceNodes)).write(updated);
         return updated;
     }
 }

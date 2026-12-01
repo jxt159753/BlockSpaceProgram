@@ -1,20 +1,20 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
+import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.logging.LogUtils;
+import dev.ryanhcode.sable.Sable;
+import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.BitSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.UUID;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
@@ -37,9 +37,6 @@ import org.slf4j.Logger;
 public final class FuelTransferTrials {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Vec3 BAKED_CENTER = new Vec3(2, 2, 2);
-    private static UUID measuredShip;
-    private static final long[] TIMES = new long[100];
-    private static int measuredTicks;
 
     private FuelTransferTrials() {}
 
@@ -63,18 +60,22 @@ public final class FuelTransferTrials {
                                 .then(Commands.argument("to", IntegerArgumentType.integer(1)).executes(context -> {
                                     var ship = find(context);
                                     var flight = ship.activeFlight();
-                                    int from = IntegerArgumentType.getInteger(context, "from") - 1;
-                                    int to = IntegerArgumentType.getInteger(context, "to") - 1;
+                                    int from = IntegerArgumentType.getInteger(context, "from");
+                                    int to = IntegerArgumentType.getInteger(context, "to");
                                     if (!flight.startFuelTransfer(flight.fuelStatus().layout(), from, to)) {
                                         throw new IllegalArgumentException("The trial transfer cannot start");
-                                    }
-                                    if (ship.getName().getString().equals("FuelWide")) {
-                                        measuredShip = ship.getUUID();
-                                        measuredTicks = 0;
                                     }
                                     report(ship);
                                     return 1;
                                 })))))
+                .then(Commands.literal("stage").then(Commands.argument("ship", StringArgumentType.word())
+                        .executes(context -> find(context).activeFlight().requestStage() ? 1 : 0)))
+                .then(Commands.literal("throttle").then(Commands.argument("ship", StringArgumentType.word())
+                        .then(Commands.argument("value", DoubleArgumentType.doubleArg(0, 1)).executes(context -> {
+                            find(context).activeFlight().setThrottle(ShipFlightControl.ThrottleMode.DIRECT,
+                                    DoubleArgumentType.getDouble(context, "value"));
+                            return 1;
+                        }))))
                 .then(Commands.literal("board").then(Commands.argument("ship", StringArgumentType.word())
                         .then(Commands.argument("seat", IntegerArgumentType.integer(1, 2)).executes(context -> {
                             var player = context.getSource().getPlayerOrException();
@@ -100,12 +101,10 @@ public final class FuelTransferTrials {
         upper.put(new BlockPos(0, height - 1, 0), BlockSpaceProgram.COMMAND_SEAT.get().defaultBlockState());
         upper.put(new BlockPos(2, height - 1, 0), BlockSpaceProgram.COMMAND_SEAT.get().defaultBlockState());
         var lower = tanks(size, height);
-        if (!wide) {
-            lower.put(new BlockPos(1, 1, 1), BlockSpaceProgram.COMBUSTION_CHAMBER.get().defaultBlockState());
-            lower.put(new BlockPos(1, 0, 1), BlockSpaceProgram.NOZZLE_SEGMENT.get().defaultBlockState());
-        }
+        lower.put(new BlockPos(1, 1, 1), BlockSpaceProgram.COMBUSTION_CHAMBER.get().defaultBlockState());
+        lower.put(new BlockPos(1, 0, 1), BlockSpaceProgram.NOZZLE_SEGMENT.get().defaultBlockState());
         var top = ShipDesign.Node.hull(HullRegion.capture(upper, BlockPos.ZERO), new BlockPos(0, height, 0));
-        var bottom = new ShipDesign.Node(null, PartPose.ROOT, wide ? -1 : 0, -1, HullRegion.capture(lower, BlockPos.ZERO));
+        var bottom = new ShipDesign.Node(null, PartPose.ROOT, 0, -1, HullRegion.capture(lower, BlockPos.ZERO));
         var cut = new ShipDesign.CutFace(BlockPos.ZERO, Direction.DOWN);
         var joint = new ShipDesign.Link(new ShipDesign.Endpoint(0, -1, Direction.DOWN, cut.center()),
                 new ShipDesign.Endpoint(1, -1, Direction.UP, new Vec3(0.5, height, 0.5)), true, true, 1, List.of(cut));
@@ -172,14 +171,14 @@ public final class FuelTransferTrials {
 
     private static void report(AssembledShipEntity ship) {
         var flight = ship.activeFlight();
-        var body = flight.fuelTransferTrialBody();
-        var mass = body.subLevel().getMassTracker();
-        var origin = body.plotOrigin();
+        var origin = ship.blockPosition();
+        var subLevel = (ServerSubLevel) Sable.HELPER.getContaining(ship.level(), origin);
+        var mass = subLevel.getMassTracker();
         var center = new Vector3d(mass.getCenterOfMass()).sub(origin.getX(), origin.getY(), origin.getZ());
         var inertia = mass.getInertiaTensor();
         var status = flight.fuelStatus();
         String amounts = status.segments().stream()
-                .map(group -> String.format(Locale.ROOT, "%d=%.6f/%.6f", group.id() + 1, group.fuel(), group.capacity()))
+                .map(group -> String.format(Locale.ROOT, "%d=%.6f/%.6f", group.id(), group.fuel(), group.capacity()))
                 .toList().toString();
         LOGGER.info(String.format(Locale.ROOT,
                 "FUEL_TRIAL name=%s uuid=%s tick=%d fuel=%s order=%s mass=%.6f center=(%.6f,%.6f,%.6f) "
@@ -187,18 +186,5 @@ public final class FuelTransferTrials {
                 ship.getName().getString(), ship.getUUID(), ship.level().getGameTime(), amounts, status.order(),
                 mass.getMass(), center.x, center.y, center.z, inertia.m00(), inertia.m11(), inertia.m22(),
                 inertia.m01(), inertia.m02(), inertia.m12(), status.deltaV()));
-    }
-
-    static void sample(AssembledShipEntity ship, long nanos) {
-        if (!ship.getUUID().equals(measuredShip)) {
-            return;
-        }
-        TIMES[measuredTicks++] = nanos;
-        if (measuredTicks == TIMES.length) {
-            measuredShip = null;
-            Arrays.sort(TIMES);
-            LOGGER.info(String.format(Locale.ROOT, "FUEL_TRIAL timing ticks=%d median=%.3fms p95=%.3fms max=%.3fms",
-                    TIMES.length, (TIMES[49] + TIMES[50]) / 2e6, TIMES[94] / 1e6, TIMES[99] / 1e6));
-        }
     }
 }

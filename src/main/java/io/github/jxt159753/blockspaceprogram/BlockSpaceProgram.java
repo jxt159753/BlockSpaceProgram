@@ -49,6 +49,7 @@ import io.github.jxt159753.blockspaceprogram.part.PartBlockItem;
 import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartTemplate;
 import io.github.jxt159753.blockspaceprogram.part.PartTemplateRecipe;
+import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import io.github.jxt159753.blockspaceprogram.part.RcsQuadBlock;
 import io.github.jxt159753.blockspaceprogram.part.SeparatorTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.TankWallProperties;
@@ -250,7 +251,7 @@ public final class BlockSpaceProgram {
         registerPartBlockItem(COMBUSTION_CHAMBER, 2);
         registerPartBlockItem(NOZZLE_SEGMENT, 2);
         registerPartBlockItem(PARACHUTE, 2);
-        registerPartBlockItem(LANDING_LEG, 2);
+        registerPartBlockItem(LANDING_LEG, 3);
         registerPartBlockItem(RCS_QUAD, 2);
         registerPartBlockItem(FAIRING_PANEL, 2);
         registerPartBlockItem(HEAT_SHIELD, 2);
@@ -300,6 +301,7 @@ public final class BlockSpaceProgram {
                 ? new FtbTeamsFacilityOwnerResolver() : FacilityOwnerResolver::personal);
         NeoForge.EVENT_BUS.addListener(FacilityCommands::register);
         NeoForge.EVENT_BUS.addListener(PartTemplate::register);
+        NeoForge.EVENT_BUS.addListener(ShellMaterial::register);
         NeoForge.EVENT_BUS.addListener(TankWallInteraction::inspect);
         BLOCKS.register(modBus);
         ITEMS.register(modBus);

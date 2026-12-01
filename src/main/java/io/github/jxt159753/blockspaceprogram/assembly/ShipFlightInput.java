@@ -28,7 +28,8 @@ public record ShipFlightInput(int shipId, int keys) implements CustomPacketPaylo
     public static final int TRANSLATE_FORWARD = 1 << 16;
     public static final int TRANSLATE_BACK = 1 << 17;
     public static final int TOGGLE_RCS = 1 << 18;
-    private static final int KEY_MASK = (TOGGLE_RCS << 1) - 1;
+    public static final int TOGGLE_LANDING_LEGS = 1 << 19;
+    private static final int KEY_MASK = (TOGGLE_LANDING_LEGS << 1) - 1;
     private static final Type<ShipFlightInput> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "ship_flight_input"));
     private static final StreamCodec<FriendlyByteBuf, ShipFlightInput> CODEC = StreamCodec.of((buf, input) -> {

@@ -125,21 +125,23 @@ public record PlanetFlightProperties(double seaLevel, double radius, double surf
     }
 
     public record Profile(PlanetFlightProperties flight, Optional<HandoffHeights> handoff, Appearance appearance,
-                          double reentryHeatMultiplier) {
+                          double reentryHeatMultiplier, Optional<Double> karmanLine) {
         private static final Codec<Appearance> APPEARANCE_CODEC =
                 Appearance.CODEC.optionalFieldOf("appearance", Appearance.DEFAULT).codec();
         private static final Codec<Profile> FLIGHT_CODEC = RecordCodecBuilder.<Profile>create(instance -> instance.group(
                 PlanetFlightProperties.CODEC.forGetter(Profile::flight),
                 HandoffHeights.CODEC.optionalFieldOf("orbit_handoff").forGetter(Profile::handoff),
                 NONNEGATIVE.optionalFieldOf("reentry_heat_multiplier", ReentryTemperature.DEFAULT_MULTIPLIER)
-                        .forGetter(Profile::reentryHeatMultiplier)
-        ).apply(instance, (flight, handoff, multiplier) ->
-                new Profile(flight, handoff, Appearance.DEFAULT, multiplier))).validate(profile -> {
+                        .forGetter(Profile::reentryHeatMultiplier),
+                NONNEGATIVE.optionalFieldOf("karman_line").forGetter(Profile::karmanLine)
+        ).apply(instance, (flight, handoff, multiplier, karmanLine) ->
+                new Profile(flight, handoff, Appearance.DEFAULT, multiplier, karmanLine))).validate(profile -> {
             var heights = profile.handoff().orElse(null);
             if (heights != null && (heights.ascent() <= heights.descent()
                     || (profile.flight().hasAtmosphere() && heights.descent() <= profile.flight().atmosphereTop()))) {
                 return DataResult.error(() -> "Expected ascent_altitude > descent_altitude above any atmosphere",
-                        new Profile(profile.flight(), Optional.empty(), profile.appearance(), profile.reentryHeatMultiplier()));
+                        new Profile(profile.flight(), Optional.empty(), profile.appearance(),
+                                profile.reentryHeatMultiplier(), profile.karmanLine()));
             }
             return DataResult.success(profile);
         });
@@ -149,7 +151,8 @@ public record PlanetFlightProperties(double seaLevel, double radius, double surf
             result.error().ifPresent(error -> LOGGER.error("Invalid appearance for {}: {}", dimension, error.message()));
             Appearance appearance = result.result().orElse(Appearance.DEFAULT);
             return FLIGHT_CODEC.parse(JsonOps.INSTANCE, json)
-                    .map(profile -> new Profile(profile.flight(), profile.handoff(), appearance, profile.reentryHeatMultiplier()));
+                    .map(profile -> new Profile(profile.flight(), profile.handoff(), appearance,
+                            profile.reentryHeatMultiplier(), profile.karmanLine()));
         }
     }
 

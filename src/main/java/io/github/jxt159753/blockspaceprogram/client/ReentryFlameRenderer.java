@@ -231,7 +231,7 @@ final class ReentryFlameRenderer {
                     double z = origin.z + pos.getZ();
                     result.add(new Box(x, y, z, x + 1, y + 1, z + 1));
                 });
-            } else {
+            } else if (node.part() != null) {
                 var part = ShipCollisionLayout.rasterize(node.part(), node.pose().origin(), node.pose().rotation());
                 ShipCollisionLayout.addPart(cells, part, 0);
             }

@@ -329,9 +329,10 @@ public final class OrbitalRegion {
                 rebase(space, data, region);
             }
             var frame = region.frame(data);
-            for (var member : region.members.values()) {
+            for (var member : List.copyOf(region.members.values())) {
                 if (member instanceof AssembledShipEntity ship) {
                     frame.configurePhysics(ship);
+                    OrbitalMilestones.inRegion(data.system(), ship, frame.absolute(localState(ship)), frame.seconds());
                 }
             }
         }
@@ -615,6 +616,7 @@ public final class OrbitalRegion {
         for (var member : List.copyOf(region.members.values())) {
             if (member instanceof AssembledShipEntity ship) {
                 NeoForge.EVENT_BUS.post(ShipOrbitEvent.soiChanged(ship.getUUID(), ship.owner(), before, after, ship.propellant()));
+                OrbitalMilestones.soiChanged(ship, after.center());
             }
         }
     }

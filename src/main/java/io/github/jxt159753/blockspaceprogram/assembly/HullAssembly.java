@@ -167,8 +167,9 @@ public final class HullAssembly {
                 }
             }
         }
+        var interstages = Interstage.find(design, structure, start);
         return new Inspection(new Snapshot(design, structure, groups, parts, raw.nodes().subList(0, parts.size()),
-                partition.bypass(), Map.copyOf(appliedSeams)), fairingRejection);
+                partition.bypass(), Map.copyOf(appliedSeams), interstages), fairingRejection);
     }
 
     @Nullable
@@ -225,6 +226,7 @@ public final class HullAssembly {
             return message("hull_changed");
         }
         data.consume(level, snapshot.groups().keySet(), snapshot.parts());
+        ship.activeFlight().initializeLandingLegs();
         player.displayClientMessage(snapshot.bypass() == null ? message("world_assembled")
                 : message("hull_bypassed", wrapping.fold(snapshot.bypass()).toShortString()), true);
         return null;
@@ -722,7 +724,7 @@ public final class HullAssembly {
             var node = design.nodes().get(i);
             boolean parachute = node.hasType(PartType.PARACHUTE);
             int ignition = node.hasType(PartType.ENGINE) ? shifted[deepest - depths[groups[i]]] : -1;
-            nodes.add(new Node(node.part(), node.pose(), ignition, parachute ? shifted[parachuteStage] : -1, node.hull()));
+            nodes.add(node.withStages(ignition, parachute ? shifted[parachuteStage] : -1));
             if (parachute) {
                 stages = shifted[parachuteStage] + 1;
             }
@@ -753,7 +755,8 @@ public final class HullAssembly {
 
     record Snapshot(ShipDesign design, Map<BlockPos, BlockState> blocks,
                     Map<WorldAssembly.Group, List<PlacedPartEntity>> groups, List<PlacedPartEntity> parts,
-                    List<Node> partNodes, @Nullable BlockPos bypass, Map<BlockPos, Axis> fairingSeams) {}
+                    List<Node> partNodes, @Nullable BlockPos bypass, Map<BlockPos, Axis> fairingSeams,
+                    List<Interstage.Option> interstages) {}
 
     private record Contact(BlockPos block, Vec3 point, Direction normal, int marker) {}
 

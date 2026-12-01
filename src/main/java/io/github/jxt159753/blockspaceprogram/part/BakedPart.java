@@ -86,12 +86,18 @@ public record BakedPart(
             PartRcsThruster.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_RCS_OUTLETS));
     private static final StreamCodec<FriendlyByteBuf, List<PartLandingLeg>> LANDING_LEG_STREAM =
             PartLandingLeg.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_BLOCKS));
+    private static final StreamCodec<FriendlyByteBuf, List<PartLandingLeg>> LEGACY_LANDING_LEG_STREAM =
+            ByteBufCodecs.<FriendlyByteBuf, PartLandingLeg>list(MAX_BLOCKS).apply(
+                    StreamCodec.of((buffer, leg) -> {
+                        throw new UnsupportedOperationException("Legacy legs are read only");
+                    }, PartLandingLeg::readLegacy));
     // The block count fits in ten bits, leaving room for optional fields.
     private static final int TEMPLATE_FIELDS = 1 << 10;
     private static final int PARACHUTE_FIELDS = 1 << 11;
     private static final int RCS_FIELDS = 1 << 12;
     private static final int ENGINE_AREA_FIELDS = 1 << 13;
     private static final int LANDING_LEG_FIELDS = 1 << 14;
+    private static final int LANDING_LEG_GEOMETRY_FIELDS = 1 << 15;
     private static final StreamCodec<ByteBuf, Optional<ResourceLocation>> DISPLAY_MODEL_STREAM =
             ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC);
     public static final StreamCodec<RegistryFriendlyByteBuf, BakedPart> STREAM_CODEC = StreamCodec.of((buffer, part) -> {
@@ -102,7 +108,7 @@ public record BakedPart(
         boolean hasLandingLegs = !part.landingLegs().isEmpty();
         buffer.writeVarInt(part.blocks().size() | (hasTemplateFields ? TEMPLATE_FIELDS : 0)
                 | (hasParachutes ? PARACHUTE_FIELDS : 0) | (hasRcs ? RCS_FIELDS : 0)
-                | (hasExitAreas ? ENGINE_AREA_FIELDS : 0) | (hasLandingLegs ? LANDING_LEG_FIELDS : 0));
+                | (hasExitAreas ? ENGINE_AREA_FIELDS : 0) | (hasLandingLegs ? LANDING_LEG_GEOMETRY_FIELDS : 0));
         for (StructureBlock block : part.blocks()) {
             BlockPos pos = block.pos();
             buffer.writeShort(pos.getX() | pos.getY() << 4 | pos.getZ() << 8);
@@ -138,8 +144,10 @@ public record BakedPart(
         boolean hasParachutes = (header & PARACHUTE_FIELDS) != 0;
         boolean hasRcs = (header & RCS_FIELDS) != 0;
         boolean hasExitAreas = (header & ENGINE_AREA_FIELDS) != 0;
-        boolean hasLandingLegs = (header & LANDING_LEG_FIELDS) != 0;
-        int size = header & ~(TEMPLATE_FIELDS | PARACHUTE_FIELDS | RCS_FIELDS | ENGINE_AREA_FIELDS | LANDING_LEG_FIELDS);
+        boolean hasLandingLegs = (header & LANDING_LEG_GEOMETRY_FIELDS) != 0;
+        boolean hasLegacyLegs = (header & LANDING_LEG_FIELDS) != 0;
+        int size = header & ~(TEMPLATE_FIELDS | PARACHUTE_FIELDS | RCS_FIELDS | ENGINE_AREA_FIELDS
+                | LANDING_LEG_FIELDS | LANDING_LEG_GEOMETRY_FIELDS);
         if (size < 1 || size > MAX_BLOCKS) {
             throw new DecoderException("Invalid baked geometry size: " + size);
         }
@@ -158,7 +166,8 @@ public record BakedPart(
                 hasTemplateFields ? ComponentSerialization.OPTIONAL_STREAM_CODEC.decode(buffer) : Optional.empty(),
                 hasParachutes ? PARACHUTE_STREAM.decode(buffer) : List.of(),
                 hasRcs ? RCS_STREAM.decode(buffer) : List.of(),
-                hasLandingLegs ? LANDING_LEG_STREAM.decode(buffer) : List.of());
+                hasLandingLegs ? LANDING_LEG_STREAM.decode(buffer)
+                        : hasLegacyLegs ? LEGACY_LANDING_LEG_STREAM.decode(buffer) : List.of());
     });
 
     public BakedPart {

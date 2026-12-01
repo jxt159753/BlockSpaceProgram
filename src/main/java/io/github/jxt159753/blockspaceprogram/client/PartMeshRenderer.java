@@ -11,9 +11,12 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart;
+import io.github.jxt159753.blockspaceprogram.part.RevolvedShell;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -27,8 +30,10 @@ import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FastColor;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.Blocks;
@@ -66,7 +71,11 @@ public final class PartMeshRenderer {
 
     /** Draws an installed part. The caller positions and orients the pose at the part's minimum corner. */
     public static void render(BakedPart part, PoseStack poses, MultiBufferSource buffers, int light) {
-        Mesh mesh = getMesh(part);
+        render(part, poses, buffers, light, false);
+    }
+
+    static void render(BakedPart part, PoseStack poses, MultiBufferSource buffers, int light, boolean animatedLegs) {
+        Mesh mesh = getMesh(part, animatedLegs);
         poses.pushPose();
         poses.scale(part.scale(), part.scale(), part.scale());
         renderMesh(mesh, poses, buffers, light);
@@ -74,7 +83,28 @@ public final class PartMeshRenderer {
     }
 
     static void renderBlocks(PartBlockView blocks, PoseStack poses, MultiBufferSource buffers, int light) {
-        var mesh = getMesh(blocks, blocks.blocks().size(), (cutout, translucent) -> bakeBlocks(blocks, cutout, translucent));
+        var mesh = getMesh(blocks, blocks.blocks().size(), (cutout, translucent) -> bakeBlocks(blocks, false, cutout, translucent));
+        renderMesh(mesh, poses, buffers, light);
+    }
+
+    static void renderHull(ShipDesign design, PoseStack poses, MultiBufferSource buffers, int light) {
+        var mesh = getMesh(design, design.hullBlockCount(), (cutout, translucent) -> {
+            var blocks = new ArrayList<BakedPart.StructureBlock>();
+            for (var node : design.nodes()) {
+                if (node.hull() != null) {
+                    var origin = BlockPos.containing(node.pose().position());
+                    node.hull().forEachBlock((pos, state) -> blocks.add(new BakedPart.StructureBlock(origin.offset(pos), state)));
+                }
+            }
+            var bounds = design.bounds();
+            int minY = Mth.floor(bounds.minY);
+            bakeBlocks(new PartBlockView(blocks, minY, Mth.ceil(bounds.maxY) - minY), false, cutout, translucent);
+        });
+        renderMesh(mesh, poses, buffers, light);
+    }
+
+    static void renderShell(RevolvedShell shell, PoseStack poses, MultiBufferSource buffers, int light) {
+        var mesh = getMesh(shell, 0, (cutout, translucent) -> ShellMesh.bake(shell, cutout));
         renderMesh(mesh, poses, buffers, light);
     }
 
@@ -88,7 +118,7 @@ public final class PartMeshRenderer {
     }
 
     static void renderPreview(BakedPart part, PoseStack poses, MultiBufferSource buffers, int tint) {
-        Mesh mesh = getMesh(part);
+        Mesh mesh = getMesh(part, false);
         poses.pushPose();
         poses.scale(part.scale(), part.scale(), part.scale());
         drawBuffered(mesh.cutout(), PLACEMENT_PREVIEW, poses.last(), buffers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, tint);
@@ -97,7 +127,7 @@ public final class PartMeshRenderer {
     }
 
     static void renderItem(BakedPart part, PoseStack poses, MultiBufferSource buffers, int light, int overlay) {
-        Mesh mesh = getMesh(part);
+        Mesh mesh = getMesh(part, false);
         var size = part.modelToLocal(part.geometry().size());
         float fit = (float) (1.0 / Math.max(1.0, Math.max(size.x, Math.max(size.y, size.z))));
         poses.pushPose();
@@ -119,14 +149,14 @@ public final class PartMeshRenderer {
         cachedBytes = 0;
     }
 
-    private static Mesh getMesh(BakedPart part) {
+    private static Mesh getMesh(BakedPart part, boolean animatedLegs) {
         var geometry = part.geometry();
-        var key = new MeshKey(geometry, part.displayModel());
+        var key = new MeshKey(geometry, part.displayModel(), animatedLegs && !part.landingLegs().isEmpty());
         return getMesh(key, geometry.blocks().size(), (cutout, translucent) -> {
             if (key.displayModel().isPresent()) {
                 bakeDisplayModel(key.displayModel().get(), geometry.size(), new PoseStack(), cutout, translucent);
             } else {
-                bakeBlocks(new PartBlockView(geometry.blocks(), 0, (int) geometry.size().y), cutout, translucent);
+                bakeBlocks(new PartBlockView(geometry.blocks(), 0, (int) geometry.size().y), key.animatedLegs(), cutout, translucent);
             }
         });
     }
@@ -184,7 +214,7 @@ public final class PartMeshRenderer {
         }
     }
 
-    private static void bakeBlocks(PartBlockView view, VertexConsumer cutout, VertexConsumer translucent) {
+    private static void bakeBlocks(PartBlockView view, boolean animatedLegs, VertexConsumer cutout, VertexConsumer translucent) {
         var dispatcher = Minecraft.getInstance().getBlockRenderer();
         PoseStack poses = new PoseStack();
         RandomSource random = RandomSource.create();
@@ -195,7 +225,8 @@ public final class PartMeshRenderer {
             }
             var pos = block.pos();
             var model = dispatcher.getBlockModel(state);
-            var data = model.getModelData(view, pos, state, ModelData.EMPTY);
+            var data = animatedLegs && model instanceof LandingLegModel ? LandingLegModel.ANIMATED_LEG
+                    : model.getModelData(view, pos, state, ModelData.EMPTY);
             random.setSeed(state.getSeed(pos));
             poses.pushPose();
             poses.translate(pos.getX(), pos.getY(), pos.getZ());
@@ -281,7 +312,7 @@ public final class PartMeshRenderer {
         }
     }
 
-    private record MeshKey(BakedPart.Geometry geometry, Optional<ResourceLocation> displayModel) {
+    private record MeshKey(BakedPart.Geometry geometry, Optional<ResourceLocation> displayModel, boolean animatedLegs) {
     }
 
     private record Mesh(byte[] cutout, byte[] translucent, @Nullable VertexBuffer cutoutBuffer, long bytes) {

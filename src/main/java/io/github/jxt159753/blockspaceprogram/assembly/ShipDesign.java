@@ -1,7 +1,10 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
+import com.mojang.datafixers.util.Pair;
+import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout.PartBox;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart;
@@ -12,10 +15,12 @@ import io.github.jxt159753.blockspaceprogram.part.PartParachute;
 import io.github.jxt159753.blockspaceprogram.part.PartRcsThruster;
 import io.github.jxt159753.blockspaceprogram.part.PartSummary;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
+import io.github.jxt159753.blockspaceprogram.part.RevolvedShell;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -38,7 +43,7 @@ import net.neoforged.neoforge.network.connection.ConnectionType;
 import org.jetbrains.annotations.Nullable;
 
 /** Blueprints start at their root command pod. Flight layouts may also describe detached parts. */
-public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
+public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nullable SourceNodes sourceNodes) {
     // Keep the original blueprint part limit. Hull nodes have their own limit.
     public static final int MAX_PARTS = 36;
     public static final int MAX_HULL_NODES = 27;
@@ -56,15 +61,17 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
     private static final int MAX_MERGED_NODE_LINKS = MAX_MERGED_NODES * (MAX_MERGED_NODES - 1) / 2;
     static final int MAX_FLIGHT_LAYOUT_BYTES = 3 * 1024 * 1024;
     static final Codec<Integer> STAGE = Codec.intRange(-1, MAX_STAGES - 1);
-    static final Codec<Integer> FLIGHT_STAGE = Codec.intRange(-1, MAX_MERGED_STAGES - 1);
     public static final ShipDesign EMPTY = new ShipDesign(List.of(), List.of(), 1);
+
+    static final class StageCodecs {
+        static final Codec<Integer> FLIGHT = Codec.intRange(-1, MAX_MERGED_STAGES - 1);
+    }
 
     public static final Codec<ShipDesign> FLIGHT_CODEC = RecordCodecBuilder.<ShipDesign>create(instance -> instance.group(
             Node.CODEC.listOf(1, MAX_MERGED_NODES).fieldOf("nodes").forGetter(ShipDesign::nodes),
             Link.FLIGHT_CODEC.listOf(0, MAX_MERGED_NODE_LINKS).fieldOf("links").forGetter(ShipDesign::links),
             Codec.intRange(1, MAX_MERGED_STAGES).fieldOf("stages").forGetter(ShipDesign::stageCount)
-    ).apply(instance, ShipDesign::new)).validate(design -> design.isValidLayout() ? DataResult.success(design)
-            : DataResult.error(() -> "Invalid ship layout"));
+    ).apply(instance, ShipDesign::new)).flatXmap(ShipDesign::decodeLayout, ShipDesign::validateLayout);
 
     public static final Codec<ShipDesign> CODEC = FLIGHT_CODEC.validate(design ->
             design.withinAssemblyLimits() && design.hasBlueprintRoot() ? DataResult.success(design)
@@ -121,6 +128,48 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
         links = List.copyOf(links);
     }
 
+    public ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
+        this(nodes, links, stageCount, null);
+    }
+
+    private static DataResult<ShipDesign> decodeLayout(ShipDesign saved) {
+        ShipDesign layout = saved;
+        if (saved.nodes.contains(Node.INVALID_SHELL)
+                && saved.links.stream().allMatch(link -> saved.hasNode(link.first().node()) && saved.hasNode(link.second().node()))) {
+            var retained = new ArrayList<Integer>();
+            var nodes = new ArrayList<Node>();
+            for (int i = 0; i < saved.nodes.size(); i++) {
+                if (saved.nodes.get(i) != Node.INVALID_SHELL) {
+                    retained.add(i);
+                    nodes.add(saved.nodes.get(i));
+                }
+            }
+            var links = remapLinks(saved.links, indices(saved.nodes.size(), retained), Set.of());
+            layout = new ShipDesign(nodes, links, saved.stageCount,
+                    new SourceNodes(saved.nodes.size(), List.copyOf(retained)));
+        }
+        return validateLayout(layout);
+    }
+
+    private static DataResult<ShipDesign> validateLayout(ShipDesign layout) {
+        return layout.isValidLayout() ? DataResult.success(layout) : DataResult.error(() -> "Invalid ship layout");
+    }
+
+    /** Only present when decoding removed a corrupt shell. Saved flight state still uses the original order. */
+    public record SourceNodes(int count, List<Integer> retained) {
+        int[] indices() {
+            return ShipDesign.indices(count, retained);
+        }
+
+        int index(int source) {
+            return retained.indexOf(source);
+        }
+
+        BitSet remap(BitSet bits) {
+            return ShipNodeBits.remap(bits, indices());
+        }
+    }
+
     int flightLayoutBytes(RegistryAccess registries) {
         var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), registries, ConnectionType.NEOFORGE);
         try {
@@ -153,21 +202,45 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
         return (int) nodes.stream().filter(node -> node.part() != null).count();
     }
 
+    public int hullNodeCount() {
+        return (int) nodes.stream().filter(node -> node.hull() != null).count();
+    }
+
     public int hullBlockCount() {
         return nodes.stream().filter(node -> node.hull() != null).mapToInt(node -> node.hull().size()).sum();
     }
 
-    public record Node(@Nullable BakedPart part, PartPose pose, int engineStage, int parachuteStage, @Nullable HullRegion hull) {
-        private static final Codec<Node> CODEC = RecordCodecBuilder.<Node>create(instance -> instance.group(
+    public record Node(@Nullable BakedPart part, PartPose pose, int engineStage, int parachuteStage, @Nullable HullRegion hull,
+                       @Nullable RevolvedShell shell) {
+        private static final Node INVALID_SHELL = new Node(null, PartPose.ROOT, -1, -1, null, null);
+        private static final Codec<Node> STORAGE = RecordCodecBuilder.<Node>create(instance -> instance.group(
                 BakedPart.CODEC.optionalFieldOf("part").forGetter(node -> Optional.ofNullable(node.part())),
                 PartPose.CODEC.fieldOf("pose").forGetter(Node::pose),
-                FLIGHT_STAGE.optionalFieldOf("engine_stage", -1).forGetter(Node::engineStage),
-                FLIGHT_STAGE.optionalFieldOf("parachute_stage", -1).forGetter(Node::parachuteStage),
-                HullRegion.CODEC.optionalFieldOf("hull").forGetter(node -> Optional.ofNullable(node.hull()))
-        ).apply(instance, (part, pose, engine, parachute, hull) ->
-                new Node(part.orElse(null), pose, engine, parachute, hull.orElse(null))))
+                StageCodecs.FLIGHT.optionalFieldOf("engine_stage", -1).forGetter(Node::engineStage),
+                StageCodecs.FLIGHT.optionalFieldOf("parachute_stage", -1).forGetter(Node::parachuteStage),
+                HullRegion.CODEC.optionalFieldOf("hull").forGetter(node -> Optional.ofNullable(node.hull())),
+                RevolvedShell.CODEC.optionalFieldOf("shell").forGetter(node -> Optional.ofNullable(node.shell()))
+        ).apply(instance, (part, pose, engine, parachute, hull, shell) ->
+                new Node(part.orElse(null), pose, engine, parachute, hull.orElse(null), shell.orElse(null))))
                 .validate(node -> node.hasGeometry() ? DataResult.success(node)
-                        : DataResult.error(() -> "A ship node needs either a part or a hull region"));
+                        : DataResult.error(() -> "A ship node needs exactly one of part, hull or shell"));
+        private static final Codec<Node> CODEC = new Codec<>() {
+            @Override
+            public <T> DataResult<Pair<Node, T>> decode(DynamicOps<T> ops, T input) {
+                var decoded = STORAGE.decode(ops, input);
+                if (decoded.error().isPresent() && ops.get(input, "shell").result().isPresent()
+                        && ops.get(input, "part").result().isEmpty() && ops.get(input, "hull").result().isEmpty()) {
+                    LogUtils.getLogger().warn("Discarding invalid ship shell: {}", decoded.error().orElseThrow().message());
+                    return DataResult.success(Pair.of(INVALID_SHELL, ops.empty()));
+                }
+                return decoded;
+            }
+
+            @Override
+            public <T> DataResult<T> encode(Node node, DynamicOps<T> ops, T prefix) {
+                return STORAGE.encode(node, ops, prefix);
+            }
+        };
         private static final StreamCodec<RegistryFriendlyByteBuf, Node> STREAM_CODEC = StreamCodec.of((buffer, node) -> {
             BakedPart.STREAM_CODEC.encode(buffer, node.part());
             PartPose.STREAM_CODEC.encode(buffer, node.pose());
@@ -191,8 +264,16 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
             this(part, pose, engineStage, parachuteStage, null);
         }
 
+        public Node(@Nullable BakedPart part, PartPose pose, int engineStage, int parachuteStage, @Nullable HullRegion hull) {
+            this(part, pose, engineStage, parachuteStage, hull, null);
+        }
+
         static Node hull(HullRegion hull, BlockPos origin) {
             return new Node(null, new PartPose(origin.multiply(4), PartPose.ROOT.rotation()), -1, -1, hull);
+        }
+
+        static Node shell(RevolvedShell shell, Vec3 axis) {
+            return new Node(null, new PartPose(PartPose.snap(axis), PartPose.ROOT.rotation()), -1, -1, null, shell);
         }
 
         static Node placed(BakedPart part, PartPose pose) {
@@ -202,11 +283,15 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
 
         Node reframe(PartPose pose, IntUnaryOperator stageMap) {
             return new Node(part, pose, engineStage < 0 ? -1 : stageMap.applyAsInt(engineStage),
-                    parachuteStage < 0 ? -1 : stageMap.applyAsInt(parachuteStage), hull);
+                    parachuteStage < 0 ? -1 : stageMap.applyAsInt(parachuteStage), hull, shell);
+        }
+
+        Node withStages(int engine, int parachute) {
+            return new Node(part, pose, engine, parachute, hull, shell);
         }
 
         private boolean hasGeometry() {
-            return (part == null) != (hull == null);
+            return (part != null ? 1 : 0) + (hull != null ? 1 : 0) + (shell != null ? 1 : 0) == 1;
         }
 
         boolean isCommandPod() {
@@ -250,15 +335,24 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
         }
 
         double dryMass() {
-            return hull == null ? part.properties().mass() : hull.mass();
+            if (shell != null) {
+                return shell.mass();
+            }
+            return part != null ? part.properties().mass() : hull.mass();
         }
 
         public AABB bounds() {
-            return hull == null ? pose.bounds(part) : hull.bounds().move(pose.position());
+            if (shell != null) {
+                var profile = shell.profile();
+                double radius = profile.radius();
+                return transform(new AABB(-radius, profile.rings().getFirst().y(), -radius,
+                        radius, profile.rings().getLast().y(), radius));
+            }
+            return part != null ? pose.bounds(part) : hull.bounds().move(pose.position());
         }
 
         public Vec3 point(Vec3 modelPoint) {
-            return pose.point(hull == null ? part.modelToLocal(modelPoint) : modelPoint);
+            return pose.point(part == null ? modelPoint : part.modelToLocal(modelPoint));
         }
 
         BlockPos hullOrigin() {
@@ -310,7 +404,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
                 Endpoint.CODEC.fieldOf("second").forGetter(Link::second),
                 Codec.BOOL.optionalFieldOf("surface", false).forGetter(Link::surface),
                 Codec.BOOL.optionalFieldOf("separable", false).forGetter(Link::separable),
-                ShipDesign.FLIGHT_STAGE.optionalFieldOf("separation_stage", -1).forGetter(Link::separationStage),
+                StageCodecs.FLIGHT.optionalFieldOf("separation_stage", -1).forGetter(Link::separationStage),
                 CutFace.CODEC.listOf().optionalFieldOf("cut_faces", List.of()).forGetter(Link::cutFaces)
         ).apply(instance, Link::new));
         static final Codec<Link> CODEC = FLIGHT_CODEC.validate(link -> link.separationStage() < MAX_STAGES
@@ -406,11 +500,10 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
     }
 
     boolean withinAssemblyLimits() {
-        int parts = partCount();
-        int hulls = nodes.size() - parts;
-        return parts <= MAX_PARTS && hulls <= MAX_HULL_NODES && stageCount <= MAX_STAGES
-                && links.size() <= (hulls == 0 ? MAX_LINKS : MAX_ASSEMBLY_NODE_LINKS)
-                && (hulls != 0 || nodes.stream().allMatch(node -> node.pose().valid()));
+        boolean hasHull = hasHull();
+        return nodes.size() <= MAX_ASSEMBLY_NODES && partCount() <= MAX_PARTS && hullNodeCount() <= MAX_HULL_NODES
+                && stageCount <= MAX_STAGES && links.size() <= (hasHull ? MAX_ASSEMBLY_NODE_LINKS : MAX_LINKS)
+                && (hasHull || nodes.stream().allMatch(node -> node.pose().valid()));
     }
 
     int maxFlightLinks() {
@@ -428,8 +521,8 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
 
     boolean isValidLayout() {
         int parts = partCount();
-        int hulls = nodes.size() - parts;
-        if (nodes.isEmpty() || parts > MAX_MERGED_PARTS || hulls > MAX_MERGED_HULL_NODES
+        int hulls = hullNodeCount();
+        if (nodes.isEmpty() || nodes.size() > MAX_MERGED_NODES || parts > MAX_MERGED_PARTS || hulls > MAX_MERGED_HULL_NODES
                 || links.size() > maxFlightLinks() || stageCount < 1 || stageCount > MAX_MERGED_STAGES) {
             return false;
         }
@@ -454,11 +547,11 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
         }
         List<AABB> bounds = new ArrayList<>(parts);
         for (Node node : nodes) {
-            if (node.hull() != null) {
-                continue;
-            }
             if (!node.pose().validRotation()) {
                 return false;
+            }
+            if (node.part() == null) {
+                continue;
             }
             if (hulls != 0) {
                 for (BlockPos pos : PartBox.fromPart(node.part(), node.pose().origin(), node.pose().rotation()).coveredCells()) {
@@ -475,6 +568,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
         }
         Set<Long> usedMarkers = new HashSet<>();
         Set<Long> hullPairs = new HashSet<>();
+        var attachedShells = new BitSet();
         for (Link link : links) {
             if (!hasNode(link.first().node()) || !hasNode(link.second().node()) || link.first().node() == link.second().node()
                     || (!link.docking() && !validStage(link.separationStage(), link.separable()))
@@ -484,8 +578,22 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
                     || !addMarker(usedMarkers, link.first()) || !addMarker(usedMarkers, link.second())) {
                 return false;
             }
+            if (!attachShellOnce(attachedShells, link.first().node()) || !attachShellOnce(attachedShells, link.second().node())) {
+                return false;
+            }
         }
         return tree(Set.of()).size() == nodes.size();
+    }
+
+    private boolean attachShellOnce(BitSet attached, int node) {
+        if (nodes.get(node).shell() == null) {
+            return true;
+        }
+        if (attached.get(node)) {
+            return false;
+        }
+        attached.set(node);
+        return true;
     }
 
     private static long pairKey(int first, int second) {
@@ -499,6 +607,14 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
     private boolean validLink(Link link, Map<BlockPos, Node> hullCells) {
         Node first = nodes.get(link.first().node());
         Node second = nodes.get(link.second().node());
+        if (first.shell() != null || second.shell() != null) {
+            return (first.hull() != null || second.hull() != null)
+                    && link.surface() && !link.separable() && link.cutFaces().isEmpty()
+                    && link.first().marker() == -1 && link.second().marker() == -1
+                    && first.pose().rotation().rotate(link.first().normal())
+                            == second.pose().rotation().rotate(link.second().normal()).getOpposite()
+                    && first.point(link.first().anchor()).equals(second.point(link.second().anchor()));
+        }
         if (first.hull() == null && second.hull() == null) {
             return link.cutFaces().isEmpty() && ShipPlacement.validLink(nodes, link);
         }
@@ -633,14 +749,14 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount) {
     ShipDesign moveEngine(int index, int stage) {
         var updated = new ArrayList<>(nodes);
         Node node = nodes.get(index);
-        updated.set(index, new Node(node.part(), node.pose(), stage, node.parachuteStage(), node.hull()));
+        updated.set(index, node.withStages(stage, node.parachuteStage()));
         return new ShipDesign(updated, links, stageCount);
     }
 
     ShipDesign moveParachute(int index, int stage) {
         var updated = new ArrayList<>(nodes);
         Node node = nodes.get(index);
-        updated.set(index, new Node(node.part(), node.pose(), node.engineStage(), stage, node.hull()));
+        updated.set(index, node.withStages(node.engineStage(), stage));
         return new ShipDesign(updated, links, stageCount);
     }
 

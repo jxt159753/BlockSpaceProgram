@@ -174,9 +174,14 @@ public final class PartRenderingClient {
                 if (!entity.isFlyingShip()) {
                     poses.mulPose(PartPose.orientation(entity.launchRotation()));
                 }
-                for (var node : design.nodes()) {
-                    if (node.part() != null) {
-                        AssemblyViewport.renderPart(node, poses, buffers, light);
+                if (!entity.isFlyingShip() && design.hasHull()) {
+                    PartMeshRenderer.renderHull(design, poses, buffers, light);
+                }
+                var damage = entity.damagedParts();
+                for (int index = 0; index < design.nodes().size(); index++) {
+                    var node = design.nodes().get(index);
+                    if (node.part() != null || node.shell() != null && !damage.get(index)) {
+                        AssemblyViewport.renderPart(node, poses, buffers, light, entity.isFlyingShip());
                     }
                 }
                 if (entity.isFlyingShip()) {

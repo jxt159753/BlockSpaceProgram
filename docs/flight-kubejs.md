@@ -52,3 +52,41 @@ NativeEvents.onEvent(BspShipOrbitEvent, event => {
 ```
 
 Java 模组也可以订阅同一组事件。安装 Sable 后可以复测飞行交接、着陆和分级。 [飞船驾驶](flight.md) · [轨道数据](orbit.md)
+
+## 飞行阶段事件
+
+`assembly.ShipMilestoneEvent` 在服务端主线程发布。`stage()` 返回 `liftoff`、`max_q`、`karman_line`、`left_atmosphere`、`orbit`、`soi_enter`、`reentry` 或 `landed`。`shipId()` 和 `ownerId()` 分别返回飞船和所有者的 UUID。无主飞船的 `ownerId()` 为 `null`。`bodyId()` 返回所在天体的 ID，`soi_enter` 返回新进入的天体。
+
+`orbit` 阶段要求轨道闭合且估算的近点海拔高于阈值。`ShipOrbitEvent` 的 `ENTERED_ORBIT` 仍表示轨道层交接完成。无人飞船达到阶段条件时也会发布事件，乘员关闭字幕也会正常发布。 [飞行阶段的触发条件](flight.md#飞行阶段字幕)
+
+```js
+const BspShipMilestoneEvent = Java.loadClass('io.github.jxt159753.blockspaceprogram.assembly.ShipMilestoneEvent')
+
+NativeEvents.onEvent(BspShipMilestoneEvent, event => {
+  console.info(`[BSP] ${event.stage()} ship=${event.shipId()} owner=${event.ownerId()} body=${event.bodyId()}`)
+})
+```
+
+## 着陆后输送燃料
+
+用 `flightControl().fuelStatus()` 读取 `layout()`、当前级剩余真空 `deltaV()`（m/s）、`segments()` 和 `order()`。空闲时 `order()` 返回 `null`。段的 `id()` 与界面一样从 1 开始，`separationStage()` 从 0 开始，`-1` 表示无分离级。段的 `fuel()` 和 `capacity()` 单位为 kg。
+
+例子在着陆时从第二段向第一段补油，并将成功的请求写入服务端日志。脚本可用同一份布局编号调用 `stopFuelTransfer(layout)`。启停都返回是否接受请求。对接或分级后重新读取布局和段号。
+
+```js
+const LandingEvent = Java.loadClass('io.github.jxt159753.blockspaceprogram.assembly.ShipFlightEvent')
+
+NativeEvents.onEvent(LandingEvent, event => {
+  if (String(event.kind()) !== 'LANDED') return
+  const flight = event.ship().flightControl()
+  if (flight == null) return
+  const reading = flight.fuelStatus()
+  const segments = reading.segments()
+  if (segments.size() < 2) return
+  const source = segments.get(1).id()
+  const target = segments.get(0).id()
+  if (flight.startFuelTransfer(reading.layout(), source, target)) {
+    console.info(`[BSP] Fuel transfer started ship=${event.shipId()} from=${source} to=${target}`)
+  }
+})
+```

@@ -14,6 +14,9 @@
 | 方法 | 行为 |
 | --- | --- |
 | `getTelemetry()` | 返回当前飞行数据和可用的轨道遥测 |
+| `getFuelTransfer()` | 返回已加载实体飞船的燃料段、输送状态与当前级剩余真空 Δv |
+| `startFuelTransfer(layout, source, target)` | 启动段间输送。服务端接受时返回 `true` |
+| `stopFuelTransfer(layout)` | 停止当前输送。服务端接受时返回 `true` |
 | `setThrottle(value)` | 设置 0 到 1 的固定节流 |
 | `setVerticalSpeed(mps)` | 设置目标垂直速度，负数表示下降 |
 | `setThrustToWeight(ratio)` | 设置非负的目标推重比 |
@@ -23,6 +26,7 @@
 | `setAttitudeMode(mode)` | 接受 `manual`、`kill_rotation`、`hold`、`prograde`、`retrograde`。选择 `hold` 时记录当前姿态 |
 | `holdAttitude(pitch, yaw, roll)` | 保持指定姿态，角度单位为度，按 Y、X、Z 顺序表示旋转 |
 | `stage()` | 请求进入下一级。有后续级时返回 `true`。用分级事件确认已执行 |
+| `setLandingLegs(deployed)` | 对已加载的实体飞船发送收放指令。`true` 展开，`false` 收起。指令被接受时返回 `true`。任一支腿接地时拒绝收起并返回 `false` |
 | `releaseControl()` | 主动交还控制权，关闭节流、清除电脑的平移指令并保持当前姿态。交还成功时返回 `true` |
 
 | 遥测字段 | 单位或含义 |
@@ -38,6 +42,7 @@
 | `throttle`、`axes` | 仲裁后的节流与姿态输入。姿态表键为 `pitch`、`yaw`、`roll` |
 | `rcs`、`translation` | RCS 开关状态和仲裁后的平移输入。平移表键为 `x`、`y`、`z`。RCS 关闭时各分量为 0 |
 | `stage`、`attitudeMode`、`throttleMode`、`landed` | 当前级（从 1 开始，待分级为 0）、模式 ID、着陆状态。节流模式 ID 为 `manual`、`direct`、`vertical_speed`、`thrust_to_weight` |
+| `landing_legs` | 有完好的支腿正在收放时为 `moving`。收放完成后，至少一条完好的支腿展开时为 `deployed`，其余情况为 `retracted` |
 | `planet` | 当前天体的 `seaLevel`、`radius`、`surfaceGravity`、`seaLevelDensity`、`atmosphereTop`、`scaleHeight`。维度没有配置时为 `nil` |
 
 电脑可用 `os.pullEvent()` 读取 `bsp_ship_fuel_depleted`、`bsp_ship_electric_depleted`、`bsp_ship_landed` 或 `bsp_ship_stage`。参数依次为事件名、外设连接名、飞船 UUID 和当前级。燃料事件表示正在供油的组耗尽。电量事件对应 `ShipFlightEvent.Kind.ELECTRIC_DEPLETED`，每次电推进烧完全船电量时发出一次。
@@ -49,6 +54,23 @@
 每艘实体飞船同时接受一台电脑的物理飞控设定值。在终端继续加载的条件下，Sable 会为获得控制权的船保留区块加载票。每维度默认最多 8 艘，可在 `config/blockspaceprogram-server.toml` 的 `[flight]` 下调整 `maxRemoteShips`。释放控制或断开连接会移除这张票。恢复实体时如果所在维度的加载票已用完，飞船会关闭节流并保持当前姿态。 [性能预算 #22](https://github.com/jxt159753/BlockSpaceProgram/issues/22)
 
 Java 调用方可在服务端从 `AssembledShipEntity.flightControl()` 获取飞控接口，并订阅 `ShipFlightEvent`。接口使用 Java 的零基分级和与 Lua 相同的物理单位。
+
+## 段间燃料输送
+
+`getFuelTransfer()` 返回布局编号 `layout`、当前级剩余真空 `deltaV`（m/s）和按段号排列的 `segments`。每个段有 `id`、分离级 `stage`、剩余 `fuel` 和可用 `capacity`。段号和分离级从 1 开始，`stage` 为 0 表示无分离级。燃料和容量单位为 kg。输送期间，顶层还有 `source` 和 `target` 两个段号。
+
+启停沿用飞控终端的远程控制权限。传入当前读数的 `layout` 和段的 `id`。布局改变、来源空或目标满时，启动请求返回 `false`。停止请求在布局改变或已空闲时返回 `false`。重新读取即可获得当前布局和状态。
+
+```lua
+local flight = assert(peripheral.find("bsp_flight_terminal"))
+local reading = flight.getFuelTransfer()
+local source, target = reading.segments[1], reading.segments[2]
+if source and target and flight.startFuelTransfer(reading.layout, source.id, target.id) then
+  sleep(2)
+  flight.stopFuelTransfer(reading.layout)
+end
+flight.releaseControl()
+```
 
 ## RCS 平移示例
 

@@ -46,6 +46,8 @@ public final class ShipFlightClient {
     private static final KeyMapping TRANSLATE_FORWARD_KEY = key("translate_forward", GLFW.GLFW_KEY_PAGE_UP);
     private static final KeyMapping TRANSLATE_BACK_KEY = key("translate_back", GLFW.GLFW_KEY_PAGE_DOWN);
     private static final KeyMapping TOGGLE_RCS_KEY = key("toggle_rcs", GLFW.GLFW_KEY_O);
+    private static final KeyMapping LANDING_LEGS_KEY = new KeyMapping("key.blockspaceprogram.toggle_landing_legs",
+            FlightKeyContext.PILOT, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, "key.categories.blockspaceprogram");
 
     private static KeyMapping key(String name, int keyCode) {
         return new KeyMapping("key.blockspaceprogram." + name, InputConstants.Type.KEYSYM, keyCode, "key.categories.blockspaceprogram");
@@ -67,6 +69,7 @@ public final class ShipFlightClient {
         event.register(TRANSLATE_FORWARD_KEY);
         event.register(TRANSLATE_BACK_KEY);
         event.register(TOGGLE_RCS_KEY);
+        event.register(LANDING_LEGS_KEY);
         if (ModList.get().isLoaded("sable")) {
             SableShipCamera.register(event);
         }
@@ -81,6 +84,10 @@ public final class ShipFlightClient {
     public static void sendInput(ClientTickEvent.Post event) {
         var game = Minecraft.getInstance();
         boolean toggleRcs = TOGGLE_RCS_KEY.consumeClick();
+        boolean toggleLandingLegs = LANDING_LEGS_KEY.consumeClick();
+        if (!FlightKeyContext.PILOT.isActive()) {
+            LANDING_LEGS_KEY.setDown(false);
+        }
         if (game.player == null || !(game.player.getVehicle() instanceof AssembledShipEntity ship) || !ship.isFlyingShip()) {
             return;
         }
@@ -95,7 +102,8 @@ public final class ShipFlightClient {
                     | flag(TRANSLATE_LEFT_KEY, TRANSLATE_LEFT) | flag(TRANSLATE_RIGHT_KEY, TRANSLATE_RIGHT)
                     | flag(TRANSLATE_UP_KEY, TRANSLATE_UP) | flag(TRANSLATE_DOWN_KEY, TRANSLATE_DOWN)
                     | flag(TRANSLATE_FORWARD_KEY, TRANSLATE_FORWARD) | flag(TRANSLATE_BACK_KEY, TRANSLATE_BACK)
-                    | (toggleRcs ? TOGGLE_RCS : 0) | flag(TOGGLE_RCS_KEY, TOGGLE_RCS);
+                    | (toggleRcs ? TOGGLE_RCS : 0) | flag(TOGGLE_RCS_KEY, TOGGLE_RCS)
+                    | (toggleLandingLegs ? TOGGLE_LANDING_LEGS : 0) | flag(LANDING_LEGS_KEY, TOGGLE_LANDING_LEGS);
         }
         PacketDistributor.sendToServer(new ShipFlightInput(ship.getId(), keys));
     }

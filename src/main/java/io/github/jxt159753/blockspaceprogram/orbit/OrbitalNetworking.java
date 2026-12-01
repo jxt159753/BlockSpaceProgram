@@ -170,11 +170,15 @@ public final class OrbitalNetworking {
         boolean warped = step > 1;
         // Run listeners after committing the orbital updates and leaving the active-ship iterator.
         var advance = data.advanceTicks(server.registryAccess(), step);
-        advance.crossings().forEach(NeoForge.EVENT_BUS::post);
+        for (var crossing : advance.crossings()) {
+            NeoForge.EVENT_BUS.post(crossing);
+            OrbitalMilestones.soiChanged(data, crossing);
+        }
         if (sable) {
             ShipOrbitHandoff.tick(server, data, previousSeconds, warped);
         }
         var changes = data.takeChanges();
+        OrbitalMilestones.onStoredChange(data, changes);
         var players = server.getPlayerList().getPlayers();
         if (players.isEmpty()) {
             return;

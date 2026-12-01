@@ -49,6 +49,11 @@ final class GroundContact {
 
     static boolean supported(List<Box> cells, Vector3dc origin, Quaterniondc rotation,
             Function<Box, Iterable<Box>> terrain) {
+        return supported(cells, origin, rotation, REACH, terrain);
+    }
+
+    static boolean supported(List<Box> cells, Vector3dc origin, Quaterniondc rotation, double reach,
+            Function<Box, Iterable<Box>> terrain) {
         var up = rotation.transformInverse(UP, new Vector3d());
         double lowest = Double.POSITIVE_INFINITY;
         for (var cell : cells) {
@@ -69,7 +74,7 @@ final class GroundContact {
             double dx = Math.abs(xAxis.x) * half.x + Math.abs(yAxis.x) * half.y + Math.abs(zAxis.x) * half.z;
             double dz = Math.abs(xAxis.z) * half.x + Math.abs(yAxis.z) * half.y + Math.abs(zAxis.z) * half.z;
             double footY = bottom + origin.y();
-            var feet = new Box(center.x - dx, footY - REACH - EPSILON, center.z - dz,
+            var feet = new Box(center.x - dx, footY - reach - EPSILON, center.z - dz,
                     center.x + dx, footY + EPSILON, center.z + dz);
             for (var ground : terrain.apply(feet)) {
                 if (ground.maxY < feet.minY || ground.minY >= feet.maxY) {
@@ -78,9 +83,9 @@ final class GroundContact {
                 // The solver can leave a foot slightly inside terrain during a rocking touchdown.
                 // Clip the terrain at foot height and test the actual rotated footprint above it.
                 double surfaceY = Math.min(ground.maxY, footY);
-                var top = new Vector3d((ground.minX + ground.maxX) * 0.5, surfaceY + REACH * 0.5,
+                var top = new Vector3d((ground.minX + ground.maxX) * 0.5, surfaceY + reach * 0.5,
                         (ground.minZ + ground.maxZ) * 0.5);
-                var extent = new Vector3d((ground.maxX - ground.minX) * 0.5 - EPSILON, REACH * 0.5 + EPSILON,
+                var extent = new Vector3d((ground.maxX - ground.minX) * 0.5 - EPSILON, reach * 0.5 + EPSILON,
                         (ground.maxZ - ground.minZ) * 0.5 - EPSILON);
                 if (Intersectiond.testObOb(center, xAxis, yAxis, zAxis, half, top, EAST, UP, SOUTH, extent)) {
                     return true;

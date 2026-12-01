@@ -3,10 +3,12 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.Action;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
+import java.util.Set;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction.Axis;
@@ -48,7 +50,9 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     @Nullable
     private HullAssembly.Snapshot hullSnapshot;
     private Map<BlockPos, Axis> clientFairingSeams = Map.of();
-    private boolean fairingUpdatePending;
+    private boolean hullUpdatePending;
+    private final Set<BlockPos> disabledInterstages = new HashSet<>();
+    private Map<Integer, Interstage.Status> interstages = Map.of();
     private ShipDesign design = ShipDesign.EMPTY;
     private int revision;
     private double seaLevelDensity;
@@ -80,7 +84,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
                     ContainerLevelAccess.NULL, null, null, false, 0, 0, 0);
             menu.hullTarget = target;
             menu.hullSnapshot = snapshot;
-            menu.design = snapshot.design();
+            menu.setHullDesign(snapshot.design());
             menu.revision = 1;
             return menu;
         }, false, "hull_preview");
@@ -258,14 +262,26 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         return hullSnapshot == null ? clientFairingSeams : hullSnapshot.fairingSeams();
     }
 
-    public boolean fairingUpdatePending() {
-        return fairingUpdatePending;
+    public boolean hullUpdatePending() {
+        return hullUpdatePending;
     }
 
     public void requestFairingToggle(BlockPos fairing) {
-        if (!fairingUpdatePending) {
-            fairingUpdatePending = true;
+        if (!hullUpdatePending) {
+            hullUpdatePending = true;
             PacketDistributor.sendToServer(new AssemblyNetworking.ToggleFairing(fairing, AssemblyNetworking.ConfirmHull.of(this)));
+        }
+    }
+
+    @Nullable
+    public Interstage.Status interstageStatus(int link) {
+        return interstages.get(link);
+    }
+
+    public void requestInterstageToggle(int link) {
+        if (!hullUpdatePending) {
+            hullUpdatePending = true;
+            PacketDistributor.sendToServer(new AssemblyNetworking.ToggleInterstage(link, AssemblyNetworking.ConfirmHull.of(this)));
         }
     }
 
@@ -313,7 +329,8 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         }
         revision = state.revision();
         clientFairingSeams = state.fairingSeams();
-        fairingUpdatePending = false;
+        interstages = state.interstages();
+        hullUpdatePending = false;
         seaLevelDensity = state.seaLevelDensity();
         surfaceGravity = state.surfaceGravity();
         message = state.notice();
@@ -483,7 +500,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     }
 
     public void editHullStages(Action action, int index, int stage) {
-        if (isHullPreview() && !design.nodes().isEmpty() && !fairingUpdatePending) {
+        if (isHullPreview() && !design.nodes().isEmpty() && !hullUpdatePending) {
             design = editStages(design, action, index, stage);
         }
     }
@@ -515,7 +532,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         var snapshot = current.snapshot();
         if (!Objects.equals(hullSnapshot, snapshot)) {
             hullSnapshot = snapshot;
-            design = hullSnapshot == null ? ShipDesign.EMPTY : hullSnapshot.design();
+            setHullDesign(hullSnapshot == null ? ShipDesign.EMPTY : hullSnapshot.design());
             revision++;
             var notice = Component.translatable("assembly.blockspaceprogram.hull_structure_changed");
             var detail = current.error() == null && snapshot != null ? hullExhaustWarning(hullTarget, snapshot) : current.error();
@@ -559,12 +576,52 @@ public final class AssemblyMenu extends AbstractContainerMenu {
             return;
         }
         hullSnapshot = rebuilt;
-        design = HullFairings.retainStages(staged, rebuilt.design(), fairing, next);
+        setHullDesign(HullFairings.retainStages(staged, rebuilt.design(), fairing, next));
         revision++;
         var direction = HullFairings.ejectionMessage(HullFairings.ejectionAxis(next.axis(), nextSeam));
         player.displayClientMessage(direction, true);
         var detail = updated.error() == null ? hullExhaustWarning(hullTarget, rebuilt) : updated.error();
         sync(player, detail == null ? direction : direction.copy().append(" ").append(detail));
+    }
+
+    private void setHullDesign(ShipDesign staged) {
+        if (hullSnapshot == null || hullSnapshot.interstages().isEmpty()) {
+            design = staged;
+            interstages = Map.of();
+            return;
+        }
+        var preview = Interstage.preview(staged, hullSnapshot.interstages(), disabledInterstages);
+        if (preview.design().nodes().size() != staged.nodes().size()
+                && preview.design().flightLayoutBytes(hullTarget.level().registryAccess()) > ShipDesign.MAX_FLIGHT_LAYOUT_BYTES) {
+            var statuses = new HashMap<>(preview.statuses());
+            statuses.replaceAll((link, status) -> status == Interstage.Status.ON ? Interstage.Status.LAYOUT_LIMIT : status);
+            design = staged;
+            interstages = Map.copyOf(statuses);
+        } else {
+            design = preview.design();
+            interstages = preview.statuses();
+        }
+    }
+
+    void toggleInterstage(ServerPlayer player, int link, AssemblyNetworking.ConfirmHull request) {
+        var current = unchangedHull(player, fairingSeams());
+        if (current == null || current.snapshot() == null) {
+            return;
+        }
+        var snapshot = current.snapshot();
+        var status = interstages.get(link);
+        var staged = request.apply(snapshot.design());
+        if (staged == null || status == null || !status.canToggle()) {
+            sync(player, "hull_invalid_stages", 0);
+            return;
+        }
+        var option = snapshot.interstages().stream().filter(candidate -> candidate.link() == link).findFirst().orElseThrow();
+        if (!disabledInterstages.remove(option.id())) {
+            disabledInterstages.add(option.id());
+        }
+        setHullDesign(staged);
+        revision++;
+        sync(player, current.error() == null ? hullExhaustWarning(hullTarget, snapshot) : current.error());
     }
 
     @Nullable
@@ -591,7 +648,8 @@ public final class AssemblyMenu extends AbstractContainerMenu {
             sync(player, "hull_invalid_stages", 0);
             return;
         }
-        var error = HullAssembly.assemble(player, hullTarget, snapshot, staged);
+        setHullDesign(staged);
+        var error = HullAssembly.assemble(player, hullTarget, snapshot, design);
         if (error == null) {
             player.closeContainer();
         } else {
@@ -612,6 +670,17 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     }
 
     private void sync(ServerPlayer player, String feedback, int count, @Nullable Component notice) {
+        if (flightShip == null && ShipLandingLeg.tooHigh(design)) {
+            var warning = Component.translatable("assembly.blockspaceprogram." + ShipLandingLeg.SHORT_LEG_MESSAGE)
+                    .withStyle(ChatFormatting.GOLD);
+            if (notice != null) {
+                notice = notice.copy().append(" ").append(warning);
+            } else if (!feedback.isEmpty()) {
+                notice = Component.translatable("assembly.blockspaceprogram." + feedback, count).append(" ").append(warning);
+            } else {
+                notice = warning;
+            }
+        }
         double density = 0;
         double gravity = 0;
         if (design.nodes().stream().anyMatch(node -> node.parachuteStage() >= 0)) {
@@ -626,7 +695,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
             }
         }
         PacketDistributor.sendToPlayer(player, new AssemblyNetworking.State(containerId, revision, design, feedback, count,
-                notice, density, gravity, fairingSeams()));
+                notice, density, gravity, fairingSeams(), interstages));
         if (history != null) {
             AssemblyNetworking.sendHistory(player, containerId, history.nextUndo(), history.nextRedo());
         }

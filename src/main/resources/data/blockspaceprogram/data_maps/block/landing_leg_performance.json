@@ -2,7 +2,10 @@
   "values": {
     "blockspaceprogram:landing_leg": {
       "travel": 1.5,
-      "max_touchdown_speed": 8
+      "max_touchdown_speed": 8,
+      "reach": 3.0,
+      "splay": 25,
+      "deploy_time": 1.5
     }
   }
 }
