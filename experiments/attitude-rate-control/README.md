@@ -1,6 +1,6 @@
 # 姿态转速控制原型
 
-本原型用于比较原飞控、方案 A 的加速度按键和方案 B 的转速按键。用 `-PattitudeRateControl` 构建或运行时启用。Gradle 将 `integration.patch` 应用到 `build/` 下的源码副本。
+本原型用于比较原飞控、方案 A 的加速度按键和方案 B 的转速按键。正式飞控见 #313。复测本原型时检出提交 `d84b50c`，再用 `-PattitudeRateControl` 构建或运行。Gradle 将 `integration.patch` 应用到 `build/` 下的源码副本。
 
 ## 控制方式
 

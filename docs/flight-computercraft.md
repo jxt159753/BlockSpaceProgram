@@ -20,7 +20,7 @@
 | `setThrottle(value)` | 设置 0 到 1 的固定节流 |
 | `setVerticalSpeed(mps)` | 设置目标垂直速度，负数表示下降 |
 | `setThrustToWeight(ratio)` | 设置非负的目标推重比 |
-| `setAxes(pitch, yaw, roll)` | 设置船体 X、Y、Z 轴输入，各值在 −1 到 1 之间，并切换为手动姿态模式 |
+| `setAxes(pitch, yaw, roll)` | 切换为手动姿态模式，直接设置驾驶座 X、Y、Z 轴的角加速度输入。各值在 −1 到 1 之间。输入 1 请求该轴当前可用的最大角加速度，多轴输入共用整船的可用扭矩 |
 | `setRcs(enabled)` | 用布尔值开关 RCS。关闭时清除平移指令 |
 | `setTranslation(x, y, z)` | 设置驾驶员坐标系中的平移输入。各分量须为 −1 到 1 之间的有限数值。RCS 开启时接收指令 |
 | `setAttitudeMode(mode)` | 接受 `manual`、`kill_rotation`、`hold`、`prograde`、`retrograde`。选择 `hold` 时记录当前姿态。传入 `maneuver` 会抛出 Lua 错误。乘员在地图中规划节点，用 J 选择该模式 |

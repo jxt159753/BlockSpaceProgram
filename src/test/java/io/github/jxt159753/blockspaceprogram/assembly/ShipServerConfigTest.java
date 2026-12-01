@@ -8,6 +8,18 @@ import static org.junit.Assert.assertTrue;
 
 public class ShipServerConfigTest {
     @Test
+    public void attitudeLimitsHaveDefaultsAndAcceptTheConfiguredRange() {
+        var config = CommentedConfig.inMemory();
+        ShipServerConfig.SPEC.correct(config);
+        assertEquals(10.0, config.get("flight.attitude_stop_degrees"), 0);
+        assertEquals(30.0, config.get("flight.attitude_rate_cap_degrees_per_second"), 0);
+
+        config.set("flight.attitude_stop_degrees", 0.1);
+        config.set("flight.attitude_rate_cap_degrees_per_second", 180.0);
+        assertTrue(ShipServerConfig.SPEC.isCorrect(config));
+    }
+
+    @Test
     public void fillsMissingStarSystemSettings() {
         var config = CommentedConfig.inMemory();
         var starSystem = config.createSubConfig();

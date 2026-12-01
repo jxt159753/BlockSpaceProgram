@@ -2137,19 +2137,22 @@ public final class SableShipFlight implements ShipFlightControl {
         var podRotation = pilotRotation();
         // The local physics velocity omits the orbital frame's translation around the planet.
         var attitudeVelocity = orbitalGravity == null ? linearVelocity : vector(orbitalVelocity).add(linearVelocity);
-        var axes = controls.resolveAxes(keys, new Quaterniond(orientation).mul(podRotation), orientation,
-                attitudeVelocity, angularVelocity);
         double wheelTorque = state.wheelTorque();
-        var acceleration = podRotation.transform(new Vector3d(axes))
-                .mul(ShipFlightControls.WHEEL_ACCELERATION / Math.max(1, axes.length()));
         var massData = subLevel.getMassTracker();
         var origin = body.plotOrigin();
+        var center = new Vector3d(massData.getCenterOfMass()).sub(origin.getX(), origin.getY(), origin.getZ());
+        long tick = subLevel.getLevel().getServer().getTickCount();
+        var rcsTorque = controls.rcsEnabled() ? state.attitudeRcs(tick, center) : AttitudeRateController.JetTorque.NONE;
+        var authority = new AttitudeRateController.Authority(massData.getInertiaTensor(), podRotation, wheelTorque, rcsTorque);
+        var limits = new AttitudeRateController.Limits(Math.toRadians(ShipServerConfig.ATTITUDE_STOP_DEGREES.get()),
+                Math.toRadians(ShipServerConfig.ATTITUDE_RATE_CAP_DEGREES_PER_SECOND.get()));
+        var acceleration = controls.resolveAttitudeAcceleration(keys, new Quaterniond(orientation).mul(podRotation), orientation,
+                attitudeVelocity, angularVelocity, seconds, limits, authority);
+        var wheel = massData.getInertiaTensor().transform(acceleration);
         ShipRcs.Command rcs = null;
         if (controls.rcsEnabled()) {
-            var center = new Vector3d(massData.getCenterOfMass()).sub(origin.getX(), origin.getY(), origin.getZ());
             var translation = podRotation.transform(controls.resolveTranslation(keys));
-            var torque = massData.getInertiaTensor().transform(acceleration, new Vector3d());
-            rcs = state.rcsCommand(subLevel.getLevel().getServer().getTickCount(), center, translation, torque, wheelTorque);
+            rcs = state.rcsCommand(tick, center, translation, wheel, wheelTorque);
         }
         var rcsImpulse = new Vector3d();
         var rcsMoment = new Vector3d();
@@ -2161,19 +2164,15 @@ public final class SableShipFlight implements ShipFlightControl {
 
         boolean lifting = orientation.transform(impulse, new Vector3d()).dot(gravityVector)
                 < -massData.getMass() * gravity * gravity * seconds;
-        var center = new Vector3d(massData.getCenterOfMass()).sub(origin.getX(), origin.getY(), origin.getZ());
         impulse.fma(seconds, parachuteForce);
         moment.fma(seconds, parachuteMoment);
         moment.sub(center.cross(impulse, new Vector3d()));
-        var wheel = acceleration;
         if (rcs != null) {
             impulse.add(rcsImpulse);
             rcsMoment.sub(center.cross(rcsImpulse, new Vector3d()));
             moment.add(rcsMoment);
             // Keep the tick's allocation while compensating for changed mass or supply within a substep.
             rcs.netTorque().mul(seconds, wheel).sub(rcsMoment).div(seconds);
-        } else if (wheelTorque > 0 && acceleration.lengthSquared() > 0) {
-            massData.getInertiaTensor().transform(wheel);
         }
         if (wheelTorque > 0 && wheel.lengthSquared() > 0) {
             double magnitude = wheel.length();
