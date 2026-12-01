@@ -89,7 +89,8 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 降落伞（#136）的开伞级记录在 `ShipDesign.Node` 的 `parachute_stage` 中。整流罩的气动遮挡靠六向投影实现，没有专门的气动代码。烘焙整流罩（#145）靠侧挂分离，分级时按接口法线推开。方块整流罩（#247）分级时两瓣沿径向抛离，并带向外张开的角速度。包络整流罩（#292）的两瓣同样抛离，抛出后只是画面碎片，不生成 Sable 子层级。
 - 着陆判定不依赖 Sable 的方块碰撞回调，因为船体方块没有回调（#257）。低速时由 `assembly` 包探测船体方块和碰撞格下方的世界方块，碰撞格的回调照常保留。着陆后伞进入回收状态，`LANDED` 事件每次落地只发一次。
 - 撞击损坏同样不依赖方块碰撞回调（#264）。飞船贴近地形且速度可能超限时，由 `assembly` 包按上一刻的速度探测接触的方块。冲击速度取接触法线方向的分量，与这块方块的 `impact_resistance` 比较，超过时损坏方块所在的节点。`impact_resistance` 与 `drag_coefficient` 一样，飞行时从当前的 `part_properties` 读取。烘焙零件的碰撞格回调照常保留，同一节点同一刻只记一次。
-- 着陆支架（#266）的脚点、伸出方向、行程和接地速度上限在组装船体、烘焙或按模板生成零件时写入节点汇总，与 `engines`、`rcs` 列表相同，之后不随数据包变化。支腿用射线弹簧承重，船体节点和烘焙零件节点共用同一套代码。支柱的伸缩画面只在客户端按射线生成，不新增同步字段。
+- 着陆支架（#266、#297）按方块朝向分为侧装和底装。每条支腿的几何和性能在组装船体、烘焙或按模板生成零件时写入节点汇总，与 `engines`、`rcs` 列表相同，之后不随数据包变化。几何包括铰点或脚点、船体下方轴和外展方向。支腿用射线弹簧承重，船体节点和烘焙零件节点共用同一套代码。调平按船体下方轴判断。
+- 支腿以整船为单位收放（#297）。收起的支腿所在的节点记在变长位集中，存进飞船实体和轨道层快照，随 `FLIGHT_EFFECTS` 同步。展开进度只在运行时计算，服务端和客户端用 `assembly` 包中同一个纯函数，由进度求脚点位置。客户端看到位集变化后自己播放收放动画，支柱伸缩按射线画出。
 - 伞衣的晃动、展开和收伞动画只在客户端生成，代码放在 `client` 包（#258）。客户端只读取已同步的伞状态，不新增同步字段，服务端的受力不随画面变化。
 
 ### 飞行特效与音效
@@ -147,7 +148,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 零件属性用数据映射 `data_maps/block/part_properties.json`，天体参数放在 `data/<命名空间>/ship_flight/<维度路径>.json`，修改后可用 `/reload` 生效。
 - 天体外观参数写在 `ship_flight` 文件的 `appearance` 对象中。生物群系的地表颜色用数据映射 `data_maps/worldgen/biome/surface_color.json`。
 - 拼装发动机的推力、耗电和比冲档位用数据映射 `data_maps/block/engine_performance.json`，以燃烧室方块为键。成品发动机的模板放在 `data/<命名空间>/part_template/<名称>.json`，配方类型为 `blockspaceprogram:part_template`。
-- 降落伞和 RCS 的性能参数分别用数据映射 `data_maps/block/parachute_performance.json` 和 `data_maps/block/rcs_performance.json`，以伞包方块和 RCS 方块为键。四向推力块的参数按单个喷嘴计。着陆支架的行程和接地速度上限用数据映射 `data_maps/block/landing_leg_performance.json`，以支腿方块为键（#266）。
+- 降落伞和 RCS 的性能参数分别用数据映射 `data_maps/block/parachute_performance.json` 和 `data_maps/block/rcs_performance.json`，以伞包方块和 RCS 方块为键。四向推力块的参数按单个喷嘴计。着陆支架的行程、接地速度上限、伸出长度、外展角和收放时长用数据映射 `data_maps/block/landing_leg_performance.json`，以支腿方块为键（#266、#297）。
 - 空腔储箱的燃料种类和每格容量用数据映射 `data_maps/block/tank_wall.json`，以储箱壁方块或标签为键（#200）。
 - 光滑外壳的面密度、体密度、耐热温度和阻力系数放在 `data/<命名空间>/shell_material/<种类>.json`，种类为 `interstage`、`fairing` 和 `tank`（#290）。程序化储箱的每立方米容量 `fuel_density` 也在 `tank` 中（#293）。
 - Sable 的维度物理参数放在 `data/<命名空间>/dimension_physics/` 中，例如 `universal_drag`。整合包可用同名数据包覆盖。
