@@ -62,7 +62,16 @@
 
 烘焙时将各方块的电量容量相加。没有燃烧室时，零件的 `electric_power` 取有推力方块的功率加权平均值，权重为各方块的推力。汇总功率与汇总推力一起平分给各个带标签的喷口。有燃烧室时，推力、比冲和耗电由 `engine_performance` 提供。内置燃烧室的额定推力为 40,000 N。拼装发动机的功率按台记录，功率大于零的发动机同时消耗燃料和电力。 [拼装发动机](engines.md)
 
-零件烘焙时取组成方块中最低的耐冲击速度。旧零件和蓝图中的零件使用 8 m/s 的默认耐冲击速度。 [着陆和撞击损坏](flight.md#着陆)
+建立或重建飞行状态时，系统从当前 `part_properties` 逐块读取船体的耐冲击速度。烘焙零件保存烘焙时取到的最低值。没有保存该字段的旧零件使用默认值 8 m/s。 [着陆和撞击损坏](flight.md#着陆)
+
+| 方块 | 耐冲击速度 |
+| --- | ---: |
+| 整块燃料储箱 `fuel_tank`、分离储箱 `separator_tank`、储箱壁 `tank_wall`、储箱观察窗 `tank_window` | 6 m/s |
+| 整流罩板 `fairing_panel`、级间遮罩 `interstage_shroud` | 6 m/s |
+| 燃烧室 `combustion_chamber`、喷管段 `nozzle_segment`、四向 RCS `rcs_quad`、降落伞 `parachute` | 8 m/s |
+| 指令舱座椅 `command_seat` | 10 m/s |
+| 隔热罩 `heat_shield` | 14 m/s |
+| 原版方块及其他未配置的方块 | 8 m/s |
 
 烘焙时将方块的 `wheel_torque` 相加。飞行时只有完好零件提供扭矩。指令舱的内置扭矩可在服务端配置中调整。 [RCS 与反作用轮](flight.md#rcs-平移)
 
@@ -97,16 +106,11 @@
 
 ## RCS 性能
 
-在数据包的 `data/blockspaceprogram/data_maps/block/rcs_performance.json` 中按方块配置。数值按单个喷口计。下面是两种推力器的内置条目。
+在数据包的 `data/blockspaceprogram/data_maps/block/rcs_performance.json` 中按方块配置。数值按单个喷口计。下面是四向 RCS 推力块的内置条目。
 
 ```json
 {
   "values": {
-    "blockspaceprogram:rcs_thruster": {
-      "thrust": 350,
-      "isp": 220,
-      "electric_power": 0
-    },
     "blockspaceprogram:rcs_quad": {
       "thrust": 350,
       "isp": 220,
@@ -133,15 +137,30 @@
 
 烘焙时，挂点和六个参数随零件写入 `part_data`。挂点随零件缩放和旋转，阻力面积沿用烘焙时的数值。 [飞行中的开伞条件](flight.md#降落伞)
 
+## 着陆支架性能
+
+`data/blockspaceprogram/data_maps/block/landing_leg_performance.json` 以支架方块为键。用 `#blockspaceprogram:landing_legs` 标签标记支架方块。内置标签只有 `blockspaceprogram:landing_leg`。
+
+| 字段 | 默认值 | 含义 |
+| --- | ---: | --- |
+| `travel` | 1.5 | 最大行程，单位 m。烘焙规格按零件比例缩放 |
+| `max_touchdown_speed` | 8 | 允许的最大接地速度，单位 m/s。按脚点沿接触法线的速度分量计算 |
+
+两个值都须大于 0。支架的干质量为 40 kg，安装座的耐冲击速度为 12 m/s，耐热温度为 800 K，由 `part_properties` 配置。
+
+烘焙或组装船体时，脚点、伸出方向和性能存入节点的 `landing_legs` 列表。成品模板也可填写该列表，每项包含 `foot`、`direction` 和 `performance`。模板应把脚点放在支腿伸出的那一侧，给行程留出空间。
+
+性能映射会同步至客户端。改值后执行 `/reload` 会刷新物品栏里的数值。新烘焙或新组装的飞船使用新值，已保存的支腿沿用制作时的数值。 [放置与调平](vab.md#着陆支架)
+
 ## 零件类型
 
 `command_seats` 默认含 `blockspaceprogram:command_seat`。`engine_nozzles` 的内置内容为空。例如可在 `engine_nozzles.json` 写入 `{"values":["minecraft:cut_copper"]}`，让上例的切制铜块充当测试用喷管。要替换内置座椅，用优先级更高的数据包提供同名标签，写入 `"replace": true` 和所需的 `values`。
 
 - 没有燃烧室时，`data/blockspaceprogram/tags/block/engine_nozzles.json` 中的方块可充当喷口。有汇总推力和真空比冲时，每个喷口算一台发动机，结构具备 `ENGINE` 类型。有燃烧室的零件按相连的喷管段识别发动机。
 - `data/blockspaceprogram/tags/block/command_seats.json` 中的方块使结构具备指令舱类型 `COMMAND_POD`。
-- `data/blockspaceprogram/tags/block/landing_legs.json` 中的方块使结构具备着陆腿类型 `LANDING_LEG`，内置标记为避雷针。
+- `data/blockspaceprogram/tags/block/landing_legs.json` 中的方块使结构具备着陆支架类型 `LANDING_LEG`。
 - 有 `parachute_performance` 条目的方块使结构具备降落伞类型 `PARACHUTE`。同一零件可以同时具备 `ENGINE` 和 `PARACHUTE`。
 - 含正容量的空腔或方块时，结构具备燃料舱类型 `FUEL_TANK`。
 - 一个结构可以同时具备多种功能类型。无功能类型的结构归为 `STRUCTURAL`。
 
-执行 `/reload` 后，新烘焙的零件使用更新后的属性和标签。已烘焙的零件保留当时的属性、发动机、RCS 和降落伞列表。 [烘焙与拆解](part-baking.md)
+执行 `/reload` 后，新烘焙的零件使用更新后的属性和标签。已烘焙的零件保留当时的属性及发动机、RCS、降落伞和着陆支架列表。 [烘焙与拆解](part-baking.md)

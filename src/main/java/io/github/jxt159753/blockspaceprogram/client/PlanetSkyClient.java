@@ -254,8 +254,17 @@ public final class PlanetSkyClient {
                 || game.gui.getBossOverlay().shouldCreateWorldFog();
         render(level, camera, event.getPartialTick().getGameTimeDeltaPartialTick(false), event.getModelViewMatrix(),
                 event.getProjectionMatrix(), isFoggy, true);
-        // The post-composition sky covers pixels with no world depth. Draw additive exhaust over it.
-        EnginePlumeRenderer.drawAfterSky(event.getModelViewMatrix());
+        // The post-composition sky covers pixels with no world depth. Draw additive flight effects over it.
+        var modelView = RenderSystem.getModelViewStack();
+        modelView.pushMatrix().mul(event.getModelViewMatrix());
+        RenderSystem.applyModelViewMatrix();
+        try {
+            EnginePlumeRenderer.drawAfterSky();
+            ReentryFlameRenderer.drawAfterSky();
+        } finally {
+            modelView.popMatrix();
+            RenderSystem.applyModelViewMatrix();
+        }
     }
 
     private static boolean render(ClientLevel level, Camera camera, float partialTick, Matrix4f view,

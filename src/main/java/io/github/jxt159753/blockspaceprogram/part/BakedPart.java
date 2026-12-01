@@ -1,7 +1,10 @@
 package io.github.jxt159753.blockspaceprogram.part;
 
+import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import com.mojang.serialization.Decoder;
+import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
@@ -26,6 +29,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
 
 /** Snapshot of a module in local block coordinates, with its origin at the minimum occupied corner. */
 public record BakedPart(
@@ -40,8 +44,10 @@ public record BakedPart(
         Optional<ResourceLocation> displayModel,
         Optional<Component> name,
         List<PartParachute> parachutes,
-        List<PartRcsThruster> rcs) {
+        List<PartRcsThruster> rcs,
+        List<PartLandingLeg> landingLegs) {
 
+    private static final Logger LOGGER = LogUtils.getLogger();
     public static final int MAX_SIDE = 9;
     public static final int MAX_BLOCKS = MAX_SIDE * MAX_SIDE * MAX_SIDE;
     private static final int MAX_RCS_OUTLETS = MAX_BLOCKS * RcsQuadBlock.NOZZLE_COUNT;
@@ -62,7 +68,8 @@ public record BakedPart(
             ResourceLocation.CODEC.optionalFieldOf("display_model").forGetter(BakedPart::displayModel),
             ComponentSerialization.CODEC.optionalFieldOf("name").forGetter(BakedPart::name),
             PartParachute.CODEC.listOf(0, MAX_BLOCKS).optionalFieldOf("parachutes", List.of()).forGetter(BakedPart::parachutes),
-            PartRcsThruster.CODEC.listOf(0, MAX_RCS_OUTLETS).optionalFieldOf("rcs", List.of()).forGetter(BakedPart::rcs)
+            PartRcsThruster.CODEC.listOf(0, MAX_RCS_OUTLETS).optionalFieldOf("rcs", List.of()).forGetter(BakedPart::rcs),
+            PartLandingLeg.CODEC.listOf(0, MAX_BLOCKS).optionalFieldOf("landing_legs", List.of()).forGetter(BakedPart::landingLegs)
     ).apply(instance, BakedPart::fromSaved));
 
     private static final StreamCodec<ByteBuf, BlockPartProperties> PROPERTIES_STREAM =
@@ -77,11 +84,14 @@ public record BakedPart(
             PartParachute.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_BLOCKS));
     private static final StreamCodec<FriendlyByteBuf, List<PartRcsThruster>> RCS_STREAM =
             PartRcsThruster.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_RCS_OUTLETS));
+    private static final StreamCodec<FriendlyByteBuf, List<PartLandingLeg>> LANDING_LEG_STREAM =
+            PartLandingLeg.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_BLOCKS));
     // The block count fits in ten bits, leaving room for optional fields.
     private static final int TEMPLATE_FIELDS = 1 << 10;
     private static final int PARACHUTE_FIELDS = 1 << 11;
     private static final int RCS_FIELDS = 1 << 12;
     private static final int ENGINE_AREA_FIELDS = 1 << 13;
+    private static final int LANDING_LEG_FIELDS = 1 << 14;
     private static final StreamCodec<ByteBuf, Optional<ResourceLocation>> DISPLAY_MODEL_STREAM =
             ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC);
     public static final StreamCodec<RegistryFriendlyByteBuf, BakedPart> STREAM_CODEC = StreamCodec.of((buffer, part) -> {
@@ -89,9 +99,10 @@ public record BakedPart(
         boolean hasParachutes = !part.parachutes().isEmpty();
         boolean hasRcs = !part.rcs().isEmpty();
         boolean hasExitAreas = part.engines().stream().anyMatch(engine -> engine.exitArea() != PartEngine.DEFAULT_EXIT_AREA);
+        boolean hasLandingLegs = !part.landingLegs().isEmpty();
         buffer.writeVarInt(part.blocks().size() | (hasTemplateFields ? TEMPLATE_FIELDS : 0)
                 | (hasParachutes ? PARACHUTE_FIELDS : 0) | (hasRcs ? RCS_FIELDS : 0)
-                | (hasExitAreas ? ENGINE_AREA_FIELDS : 0));
+                | (hasExitAreas ? ENGINE_AREA_FIELDS : 0) | (hasLandingLegs ? LANDING_LEG_FIELDS : 0));
         for (StructureBlock block : part.blocks()) {
             BlockPos pos = block.pos();
             buffer.writeShort(pos.getX() | pos.getY() << 4 | pos.getZ() << 8);
@@ -118,13 +129,17 @@ public record BakedPart(
         if (hasRcs) {
             RCS_STREAM.encode(buffer, part.rcs());
         }
+        if (hasLandingLegs) {
+            LANDING_LEG_STREAM.encode(buffer, part.landingLegs());
+        }
     }, buffer -> {
         int header = buffer.readVarInt();
         boolean hasTemplateFields = (header & TEMPLATE_FIELDS) != 0;
         boolean hasParachutes = (header & PARACHUTE_FIELDS) != 0;
         boolean hasRcs = (header & RCS_FIELDS) != 0;
         boolean hasExitAreas = (header & ENGINE_AREA_FIELDS) != 0;
-        int size = header & ~(TEMPLATE_FIELDS | PARACHUTE_FIELDS | RCS_FIELDS | ENGINE_AREA_FIELDS);
+        boolean hasLandingLegs = (header & LANDING_LEG_FIELDS) != 0;
+        int size = header & ~(TEMPLATE_FIELDS | PARACHUTE_FIELDS | RCS_FIELDS | ENGINE_AREA_FIELDS | LANDING_LEG_FIELDS);
         if (size < 1 || size > MAX_BLOCKS) {
             throw new DecoderException("Invalid baked geometry size: " + size);
         }
@@ -142,7 +157,8 @@ public record BakedPart(
                 hasTemplateFields ? DISPLAY_MODEL_STREAM.decode(buffer) : Optional.empty(),
                 hasTemplateFields ? ComponentSerialization.OPTIONAL_STREAM_CODEC.decode(buffer) : Optional.empty(),
                 hasParachutes ? PARACHUTE_STREAM.decode(buffer) : List.of(),
-                hasRcs ? RCS_STREAM.decode(buffer) : List.of());
+                hasRcs ? RCS_STREAM.decode(buffer) : List.of(),
+                hasLandingLegs ? LANDING_LEG_STREAM.decode(buffer) : List.of());
     });
 
     public BakedPart {
@@ -155,14 +171,24 @@ public record BakedPart(
         engines = List.copyOf(engines);
         parachutes = List.copyOf(parachutes);
         rcs = List.copyOf(rcs);
+        landingLegs = List.copyOf(landingLegs);
     }
 
     private static BakedPart fromSaved(Geometry geometry, BlockPartProperties properties, Vec3 center,
             InertiaTensor inertia, Set<PartType> types, float scale, List<PartConnector> connectors,
             Optional<List<PartEngine>> engines, Optional<ResourceLocation> displayModel, Optional<Component> name,
-            List<PartParachute> parachutes, List<PartRcsThruster> rcs) {
+            List<PartParachute> parachutes, List<PartRcsThruster> rcs, List<PartLandingLeg> landingLegs) {
         return new BakedPart(geometry, properties, center, inertia, types, scale, connectors,
-                engines.orElseGet(() -> legacyEngines(geometry, properties, types)), displayModel, name, parachutes, rcs);
+                engines.orElseGet(() -> legacyEngines(geometry, properties, types)),
+                displayModel, name, parachutes, rcs, landingLegs);
+    }
+
+    public BakedPart(Geometry geometry, BlockPartProperties properties, Vec3 centerOfMass, InertiaTensor inertia,
+            Set<PartType> types, float scale, List<PartConnector> connectors, List<PartEngine> engines,
+            Optional<ResourceLocation> displayModel, Optional<Component> name, List<PartParachute> parachutes,
+            List<PartRcsThruster> rcs) {
+        this(geometry, properties, centerOfMass, inertia, types, scale, connectors, engines, displayModel, name,
+                parachutes, rcs, List.of());
     }
 
     public BakedPart(Geometry geometry, BlockPartProperties properties, Vec3 centerOfMass, InertiaTensor inertia,
@@ -218,7 +244,7 @@ public record BakedPart(
 
     public BakedPart withScale(float newScale) {
         return new BakedPart(geometry, properties, centerOfMass, inertia, types, newScale, connectors, engines,
-                displayModel, name, parachutes, rcs);
+                displayModel, name, parachutes, rcs, landingLegs);
     }
 
     private static float migrateScale(float scale) {
@@ -274,7 +300,8 @@ public record BakedPart(
         float scale = scales.getFirst();
         return PartSummary.calculate(blocks, rcsProfiles).map(summary ->
                 new BakedPart(geometry, summary.properties(), summary.centerOfMass(), summary.inertia(), summary.types(),
-                        scale, connectors, summary.engines(), Optional.empty(), Optional.empty(), summary.parachutes(), summary.rcs()));
+                        scale, connectors, summary.engines(), Optional.empty(), Optional.empty(),
+                        summary.parachutes(), summary.rcs(), summary.landingLegs()));
     }
 
     public record StructureBlock(BlockPos pos, BlockState state) {
@@ -294,14 +321,26 @@ public record BakedPart(
 
     /** The unscaled model is shared by all instances of the same structure. */
     public static final class Geometry {
-        private static final Codec<Geometry> CODEC = StructureBlock.CODEC.listOf(1, MAX_BLOCKS)
+        private static final Codec<List<StructureBlock>> BLOCKS_CODEC = StructureBlock.CODEC.listOf(1, MAX_BLOCKS)
                 .validate(blocks -> blocks.stream().map(StructureBlock::pos).distinct().count() == blocks.size()
-                        ? DataResult.success(blocks) : DataResult.error(() -> "Duplicate block positions in part"))
-                .xmap(Geometry::new, Geometry::blocks);
+                        ? DataResult.success(blocks) : DataResult.error(() -> "Duplicate block positions in part"));
+        private static final Codec<Geometry> CODEC = Codec.of(
+                BLOCKS_CODEC.comap(Geometry::blocks), Decoder.ofTerminal(Geometry::decode));
 
         private final List<StructureBlock> blocks;
         private final Vec3 size;
         private final int hash;
+
+        private static <T> DataResult<Geometry> decode(DynamicOps<T> ops, T input) {
+            var blocks = BLOCKS_CODEC.parse(ops, input);
+            if (blocks.isSuccess()) {
+                return blocks.map(Geometry::new);
+            }
+            // A partial block list can't use the saved mass and outlets of the complete part.
+            var error = blocks.error().orElseThrow();
+            LOGGER.warn("Discarding baked part with invalid geometry: {}", error.message());
+            return DataResult.error(error.messageSupplier(), error.lifecycle());
+        }
 
         private Geometry(List<StructureBlock> blocks) {
             this.blocks = blocks.stream().sorted(Comparator.comparing(StructureBlock::pos)).toList();

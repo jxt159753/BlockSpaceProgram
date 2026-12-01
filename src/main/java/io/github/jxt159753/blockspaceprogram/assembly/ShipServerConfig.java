@@ -51,7 +51,7 @@ public final class ShipServerConfig {
         MAX_REMOTE_SHIPS = builder.comment("Maximum ships kept loaded by a remote flight controller per dimension.")
                 .defineInRange("maxRemoteShips", 8, 0, Integer.MAX_VALUE);
         COMMAND_POD_WHEEL_TORQUE = builder.comment("Reaction wheel torque per intact command pod in newton-metres.")
-                .defineInRange("command_pod_wheel_torque", 1_500.0, 0.0, Double.MAX_VALUE);
+                .defineInRange("command_pod_wheel_torque", 4_000.0, 0.0, Double.MAX_VALUE);
         builder.pop();
         builder.push("hull");
         MAX_HULL_BLOCKS = builder.comment("Maximum blocks in a connected hull or fuel tank group.")

@@ -1,0 +1,398 @@
+{
+  "meta": {
+    "format_version": "5.0",
+    "model_format": "java_block",
+    "box_uv": false
+  },
+  "name": "landing_leg",
+  "parent": "minecraft:block/block",
+  "resolution": {
+    "width": 16,
+    "height": 16
+  },
+  "elements": [
+    {
+      "name": "Top mounting plate",
+      "type": "cube",
+      "box_uv": false,
+      "from": [
+        0,
+        12,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "east": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "south": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "west": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "up": {
+          "texture": 0,
+          "uv": [
+            0,
+            0,
+            8,
+            8
+          ]
+        },
+        "down": {
+          "texture": 0,
+          "uv": [
+            0,
+            0,
+            8,
+            8
+          ]
+        }
+      },
+      "uuid": "16c64a0d-a690-5409-b586-799af486a3b7"
+    },
+    {
+      "name": "Reinforced lower mount",
+      "type": "cube",
+      "box_uv": false,
+      "from": [
+        1,
+        9,
+        1
+      ],
+      "to": [
+        15,
+        12,
+        15
+      ],
+      "faces": {
+        "north": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "east": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "south": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "west": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "up": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "down": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        }
+      },
+      "uuid": "8433f074-09ec-59ef-9c0d-e563b7f7b907"
+    },
+    {
+      "name": "Mount face",
+      "type": "cube",
+      "box_uv": false,
+      "from": [
+        3,
+        8,
+        3
+      ],
+      "to": [
+        13,
+        9,
+        13
+      ],
+      "faces": {
+        "north": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "east": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "south": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "west": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "up": {
+          "texture": 0,
+          "uv": [
+            0,
+            0,
+            8,
+            8
+          ]
+        },
+        "down": {
+          "texture": 0,
+          "uv": [
+            0,
+            0,
+            8,
+            8
+          ]
+        }
+      },
+      "uuid": "abfc2b17-b994-5c49-9bee-ed4a52b8ad4d"
+    },
+    {
+      "name": "Retracted sleeve collar",
+      "type": "cube",
+      "box_uv": false,
+      "from": [
+        6,
+        6,
+        6
+      ],
+      "to": [
+        10,
+        8,
+        10
+      ],
+      "faces": {
+        "north": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "east": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "south": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "west": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "up": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "down": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        }
+      },
+      "uuid": "5a238b5e-e5a3-50fa-92ba-4473a93274ad"
+    },
+    {
+      "name": "Retracted piston",
+      "type": "cube",
+      "box_uv": false,
+      "from": [
+        6.75,
+        4.25,
+        6.75
+      ],
+      "to": [
+        9.25,
+        6,
+        9.25
+      ],
+      "faces": {
+        "north": {
+          "texture": 0,
+          "uv": [
+            4,
+            9,
+            12,
+            16
+          ]
+        },
+        "east": {
+          "texture": 0,
+          "uv": [
+            4,
+            9,
+            12,
+            16
+          ]
+        },
+        "south": {
+          "texture": 0,
+          "uv": [
+            4,
+            9,
+            12,
+            16
+          ]
+        },
+        "west": {
+          "texture": 0,
+          "uv": [
+            4,
+            9,
+            12,
+            16
+          ]
+        },
+        "up": {
+          "texture": 0,
+          "uv": [
+            0,
+            8,
+            8,
+            16
+          ]
+        },
+        "down": {
+          "texture": 0,
+          "uv": [
+            0,
+            8,
+            8,
+            16
+          ]
+        }
+      },
+      "uuid": "69dae78f-f285-52ba-8253-8e2eb62017ec"
+    }
+  ],
+  "groups": [],
+  "outliner": [
+    "16c64a0d-a690-5409-b586-799af486a3b7",
+    "8433f074-09ec-59ef-9c0d-e563b7f7b907",
+    "abfc2b17-b994-5c49-9bee-ed4a52b8ad4d",
+    "5a238b5e-e5a3-50fa-92ba-4473a93274ad",
+    "69dae78f-f285-52ba-8253-8e2eb62017ec"
+  ],
+  "textures": [
+    {
+      "name": "landing_leg.png",
+      "path": "assets/blockspaceprogram/textures/block/landing_leg.png",
+      "folder": "block",
+      "namespace": "blockspaceprogram",
+      "id": "metal",
+      "uv_width": 16,
+      "uv_height": 16,
+      "particle": true,
+      "internal": true,
+      "uuid": "f0124b06-7040-5c17-9fb3-49f6d9a8c9c2",
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAiUlEQVR42mNMyylhwAbevXuHVZyFgYHh3Lmz7h6ecKGdO7YbGRmbmZth1cCYllMiKiaGJvr61StcNjAxkAhor4EF4ksZGRm40JMnT4yMjB8/fohTg5GRMbKQmJg4AwODrKw8dg1Pn78gyUmMDAwM0+YuJVJ1VnI0iqd19XQxFV2+cnWQxwPtNQAA9x4kOnrvSi8AAAAASUVORK5CYII="
+    }
+  ]
+}

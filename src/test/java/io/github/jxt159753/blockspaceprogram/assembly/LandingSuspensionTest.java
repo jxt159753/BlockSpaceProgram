@@ -1,0 +1,70 @@
+package io.github.jxt159753.blockspaceprogram.assembly;
+
+import java.util.List;
+import org.joml.Vector3d;
+import org.junit.Test;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+public class LandingSuspensionTest {
+    private static final double TRAVEL = 1.5;
+    private static final double LIMIT = 8;
+    private static final double SEA_LEVEL_GRAVITY = 9.8;
+
+    @Test
+    public void supportsItsShareOfTheWeightAtRest() {
+        double mass = 450;
+        double seconds = 0.01;
+        double compression = LandingSuspension.restCompression(TRAVEL);
+        assertTrue(compression >= 0.3 * TRAVEL && compression <= 0.6 * TRAVEL);
+        assertEquals(mass * SEA_LEVEL_GRAVITY * seconds, LandingSuspension.normalImpulse(
+                compression, compression, TRAVEL, LIMIT, mass, mass, SEA_LEVEL_GRAVITY, 0, seconds), 1.0e-8);
+    }
+
+    @Test
+    public void arrestsAnEightMeterPerSecondTouchdownWithinTheStroke() {
+        double compression = 0;
+        double speed = LIMIT;
+        double deepest = 0;
+        double highestRebound = 0;
+        double dt = 0.05 / 2;
+        double mass = 450;
+        double rest = LandingSuspension.restCompression(TRAVEL);
+        for (int step = 0; step < 180; step++) {
+            speed += SEA_LEVEL_GRAVITY * dt - LandingSuspension.normalImpulse(
+                    compression, rest, TRAVEL, LIMIT, mass, mass, SEA_LEVEL_GRAVITY, speed, dt) / mass;
+            compression += speed * dt;
+            deepest = Math.max(deepest, compression);
+            if (speed < 0) {
+                highestRebound = Math.max(highestRebound, deepest - compression);
+            }
+        }
+        assertTrue(deepest < TRAVEL);
+        assertTrue(highestRebound <= 0.3);
+        assertEquals(rest, compression, 1.0e-3);
+    }
+
+    @Test
+    public void levelMountsCanStandAcrossAOneBlockStep() {
+        var upper = new LandingSuspension.Support(1, TRAVEL);
+        var lower = new LandingSuspension.Support(0, TRAVEL);
+        double height = LandingSuspension.levelHeight(List.of(lower, lower, upper, upper));
+        double upperLength = TRAVEL - upper.compressionAt(height);
+        double lowerLength = TRAVEL - lower.compressionAt(height);
+        assertTrue(upperLength > 0);
+        assertTrue(lowerLength < TRAVEL);
+        assertEquals(upper.height() + upperLength, lower.height() + lowerLength, 1.0e-8);
+        assertTrue(Double.isNaN(LandingSuspension.levelHeight(
+                List.of(lower, new LandingSuspension.Support(2, TRAVEL)))));
+    }
+
+    @Test
+    public void measuresOnlyInwardSpeedAlongTheContactNormal() {
+        var normal = new Vector3d(0, 1, 0);
+        assertEquals(0, LandingSuspension.touchdownExcess(new Vector3d(15, -7, 0), normal, LIMIT), 0);
+        assertEquals(0, LandingSuspension.touchdownExcess(new Vector3d(0, -8, 0), normal, LIMIT), 0);
+        assertEquals(2, LandingSuspension.touchdownExcess(new Vector3d(4, -10, 0), normal, LIMIT), 0);
+        assertEquals(0, LandingSuspension.touchdownExcess(new Vector3d(0, 10, 0), normal, LIMIT), 0);
+    }
+}

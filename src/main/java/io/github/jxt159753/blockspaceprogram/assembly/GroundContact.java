@@ -18,6 +18,29 @@ final class GroundContact {
     private GroundContact() {}
 
     record Box(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
+        Vector3d center(Vector3d dest) {
+            return dest.set((minX + maxX) * 0.5, (minY + maxY) * 0.5, (minZ + maxZ) * 0.5);
+        }
+
+        Vector3d halfExtents(Vector3d dest) {
+            return dest.set(maxX - minX, maxY - minY, maxZ - minZ).mul(0.5);
+        }
+
+        Box union(Box other) {
+            return new Box(Math.min(minX, other.minX), Math.min(minY, other.minY), Math.min(minZ, other.minZ),
+                    Math.max(maxX, other.maxX), Math.max(maxY, other.maxY), Math.max(maxZ, other.maxZ));
+        }
+
+        boolean intersects(Box other) {
+            return minX < other.maxX && maxX > other.minX && minY < other.maxY && maxY > other.minY
+                    && minZ < other.maxZ && maxZ > other.minZ;
+        }
+
+        boolean contains(Vector3dc point) {
+            return point.x() > minX && point.x() < maxX && point.y() > minY && point.y() < maxY
+                    && point.z() > minZ && point.z() < maxZ;
+        }
+
         private double bottom(Vector3dc up) {
             return up.x() * (up.x() >= 0 ? minX : maxX) + up.y() * (up.y() >= 0 ? minY : maxY)
                     + up.z() * (up.z() >= 0 ? minZ : maxZ);
@@ -41,9 +64,8 @@ final class GroundContact {
             if (bottom > lowest + EPSILON) {
                 continue;
             }
-            half.set(cell.maxX - cell.minX, cell.maxY - cell.minY, cell.maxZ - cell.minZ).mul(0.5);
-            center.set(cell.minX, cell.minY, cell.minZ).add(half);
-            rotation.transform(center).add(origin);
+            cell.halfExtents(half);
+            rotation.transform(cell.center(center)).add(origin);
             double dx = Math.abs(xAxis.x) * half.x + Math.abs(yAxis.x) * half.y + Math.abs(zAxis.x) * half.z;
             double dz = Math.abs(xAxis.z) * half.x + Math.abs(yAxis.z) * half.y + Math.abs(zAxis.z) * half.z;
             double footY = bottom + origin.y();

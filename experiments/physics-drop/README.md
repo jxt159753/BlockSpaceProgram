@@ -43,7 +43,7 @@ Windows 11，Intel Core Ultra 9 275HX，Microsoft OpenJDK 21.0.11，Minecraft 1.
 - **简化碰撞体。** `BoxPhysicsObject` 接受位姿、半尺寸和质量，本次已通过 `SubLevelPhysicsSystem.addObject` 验证了独立盒子与地形碰撞。子层级另有按方块状态提供 `VoxelShape` 的接口，Rapier 烘焙时会将各子盒裁在该方块的单位立方体内。在此版本的公开接口中未找到把任意多个零件盒挂到同一刚体的入口。给多个独立盒子加固定约束则需要解算多个刚体。[独立盒子][box] · [方块形状烘焙][bake] · [刚体与约束接口][pipeline]
 - **施力。** `RigidBodyHandle.of(level, body)` 能取得刚体句柄，`applyImpulseAtPoint` 支持在局部指定点施加冲量，`applyLinearAndAngularImpulse` 支持线冲量和角冲量。持续推力可按物理子步将力乘以步长后施加。上游浮力实现也使用子步时长。[刚体句柄][handle] · [上游施力用法][forces]
 - **跨维度。** 每个 `ServerLevel` 拥有独立的物理系统。`teleport` 操作当前物理场景中的刚体。轨道交接由本模组保存飞船的位置、姿态、线速度与角速度，离开近地段时释放刚体，在目标维度重新创建并恢复状态。[维度物理系统][system] · [Rapier 实现][rapier]
-- **版本与许可证。** 调研源码与实测发行包均对应 Sable 标签 `mc1.21.1-2.0.6-neoforge`。2.0.0 的发布说明记录过约束 API 变动，升级需要回归验证。Sable 使用 PolyForm Shield 1.0.0，包含竞争用途限制以及再分发时的许可证和通知要求。实验单独安装作者发布的 JAR。本项目使用 MIT，当前工程骨架运行依赖为 Minecraft 和 NeoForge，正式飞船模块接入时再声明 Sable 依赖。[2.0.0 变更](https://modrinth.com/mod/sable/version/2.0.0%2Bmc1.21.1) · [许可证][license]
+- **版本与许可证。** 调研源码与实测发行包均对应 Sable 标签 `mc1.21.1-2.0.6-neoforge`。2.0.0 的发布说明记录过约束 API 变动，升级需要回归验证。Sable 使用 PolyForm Shield 1.0.0，包含竞争用途限制以及再分发时的许可证和通知要求。实验单独安装作者发布的 JAR。本项目当时使用 MIT，现已改用 PolyForm Perimeter 1.0.1。当时的工程骨架运行依赖为 Minecraft 和 NeoForge，正式飞船模块接入时再声明 Sable 依赖。[2.0.0 变更](https://modrinth.com/mod/sable/version/2.0.0%2Bmc1.21.1) · [许可证][license]
 
 ## 复测落体实验
 

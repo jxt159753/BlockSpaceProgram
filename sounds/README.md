@@ -4,14 +4,14 @@
 
 | 文件 | 来源 | 作者 | 许可 | 处理步骤 |
 | --- | --- | --- | --- | --- |
-| `engine/chemical.ogg` | 原创脚本合成 | BlockSpaceProgram（Codex 合成） | MIT | 将三频段周期噪声与 57 Hz 基音混合，加入缓慢的燃烧脉动，再编码为 4 s 循环。 |
-| `engine/electric.ogg` | 原创脚本合成 | BlockSpaceProgram（Codex 合成） | MIT | 用 233 Hz 基音和高频泛音模拟电推进，叠加周期气流声，再编码为 3 s 循环。 |
-| `engine/ignite.ogg` | 原创脚本合成 | BlockSpaceProgram（Codex 合成） | MIT | 在渐起的燃气声前加入短促的点火脉冲，末尾淡出，再编码。 |
-| `rcs.ogg` | 原创脚本合成 | BlockSpaceProgram（Codex 合成） | MIT | 将两段周期带通噪声混合为喷气声，加入轻微的幅度变化，再编码为 2 s 循环。 |
-| `reentry.ogg` | 原创脚本合成 | BlockSpaceProgram（Codex 合成） | MIT | 将低频抖动和宽频风声混合，加入周期性阵风，再编码为 4 s 循环。 |
-| `stage_separate.ogg` | 原创脚本合成 | BlockSpaceProgram（Codex 合成） | MIT | 叠加短促的冲击与稍后出现的机械释放声，末尾淡出，再编码。 |
-| `parachute_open.ogg` | 原创脚本合成 | BlockSpaceProgram（Codex 合成） | MIT | 调制织物拍动声，叠加两次拉紧声，末尾淡出，再编码。 |
-| `dock.ogg` | 原创脚本合成 | BlockSpaceProgram（Codex 合成） | MIT | 依次合成金属触碰和锁扣声，末尾淡出，再编码。 |
-| `explosion.ogg` | 原创脚本合成 | BlockSpaceProgram（Codex 合成） | MIT | 将瞬时爆响与衰减的低频轰鸣混合，末尾淡出，再编码。 |
+| `engine/chemical.ogg` | 原创脚本合成 | BlockSpaceProgram（Codex 合成） | PolyForm Perimeter 1.0.1 | 将三频段周期噪声与 57 Hz 基音混合，加入缓慢的燃烧脉动，再编码为 4 s 循环。 |
+| `engine/electric.ogg` | 原创脚本合成 | BlockSpaceProgram（Codex 合成） | PolyForm Perimeter 1.0.1 | 用 233 Hz 基音和高频泛音模拟电推进，叠加周期气流声，再编码为 3 s 循环。 |
+| `engine/ignite.ogg` | 原创脚本合成 | BlockSpaceProgram（Codex 合成） | PolyForm Perimeter 1.0.1 | 在渐起的燃气声前加入短促的点火脉冲，末尾淡出，再编码。 |
+| `rcs.ogg` | 原创脚本合成 | BlockSpaceProgram（Codex 合成） | PolyForm Perimeter 1.0.1 | 将两段周期带通噪声混合为喷气声，加入轻微的幅度变化，再编码为 2 s 循环。 |
+| `reentry.ogg` | 原创脚本合成 | BlockSpaceProgram（Codex 合成） | PolyForm Perimeter 1.0.1 | 将低频抖动和宽频风声混合，加入周期性阵风，再编码为 4 s 循环。 |
+| `stage_separate.ogg` | 原创脚本合成 | BlockSpaceProgram（Codex 合成） | PolyForm Perimeter 1.0.1 | 叠加短促的冲击与稍后出现的机械释放声，末尾淡出，再编码。 |
+| `parachute_open.ogg` | 原创脚本合成 | BlockSpaceProgram（Codex 合成） | PolyForm Perimeter 1.0.1 | 调制织物拍动声，叠加两次拉紧声，末尾淡出，再编码。 |
+| `dock.ogg` | 原创脚本合成 | BlockSpaceProgram（Codex 合成） | PolyForm Perimeter 1.0.1 | 依次合成金属触碰和锁扣声，末尾淡出，再编码。 |
+| `explosion.ogg` | 原创脚本合成 | BlockSpaceProgram（Codex 合成） | PolyForm Perimeter 1.0.1 | 将瞬时爆响与衰减的低频轰鸣混合，末尾淡出，再编码。 |
 
 循环素材的振荡器以整周期采样，噪声滤波在编码前跨首尾连续运行。

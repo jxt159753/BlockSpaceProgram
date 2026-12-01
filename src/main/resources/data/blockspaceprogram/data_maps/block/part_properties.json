@@ -23,28 +23,34 @@
       "fuel_capacity": {
         "blockspaceprogram:fuel": 50.0
       },
-      "heat_resistance": 800.0
+      "heat_resistance": 800.0,
+      "impact_resistance": 6.0
     },
     "blockspaceprogram:separator_tank": {
       "mass": 30.0,
       "fuel_capacity": { "blockspaceprogram:fuel": 50.0 },
-      "heat_resistance": 800.0
+      "heat_resistance": 800.0,
+      "impact_resistance": 6.0
     },
     "blockspaceprogram:interstage_shroud": {
       "mass": 10.0,
-      "heat_resistance": 800.0
+      "heat_resistance": 800.0,
+      "impact_resistance": 6.0
     },
     "blockspaceprogram:tank_wall": {
       "mass": 10.0,
-      "heat_resistance": 800.0
+      "heat_resistance": 800.0,
+      "impact_resistance": 6.0
     },
     "blockspaceprogram:tank_window": {
       "mass": 10.0,
-      "heat_resistance": 600.0
+      "heat_resistance": 600.0,
+      "impact_resistance": 6.0
     },
     "blockspaceprogram:command_seat": {
       "mass": 25.0,
-      "heat_resistance": 650.0
+      "heat_resistance": 650.0,
+      "impact_resistance": 10.0
     },
     "blockspaceprogram:stack_interface": {
       "heat_resistance": 800.0
@@ -60,27 +66,38 @@
     },
     "blockspaceprogram:combustion_chamber": {
       "mass": 40.0,
-      "heat_resistance": 900.0
+      "heat_resistance": 900.0,
+      "impact_resistance": 8.0
     },
     "blockspaceprogram:nozzle_segment": {
       "mass": 10.0,
-      "heat_resistance": 1000.0
+      "heat_resistance": 1000.0,
+      "impact_resistance": 8.0
     },
     "blockspaceprogram:parachute": {
-      "heat_resistance": 650.0
+      "heat_resistance": 650.0,
+      "impact_resistance": 8.0
+    },
+    "blockspaceprogram:landing_leg": {
+      "mass": 40.0,
+      "impact_resistance": 12.0,
+      "heat_resistance": 800.0
     },
     "blockspaceprogram:rcs_quad": {
       "mass": 20.0,
-      "heat_resistance": 800.0
+      "heat_resistance": 800.0,
+      "impact_resistance": 8.0
     },
     "blockspaceprogram:fairing_panel": {
       "mass": 10.0,
       "drag_coefficient": 0.3,
-      "heat_resistance": 800.0
+      "heat_resistance": 800.0,
+      "impact_resistance": 6.0
     },
     "blockspaceprogram:heat_shield": {
       "mass": 350.0,
-      "heat_resistance": 1600.0
+      "heat_resistance": 1600.0,
+      "impact_resistance": 14.0
     }
   }
 }
