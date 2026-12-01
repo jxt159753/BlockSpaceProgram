@@ -15,6 +15,36 @@ import org.junit.Test;
 
 public class OrbitalMapForecastTest {
     @Test
+    public void remainingDeltaVTracksAProgradeBurnOnACircularOrbit() {
+        var conic = new OrbitalMapOrbits(OrbitalSystem.legacy(), homeOrbit(69_000, 0, 0, 0));
+        double nodeTime = 50;
+        var node = new Burn(nodeTime, new OrbitVector(40, 0, 0));
+        var execution = OrbitalMapForecast.execution(conic, node, 2);
+        assertNotNull(execution);
+        var before = conic.relative(nodeTime).velocity();
+        assertEquals(0, before.normalize().subtract(execution.direction()).length(), 1e-12);
+        assertEquals(40, execution.remainingDeltaV(nodeTime, before), 1e-9);
+        assertEquals(15, execution.remainingDeltaV(nodeTime, before.add(execution.direction().scale(25))), 1e-9);
+        assertEquals(0, execution.remainingDeltaV(nodeTime, before.add(execution.direction().scale(40))), 1e-9);
+    }
+
+    @Test
+    public void remainingDeltaVPropagatesANormalBurnBeforeAndAfterTheNode() {
+        var conic = new OrbitalMapOrbits(OrbitalSystem.legacy(), homeOrbit(69_000, 0, 0, 0));
+        double nodeTime = 50;
+        var node = new Burn(nodeTime, new OrbitVector(0, 35, 0));
+        var execution = OrbitalMapForecast.execution(conic, node, 2);
+        assertNotNull(execution);
+        assertEquals(0, execution.direction().subtract(OrbitVector.NORTH).length(), 1e-12);
+        assertEquals(35, execution.remainingDeltaV(nodeTime, conic.relative(nodeTime).velocity()), 1e-9);
+        for (double sampleTime : new double[] { nodeTime - 8, nodeTime + 8 }) {
+            var actual = conic.burn(node).relative(sampleTime).velocity();
+            assertEquals(0, execution.remainingDeltaV(sampleTime, actual), 1e-9);
+        }
+        assertNull(OrbitalMapForecast.execution(conic, node, nodeTime + 1));
+    }
+
+    @Test
     public void coversARevolutionAndMarksItsApsidesAndPlaneCrossings() {
         var system = OrbitalSystem.legacy();
         var orbit = homeOrbit(92_000, 0.16, 0.56, -1.1);

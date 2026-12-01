@@ -68,7 +68,7 @@ public final class FairingPanelBlock extends ConnectedHullBlock {
     }
 
     @Override
-    protected Component groupStatus(Collection<BlockState> panels) {
+    public Component selectionStatus(Collection<BlockState> panels) {
         double mass = panels.stream().mapToDouble(state -> BlockPartProperties.get(state).mass()).sum();
         return Component.translatable("fairing.blockspaceprogram.mass", panels.size(), mass);
     }

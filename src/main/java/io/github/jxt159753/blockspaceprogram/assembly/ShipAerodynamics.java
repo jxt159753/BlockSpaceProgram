@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.assembly.AeroProjection.Grid;
+import io.github.jxt159753.blockspaceprogram.assembly.AeroProjection.Side;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
 import io.github.jxt159753.blockspaceprogram.part.ProfileProjection;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Point;
@@ -16,6 +17,7 @@ final class ShipAerodynamics {
 
     static AeroProjection project(ShipDesign design, IntPredicate ignoredNodes) {
         var grid = new Grid();
+        Grid hull = null;
         for (int index = 0; index < design.nodes().size(); index++) {
             if (ignoredNodes.test(index)) {
                 continue;
@@ -26,7 +28,10 @@ final class ShipAerodynamics {
                 continue;
             }
             if (node.hull() != null) {
-                addHull(grid, node, index);
+                if (hull == null) {
+                    hull = new Grid();
+                }
+                addHull(hull, node, index);
                 continue;
             }
             var part = node.part();
@@ -46,6 +51,14 @@ final class ShipAerodynamics {
                         width, index, BlockPartProperties.get(block.state()).dragCoefficient());
             }
         }
+        if (hull != null) {
+            // Hull blocks occupy whole blocks. Expand only the outermost hull faces before
+            // resolving occlusion against the quarter-grid parts and procedural shells.
+            for (Side side : Side.values()) {
+                hull.forEachFace(side, (u, v, face) ->
+                        grid.addFace(side, face.depth() * 4, u * 4, v * 4, 4, face.node(), face.coefficient()));
+            }
+        }
         return grid.summarize(design.nodes().size());
     }
 
@@ -61,11 +74,11 @@ final class ShipAerodynamics {
         return PartPose.snap(node.point(Vec3.atLowerCornerOf(modelPoint)));
     }
 
-    static void addHull(Grid grid, ShipDesign.Node node, int index) {
-        var origin = node.pose().origin();
+    private static void addHull(Grid grid, ShipDesign.Node node, int index) {
+        var origin = node.hullOrigin();
         node.hull().forEach((pos, material) -> {
-            BlockPos corner = origin.offset(pos.multiply(4));
-            grid.addBlock(corner.getX(), corner.getY(), corner.getZ(), 4, index,
+            BlockPos corner = origin.offset(pos);
+            grid.addBlock(corner.getX(), corner.getY(), corner.getZ(), 1, index,
                     BlockPartProperties.get(material.state()).dragCoefficient());
         });
     }

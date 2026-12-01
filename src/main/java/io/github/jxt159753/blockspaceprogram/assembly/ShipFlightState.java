@@ -67,6 +67,9 @@ final class ShipFlightState {
     private int stage;
     private long rcsTick = Long.MIN_VALUE;
     private ShipRcs.Command rcsCommand;
+    private long rcsSupplyTick = Long.MIN_VALUE;
+    private List<ShipRcs.Thruster> suppliedRcs = List.of();
+    private AttitudeRateController.JetTorque rcsTorque = AttitudeRateController.JetTorque.NONE;
 
     ShipFlightState(ShipDesign design, ShipPropellantData saved, BitSet savedDamage, int stage) {
         this(design, saved, savedDamage, stage, new BitSet());
@@ -586,14 +589,31 @@ final class ShipFlightState {
         return hasIgnited(engine.stage, stage) && !isDamaged(engine.part);
     }
 
+    private void updateRcsSupply(long tick, Vector3dc center) {
+        if (rcsSupplyTick != tick) {
+            collectGroupFuel();
+            boolean powered = remainingElectric() > 0;
+            var supplied = rcsThrusters.stream().filter(mount -> !isDamaged(mount.part()) && mount.supplied(groupFuel, powered))
+                    .toList();
+            if (!supplied.equals(suppliedRcs)) {
+                suppliedRcs = supplied;
+                // Moving the centre of mass does not change a torque with zero net force.
+                rcsTorque = AttitudeRcsAuthority.solve(supplied.stream().map(mount -> mount.jet(center)).toList());
+            }
+            rcsSupplyTick = tick;
+        }
+    }
+
+    AttitudeRateController.JetTorque attitudeRcs(long tick, Vector3dc center) {
+        updateRcsSupply(tick, center);
+        return rcsTorque;
+    }
+
     ShipRcs.Command rcsCommand(long tick, Vector3dc center, Vector3d translation, Vector3dc torque, double wheelLimit) {
         if (rcsTick != tick) {
             rcsTick = tick;
-            collectGroupFuel();
-            boolean powered = remainingElectric() > 0;
-            var active = rcsThrusters.stream().filter(mount -> !isDamaged(mount.part()) && mount.supplied(groupFuel, powered))
-                    .toList();
-            var jets = active.stream().map(mount -> mount.jet(center)).toList();
+            updateRcsSupply(tick, center);
+            var jets = suppliedRcs.stream().map(mount -> mount.jet(center)).toList();
             if (translation.lengthSquared() > 0) {
                 translation.normalize().mul(RcsAllocator.availableAlong(jets, translation));
             }
@@ -601,7 +621,7 @@ final class ShipFlightState {
             var firings = new ArrayList<ShipRcs.Firing>();
             for (int i = 0; i < result.openings().length; i++) {
                 if (result.openings()[i] > 0) {
-                    firings.add(new ShipRcs.Firing(active.get(i), result.openings()[i]));
+                    firings.add(new ShipRcs.Firing(suppliedRcs.get(i), result.openings()[i]));
                 }
             }
             rcsCommand = new ShipRcs.Command(firings, result.torque());

@@ -127,7 +127,7 @@ public final class LiveShipHandoff {
         lights = design.nodes().stream().mapToInt(node -> SableShipRendering.partLight(ship, node,
                 source.partialTick(), baseLight)).toArray();
         plumes = EnginePlumeRenderer.Visuals.capture(ship);
-        hud = !payload.marker().seated() ? null : ShipFlightClient.Hud.capture(ship, game.level);
+        hud = !payload.marker().seated() ? null : ShipFlightClient.Hud.capture(ship, game.level, source.partialTick());
         loops = ShipSoundClient.takeLoops(ship);
         FlightCaptionClient.pauseForHandoff();
     }

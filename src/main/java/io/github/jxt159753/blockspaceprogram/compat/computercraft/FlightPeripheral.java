@@ -206,6 +206,9 @@ public final class FlightPeripheral implements IPeripheral {
         } catch (IllegalArgumentException error) {
             throw new LuaException("Unknown attitude mode: " + id);
         }
+        if (mode == AttitudeMode.MANEUVER) {
+            throw new LuaException("Set maneuver nodes in the orbital map and select maneuver attitude from the pilot seat");
+        }
         commandFlight(computer).setAttitudeMode(mode);
     }
 

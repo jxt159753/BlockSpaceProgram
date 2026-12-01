@@ -1,0 +1,7 @@
+{
+  "smooth_tanks.blockspaceprogram.states": "方块状态数：燃料储箱 %s，分离储箱 %s，级间遮罩 %s，整流罩板 %s",
+  "smooth_tanks.blockspaceprogram.fixture": "试件座椅位于 %s",
+  "smooth_tanks.blockspaceprogram.columns": "已放置 %s 根世界渲染测试柱",
+  "smooth_tanks.blockspaceprogram.inspect": "船体节点 %s，分离连接 %s。满油质量与燃料：%s",
+  "smooth_tanks.blockspaceprogram.profile": "节点 %s，轴线（%s，%s），底部 Y %s，%s 个环：%s"
+}

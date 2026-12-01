@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -29,9 +30,9 @@ import org.slf4j.Logger;
 /** Moves ships between dimension-local Sable bodies and the shared orbit store on the server thread. */
 final class ShipOrbitHandoff {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final double DESCENT_LOOKAHEAD_SECONDS = 10;
-    private static final TicketType<ChunkPos> DESCENT_TICKET = TicketType.create(
-            "blockspaceprogram:descent", Comparator.comparingLong(ChunkPos::toLong), 3 * OrbitalSavedData.TICKS_PER_SECOND);
+    private static final double HANDOFF_LOOKAHEAD_SECONDS = 10;
+    private static final TicketType<ChunkPos> HANDOFF_TICKET = TicketType.create(
+            "blockspaceprogram:handoff", Comparator.comparingLong(ChunkPos::toLong), 3 * OrbitalSavedData.TICKS_PER_SECOND);
 
     private ShipOrbitHandoff() {}
 
@@ -47,12 +48,15 @@ final class ShipOrbitHandoff {
                 continue;
             }
             var body = system.findBody(level.dimension().location());
+            var boundary = boundary(level, body);
             if (body != null) {
                 for (var ship : SableShipFlight.activeShips(level)) {
                     OrbitalMilestones.inDimension(level, system, body, ship, data.orbitSeconds());
+                    if (boundary != null && space != null && data.orbitTicks() % OrbitalRegion.CONTACT_INTERVAL == 0) {
+                        preloadAscent(level, boundary, body, space, data, region, ship.activeFlight());
+                    }
                 }
             }
-            var boundary = boundary(level, body);
             double ascentY = boundary == null ? Double.POSITIVE_INFINITY : boundary.seaLevel() + boundary.ascent();
             var ascents = SableShipFlight.takeAscents(level, ascentY);
             if (boundary == null) {
@@ -88,6 +92,26 @@ final class ShipOrbitHandoff {
             }
         }
         checkDescents(server, data, previousSeconds);
+    }
+
+    private static void preloadAscent(ServerLevel level, Boundary boundary, CelestialBody body,
+            ServerLevel space, OrbitalSavedData data, OrbitalRegion region, SableShipFlight flight) {
+        var motion = flight.motion();
+        double height = boundary.seaLevel() + boundary.ascent() - motion.center().y;
+        if (height < 0 || motion.velocity().y <= 0 || height > motion.velocity().y * HANDOFF_LOOKAHEAD_SECONDS
+                || !flight.carriesPlayer()) {
+            return;
+        }
+        var system = data.system();
+        double now = data.orbitSeconds();
+        var frame = dimensionFrame(level, system, body, boundary.seaLevel(), motion.center(), now);
+        if (frame != null) {
+            var state = frame.toOrbit(motion.velocity()).add(system.bodyState(body.id(), now));
+            var position = region.entryPosition(space, data, state);
+            if (position != null && validPosition(space, position)) {
+                requestHandoffChunks(space, position, flight.handoffRadius() + 1);
+            }
+        }
     }
 
     @Nullable
@@ -130,7 +154,7 @@ final class ShipOrbitHandoff {
             }
             double radius = body.radius() + boundary.descent();
             double crossing = elements.inwardCrossing(body.gravitationalParameter(), radius, elements.epochSeconds());
-            if (crossing > now + DESCENT_LOOKAHEAD_SECONDS || (!retry && crossing <= previousSeconds)) {
+            if (crossing > now + HANDOFF_LOOKAHEAD_SECONDS || (!retry && crossing <= previousSeconds)) {
                 continue;
             }
             try {
@@ -141,7 +165,7 @@ final class ShipOrbitHandoff {
                 if (!validPosition(level, position)) {
                     continue;
                 }
-                boolean ready = requestDescentChunks(level, position);
+                boolean ready = requestHandoffChunks(level, position, 0);
                 if (crossing > now || !ready) {
                     continue;
                 }
@@ -244,7 +268,7 @@ final class ShipOrbitHandoff {
     }
 
     @Nullable
-    static RegionDescent regionDescent(MinecraftServer server, OrbitalSystem system, OrbitalState absolute,
+    static RegionDescent regionDescent(MinecraftServer server, OrbitalSystem system, AssembledShipEntity ship, OrbitalState absolute,
             double now, boolean forecast) {
         var body = system.centerAt(absolute.position(), now);
         var level = server.getLevel(ResourceKey.create(Registries.DIMENSION, body.id()));
@@ -256,7 +280,7 @@ final class ShipOrbitHandoff {
         double radius = body.radius() + boundary.descent();
         if (state.position().lengthSqr() > radius * radius || state.position().dot(state.velocity()) >= 0) {
             if (forecast) {
-                preloadRegionDescent(level, system, body, boundary, state, now);
+                preloadRegionDescent(level, system, body, boundary, ship, state, now);
             }
             return null;
         }
@@ -268,7 +292,7 @@ final class ShipOrbitHandoff {
     }
 
     private static void preloadRegionDescent(ServerLevel level, OrbitalSystem system, CelestialBody body, Boundary boundary,
-            OrbitalState state, double now) {
+            AssembledShipEntity ship, OrbitalState state, double now) {
         double mu = body.gravitationalParameter();
         OrbitElements path;
         try {
@@ -278,25 +302,38 @@ final class ShipOrbitHandoff {
             return;
         }
         double crossing = path.inwardCrossing(mu, body.radius() + boundary.descent(), now);
-        if (crossing <= now + DESCENT_LOOKAHEAD_SECONDS) {
+        if (crossing <= now + HANDOFF_LOOKAHEAD_SECONDS) {
             var frame = PlanetFrame.atOrbit(system, body, boundary.seaLevel(), path.stateAt(mu, crossing).position(), crossing);
             if (validPosition(level, frame.dimensionPosition())) {
-                requestDescentChunks(level, frame.dimensionPosition());
+                requestHandoffChunks(level, frame.dimensionPosition(), ship.activeFlight().handoffRadius() + 1);
             }
         }
     }
 
-    private static boolean requestDescentChunks(ServerLevel level, Vec3 position) {
-        var chunk = new ChunkPos(WorldWrapping.in(level).fold(BlockPos.containing(position)));
+    private static boolean requestHandoffChunks(ServerLevel level, Vec3 position, double radius) {
+        var wrapping = WorldWrapping.in(level);
+        var center = wrapping.fold(position);
         var chunks = level.getChunkSource();
-        // Let vanilla schedule generation. Block-ticking readiness includes the surrounding 3x3 chunks.
-        chunks.addRegionTicket(DESCENT_TICKET, chunk, 2, chunk);
-        return chunks.isPositionTicking(chunk.toLong());
+        int minX = SectionPos.posToSectionCoord(center.x - radius);
+        int maxX = SectionPos.posToSectionCoord(center.x + radius);
+        int minZ = SectionPos.posToSectionCoord(center.z - radius);
+        int maxZ = SectionPos.posToSectionCoord(center.z + radius);
+        boolean ready = true;
+        // Sable looks up terrain underneath the whole body, even above the build height.
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                var block = new BlockPos(SectionPos.sectionToBlockCoord(x), 0, SectionPos.sectionToBlockCoord(z));
+                var chunk = new ChunkPos(wrapping.fold(block));
+                chunks.addRegionTicket(HANDOFF_TICKET, chunk, 2, chunk);
+                ready &= chunks.isPositionTicking(chunk.toLong());
+            }
+        }
+        return ready;
     }
 
     record RegionDescent(ServerLevel level, PlanetFrame frame, Vec3 velocity) {
-        boolean ready() {
-            return requestDescentChunks(level, frame.dimensionPosition());
+        boolean ready(AssembledShipEntity ship) {
+            return requestHandoffChunks(level, frame.dimensionPosition(), ship.activeFlight().handoffRadius() + 1);
         }
 
         boolean transfer(AssembledShipEntity ship, long orbitTicks) {

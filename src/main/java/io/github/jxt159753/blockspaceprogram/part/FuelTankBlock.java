@@ -30,12 +30,11 @@ public class FuelTankBlock extends ConnectedHullBlock {
     }
 
     @Override
-    protected Component groupStatus(Collection<BlockState> tanks) {
-        var fuelTanks = tanks.stream().filter(tank -> !(tank.getBlock() instanceof InterstageShroudBlock)).toList();
-        double capacity = fuelTanks.stream()
+    public Component selectionStatus(Collection<BlockState> tanks) {
+        double capacity = tanks.stream().filter(tank -> !(tank.getBlock() instanceof InterstageShroudBlock))
                 .flatMap(tank -> BlockPartProperties.get(tank).fuelCapacity().values().stream())
                 .mapToDouble(Double::doubleValue).sum();
-        return Component.translatable("tank.blockspaceprogram.capacity", fuelTanks.size(), capacity);
+        return Component.translatable("tank.blockspaceprogram.capacity", tanks.size(), capacity);
     }
 
     public static boolean connects(BlockState state, BlockState neighbor, Direction side) {
@@ -79,8 +78,9 @@ public class FuelTankBlock extends ConnectedHullBlock {
             this.name = name;
         }
 
-        Shape opposite() {
-            return this == SQUARE ? ROUNDED : SQUARE;
+        public Shape next() {
+            var shapes = values();
+            return shapes[(ordinal() + 1) % shapes.length];
         }
 
         @Override

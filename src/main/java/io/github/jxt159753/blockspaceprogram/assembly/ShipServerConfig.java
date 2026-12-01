@@ -17,6 +17,8 @@ public final class ShipServerConfig {
     static final ModConfigSpec.IntValue LIFETIME;
     static final ModConfigSpec.IntValue MAX_REMOTE_SHIPS;
     public static final ModConfigSpec.DoubleValue COMMAND_POD_WHEEL_TORQUE;
+    static final ModConfigSpec.DoubleValue ATTITUDE_STOP_DEGREES;
+    static final ModConfigSpec.DoubleValue ATTITUDE_RATE_CAP_DEGREES_PER_SECOND;
     static final ModConfigSpec.DoubleValue FUEL_TRANSFER_RATE;
     public static final ModConfigSpec.IntValue MAX_HULL_BLOCKS;
     static final ModConfigSpec.DoubleValue AERO_TORQUE_MULTIPLIER;
@@ -53,6 +55,10 @@ public final class ShipServerConfig {
                 .defineInRange("maxRemoteShips", 8, 0, Integer.MAX_VALUE);
         COMMAND_POD_WHEEL_TORQUE = builder.comment("Reaction wheel torque per intact command pod in newton-metres.")
                 .defineInRange("command_pod_wheel_torque", 4_000.0, 0.0, Double.MAX_VALUE);
+        ATTITUDE_STOP_DEGREES = builder.comment("Braking angle budget for assisted attitude input, in degrees.")
+                .defineInRange("attitude_stop_degrees", 10.0, 0.1, 180.0);
+        ATTITUDE_RATE_CAP_DEGREES_PER_SECOND = builder.comment("Maximum assisted angular speed, in degrees per second.")
+                .defineInRange("attitude_rate_cap_degrees_per_second", 30.0, 0.1, 180.0);
         FUEL_TRANSFER_RATE = builder.comment("Manual fuel transfer rate in kilograms per game second.")
                 .defineInRange("fuel_transfer_rate", 100.0, 0.01, Double.MAX_VALUE);
         builder.pop();

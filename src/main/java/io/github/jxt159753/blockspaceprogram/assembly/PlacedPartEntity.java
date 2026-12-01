@@ -20,7 +20,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 
 public final class PlacedPartEntity extends Entity {
@@ -124,25 +123,29 @@ public final class PlacedPartEntity extends Entity {
             return InteractionResult.PASS;
         }
         ItemStack stack = player.getItemInHand(hand);
+        if (stack.is(BlockSpaceProgram.SHIP_ASSEMBLER.get())) {
+            if (player instanceof ServerPlayer serverPlayer) {
+                switch (ShipWrenchSettings.get(stack).mode()) {
+                    case VIEW -> WorldAssembly.open(serverPlayer, this, true);
+                    case ASSEMBLE -> {
+                        var error = WorldAssembly.assemble(serverPlayer, this);
+                        if (error != null) {
+                            player.displayClientMessage(error, true);
+                            return InteractionResult.FAIL;
+                        }
+                    }
+                    default -> {}
+                }
+            }
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
         if (stack.isEmpty() && hand == InteractionHand.MAIN_HAND) {
             stack = player.getOffhandItem();
         }
-        if (stack.is(BlockSpaceProgram.BAKED_PART.get())) {
+        if (stack.is(BlockSpaceProgram.BAKED_PART.get()) || stack.is(BlockSpaceProgram.SHIP_ASSEMBLER.get())) {
             return InteractionResult.PASS;
         }
         if (player instanceof ServerPlayer serverPlayer) {
-            if (stack.is(BlockSpaceProgram.SHIP_ASSEMBLER.get())) {
-                if (player.isSecondaryUseActive() && ModList.get().isLoaded("sable")) {
-                    WorldAssembly.open(serverPlayer, this, true);
-                    return InteractionResult.CONSUME;
-                }
-                var error = WorldAssembly.assemble(serverPlayer, this);
-                if (error != null) {
-                    player.displayClientMessage(error, true);
-                    return InteractionResult.FAIL;
-                }
-                return InteractionResult.CONSUME;
-            }
             if (!player.isSecondaryUseActive() && isCommandPod()) {
                 WorldAssembly.open(serverPlayer, this);
             } else {

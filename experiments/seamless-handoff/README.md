@@ -32,6 +32,8 @@
 
 客户端各事件以收到 `flight_handoff` 为 0 ms。名称以 `_ms` 结尾的是函数耗时。首帧分为 `world_frame` 和 `uncovered_frame`，旧停帧遮罩存在时两者会分开。最长帧取载荷前 2 秒到接收界面退出后 2 秒。录像经固定 60 fps 采样，重复帧计数会包含录制采样。服务器总耗时对上升从 `OrbitalRegion.enter` 开始，下降从 `SableShipFlight.transfer` 开始，结束于 `transfer` 返回。乘员列按迁移顺序记录各次 `changeDimension`。区段在世界高度之外时，原版可以直接标记就绪，`section_compiled` 仍以检测到已编译区段为准。 [逐场景时间](evidence/timings.csv)
 
+`tick_ms` 记录成功交接所在的完整服务端刻。给测试服 JVM 添加 `-Dbsp.handoff.audit=true` 后，日志还会记录新船与目标位姿、线速度和角速度的差值，以及推进剂、分级和乘员的比对结果。
+
 | 专用服测试 | 船 | 最长帧范围 | 客户端重建渲染层 |
 | --- | --- | --- | --- |
 | 原版 12，基线 | 小 | 566–807 ms | 511–663 ms |

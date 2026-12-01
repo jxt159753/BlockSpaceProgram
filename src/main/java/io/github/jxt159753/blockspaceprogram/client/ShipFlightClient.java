@@ -103,8 +103,10 @@ public final class ShipFlightClient {
         }
         if (game.player == null || !(game.player.getVehicle() instanceof AssembledShipEntity ship) || !ship.isFlyingShip()) {
             cancelHandoffStage();
+            ClientManeuver.tick(game, null);
             return;
         }
+        ClientManeuver.tick(game, ship.isPilot(game.player) ? ship : null);
         var options = game.options;
         int keys = 0;
         if (game.screen == null) {
@@ -209,16 +211,16 @@ public final class ShipFlightClient {
     @SubscribeEvent
     public static void registerHud(RegisterGuiLayersEvent event) {
         event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "flight_status"),
-                (graphics, tick) -> renderHud(graphics, Minecraft.getInstance()));
+                (graphics, tick) -> renderHud(graphics, Minecraft.getInstance(), tick.getGameTimeDeltaPartialTick(false)));
     }
 
-    private static void renderHud(GuiGraphics graphics, Minecraft game) {
+    private static void renderHud(GuiGraphics graphics, Minecraft game, float partialTick) {
         if (game.options.hideGui || game.player == null) {
             return;
         }
         Hud hud = LiveShipHandoff.hud();
         if (hud == null && game.player.getVehicle() instanceof AssembledShipEntity ship && ship.isFlyingShip()) {
-            hud = Hud.capture(ship, game.level);
+            hud = Hud.capture(ship, game.level, partialTick);
         }
         if (hud != null) {
             int row = graphics.guiHeight() - 85;
@@ -230,7 +232,7 @@ public final class ShipFlightClient {
     }
 
     record Hud(List<Component> lines) {
-        static Hud capture(AssembledShipEntity ship, ClientLevel level) {
+        static Hud capture(AssembledShipEntity ship, ClientLevel level, float partialTick) {
             var lines = new ArrayList<Component>();
             var status = Component.translatable("flight.blockspaceprogram.status", ship.throttle(),
                     String.format(Locale.ROOT, "%.1f", ship.fuel()), String.format(Locale.ROOT, "%.0f", ship.electric()));
@@ -261,6 +263,10 @@ public final class ShipFlightClient {
             var orbit = OrbitalRegionClient.flightOrbit(level, ship.getUUID());
             if (orbit != null) {
                 lines.add(Component.translatable("flight.blockspaceprogram.orbit_heights", orbit.altitude(), orbit.periapsis()));
+            }
+            var maneuver = ClientManeuver.status(ship, partialTick);
+            if (maneuver != null) {
+                lines.add(maneuver);
             }
             return new Hud(lines);
         }
