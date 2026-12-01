@@ -44,6 +44,8 @@
 
 所有数值须为有限非负数。内置燃料 ID 为 `blockspaceprogram:fuel`。当前飞行计算将容量表中的各项合计为可用燃料。未配置的非空气方块使用表中的默认值，空气的属性为零。可以用优先级更高的数据包覆盖内置属性。同一方块匹配多条条目时，后加载的记录整体覆盖先加载的记录，省略的字段取默认值。 [NeoForge Data Maps](https://docs.neoforged.net/docs/1.21.1/resources/server/datamaps/)
 
+`part_properties`、`engine_performance`、`rcs_performance`、`parachute_performance` 和 `tank_wall` 会同步到客户端。修改数据包后在服务端执行 `/reload`，在线玩家按住 Shift 查看对应方块时即可看到新数值。
+
 建立飞行状态时，系统按当前数据映射读取烘焙零件与船体方块的阻力系数。生成、读档、分离和对接都会触发投影计算。修改数据包并执行 `/reload` 后，下次重建飞行状态时会应用新值。设为 0 的方块仍有迎风面积并遮挡后方。 [遮挡与压心](flight.md#气动阻力)
 
 烘焙零件时取组成方块最低的非零耐热温度，并随零件保存。要让旧零件采用数据包调整后的耐热温度，需重新烘焙。船体节点在建立飞行状态时按当前数据映射取同样的最小值。节点没有非零值时，使用 `blockspaceprogram-server.toml` 的 `[reentry].default_heat_resistance`，默认 650 K。 [再入加热](flight.md#再入加热)

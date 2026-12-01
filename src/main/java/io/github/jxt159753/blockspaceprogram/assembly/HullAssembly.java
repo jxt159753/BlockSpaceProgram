@@ -30,6 +30,7 @@ import java.util.function.Predicate;
 import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Direction.Axis;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -45,13 +46,19 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 public final class HullAssembly {
-    private static final TagKey<Block> HULL_BOUNDARY = TagKey.create(Registries.BLOCK,
+    public static final TagKey<Block> HULL_BOUNDARY = TagKey.create(Registries.BLOCK,
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "hull_boundary"));
+    public static final TagKey<Block> HULL_INTERACTIVE = TagKey.create(Registries.BLOCK,
+            ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "hull_interactive"));
     private static final Direction[] SIDES = Direction.values();
 
     private HullAssembly() {}
 
     static Inspection inspect(Target target) {
+        return inspect(target, Map.of());
+    }
+
+    static Inspection inspect(Target target, Map<BlockPos, Axis> seams) {
         var level = target.level();
         var start = target.start();
         var click = target.click();
@@ -62,7 +69,7 @@ public final class HullAssembly {
             return new Inspection(null, rejection);
         }
 
-        var partition = split(structure);
+        var partition = split(structure, start, seams);
         if (partition.regions().size() > ShipDesign.MAX_HULL_NODES) {
             return Inspection.rejected("hull_node_limit", ShipDesign.MAX_HULL_NODES);
         }
@@ -116,7 +123,8 @@ public final class HullAssembly {
         }
         var parts = groups.values().stream().flatMap(List::stream).toList();
         var raw = design(regions, partition, start, origin, contacts, groups, parts, wrapping);
-        var fairingProblem = HullFairings.groups(raw).stream().filter(group -> !group.valid()).findFirst().orElse(null);
+        var fairings = HullFairings.groups(raw);
+        var fairingProblem = fairings.stream().filter(group -> !group.valid()).findFirst().orElse(null);
         Component fairingRejection = fairingProblem == null ? null : message(fairingProblem.error(),
                 wrapping.fold(start.offset(fairingProblem.warnings().getFirst().block())).toShortString());
         int root = closestPod(raw.nodes(), click.subtract(origin));
@@ -147,8 +155,20 @@ public final class HullAssembly {
         if (design.flightLayoutBytes(level.registryAccess()) > ShipDesign.MAX_FLIGHT_LAYOUT_BYTES) {
             return Inspection.rejected("hull_layout_limit");
         }
+        var appliedSeams = new HashMap<BlockPos, Axis>();
+        if (!seams.isEmpty()) {
+            for (var fairing : fairings) {
+                if (fairing.axis() != null) {
+                    var id = fairing.id(raw);
+                    var alternative = HullFairings.ejectionAxis(fairing.axis(), null);
+                    if (seams.get(id) == alternative) {
+                        appliedSeams.put(id, alternative);
+                    }
+                }
+            }
+        }
         return new Inspection(new Snapshot(design, structure, groups, parts, raw.nodes().subList(0, parts.size()),
-                partition.bypass()), fairingRejection);
+                partition.bypass(), Map.copyOf(appliedSeams)), fairingRejection);
     }
 
     @Nullable
@@ -217,7 +237,7 @@ public final class HullAssembly {
             return message("world_bounds");
         }
         var first = level.getBlockState(start);
-        if (first.isAir() || first.is(HULL_BOUNDARY)) {
+        if (isBoundary(first)) {
             return message("hull_start");
         }
         if (!BakingTableBlock.canCopyBlock(level, start, first)) {
@@ -241,7 +261,7 @@ public final class HullAssembly {
                     return message("world_bounds");
                 }
                 var state = level.getBlockState(next);
-                if (state.isAir() || state.is(HULL_BOUNDARY)) {
+                if (isBoundary(state)) {
                     continue;
                 }
                 if (!BakingTableBlock.canCopyBlock(level, next, state)) {
@@ -259,6 +279,10 @@ public final class HullAssembly {
             }
         }
         return unsupported == null ? null : unsupported(unsupported);
+    }
+
+    private static boolean isBoundary(BlockState state) {
+        return state.isAir() || state.is(HULL_BOUNDARY) || state.canBeReplaced() || state.liquid();
     }
 
     private static boolean sharesCell(AABB box, Map<BlockPos, BlockState> structure) {
@@ -356,6 +380,10 @@ public final class HullAssembly {
     }
 
     static Partition split(Map<BlockPos, BlockState> structure) {
+        return split(structure, BlockPos.ZERO, Map.of());
+    }
+
+    static Partition split(Map<BlockPos, BlockState> structure, BlockPos origin, Map<BlockPos, Axis> seams) {
         var cells = indexCells(structure);
         var faces = planeFaces(structure, cells);
         var regions = new ArrayList<Map<BlockPos, BlockState>>();
@@ -422,7 +450,7 @@ public final class HullAssembly {
                 bypass = warnings.getFirst().block();
             }
         }
-        return HullFairings.split(structure, new Partition(regions, owners, cuts, bypass));
+        return HullFairings.split(structure, new Partition(regions, owners, cuts, bypass), origin, seams);
     }
 
     private static Long2ObjectOpenHashMap<Cell> indexCells(Map<BlockPos, BlockState> structure) {
@@ -725,7 +753,7 @@ public final class HullAssembly {
 
     record Snapshot(ShipDesign design, Map<BlockPos, BlockState> blocks,
                     Map<WorldAssembly.Group, List<PlacedPartEntity>> groups, List<PlacedPartEntity> parts,
-                    List<Node> partNodes, @Nullable BlockPos bypass) {}
+                    List<Node> partNodes, @Nullable BlockPos bypass, Map<BlockPos, Axis> fairingSeams) {}
 
     private record Contact(BlockPos block, Vec3 point, Direction normal, int marker) {}
 

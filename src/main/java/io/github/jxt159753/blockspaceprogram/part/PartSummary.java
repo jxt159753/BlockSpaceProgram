@@ -152,7 +152,7 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
         BlockPartProperties properties = new BlockPartProperties(mass, fuelCapacity, rating.thrust(), rating.vacuumSpecificImpulse(),
                 rating.seaLevelSpecificImpulse(), BlockPartProperties.DEFAULT_DRAG_COEFFICIENT, Double.isFinite(heat) ? heat : 0,
                 electricCapacity, electricPower,
-                saveImpactResistance ? impactResistance : BlockPartProperties.DEFAULT_IMPACT_RESISTANCE, wheelTorque);
+                saveImpactResistance ? impactResistance : BlockPartProperties.DEFAULT.impactResistance(), wheelTorque);
         var parachutes = PartParachute.bake(blocks);
         var rcs = PartRcsThruster.bake(blocks, rcsProfiles);
         return Optional.of(new PartSummary(properties, center, new InertiaTensor(xx, yy, zz, xy, xz, yz),
