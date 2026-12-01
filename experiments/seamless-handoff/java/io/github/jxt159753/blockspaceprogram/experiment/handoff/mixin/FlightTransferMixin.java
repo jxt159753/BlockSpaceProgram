@@ -9,10 +9,12 @@ import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight.Motion;
 import io.github.jxt159753.blockspaceprogram.experiment.handoff.HandoffExperiment;
 import io.github.jxt159753.blockspaceprogram.experiment.handoff.HandoffExperiment.Preview;
 import io.github.jxt159753.blockspaceprogram.experiment.handoff.HandoffServerTrace;
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaterniondc;
@@ -24,6 +26,8 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(SableShipFlight.class)
 abstract class FlightTransferMixin {
+    private static final boolean BSP_AUDIT = Boolean.getBoolean("bsp.handoff.audit");
+
     @Shadow @Final private AssembledShipEntity ship;
     @Shadow public abstract Motion motion();
     @Invoker("worldPoint") abstract Vec3 bsp$worldPoint(Vec3 point);
@@ -34,9 +38,22 @@ abstract class FlightTransferMixin {
         var trace = HandoffServerTrace.beginTransfer();
         var source = ship.level().dimension().location();
         var design = ship.design();
+        var propellant = BSP_AUDIT ? ship.propellant() : null;
+        int stage = ship.activeStage();
+        var passengers = BSP_AUDIT ? ship.getPassengers().stream().map(Entity::getUUID).toList() : List.of();
         AssembledShipEntity result = null;
         try {
             result = original.call(target, after, rotation, reentry);
+            if (BSP_AUDIT && result != null) {
+                var motion = result.activeFlight().motion();
+                double angle = Math.toDegrees(2 * Math.acos(Math.min(1, Math.abs(after.orientation().dot(motion.orientation())))));
+                HandoffExperiment.LOGGER.info(
+                        "handoff314 audit ship={} position_delta={} velocity_delta={} angle_delta_degrees={} "
+                                + "angular_velocity_delta={} propellant_equal={} stage_equal={} passengers_equal={}",
+                        ship.getUUID(), after.center().distanceTo(motion.center()), after.velocity().distanceTo(motion.velocity()),
+                        angle, after.angularVelocity().distanceTo(motion.angularVelocity()), propellant.equals(result.propellant()),
+                        stage == result.activeStage(), passengers.equals(result.getPassengers().stream().map(Entity::getUUID).toList()));
+            }
             return result;
         } finally {
             trace.finish(ship.getUUID(), source, target.dimension().location(), design.nodes().size(),

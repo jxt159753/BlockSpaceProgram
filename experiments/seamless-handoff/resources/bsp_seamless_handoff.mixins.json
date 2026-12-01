@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "io.github.jxt159753.blockspaceprogram.experiment.handoff.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["FlightTransferMixin", "OrbitalEntryMixin", "OrbitalRegionMixin"],
+  "mixins": ["FlightTransferMixin", "OrbitalEntryMixin", "OrbitalRegionMixin", "ServerTickTraceMixin"],
   "client": [
     "ClientLevelTraceMixin", "ClientPacketTraceMixin", "FlightSoundAccess", "FlightSoundsMixin",
     "GameCameraMixin", "GameCameraMixin$MouseMixin", "IrisPipelineTraceMixin", "LegacyHandoffMixin", "LevelLoadTraceMixin",

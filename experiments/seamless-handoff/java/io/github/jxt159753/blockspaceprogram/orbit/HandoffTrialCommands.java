@@ -60,7 +60,8 @@ public final class HandoffTrialCommands {
             }
             String summary = action + " ship=" + ship.getUUID() + " dimension=" + ship.level().dimension().location()
                     + " nodes=" + ship.design().nodes().size() + " hull=" + ship.design().hullBlockCount()
-                    + " throttle=" + ship.throttle() + " fuel=" + ship.fuel();
+                    + " throttle=" + ship.throttle() + " fuel=" + ship.fuel()
+                    + " electric=" + ship.electric() + " stage=" + ship.activeStage();
             source.sendSuccess(() -> Component.literal(summary), false);
             return 1;
         });

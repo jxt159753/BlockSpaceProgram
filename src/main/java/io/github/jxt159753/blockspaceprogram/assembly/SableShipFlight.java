@@ -699,6 +699,17 @@ public final class SableShipFlight implements ShipFlightControl {
         return true;
     }
 
+    private boolean mountAfterTravel(ServerPlayer player, ShipSeat seat) {
+        // changeDimension retains the old mount. Detach without searching its plot in the new level.
+        if (player.isPassenger() && player.getVehicle() != ship) {
+            player.removeVehicle();
+            if (player.isPassenger()) {
+                return false;
+            }
+        }
+        return mount(player, seat);
+    }
+
     /** Rebuild the body before moving its occupants, and leave the source intact if travel is rejected. */
     @Nullable
     public AssembledShipEntity transfer(ServerLevel target, Motion after, Quaterniondc rotation, boolean reentry) {
@@ -711,7 +722,7 @@ public final class SableShipFlight implements ShipFlightControl {
             return new Crew(player, seat, position, velocityAt(position),
                     player.getYRot(), player.getXRot(), hasHull && !player.isPassenger());
         }).toList();
-        var replacement = AssembledShipEntity.restoreFromOrbit(target, ship.getUUID(), ship.orbitSnapshot(), after, reentry);
+        var replacement = AssembledShipEntity.restoreFromOrbit(target, ship.getUUID(), ship.handoffSnapshot(), after, reentry);
         if (replacement == null) {
             return null;
         }
@@ -739,7 +750,7 @@ public final class SableShipFlight implements ShipFlightControl {
                 if (member.standing()) {
                     SableHullInteractions.awaitPlot(player, next.body.subLevel(), position);
                 }
-                if (member.seat() == null || next.mount(player, member.seat())) {
+                if (member.seat() == null || next.mountAfterTravel(player, member.seat())) {
                     continue;
                 }
             }
@@ -749,7 +760,7 @@ public final class SableShipFlight implements ShipFlightControl {
                     if (previous.standing()) {
                         SableHullInteractions.awaitPlot(previous.player(), body.subLevel(), previous.position());
                     } else if (previous.seat() != null) {
-                        mount(previous.player(), previous.seat());
+                        mountAfterTravel(previous.player(), previous.seat());
                     }
                 }
             }
@@ -995,6 +1006,17 @@ public final class SableShipFlight implements ShipFlightControl {
 
     AABB worldBounds() {
         return body.subLevel().boundingBox().toMojang();
+    }
+
+    /** Radius about the center of mass, independent of the orientation at the destination. */
+    public double handoffRadius() {
+        var subLevel = body.subLevel();
+        var bounds = subLevel.getPlot().getBoundingBox().toAABB();
+        var center = subLevel.logicalPose().rotationPoint();
+        double x = Math.max(bounds.maxX - center.x, center.x - bounds.minX);
+        double y = Math.max(bounds.maxY - center.y, center.y - bounds.minY);
+        double z = Math.max(bounds.maxZ - center.z, center.z - bounds.minZ);
+        return Math.sqrt(x * x + y * y + z * z);
     }
 
     public Motion motion() {

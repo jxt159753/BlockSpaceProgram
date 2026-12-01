@@ -11,6 +11,7 @@ import org.jetbrains.annotations.Nullable;
 public final class HandoffServerTrace {
     // An integrated server has a separate thread from its client.
     private static final ThreadLocal<HandoffServerTrace> CURRENT = new ThreadLocal<>();
+    private static final ThreadLocal<List<UUID>> COMPLETED = new ThreadLocal<>();
 
     private final long started = System.nanoTime();
     private final List<Double> crewMillis = new ArrayList<>();
@@ -76,10 +77,27 @@ public final class HandoffServerTrace {
 
     public void finish(UUID ship, ResourceLocation source, ResourceLocation target, int nodes, int blocks, boolean success) {
         CURRENT.remove();
+        if (success) {
+            var completed = COMPLETED.get();
+            if (completed == null) {
+                completed = new ArrayList<>();
+                COMPLETED.set(completed);
+            }
+            completed.add(ship);
+        }
         HandoffExperiment.LOGGER.info(String.format(Locale.ROOT,
                 "handoff314 server mode=%s ship=%s %s->%s nodes=%d hull=%d success=%b total_ms=%.3f entry_ms=%.3f restore_ms=%.3f remove_source_ms=%.3f change_dimension_ms=%s",
                 HandoffExperiment.MODE, ship, source, target, nodes, blocks, success, since(started), entryMillis, restoreMillis,
                 removalMillis, crewMillis.stream().map(ms -> String.format(Locale.ROOT, "%.3f", ms)).toList()));
+    }
+
+    public static void finishTick(long start) {
+        var completed = COMPLETED.get();
+        if (completed != null) {
+            COMPLETED.remove();
+            HandoffExperiment.LOGGER.info(String.format(Locale.ROOT, "handoff314 server tick ships=%s tick_ms=%.3f",
+                    completed, since(start)));
+        }
     }
 
     private static double since(long start) {
