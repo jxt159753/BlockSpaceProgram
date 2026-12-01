@@ -56,11 +56,8 @@ final class OrbitalMilestones {
         }
         OrbitMilestone.detect(body.radius(), elements.periapsis(), elements.apoapsis(), threshold).ifPresent(milestone -> {
             ship.milestones().markOrbit(body.id());
-            Component apoapsis = Double.isFinite(milestone.apoapsisAltitude())
-                    ? Component.translatable("caption.blockspaceprogram.kilometers", kilometers(milestone.apoapsisAltitude()))
-                    : Component.literal("∞");
             ShipMilestoneEvent.report(ship, Stage.ORBIT, body.id(),
-                    Stage.ORBIT.captionWithDetails(kilometers(milestone.periapsisAltitude()), apoapsis));
+                    Stage.ORBIT.captionWithDetails(kilometers(milestone.periapsisAltitude()), kilometers(milestone.apoapsisAltitude())));
         });
     }
 
