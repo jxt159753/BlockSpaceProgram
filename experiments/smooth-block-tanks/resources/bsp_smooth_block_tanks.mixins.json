@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.jxt159753.blockspaceprogram.client.smoothtank.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["SmoothTankWorldUpdateMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

@@ -198,6 +198,10 @@ if (providers.gradleProperty('fuelTank').isPresent()) {
     apply from: 'experiments/fuel-tank/fuel-tank.gradle'
 }
 
+if (providers.gradleProperty('smoothBlockTanks').isPresent()) {
+    apply from: 'experiments/smooth-block-tanks/smooth-block-tanks.gradle'
+}
+
 
 if (providers.gradleProperty('fuelTransfer').isPresent()) {
     apply from: 'experiments/fuel-transfer/fuel-transfer.gradle'

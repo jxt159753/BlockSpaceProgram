@@ -1,0 +1,403 @@
+--- a/io/github/jxt159753/blockspaceprogram/assembly/SableShipFlight.java
++++ b/io/github/jxt159753/blockspaceprogram/assembly/SableShipFlight.java
+@@ -287,9 +287,10 @@
+     }
+
+     static SableShipFlight spawn(AssembledShipEntity ship, ServerLevel level, ShipDesign design,
+             ShipFlightState state, Vector3dc origin, Quaterniondc orientation) {
+-        var body = ShipCollisionBody.spawn(level, ship.getName().getString(), state.cells(), state.hull(), state.airMass(),
++        var blocks = SmoothTankHulls.plotBlocks(design, state.hull());
++        var body = ShipCollisionBody.spawn(level, ship.getName().getString(), state.cells(), blocks, state.airMass(),
+                 origin, orientation);
+         var tag = new CompoundTag();
+         tag.putUUID(OWNER, ship.getUUID());
+         body.subLevel().setUserDataTag(tag);
+@@ -333,9 +334,9 @@
+             throw new IllegalStateException("Saved Sable sub-level belongs to a different ship");
+         }
+         var state = savedState(ship, design, savedPropellant, savedStage);
+         var body = new ShipCollisionBody(container, subLevel, origin);
+-        body.restoreBlocks(state.cells(), state.hull(), state.airMass());
++        body.restoreBlocks(state.cells(), SmoothTankHulls.plotBlocks(design, state.hull()), state.airMass());
+         var flight = new SableShipFlight(ship, body, state, design, true);
+         flight.setAttitudeMode(AttitudeMode.HOLD);
+         return flight;
+     }
+--- a/io/github/jxt159753/blockspaceprogram/assembly/ShipAssemblerItem.java
++++ b/io/github/jxt159753/blockspaceprogram/assembly/ShipAssemblerItem.java
+@@ -105,10 +105,9 @@
+         }
+         var blocks = selection.blocks();
+         switch (settings.mode()) {
+             case VIEW -> player.displayClientMessage(hull.selectionStatus(blocks.values()), true);
+-            case SHAPE -> ConnectedHullBlock.edit(level, player, blocks, ConnectedHullBlock.SHAPE,
+-                    state.getValue(ConnectedHullBlock.SHAPE).next());
++            case SHAPE -> ConnectedHullBlock.editShape(level, player, blocks, state);
+             case PAINT -> {
+                 ItemStack dye = ItemStack.EMPTY;
+                 if (!player.getAbilities().instabuild) {
+                     var dyeItem = DyeItem.byColor(settings.color());
+--- a/io/github/jxt159753/blockspaceprogram/client/FuelTankModel.java
++++ b/io/github/jxt159753/blockspaceprogram/client/FuelTankModel.java
+@@ -3,8 +3,9 @@
+ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+ import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
+ import io.github.jxt159753.blockspaceprogram.part.InterstageShroudBlock;
+ import io.github.jxt159753.blockspaceprogram.part.SeparatorTankBlock;
++import io.github.jxt159753.blockspaceprogram.part.SmoothTankTrial;
+ import it.unimi.dsi.fastutil.objects.Object2BooleanOpenHashMap;
+ import java.util.ArrayList;
+ import java.util.EnumMap;
+ import java.util.HashMap;
+@@ -28,8 +29,9 @@
+ import net.minecraft.world.level.block.state.BlockState;
+ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+ import net.neoforged.api.distmarker.Dist;
+ import net.neoforged.bus.api.SubscribeEvent;
++import net.neoforged.fml.ModList;
+ import net.neoforged.fml.common.EventBusSubscriber;
+ import net.neoforged.neoforge.client.event.ModelEvent;
+ import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+ import net.neoforged.neoforge.client.model.BakedModelWrapper;
+@@ -52,8 +54,9 @@
+     private static final int FLAT_PROFILE = 0;
+     private static final int ROUNDED_PROFILE = 16;
+     private static final int DISCONNECTED = -1;
+     private static final ModelProperty<Layout> LAYOUT = new ModelProperty<>();
++    private static final Layout HIDDEN = new Layout(null, null, null, false);
+
+     private final Map<String, BakedModel> parts;
+     private final Layout standaloneSquare;
+     private final Layout standaloneRounded;
+@@ -79,8 +82,13 @@
+     }
+
+     @Override
+     public ModelData getModelData(BlockAndTintGetter level, BlockPos pos, BlockState state, ModelData data) {
++        if (SmoothTankTrial.marked(state) && (SmoothTankWorld.hides(level, pos)
++                || !SmoothTankTrial.STATE_HIDING && ModList.get().isLoaded("sable")
++                && SmoothTankSableVisibility.isPlot(level, pos))) {
++            return data.derive().with(LAYOUT, HIDDEN).build();
++        }
+         int sides = footprint(level, pos, state);
+         int profile = profile(state, sides);
+         var above = pos.above();
+         var below = pos.below();
+@@ -157,14 +165,14 @@
+             Direction side) {
+         if (!FuelTankBlock.connects(state, neighbor, side)) {
+             return DISCONNECTED;
+         }
+-        return neighbor.getValue(FuelTankBlock.SHAPE) == FuelTankBlock.Shape.SQUARE
++        return FuelTankBlock.shape(neighbor) == FuelTankBlock.Shape.SQUARE
+                 ? FLAT_PROFILE : profile(neighbor, footprint(level, pos, neighbor));
+     }
+
+     private static int profile(BlockState state, int sides) {
+-        if (state.getValue(FuelTankBlock.SHAPE) == FuelTankBlock.Shape.SQUARE || Integer.bitCount(sides) >= 3
++        if (FuelTankBlock.shape(state) == FuelTankBlock.Shape.SQUARE || Integer.bitCount(sides) >= 3
+                 || sides == 0b0101 || sides == 0b1010) {
+             return FLAT_PROFILE;
+         }
+         return ROUNDED_PROFILE | sides;
+--- a/io/github/jxt159753/blockspaceprogram/client/HullPreview.java
++++ b/io/github/jxt159753/blockspaceprogram/client/HullPreview.java
+@@ -33,8 +33,9 @@
+     private static final Direction[] SIDES = Direction.values();
+     private static final int[] FAIRING_COLORS = {0xFFFF71A8, 0xFF85EC74};
+
+     private final PartBlockView blocks;
++    private final SmoothTankRender.HullVisuals smoothTanks;
+     private final List<List<AABB>> nodeBounds = new ArrayList<>();
+     private final List<Edge> outlines;
+     private final List<AABB> separations = new ArrayList<>();
+     private final Set<AABB> bypasses = new LinkedHashSet<>();
+@@ -68,9 +69,11 @@
+             nodeBounds.add(bounds);
+         }
+         var bounds = design.bounds();
+         int minY = Mth.floor(bounds.minY);
+-        this.blocks = new PartBlockView(states, minY, Mth.ceil(bounds.maxY) - minY);
++        this.smoothTanks = SmoothTankRender.hulls(design);
++        this.blocks = new PartBlockView(states.stream().filter(block -> !smoothTanks.covered().contains(block.pos())).toList(),
++                minY, Mth.ceil(bounds.maxY) - minY);
+         this.outlines = outlineEdges(owners);
+         var staged = new ArrayList<ShipDesign.CutFace>();
+         for (var link : design.links()) {
+             if (!link.separable()) {
+@@ -200,8 +203,9 @@
+     }
+
+     void renderBlocks(PoseStack pose, MultiBufferSource buffers) {
+         PartMeshRenderer.renderBlocks(blocks, pose, buffers, LightTexture.FULL_BRIGHT);
++        SmoothTankRender.renderHull(smoothTanks, pose, buffers, LightTexture.FULL_BRIGHT, null);
+     }
+
+     void renderOutlines(PoseStack pose, VertexConsumer lines) {
+         for (var edge : outlines) {
+--- a/io/github/jxt159753/blockspaceprogram/client/PartMeshRenderer.java
++++ b/io/github/jxt159753/blockspaceprogram/client/PartMeshRenderer.java
+@@ -13,8 +13,9 @@
+ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+ import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
+ import io.github.jxt159753.blockspaceprogram.part.BakedPart;
+ import io.github.jxt159753.blockspaceprogram.part.RevolvedShell;
++import io.github.jxt159753.blockspaceprogram.part.SmoothTankLayout;
+ import java.nio.ByteBuffer;
+ import java.nio.ByteOrder;
+ import java.util.ArrayList;
+ import java.util.LinkedHashMap;
+@@ -87,22 +88,41 @@
+         renderMesh(mesh, poses, buffers, light);
+     }
+
+     static void renderHull(ShipDesign design, PoseStack poses, MultiBufferSource buffers, int light) {
++        var smoothTanks = SmoothTankRender.hulls(design);
+         var mesh = getMesh(design, design.hullBlockCount(), (cutout, translucent) -> {
+             var blocks = new ArrayList<BakedPart.StructureBlock>();
+             for (var node : design.nodes()) {
+                 if (node.hull() != null) {
+                     var origin = BlockPos.containing(node.pose().position());
+-                    node.hull().forEachBlock((pos, state) -> blocks.add(new BakedPart.StructureBlock(origin.offset(pos), state)));
++                    node.hull().forEachBlock((pos, state) -> {
++                        var cell = origin.offset(pos);
++                        if (!smoothTanks.covered().contains(cell)) {
++                            blocks.add(new BakedPart.StructureBlock(cell, state));
++                        }
++                    });
+                 }
+             }
+             var bounds = design.bounds();
+             int minY = Mth.floor(bounds.minY);
+             bakeBlocks(new PartBlockView(blocks, minY, Mth.ceil(bounds.maxY) - minY), false, cutout, translucent);
+         });
+         renderMesh(mesh, poses, buffers, light);
+-    }
++        SmoothTankRender.renderHull(smoothTanks, poses, buffers, light, null);
++    }
++
++    static void renderSmoothTank(SmoothTankLayout.Shell shell, SmoothTankLayout.Transition transition,
++            PoseStack poses, MultiBufferSource buffers, int light) {
++        var mesh = getMesh(new SmoothTankMeshKey(shell, transition), 0,
++                (cutout, translucent) -> SmoothTankRender.bake(shell, transition, cutout));
++        poses.pushPose();
++        poses.translate(shell.axis().x(), shell.baseY(), shell.axis().z());
++        renderMesh(mesh, poses, buffers, light);
++        poses.popPose();
++    }
++
++    private record SmoothTankMeshKey(SmoothTankLayout.Shell shell, SmoothTankLayout.Transition transition) {}
+
+     static void renderShell(RevolvedShell shell, PoseStack poses, MultiBufferSource buffers, int light) {
+         var mesh = getMesh(shell, 0, (cutout, translucent) -> ShellMesh.bake(shell, cutout));
+         renderMesh(mesh, poses, buffers, light);
+--- a/io/github/jxt159753/blockspaceprogram/client/PartRenderingClient.java
++++ b/io/github/jxt159753/blockspaceprogram/client/PartRenderingClient.java
+@@ -180,8 +180,11 @@
+                 if (!flying && design.hasHull()) {
+                     PartMeshRenderer.renderHull(design, poses, buffers, light);
+                 }
+                 var damage = entity.damagedParts();
++                if (sable && design.hasHull()) {
++                    SmoothTankRender.renderHull(SmoothTankRender.hulls(design), poses, buffers, light, damage);
++                }
+                 for (int index = 0; index < design.nodes().size(); index++) {
+                     var node = design.nodes().get(index);
+                     var part = node.part();
+                     if (part != null || node.shell() != null && !damage.get(index)) {
+--- a/io/github/jxt159753/blockspaceprogram/client/ShellMesh.java
++++ b/io/github/jxt159753/blockspaceprogram/client/ShellMesh.java
+@@ -91,14 +91,14 @@
+             putCapVertex(vertices, cap, quad.d(), axis, radius);
+         }
+     }
+
+-    private static TextureAtlasSprite sprite(String name) {
++    static TextureAtlasSprite sprite(String name) {
+         var texture = ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "block/" + name);
+         return Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS).apply(texture);
+     }
+
+-    private static void tankStrip(VertexConsumer vertices, Quad quad, TextureAtlasSprite sprite, double axis,
++    static void tankStrip(VertexConsumer vertices, Quad quad, TextureAtlasSprite sprite, double axis,
+             float u, double bottom, double top, int color) {
+         float u0 = sprite.getU(u), u1 = sprite.getU(u + 0.25F);
+         float v0 = sprite.getV0(), v1 = sprite.getV1();
+         put(vertices, atHeight(quad.a(), quad.b(), bottom), u0, v1, 1, axis, color, 0);
+@@ -106,9 +106,9 @@
+         put(vertices, atHeight(quad.d(), quad.c(), top), u1, v0, 1, axis, color, 0);
+         put(vertices, atHeight(quad.d(), quad.c(), bottom), u1, v1, 1, axis, color, 0);
+     }
+
+-    private static void putCapVertex(VertexConsumer vertices, TextureAtlasSprite sprite, Vertex vertex, double axis,
++    static void putCapVertex(VertexConsumer vertices, TextureAtlasSprite sprite, Vertex vertex, double axis,
+             double radius) {
+         float u = sprite.getU((float) (vertex.position().x() / (2 * radius) + 0.5));
+         float v = sprite.getV((float) (vertex.position().z() / (2 * radius) + 0.5));
+         put(vertices, vertex, u, v, 1, axis, -1, 0);
+--- a/io/github/jxt159753/blockspaceprogram/part/ConnectedHullBlock.java
++++ b/io/github/jxt159753/blockspaceprogram/part/ConnectedHullBlock.java
+@@ -6,8 +6,9 @@
+ import java.util.ArrayDeque;
+ import java.util.Collection;
+ import java.util.HashMap;
+ import java.util.Map;
++import java.util.function.UnaryOperator;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Direction;
+ import net.minecraft.core.SectionPos;
+ import net.minecraft.network.chat.Component;
+@@ -32,9 +33,9 @@
+ import net.minecraft.world.phys.BlockHitResult;
+ import org.jetbrains.annotations.Nullable;
+
+ public abstract class ConnectedHullBlock extends Block {
+-    public static final EnumProperty<Shape> SHAPE = EnumProperty.create("shape", Shape.class);
++    public static final EnumProperty<Shape> SHAPE = EnumProperty.create("shape", Shape.class, Shape.SQUARE, Shape.ROUNDED);
+     public static final EnumProperty<DyeColor> COLOR = EnumProperty.create("color", DyeColor.class);
+     private static final Direction[] DIRECTIONS = Direction.values();
+     private static final Direction[] HORIZONTAL = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
+
+@@ -42,14 +43,27 @@
+
+     protected ConnectedHullBlock(Properties properties, String messagePrefix) {
+         super(properties);
+         this.messagePrefix = messagePrefix;
+-        registerDefaultState(defaultBlockState().setValue(SHAPE, Shape.SQUARE).setValue(COLOR, DyeColor.WHITE));
++        registerDefaultState(defaultBlockState().setValue(shapeProperty(), Shape.SQUARE).setValue(COLOR, DyeColor.WHITE));
+     }
+
+     @Override
+     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+-        builder.add(SHAPE, COLOR);
++        builder.add(shapeProperty(), COLOR);
++    }
++
++    protected EnumProperty<Shape> shapeProperty() {
++        return SHAPE;
++    }
++
++    public static Shape shape(BlockState state) {
++        return state.getValue(((ConnectedHullBlock) state.getBlock()).shapeProperty());
++    }
++
++    private static BlockState withShape(BlockState state, Shape shape) {
++        var property = ((ConnectedHullBlock) state.getBlock()).shapeProperty();
++        return state.setValue(property, property.getPossibleValues().contains(shape) ? shape : Shape.ROUNDED);
+     }
+
+     @Override
+     public BlockState getStateForPlacement(BlockPlaceContext context) {
+@@ -57,9 +71,11 @@
+         if (!context.replacingClickedOnBlock()) {
+             var clicked = context.getClickedPos().relative(context.getClickedFace().getOpposite());
+             var neighbor = context.getLevel().getBlockState(clicked);
+             if (inheritsAppearance(neighbor.getBlock())) {
+-                return state.setValue(SHAPE, neighbor.getValue(SHAPE)).setValue(COLOR, neighbor.getValue(COLOR));
++                var appearance = shape(neighbor);
++                return withShape(state, appearance == Shape.HIDDEN ? Shape.SMOOTH : appearance)
++                        .setValue(COLOR, neighbor.getValue(COLOR));
+             }
+         }
+         return state;
+     }
+@@ -99,17 +115,32 @@
+         }
+         return ItemInteractionResult.sidedSuccess(level.isClientSide);
+     }
+
++    public static boolean editShape(ServerLevel level, Player player, Map<BlockPos, BlockState> blocks,
++            BlockState target) {
++        var next = switch (shape(target)) {
++            case SQUARE -> Shape.ROUNDED;
++            case ROUNDED -> target.hasProperty(FuelTankBlock.SMOOTH_SHAPE) ? Shape.SMOOTH : Shape.SQUARE;
++            case SMOOTH, HIDDEN -> Shape.SQUARE;
++        };
++        return edit(level, player, blocks, block -> withShape(block, next));
++    }
++
+     public static <T extends Comparable<T>> boolean edit(ServerLevel level, Player player,
+             Map<BlockPos, BlockState> blocks, Property<T> property, T value) {
++        return edit(level, player, blocks, block -> block.setValue(property, value));
++    }
++
++    private static boolean edit(ServerLevel level, Player player, Map<BlockPos, BlockState> blocks,
++            UnaryOperator<BlockState> operation) {
+         if (!player.getAbilities().mayBuild || blocks.keySet().stream().anyMatch(pos -> !level.mayInteract(player, pos))) {
+             return false;
+         }
+         boolean changed = false;
+         for (var entry : blocks.entrySet()) {
+             var state = entry.getValue();
+-            var updated = state.setValue(property, value);
++            var updated = operation.apply(state);
+             if (updated != state) {
+                 changed |= level.setBlock(entry.getKey(), updated, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE);
+             }
+         }
+--- a/io/github/jxt159753/blockspaceprogram/part/FuelTankBlock.java
++++ b/io/github/jxt159753/blockspaceprogram/part/FuelTankBlock.java
+@@ -7,17 +7,31 @@
+ import net.minecraft.util.StringRepresentable;
+ import net.minecraft.world.level.BlockGetter;
+ import net.minecraft.world.level.block.Block;
+ import net.minecraft.world.level.block.Mirror;
++import net.minecraft.world.level.block.RenderShape;
+ import net.minecraft.world.level.block.Rotation;
+ import net.minecraft.world.level.block.state.BlockState;
+ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
++import net.minecraft.world.level.block.state.properties.EnumProperty;
+ import net.minecraft.world.phys.shapes.Shapes;
+ import net.minecraft.world.phys.shapes.VoxelShape;
+
+ public class FuelTankBlock extends ConnectedHullBlock {
++    public static final EnumProperty<Shape> SMOOTH_SHAPE = EnumProperty.create("shape", Shape.class,
++            shape -> shape != Shape.HIDDEN || SmoothTankTrial.STATE_HIDING);
+     public FuelTankBlock(Properties properties) {
+         super(properties, "tank.blockspaceprogram");
++    }
++
++    @Override
++    protected EnumProperty<Shape> shapeProperty() {
++        return this instanceof InterstageShroudBlock ? SHAPE : SMOOTH_SHAPE;
++    }
++
++    @Override
++    protected RenderShape getRenderShape(BlockState state) {
++        return shape(state) == Shape.HIDDEN ? RenderShape.INVISIBLE : RenderShape.MODEL;
+     }
+
+     @Override
+     protected boolean inheritsAppearance(Block block) {
+@@ -59,9 +73,9 @@
+     }
+
+     @Override
+     protected VoxelShape getOcclusionShape(BlockState state, BlockGetter level, BlockPos pos) {
+-        return state.getValue(SHAPE) == Shape.ROUNDED ? Shapes.empty() : Shapes.block();
++        return shape(state) == Shape.SQUARE ? Shapes.block() : Shapes.empty();
+     }
+
+     @Override
+     protected int getLightBlock(BlockState state, BlockGetter level, BlockPos pos) {
+@@ -69,19 +83,14 @@
+         return level.getMaxLightLevel();
+     }
+
+     public enum Shape implements StringRepresentable {
+-        SQUARE("square"), ROUNDED("rounded");
++        SQUARE("square"), ROUNDED("rounded"), SMOOTH("smooth"), HIDDEN("hidden");
+
+         private final String name;
+
+         Shape(String name) {
+             this.name = name;
+-        }
+-
+-        public Shape next() {
+-            var shapes = values();
+-            return shapes[(ordinal() + 1) % shapes.length];
+         }
+
+         @Override
+         public String getSerializedName() {
