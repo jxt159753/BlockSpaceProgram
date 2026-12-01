@@ -4,6 +4,6 @@
   "package": "io.github.jxt159753.blockspaceprogram.client.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": ["CameraEyeHeightAccessor", "ClientLevelMixin", "HandoffCameraMixin", "LevelRendererMixin", "LightEngineMixin", "LightingMixin", "SectionOcclusionGraphMixin",
-    "ShipCameraKeyMixin", "ShipCameraZoomMixin", "SodiumOcclusionCullerMixin"],
+    "SeatedPlayerRotationMixin", "ShipCameraKeyMixin", "ShipCameraZoomMixin", "SodiumOcclusionCullerMixin"],
   "injectors": { "defaultRequire": 1 }
 }

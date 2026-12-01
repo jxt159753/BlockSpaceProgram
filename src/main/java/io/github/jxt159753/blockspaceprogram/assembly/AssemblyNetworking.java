@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.client.FlightCaptionClient;
 import io.github.jxt159753.blockspaceprogram.client.HandoffTransition;
+import io.github.jxt159753.blockspaceprogram.client.SeatedPlayerRotation;
 import io.github.jxt159753.blockspaceprogram.client.ShipExplosionEffects;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import io.netty.buffer.ByteBuf;
@@ -50,8 +51,10 @@ public final class AssemblyNetworking {
 
     public static void register(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("2");
-        registrar.optional().playToClient(Handoff.TYPE, Handoff.CODEC,
-                (payload, context) -> HandoffTransition.receive(payload));
+        registrar.optional().playToClient(Handoff.TYPE, Handoff.CODEC, (payload, context) -> {
+            SeatedPlayerRotation.captureHandoff(payload);
+            HandoffTransition.receive(payload);
+        });
         registrar.optional().playToClient(ShipExplosion.TYPE, ShipExplosion.CODEC,
                 (payload, context) -> ShipExplosionEffects.receive(payload, false));
         registrar.optional().playToClient(OnboardShipExplosion.TYPE, OnboardShipExplosion.CODEC,
