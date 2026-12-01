@@ -18,10 +18,12 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderStateShard;
@@ -91,34 +93,51 @@ public final class PartMeshRenderer {
         renderMesh(hullMesh(design), poses, buffers, light);
     }
 
-    static void renderHandoffHull(ShipDesign design, PoseStack poses, MultiBufferSource.BufferSource buffers, int light) {
-        var mesh = hullMesh(design);
-        if (!BlockSpaceProgram.isIrisShaderPackInUse()) {
-            renderMesh(mesh, poses, buffers, light);
-            return;
+    static HandoffHull bakeHandoffHull(ShipDesign design) {
+        var blocks = new ArrayList<BakedPart.StructureBlock>(design.hullBlockCount());
+        int[] ends = new int[design.nodes().size()];
+        for (int index = 0; index < ends.length; index++) {
+            addHullBlocks(design.nodes().get(index), blocks);
+            ends[index] = blocks.size();
         }
-        // Sable draws hull blocks in the terrain pass. The entity sheets use different lighting in shader packs.
-        drawBuffered(mesh.cutout(), RenderType.cutoutMipped(), poses.last(), buffers, light, OverlayTexture.NO_OVERLAY, -1);
-        buffers.endBatch(RenderType.cutoutMipped());
-        if (!BlockSpaceProgram.isIrisShadowPass()) {
-            drawBuffered(mesh.translucent(), RenderType.translucent(), poses.last(), buffers, light, OverlayTexture.NO_OVERLAY, -1);
-            buffers.endBatch(RenderType.translucent());
+        // Keep neighbors across node boundaries for face culling and connected models.
+        var view = hullView(design, blocks);
+        var meshes = new ArrayList<HandoffHullNode>();
+        int start = 0;
+        for (int index = 0; index < ends.length; index++) {
+            int end = ends[index];
+            if (end > start) {
+                var nodeBlocks = blocks.subList(start, end);
+                var mesh = bake(nodeBlocks.size(), (cutout, translucent) ->
+                        bakeBlocks(view, nodeBlocks, false, cutout, translucent), false);
+                meshes.add(new HandoffHullNode(index, mesh.cutout(), mesh.translucent()));
+            }
+            start = end;
         }
+        return new HandoffHull(meshes);
     }
 
     private static Mesh hullMesh(ShipDesign design) {
         return getMesh(design, design.hullBlockCount(), (cutout, translucent) -> {
             var blocks = new ArrayList<BakedPart.StructureBlock>();
             for (var node : design.nodes()) {
-                if (node.hull() != null) {
-                    var origin = BlockPos.containing(node.pose().position());
-                    node.hull().forEachBlock((pos, state) -> blocks.add(new BakedPart.StructureBlock(origin.offset(pos), state)));
-                }
+                addHullBlocks(node, blocks);
             }
-            var bounds = design.bounds();
-            int minY = Mth.floor(bounds.minY);
-            bakeBlocks(new PartBlockView(blocks, minY, Mth.ceil(bounds.maxY) - minY), false, cutout, translucent);
+            bakeBlocks(hullView(design, blocks), false, cutout, translucent);
         });
+    }
+
+    private static void addHullBlocks(ShipDesign.Node node, List<BakedPart.StructureBlock> blocks) {
+        if (node.hull() != null) {
+            var origin = BlockPos.containing(node.pose().position());
+            node.hull().forEachBlock((pos, state) -> blocks.add(new BakedPart.StructureBlock(origin.offset(pos), state)));
+        }
+    }
+
+    private static PartBlockView hullView(ShipDesign design, List<BakedPart.StructureBlock> blocks) {
+        var bounds = design.bounds();
+        int minY = Mth.floor(bounds.minY);
+        return new PartBlockView(blocks, minY, Mth.ceil(bounds.maxY) - minY);
     }
 
     static void renderShell(RevolvedShell shell, PoseStack poses, MultiBufferSource buffers, int light) {
@@ -189,7 +208,7 @@ public final class PartMeshRenderer {
             return mesh;
         }
 
-        mesh = bake(blockCount, tessellate);
+        mesh = bake(blockCount, tessellate, true);
         if (mesh.bytes() <= CACHE_BUDGET) {
             var oldest = MESHES.values().iterator();
             while (cachedBytes + mesh.bytes() > CACHE_BUDGET) {
@@ -204,7 +223,7 @@ public final class PartMeshRenderer {
         return mesh;
     }
 
-    private static Mesh bake(int blockCount, BiConsumer<VertexConsumer, VertexConsumer> tessellate) {
+    private static Mesh bake(int blockCount, BiConsumer<VertexConsumer, VertexConsumer> tessellate, boolean uploadCutout) {
         VertexFormat bakeFormat = BlockSpaceProgram.isIrisShaderPackInUse() ? IRIS_BAKE_FORMAT : FORMAT;
         try (ByteBufferBuilder cutoutStorage = new ByteBufferBuilder(4096);
                 ByteBufferBuilder translucentStorage = new ByteBufferBuilder(4096)) {
@@ -218,7 +237,7 @@ public final class PartMeshRenderer {
                 // Count retained vertex bytes on both sides of the upload and allow for each cache key and buffer object.
                 long bytes = (long) cutoutVertices.length + translucentVertices.length + 512 + 64L * blockCount;
                 VertexBuffer cutoutBuffer = null;
-                if (cutoutData != null && bytes + cutoutVertices.length <= CACHE_BUDGET) {
+                if (uploadCutout && cutoutData != null && bytes + cutoutVertices.length <= CACHE_BUDGET) {
                     cutoutBuffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
                     cutoutBuffer.bind();
                     try {
@@ -237,10 +256,15 @@ public final class PartMeshRenderer {
     }
 
     private static void bakeBlocks(PartBlockView view, boolean animatedLegs, VertexConsumer cutout, VertexConsumer translucent) {
+        bakeBlocks(view, view.blocks(), animatedLegs, cutout, translucent);
+    }
+
+    private static void bakeBlocks(PartBlockView view, List<BakedPart.StructureBlock> blocks,
+            boolean animatedLegs, VertexConsumer cutout, VertexConsumer translucent) {
         var dispatcher = Minecraft.getInstance().getBlockRenderer();
         PoseStack poses = new PoseStack();
         RandomSource random = RandomSource.create();
-        for (BakedPart.StructureBlock block : view.blocks()) {
+        for (BakedPart.StructureBlock block : blocks) {
             var state = block.state();
             if (state.getRenderShape() != RenderShape.MODEL) {
                 continue;
@@ -336,6 +360,43 @@ public final class PartMeshRenderer {
 
     private record MeshKey(BakedPart.Geometry geometry, Optional<ResourceLocation> displayModel, boolean animatedLegs) {
     }
+
+    record HandoffHull(List<HandoffHullNode> nodes) {
+        void render(PoseStack poses, MultiBufferSource.BufferSource buffers, int[] lights) {
+            // The real hull uses terrain shaders, which don't apply the entity lighting rig.
+            for (var node : nodes) {
+                drawBuffered(node.cutout(), RenderType.cutoutMipped(), poses.last(), buffers,
+                        lights[node.index()], OverlayTexture.NO_OVERLAY, -1);
+            }
+            endTerrainBatch(buffers, RenderType.cutoutMipped(), GameRenderer.getRendertypeCutoutMippedShader());
+            if (!BlockSpaceProgram.isIrisShadowPass()) {
+                for (var node : nodes) {
+                    drawBuffered(node.translucent(), RenderType.translucent(), poses.last(), buffers,
+                            lights[node.index()], OverlayTexture.NO_OVERLAY, -1);
+                }
+                endTerrainBatch(buffers, RenderType.translucent(), GameRenderer.getRendertypeTranslucentShader());
+            }
+        }
+
+        private static void endTerrainBatch(MultiBufferSource.BufferSource buffers, RenderType type,
+                @Nullable ShaderInstance shader) {
+            // Sable normally enables directional shading while drawing its plots.
+            var directional = shader == null || BlockSpaceProgram.isIrisShaderPackInUse()
+                    ? null : shader.getUniform("SableEnableNormalLighting");
+            if (directional == null) {
+                buffers.endBatch(type);
+                return;
+            }
+            directional.set(1.0F);
+            try {
+                buffers.endBatch(type);
+            } finally {
+                directional.set(0.0F);
+            }
+        }
+    }
+
+    private record HandoffHullNode(int index, byte[] cutout, byte[] translucent) {}
 
     private record Mesh(byte[] cutout, byte[] translucent, @Nullable VertexBuffer cutoutBuffer, long bytes) {
         private void close() {

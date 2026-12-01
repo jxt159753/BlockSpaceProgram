@@ -67,8 +67,8 @@ public final class LiveShipHandoff {
     private final CameraType view;
     private final ShipDesign design;
     private final BitSet damage;
-    private final int hullLight;
     private final int[] lights;
+    private @Nullable PartMeshRenderer.HandoffHull hull;
     private final EnginePlumeRenderer.Visuals plumes;
     private final @Nullable ShipFlightClient.Hud hud;
     private final boolean pilot;
@@ -77,12 +77,9 @@ public final class LiveShipHandoff {
     private @Nullable ShipSoundClient.FlightSounds loops;
     private long sampleTicks;
     private long sampleAt;
-    private long frameAt;
-    private boolean drewProxy;
     private double presented;
     private long trackingAt;
-    private long matchingAt;
-    private @Nullable HandoffMotion.Pose matchStart;
+    private long readyAt;
     private long matchedAt;
     private double yaw;
     private double pitch;
@@ -107,25 +104,21 @@ public final class LiveShipHandoff {
         var wrapping = WorldWrapping.in(ship.level());
         Vec3 sourceAnchor = wrapping.nearestCopy(oldAnchor, state.sourceAnchor());
         Vec3 oldEye = wrapping.nearestCopy(oldAnchor, source.eye());
-        initial = HandoffMotion.transform(source.pose(), new Quaterniond(payload.marker().rotation()),
-                vector(sourceAnchor), vector(state.anchor()));
         var targetOrientation = new Quaterniond(state.orientation());
-        plotAnchor = targetOrientation.conjugate().transform(vector(state.anchor().subtract(state.center())));
+        initial = new HandoffMotion.Pose(vector(state.anchor()), targetOrientation);
+        center = vector(state.center());
+        plotAnchor = targetOrientation.transformInverse(vector(state.anchor().subtract(state.center())));
         sourceSky = PlanetSkyProjection.atCamera(ClientOrbitalState.system(), ship.level().dimension().location(),
                 source.orbitalView(), source.eye(), state.orbitTicks() / (double) OrbitalSavedData.TICKS_PER_SECOND);
-        pose = initial;
-        var poseCorrection = new Quaterniond(initial.orientation()).mul(new Quaterniond(state.orientation()).conjugate());
-        center = new Vector3d(initial.anchor()).add(poseCorrection.transform(vector(state.center().subtract(state.anchor()))));
+        pose = HandoffMotion.transform(source.pose(), new Quaterniond(payload.marker().rotation()),
+                vector(sourceAnchor), initial.anchor());
         var inverse = new Quaterniond(source.pose().orientation()).conjugate();
         eyeOffset = inverse.transform(vector(oldEye.subtract(oldAnchor)));
         viewOffset = inverse.mul(new Quaterniond(source.rotation()));
         var forward = viewOffset.transform(new Vector3d(0, 0, -1));
         double zoom = forward.dot(vector(design.bounds().getCenter()).sub(eyeOffset));
         focus = new Vector3d(eyeOffset).fma(Math.max(0, zoom), forward);
-        int baseLight = game.getEntityRenderDispatcher().getPackedLightCoords(ship, source.partialTick());
-        hullLight = LevelRenderer.getLightColor(ship.level(), BlockPos.containing(oldAnchor));
-        lights = design.nodes().stream().mapToInt(node -> SableShipRendering.partLight(ship, node,
-                source.partialTick(), baseLight)).toArray();
+        lights = new int[design.nodes().size()];
         plumes = EnginePlumeRenderer.Visuals.capture(ship);
         hud = !payload.marker().seated() ? null : ShipFlightClient.Hud.capture(ship, game.level, source.partialTick());
         loops = ShipSoundClient.takeLoops(ship);
@@ -253,42 +246,32 @@ public final class LiveShipHandoff {
             return t.settleCamera(game, camera, partialTick);
         }
 
-        if (!t.drewProxy) {
-            return t.attachedView();
-        }
         var state = t.payload.state();
-        if (t.frameAt != 0) {
-            double serverSeconds = (t.sampleTicks - state.orbitTicks()) / (double) OrbitalSavedData.TICKS_PER_SECOND;
-            t.presented = HandoffMotion.advance(t.presented, (now - t.frameAt) / 1e9,
-                    serverSeconds, (now - t.sampleAt) / 1e9);
-        }
-        t.frameAt = now;
-        var estimate = HandoffMotion.extrapolate(t.initial, t.center, vector(state.velocity()),
-                vector(state.acceleration()), vector(state.angularVelocity()), t.presented);
+        double serverSeconds = (t.sampleTicks - state.orbitTicks()) / (double) OrbitalSavedData.TICKS_PER_SECOND;
+        t.presented = HandoffMotion.advance(t.presented, serverSeconds, (now - t.sampleAt) / 1e9);
+        var estimate = t.estimate();
         var ship = t.destination();
         var actual = ship == null ? null : SableShipRendering.handoffPose(ship, partialTick);
-        if (actual == null || !SableShipCamera.handoffReady(game, ship, t.payload.marker().seated())) {
-            t.matchingAt = 0;
+        boolean ready = actual != null && SableShipCamera.handoffReady(game, ship, t.payload.marker().seated());
+        if (!ready) {
+            t.readyAt = 0;
+        } else if (t.readyAt == 0) {
+            t.readyAt = now;
+        }
+        var track = actual == null ? t.trackingPose(partialTick) : actual;
+        if (track == null) {
+            t.trackingAt = 0;
             t.matchWeight = 0;
-            var track = actual == null ? SableShipRendering.handoffPose(t.target, state.plot(), t.plotAnchor, partialTick) : actual;
-            if (track == null) {
-                t.trackingAt = 0;
-                t.pose = estimate;
-            } else {
-                if (t.trackingAt == 0) {
-                    t.trackingAt = now;
-                }
-                t.pose = estimate.blend(track, smooth(now - t.trackingAt, MATCH_NS));
-            }
+            t.pose = estimate;
         } else {
-            if (t.matchingAt == 0) {
-                t.matchingAt = now;
-                t.matchStart = t.pose;
+            if (t.trackingAt == 0) {
+                t.trackingAt = now;
             }
-            // A finalized plot can advance from its initial pose on the same frame as the passenger arrives.
-            t.matchWeight = smooth(now - t.matchingAt, MATCH_NS);
-            t.pose = t.matchStart.blend(actual, t.matchWeight);
-            if (t.matchWeight == 1) {
+            // Keep both ends of the blend moving until the destination plot can take over.
+            t.matchWeight = smooth(now - t.trackingAt, MATCH_NS);
+            t.pose = t.matchWeight == 1 ? track : estimate.blend(track, t.matchWeight);
+            // Give the proxy time to draw with the destination's HUD and effects before the swap.
+            if (t.matchWeight == 1 && ready && now - t.readyAt >= MATCH_NS) {
                 t.matchedAt = now;
                 if (t.loops != null) {
                     ShipSoundClient.putLoops(ship, t.loops);
@@ -304,6 +287,16 @@ public final class LiveShipHandoff {
             t.alignPlayer(camera, game.player, desired.rotation());
         }
         return desired;
+    }
+
+    HandoffMotion.Pose estimate() {
+        var state = payload.state();
+        return HandoffMotion.extrapolate(initial, center, vector(state.velocity()), vector(state.acceleration()),
+                vector(state.angularVelocity()), presented);
+    }
+
+    @Nullable HandoffMotion.Pose trackingPose(float partialTick) {
+        return SableShipRendering.handoffPose(target, payload.state().plot(), plotAnchor, partialTick);
     }
 
     private View attachedView() {
@@ -379,10 +372,6 @@ public final class LiveShipHandoff {
             var stack = event.getPoseStack();
             var buffers = Minecraft.getInstance().renderBuffers().bufferSource();
             t.renderModel(stack, event.getCamera(), buffers, false);
-            if (!t.drewProxy) {
-                t.drewProxy = true;
-                t.frameAt = System.nanoTime();
-            }
         } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL && t == null) {
             capture(event.getCamera());
         }
@@ -400,12 +389,22 @@ public final class LiveShipHandoff {
         stack.pushPose();
         stack.translate(offset.x, offset.y, offset.z);
         stack.mulPose(new Quaternionf(pose.orientation()));
+        int baseLight = LevelRenderer.getLightColor(target, BlockPos.containing(position(pose.anchor())));
+        for (int index = 0; index < lights.length; index++) {
+            var world = pose.toWorld(vector(design.nodes().get(index).bounds().getCenter()));
+            lights[index] = SableShipRendering.partLight(target, BlockPos.containing(world.x, world.y, world.z), baseLight);
+        }
         if (design.hasHull()) {
-            PartMeshRenderer.renderHandoffHull(design, stack, buffers, hullLight);
+            if (hull == null) {
+                hull = PartMeshRenderer.bakeHandoffHull(design);
+            }
+            hull.render(stack, buffers, lights);
         }
         PartRenderingClient.renderShipParts(design, damage, stack, buffers, true, index -> lights[index]);
         if (!shadow) {
-            EnginePlumeRenderer.render(plumes, design, payload.marker().ship(), camera.getPartialTickTime(), stack, buffers);
+            var ship = destination();
+            var visuals = ship != null && ship.isFlyingShip() ? EnginePlumeRenderer.Visuals.capture(ship) : plumes;
+            EnginePlumeRenderer.render(visuals, design, payload.marker().ship(), camera.getPartialTickTime(), stack, buffers);
         }
         buffers.endBatch();
         stack.popPose();
@@ -429,9 +428,18 @@ public final class LiveShipHandoff {
         }
     }
 
-    static @Nullable ShipFlightClient.Hud hud() {
+    static @Nullable HandoffMotion.Pose renderedPose(AssembledShipEntity ship) {
+        var frame = lastFrame;
+        return frame != null && frame.ship() == ship ? frame.pose() : null;
+    }
+
+    static @Nullable ShipFlightClient.Hud hud(float partialTick) {
         var t = proxy();
-        return t == null ? null : t.hud;
+        if (t == null || t.hud == null) {
+            return null;
+        }
+        var ship = t.destination();
+        return ship != null && ship.isFlyingShip() ? ShipFlightClient.Hud.capture(ship, t.target, partialTick) : t.hud;
     }
 
     static boolean canBufferStage() {

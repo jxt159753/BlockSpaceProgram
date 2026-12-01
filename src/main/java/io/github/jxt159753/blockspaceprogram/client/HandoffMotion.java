@@ -16,21 +16,20 @@ final class HandoffMotion {
     }
 
     static Pose extrapolate(Pose start, Vector3dc center, Vector3dc velocity, Vector3dc acceleration,
-            Vector3dc angularVelocity, double seconds) {
-        double speed = angularVelocity.length();
+            Vector3dc worldAngularVelocity, double seconds) {
+        double speed = worldAngularVelocity.length();
         var spin = new Quaterniond();
         if (speed > 0) {
-            spin.rotationAxis(speed * seconds, angularVelocity.x() / speed, angularVelocity.y() / speed,
-                    angularVelocity.z() / speed);
+            spin.rotationAxis(speed * seconds, worldAngularVelocity.x() / speed, worldAngularVelocity.y() / speed,
+                    worldAngularVelocity.z() / speed);
         }
         var anchor = spin.transform(new Vector3d(start.anchor()).sub(center)).add(center)
                 .fma(seconds, velocity).fma(0.5 * seconds * seconds, acceleration);
         return new Pose(anchor, spin.mul(start.orientation()));
     }
 
-    static double advance(double presented, double frameSeconds, double serverSeconds, double sinceSample) {
-        double limit = serverSeconds + Math.clamp(sinceSample, 0, MAX_EXTRAPOLATION);
-        return Math.max(presented, Math.min(presented + frameSeconds, limit));
+    static double advance(double presented, double serverSeconds, double sinceSample) {
+        return Math.max(presented, serverSeconds + Math.clamp(sinceSample, 0, MAX_EXTRAPOLATION));
     }
 
     static double angle(Quaterniondc from, Quaterniondc to) {
