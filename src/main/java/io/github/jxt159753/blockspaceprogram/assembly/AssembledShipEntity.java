@@ -55,6 +55,7 @@ public final class AssembledShipEntity extends Entity {
     private static final String SEATS = BlockSpaceProgram.MOD_ID + ":seats";
     private static final String LAST_SEAT = BlockSpaceProgram.MOD_ID + ":last_seat";
     private static final String DAMAGE = "DamagedParts";
+    private static final String RETRACTED_LEGS = "RetractedLandingLegs";
     private static final EntityDataAccessor<ItemStack> BLUEPRINT = SynchedEntityData.defineId(
             AssembledShipEntity.class, EntityDataSerializers.ITEM_STACK);
     private static final EntityDataAccessor<Byte> LAUNCH_ROTATION = SynchedEntityData.defineId(
@@ -406,17 +407,40 @@ public final class AssembledShipEntity extends Entity {
     }
 
     static BitSet readDamagedParts(CompoundTag tag) {
-        Tag damage = tag.get(DAMAGE);
-        if (damage instanceof LongArrayTag array && array.size() <= ShipDesign.MAX_NODE_WORDS) {
+        return readNodeBits(tag, DAMAGE);
+    }
+
+    static BitSet readRetractedLandingLegs(CompoundTag tag, @Nullable ShipDesign.SourceNodes source) {
+        var retracted = readNodeBits(tag, RETRACTED_LEGS);
+        return source == null ? retracted : source.remap(retracted);
+    }
+
+    private static BitSet readNodeBits(CompoundTag tag, String name) {
+        Tag saved = tag.get(name);
+        if (saved instanceof LongArrayTag array && array.size() <= ShipDesign.MAX_NODE_WORDS) {
             var parts = BitSet.valueOf(array.getAsLongArray());
             if (parts.length() <= ShipDesign.MAX_MERGED_NODES) {
                 return parts;
             }
         }
-        if (damage != null) {
-            LOGGER.warn("Ignoring invalid {} in saved ship data (tag type {})", DAMAGE, damage.getType().getName());
+        if (saved != null) {
+            LOGGER.warn("Ignoring invalid {} in saved ship data (tag type {})", name, saved.getType().getName());
         }
         return new BitSet();
+    }
+
+    public BitSet retractedLandingLegs() {
+        return BitSet.valueOf(entityData.get(FLIGHT_EFFECTS).getLongArray(RETRACTED_LEGS));
+    }
+
+    void setRetractedLandingLegs(BitSet retracted) {
+        var current = entityData.get(FLIGHT_EFFECTS);
+        long[] bits = retracted.toLongArray();
+        if (!Arrays.equals(current.getLongArray(RETRACTED_LEGS), bits)) {
+            var tag = current.copy();
+            tag.putLongArray(RETRACTED_LEGS, bits);
+            entityData.set(FLIGHT_EFFECTS, tag);
+        }
     }
 
     public byte[] parachuteStates() {
@@ -924,6 +948,7 @@ public final class AssembledShipEntity extends Entity {
             entityData.set(ACTIVE_STAGE, tag.contains("FlightStage") ? tag.getInt("FlightStage") : NO_SAVED_STAGE);
             var damage = readDamagedParts(tag);
             setDamagedParts(source == null ? damage : source.remap(damage));
+            setRetractedLandingLegs(readRetractedLandingLegs(tag, source));
             debrisSince = tag.contains("DebrisSince") ? tag.getLong("DebrisSince") : -1;
         }
     }
@@ -940,6 +965,7 @@ public final class AssembledShipEntity extends Entity {
             (flight == null ? savedPropellant : flight.savePropellant()).write(tag);
             milestones.write(tag);
             tag.putLongArray(DAMAGE, entityData.get(DAMAGED_PARTS).getLongArray(DAMAGE));
+            tag.putLongArray(RETRACTED_LEGS, entityData.get(FLIGHT_EFFECTS).getLongArray(RETRACTED_LEGS));
             if (activeStage() >= -1) {
                 tag.putInt("FlightStage", activeStage());
             }

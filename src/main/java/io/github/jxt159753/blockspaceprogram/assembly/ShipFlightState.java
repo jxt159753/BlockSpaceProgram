@@ -59,6 +59,7 @@ final class ShipFlightState {
     private final double weakestPart;
     private final BitSet commandPods = new BitSet();
     private final BitSet damagedParts;
+    private final ShipLandingLegs landingLegs;
     private final BitSet pendingDamage = new BitSet();
     private final ImpactHit[] pendingImpacts;
     private boolean fuelMassDirty;
@@ -68,9 +69,14 @@ final class ShipFlightState {
     private ShipRcs.Command rcsCommand;
 
     ShipFlightState(ShipDesign design, ShipPropellantData saved, BitSet savedDamage, int stage) {
+        this(design, saved, savedDamage, stage, new BitSet());
+    }
+
+    ShipFlightState(ShipDesign design, ShipPropellantData saved, BitSet savedDamage, int stage, BitSet retractedLegs) {
         this.design = design;
         int count = design.nodes().size();
         parachutes = new ShipParachutes(design);
+        landingLegs = new ShipLandingLegs(design, retractedLegs);
         fuel = new double[count];
         electric = new double[count];
         partWheelTorque = new double[count];
@@ -372,12 +378,17 @@ final class ShipFlightState {
         return parachutes;
     }
 
+    ShipLandingLegs landingLegs() {
+        return landingLegs;
+    }
+
     ShipFlightState withGraph(ShipDesign design, int stage) {
-        var updated = new ShipFlightState(design, savePropellant(), damagedParts, stage);
+        var updated = new ShipFlightState(design, savePropellant(), damagedParts, stage, landingLegs.retracted());
         updated.fuelTransfer.inherit(fuelTransfer.order());
         for (int index = 0; index < fuel.length; index++) {
             updated.parachutes.copyNode(parachutes, index, index);
             updated.reentry.copyNode(reentry, index, index);
+            updated.landingLegs.copyProgress(landingLegs, index, index);
         }
         return updated;
     }
@@ -390,11 +401,12 @@ final class ShipFlightState {
             remainingElectric.add(DoubleTag.valueOf(electric[part]));
         }
         var fragment = new ShipFlightState(design, new ShipPropellantData(remainingFuel, remainingElectric),
-                ShipNodeBits.remap(damagedParts, indices), stage);
+                ShipNodeBits.remap(damagedParts, indices), stage, ShipNodeBits.remap(landingLegs.retracted(), indices));
         fragment.fuelTransfer.inherit(fuelTransfer.order(), indices);
         for (int index = 0; index < members.size(); index++) {
             fragment.parachutes.copyNode(parachutes, members.get(index), index);
             fragment.reentry.copyNode(reentry, members.get(index), index);
+            fragment.landingLegs.copyProgress(landingLegs, members.get(index), index);
         }
         return fragment;
     }
@@ -410,14 +422,18 @@ final class ShipFlightState {
         var added = incoming.savePropellant();
         combined.fuel().addAll(added.fuel());
         combined.electric().addAll(added.electric());
-        var docked = new ShipFlightState(design, combined, damage, stage);
+        var retracted = ShipNodeBits.shifted(incoming.landingLegs.retracted(), fuel.length);
+        retracted.or(landingLegs.retracted());
+        var docked = new ShipFlightState(design, combined, damage, stage, retracted);
         for (int index = 0; index < fuel.length; index++) {
             docked.parachutes.copyNode(parachutes, index, index);
             docked.reentry.copyNode(reentry, index, index);
+            docked.landingLegs.copyProgress(landingLegs, index, index);
         }
         for (int index = 0; index < incoming.fuel.length; index++) {
             docked.parachutes.copyNode(incoming.parachutes, index, fuel.length + index);
             docked.reentry.copyNode(incoming.reentry, index, fuel.length + index);
+            docked.landingLegs.copyProgress(incoming.landingLegs, index, fuel.length + index);
         }
         return docked;
     }

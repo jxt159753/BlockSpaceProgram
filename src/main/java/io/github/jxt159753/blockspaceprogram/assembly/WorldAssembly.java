@@ -178,6 +178,10 @@ public final class WorldAssembly extends SavedData {
             return Component.translatable("assembly.blockspaceprogram.world_group");
         }
         data.consume(level, Set.of(snapshot.group()), snapshot.parts());
+        var flight = ship.activeFlight();
+        if (flight != null) {
+            flight.initializeLandingLegs();
+        }
         player.displayClientMessage(Component.translatable("assembly.blockspaceprogram.world_assembled"), true);
         return null;
     }

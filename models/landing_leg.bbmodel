@@ -81,7 +81,9 @@
           ]
         }
       },
-      "uuid": "16c64a0d-a690-5409-b586-799af486a3b7"
+      "uuid": "16c64a0d-a690-5409-b586-799af486a3b7",
+      "visibility": false,
+      "export": false
     },
     {
       "name": "Reinforced lower mount",
@@ -153,7 +155,9 @@
           ]
         }
       },
-      "uuid": "8433f074-09ec-59ef-9c0d-e563b7f7b907"
+      "uuid": "8433f074-09ec-59ef-9c0d-e563b7f7b907",
+      "visibility": false,
+      "export": false
     },
     {
       "name": "Mount face",
@@ -225,7 +229,9 @@
           ]
         }
       },
-      "uuid": "abfc2b17-b994-5c49-9bee-ed4a52b8ad4d"
+      "uuid": "abfc2b17-b994-5c49-9bee-ed4a52b8ad4d",
+      "visibility": false,
+      "export": false
     },
     {
       "name": "Retracted sleeve collar",
@@ -297,7 +303,9 @@
           ]
         }
       },
-      "uuid": "5a238b5e-e5a3-50fa-92ba-4473a93274ad"
+      "uuid": "5a238b5e-e5a3-50fa-92ba-4473a93274ad",
+      "visibility": false,
+      "export": false
     },
     {
       "name": "Retracted piston",
@@ -369,16 +377,1042 @@
           ]
         }
       },
-      "uuid": "69dae78f-f285-52ba-8253-8e2eb62017ec"
+      "uuid": "69dae78f-f285-52ba-8253-8e2eb62017ec",
+      "visibility": false,
+      "export": false
+    },
+    {
+      "name": "Hull mounting plate",
+      "type": "cube",
+      "visibility": true,
+      "export": true,
+      "rescale": false,
+      "from": [
+        2,
+        1,
+        11
+      ],
+      "to": [
+        14,
+        16,
+        16
+      ],
+      "autouv": 0,
+      "color": 0,
+      "uuid": "2459c3c3-55e9-5833-8217-aa5475425c3c",
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "texture": 0,
+          "uv": [
+            0,
+            0,
+            8,
+            8
+          ]
+        },
+        "east": {
+          "texture": 0,
+          "uv": [
+            0,
+            0,
+            8,
+            8
+          ]
+        },
+        "south": {
+          "texture": 0,
+          "uv": [
+            0,
+            0,
+            8,
+            8
+          ]
+        },
+        "west": {
+          "texture": 0,
+          "uv": [
+            0,
+            0,
+            8,
+            8
+          ]
+        },
+        "up": {
+          "texture": 0,
+          "uv": [
+            0,
+            0,
+            8,
+            8
+          ]
+        },
+        "down": {
+          "texture": 0,
+          "uv": [
+            0,
+            0,
+            8,
+            8
+          ]
+        }
+      }
+    },
+    {
+      "name": "Reinforced mounting saddle",
+      "type": "cube",
+      "visibility": true,
+      "export": true,
+      "rescale": false,
+      "from": [
+        3,
+        2,
+        8
+      ],
+      "to": [
+        13,
+        15,
+        11
+      ],
+      "autouv": 0,
+      "color": 0,
+      "uuid": "3cb47520-d479-5ba2-89d6-86e7b8eb3c51",
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "east": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "south": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "west": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "up": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "down": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        }
+      }
+    },
+    {
+      "name": "Left hinge lug",
+      "type": "cube",
+      "visibility": true,
+      "export": true,
+      "rescale": false,
+      "from": [
+        3.5,
+        12.5,
+        1.75
+      ],
+      "to": [
+        6,
+        16,
+        9
+      ],
+      "autouv": 0,
+      "color": 0,
+      "uuid": "6710d111-bcb9-57f4-86d1-b3af84aada4d",
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "east": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "south": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "west": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "up": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "down": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        }
+      }
+    },
+    {
+      "name": "Right hinge lug",
+      "type": "cube",
+      "visibility": true,
+      "export": true,
+      "rescale": false,
+      "from": [
+        10,
+        12.5,
+        1.75
+      ],
+      "to": [
+        12.5,
+        16,
+        9
+      ],
+      "autouv": 0,
+      "color": 0,
+      "uuid": "aaa88bc7-326f-5e02-ae78-a550fe919ec0",
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "east": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "south": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "west": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "up": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "down": {
+          "texture": 0,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        }
+      }
+    },
+    {
+      "name": "Brace clevis",
+      "type": "cube",
+      "visibility": true,
+      "export": true,
+      "rescale": false,
+      "from": [
+        6.9,
+        3.8,
+        7.7
+      ],
+      "to": [
+        9.1,
+        5.9,
+        10
+      ],
+      "autouv": 0,
+      "color": 0,
+      "uuid": "a8f0ef2a-d87b-52e6-98f6-6825b8c02604",
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "texture": 0,
+          "uv": [
+            8,
+            8,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": 0,
+          "uv": [
+            8,
+            8,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": 0,
+          "uv": [
+            8,
+            8,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": 0,
+          "uv": [
+            8,
+            8,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": 0,
+          "uv": [
+            8,
+            8,
+            16,
+            16
+          ]
+        },
+        "down": {
+          "texture": 0,
+          "uv": [
+            8,
+            8,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "Outer sleeve",
+      "type": "cube",
+      "visibility": true,
+      "export": true,
+      "rescale": false,
+      "from": [
+        6,
+        10,
+        0
+      ],
+      "to": [
+        10,
+        16,
+        4
+      ],
+      "autouv": 0,
+      "color": 0,
+      "uuid": "71c1f625-ab7a-514f-be5d-05a6b5448797",
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "texture": 1,
+          "uv": [
+            0,
+            0,
+            8,
+            8
+          ]
+        },
+        "east": {
+          "texture": 1,
+          "uv": [
+            0,
+            0,
+            8,
+            8
+          ]
+        },
+        "south": {
+          "texture": 1,
+          "uv": [
+            0,
+            0,
+            8,
+            8
+          ]
+        },
+        "west": {
+          "texture": 1,
+          "uv": [
+            0,
+            0,
+            8,
+            8
+          ]
+        },
+        "up": {
+          "texture": 1,
+          "uv": [
+            0,
+            0,
+            8,
+            8
+          ]
+        },
+        "down": {
+          "texture": 1,
+          "uv": [
+            0,
+            0,
+            8,
+            8
+          ]
+        }
+      }
+    },
+    {
+      "name": "Middle sleeve",
+      "type": "cube",
+      "visibility": true,
+      "export": true,
+      "rescale": false,
+      "from": [
+        6.4,
+        7.6,
+        0.4
+      ],
+      "to": [
+        9.6,
+        10,
+        3.6
+      ],
+      "autouv": 0,
+      "color": 0,
+      "uuid": "9233616f-d314-5173-b19b-ea8a0cc3ad30",
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "texture": 1,
+          "uv": [
+            4,
+            1,
+            12,
+            7
+          ]
+        },
+        "east": {
+          "texture": 1,
+          "uv": [
+            4,
+            1,
+            12,
+            7
+          ]
+        },
+        "south": {
+          "texture": 1,
+          "uv": [
+            4,
+            1,
+            12,
+            7
+          ]
+        },
+        "west": {
+          "texture": 1,
+          "uv": [
+            4,
+            1,
+            12,
+            7
+          ]
+        },
+        "up": {
+          "texture": 1,
+          "uv": [
+            4,
+            1,
+            12,
+            7
+          ]
+        },
+        "down": {
+          "texture": 1,
+          "uv": [
+            4,
+            1,
+            12,
+            7
+          ]
+        }
+      }
+    },
+    {
+      "name": "Inner sleeve",
+      "type": "cube",
+      "visibility": true,
+      "export": true,
+      "rescale": false,
+      "from": [
+        6.72,
+        5.6,
+        0.72
+      ],
+      "to": [
+        9.28,
+        7.6,
+        3.28
+      ],
+      "autouv": 0,
+      "color": 0,
+      "uuid": "fab9810f-43b8-5856-990f-05513f0895f9",
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "texture": 1,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "east": {
+          "texture": 1,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "south": {
+          "texture": 1,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "west": {
+          "texture": 1,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "up": {
+          "texture": 1,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        },
+        "down": {
+          "texture": 1,
+          "uv": [
+            8,
+            0,
+            16,
+            8
+          ]
+        }
+      }
+    },
+    {
+      "name": "Folded foot center",
+      "type": "cube",
+      "visibility": true,
+      "export": true,
+      "rescale": false,
+      "from": [
+        3.2,
+        3.0,
+        0
+      ],
+      "to": [
+        12.8,
+        8.2,
+        1.6
+      ],
+      "autouv": 0,
+      "color": 0,
+      "uuid": "f6cab193-3c0d-5e62-b275-bbbf77bf32e0",
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "texture": 1,
+          "uv": [
+            0,
+            8,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": 1,
+          "uv": [
+            0,
+            8,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": 1,
+          "uv": [
+            0,
+            8,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": 1,
+          "uv": [
+            0,
+            8,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": 1,
+          "uv": [
+            0,
+            8,
+            16,
+            16
+          ]
+        },
+        "down": {
+          "texture": 1,
+          "uv": [
+            0,
+            8,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "Folded foot top",
+      "type": "cube",
+      "visibility": true,
+      "export": true,
+      "rescale": false,
+      "from": [
+        4.85,
+        8.2,
+        0
+      ],
+      "to": [
+        11.15,
+        10.4,
+        1.6
+      ],
+      "autouv": 0,
+      "color": 0,
+      "uuid": "e5cee6f6-3db9-5eba-9892-1029f4b2b349",
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "texture": 1,
+          "uv": [
+            1,
+            8,
+            15,
+            16
+          ]
+        },
+        "east": {
+          "texture": 1,
+          "uv": [
+            1,
+            8,
+            15,
+            16
+          ]
+        },
+        "south": {
+          "texture": 1,
+          "uv": [
+            1,
+            8,
+            15,
+            16
+          ]
+        },
+        "west": {
+          "texture": 1,
+          "uv": [
+            1,
+            8,
+            15,
+            16
+          ]
+        },
+        "up": {
+          "texture": 1,
+          "uv": [
+            1,
+            8,
+            15,
+            16
+          ]
+        },
+        "down": {
+          "texture": 1,
+          "uv": [
+            1,
+            8,
+            15,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "Folded foot bottom",
+      "type": "cube",
+      "visibility": true,
+      "export": true,
+      "rescale": false,
+      "from": [
+        4.85,
+        0.8,
+        0
+      ],
+      "to": [
+        11.15,
+        3.0,
+        1.6
+      ],
+      "autouv": 0,
+      "color": 0,
+      "uuid": "24deb36c-0fa3-5e99-bfbb-53e208bfce82",
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "texture": 1,
+          "uv": [
+            1,
+            8,
+            15,
+            16
+          ]
+        },
+        "east": {
+          "texture": 1,
+          "uv": [
+            1,
+            8,
+            15,
+            16
+          ]
+        },
+        "south": {
+          "texture": 1,
+          "uv": [
+            1,
+            8,
+            15,
+            16
+          ]
+        },
+        "west": {
+          "texture": 1,
+          "uv": [
+            1,
+            8,
+            15,
+            16
+          ]
+        },
+        "up": {
+          "texture": 1,
+          "uv": [
+            1,
+            8,
+            15,
+            16
+          ]
+        },
+        "down": {
+          "texture": 1,
+          "uv": [
+            1,
+            8,
+            15,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "name": "Folded brace",
+      "type": "cube",
+      "visibility": true,
+      "export": true,
+      "rescale": false,
+      "from": [
+        7.45,
+        3.45,
+        4.35
+      ],
+      "to": [
+        8.55,
+        12.95,
+        5.45
+      ],
+      "autouv": 0,
+      "color": 0,
+      "uuid": "ba53992b-2eaf-5dad-b275-e7c0d718b6fd",
+      "origin": [
+        8,
+        8.2,
+        4.9
+      ],
+      "faces": {
+        "north": {
+          "texture": 1,
+          "uv": [
+            0,
+            8,
+            8,
+            16
+          ]
+        },
+        "east": {
+          "texture": 1,
+          "uv": [
+            0,
+            8,
+            8,
+            16
+          ]
+        },
+        "south": {
+          "texture": 1,
+          "uv": [
+            0,
+            8,
+            8,
+            16
+          ]
+        },
+        "west": {
+          "texture": 1,
+          "uv": [
+            0,
+            8,
+            8,
+            16
+          ]
+        },
+        "up": {
+          "texture": 1,
+          "uv": [
+            0,
+            8,
+            8,
+            16
+          ]
+        },
+        "down": {
+          "texture": 1,
+          "uv": [
+            0,
+            8,
+            8,
+            16
+          ]
+        }
+      },
+      "rotation": [
+        -45,
+        0,
+        0
+      ]
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "name": "Bottom mount",
+      "uuid": "44ee7c1a-6a8a-44ba-9e89-c3d36c414a02",
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "export": false,
+      "visibility": false
+    },
+    {
+      "name": "Side mount (north)",
+      "uuid": "578de081-b09b-4aa8-b291-5331891b3807",
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "export": true,
+      "visibility": true
+    }
+  ],
   "outliner": [
-    "16c64a0d-a690-5409-b586-799af486a3b7",
-    "8433f074-09ec-59ef-9c0d-e563b7f7b907",
-    "abfc2b17-b994-5c49-9bee-ed4a52b8ad4d",
-    "5a238b5e-e5a3-50fa-92ba-4473a93274ad",
-    "69dae78f-f285-52ba-8253-8e2eb62017ec"
+    {
+      "uuid": "44ee7c1a-6a8a-44ba-9e89-c3d36c414a02",
+      "isOpen": false,
+      "children": [
+        "16c64a0d-a690-5409-b586-799af486a3b7",
+        "8433f074-09ec-59ef-9c0d-e563b7f7b907",
+        "abfc2b17-b994-5c49-9bee-ed4a52b8ad4d",
+        "5a238b5e-e5a3-50fa-92ba-4473a93274ad",
+        "69dae78f-f285-52ba-8253-8e2eb62017ec"
+      ]
+    },
+    {
+      "uuid": "578de081-b09b-4aa8-b291-5331891b3807",
+      "isOpen": true,
+      "children": [
+        "2459c3c3-55e9-5833-8217-aa5475425c3c",
+        "3cb47520-d479-5ba2-89d6-86e7b8eb3c51",
+        "6710d111-bcb9-57f4-86d1-b3af84aada4d",
+        "aaa88bc7-326f-5e02-ae78-a550fe919ec0",
+        "a8f0ef2a-d87b-52e6-98f6-6825b8c02604",
+        "71c1f625-ab7a-514f-be5d-05a6b5448797",
+        "9233616f-d314-5173-b19b-ea8a0cc3ad30",
+        "fab9810f-43b8-5856-990f-05513f0895f9",
+        "f6cab193-3c0d-5e62-b275-bbbf77bf32e0",
+        "e5cee6f6-3db9-5eba-9892-1029f4b2b349",
+        "24deb36c-0fa3-5e99-bfbb-53e208bfce82",
+        "ba53992b-2eaf-5dad-b275-e7c0d718b6fd"
+      ]
+    }
   ],
   "textures": [
     {
@@ -392,7 +1426,20 @@
       "particle": true,
       "internal": true,
       "uuid": "f0124b06-7040-5c17-9fb3-49f6d9a8c9c2",
-      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAiUlEQVR42mNMyylhwAbevXuHVZyFgYHh3Lmz7h6ecKGdO7YbGRmbmZth1cCYllMiKiaGJvr61StcNjAxkAhor4EF4ksZGRm40JMnT4yMjB8/fohTg5GRMbKQmJg4AwODrKw8dg1Pn78gyUmMDAwM0+YuJVJ1VnI0iqd19XQxFV2+cnWQxwPtNQAA9x4kOnrvSi8AAAAASUVORK5CYII="
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAjUlEQVR4nGPMycn7z4AHvHv3Dp80AwuIOHfuHIOHhweKxI4dOxiMjIwYzM3N8RrACHKBmJgYVslXr14RdAETA4WAacANYIEFmIyMDIrEkydPwIH4+PFjwgYYGRlhSMACVlZWFr8Bz58/Z6AEMDIwMP2fO3cuWZqTk5MxA1FPTw+nhitXrgzCaGQa+gYAANnqJzubD7BiAAAAAElFTkSuQmCC"
+    },
+    {
+      "name": "landing_leg_stowed.png",
+      "path": "assets/blockspaceprogram/textures/block/landing_leg_stowed.png",
+      "folder": "block",
+      "namespace": "blockspaceprogram",
+      "id": "stowed",
+      "uv_width": 16,
+      "uv_height": 16,
+      "particle": false,
+      "internal": true,
+      "uuid": "156e7fa4-ad99-44f8-9e34-dd6f40dd49db",
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAe0lEQVR4nN2SQQrAIAwEY4gv8JOl7/UnHhdNiaiXggdzKFQQEmZdMJtwXbfWWomZqbVGVotI7wFQjJF2XFJK5DIA8BKo6hLY2XG2xnP5cwOxgYQQ1h+tnkMagj0vpfhSyDkfPZxcbA9cBgCO8l9c/7EH7ST/wfseeFJ4AGcwE7j6DfudAAAAAElFTkSuQmCC"
     }
   ]
 }

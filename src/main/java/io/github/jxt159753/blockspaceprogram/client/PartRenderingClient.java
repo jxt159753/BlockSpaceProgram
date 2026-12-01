@@ -181,7 +181,7 @@ public final class PartRenderingClient {
                 for (int index = 0; index < design.nodes().size(); index++) {
                     var node = design.nodes().get(index);
                     if (node.part() != null || node.shell() != null && !damage.get(index)) {
-                        AssemblyViewport.renderPart(node, poses, buffers, light);
+                        AssemblyViewport.renderPart(node, poses, buffers, light, entity.isFlyingShip());
                     }
                 }
                 if (entity.isFlyingShip()) {
