@@ -1,0 +1,8 @@
+{
+  "vertex": "blockspaceprogram:orbit_map_stroke",
+  "fragment": "blockspaceprogram:orbit_map_stroke",
+  "attributes": ["Position", "Color"],
+  "uniforms": [
+    { "name": "Ink", "type": "float", "count": 1, "values": [1] }
+  ]
+}
