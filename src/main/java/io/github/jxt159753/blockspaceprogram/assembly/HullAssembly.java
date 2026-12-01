@@ -637,7 +637,8 @@ public final class HullAssembly {
             }
             double distance;
             if (node.hull() != null) {
-                distance = node.hull().commandSeats().stream().mapToDouble(pos -> node.point(Vec3.atCenterOf(pos)).distanceToSqr(click))
+                distance = node.hull().commandSeats().stream()
+                        .mapToDouble(seat -> node.point(Vec3.atCenterOf(seat.pos())).distanceToSqr(click))
                         .min().orElse(Double.POSITIVE_INFINITY);
             } else {
                 distance = node.part().blocks().stream().filter(block -> block.state().is(PartType.COMMAND_SEATS))

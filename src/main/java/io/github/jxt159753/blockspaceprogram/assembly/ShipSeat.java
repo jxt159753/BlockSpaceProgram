@@ -1,6 +1,10 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
+import io.github.jxt159753.blockspaceprogram.part.BakedPart.StructureBlock;
+import io.github.jxt159753.blockspaceprogram.part.PartType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.jetbrains.annotations.Nullable;
 
 record ShipSeat(int node, int slot) {
@@ -33,7 +37,28 @@ record ShipSeat(int node, int slot) {
 
     @Nullable BlockPos hullBlock(ShipDesign design) {
         var part = design.nodes().get(node);
-        return part.hull() == null ? null : part.hullOrigin().offset(part.hull().commandSeats().get(slot));
+        return part.hull() == null ? null : part.hullOrigin().offset(part.hull().commandSeats().get(slot).pos());
+    }
+
+    @Nullable Direction forward(ShipDesign design) {
+        var part = design.nodes().get(node);
+        var seat = part.hull() == null ? bakedSeat(part) : part.hull().commandSeats().get(slot);
+        if (seat == null) {
+            return null;
+        }
+        var state = seat.state();
+        var facing = state.getOptionalValue(BlockStateProperties.HORIZONTAL_FACING)
+                .or(() -> state.getOptionalValue(BlockStateProperties.FACING)).orElse(null);
+        if (facing == null || !facing.getAxis().isHorizontal()) {
+            return null;
+        }
+        var forward = part.pose().rotation().rotate(facing);
+        return forward.getAxis().isHorizontal() ? forward : null;
+    }
+
+    @Nullable static StructureBlock bakedSeat(ShipDesign.Node node) {
+        return node.part().blocks().stream().filter(block -> block.state().is(PartType.COMMAND_SEATS))
+                .findFirst().orElse(null);
     }
 
     @Nullable static ShipSeat atHullBlock(ShipDesign design, BlockPos block) {
@@ -41,9 +66,12 @@ record ShipSeat(int node, int slot) {
         for (int index = 0; index < nodes.size(); index++) {
             var node = nodes.get(index);
             if (node.hull() != null) {
-                int slot = node.hull().commandSeats().indexOf(block.subtract(node.hullOrigin()));
-                if (slot >= 0) {
-                    return new ShipSeat(index, slot);
+                var seats = node.hull().commandSeats();
+                var local = block.subtract(node.hullOrigin());
+                for (int slot = 0; slot < seats.size(); slot++) {
+                    if (seats.get(slot).pos().equals(local)) {
+                        return new ShipSeat(index, slot);
+                    }
                 }
             }
         }

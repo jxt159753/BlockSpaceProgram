@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.LongArrayTag;
@@ -36,6 +37,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
@@ -179,6 +181,7 @@ public final class AssembledShipEntity extends Entity {
     }
 
     public static void registerFlight() {
+        NeoForge.EVENT_BUS.addListener(AssembledShipEntity::onPlayerTick);
         if (ModList.get().isLoaded("sable")) {
             SableShipFlight.register();
         }
@@ -605,6 +608,9 @@ public final class AssembledShipEntity extends Entity {
             var design = design();
             localRenderBounds = design == null ? null : design.bounds();
             reapplyPosition();
+            if (level().isClientSide) {
+                getPassengers().forEach(passenger -> updateSeatBodyYaw(passenger, true));
+            }
         } else if (LAUNCH_ROTATION.equals(key)) {
             reapplyPosition();
         } else if (FLYING.equals(key)) {
@@ -707,6 +713,38 @@ public final class AssembledShipEntity extends Entity {
         return new Vec3(entityData.get(SEAT));
     }
 
+    private static void onPlayerTick(PlayerTickEvent.Post event) {
+        var player = event.getEntity();
+        if (player.getVehicle() instanceof AssembledShipEntity ship) {
+            ship.updateSeatBodyYaw(player, false);
+        }
+    }
+
+    @Nullable
+    public Direction seatForward(Player player) {
+        var design = design();
+        if (design == null || !seats.contains(player.getStringUUID())) {
+            return null;
+        }
+        var seat = assignedSeat(player);
+        // Sable applies the ship pose to both the seat and the passenger model.
+        return seat.existsIn(design) ? seat.forward(design) : null;
+    }
+
+    private void updateSeatBodyYaw(Entity passenger, boolean initialize) {
+        if (!(passenger instanceof Player player)) {
+            return;
+        }
+        var forward = seatForward(player);
+        if (forward == null) {
+            return;
+        }
+        player.setYBodyRot(SeatBodyYaw.resolve(forward.toYRot(), player.getYHeadRot()));
+        if (initialize) {
+            player.yBodyRotO = player.yBodyRot;
+        }
+    }
+
     ShipSeat assignedSeat(Entity passenger) {
         return ShipSeat.fromId(seats.getInt(passenger.getStringUUID()));
     }
@@ -799,6 +837,7 @@ public final class AssembledShipEntity extends Entity {
             }
         }
         super.addPassenger(passenger);
+        updateSeatBodyYaw(passenger, true);
     }
 
     public boolean tryDismountFromHull(ServerPlayer player, Runnable dismount) {

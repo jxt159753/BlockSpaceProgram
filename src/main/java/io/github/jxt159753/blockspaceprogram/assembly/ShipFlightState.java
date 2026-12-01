@@ -263,7 +263,7 @@ final class ShipFlightState {
     static Vec3 seat(ShipDesign design, ShipSeat seat) {
         var root = design.nodes().get(seat.node());
         if (root.hull() != null) {
-            return root.point(Vec3.atCenterOf(root.hull().commandSeats().get(seat.slot())).add(0, 0.55, 0));
+            return root.point(Vec3.atCenterOf(root.hull().commandSeats().get(seat.slot()).pos()).add(0, 0.55, 0));
         }
         var cabin = root.bounds();
         Vec3 marker = bakedSeatMarker(root);
@@ -290,8 +290,8 @@ final class ShipFlightState {
     }
 
     private static Vec3 bakedSeatMarker(ShipDesign.Node node) {
-        return node.part().blocks().stream().filter(block -> block.state().is(PartType.COMMAND_SEATS))
-                .map(block -> node.point(Vec3.atCenterOf(block.pos()))).findFirst().orElseGet(() -> node.bounds().getCenter());
+        var seat = ShipSeat.bakedSeat(node);
+        return seat == null ? node.bounds().getCenter() : node.point(Vec3.atCenterOf(seat.pos()));
     }
 
     private static Vec3 exposedSeat(ShipDesign design, Vec3 marker, Direction direction) {

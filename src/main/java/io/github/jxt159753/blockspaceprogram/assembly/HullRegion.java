@@ -45,9 +45,9 @@ public final class HullRegion {
     private final LongSet cells;
     private final AABB bounds;
     private final double mass;
-    private final List<BlockPos> commandSeats;
+    private final List<StructureBlock> commandSeats;
 
-    private HullRegion(Storage storage, LongSet cells, AABB bounds, double mass, List<BlockPos> commandSeats) {
+    private HullRegion(Storage storage, LongSet cells, AABB bounds, double mass, List<StructureBlock> commandSeats) {
         this.storage = storage;
         this.cells = cells;
         this.bounds = bounds;
@@ -111,7 +111,7 @@ public final class HullRegion {
         AABB box = null;
         double total = 0;
         double fuel = 0;
-        var seats = new ArrayList<BlockPos>();
+        var seats = new ArrayList<StructureBlock>();
         for (int i = 0; i < positions.size(); i++) {
             int material = indices.getInt(i);
             long position = positions.getLong(i);
@@ -123,7 +123,7 @@ public final class HullRegion {
             fuel += block.fuelCapacity();
             var pos = BlockPos.of(position);
             if (block.commandSeat()) {
-                seats.add(pos);
+                seats.add(new StructureBlock(pos, block.state()));
             }
             var cell = new AABB(pos);
             box = box == null ? cell : box.minmax(cell);
@@ -162,7 +162,7 @@ public final class HullRegion {
         return storage.summary().orElse(null);
     }
 
-    List<BlockPos> commandSeats() {
+    List<StructureBlock> commandSeats() {
         return commandSeats;
     }
 
@@ -182,7 +182,8 @@ public final class HullRegion {
         var palette = storage.palette().stream()
                 .map(material -> new Material(material.state().rotate(rotation), material.mass(), material.fuelCapacity(),
                         material.commandSeat())).toList();
-        var seats = commandSeats.stream().map(pos -> pos.rotate(rotation).offset(shift)).toList();
+        var seats = commandSeats.stream().map(seat -> new StructureBlock(
+                seat.pos().rotate(rotation).offset(shift), seat.state().rotate(rotation))).toList();
         return new HullRegion(new Storage(palette, LongList.of(positions), storage.indices(),
                 storage.summary().map(summary -> summary.rotateYaw(axes))), new LongOpenHashSet(positions),
                 PartPose.rotateBounds(axes, bounds), mass, seats);
