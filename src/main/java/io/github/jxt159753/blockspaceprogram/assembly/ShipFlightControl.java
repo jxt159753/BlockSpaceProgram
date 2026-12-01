@@ -27,6 +27,12 @@ public interface ShipFlightControl {
 
     boolean requestStage();
 
+    FuelTransfer.Reading fuelStatus();
+
+    boolean startFuelTransfer(long layout, int source, int target);
+
+    boolean stopFuelTransfer(long layout);
+
     /** Keeps one remote controller and its ship loaded while the supplied connection is live. */
     RemoteResult claimRemote(BooleanSupplier connection);
 

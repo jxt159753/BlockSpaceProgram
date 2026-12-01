@@ -20,7 +20,7 @@ final class FuelTransferScreen extends Screen {
     private static final int LEFT = 8;
     private static final int TOP = 8;
     private static final int ROW_TOP = TOP + 42;
-    private static final int ROW_HEIGHT = 32;
+    private static final int ROW_HEIGHT = 43;
     private static final int SOURCE_COLOR = 0xFF40D4FF;
     private static final int TARGET_COLOR = 0xFFFFAB42;
     private static final int TEXT_COLOR = 0xFFE7EBF1;
@@ -71,7 +71,8 @@ final class FuelTransferScreen extends Screen {
 
     @Override
     public void tick() {
-        if (minecraft.player == null || minecraft.player.getVehicle() != ship || !ship.isFlyingShip()) {
+        if (minecraft.player == null || !minecraft.player.isAlive() || minecraft.player.isSpectator()
+                || minecraft.player.getVehicle() != ship || !ship.isFlyingShip()) {
             onClose();
             return;
         }
@@ -202,7 +203,7 @@ final class FuelTransferScreen extends Screen {
         graphics.fill(LEFT, TOP, right, TOP + 2, 0xFF5E738B);
         graphics.drawString(font, title, LEFT + 7, TOP + 7, TEXT_COLOR);
         Component condition = reading == null ? text("loading")
-                : reading.order() == null ? text("idle") : text("running", reading.order().source() + 1, reading.order().target() + 1);
+                : reading.order() == null ? text("idle") : text("running", reading.order().source(), reading.order().target());
         graphics.drawString(font, condition, LEFT + 7, TOP + 19, reading != null && reading.order() != null ? SOURCE_COLOR : TEXT_COLOR);
         if (reading != null) {
             graphics.drawString(font, text("delta_v", amount(reading.deltaV())), LEFT + 7, TOP + 30, TEXT_COLOR);
@@ -222,45 +223,43 @@ final class FuelTransferScreen extends Screen {
         int x = LEFT + 7;
         int barWidth = panelWidth - 89;
         graphics.fill(LEFT + 4, y, LEFT + panelWidth - 4, y + ROW_HEIGHT - 2, 0xAA253245);
-        String label = label(segment).getString();
-        graphics.drawString(font, font.plainSubstrByWidth(label, barWidth), x, y + 3, color);
-        graphics.drawString(font, text("amount", amount(segment.fuel()), amount(segment.capacity())), x, y + 13, TEXT_COLOR);
-        graphics.fill(x, y + 24, x + barWidth, y + 27, 0xFF0D141E);
+        var stage = segment.separationStage() < 0 ? text("unassigned") : text("stage", segment.separationStage() + 1);
+        var label = text("segment", segment.id()).append("  ").append(stage);
+        graphics.drawString(font, label, x, y + 3, color);
+        graphics.drawString(font, sizeLabel(segment), x, y + 14, TEXT_COLOR);
+        graphics.drawString(font, text("amount", amount(segment.fuel()), amount(segment.capacity())), x, y + 25, TEXT_COLOR);
+        graphics.fill(x, y + 35, x + barWidth, y + 38, 0xFF0D141E);
         if (segment.capacity() > 0) {
             int filled = (int) Math.round(barWidth * (segment.fuel() / segment.capacity()));
-            graphics.fill(x, y + 24, x + filled, y + 27, color);
+            graphics.fill(x, y + 35, x + filled, y + 38, color);
         }
     }
 
-    private Component label(FuelTransfer.Segment segment) {
-        var label = text("segment", segment.id() + 1);
-        label.append("  ").append(segment.separationStage() >= 0 ? text("stage", segment.separationStage() + 1) : text("unassigned"));
-        if (design != null) {
-            int parts = 0;
-            int blocks = 0;
-            for (int id : segment.nodes()) {
-                if (id < 0 || id >= design.nodes().size()) {
-                    continue;
-                }
-                var node = design.nodes().get(id);
-                if (node.hull() == null) {
-                    parts++;
-                } else {
-                    blocks += node.hull().size();
-                }
+    private Component sizeLabel(FuelTransfer.Segment segment) {
+        if (design == null) {
+            return Component.empty();
+        }
+        int parts = 0;
+        int blocks = 0;
+        for (int id : segment.nodes()) {
+            if (id < 0 || id >= design.nodes().size()) {
+                continue;
             }
-            if (blocks > 0) {
-                label.append("  ").append(text("blocks", blocks));
-            }
-            if (parts > 0) {
-                label.append("  ").append(text("parts", parts));
+            var node = design.nodes().get(id);
+            if (node.hull() == null) {
+                parts++;
+            } else {
+                blocks += node.hull().size();
             }
         }
-        return label;
+        if (blocks == 0) {
+            return text("parts", parts);
+        }
+        return parts == 0 ? text("blocks", blocks) : text("blocks", blocks).append(" · ").append(text("parts", parts));
     }
 
-    private static String amount(double kg) {
-        return String.format(Locale.ROOT, "%.1f", kg);
+    private static String amount(double value) {
+        return String.format(Locale.ROOT, "%.1f", value);
     }
 
     private static MutableComponent text(String key, Object... arguments) {

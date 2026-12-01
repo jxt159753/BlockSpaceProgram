@@ -192,6 +192,9 @@ public final class SableShipFlight implements ShipFlightControl {
                             flight.probeHullImpacts();
                         }
                         flight.applyDamage();
+                        if (lastSubstep) {
+                            flight.finishFuelTick();
+                        }
                     }
                 }
             }
@@ -199,7 +202,7 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     private void applyDamage() {
-        var hits = state.applyDamage(body);
+        var hits = state.applyDamage();
         if (hits.isEmpty()) {
             return;
         }
@@ -276,7 +279,7 @@ public final class SableShipFlight implements ShipFlightControl {
         return flight;
     }
 
-    private static SableShipFlight spawn(AssembledShipEntity ship, ServerLevel level, ShipDesign design,
+    static SableShipFlight spawn(AssembledShipEntity ship, ServerLevel level, ShipDesign design,
             ShipFlightState state, Vector3dc origin, Quaterniondc orientation) {
         var body = ShipCollisionBody.spawn(level, ship.getName().getString(), state.cells(), state.hull(), state.airMass(),
                 origin, orientation);
@@ -498,7 +501,8 @@ public final class SableShipFlight implements ShipFlightControl {
     public static boolean isCoasting(ServerLevel level) {
         var flights = LEVELS.get(level);
         return flights == null || flights.active.values().stream().filter(SableShipFlight::isActive)
-                .noneMatch(flight -> flight.stageRequested || flight.controls.requestsThrust(flight.keys));
+                .noneMatch(flight -> flight.stageRequested || flight.controls.requestsThrust(flight.keys)
+                        || flight.state.fuelTransfer().order() != null);
     }
 
     public static void freezeOrbitalPhysics(ServerLevel level, boolean freeze) {
@@ -1106,6 +1110,28 @@ public final class SableShipFlight implements ShipFlightControl {
 
     Propellant propellant() {
         return new Propellant(state.remainingFuel(), state.remainingElectric());
+    }
+
+    @Override
+    public FuelTransfer.Reading fuelStatus() {
+        return state.fuelTransfer().reading(state.remainingDeltaV(ship.design(), mass()));
+    }
+
+    @Override
+    public boolean startFuelTransfer(long layout, int source, int target) {
+        return isActive() && state.fuelTransfer().start(layout, source, target);
+    }
+
+    @Override
+    public boolean stopFuelTransfer(long layout) {
+        return isActive() && state.fuelTransfer().stop(layout);
+    }
+
+    private void finishFuelTick() {
+        if (state.fuelTransfer().order() != null) {
+            state.transferFuel(ShipServerConfig.FUEL_TRANSFER_RATE.get() * GAME_TICK_SECONDS);
+        }
+        state.commitFuelMass(body);
     }
 
     boolean isDebris() {
@@ -2010,13 +2036,12 @@ public final class SableShipFlight implements ShipFlightControl {
         }
         var rcsImpulse = new Vector3d();
         var rcsMoment = new Vector3d();
-        var depletion = state.burn(throttle, Math.min(1, pressure), seconds, body, impulse, moment,
+        var depletion = state.burn(throttle, Math.min(1, pressure), seconds, impulse, moment,
                 rcs == null ? List.of() : rcs.firings(), rcsImpulse, rcsMoment);
         fuelDepleted |= depletion.fuel();
         electricDepleted |= depletion.electric();
         thrust = impulse.length() / seconds;
 
-        massData = subLevel.getMassTracker();
         boolean lifting = orientation.transform(impulse, new Vector3d()).dot(gravityVector)
                 < -massData.getMass() * gravity * gravity * seconds;
         var center = new Vector3d(massData.getCenterOfMass()).sub(origin.getX(), origin.getY(), origin.getZ());
