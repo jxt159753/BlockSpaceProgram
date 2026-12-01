@@ -1,0 +1,59 @@
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
+
+abstract class PrepareAttitudeRateSources extends DefaultTask {
+    @InputDirectory @PathSensitive(PathSensitivity.RELATIVE)
+    abstract DirectoryProperty getBaseSources()
+
+    @InputFile @PathSensitive(PathSensitivity.NONE)
+    abstract RegularFileProperty getIntegrationPatch()
+
+    @OutputDirectory
+    abstract DirectoryProperty getPatchedSources()
+
+    @Inject
+    abstract FileSystemOperations getFiles()
+
+    @Inject
+    abstract ExecOperations getProcesses()
+
+    @TaskAction
+    void prepare() {
+        files.sync {
+            from baseSources
+            into patchedSources
+        }
+        File output = patchedSources.get().asFile
+        String patch = integrationPatch.get().asFile.getText('UTF-8').replace('\r\n', '\n')
+        processes.exec {
+            workingDir output
+            environment 'GIT_CEILING_DIRECTORIES', output.parent
+            standardInput = new ByteArrayInputStream(patch.getBytes('UTF-8'))
+            commandLine 'git', 'apply', '--ignore-space-change', '-'
+        }
+    }
+}
+
+def experiment = 'experiments/attitude-rate-control'
+def run = providers.gradleProperty('attitudeRateControlRun').getOrElse('sable')
+def verify = providers.gradleProperty('attitudeRateControlVerify').isPresent()
+
+def prepare = tasks.register('prepareAttitudeRateSources', PrepareAttitudeRateSources) {
+    baseSources = layout.projectDirectory.dir('src/main/java')
+    integrationPatch = layout.projectDirectory.file("${experiment}/integration.patch")
+    patchedSources = layout.buildDirectory.dir('generated/attitudeRateSources')
+}
+sourceSets.main.java.setSrcDirs(["${experiment}/java"])
+sourceSets.main.java.srcDir(prepare.flatMap { it.patchedSources })
+sourceSets.test.java.srcDir "${experiment}/test"
+
+neoForge.runs.register('attitudeRateControlServer') {
+    server()
+    gameDirectory = file("runs/attitudeRateControl/${run}")
+    programArgument '--nogui'
+    systemProperty 'bsp.attitudeRateControl.verify', verify.toString()
+}
+
+tasks.named('runAttitudeRateControlServer', JavaExec) {
+    standardInput = System.in
+}
