@@ -1,6 +1,19 @@
 {
   "values": [
     "blockspaceprogram:launch_pad",
-    "minecraft:scaffolding"
+    "minecraft:scaffolding",
+    "#minecraft:dirt",
+    "#minecraft:sand",
+    "#minecraft:base_stone_overworld",
+    "#minecraft:base_stone_nether",
+    "#minecraft:terracotta",
+    "#c:ores",
+    "minecraft:gravel",
+    "minecraft:clay",
+    "minecraft:snow_block",
+    "minecraft:bedrock",
+    "minecraft:end_stone",
+    "#minecraft:small_flowers",
+    "#minecraft:tall_flowers"
   ]
 }

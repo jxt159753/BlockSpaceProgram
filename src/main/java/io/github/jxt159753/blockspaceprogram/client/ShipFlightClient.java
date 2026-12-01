@@ -20,8 +20,11 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
@@ -102,9 +105,36 @@ public final class ShipFlightClient {
     }
 
     @SubscribeEvent
-    public static void renderParachutes(RenderLevelStageEvent event) {
+    public static void renderLandingEquipment(RenderLevelStageEvent event) {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES && ModList.get().isLoaded("sable")) {
             SableParachuteRenderer.render(event);
+            SableLandingLegRenderer.render(event);
+        }
+    }
+
+    @SubscribeEvent
+    public static void beginLandingEquipmentFrame(RenderFrameEvent.Pre event) {
+        if (ModList.get().isLoaded("sable")) {
+            boolean paused = Minecraft.getInstance().isPaused();
+            SableParachuteRenderer.beginFrame(paused);
+            SableLandingLegRenderer.beginFrame(paused);
+        }
+    }
+
+    @SubscribeEvent
+    public static void removeLandingEquipment(EntityLeaveLevelEvent event) {
+        if (event.getLevel().isClientSide() && event.getEntity() instanceof AssembledShipEntity ship
+                && ModList.get().isLoaded("sable")) {
+            SableParachuteRenderer.remove(ship);
+            SableLandingLegRenderer.remove(ship);
+        }
+    }
+
+    @SubscribeEvent
+    public static void clearLandingEquipment(LevelEvent.Unload event) {
+        if (event.getLevel().isClientSide() && ModList.get().isLoaded("sable")) {
+            SableParachuteRenderer.clear();
+            SableLandingLegRenderer.clear();
         }
     }
 

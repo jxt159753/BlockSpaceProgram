@@ -19,10 +19,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Direction.Axis;
 import net.minecraft.core.Holder;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.Registry;
@@ -99,17 +101,100 @@ public class HullFairingsTest {
     }
 
     @Test
-    public void oddFairingRotatesOntoTheOtherLobeExceptForTheAxis() {
-        var partition = HullAssembly.split(rocket(5, 0));
-        var first = partition.regions().get(partition.owners().get(new BlockPos(2, 8, 2))).keySet();
-        int opposite = partition.owners().get(new BlockPos(0, 2, 0));
-        var second = partition.regions().get(opposite).keySet();
-        assertEquals(51, first.size());
-        assertEquals(48, second.size());
-        var rotated = first.stream().filter(pos -> pos.getX() != 2 || pos.getZ() != 2)
-                .map(pos -> new BlockPos(4 - pos.getX(), pos.getY(), 4 - pos.getZ()))
-                .collect(java.util.stream.Collectors.toSet());
-        assertEquals(second, rotated);
+    public void evenFairingCanSwapItsCutAndEjectionAxes() {
+        var structure = rocket(6, 2);
+        var defaultDesign = design(HullAssembly.split(structure));
+        var switchedDesign = design(HullAssembly.split(structure, BlockPos.ZERO, Map.of(new BlockPos(0, 2, 0), Axis.Z)));
+        assertFairingDirection(defaultDesign, Direction.UP, Axis.Z);
+        assertFairingDirection(switchedDesign, Direction.UP, Axis.X);
+    }
+
+    @Test
+    public void oddFairingRotatesOntoTheOtherLobeExceptForTheAxisWithEitherSeam() {
+        var structure = rocket(5, 0);
+        for (var seam : List.of(Axis.X, Axis.Z)) {
+            var partition = HullAssembly.split(structure, BlockPos.ZERO, Map.of(new BlockPos(0, 2, 0), seam));
+            var first = partition.regions().get(partition.owners().get(new BlockPos(2, 8, 2))).keySet();
+            int opposite = partition.owners().get(new BlockPos(0, 2, 0));
+            var second = partition.regions().get(opposite).keySet();
+            var onAxis = first.stream().filter(pos -> pos.getX() == 2 && pos.getZ() == 2).toList();
+            assertEquals(51, first.size());
+            assertEquals(48, second.size());
+            assertEquals(first.size() - second.size(), onAxis.size());
+            var rotated = first.stream().filter(pos -> !onAxis.contains(pos))
+                    .map(pos -> new BlockPos(4 - pos.getX(), pos.getY(), 4 - pos.getZ()))
+                    .collect(Collectors.toSet());
+            assertEquals(second, rotated);
+            var positive = seam == Axis.X ? new BlockPos(0, 2, 4) : new BlockPos(4, 2, 0);
+            assertTrue(first.contains(positive));
+        }
+    }
+
+    @Test
+    public void horizontalFairingCanEjectSidewaysOrVertically() {
+        var structure = new LinkedHashMap<BlockPos, BlockState>();
+        rocket(6, 0).forEach((pos, state) -> structure.put(new BlockPos(pos.getY(), pos.getX(), pos.getZ()),
+                state.getBlock() == separator.getBlock() ? state.setValue(BlockStateProperties.FACING, Direction.EAST) : state));
+        var defaultDesign = design(HullAssembly.split(structure));
+        assertFairingDirection(defaultDesign, Direction.EAST, Axis.Z);
+        var id = HullFairings.groups(defaultDesign).getFirst().id(defaultDesign);
+        var switchedDesign = design(HullAssembly.split(structure, BlockPos.ZERO, Map.of(id, Axis.Z)));
+        assertFairingDirection(switchedDesign, Direction.EAST, Axis.Y);
+    }
+
+    @Test
+    public void missingFairingIdUsesTheDefaultSeam() {
+        var structure = rocket(6, 2);
+        var defaultSplit = HullAssembly.split(structure);
+        var id = new BlockPos(0, 2, 0);
+        assertEquals(defaultSplit, HullAssembly.split(structure, BlockPos.ZERO, Map.of(id.above(), Axis.Z)));
+        assertEquals(defaultSplit, HullAssembly.split(structure, BlockPos.ZERO, Map.of(id, Axis.Y)));
+    }
+
+    @Test
+    public void switchingOneFairingKeepsBothStagesWhenTheNodeIndicesChange() {
+        var structure = new LinkedHashMap<BlockPos, BlockState>();
+        layer(structure, 0, 0, 8, 0, core, false);
+        for (int offset : List.of(0, 5)) {
+            for (int x = offset; x < offset + 3; x++) {
+                structure.put(new BlockPos(x, 1, 0), panel);
+            }
+            structure.put(new BlockPos(offset, 1, 1), panel);
+            structure.put(new BlockPos(offset + 2, 1, 1), panel);
+        }
+
+        var original = design(HullAssembly.split(structure));
+        var previous = HullFairings.groups(original);
+        assertEquals(3, previous.getFirst().nodes().size());
+        var staged = new ShipDesign(original.nodes(), original.links(), 5)
+                .moveSeparator(previous.getFirst().links().getFirst(), 2)
+                .moveSeparator(previous.getLast().links().getFirst(), 3);
+
+        var rebuilt = design(HullAssembly.split(structure, BlockPos.ZERO, Map.of(previous.getFirst().id(original), Axis.Z)));
+        var next = HullFairings.groups(rebuilt);
+        assertEquals(2, next.getFirst().nodes().size());
+        assertEquals(previous.getLast().id(original), next.getLast().id(rebuilt));
+        var retained = HullFairings.retainStages(staged, rebuilt, previous.getFirst(), next.getFirst());
+        assertEquals(5, retained.stageCount());
+        assertTrue(stages(retained, next.getFirst()).stream().allMatch(stage -> stage == 2));
+        assertTrue(stages(retained, next.getLast()).stream().allMatch(stage -> stage == 3));
+    }
+
+    private static void assertFairingDirection(ShipDesign design, Direction axis, Axis side) {
+        var fairing = HullFairings.groups(design).getFirst();
+        assertEquals(axis, fairing.axis());
+        assertEquals(List.of(68, 68), fairing.nodes().stream().map(index -> design.nodes().get(index).hull().size()).toList());
+        var betweenLobes = fairing.links().stream().map(design.links()::get)
+                .filter(link -> link.other(fairing.support()) == -1).flatMap(link -> link.cutFaces().stream()).toList();
+        assertEquals(20, betweenLobes.size());
+        assertTrue(betweenLobes.stream().allMatch(face -> face.normal().getAxis() == side));
+        var ejections = fairing.ejections(design);
+        var directions = ejections.stream().map(ejection -> {
+            var direction = ejection.direction();
+            return side.choose(direction.x, direction.y, direction.z);
+        }).sorted().toList();
+        assertEquals(-1.0, directions.getFirst(), 1.0e-9);
+        assertEquals(1.0, directions.getLast(), 1.0e-9);
     }
 
     @Test
@@ -221,7 +306,7 @@ public class HullFairingsTest {
 
     private static AssemblyNetworking.ConfirmHull confirmation(ShipDesign design, List<Integer> separators) {
         return new AssemblyNetworking.ConfirmHull(0, 0, design.stageCount(), design.nodes().stream()
-                .map(node -> new AssemblyNetworking.NodeStages(node.engineStage(), node.parachuteStage())).toList(), separators);
+                .map(node -> new AssemblyNetworking.NodeStages(node.engineStage(), node.parachuteStage())).toList(), separators, Map.of());
     }
 
     private static ShipDesign design(HullAssembly.Partition partition) {

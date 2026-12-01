@@ -1,97 +1,308 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.PartPose;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
+import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout;
+import io.github.jxt159753.blockspaceprogram.client.ReentryFlameMesh.Ribbon;
+import io.github.jxt159753.blockspaceprogram.client.ReentryFlameMesh.ShockVertex;
+import io.github.jxt159753.blockspaceprogram.client.ReentryProjection.Box;
+import io.github.jxt159753.blockspaceprogram.client.ReentryProjection.DirectionBin;
+import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Quaterniond;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
 import org.joml.Vector3f;
-import org.joml.Vector3fc;
 
 final class ReentryFlameRenderer {
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID,
             "textures/effect/reentry_flame.png");
-    private static final RenderType TRANSLUCENT = RenderType.entityTranslucentEmissive(TEXTURE, false);
-    private static final RenderType CUTOUT = RenderType.entityCutoutNoCull(TEXTURE);
-    private static final int SIDES = 20;
-    private static final float[] RADIUS = {0.08F, 0.67F, 1.12F, 1.26F};
-    private static final float[] V = {0, 0.15F, 0.38F, 1};
-    private static final float NOSE_OVERHANG = 1.10F;
-    private static final float TAIL_OVERHANG = 2.1F;
-    private static final float EDGE_MARGIN = 0.22F;
-    private static final float RIPPLE = 0.055F;
-    private static final float SECONDARY_RIPPLE = 0.028F;
+    private static final RenderType ADDITIVE = RenderType.create("bsp_reentry_flame", DefaultVertexFormat.NEW_ENTITY,
+            VertexFormat.Mode.QUADS, 1536, false, false, RenderType.CompositeState.builder()
+                    .setShaderState(RenderStateShard.RENDERTYPE_EYES_SHADER)
+                    .setTextureState(new RenderStateShard.TextureStateShard(TEXTURE, true, false))
+                    .setTransparencyState(RenderStateShard.LIGHTNING_TRANSPARENCY)
+                    .setCullState(RenderStateShard.NO_CULL)
+                    .setWriteMaskState(RenderStateShard.COLOR_WRITE)
+                    .createCompositeState(false));
+    private static final MultiBufferSource.BufferSource AFTER_SKY = MultiBufferSource.immediate(new ByteBufferBuilder(1536));
+    private static final Map<AssembledShipEntity, FlameState> SHAPES = new WeakHashMap<>();
+
+    private static final float TICKS_PER_SECOND = 20;
+    private static final double WIND_BLEND_TICKS = 0.25 * TICKS_PER_SECOND;
+    private static final double SHAPE_BLEND_TICKS = 1.5;
+    private static final int CACHED_DIRECTIONS = 4;
+    private static final float WAKE_THRESHOLD = 0.30F;
+    private static final float MIN_WAKE_LENGTH = 1.5F;
+    private static final float MAX_WAKE_LENGTH = 4;
+    private static final float WAKE_MARGIN = 1.0F;
+    private static final float FLOW_LENGTHS_PER_SECOND = 2.3F;
+    private static final float FLOW_REPEATS = 2.5F;
+    private static final int WHITE_HOT = 0xFFF2C0;
+    private static final int ORANGE = 0xFF8A2A;
+    private static final Section[] WAKE = {
+            new Section(0,    0.23F, ORANGE),
+            new Section(.10F, 0.76F, 0xFF9B42),
+            new Section(.36F, 0.54F, ORANGE),
+            new Section(.70F, 0.20F, 0xC54335),
+            new Section(1,    0,     0xB03070)
+    };
 
     private ReentryFlameRenderer() {}
 
+    static boolean active(AssembledShipEntity ship) {
+        return ship.reentryHeatRatio() > 0 && ship.reentryWindward().lengthSquared() > 0;
+    }
+
     static AABB cullingBounds(AssembledShipEntity ship, AABB bounds) {
-        if (ship.reentryWindward().lengthSquared() == 0) {
+        if (!active(ship)) {
             return bounds;
         }
-        // The half diagonal bounds the box's extent along any wind, span or rise axis.
-        double halfDiagonal = 0.5 * Mth.length(bounds.getXsize(), bounds.getYsize(), bounds.getZsize());
-        double axial = halfDiagonal + Math.max(NOSE_OVERHANG, TAIL_OVERHANG);
-        double radial = (halfDiagonal + EDGE_MARGIN) * (1 + RIPPLE + SECONDARY_RIPPLE) * RADIUS[RADIUS.length - 1];
-        double diameter = 2 * Math.hypot(axial, radial);
-        return AABB.ofSize(bounds.getCenter(), diameter, diameter, diameter);
+        float heat = heat(ship);
+        if (heat <= WAKE_THRESHOLD) {
+            return bounds.inflate(ReentryFlameMesh.SHOCK_CORE);
+        }
+        // A projection fits inside the hull diagonal, including while its direction is changing.
+        double diagonal = Mth.length(bounds.getXsize(), bounds.getYsize(), bounds.getZsize());
+        return bounds.inflate(diagonal * wakeLengthFactor(heat) + WAKE_MARGIN);
     }
 
-    static void render(AssembledShipEntity ship, AABB bounds, float partialTick, PoseStack poses, MultiBufferSource buffers) {
-        var wind = ship.reentryWindward();
-        if (wind.lengthSquared() == 0) {
+    static void render(AssembledShipEntity ship, ShipDesign design, float partialTick, PoseStack poses,
+            MultiBufferSource buffers) {
+        if (BlockSpaceProgram.isIrisShadowPass()) {
             return;
         }
-        var reference = Math.abs(wind.y()) > 0.95F ? new Vector3f(0, 0, 1) : new Vector3f(0, 1, 0);
-        var span = new Vector3f(wind).cross(reference).normalize();
-        var rise = new Vector3f(wind).cross(span).normalize();
-        var center = bounds.getCenter().toVector3f();
-        float depth = extent(bounds, wind);
-        float side = extent(bounds, span) + EDGE_MARGIN;
-        float up = extent(bounds, rise) + EDGE_MARGIN;
-        float[] offset = {depth + NOSE_OVERHANG, depth + 0.72F, depth + 0.23F, -depth - TAIL_OVERHANG};
-        float phase = (ship.tickCount + partialTick) * 0.045F;
-        int alpha = Math.round(255 * (0.35F + 0.65F * Mth.clamp(ship.reentryHeatRatio(), 0, 1)));
-        // Shader packs can lose the emissive translucent silhouette against the sky.
-        var buffer = buffers.getBuffer(BlockSpaceProgram.isIrisShaderPackInUse() ? CUTOUT : TRANSLUCENT);
-        var pose = poses.last();
-        var previous = ringOffset(span, rise, side, up, 0, phase);
-        for (int face = 0; face < SIDES; face++) {
-            float u = (float) face / SIDES;
-            float nextU = (float) (face + 1) / SIDES;
-            var next = ringOffset(span, rise, side, up, nextU, phase);
-            for (int ring = 0; ring < RADIUS.length - 1; ring++) {
-                vertex(buffer, pose, center, wind, previous, offset[ring], ring, u, alpha);
-                vertex(buffer, pose, center, wind, next, offset[ring], ring, nextU, alpha);
-                vertex(buffer, pose, center, wind, next, offset[ring + 1], ring + 1, nextU, alpha);
-                vertex(buffer, pose, center, wind, previous, offset[ring + 1], ring + 1, u, alpha);
-            }
-            previous = next;
+        var wind = new Vector3d(ship.reentryWindward());
+        float heat = heat(ship);
+        if (wind.lengthSquared() == 0 || heat <= 0) {
+            return;
+        }
+        double tick = ship.tickCount + (double) partialTick;
+        var state = SHAPES.computeIfAbsent(ship, ignored -> new FlameState());
+        state.update(design, ship.damagedParts(), wind.normalize(), tick);
+
+        double seconds = tick / TICKS_PER_SECOND;
+        int seed = EnginePlumeRenderer.animationSeed(ship.getId());
+        float jitter = EnginePlumeRenderer.jitter(seconds, seed);
+        float phase = (float) Mth.frac(seed * 0x1.0p-24 - seconds * FLOW_LENGTHS_PER_SECOND * FLOW_REPEATS);
+        var target = BlockSpaceProgram.isIrisShaderPackInUse() ? AFTER_SKY : buffers;
+        var blend = state.previous == null ? 1 : smooth((tick - state.shapeSince) / SHAPE_BLEND_TICKS);
+        var buffer = target.getBuffer(ADDITIVE);
+        draw(buffer, poses.last(), state.current, state.windCurrent, heat, phase, jitter * blend);
+        if (state.previous != null) {
+            draw(buffer, poses.last(), state.previous, state.windCurrent, heat, phase, jitter * (1 - blend));
         }
     }
 
-    private static float extent(AABB bounds, Vector3fc axis) {
-        return (float) ((Math.abs(axis.x()) * bounds.getXsize() + Math.abs(axis.y()) * bounds.getYsize()
-                + Math.abs(axis.z()) * bounds.getZsize()) * 0.5);
+    static void drawAfterSky() {
+        AFTER_SKY.endBatch();
     }
 
-    private static Vector3f ringOffset(Vector3fc span, Vector3fc rise, float side, float up, float u, float phase) {
-        float angle = u * Mth.TWO_PI;
-        float ripple = 1 + RIPPLE * Mth.sin(angle * 5 - phase) + SECONDARY_RIPPLE * Mth.sin(angle * 9 + 2 * phase);
-        return new Vector3f(span).mul(ripple * side * Mth.cos(angle)).fma(ripple * up * Mth.sin(angle), rise);
+    private static float heat(AssembledShipEntity ship) {
+        return Mth.clamp(ship.reentryHeatRatio(), 0, 1);
     }
 
-    private static void vertex(VertexConsumer buffer, PoseStack.Pose pose, Vector3fc center, Vector3fc wind,
-            Vector3fc radial, float depth, int ring, float u, int alpha) {
-        float r = RADIUS[ring];
-        buffer.addVertex(pose, center.x() + depth * wind.x() + r * radial.x(),
-                center.y() + depth * wind.y() + r * radial.y(), center.z() + depth * wind.z() + r * radial.z())
-                .setColor(255, 255, 255, alpha).setUv(u, V[ring]).setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(LightTexture.FULL_BRIGHT).setNormal(pose, wind.x(), wind.y(), wind.z());
+    private static float wakeLengthFactor(float heat) {
+        return Mth.lerp((heat - WAKE_THRESHOLD) / (1 - WAKE_THRESHOLD), MIN_WAKE_LENGTH, MAX_WAKE_LENGTH);
+    }
+
+    private static float smooth(double fraction) {
+        return (float) Mth.smoothstep(Math.clamp(fraction, 0, 1));
+    }
+
+    private static void draw(VertexConsumer buffer, PoseStack.Pose pose, ReentryFlameMesh mesh,
+            Vector3dc flow, float heat, float phase, float brightness) {
+        if (brightness <= 0) {
+            return;
+        }
+        var wind = mesh.wind();
+        float shock = brightness * Mth.lerp(heat * heat, 0.11F, 0.87F);
+        for (var quad : mesh.shock()) {
+            shockVertex(buffer, pose, wind, quad.a(), phase, shock);
+            shockVertex(buffer, pose, wind, quad.b(), phase, shock);
+            shockVertex(buffer, pose, wind, quad.c(), phase, shock);
+            shockVertex(buffer, pose, wind, quad.d(), phase, shock);
+        }
+        if (heat <= WAKE_THRESHOLD) {
+            return;
+        }
+        double length = mesh.size() * wakeLengthFactor(heat);
+        float strength = 0.72F * brightness * heat * smooth((heat - WAKE_THRESHOLD) / 0.16F);
+        for (var ribbon : mesh.wake()) {
+            drawWake(buffer, pose, flow, ribbon, length, phase, strength);
+        }
+    }
+
+    private static void shockVertex(VertexConsumer buffer, PoseStack.Pose pose, Vector3dc wind,
+            ShockVertex vertex, float phase, float brightness) {
+        int color = lerpColor(vertex.peak(), ORANGE, WHITE_HOT);
+        float alpha = vertex.opacity() * brightness * Mth.lerp(vertex.peak(), 0.58F, 1);
+        vertex(buffer, pose, wind, vertex.point(), vertex.u() * 0.65F, vertex.v() * 0.35F + phase, color, alpha);
+    }
+
+    private static void drawWake(VertexConsumer buffer, PoseStack.Pose pose, Vector3dc flow, Ribbon ribbon,
+            double length, float phase, float brightness) {
+        float u = ribbon.u() * 0.55F;
+        float endU = u + (float) Math.sqrt(ribbon.lengthSquared()) * 0.55F;
+        float middleU = (u + endU) * 0.5F;
+        var middle = ribbon.a().lerp(ribbon.b(), 0.5, new Vector3d());
+        // Fade edge-on ribbons so their visible width does not collapse into a bright line.
+        var eye = pose.pose().transformPosition(new Vector3f((float) middle.x, (float) middle.y, (float) middle.z));
+        var plane = ribbon.b().sub(ribbon.a(), new Vector3d()).cross(flow);
+        var normal = pose.pose().transformDirection(new Vector3f((float) plane.x, (float) plane.y, (float) plane.z));
+        float magnitude = eye.length() * normal.length();
+        if (magnitude > 0) {
+            brightness *= smooth(Math.abs(normal.dot(eye) / magnitude) / 0.40F);
+        }
+        var outward = new Vector3d(ribbon.outward()).fma(-ribbon.outward().dot(flow), flow);
+        var farOffset = wakeOffset(flow, outward, length, WAKE[0]);
+        var point = new Vector3d();
+        for (int i = 0; i < ReentryFlameMesh.WAKE_SECTIONS; i++) {
+            Section near = WAKE[i];
+            Section far = WAKE[i + 1];
+            var nearOffset = farOffset;
+            farOffset = wakeOffset(flow, outward, length, far);
+            float nearV = phase + near.distance * FLOW_REPEATS;
+            float farV = phase + far.distance * FLOW_REPEATS;
+            vertex(buffer, pose, flow, ribbon.a().add(nearOffset, point), u, nearV, near.color, 0);
+            vertex(buffer, pose, flow, middle.add(nearOffset, point), middleU, nearV, near.color, near.brightness * brightness);
+            vertex(buffer, pose, flow, middle.add(farOffset, point), middleU, farV, far.color, far.brightness * brightness);
+            vertex(buffer, pose, flow, ribbon.a().add(farOffset, point), u, farV, far.color, 0);
+            vertex(buffer, pose, flow, middle.add(nearOffset, point), middleU, nearV, near.color, near.brightness * brightness);
+            vertex(buffer, pose, flow, ribbon.b().add(nearOffset, point), endU, nearV, near.color, 0);
+            vertex(buffer, pose, flow, ribbon.b().add(farOffset, point), endU, farV, far.color, 0);
+            vertex(buffer, pose, flow, middle.add(farOffset, point), middleU, farV, far.color, far.brightness * brightness);
+        }
+    }
+
+    private static Vector3d wakeOffset(Vector3dc flow, Vector3dc outward, double length, Section section) {
+        return new Vector3d(flow).mul(ReentryFlameMesh.SHOCK_RIM - section.distance * length)
+                .fma(0.02 + 0.56 * Math.sqrt(section.distance), outward);
+    }
+
+    private static int lerpColor(float fraction, int from, int to) {
+        return Mth.lerpInt(fraction, from >> 16, to >> 16) << 16
+                | Mth.lerpInt(fraction, from >> 8 & 255, to >> 8 & 255) << 8
+                | Mth.lerpInt(fraction, from & 255, to & 255);
+    }
+
+    private static void vertex(VertexConsumer buffer, PoseStack.Pose pose, Vector3dc wind, Vector3dc point,
+            float u, float v, int rgb, float alpha) {
+        buffer.addVertex(pose, (float) point.x(), (float) point.y(), (float) point.z())
+                .setColor(rgb | Mth.clamp(Math.round(alpha * 255), 0, 255) << 24)
+                .setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT)
+                .setNormal(pose, (float) wind.x(), (float) wind.y(), (float) wind.z());
+    }
+
+    private static List<Box> boxes(ShipDesign design, BitSet damaged) {
+        var result = new ArrayList<Box>();
+        var cells = new LinkedHashMap<BlockPos, ShipCollisionLayout.Cell>();
+        for (int i = 0; i < design.nodes().size(); i++) {
+            if (damaged.get(i)) {
+                continue;
+            }
+            var node = design.nodes().get(i);
+            if (node.hull() != null) {
+                Vec3 origin = node.pose().position();
+                node.hull().forEachBlock((pos, state) -> {
+                    double x = origin.x + pos.getX();
+                    double y = origin.y + pos.getY();
+                    double z = origin.z + pos.getZ();
+                    result.add(new Box(x, y, z, x + 1, y + 1, z + 1));
+                });
+            } else {
+                var part = ShipCollisionLayout.rasterize(node.part(), node.pose().origin(), node.pose().rotation());
+                ShipCollisionLayout.addPart(cells, part, 0);
+            }
+        }
+        cells.forEach((pos, cell) -> {
+            var min = PartPose.fromQuarters(cell.min());
+            var max = PartPose.fromQuarters(cell.max());
+            result.add(new Box(pos.getX() + min.x, pos.getY() + min.y, pos.getZ() + min.z,
+                    pos.getX() + max.x, pos.getY() + max.y, pos.getZ() + max.z));
+        });
+        return result;
+    }
+
+    private record Section(float distance, float brightness, int color) {}
+
+    private static final class FlameState {
+        private final Map<DirectionBin, ReentryFlameMesh> meshes = new LinkedHashMap<>(CACHED_DIRECTIONS, 0.75F, true);
+        private final Vector3d windFrom = new Vector3d();
+        private final Vector3d windTarget = new Vector3d();
+        private final Vector3d windCurrent = new Vector3d();
+        private final Quaterniond turn = new Quaterniond();
+        private ShipDesign design;
+        private BitSet damage;
+        private List<Box> boxes;
+        private DirectionBin direction;
+        private ReentryFlameMesh current;
+        private ReentryFlameMesh previous;
+        private double windSince;
+        private double shapeSince;
+
+        void update(ShipDesign design, BitSet damage, Vector3dc wind, double tick) {
+            if (this.design != design || !damage.equals(this.damage)) {
+                this.design = design;
+                this.damage = damage;
+                boxes = boxes(design, damage);
+                meshes.clear();
+                current = null;
+                previous = null;
+            }
+
+            if (windTarget.lengthSquared() == 0) {
+                windFrom.set(wind);
+                windTarget.set(wind);
+                windSince = tick;
+            } else if (!windTarget.equals(wind)) {
+                smoothedWind(tick, windFrom);
+                windTarget.set(wind);
+                turn.rotationTo(windFrom, windTarget);
+                windSince = tick;
+            }
+            // The trail turns continuously while the sampled attachment points crossfade.
+            smoothedWind(tick, windCurrent);
+            if (previous != null && tick - shapeSince < SHAPE_BLEND_TICKS) {
+                return;
+            }
+            previous = null;
+            var next = DirectionBin.of(windCurrent);
+            if (current == null || !next.equals(direction)) {
+                direction = next;
+                previous = current;
+                current = meshes.computeIfAbsent(next, key -> ReentryFlameMesh.build(ReentryProjection.project(boxes, key)));
+                if (meshes.size() > CACHED_DIRECTIONS) {
+                    meshes.remove(meshes.keySet().iterator().next());
+                }
+                shapeSince = tick;
+            }
+        }
+
+        private Vector3d smoothedWind(double tick, Vector3d out) {
+            float progress = smooth((tick - windSince) / WIND_BLEND_TICKS);
+            return progress >= 1 ? out.set(windTarget) : new Quaterniond().slerp(turn, progress).transform(windFrom, out);
+        }
     }
 }

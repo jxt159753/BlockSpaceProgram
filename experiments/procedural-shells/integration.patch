@@ -1,0 +1,507 @@
+--- a/io/github/jxt159753/blockspaceprogram/part/BakedPart.java
++++ b/io/github/jxt159753/blockspaceprogram/part/BakedPart.java
+@@ -40,7 +40,8 @@
+         Optional<ResourceLocation> displayModel,
+         Optional<Component> name,
+         List<PartParachute> parachutes,
+-        List<PartRcsThruster> rcs) {
++        List<PartRcsThruster> rcs,
++        Optional<ProceduralPart> procedural) {
+ 
+     public static final int MAX_SIDE = 9;
+     public static final int MAX_BLOCKS = MAX_SIDE * MAX_SIDE * MAX_SIDE;
+@@ -62,7 +63,8 @@
+             ResourceLocation.CODEC.optionalFieldOf("display_model").forGetter(BakedPart::displayModel),
+             ComponentSerialization.CODEC.optionalFieldOf("name").forGetter(BakedPart::name),
+             PartParachute.CODEC.listOf(0, MAX_BLOCKS).optionalFieldOf("parachutes", List.of()).forGetter(BakedPart::parachutes),
+-            PartRcsThruster.CODEC.listOf(0, MAX_RCS_OUTLETS).optionalFieldOf("rcs", List.of()).forGetter(BakedPart::rcs)
++            PartRcsThruster.CODEC.listOf(0, MAX_RCS_OUTLETS).optionalFieldOf("rcs", List.of()).forGetter(BakedPart::rcs),
++            ProceduralPart.CODEC.optionalFieldOf("procedural").forGetter(BakedPart::procedural)
+     ).apply(instance, BakedPart::fromSaved));
+ 
+     private static final StreamCodec<ByteBuf, BlockPartProperties> PROPERTIES_STREAM =
+@@ -82,6 +84,9 @@
+     private static final int PARACHUTE_FIELDS = 1 << 11;
+     private static final int RCS_FIELDS = 1 << 12;
+     private static final int ENGINE_AREA_FIELDS = 1 << 13;
++    private static final int PROCEDURAL_FIELDS = 1 << 14;
++    private static final StreamCodec<ByteBuf, ProceduralPart> PROCEDURAL_STREAM =
++            ByteBufCodecs.fromCodec(ProceduralPart.CODEC);
+     private static final StreamCodec<ByteBuf, Optional<ResourceLocation>> DISPLAY_MODEL_STREAM =
+             ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC);
+     public static final StreamCodec<RegistryFriendlyByteBuf, BakedPart> STREAM_CODEC = StreamCodec.of((buffer, part) -> {
+@@ -91,7 +96,7 @@
+         boolean hasExitAreas = part.engines().stream().anyMatch(engine -> engine.exitArea() != PartEngine.DEFAULT_EXIT_AREA);
+         buffer.writeVarInt(part.blocks().size() | (hasTemplateFields ? TEMPLATE_FIELDS : 0)
+                 | (hasParachutes ? PARACHUTE_FIELDS : 0) | (hasRcs ? RCS_FIELDS : 0)
+-                | (hasExitAreas ? ENGINE_AREA_FIELDS : 0));
++                | (hasExitAreas ? ENGINE_AREA_FIELDS : 0) | (part.procedural().isPresent() ? PROCEDURAL_FIELDS : 0));
+         for (StructureBlock block : part.blocks()) {
+             BlockPos pos = block.pos();
+             buffer.writeShort(pos.getX() | pos.getY() << 4 | pos.getZ() << 8);
+@@ -118,13 +123,14 @@
+         if (hasRcs) {
+             RCS_STREAM.encode(buffer, part.rcs());
+         }
++        part.procedural().ifPresent(shape -> PROCEDURAL_STREAM.encode(buffer, shape));
+     }, buffer -> {
+         int header = buffer.readVarInt();
+         boolean hasTemplateFields = (header & TEMPLATE_FIELDS) != 0;
+         boolean hasParachutes = (header & PARACHUTE_FIELDS) != 0;
+         boolean hasRcs = (header & RCS_FIELDS) != 0;
+         boolean hasExitAreas = (header & ENGINE_AREA_FIELDS) != 0;
+-        int size = header & ~(TEMPLATE_FIELDS | PARACHUTE_FIELDS | RCS_FIELDS | ENGINE_AREA_FIELDS);
++        int size = header & ~(TEMPLATE_FIELDS | PARACHUTE_FIELDS | RCS_FIELDS | ENGINE_AREA_FIELDS | PROCEDURAL_FIELDS);
+         if (size < 1 || size > MAX_BLOCKS) {
+             throw new DecoderException("Invalid baked geometry size: " + size);
+         }
+@@ -142,7 +148,8 @@
+                 hasTemplateFields ? DISPLAY_MODEL_STREAM.decode(buffer) : Optional.empty(),
+                 hasTemplateFields ? ComponentSerialization.OPTIONAL_STREAM_CODEC.decode(buffer) : Optional.empty(),
+                 hasParachutes ? PARACHUTE_STREAM.decode(buffer) : List.of(),
+-                hasRcs ? RCS_STREAM.decode(buffer) : List.of());
++                hasRcs ? RCS_STREAM.decode(buffer) : List.of(),
++                (header & PROCEDURAL_FIELDS) != 0 ? Optional.of(PROCEDURAL_STREAM.decode(buffer)) : Optional.empty());
+     });
+ 
+     public BakedPart {
+@@ -151,7 +158,8 @@
+         }
+         types = Set.copyOf(types);
+         // Derive the stored size for older items and whenever an item changes scale.
+-        connectors = connectors.stream().map(connector -> connector.atScale(scale)).toList();
++        connectors = procedural.isPresent() ? procedural.get().connectors()
++                : connectors.stream().map(connector -> connector.atScale(scale)).toList();
+         engines = List.copyOf(engines);
+         parachutes = List.copyOf(parachutes);
+         rcs = List.copyOf(rcs);
+@@ -160,9 +168,22 @@
+     private static BakedPart fromSaved(Geometry geometry, BlockPartProperties properties, Vec3 center,
+             InertiaTensor inertia, Set<PartType> types, float scale, List<PartConnector> connectors,
+             Optional<List<PartEngine>> engines, Optional<ResourceLocation> displayModel, Optional<Component> name,
+-            List<PartParachute> parachutes, List<PartRcsThruster> rcs) {
++            List<PartParachute> parachutes, List<PartRcsThruster> rcs, Optional<ProceduralPart> procedural) {
+         return new BakedPart(geometry, properties, center, inertia, types, scale, connectors,
+-                engines.orElseGet(() -> legacyEngines(geometry, properties, types)), displayModel, name, parachutes, rcs);
++                engines.orElseGet(() -> legacyEngines(geometry, properties, types)), displayModel, name, parachutes, rcs, procedural);
++    }
++
++    public BakedPart(Geometry geometry, BlockPartProperties properties, Vec3 centerOfMass, InertiaTensor inertia,
++            Set<PartType> types, float scale, List<PartConnector> connectors, List<PartEngine> engines,
++            Optional<ResourceLocation> displayModel, Optional<Component> name, List<PartParachute> parachutes,
++            List<PartRcsThruster> rcs) {
++        this(geometry, properties, centerOfMass, inertia, types, scale, connectors, engines,
++                displayModel, name, parachutes, rcs, Optional.empty());
++    }
++
++    public BakedPart withProcedural(ProceduralPart shape) {
++        return new BakedPart(geometry, properties, centerOfMass, inertia, types, 1, connectors, engines,
++                displayModel, name, parachutes, rcs, Optional.of(shape));
+     }
+ 
+     public BakedPart(Geometry geometry, BlockPartProperties properties, Vec3 centerOfMass, InertiaTensor inertia,
+@@ -217,6 +238,9 @@
+     }
+ 
+     public BakedPart withScale(float newScale) {
++        if (procedural.isPresent()) {
++            return this;
++        }
+         return new BakedPart(geometry, properties, centerOfMass, inertia, types, newScale, connectors, engines,
+                 displayModel, name, parachutes, rcs);
+     }
+@@ -229,6 +253,9 @@
+     }
+ 
+     public float nextScale() {
++        if (procedural.isPresent()) {
++            return scale;
++        }
+         int current = SCALES.indexOf(scale);
+         for (int offset = 1; offset < SCALES.size(); offset++) {
+             float candidate = SCALES.get((current + offset) % SCALES.size());
+@@ -246,7 +273,7 @@
+ 
+     /** The simplified collider, in the same scaled local frame as model points and connectors. */
+     public AABB localBounds() {
+-        return new AABB(Vec3.ZERO, modelToLocal(geometry.size()));
++        return procedural.map(ProceduralPart::bounds).orElseGet(() -> new AABB(Vec3.ZERO, modelToLocal(geometry.size())));
+     }
+ 
+     public static Optional<BakedPart> bake(Map<BlockPos, BlockState> structure) {
+--- a/io/github/jxt159753/blockspaceprogram/assembly/ShipDesign.java
++++ b/io/github/jxt159753/blockspaceprogram/assembly/ShipDesign.java
+@@ -448,7 +448,7 @@
+         }
+         List<AABB> bounds = new ArrayList<>(parts);
+         for (Node node : nodes) {
+-            if (node.hull() != null) {
++            if (node.hull() != null || ProceduralShells.isCover(node)) {
+                 continue;
+             }
+             if (!node.pose().validRotation()) {
+@@ -493,6 +493,9 @@
+     private boolean validLink(Link link, Map<BlockPos, Node> hullCells) {
+         Node first = nodes.get(link.first().node());
+         Node second = nodes.get(link.second().node());
++        if (ProceduralShells.isCover(first) || ProceduralShells.isCover(second)) {
++            return ProceduralShells.validLink(nodes, link);
++        }
+         if (first.hull() == null && second.hull() == null) {
+             return link.cutFaces().isEmpty() && ShipPlacement.validLink(nodes, link);
+         }
+--- a/io/github/jxt159753/blockspaceprogram/assembly/HullAssembly.java
++++ b/io/github/jxt159753/blockspaceprogram/assembly/HullAssembly.java
+@@ -116,6 +116,7 @@
+         }
+         var parts = groups.values().stream().flatMap(List::stream).toList();
+         var raw = design(regions, partition, start, origin, contacts, groups, parts, wrapping);
++        raw = ProceduralShells.add(raw, structure, start);
+         var fairingProblem = HullFairings.groups(raw).stream().filter(group -> !group.valid()).findFirst().orElse(null);
+         Component fairingRejection = fairingProblem == null ? null : message(fairingProblem.error(),
+                 wrapping.fold(start.offset(fairingProblem.warnings().getFirst().block())).toShortString());
+--- a/io/github/jxt159753/blockspaceprogram/assembly/HullFairings.java
++++ b/io/github/jxt159753/blockspaceprogram/assembly/HullFairings.java
+@@ -128,7 +128,7 @@
+             }
+         }
+         if (panels.isEmpty()) {
+-            return List.of();
++            return ProceduralShells.fairings(design);
+         }
+         var outside = new HashSet<Integer>();
+         for (int i = 0; i < design.links().size(); i++) {
+@@ -154,7 +154,7 @@
+                 groupLinks.get(group).add(i);
+             }
+         }
+-        var result = new ArrayList<Group>();
++        var result = new ArrayList<>(ProceduralShells.fairings(design));
+         for (int i = 0; i < groups.size(); i++) {
+             result.add(group(design, panels, groups.get(i), groupLinks.get(i)));
+         }
+@@ -251,7 +251,9 @@
+             var bounds = nodes.stream().map(node -> design.nodes().get(node).bounds()).reduce(AABB::minmax).orElseThrow();
+             var plane = SplitPlane.of(axis, bounds);
+             for (int node : nodes) {
+-                lobes[node] = plane.firstLobe(firstBlock(design.nodes().get(node))) ? 0 : 1;
++                var part = design.nodes().get(node).part();
++                lobes[node] = part == null ? (plane.firstLobe(firstBlock(design.nodes().get(node))) ? 0 : 1)
++                        : part.procedural().orElseThrow().quadrant() / 2;
+             }
+         }
+     }
+--- a/io/github/jxt159753/blockspaceprogram/assembly/ShipAerodynamics.java
++++ b/io/github/jxt159753/blockspaceprogram/assembly/ShipAerodynamics.java
+@@ -19,6 +19,11 @@
+             var node = design.nodes().get(index);
+             if (node.hull() != null) {
+                 addHull(grid, node, index);
++                continue;
++            }
++            var shape = node.part().procedural().orElse(null);
++            if (shape != null) {
++                ProceduralAerodynamics.add(grid, node, index, shape);
+                 continue;
+             }
+             int width = Math.round(node.part().scale() * 4);
+--- a/io/github/jxt159753/blockspaceprogram/assembly/ShipFlightState.java
++++ b/io/github/jxt159753/blockspaceprogram/assembly/ShipFlightState.java
+@@ -1,5 +1,6 @@
+ package io.github.jxt159753.blockspaceprogram.assembly;
+ 
++import io.github.jxt159753.blockspaceprogram.collision.ProceduralCollision;
+ import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody;
+ import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.AirMass;
+ import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.SolidBlock;
+@@ -41,6 +42,7 @@
+     private final double[] groupFuel;
+     private final PropellantFlow supply;
+     private final ImpactPart[] impactParts;
++    private final List<AirMass> dryAirMass = new ArrayList<>();
+     private final Map<BlockPos, Cell> cells;
+     private final Map<BlockPos, SolidBlock> hull;
+     private final List<GroundContact.Box> collisionBoxes = new ArrayList<>();
+@@ -105,14 +107,28 @@
+                     tanks.add(new Tank(index, group, Map.of(), storage, cavityMassFractions(node.hull(), origin, capacity)));
+                 }
+             } else {
+-                var partCells = ShipCollisionLayout.rasterize(node.part(), node.pose().origin(), node.pose().rotation());
+-                ShipCollisionLayout.addPart(cells, partCells, node.dryMass() + fuel[index] + extraMass);
++                var part = node.part();
++                var shape = part.procedural().orElse(null);
++                var origin = node.pose().origin();
++                var rotation = node.pose().rotation();
++                var partCells = shape == null ? ShipCollisionLayout.rasterize(part, origin, rotation)
++                        : shape.collision() ? ProceduralCollision.cells(part, origin, rotation) : Map.<BlockPos, Cell>of();
++                List<AirMass> fractions = List.of();
++                if (partCells.isEmpty()) {
++                    Vec3 unitInertia = new Vec3(1.0 / 6, 1.0 / 6, 1.0 / 6);
++                    fractions = ProceduralCollision.massFractions(part, origin, rotation).entrySet().stream()
++                            .map(entry -> new AirMass(entry.getKey(), entry.getValue(), unitInertia)).toList();
++                    double dry = node.dryMass() + extraMass;
++                    fractions.forEach(air -> dryAirMass.add(new AirMass(air.position(), dry * air.mass(), air.inertiaPerUnitMass())));
++                } else {
++                    ShipCollisionLayout.addPart(cells, partCells, node.dryMass() + fuel[index] + extraMass);
++                    impactParts[index] = new ImpactPart(node.bounds(), properties.impactResistance());
++                    weakest = Math.min(weakest, properties.impactResistance());
++                }
+                 extraMass = 0;
+                 if (capacity > 0) {
+-                    tanks.add(new Tank(index, group, partCells, Map.of(), List.of()));
+-                }
+-                impactParts[index] = new ImpactPart(node.bounds(), properties.impactResistance());
+-                weakest = Math.min(weakest, properties.impactResistance());
++                    tanks.add(new Tank(index, group, partCells, Map.of(), fractions));
++                }
+             }
+             // Keep every outlet in design order so the client uses the same indices.
+             for (PartEngine engine : node.engines()) {
+@@ -254,7 +270,7 @@
+     }
+ 
+     List<AirMass> airMass() {
+-        var airMass = new ArrayList<AirMass>();
++        var airMass = new ArrayList<>(dryAirMass);
+         for (var tank : tanks) {
+             double remaining = fuel[tank.part];
+             if (remaining > 0) {
+--- a/io/github/jxt159753/blockspaceprogram/assembly/ReentryHeating.java
++++ b/io/github/jxt159753/blockspaceprogram/assembly/ReentryHeating.java
+@@ -33,7 +33,7 @@
+         for (int index = 0; index < count; index++) {
+             var node = design.nodes().get(index);
+             dryMass[index] = node.dryMass();
+-            if (node.hull() != null) {
++            if (node.hull() != null || ProceduralShells.isCover(node)) {
+                 hullNodes.set(index);
+             }
+             var properties = node.properties();
+--- a/io/github/jxt159753/blockspaceprogram/BlockSpaceProgram.java
++++ b/io/github/jxt159753/blockspaceprogram/BlockSpaceProgram.java
+@@ -202,6 +202,12 @@
+             "ship_collision_cell", properties -> ModList.get().isLoaded("sable")
+                     ? SableCollisionCellBlock.create(properties) : new CollisionCellBlock(properties),
+             BlockBehaviour.Properties.of().strength(-1.0F, 3_600_000.0F).noOcclusion().noLootTable());
++    public static final DeferredBlock<PartConnectorBlock> PROCEDURAL_FAIRING_BASE =
++            registerConnector("procedural_fairing_base", PartConnector.Kind.SEPARATION);
++    public static final DeferredHolder<EntityType<?>, EntityType<io.github.jxt159753.blockspaceprogram.assembly.ShellDebris>>
++            SHELL_DEBRIS = ENTITIES.register("shell_debris", () -> EntityType.Builder.of(
++                    io.github.jxt159753.blockspaceprogram.assembly.ShellDebris::new, MobCategory.MISC)
++                    .sized(1, 1).clientTrackingRange(16).updateInterval(1).noSave().build("shell_debris"));
+     public static final DeferredItem<BakedPartItem> BAKED_PART = ITEMS.registerItem(
+             "baked_part", BakedPartItem::new, new Item.Properties().stacksTo(1));
+     public static final DeferredItem<ShipBlueprintItem> SHIP_BLUEPRINT = ITEMS.registerItem(
+--- a/io/github/jxt159753/blockspaceprogram/client/PartMeshRenderer.java
++++ b/io/github/jxt159753/blockspaceprogram/client/PartMeshRenderer.java
+@@ -66,6 +66,10 @@
+ 
+     /** Draws an installed part. The caller positions and orients the pose at the part's minimum corner. */
+     public static void render(BakedPart part, PoseStack poses, MultiBufferSource buffers, int light) {
++        if (part.procedural().isPresent()) {
++            ProceduralShellRenderer.render(part.procedural().get(), poses, buffers, light, OverlayTexture.NO_OVERLAY);
++            return;
++        }
+         Mesh mesh = getMesh(part);
+         poses.pushPose();
+         poses.scale(part.scale(), part.scale(), part.scale());
+@@ -88,6 +92,11 @@
+     }
+ 
+     static void renderPreview(BakedPart part, PoseStack poses, MultiBufferSource buffers, int tint) {
++        if (part.procedural().isPresent()) {
++            ProceduralShellRenderer.render(part.procedural().get(), poses, buffers,
++                    net.minecraft.client.renderer.LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
++            return;
++        }
+         Mesh mesh = getMesh(part);
+         poses.pushPose();
+         poses.scale(part.scale(), part.scale(), part.scale());
+@@ -97,15 +106,21 @@
+     }
+ 
+     static void renderItem(BakedPart part, PoseStack poses, MultiBufferSource buffers, int light, int overlay) {
+-        Mesh mesh = getMesh(part);
+-        var size = part.modelToLocal(part.geometry().size());
++        var shape = part.procedural().orElse(null);
++        var bounds = part.localBounds();
++        var size = new Vec3(bounds.getXsize(), bounds.getYsize(), bounds.getZsize());
+         float fit = (float) (1.0 / Math.max(1.0, Math.max(size.x, Math.max(size.y, size.z))));
+         poses.pushPose();
+         poses.translate((1 - size.x * fit) / 2, (1 - size.y * fit) / 2, (1 - size.z * fit) / 2);
+         float previewScale = fit * part.scale();
+         poses.scale(previewScale, previewScale, previewScale);
+-        drawBuffered(mesh.cutout(), Sheets.cutoutBlockSheet(), poses.last(), buffers, light, overlay, -1);
+-        drawBuffered(mesh.translucent(), Sheets.translucentCullBlockSheet(), poses.last(), buffers, light, overlay, -1);
++        if (shape != null) {
++            ProceduralShellRenderer.render(shape, poses, buffers, light, overlay);
++        } else {
++            Mesh mesh = getMesh(part);
++            drawBuffered(mesh.cutout(), Sheets.cutoutBlockSheet(), poses.last(), buffers, light, overlay, -1);
++            drawBuffered(mesh.translucent(), Sheets.translucentCullBlockSheet(), poses.last(), buffers, light, overlay, -1);
++        }
+         poses.popPose();
+     }
+ 
+--- a/io/github/jxt159753/blockspaceprogram/client/PartRenderingClient.java
++++ b/io/github/jxt159753/blockspaceprogram/client/PartRenderingClient.java
+@@ -41,6 +41,7 @@
+     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+         event.registerEntityRenderer(BlockSpaceProgram.PLACED_PART.get(), PlacedPartRenderer::new);
+         event.registerEntityRenderer(BlockSpaceProgram.ASSEMBLED_SHIP.get(), AssembledShipRenderer::new);
++        event.registerEntityRenderer(BlockSpaceProgram.SHELL_DEBRIS.get(), ProceduralShellRenderer.DebrisRenderer::new);
+     }
+ 
+     @SubscribeEvent
+--- a/io/github/jxt159753/blockspaceprogram/client/AssemblyViewport.java
++++ b/io/github/jxt159753/blockspaceprogram/client/AssemblyViewport.java
+@@ -195,7 +195,7 @@
+                 }
+                 continue;
+             }
+-            if (hull != null) {
++            if (hull != null && node.part().procedural().isEmpty()) {
+                 renderBox(pose, lines, node.bounds(), hull.color(branch.node()));
+             }
+             if (showPorts) {
+--- a/io/github/jxt159753/blockspaceprogram/client/AssemblyScreen.java
++++ b/io/github/jxt159753/blockspaceprogram/client/AssemblyScreen.java
+@@ -134,6 +134,11 @@
+         int blueprintX = Math.max(LEFT + INVENTORY_COLUMNS * SLOT + 8, stageLeft);
+         save = button(blueprintX, inventoryTop, width - LEFT - blueprintX, "save", "save_tip", () -> edit(Action.SAVE, selectedSlot, -1));
+         load = button(blueprintX, inventoryTop + 24, width - LEFT - blueprintX, "load", "load_tip", () -> edit(Action.LOAD, selectedSlot, -1));
++        if (ProceduralTankScreen.available(minecraft.getConnection())) {
++            addRenderableWidget(Button.builder(ProceduralTankScreen.title(),
++                    button -> minecraft.setScreen(new ProceduralTankScreen(this)))
++                    .bounds(blueprintX, inventoryTop + 48, width - LEFT - blueprintX, 20).build());
++        }
+ 
+         int undoWidth = font.width(text("undo")) + 12;
+         int redoWidth = font.width(text("redo")) + 12;
+--- a/io/github/jxt159753/blockspaceprogram/assembly/ShipDisassembly.java
++++ b/io/github/jxt159753/blockspaceprogram/assembly/ShipDisassembly.java
+@@ -59,6 +59,9 @@
+                 continue;
+             }
+             var node = design.nodes().get(i);
++            if (ProceduralShells.isCover(node)) {
++                continue;
++            }
+             if (node.hull() != null) {
+                 node.hull().forEach((pos, material) -> {
+                     BlockPos target = wrapping.fold(BlockPos.containing(frame.point(Vec3.atCenterOf(node.hullOrigin().offset(pos)))));
+--- a/io/github/jxt159753/blockspaceprogram/assembly/SableShipFlight.java
++++ b/io/github/jxt159753/blockspaceprogram/assembly/SableShipFlight.java
+@@ -1520,7 +1520,8 @@
+             Vec3 position = worldPoint(separation.scale(1.0 / cuts.size()));
+             var passengers = level.players().stream().filter(this::carries).toList();
+             separatedShipIds = cutLinks(design, cuts, design.components(cuts), stage, ship.dockingState());
+-            if (!separatedShipIds.isEmpty()) {
++            if (!separatedShipIds.isEmpty() || cuts.stream()
++                    .anyMatch(index -> ProceduralShells.isFairing(design.nodes().get(design.links().get(index).second().node())))) {
+                 playShipSound(level, BlockSpaceProgram.SHIP_STAGE_SEPARATE, position, 1, passengers::contains);
+             }
+         }
+@@ -1538,6 +1539,9 @@
+         var angular = vector(previous.angularVelocity());
+         var riders = riders();
+         var standing = hullRiders(design);
++        if (!ProceduralShells.collidingFragments) {
++            components = components.stream().filter(members -> !visualLobe(design, members)).toList();
++        }
+         int[] componentForPart = new int[design.nodes().size()];
+         List<Fragment> fragments = new ArrayList<>(components.size());
+         try {
+@@ -1567,6 +1571,15 @@
+                 int[] indices = ShipDesign.indices(design.nodes().size(), members);
+                 var projection = docking.project(indices, stage, design.stageCount());
+                 var layout = design.subset(members, cuts, frame, projection.stageCount(), projection::mapStage);
++                if (ProceduralShells.collidingFragments && visualLobe(design, members)) {
++                    var node = layout.nodes().getFirst();
++                    var part = node.part();
++                    var shape = part.procedural().orElseThrow();
++                    var colliding = new io.github.jxt159753.blockspaceprogram.part.ProceduralPart(
++                            shape.kind(), shape.profile(), shape.quadrant(), true);
++                    layout = new ShipDesign(List.of(new ShipDesign.Node(part.withProcedural(colliding), node.pose(), -1)),
++                            List.of(), layout.stageCount());
++                }
+                 var orientation = new Quaterniond(previous.orientation())
+                         .mul(new Quaterniond(PartPose.orientation(frame.rotation()))).normalize();
+                 var next = spawn(owner, level, layout, state.fragment(layout, members, indices, projection.stage()),
+@@ -1618,6 +1631,9 @@
+             throw error;
+         }
+ 
++        if (!ProceduralShells.collidingFragments) {
++            spawnVisualFairings(level, design, cuts, previous, fragments, componentForPart);
++        }
+         var primary = fragments.getFirst();
+         primary.flight.keys = keys;
+         primary.flight.inputExpiresAt = inputExpiresAt;
+@@ -1649,6 +1665,9 @@
+                 continue;
+             }
+             handled.addAll(fairing.links());
++            if (!ProceduralShells.collidingFragments && ProceduralShells.isFairing(design.nodes().get(fairing.nodes().getFirst()))) {
++                continue;
++            }
+             var support = fragments.get(components[fairing.support()]).flight;
+             var axis = fairing.axis();
+             var direction = orientation.transform(new Vector3d(axis.getStepX(), axis.getStepY(), axis.getStepZ()));
+@@ -1681,6 +1700,56 @@
+             support.pushAtCenter(reaction, new Vector3d());
+         });
+         return handled;
++    }
++
++    private static boolean visualLobe(ShipDesign design, List<Integer> members) {
++        return members.size() == 1 && ProceduralShells.isFairing(design.nodes().get(members.getFirst()));
++    }
++
++    private void spawnVisualFairings(ServerLevel level, ShipDesign design, Set<Integer> cuts, Motion previous,
++            List<Fragment> fragments, int[] componentForPart) {
++        for (var group : ProceduralShells.fairings(design)) {
++            if (!cuts.containsAll(group.links())) {
++                continue;
++            }
++            var orientation = previous.orientation();
++            var axis = orientation.transform(new Vector3d(0, 1, 0));
++            var base = vector(worldPoint(group.base()));
++            var nodes = group.nodes().stream().map(design.nodes()::get).toList();
++            var centers = nodes.stream().map(node -> worldPoint(node.point(node.part().centerOfMass()))).toList();
++            var lobes = new ArrayList<FairingSeparation.Body>();
++            for (int i = 0; i < nodes.size(); i++) {
++                lobes.add(new FairingSeparation.Body(vector(centers.get(i)).sub(base), nodes.get(i).dryMass()));
++            }
++            var support = fragments.get(componentForPart[group.support()]).flight;
++            var kicks = FairingSeparation.kicks(FairingSeparation.radials(axis, lobes), support.mass(), SEPARATION_SPEED);
++            var reaction = new Vector3d();
++            for (int i = 0; i < nodes.size(); i++) {
++                var node = nodes.get(i);
++                var kick = kicks.get(i);
++                var center = centers.get(i);
++                var velocity = vector(previous.angularVelocity()).cross(vector(center.subtract(previous.center())))
++                        .add(vector(previous.velocity())).fma(1 / node.dryMass(), kick.impulse());
++                var rotation = new Quaterniond(orientation).mul(new Quaterniond(PartPose.orientation(node.pose().rotation())));
++                var spin = vector(previous.angularVelocity()).add(kick.spin());
++                var shape = node.part().procedural().orElseThrow();
++                if (level.addFreshEntity(ShellDebris.create(level, shape, center, rotation, vec(velocity), spin))) {
++                    reaction.sub(kick.impulse());
++                }
++            }
++            support.pushAtCenter(reaction, new Vector3d());
++        }
++    }
++
++    String proceduralMeasurements() {
++        var tracker = body.subLevel().getMassTracker();
++        var origin = body.plotOrigin();
++        var center = new Vector3d(tracker.getCenterOfMass()).sub(origin.getX(), origin.getY(), origin.getZ());
++        var inertia = tracker.getInertiaTensor();
++        return String.format(java.util.Locale.ROOT,
++                "mass=%.3f local_com=(%.4f,%.4f,%.4f) inertia=(%.3f,%.3f,%.3f) cells=%d air=%d velocity=%s angular=%s",
++                tracker.getMass(), center.x, center.y, center.z, inertia.m00(), inertia.m11(), inertia.m22(),
++                state.cells().size(), state.airMass().size(), motion().velocity(), motion().angularVelocity());
+     }
+ 
+     private record FairingLobe(SableShipFlight flight, FairingSeparation.Lobe radial) {}

@@ -22,6 +22,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 final class HullPreview {
     static final int SEPARATION_COLOR = 0xFF52E1F2;
@@ -35,6 +36,7 @@ final class HullPreview {
     private final List<AABB> separations = new ArrayList<>();
     private final Set<AABB> bypasses = new LinkedHashSet<>();
     private final List<HullFairings.Group> fairings;
+    private final List<Arrow> arrows = new ArrayList<>();
     private final int[] lobeSides;
     private final boolean fairingError;
 
@@ -90,6 +92,18 @@ final class HullPreview {
         for (var fairing : fairings) {
             if (fairing.valid()) {
                 fairing.assignLobes(design, lobeSides);
+                if (diagnoseFairings) {
+                    var axis = fairing.axis();
+                    var span = Vec3.atLowerCornerOf(axis.getNormal());
+                    var box = fairing.nodes().stream().map(index -> design.nodes().get(index).bounds())
+                            .reduce(AABB::minmax).orElseThrow();
+                    double width = Math.max(box.getXsize() * (1 - Math.abs(span.x)),
+                            Math.max(box.getYsize() * (1 - Math.abs(span.y)), box.getZsize() * (1 - Math.abs(span.z))));
+                    double length = Math.max(1, width * 0.38);
+                    for (var ejection : fairing.ejections(design)) {
+                        arrows.add(new Arrow(ejection, span, length));
+                    }
+                }
             } else if (fairingError) {
                 for (var face : fairing.warnings()) {
                     bypasses.add(AssemblyViewport.surfaceFace(new AABB(face.block()), face.normal()));
@@ -187,6 +201,34 @@ final class HullPreview {
         separations.forEach(box -> AssemblyViewport.renderBox(pose, lines, box.inflate(0.004), SEPARATION_COLOR));
         bypasses.forEach(box -> AssemblyViewport.renderBox(pose, lines, box.inflate(0.004), BYPASS_COLOR));
     }
+
+    void renderArrows(PoseStack pose, VertexConsumer lines) {
+        for (var arrow : arrows) {
+            var ejection = arrow.ejection();
+            var direction = ejection.direction();
+            var span = arrow.span();
+            if (Math.abs(direction.dot(span)) > 0.99) {
+                span = Vec3.atLowerCornerOf((span.x == 0 ? Direction.EAST : Direction.UP).getNormal());
+            }
+            var tip = ejection.center().add(direction.scale(arrow.length()));
+            var head = tip.subtract(direction.scale(arrow.length() * 0.28));
+            var wing = span.scale(arrow.length() * 0.16);
+            int color = color(ejection.node());
+            arrowLine(pose, lines, ejection.center(), tip, color);
+            arrowLine(pose, lines, tip, head.add(wing), color);
+            arrowLine(pose, lines, tip, head.subtract(wing), color);
+        }
+    }
+
+    private static void arrowLine(PoseStack pose, VertexConsumer lines, Vec3 start, Vec3 end, int color) {
+        var normal = end.subtract(start).normalize();
+        lines.addVertex(pose.last(), (float) start.x, (float) start.y, (float) start.z).setColor(color)
+                .setNormal(pose.last(), (float) normal.x, (float) normal.y, (float) normal.z);
+        lines.addVertex(pose.last(), (float) end.x, (float) end.y, (float) end.z).setColor(color)
+                .setNormal(pose.last(), (float) normal.x, (float) normal.y, (float) normal.z);
+    }
+
+    private record Arrow(HullFairings.Ejection ejection, Vec3 span, double length) {}
 
     private record Edge(BlockPos start, Direction along, int node) {}
 }

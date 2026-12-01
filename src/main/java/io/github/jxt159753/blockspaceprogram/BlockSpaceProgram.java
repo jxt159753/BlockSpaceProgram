@@ -38,16 +38,18 @@ import io.github.jxt159753.blockspaceprogram.part.CombustionChamberBlock;
 import io.github.jxt159753.blockspaceprogram.part.FairingPanelBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.InterstageShroudBlock;
+import io.github.jxt159753.blockspaceprogram.part.LandingLegBlock;
 import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
 import io.github.jxt159753.blockspaceprogram.part.NozzleSegmentBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
+import io.github.jxt159753.blockspaceprogram.part.PartLandingLeg;
 import io.github.jxt159753.blockspaceprogram.part.PartParachute;
 import io.github.jxt159753.blockspaceprogram.part.PartRcsThruster;
+import io.github.jxt159753.blockspaceprogram.part.PartBlockItem;
 import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartTemplate;
 import io.github.jxt159753.blockspaceprogram.part.PartTemplateRecipe;
 import io.github.jxt159753.blockspaceprogram.part.RcsQuadBlock;
-import io.github.jxt159753.blockspaceprogram.part.RcsThrusterBlock;
 import io.github.jxt159753.blockspaceprogram.part.SeparatorTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.TankWallProperties;
 import io.github.jxt159753.blockspaceprogram.sky.SkyNetworking;
@@ -173,9 +175,9 @@ public final class BlockSpaceProgram {
             "nozzle_segment", NozzleSegmentBlock::new, BlockBehaviour.Properties.of().strength(2.5F).noOcclusion());
     public static final DeferredBlock<Block> PARACHUTE = BLOCKS.registerBlock(
             "parachute", Block::new, BlockBehaviour.Properties.of().strength(2.0F).noOcclusion());
-    public static final DeferredBlock<RcsThrusterBlock> RCS_THRUSTER = BLOCKS.registerBlock(
-            "rcs_thruster", RcsThrusterBlock::new,
-            BlockBehaviour.Properties.of().strength(3.0F, 6.0F).requiresCorrectToolForDrops().noOcclusion());
+    public static final DeferredBlock<LandingLegBlock> LANDING_LEG = BLOCKS.registerBlock(
+            "landing_leg", LandingLegBlock::new,
+            BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion());
     public static final DeferredBlock<RcsQuadBlock> RCS_QUAD = BLOCKS.registerBlock(
             "rcs_quad", RcsQuadBlock::new,
             BlockBehaviour.Properties.of().strength(3.0F, 6.0F).requiresCorrectToolForDrops().noOcclusion());
@@ -240,23 +242,23 @@ public final class BlockSpaceProgram {
             RECIPES.register("part_template", PartTemplateRecipe.Serializer::new);
 
     static {
-        ITEMS.registerSimpleBlockItem(BAKING_TABLE);
-        ITEMS.registerSimpleBlockItem(COMMAND_SEAT);
-        ITEMS.registerSimpleBlockItem(ASSEMBLY_TABLE);
-        ITEMS.registerSimpleBlockItem(LAUNCH_PAD);
-        ITEMS.registerSimpleBlockItem(FLIGHT_TERMINAL);
-        ITEMS.registerSimpleBlockItem(COMBUSTION_CHAMBER);
-        ITEMS.registerSimpleBlockItem(NOZZLE_SEGMENT);
-        ITEMS.registerSimpleBlockItem(PARACHUTE);
-        ITEMS.registerSimpleBlockItem(RCS_THRUSTER);
-        ITEMS.registerSimpleBlockItem(RCS_QUAD);
-        ITEMS.registerSimpleBlockItem(FAIRING_PANEL);
-        ITEMS.registerSimpleBlockItem(HEAT_SHIELD);
-        ITEMS.registerSimpleBlockItem(FUEL_TANK);
-        ITEMS.registerSimpleBlockItem(SEPARATOR_TANK);
-        ITEMS.registerSimpleBlockItem(INTERSTAGE_SHROUD);
-        ITEMS.registerSimpleBlockItem(TANK_WALL);
-        ITEMS.registerSimpleBlockItem(TANK_WINDOW);
+        registerPartBlockItem(BAKING_TABLE, 2);
+        registerPartBlockItem(COMMAND_SEAT, 2);
+        registerPartBlockItem(ASSEMBLY_TABLE, 2);
+        registerPartBlockItem(LAUNCH_PAD, 2);
+        registerPartBlockItem(FLIGHT_TERMINAL, 2);
+        registerPartBlockItem(COMBUSTION_CHAMBER, 2);
+        registerPartBlockItem(NOZZLE_SEGMENT, 2);
+        registerPartBlockItem(PARACHUTE, 2);
+        registerPartBlockItem(LANDING_LEG, 2);
+        registerPartBlockItem(RCS_QUAD, 2);
+        registerPartBlockItem(FAIRING_PANEL, 2);
+        registerPartBlockItem(HEAT_SHIELD, 2);
+        registerPartBlockItem(FUEL_TANK, 2);
+        registerPartBlockItem(SEPARATOR_TANK, 2);
+        registerPartBlockItem(INTERSTAGE_SHROUD, 2);
+        registerPartBlockItem(TANK_WALL, 2);
+        registerPartBlockItem(TANK_WINDOW, 1);
         CREATIVE_TABS.register("main", () -> CreativeModeTab.builder()
                 .title(Component.translatable("itemGroup.blockspaceprogram.main"))
                 .icon(() -> new ItemStack(LAUNCH_PAD.get()))
@@ -270,7 +272,7 @@ public final class BlockSpaceProgram {
                     output.accept(COMBUSTION_CHAMBER);
                     output.accept(NOZZLE_SEGMENT);
                     output.accept(PARACHUTE);
-                    output.accept(RCS_THRUSTER);
+                    output.accept(LANDING_LEG);
                     output.accept(RCS_QUAD);
                     output.accept(FAIRING_PANEL);
                     output.accept(HEAT_SHIELD);
@@ -316,6 +318,7 @@ public final class BlockSpaceProgram {
         SOUNDS.register(modBus);
         modBus.addListener(BlockPartProperties::register);
         modBus.addListener(ModularEngines::register);
+        modBus.addListener(PartLandingLeg::register);
         modBus.addListener(PartParachute::register);
         modBus.addListener(PartRcsThruster::register);
         modBus.addListener(TankWallProperties::register);
@@ -371,7 +374,11 @@ public final class BlockSpaceProgram {
     private static DeferredBlock<PartConnectorBlock> registerConnector(String name, PartConnector.Kind kind) {
         var block = BLOCKS.registerBlock(name, properties -> new PartConnectorBlock(properties, kind),
                 BlockBehaviour.Properties.of().strength(2.0F));
-        ITEMS.registerSimpleBlockItem(block);
+        registerPartBlockItem(block, 2);
         return block;
+    }
+
+    private static void registerPartBlockItem(DeferredBlock<? extends Block> block, int usageLines) {
+        ITEMS.registerItem(block.getId().getPath(), properties -> new PartBlockItem(block.get(), properties, usageLines));
     }
 }

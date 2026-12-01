@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.function.IntPredicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.NbtOps;
@@ -82,9 +83,17 @@ final class ShipDisassembly {
 
         var bounds = PartPose.rotateBounds(rotation, design.bounds()).move(Vec3.atLowerCornerOf(origin));
         var excluded = Set.copyOf(parts);
-        var rejection = checkTargets(player, targets, excluded, bounds, wrapping);
-        if (rejection != null) {
-            return rejection;
+        var nearestRejection = checkTargets(player, targets, excluded, bounds, wrapping, 0);
+        if (nearestRejection != null && !nearestRejection.blockedByBlock()) {
+            return nearestRejection.message();
+        }
+        int lift = firstClearLift(candidate -> candidate == 0 ? nearestRejection == null
+                : checkTargets(player, targets, excluded, bounds, wrapping, candidate) == null);
+        if (lift < 0) {
+            return nearestRejection.message();
+        }
+        if (lift > 0) {
+            parts.forEach(part -> part.setPos(part.position().add(0, lift, 0)));
         }
         var groups = groups(design, members, parts);
         if (groups.stream().anyMatch(group -> WorldAssembly.Group.CODEC.encodeStart(NbtOps.INSTANCE, group).error().isPresent())) {
@@ -104,13 +113,13 @@ final class ShipDisassembly {
                 return message("disassemble_changed");
             }
             if (!parts.isEmpty()) {
-                rejection = checkTargets(player, targets, excluded, bounds, wrapping);
+                var rejection = checkTargets(player, targets, excluded, bounds, wrapping, lift);
                 if (rejection != null) {
-                    return rejection;
+                    return rejection.message();
                 }
             }
             for (var entry : targets.entrySet()) {
-                BlockPos pos = entry.getKey();
+                BlockPos pos = entry.getKey().above(lift);
                 BlockState before = level.getBlockState(pos);
                 if (before != entry.getValue() && (!before.isAir() || !entry.getValue().isAir())) {
                     if (!before.isAir() && !before.canBeReplaced()) {
@@ -127,7 +136,7 @@ final class ShipDisassembly {
             }
             placed = true;
         } catch (RuntimeException error) {
-            LOGGER.warn("Could not materialize ship layout at {}", origin, error);
+            LOGGER.warn("Could not materialize ship layout at {}", origin.above(lift), error);
             return message("disassemble_changed");
         } finally {
             if (!placed) {
@@ -139,6 +148,15 @@ final class ShipDisassembly {
         removeSource.run();
         replaced.forEach(snapshot -> level.blockUpdated(snapshot.getPos(), snapshot.getState().getBlock()));
         return null;
+    }
+
+    static int firstClearLift(IntPredicate isClear) {
+        for (int lift = 0; lift <= 2; lift++) {
+            if (isClear.test(lift)) {
+                return lift;
+            }
+        }
+        return -1;
     }
 
     private static List<WorldAssembly.Group> groups(ShipDesign design, List<Integer> members, List<PlacedPartEntity> parts) {
@@ -154,32 +172,34 @@ final class ShipDisassembly {
     }
 
     @Nullable
-    private static Component checkTargets(ServerPlayer player, Map<BlockPos, BlockState> targets,
-            Set<PlacedPartEntity> excluded, AABB bounds, WorldWrapping.XAxis wrapping) {
+    private static PlacementRejection checkTargets(ServerPlayer player, Map<BlockPos, BlockState> targets,
+            Set<PlacedPartEntity> excluded, AABB bounds, WorldWrapping.XAxis wrapping, int lift) {
         ServerLevel level = player.serverLevel();
         var occupied = new HashSet<BlockPos>();
-        for (var part : level.getEntitiesOfClass(PlacedPartEntity.class, bounds.inflate(BakedPart.MAX_SIDE),
+        for (var part : level.getEntitiesOfClass(PlacedPartEntity.class, bounds.move(0, lift, 0).inflate(BakedPart.MAX_SIDE),
                 part -> part.isPickable() && !excluded.contains(part))) {
             for (BlockPos pos : WorldPartPlacement.coveredBlocks(part.getBoundingBox())) {
                 occupied.add(wrapping.fold(pos.immutable()));
             }
         }
         for (var entry : targets.entrySet()) {
-            BlockPos pos = entry.getKey();
+            BlockPos pos = entry.getKey().above(lift);
             if (entry.getValue() == null) {
-                return message("disassemble_block_rotation", pos.toShortString());
+                return new PlacementRejection(message("disassemble_block_rotation", pos.toShortString()), false);
             }
             if (!level.isInWorldBounds(pos) || !level.getWorldBorder().isWithinBounds(pos) || !level.hasChunkAt(pos)
                     || !level.mayInteract(player, pos) || occupied.contains(pos) || SableHullInteractions.inSubLevel(level, pos)) {
-                return message("disassemble_blocked", pos.toShortString());
+                return new PlacementRejection(message("disassemble_blocked", pos.toShortString()), false);
             }
             var state = level.getBlockState(pos);
             if (!state.isAir() && !state.canBeReplaced()) {
-                return message("disassemble_blocked", pos.toShortString());
+                return new PlacementRejection(message("disassemble_blocked", pos.toShortString()), true);
             }
         }
         return null;
     }
+
+    private record PlacementRejection(Component message, boolean blockedByBlock) {}
 
     @Nullable
     static BlockState rotate(BlockState state, OctahedralGroup axes) {

@@ -2,6 +2,7 @@ package io.github.jxt159753.blockspaceprogram.collision;
 
 import com.mojang.math.OctahedralGroup;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart;
+import io.github.jxt159753.blockspaceprogram.part.LandingLegBlock;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -10,6 +11,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+
+import static net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
 
 public final class ShipCollisionLayout {
     private static final int QUARTERS = 4;
@@ -77,7 +80,7 @@ public final class ShipCollisionLayout {
         }
     }
 
-    /** Rasterizes the baked cubes with unit total mass so each cell stores its share of the part's volume. */
+    /** Rasterizes the baked blocks with unit total mass, giving each block an equal share. */
     public static Map<BlockPos, Cell> rasterize(BakedPart part, BlockPos originInQuarters, OctahedralGroup rotation) {
         requireRotation(rotation);
         int side = toQuarters(part.scale());
@@ -85,14 +88,28 @@ public final class ShipCollisionLayout {
         Direction y = rotation.rotate(Direction.UP);
         Direction z = rotation.rotate(Direction.SOUTH);
         BlockPos diagonal = BlockPos.ZERO.relative(x, side).relative(y, side).relative(z, side);
-        double sharePerQuarterCube = 1.0 / (part.blocks().size() * side * side * side);
+        double blockShare = 1.0 / part.blocks().size();
+        double cubeShare = blockShare / (side * side * side);
         Map<BlockPos, Cell> cells = new LinkedHashMap<>();
         for (var block : part.blocks()) {
             BlockPos pos = block.pos();
             BlockPos corner = originInQuarters.relative(x, pos.getX() * side)
                     .relative(y, pos.getY() * side).relative(z, pos.getZ() * side);
             BlockPos opposite = corner.offset(diagonal);
-            addBox(cells, minimum(corner, opposite), maximum(corner, opposite), volume -> volume * sharePerQuarterCube);
+            BlockPos min = minimum(corner, opposite);
+            BlockPos max = maximum(corner, opposite);
+            // At quarter scale the mount already occupies the smallest representable collision cell.
+            if (side > 1 && block.state().getBlock() instanceof LandingLegBlock) {
+                Direction extension = rotation.rotate(block.state().getValue(FACING));
+                if (extension.getAxisDirection() == Direction.AxisDirection.POSITIVE) {
+                    max = max.relative(extension.getOpposite(), side / 2);
+                } else {
+                    min = min.relative(extension.getOpposite(), side / 2);
+                }
+                addBox(cells, min, max, volume -> volume * 2 * cubeShare);
+            } else {
+                addBox(cells, min, max, volume -> volume * cubeShare);
+            }
         }
         return cells;
     }

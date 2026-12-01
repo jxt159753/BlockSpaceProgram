@@ -23,7 +23,8 @@ import org.joml.Vector3dc;
 
 /** Properties fixed when a structure becomes a part or a hull node, in its local block coordinates. */
 public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, InertiaTensor inertia, Set<PartType> types,
-        List<PartEngine> engines, List<PartParachute> parachutes, List<PartRcsThruster> rcs, List<TankCavity> fuelCavities) {
+        List<PartEngine> engines, List<PartParachute> parachutes, List<PartRcsThruster> rcs, List<TankCavity> fuelCavities,
+        List<PartLandingLeg> landingLegs) {
     public static final Codec<PartSummary> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             BlockPartProperties.CODEC.fieldOf("properties").forGetter(PartSummary::properties),
             Vec3.CODEC.fieldOf("center_of_mass").forGetter(PartSummary::centerOfMass),
@@ -33,7 +34,8 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
             PartEngine.CODEC.listOf().optionalFieldOf("engines", List.of()).forGetter(PartSummary::engines),
             PartParachute.CODEC.listOf().optionalFieldOf("parachutes", List.of()).forGetter(PartSummary::parachutes),
             PartRcsThruster.CODEC.listOf().optionalFieldOf("rcs", List.of()).forGetter(PartSummary::rcs),
-            TankCavity.CODEC.listOf().optionalFieldOf("fuel_cavities", List.of()).forGetter(PartSummary::fuelCavities)
+            TankCavity.CODEC.listOf().optionalFieldOf("fuel_cavities", List.of()).forGetter(PartSummary::fuelCavities),
+            PartLandingLeg.CODEC.listOf().optionalFieldOf("landing_legs", List.of()).forGetter(PartSummary::landingLegs)
     ).apply(instance, PartSummary::new));
 
     public PartSummary {
@@ -42,10 +44,16 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
         parachutes = List.copyOf(parachutes);
         rcs = List.copyOf(rcs);
         fuelCavities = List.copyOf(fuelCavities);
+        landingLegs = List.copyOf(landingLegs);
     }
 
     public static Optional<PartSummary> calculate(List<StructureBlock> blocks) {
         return calculate(blocks, PartRcsThruster::lookup);
+    }
+
+    /** Hull collision resistance is read per block when the flight state is built. */
+    public static Optional<PartSummary> calculateHull(List<StructureBlock> blocks) {
+        return calculate(blocks, PartRcsThruster::lookup, TankWallProperties::lookup, false);
     }
 
     static Optional<PartSummary> calculate(List<StructureBlock> blocks, Function<BlockState, PartRcsThruster.Performance> rcsProfiles) {
@@ -54,6 +62,12 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
 
     static Optional<PartSummary> calculate(List<StructureBlock> blocks, Function<BlockState, PartRcsThruster.Performance> rcsProfiles,
             Function<BlockState, TankWallProperties> tankWalls) {
+        return calculate(blocks, rcsProfiles, tankWalls, true);
+    }
+
+    private static Optional<PartSummary> calculate(List<StructureBlock> blocks,
+            Function<BlockState, PartRcsThruster.Performance> rcsProfiles, Function<BlockState, TankWallProperties> tankWalls,
+            boolean saveImpactResistance) {
         List<BlockPartProperties> contributions = blocks.stream()
                 .map(block -> BlockPartProperties.get(block.state())).toList();
         boolean hasChamber = blocks.stream().anyMatch(block -> ModularEngines.isChamber(block.state()));
@@ -140,13 +154,14 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
 
         BlockPartProperties properties = new BlockPartProperties(mass, fuelCapacity, rating.thrust(), rating.vacuumSpecificImpulse(),
                 rating.seaLevelSpecificImpulse(), BlockPartProperties.DEFAULT_DRAG_COEFFICIENT, Double.isFinite(heat) ? heat : 0,
-                electricCapacity, electricPower, impactResistance, wheelTorque);
+                electricCapacity, electricPower,
+                saveImpactResistance ? impactResistance : BlockPartProperties.DEFAULT.impactResistance(), wheelTorque);
         var parachutes = PartParachute.bake(blocks);
         var rcs = PartRcsThruster.bake(blocks, rcsProfiles);
         return Optional.of(new PartSummary(properties, center, new InertiaTensor(xx, yy, zz, xy, xz, yz),
                 PartType.classify(blocks.stream().map(StructureBlock::state).toList(), !engines.isEmpty(),
                         !parachutes.isEmpty(), fuelCapacity.values().stream().anyMatch(capacity -> capacity > 0)),
-                engines, parachutes, rcs, cavities));
+                engines, parachutes, rcs, cavities, PartLandingLeg.bake(blocks)));
     }
 
     static boolean finite(double... values) {
@@ -176,7 +191,9 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
                 rcs.stream().map(thruster -> new PartRcsThruster(rotate(axes, rotation, thruster.outlet()),
                         thruster.performance())).toList(),
                 fuelCavities.stream().map(cavity -> cavity.rotateYaw(pos ->
-                        BlockPos.containing(rotate(axes, Vec3.atCenterOf(pos))))).toList());
+                        BlockPos.containing(rotate(axes, Vec3.atCenterOf(pos))))).toList(),
+                landingLegs.stream().map(leg -> new PartLandingLeg(rotate(axes, leg.foot()),
+                        rotation.rotate(leg.direction()), leg.performance())).toList());
     }
 
     private static PartEngine.Outlet rotate(Matrix3d axes, OctahedralGroup rotation, PartEngine.Outlet outlet) {

@@ -1,0 +1,18 @@
+{
+  "key.blockspaceprogram.fuel_transfer": "燃料输送",
+  "fuel_transfer.blockspaceprogram.title": "燃料输送",
+  "fuel_transfer.blockspaceprogram.loading": "正在读取储箱",
+  "fuel_transfer.blockspaceprogram.idle": "选择来源段和目标段",
+  "fuel_transfer.blockspaceprogram.running": "正在从段 %s 输送到段 %s",
+  "fuel_transfer.blockspaceprogram.delta_v": "当前级真空 Δv %s m/s",
+  "fuel_transfer.blockspaceprogram.segment": "段 %s",
+  "fuel_transfer.blockspaceprogram.stage": "分离级 %s",
+  "fuel_transfer.blockspaceprogram.unassigned": "无分离级",
+  "fuel_transfer.blockspaceprogram.blocks": "%s 块",
+  "fuel_transfer.blockspaceprogram.parts": "%s 个零件",
+  "fuel_transfer.blockspaceprogram.amount": "%s / %s kg",
+  "fuel_transfer.blockspaceprogram.source": "来源",
+  "fuel_transfer.blockspaceprogram.target": "目标",
+  "fuel_transfer.blockspaceprogram.start": "输送",
+  "fuel_transfer.blockspaceprogram.stop": "停止"
+}
