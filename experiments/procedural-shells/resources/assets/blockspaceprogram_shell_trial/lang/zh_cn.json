@@ -1,0 +1,16 @@
+{
+  "block.blockspaceprogram.procedural_fairing_base": "整流罩底座",
+  "entity.blockspaceprogram.shell_debris": "整流罩碎片",
+  "procedural_shells.blockspaceprogram.tank": "程序化储箱",
+  "procedural_shells.blockspaceprogram.interstage": "自动级间段",
+  "procedural_shells.blockspaceprogram.fairing": "包络整流罩",
+  "procedural_shells.blockspaceprogram.bottom": "底部直径（米）",
+  "procedural_shells.blockspaceprogram.top": "顶部直径（米）",
+  "procedural_shells.blockspaceprogram.length": "长度（米）",
+  "procedural_shells.blockspaceprogram.collision": "启用 Sable 碰撞",
+  "procedural_shells.blockspaceprogram.create": "生成储箱",
+  "procedural_shells.blockspaceprogram.step": "步长 0.25 米",
+  "procedural_shells.blockspaceprogram.inventory_full": "请腾出一格物品栏存放储箱。",
+  "procedural_shells.blockspaceprogram.inspect_failed": "无法检查船体。",
+  "procedural_shells.blockspaceprogram.report": "%s"
+}

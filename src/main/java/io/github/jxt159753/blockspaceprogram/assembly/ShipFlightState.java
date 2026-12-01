@@ -5,6 +5,7 @@ import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.AirMass
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.SolidBlock;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout.Cell;
+import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
 import io.github.jxt159753.blockspaceprogram.part.PartEngine;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import java.util.ArrayList;
@@ -44,6 +45,8 @@ final class ShipFlightState {
     private final Map<BlockPos, Cell> cells;
     private final Map<BlockPos, SolidBlock> hull;
     private final List<GroundContact.Box> collisionBoxes = new ArrayList<>();
+    private final List<HullImpactBox> hullImpactBoxes = new ArrayList<>();
+    private final double[] hullResistance;
     private final Vec3 seat;
     private final AeroProjection aerodynamics;
     private final ReentryHeating reentry;
@@ -51,6 +54,8 @@ final class ShipFlightState {
     private final BitSet commandPods = new BitSet();
     private final BitSet damagedParts;
     private final BitSet pendingDamage = new BitSet();
+    private final ImpactHit[] pendingImpacts;
+    private double weakestHullImpact;
     private int stage;
     private long rcsTick = Long.MIN_VALUE;
     private ShipRcs.Command rcsCommand;
@@ -65,6 +70,9 @@ final class ShipFlightState {
         groupFuel = new double[count];
         supply = new PropellantFlow(count);
         impactParts = new ImpactPart[count];
+        pendingImpacts = new ImpactHit[count];
+        hullResistance = new double[count];
+        Arrays.fill(hullResistance, Double.POSITIVE_INFINITY);
         this.stage = stage;
         damagedParts = savedDamage.get(0, count);
         int[] groups = StagePerformance.tankGroups(design);
@@ -90,6 +98,7 @@ final class ShipFlightState {
                     StagePerformance.electricCapacity(node), isDamaged(index));
 
             if (node.hull() != null) {
+                int part = index;
                 var storage = new LinkedHashMap<BlockPos, Double>();
                 double remaining = fuel[index];
                 BlockPos origin = node.hullOrigin();
@@ -97,6 +106,15 @@ final class ShipFlightState {
                     BlockPos cell = origin.offset(pos);
                     double fraction = capacity > 0 ? material.fuelCapacity() / capacity : 0;
                     hullBlocks.put(cell, new SolidBlock(material.state(), material.mass() + remaining * fraction));
+                    var shape = material.state().getCollisionShape(EmptyBlockGetter.INSTANCE, cell);
+                    if (!shape.isEmpty()) {
+                        double resistance = BlockPartProperties.get(material.state()).impactResistance();
+                        hullResistance[part] = Math.min(hullResistance[part], resistance);
+                        shape.forAllBoxes((minX, minY, minZ, maxX, maxY, maxZ) -> {
+                            var box = addCollisionBox(cell, new AABB(minX, minY, minZ, maxX, maxY, maxZ));
+                            hullImpactBoxes.add(new HullImpactBox(part, box, resistance));
+                        });
+                    }
                     if (fraction > 0) {
                         storage.put(cell, fraction);
                     }
@@ -132,11 +150,10 @@ final class ShipFlightState {
         hull = hullBlocks;
         cells.forEach((pos, cell) -> addCollisionBox(pos,
                 new AABB(PartPose.fromQuarters(cell.min()), PartPose.fromQuarters(cell.max()))));
-        hull.forEach((pos, block) -> block.state().getCollisionShape(EmptyBlockGetter.INSTANCE, pos).toAabbs()
-                .forEach(box -> addCollisionBox(pos, box)));
         int firstPod = commandPods.nextSetBit(0);
         seat = firstPod < 0 ? Vec3.ZERO : seat(design, new ShipSeat(firstPod, 0));
         weakestPart = weakest;
+        updateWeakestHullImpact();
         reentry = new ReentryHeating(design, aerodynamics, ShipServerConfig.DEFAULT_HEAT_RESISTANCE.get(), this::isDamaged);
     }
 
@@ -236,13 +253,32 @@ final class ShipFlightState {
         return marker.add(normal.scale(surface - marker.dot(normal) + 0.05));
     }
 
-    private void addCollisionBox(BlockPos pos, AABB box) {
-        collisionBoxes.add(new GroundContact.Box(pos.getX() + box.minX, pos.getY() + box.minY, pos.getZ() + box.minZ,
-                pos.getX() + box.maxX, pos.getY() + box.maxY, pos.getZ() + box.maxZ));
+    private GroundContact.Box addCollisionBox(BlockPos pos, AABB box) {
+        var placed = new GroundContact.Box(pos.getX() + box.minX, pos.getY() + box.minY, pos.getZ() + box.minZ,
+                pos.getX() + box.maxX, pos.getY() + box.maxY, pos.getZ() + box.maxZ);
+        collisionBoxes.add(placed);
+        return placed;
     }
 
     List<GroundContact.Box> collisionBoxes() {
         return collisionBoxes;
+    }
+
+    List<HullImpactBox> hullImpactBoxes() {
+        return hullImpactBoxes;
+    }
+
+    double weakestHullImpact() {
+        return weakestHullImpact;
+    }
+
+    private void updateWeakestHullImpact() {
+        weakestHullImpact = Double.POSITIVE_INFINITY;
+        for (int index = 0; index < hullResistance.length; index++) {
+            if (!isDamaged(index)) {
+                weakestHullImpact = Math.min(weakestHullImpact, hullResistance[index]);
+            }
+        }
     }
 
     Map<BlockPos, Cell> cells() {
@@ -380,6 +416,14 @@ final class ShipFlightState {
         pendingDamage.or(hits);
     }
 
+    void recordImpact(int part, Vector3dc point, double excess) {
+        var previous = pendingImpacts[part];
+        if (excess > 0 && !isDamaged(part) && (previous == null || excess > previous.excess())) {
+            pendingImpacts[part] = new ImpactHit(point, excess);
+            pendingDamage.set(part);
+        }
+    }
+
     boolean updateHeating(@Nullable Vector3dc windward, double density, double speed, double multiplier, double seconds) {
         pendingDamage.or(reentry.step(windward, density, speed, multiplier, seconds, fuel));
         return reentry.hotWindwardSurface();
@@ -395,10 +439,13 @@ final class ShipFlightState {
             return List.of();
         }
         damagedParts.or(pendingDamage);
+        updateWeakestHullImpact();
         reentry.updateProjection(this::isDamaged);
         var hits = new ArrayList<DamagedNode>(pendingDamage.cardinality());
         for (int part = pendingDamage.nextSetBit(0); part >= 0; part = pendingDamage.nextSetBit(part + 1)) {
-            hits.add(new DamagedNode(part, fuel[part]));
+            var impact = pendingImpacts[part];
+            hits.add(new DamagedNode(part, fuel[part], impact == null ? null : impact.point()));
+            pendingImpacts[part] = null;
             electric[part] = 0;
         }
         boolean drained = false;
@@ -414,7 +461,7 @@ final class ShipFlightState {
         return hits;
     }
 
-    record DamagedNode(int index, double remainingFuel) {}
+    record DamagedNode(int index, double remainingFuel, @Nullable Vector3dc impactPoint) {}
 
     AeroProjection aerodynamics() {
         return aerodynamics;
@@ -592,6 +639,8 @@ final class ShipFlightState {
     }
 
     private record ImpactPart(AABB bounds, double resistance) {}
+    private record ImpactHit(Vector3dc point, double excess) {}
+    record HullImpactBox(int part, GroundContact.Box bounds, double resistance) {}
 
     private record Tank(int part, int group, Map<BlockPos, Cell> cells, Map<BlockPos, Double> hullFuelFractions,
                         List<AirMass> airMassFractions) {}

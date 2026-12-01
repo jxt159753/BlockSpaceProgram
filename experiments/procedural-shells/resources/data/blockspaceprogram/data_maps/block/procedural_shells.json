@@ -1,0 +1,22 @@
+{
+  "values": {
+    "blockspaceprogram:interstage_shroud": {
+      "surface_density": 10,
+      "volume_density": 0,
+      "heat_resistance": 1400,
+      "drag_coefficient": 1
+    },
+    "blockspaceprogram:procedural_fairing_base": {
+      "surface_density": 10,
+      "volume_density": 0,
+      "heat_resistance": 1400,
+      "drag_coefficient": 1
+    },
+    "blockspaceprogram:fuel_tank": {
+      "surface_density": 4,
+      "volume_density": 2,
+      "heat_resistance": 1400,
+      "drag_coefficient": 1
+    }
+  }
+}

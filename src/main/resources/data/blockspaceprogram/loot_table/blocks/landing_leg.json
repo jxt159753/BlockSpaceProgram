@@ -6,14 +6,10 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "blockspaceprogram:rcs_thruster"
+          "name": "blockspaceprogram:landing_leg"
         }
       ],
-      "conditions": [
-        {
-          "condition": "minecraft:survives_explosion"
-        }
-      ]
+      "conditions": [{ "condition": "minecraft:survives_explosion" }]
     }
   ]
 }

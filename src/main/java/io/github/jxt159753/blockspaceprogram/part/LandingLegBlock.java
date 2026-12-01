@@ -1,17 +1,27 @@
 package io.github.jxt159753.blockspaceprogram.part;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import static net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
 
-public class RcsThrusterBlock extends Block {
-    public RcsThrusterBlock(Properties properties) {
+public final class LandingLegBlock extends Block {
+    private static final VoxelShape[] MOUNTS = {
+            box(0, 8, 0, 16, 16, 16), box(0, 0, 0, 16, 8, 16),
+            box(0, 0, 8, 16, 16, 16), box(0, 0, 0, 16, 16, 8),
+            box(8, 0, 0, 16, 16, 16), box(0, 0, 0, 8, 16, 16)
+    };
+
+    public LandingLegBlock(Properties properties) {
         super(properties);
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.DOWN));
     }
@@ -23,7 +33,8 @@ public class RcsThrusterBlock extends Block {
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return defaultBlockState().setValue(FACING, context.getClickedFace());
+        Direction direction = context.isSecondaryUseActive() ? context.getClickedFace() : Direction.DOWN;
+        return defaultBlockState().setValue(FACING, direction);
     }
 
     @Override
@@ -34,5 +45,10 @@ public class RcsThrusterBlock extends Block {
     @Override
     protected BlockState mirror(BlockState state, Mirror mirror) {
         return state.setValue(FACING, mirror.mirror(state.getValue(FACING)));
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return MOUNTS[state.getValue(FACING).get3DDataValue()];
     }
 }

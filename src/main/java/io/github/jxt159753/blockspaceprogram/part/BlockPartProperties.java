@@ -12,7 +12,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.registries.datamaps.DataMapType;
 import net.neoforged.neoforge.registries.datamaps.RegisterDataMapTypesEvent;
 
-/** Block properties used by part baking and the flight aerodynamics snapshot. */
+/** Block properties used by part baking, hull assembly and flight. */
 public record BlockPartProperties(
         double mass,
         Map<ResourceLocation, Double> fuelCapacity,

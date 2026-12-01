@@ -64,9 +64,10 @@
          hull = hullBlocks;
          cells.forEach((pos, cell) -> addCollisionBox(pos,
                  new AABB(PartPose.fromQuarters(cell.min()), PartPose.fromQuarters(cell.max()))));
-@@ -138,6 +148,21 @@
+@@ -154,7 +164,22 @@
          seat = firstPod < 0 ? Vec3.ZERO : seat(design, new ShipSeat(firstPod, 0));
          weakestPart = weakest;
+         updateWeakestHullImpact();
          reentry = new ReentryHeating(design, aerodynamics, ShipServerConfig.DEFAULT_HEAT_RESISTANCE.get(), this::isDamaged);
 +    }
 +

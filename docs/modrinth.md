@@ -24,7 +24,7 @@ Join parts in the Assembly Table, then choose when engines ignite and boosters s
 
 ### Flight
 
-Fly with Sable 2.0.6, using manual inputs or onboard attitude and throttle assistance. Manage fuel and electric power, and use RCS thrusters to translate the ship.
+Fly with Sable 2.0.6, using manual inputs or onboard attitude and throttle assistance. Manage fuel and electric power, and use Quad RCS Blocks to translate the ship.
 
 ![A rocket in flight with the flight instruments visible](https://raw.githubusercontent.com/jxt159753/BlockSpaceProgram/main/docs/modrinth/flight.webp)
 
@@ -131,7 +131,7 @@ Install Sable 2.0.6 on the client and server for this flight. The recipes are sh
 
 ### 飞行
 
-加装 Sable 2.0.6 后，可以手动驾驶，也可以使用内置飞控辅助姿态和节流。管理燃料和电量，并用 RCS 推力器平移飞船。
+加装 Sable 2.0.6 后，可以手动驾驶，也可以使用内置飞控辅助姿态和节流。管理燃料和电量，并用四向 RCS 推力块平移飞船。
 
 ![飞行中的火箭和飞行读数](https://raw.githubusercontent.com/jxt159753/BlockSpaceProgram/main/docs/modrinth/flight.webp)
 
