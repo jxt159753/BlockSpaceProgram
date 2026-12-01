@@ -42,7 +42,7 @@ public final class ShipPlacement {
     }
 
     public static Result place(ShipDesign design, BakedPart part, Request request) {
-        if (part.connectors().stream().anyMatch(connector -> !connector.allowsScale(part.scale()))) {
+        if (part.connectors().stream().anyMatch(connector -> !connector.isAllowed())) {
             return rejected(design, "connector_size");
         }
         if (design.nodes().isEmpty()) {
@@ -92,7 +92,7 @@ public final class ShipPlacement {
             }
         } else {
             PartConnector connector = marker(target.part(), request.targetMarker());
-            if (connector == null || !connector.kind().isStack() || !connector.allowsScale(target.part().scale())) {
+            if (connector == null || !connector.kind().isStack() || !connector.isAllowed()) {
                 return rejected(design, "target");
             }
             localNormal = connector.normal();
@@ -197,7 +197,7 @@ public final class ShipPlacement {
             if (separable) {
                 contact = hullSeparatorContact(candidate, request.partMarker(), cell, normal);
             } else {
-                contact = coversHullFace(bounds, cell, normal) ? Vec3.atCenterOf(cell).relative(normal, 0.5) : null;
+                contact = fitsHullFace(candidate, cell, normal) ? Vec3.atCenterOf(cell).relative(normal, 0.5) : null;
             }
             if (contact == null) {
                 return rejected(design, separable ? "hull_separator_fit" : "hull_surface_fit", candidates);
@@ -318,7 +318,7 @@ public final class ShipPlacement {
             PartConnector incoming = marker(placed.part(), partMarker);
             if (connector == null || incoming == null || !connector.matchesStackSize(incoming) || connector.normal() != targetNormal
                     || target.point(connector.center()).distanceToSqr(touch) != 0
-                    || !connector.allowsScale(target.part().scale())
+                    || !connector.isAllowed()
                     || links.stream().anyMatch(link -> link.uses(targetIndex, targetMarker))) {
                 return null;
             }
@@ -364,14 +364,14 @@ public final class ShipPlacement {
     @Nullable
     private static Face face(BakedPart part, int index, Direction normal, boolean surface) {
         if (surface && index == -1 && part.connectors().stream().noneMatch(connector -> !connector.kind().isStack())) {
-            AABB bounds = boxFace(new AABB(Vec3.ZERO, part.geometry().size()), normal);
+            AABB bounds = boxFace(new AABB(Vec3.ZERO, part.modelSize()), normal);
             return new Face(normal, bounds.getCenter(), bounds);
         }
         PartConnector connector = marker(part, index);
         if (connector == null || !(surface ? surfaceConnector(connector) : connector.kind().isStack())) {
             return null;
         }
-        return new Face(connector.normal(), connector.center(), connector.modelFace());
+        return new Face(connector.normal(), connector.center(), connector.modelFace(part.scale()));
     }
 
     private static boolean surfaceConnector(PartConnector connector) {
@@ -390,8 +390,18 @@ public final class ShipPlacement {
         return tangent;
     }
 
-    static boolean coversHullFace(AABB part, BlockPos block, Direction outward) {
-        return contains(boxFace(part, outward.getOpposite()), boxFace(new AABB(block), outward));
+    static boolean fitsHullFace(Node part, BlockPos block, Direction outward) {
+        var face = boxFace(new AABB(block), outward);
+        if (part.part().proceduralTank().isPresent()
+                && part.pose().rotation().rotate(Direction.UP).getAxis() == outward.getAxis()) {
+            // A tank cap can mount against the centre of a block face even at sub-block diameters.
+            var local = part.pose().localDirection(outward.getOpposite());
+            var connector = part.part().connectors().get(local == Direction.DOWN ? 0 : 1);
+            var delta = part.point(connector.center()).subtract(face.getCenter());
+            double radius = connector.sizeQuarters() / 8.0;
+            return delta.dot(Vec3.atLowerCornerOf(outward.getNormal())) == 0 && delta.lengthSqr() <= radius * radius;
+        }
+        return contains(boxFace(part.bounds(), outward.getOpposite()), face);
     }
 
     @Nullable
@@ -401,7 +411,7 @@ public final class ShipPlacement {
             return null;
         }
         var face = boxFace(new AABB(block), outward);
-        var marker = part.transform(connector.modelFace());
+        var marker = part.transform(connector.modelFace(part.part().scale()));
         var axis = outward.getAxis();
         if (axis.choose(face.minX, face.minY, face.minZ) != axis.choose(marker.minX, marker.minY, marker.minZ)) {
             return null;

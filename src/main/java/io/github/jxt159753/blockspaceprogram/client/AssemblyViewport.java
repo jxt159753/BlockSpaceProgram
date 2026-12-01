@@ -136,7 +136,7 @@ final class AssemblyViewport {
                     || design.isMarkerUsed(hit.node(), i)) {
                 continue;
             }
-            AABB face = node.transform(connector.modelFace());
+            AABB face = node.transform(connector.modelFace(node.part().scale()));
             double distance = Math.sqrt(face.distanceToSqr(hit.position()));
             if (distance < nearest) {
                 nearest = distance;
@@ -262,7 +262,8 @@ final class AssemblyViewport {
 
     private static void renderConnector(PoseStack pose, VertexConsumer lines, ShipDesign.Node node, PartConnector connector, int color) {
         Direction normal = node.pose().rotation().rotate(connector.normal());
-        AABB face = node.transform(connector.modelFace()).move(Vec3.atLowerCornerOf(normal.getNormal()).scale(0.012));
+        AABB face = node.transform(connector.modelFace(node.part().scale()))
+                .move(Vec3.atLowerCornerOf(normal.getNormal()).scale(0.012));
         renderBox(pose, lines, face.inflate(0.002), color);
     }
 

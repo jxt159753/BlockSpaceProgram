@@ -78,8 +78,12 @@ public final class ShipCollisionLayout {
         }
     }
 
-    /** Rasterizes the baked blocks with unit total mass, giving each block an equal share. */
+    /** Rasterizes a part with unit total mass, shared between its blocks or tank cells. */
     public static Map<BlockPos, Cell> rasterize(BakedPart part, BlockPos originInQuarters, OctahedralGroup rotation) {
+        if (part.proceduralTank().isPresent()) {
+            return ProceduralCollision.rasterize(part.proceduralTank().get(),
+                    PartBox.fromPart(part, originInQuarters, rotation), originInQuarters, rotation);
+        }
         requireRotation(rotation);
         int side = toQuarters(part.scale());
         Direction x = rotation.rotate(Direction.EAST);

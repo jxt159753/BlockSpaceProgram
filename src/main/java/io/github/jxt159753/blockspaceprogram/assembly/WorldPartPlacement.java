@@ -170,7 +170,7 @@ public final class WorldPartPlacement {
             double time = target.point(connector.center()).subtract(start).dot(outward) / speed;
             if (time >= 0 && time < distance) {
                 Vec3 point = start.add(ray.scale(time));
-                if (target.transform(connector.modelFace()).distanceToSqr(point) < 1.0E-8) {
+                if (target.transform(connector.modelFace(target.part().scale())).distanceToSqr(point) < 1.0E-8) {
                     distance = time;
                     nearest = new MarkerHit(i, point);
                 }
@@ -305,10 +305,10 @@ public final class WorldPartPlacement {
         if (!level.noBlockCollision(null, box)) {
             return "world_terrain";
         }
-        // Entities are indexed by their position; a part's collider can extend nine blocks from that corner.
+        // Entities are indexed by their position at the corner of the part.
         var wrapping = WorldWrapping.in(level);
         Vec3 center = box.getCenter();
-        for (Entity entity : level.getEntitiesOfClass(Entity.class, box.inflate(BakedPart.MAX_SIDE), other ->
+        for (Entity entity : level.getEntitiesOfClass(Entity.class, box.inflate(BakedPart.MAX_EXTENT), other ->
                 !other.isRemoved() && !other.isSpectator() && !excluded.contains(other)
                         && wrapping.nearestCopy(center, other.getBoundingBox()).intersects(box))) {
             if (entity instanceof PlacedPartEntity part && part.isPickable()) {

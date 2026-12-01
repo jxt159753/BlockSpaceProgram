@@ -144,12 +144,22 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         symmetryButton = button(LEFT + (toolWidth + 2) * 3, TOOLS_Y, toolWidth, "symmetry_button", "symmetry_tip",
                 () -> symmetry = symmetry == 4 ? 1 : symmetry * 2);
         int blueprintX = Math.max(LEFT + INVENTORY_COLUMNS * SLOT + 8, stageLeft);
-        save = button(blueprintX, inventoryTop, width - LEFT - blueprintX, "save", "save_tip", () -> edit(Action.SAVE, selectedSlot, -1));
-        load = button(blueprintX, inventoryTop + 24, width - LEFT - blueprintX, "load", "load_tip", () -> edit(Action.LOAD, selectedSlot, -1));
+        int blueprintWidth = width - LEFT - blueprintX;
+        var connection = minecraft.getConnection();
+        boolean canGenerateTank = connection != null
+                && NetworkRegistry.hasChannel(connection, AssemblyNetworking.GenerateTank.TYPE.id());
+        save = button(blueprintX, inventoryTop, blueprintWidth, "save", "save_tip", () -> edit(Action.SAVE, selectedSlot, -1));
+        load = button(blueprintX, inventoryTop + (canGenerateTank ? 18 : 24), blueprintWidth, "load", "load_tip",
+                () -> edit(Action.LOAD, selectedSlot, -1));
+        if (canGenerateTank) {
+            save.setHeight(16);
+            load.setHeight(16);
+            button(blueprintX, inventoryTop + 36, blueprintWidth, "procedural_tank", "procedural_tank_tip",
+                    () -> minecraft.setScreen(new ProceduralTankScreen(this))).setHeight(16);
+        }
 
         int undoWidth = font.width(text("undo")) + 12;
         int redoWidth = font.width(text("redo")) + 12;
-        var connection = minecraft.getConnection();
         boolean canClear = connection != null
                 && NetworkRegistry.hasChannel(connection, AssemblyNetworking.Clear.TYPE.id());
         int clearWidth = canClear ? font.width(text("clear")) + 12 : 0;
@@ -328,8 +338,8 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         }
         if (incoming != null && request != null && request.partMarker() >= 0) {
             var connector = incoming.connectors().get(request.partMarker());
-            labels.addAll(font.split(text("preview_size", connector.width() * incoming.scale(),
-                    connector.height() * incoming.scale()), maxWidth));
+            labels.addAll(font.split(text("preview_size", connector.scaledWidth(incoming.scale()),
+                    connector.scaledHeight(incoming.scale())), maxWidth));
         }
         int x = LEFT + 5;
         int y = viewTop + 5;

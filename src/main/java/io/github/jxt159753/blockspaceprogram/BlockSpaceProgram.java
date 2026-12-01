@@ -302,6 +302,7 @@ public final class BlockSpaceProgram {
         NeoForge.EVENT_BUS.addListener(FacilityCommands::register);
         NeoForge.EVENT_BUS.addListener(PartTemplate::register);
         NeoForge.EVENT_BUS.addListener(ShellMaterial::register);
+        NeoForge.EVENT_BUS.addListener(AssemblyNetworking::syncTankMaterial);
         NeoForge.EVENT_BUS.addListener(TankWallInteraction::inspect);
         BLOCKS.register(modBus);
         ITEMS.register(modBus);

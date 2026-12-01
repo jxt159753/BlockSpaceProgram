@@ -19,24 +19,25 @@ import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import org.slf4j.Logger;
 
 /** Material definitions used when creating a new shell. */
-public record ShellMaterial(double surfaceDensity, double volumeDensity, double heatResistance, double dragCoefficient) {
+public record ShellMaterial(double surfaceDensity, double volumeDensity, double heatResistance,
+                            double dragCoefficient, double fuelDensity) {
     private static final Logger LOGGER = LogUtils.getLogger();
     static final Codec<Double> NONNEGATIVE = Codec.DOUBLE.validate(value -> Double.isFinite(value) && value >= 0
             ? DataResult.success(value) : DataResult.error(() -> "Expected a finite non-negative value"));
     private static volatile Map<Kind, ShellMaterial> materials = Map.of();
 
     public enum Kind implements StringRepresentable {
-        INTERSTAGE("interstage", 10, 0),
-        FAIRING("fairing", 10, 0),
-        TANK("tank", 4, 2);
+        INTERSTAGE("interstage", 10, 0, 0),
+        FAIRING("fairing", 10, 0, 0),
+        TANK("tank", 4, 2, 50);
 
         static final Codec<Kind> CODEC = StringRepresentable.fromEnum(Kind::values);
         private final String id;
         private final ShellMaterial defaults;
 
-        Kind(String id, double surfaceDensity, double volumeDensity) {
+        Kind(String id, double surfaceDensity, double volumeDensity, double fuelDensity) {
             this.id = id;
-            defaults = new ShellMaterial(surfaceDensity, volumeDensity, 0, 1);
+            defaults = new ShellMaterial(surfaceDensity, volumeDensity, 0, 1, fuelDensity);
         }
 
         ShellMaterial defaults() {
@@ -77,7 +78,8 @@ public record ShellMaterial(double surfaceDensity, double volumeDensity, double 
                 NONNEGATIVE.optionalFieldOf("surface_density", defaults.surfaceDensity()).forGetter(ShellMaterial::surfaceDensity),
                 NONNEGATIVE.optionalFieldOf("volume_density", defaults.volumeDensity()).forGetter(ShellMaterial::volumeDensity),
                 NONNEGATIVE.optionalFieldOf("heat_resistance", defaults.heatResistance()).forGetter(ShellMaterial::heatResistance),
-                NONNEGATIVE.optionalFieldOf("drag_coefficient", defaults.dragCoefficient()).forGetter(ShellMaterial::dragCoefficient)
+                NONNEGATIVE.optionalFieldOf("drag_coefficient", defaults.dragCoefficient()).forGetter(ShellMaterial::dragCoefficient),
+                NONNEGATIVE.optionalFieldOf("fuel_density", defaults.fuelDensity()).forGetter(ShellMaterial::fuelDensity)
         ).apply(instance, ShellMaterial::new));
     }
 

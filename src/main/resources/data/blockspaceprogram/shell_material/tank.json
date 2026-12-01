@@ -1,6 +1,7 @@
 {
   "surface_density": 4,
   "volume_density": 2,
+  "fuel_density": 50,
   "heat_resistance": 0,
   "drag_coefficient": 1
 }

@@ -4,6 +4,7 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.client.FlightCaptionClient;
 import io.github.jxt159753.blockspaceprogram.client.HandoffTransition;
 import io.github.jxt159753.blockspaceprogram.client.ShipExplosionEffects;
+import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import io.netty.buffer.ByteBuf;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -27,6 +28,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
@@ -56,6 +58,18 @@ public final class AssemblyNetworking {
                 (payload, context) -> ShipExplosionEffects.receive(payload.explosion(), true));
         registrar.optional().playToClient(FlightCaption.TYPE, FlightCaption.CODEC,
                 (payload, context) -> FlightCaptionClient.receive(payload.caption()));
+        registrar.optional().playToClient(TankMaterial.TYPE, TankMaterial.CODEC, (payload, context) -> {
+            if (context.player().containerMenu instanceof AssemblyMenu menu && menu.containerId == payload.container()) {
+                menu.receiveTankMaterial(payload.material());
+            }
+        });
+        registrar.optional().playToServer(GenerateTank.TYPE, GenerateTank.CODEC, (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player && player.containerMenu instanceof AssemblyMenu menu
+                    && menu.containerId == payload.container() && !menu.isWorldAssembly() && !menu.readOnly()
+                    && menu.stillValid(player)) {
+                menu.generateTank(player, payload);
+            }
+        });
         registrar.playToServer(Place.TYPE, Place.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) {
                 AssemblyMenu menu = activeMenu(player, payload.container(), payload.revision());
@@ -128,6 +142,52 @@ public final class AssemblyNetworking {
     private static AssemblyMenu activeMenu(ServerPlayer player, int container, int revision) {
         return player.containerMenu instanceof AssemblyMenu menu && menu.containerId == container
                 && menu.accepts(player, revision) ? menu : null;
+    }
+
+    public static void syncTankMaterial(OnDatapackSyncEvent event) {
+        event.getRelevantPlayers().forEach(player -> {
+            if (player.containerMenu instanceof AssemblyMenu menu && !menu.isWorldAssembly()) {
+                sendTankMaterial(player, menu.containerId);
+            }
+        });
+    }
+
+    static void sendTankMaterial(ServerPlayer player, int container) {
+        if (NetworkRegistry.hasChannel(player.connection, TankMaterial.TYPE.id())) {
+            PacketDistributor.sendToPlayer(player, new TankMaterial(container, ShellMaterial.get(ShellMaterial.Kind.TANK)));
+        }
+    }
+
+    private record TankMaterial(int container, ShellMaterial material) implements CustomPacketPayload {
+        private static final Type<TankMaterial> TYPE = payloadType("procedural_tank_material");
+        private static final StreamCodec<FriendlyByteBuf, TankMaterial> CODEC = StreamCodec.of((buffer, payload) -> {
+            buffer.writeVarInt(payload.container());
+            var material = payload.material();
+            buffer.writeDouble(material.surfaceDensity());
+            buffer.writeDouble(material.volumeDensity());
+            buffer.writeDouble(material.heatResistance());
+            buffer.writeDouble(material.dragCoefficient());
+            buffer.writeDouble(material.fuelDensity());
+        }, buffer -> new TankMaterial(buffer.readVarInt(), new ShellMaterial(buffer.readDouble(), buffer.readDouble(),
+                buffer.readDouble(), buffer.readDouble(), buffer.readDouble())));
+
+        @Override
+        public Type<TankMaterial> type() {
+            return TYPE;
+        }
+    }
+
+    public record GenerateTank(int container, int bottom, int top, int length, int color) implements CustomPacketPayload {
+        public static final Type<GenerateTank> TYPE = payloadType("procedural_tank_generate");
+        private static final StreamCodec<FriendlyByteBuf, GenerateTank> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, GenerateTank::container, ByteBufCodecs.VAR_INT, GenerateTank::bottom,
+                ByteBufCodecs.VAR_INT, GenerateTank::top, ByteBufCodecs.VAR_INT, GenerateTank::length,
+                ByteBufCodecs.VAR_INT, GenerateTank::color, GenerateTank::new);
+
+        @Override
+        public Type<GenerateTank> type() {
+            return TYPE;
+        }
     }
 
     static void sendHandoff(ServerPlayer player, AssembledShipEntity destination, Quaterniondc rotation, boolean seated) {

@@ -24,7 +24,7 @@ import org.joml.Quaternionf;
 
 /** The baked minimum corner and a proper right-angle rotation, in ship coordinates. */
 public record PartPose(BlockPos origin, OctahedralGroup rotation) {
-    private static final int MAX_ASSEMBLY_OFFSET = ShipDesign.MAX_PARTS * BakedPart.MAX_SIDE * 4;
+    private static final int MAX_ASSEMBLY_OFFSET = ShipDesign.MAX_PARTS * BakedPart.MAX_EXTENT * 4;
     private static final OctahedralGroup[] ORIENTATIONS = OctahedralGroup.values();
     private static final List<OctahedralGroup> ROTATIONS = Arrays.stream(ORIENTATIONS)
             .filter(ShipCollisionLayout::isRotation).toList();
