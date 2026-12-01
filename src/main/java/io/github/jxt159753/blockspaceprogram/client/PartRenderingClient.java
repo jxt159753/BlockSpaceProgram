@@ -184,8 +184,9 @@ public final class PartRenderingClient {
                     var node = design.nodes().get(index);
                     var part = node.part();
                     if (part != null || node.shell() != null && !damage.get(index)) {
-                        int partLight = sable && part != null && part.displayModel().isPresent()
-                                ? SableShipRendering.displayModelLight(entity, node, partialTick, light) : light;
+                        int partLight = sable && part != null
+                                && (part.displayModel().isPresent() || part.proceduralTank().isPresent())
+                                ? SableShipRendering.partLight(entity, node, partialTick, light) : light;
                         AssemblyViewport.renderPart(node, poses, buffers, partLight, flying);
                     }
                 }
