@@ -70,4 +70,8 @@ Mod ID 为 `blockspaceprogram`，Java 包名为 `io.github.jxt159753.blockspacep
 
 ## 许可证
 
-项目使用 MIT 许可证，并保留 NeoForge MDK 的许可证声明。烘焙、缩放和静态放置需要 Minecraft 和 NeoForge。驾驶飞船需要在服务端和客户端安装可选依赖 Sable 2.0.6。整合包内其他模组的许可证在整合包仓库记录。引入其他模组的代码前需确认其许可证、再分发条件和著佐权条款是否与 MIT 兼容。 [项目许可证](LICENSE) · [MDK 许可证](TEMPLATE_LICENSE.txt) · [Sable 2.0.6](https://modrinth.com/mod/sable/version/fg9dTRz9)
+项目使用 PolyForm Perimeter 1.0.1 许可证。它是源码公开的许可证，不是 OSI 认可的开源许可证。任何人都可以使用、修改和再分发本模组，但不能用它向他人提供与本模组竞争的产品。再分发时须附上许可证全文或链接，以及 `LICENSE` 第一行的 `Required Notice`。 [项目许可证](LICENSE) · [PolyForm Perimeter 1.0.1](https://polyformproject.org/licenses/perimeter/1.0.1)
+
+0.2.0 及更早的版本，以及改用新许可证之前的提交，仍可按 MIT 许可证使用。已经按 MIT 取得的权利不受影响。 [0.2.0 的许可证](https://github.com/jxt159753/BlockSpaceProgram/blob/v0.2.0/LICENSE)
+
+NeoForge MDK 的模板文件保留其 MIT 许可证声明。烘焙、缩放和静态放置需要 Minecraft 和 NeoForge。驾驶飞船需要在服务端和客户端安装可选依赖 Sable 2.0.6。整合包内其他模组的许可证在整合包仓库记录。复制其他模组的代码前，需确认其许可证允许以 PolyForm Perimeter 1.0.1 再授权。 [MDK 许可证](TEMPLATE_LICENSE.txt) · [Sable 2.0.6](https://modrinth.com/mod/sable/version/fg9dTRz9)
