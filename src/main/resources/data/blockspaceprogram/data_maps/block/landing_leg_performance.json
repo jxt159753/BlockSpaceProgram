@@ -1,0 +1,8 @@
+{
+  "values": {
+    "blockspaceprogram:landing_leg": {
+      "travel": 1.5,
+      "max_touchdown_speed": 8
+    }
+  }
+}

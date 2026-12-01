@@ -113,6 +113,7 @@ public final class SableShipFlight implements ShipFlightControl {
     private boolean stageRequested;
     private boolean staging;
     private boolean disassembling;
+    private boolean restoring;
     @Nullable private Dismount dismount;
     private double settledSeconds;
     private final Map<UUID, Long> disassemblyConfirmations = new HashMap<>();
@@ -130,10 +131,12 @@ public final class SableShipFlight implements ShipFlightControl {
     private boolean landed;
     private final Vector3f reentryWindward = new Vector3f();
 
-    private SableShipFlight(AssembledShipEntity ship, ShipCollisionBody body, ShipFlightState state, ShipDesign design) {
+    private SableShipFlight(AssembledShipEntity ship, ShipCollisionBody body, ShipFlightState state, ShipDesign design,
+            boolean restoring) {
         this.ship = ship;
         this.body = body;
         this.state = state;
+        this.restoring = restoring;
         this.controls = ship.flightControls();
         this.landingGear = new ShipLandingGear(design);
         this.flights = LEVELS.get(body.subLevel().getLevel());
@@ -275,7 +278,7 @@ public final class SableShipFlight implements ShipFlightControl {
         var tag = new CompoundTag();
         tag.putUUID(OWNER, ship.getUUID());
         body.subLevel().setUserDataTag(tag);
-        return new SableShipFlight(ship, body, state, design);
+        return new SableShipFlight(ship, body, state, design, false);
     }
 
     static boolean obstructs(Level level, AABB bounds) {
@@ -304,7 +307,7 @@ public final class SableShipFlight implements ShipFlightControl {
         var state = savedState(ship, design, savedPropellant, savedStage);
         var body = new ShipCollisionBody(container, subLevel, origin);
         body.restoreBlocks(state.cells(), state.hull(), state.airMass());
-        return new SableShipFlight(ship, body, state, design);
+        return new SableShipFlight(ship, body, state, design, true);
     }
 
     static boolean hasHullAt(ServerLevel level, BlockPos pos) {
@@ -823,6 +826,9 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     private boolean hasTerrainSupport(ServerLevel level) {
+        if (landingGear.grounded()) {
+            return true;
+        }
         for (var cell : state.collisionBoxes()) {
             if (terrainBelow(level, bounds(cell))) {
                 return true;
@@ -1295,7 +1301,7 @@ public final class SableShipFlight implements ShipFlightControl {
             postFlightEvent(ShipFlightEvent.Kind.ELECTRIC_DEPLETED, state.stage());
         }
         boolean debris = isDebris();
-        if (debris && state.parachutes().mounts().isEmpty()) {
+        if (restoring || debris && state.parachutes().mounts().isEmpty()) {
             return;
         }
         if (fuelDepleted && !debris) {
@@ -1306,6 +1312,9 @@ public final class SableShipFlight implements ShipFlightControl {
         long cutoff = now - LANDING_CONTACT_TICKS;
         var velocity = body.pipeline().getLinearVelocity(body.subLevel(), new Vector3d());
         boolean slow = velocity.lengthSquared() <= LANDING_SPEED_SQUARED;
+        if (landingGear.grounded()) {
+            supportAt = now;
+        }
         if (slow && supportAt <= cutoff && lastGroundProbe <= cutoff) {
             lastGroundProbe = now;
             var pose = body.subLevel().logicalPose();
@@ -1935,6 +1944,8 @@ public final class SableShipFlight implements ShipFlightControl {
         thrust = impulse.length() / seconds;
 
         massData = subLevel.getMassTracker();
+        boolean lifting = orientation.transform(impulse, new Vector3d()).dot(gravityVector)
+                < -massData.getMass() * gravity * gravity * seconds;
         var center = new Vector3d(massData.getCenterOfMass()).sub(origin.getX(), origin.getY(), origin.getZ());
         impulse.fma(seconds, parachuteForce);
         moment.fma(seconds, parachuteMoment);
@@ -1963,15 +1974,28 @@ public final class SableShipFlight implements ShipFlightControl {
             powered |= orbitalGravity != null && correction.lengthSquared() > 0;
             impulse.fma(massData.getMass() * seconds, orientation.transformInverse(correction));
         }
-        landingGear.addImpulse(body, state.damagedParts(), center, linearVelocity, gravity, seconds, impulse, moment);
+        // Allow the small downward velocity Sable can acquire before the restored ship is attached.
+        double loadFallSpeed = restoring && angularVelocity.lengthSquared() < DISASSEMBLY_SPIN * DISASSEMBLY_SPIN
+                ? 2 * flights.baseGravity.length() * GAME_TICK_SECONDS : 0;
+        powered |= landingGear.addImpulse(body, state, center, linearVelocity, angularVelocity,
+                gravityVector, lifting, loadFallSpeed, seconds, impulse, moment);
         if (windward != null) {
             double torqueTime = seconds * ShipServerConfig.AERO_TORQUE_MULTIPLIER.get();
             state.aerodynamics().addDragMoment(windward, drag, center, torqueTime, moment);
         }
         impulse.fma(seconds, drag);
         if (impulse.lengthSquared() > 0 || moment.lengthSquared() > 0) {
-            pipeline.applyLinearAndAngularImpulse(subLevel, impulse, moment, powered);
+            if (restoring) {
+                // Rapier uses the restored mass and inertia after its next step. Apply the equivalent
+                // velocity change now, using the already rebuilt ship mass instead of the plot defaults.
+                var velocityChange = orientation.transform(impulse.mul(massData.getInverseMass()));
+                var spinChange = orientation.transform(massData.getInverseInertiaTensor().transform(moment));
+                pipeline.addLinearAndAngularVelocity(subLevel, velocityChange, spinChange);
+            } else {
+                pipeline.applyLinearAndAngularImpulse(subLevel, impulse, moment, powered);
+            }
         }
+        restoring = false;
     }
 
     private void stepParachutes(@Nullable PlanetFlightProperties planet, double pressure, double density, double seconds,

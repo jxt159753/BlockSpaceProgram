@@ -78,6 +78,11 @@
       "heat_resistance": 650.0,
       "impact_resistance": 8.0
     },
+    "blockspaceprogram:landing_leg": {
+      "mass": 40.0,
+      "impact_resistance": 12.0,
+      "heat_resistance": 800.0
+    },
     "blockspaceprogram:rcs_quad": {
       "mass": 20.0,
       "heat_resistance": 800.0,
