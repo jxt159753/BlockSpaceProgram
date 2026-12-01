@@ -24,6 +24,7 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 public class ShipFlightStateTest {
@@ -88,6 +89,33 @@ public class ShipFlightStateTest {
 
         state.burn(0, 0, 0.05, new Vector3d(), new Vector3d(), List.of(), new Vector3d(), new Vector3d());
         assertArrayEquals(new double[4], state.rcsOpenings(), 0);
+    }
+
+    @Test
+    public void rcsSupplyChangesUpdateAuthorityAndAllocationOnTheNextTick() {
+        var electric = thruster(Direction.NORTH, 20);
+        var chemical = thruster(Direction.SOUTH, 0);
+        var design = new ShipDesign(List.of(
+                node(0, -1, List.of(), List.of(electric)),
+                node(1, -1, List.of(), List.of(chemical))), List.of(link(1, false)), 1);
+        var fuel = ShipPropellantData.encode(new double[]{100, 100});
+        var charge = ShipPropellantData.encode(new double[]{0.1, 0});
+        var state = new ShipFlightState(design, new ShipPropellantData(fuel, charge), new BitSet(), 0);
+        var center = new Vector3d(1, 0.5, 0.5);
+        var initial = state.attitudeRcs(10, center);
+        assertEquals(400, initial.positive().y(), 0.05);
+        assertSame(initial, state.attitudeRcs(11, new Vector3d(center).add(0.1, 0, 0)));
+
+        var torque = new Vector3d(0, 400, 0);
+        var command = state.rcsCommand(11, center, new Vector3d(), torque, 0);
+        assertEquals(2, command.firings().size());
+        state.burn(0, 0, 0.05, new Vector3d(), new Vector3d(), command.firings(), new Vector3d(), new Vector3d());
+        assertEquals(0, state.remainingElectric(), 0);
+        assertSame(initial, state.attitudeRcs(11, center));
+        assertEquals(0, state.attitudeRcs(12, center).positive().y(), 0);
+        var remaining = state.rcsCommand(12, center, new Vector3d(), torque, 0);
+        assertEquals(1, remaining.firings().size());
+        assertEquals(1, remaining.firings().getFirst().thruster().part());
     }
 
     private static ShipDesign.Node node(int index, int stage, List<PartEngine> engines, List<PartRcsThruster> rcs) {

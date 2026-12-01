@@ -48,6 +48,24 @@ final class RcsAllocator {
         return result == null ? 0 : result.force.dot(unit);
     }
 
+    static double pureTorque(List<Jet> jets, Vector3dc unit) {
+        double upper = 0;
+        for (var jet : jets) {
+            upper += Math.max(0, jet.arm.cross(jet.direction, new Vector3d()).dot(unit)) * jet.thrust;
+        }
+        return upper > 0 ? new Problem(jets, 0).alongTorque(unit, upper) : 0;
+    }
+
+    private record Ray(Vector3dc direction, int offset, double distance) {
+        double along(double[] applied, double[] dual) {
+            double projection = 0;
+            for (int axis = 0; axis < 3; axis++) {
+                projection += direction.get(axis) * (applied[offset + axis] + dual[offset + axis]);
+            }
+            return Math.clamp((distance + projection) * 0.5, 0, distance);
+        }
+    }
+
     private static Vector3d limit(Vector3d vector, double radius) {
         double length = vector.length();
         return length > radius ? vector.mul(radius / length) : vector;
@@ -112,7 +130,8 @@ final class RcsAllocator {
             if (distance <= epsilon) {
                 return null;
             }
-            var result = solve(unit.mul(distance, new Vector3d()), torque, unit);
+            var ray = new Ray(unit, 0, distance / scale);
+            var result = solve(unit.mul(distance, new Vector3d()), torque, ray);
             double achieved = result.force.dot(unit);
             if (achieved <= epsilon || result.force.distance(unit.mul(achieved, new Vector3d())) > epsilon
                     || result.torque.distance(torque) > epsilon / TORQUE_SCALE) {
@@ -121,11 +140,22 @@ final class RcsAllocator {
             return result;
         }
 
+        double alongTorque(Vector3dc unit, double upper) {
+            var ray = new Ray(unit, 3, upper * TORQUE_SCALE / scale);
+            var result = solve(new Vector3d(), unit.mul(upper, new Vector3d()), ray);
+            double achieved = result.torque.dot(unit);
+            double epsilon = TOLERANCE * scale;
+            if (achieved <= epsilon / TORQUE_SCALE || result.force.length() > epsilon
+                    || result.torque.distance(unit.mul(achieved, new Vector3d())) > epsilon / TORQUE_SCALE) {
+                return 0;
+            }
+            return achieved;
+        }
+
         /** ADMM alternates the actuator bounds and the desired wrench in their respective spaces. */
-        Result solve(Vector3dc force, Vector3dc torque, Vector3dc ray) {
+        Result solve(Vector3dc force, Vector3dc torque, Ray ray) {
             var target = new double[DIMENSIONS];
             setWrench(target, force.div(scale, new Vector3d()), torque.mul(TORQUE_SCALE / scale, new Vector3d()));
-            double distance = force.length() / scale;
             var wrench = target.clone();
             var wrenchDual = new double[DIMENSIONS];
             var bounded = new double[columns.length];
@@ -189,14 +219,12 @@ final class RcsAllocator {
                         error = Math.max(error, updateActuator(i + axis, wheel.get(axis), free, bounded, actuatorDual));
                     }
                 }
-                // With a ray constraint, keep the requested torque and only shorten the requested force.
-                double along = ray == null ? 0 : Math.clamp((distance
-                        + ray.x() * (applied[0] + wrenchDual[0])
-                        + ray.y() * (applied[1] + wrenchDual[1])
-                        + ray.z() * (applied[2] + wrenchDual[2])) * 0.5, 0, distance);
+                // Shorten the force or torque on the ray and hold the other three components fixed.
+                double along = ray == null ? 0 : ray.along(applied, wrenchDual);
                 for (int axis = 0; axis < DIMENSIONS; axis++) {
                     double next = ray == null ? (target[axis] + applied[axis] + wrenchDual[axis]) * 0.5
-                            : axis < 3 ? along * ray.get(axis) : target[axis];
+                            : axis >= ray.offset && axis < ray.offset + 3
+                                    ? along * ray.direction.get(axis - ray.offset) : target[axis];
                     double residual = applied[axis] - next;
                     wrenchDual[axis] += residual;
                     error = Math.max(error, Math.max(Math.abs(residual), Math.abs(next - wrench[axis])));
