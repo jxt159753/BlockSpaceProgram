@@ -201,10 +201,11 @@ public final class ShipFlightClient {
     }
 
     @SubscribeEvent
-    public static void clearLandingEquipment(LevelEvent.Unload event) {
-        if (event.getLevel().isClientSide() && ModList.get().isLoaded("sable")) {
+    public static void unloadLevel(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ClientLevel level && ModList.get().isLoaded("sable")) {
             SableParachuteRenderer.clear();
             SableLandingLegRenderer.clear();
+            SableShipRendering.unloadLevel(level);
         }
     }
 
