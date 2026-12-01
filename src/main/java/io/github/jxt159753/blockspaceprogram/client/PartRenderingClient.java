@@ -41,6 +41,7 @@ public final class PartRenderingClient {
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(BlockSpaceProgram.PLACED_PART.get(), PlacedPartRenderer::new);
         event.registerEntityRenderer(BlockSpaceProgram.ASSEMBLED_SHIP.get(), AssembledShipRenderer::new);
+        event.registerEntityRenderer(BlockSpaceProgram.SHELL_DEBRIS.get(), ShellDebrisRenderer::new);
     }
 
     @SubscribeEvent

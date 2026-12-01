@@ -50,10 +50,14 @@ final class FairingSeparation {
             var radial = lobe.radial();
             double speed = relativeSpeed - radial.dot(recoil);
             var impulse = radial.mul(speed * lobe.mass(), new Vector3d());
-            var spin = lobe.axis().cross(radial, new Vector3d()).mul(speed / (2 * lobe.height()));
+            var spin = spin(lobe.axis(), radial, speed, lobe.height());
             kicks.add(new Kick(impulse, spin));
         }
         return kicks;
+    }
+
+    static Vector3d spin(Vector3dc axis, Vector3dc radial, double speed, double height) {
+        return axis.cross(radial, new Vector3d()).mul(speed / (2 * Math.max(0.5, height)));
     }
 
     record Body(Vector3dc offset, double mass) {}

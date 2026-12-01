@@ -13,6 +13,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.FlightTerminalMenu;
 import io.github.jxt159753.blockspaceprogram.assembly.LaunchPadBlock;
 import io.github.jxt159753.blockspaceprogram.assembly.PlacedPartEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.SableCollisionCellBlock;
+import io.github.jxt159753.blockspaceprogram.assembly.ShellDebris;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipAssemblerItem;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipBlueprintItem;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
@@ -168,6 +169,7 @@ public final class BlockSpaceProgram {
                     () -> BlockEntityType.Builder.of(FlightTerminalBlockEntity::new, FLIGHT_TERMINAL.get()).build(null));
     public static final DeferredBlock<PartConnectorBlock> STACK_INTERFACE = registerConnector("stack_interface", PartConnector.Kind.STACK);
     public static final DeferredBlock<PartConnectorBlock> SEPARATION_INTERFACE = registerConnector("separation_interface", PartConnector.Kind.SEPARATION);
+    public static final DeferredBlock<PartConnectorBlock> FAIRING_BASE = registerConnector("fairing_base", PartConnector.Kind.SEPARATION);
     public static final DeferredBlock<PartConnectorBlock> DOCKING_INTERFACE = registerConnector("docking_interface", PartConnector.Kind.DOCKING);
     public static final DeferredBlock<PartConnectorBlock> ATTACHMENT_FACE = registerConnector("attachment_face", PartConnector.Kind.SURFACE);
     public static final DeferredBlock<CombustionChamberBlock> COMBUSTION_CHAMBER = BLOCKS.registerBlock(
@@ -231,6 +233,9 @@ public final class BlockSpaceProgram {
     public static final DeferredHolder<EntityType<?>, EntityType<AssembledShipEntity>> ASSEMBLED_SHIP = ENTITIES.register(
             "assembled_ship", id -> EntityType.Builder.of(AssembledShipEntity::new, MobCategory.MISC)
                     .sized(1.0F, 1.0F).clientTrackingRange(13).build(id.toString()));
+    public static final DeferredHolder<EntityType<?>, EntityType<ShellDebris>> SHELL_DEBRIS = ENTITIES.register(
+            "shell_debris", id -> EntityType.Builder.of(ShellDebris::new, MobCategory.MISC)
+                    .sized(1.0F, 1.0F).clientTrackingRange(16).updateInterval(1).noSave().noSummon().build(id.toString()));
     public static final DeferredHolder<MenuType<?>, MenuType<AssemblyMenu>> ASSEMBLY_MENU = MENUS.register(
             "assembly", () -> IMenuTypeExtension.create(AssemblyMenu::tableClient));
     public static final DeferredHolder<MenuType<?>, MenuType<AssemblyMenu>> WORLD_ASSEMBLY_MENU = MENUS.register(
@@ -276,6 +281,7 @@ public final class BlockSpaceProgram {
                     output.accept(LANDING_LEG);
                     output.accept(RCS_QUAD);
                     output.accept(FAIRING_PANEL);
+                    output.accept(FAIRING_BASE);
                     output.accept(HEAT_SHIELD);
                     output.accept(FUEL_TANK);
                     output.accept(SEPARATOR_TANK);

@@ -34,7 +34,32 @@ public record RevolvedShell(Kind kind, RevolvedProfile profile, double mass, dou
     }
 
     public List<RevolvedProfile.Quad> mesh() {
-        return profile.mesh(0, 2 * Math.PI, kind == Kind.TANK);
+        return geometry().mesh(0, span(), kind == Kind.TANK);
+    }
+
+    public List<RevolvedProfile.Sample> massSamples() {
+        return geometry().samples(0, span(), false);
+    }
+
+    public RevolvedProfile.Point sampleCenter() {
+        double x = 0, y = 0, z = 0, total = 0;
+        for (var sample : massSamples()) {
+            double weight = sample.weight();
+            x += sample.position().x() * weight;
+            y += sample.position().y() * weight;
+            z += sample.position().z() * weight;
+            total += weight;
+        }
+        return new RevolvedProfile.Point(x / total, y / total, z / total);
+    }
+
+    private RevolvedProfile geometry() {
+        return kind == Kind.FAIRING ? profile.tessellateFairingNose() : profile;
+    }
+
+    private double span() {
+        // A fairing node is the +Z half. The node's existing pose sets the seam and selects the side.
+        return kind == Kind.FAIRING ? Math.PI : 2 * Math.PI;
     }
 
     private static DataResult<RevolvedProfile> decodeProfile(List<Ring> rings) {

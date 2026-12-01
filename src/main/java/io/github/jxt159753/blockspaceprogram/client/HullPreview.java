@@ -2,6 +2,7 @@ package io.github.jxt159753.blockspaceprogram.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.HullAssembly;
 import io.github.jxt159753.blockspaceprogram.assembly.HullFairings;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
@@ -10,6 +11,7 @@ import io.github.jxt159753.blockspaceprogram.part.PartConnector;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -21,6 +23,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -88,7 +91,23 @@ final class HullPreview {
             bypasses.add(AssemblyViewport.surfaceFace(new AABB(face.block()), face.normal()));
         }
         fairings = HullFairings.groups(design);
-        fairingError = diagnoseFairings && fairings.stream().anyMatch(group -> !group.valid());
+        boolean missingEnvelope = false;
+        if (diagnoseFairings) {
+            var coveredBases = new HashSet<BlockPos>();
+            for (var fairing : fairings) {
+                if (fairing.isEnvelope(design)) {
+                    coveredBases.add(fairing.id(design));
+                }
+            }
+            for (var block : structure.entrySet()) {
+                if (block.getValue().is(BlockSpaceProgram.FAIRING_BASE.get()) && !coveredBases.contains(block.getKey())) {
+                    missingEnvelope = true;
+                    var normal = block.getValue().getValue(BlockStateProperties.FACING);
+                    bypasses.add(AssemblyViewport.surfaceFace(new AABB(block.getKey()), normal));
+                }
+            }
+        }
+        fairingError = diagnoseFairings && (missingEnvelope || fairings.stream().anyMatch(group -> !group.valid()));
         for (var fairing : fairings) {
             if (fairing.valid()) {
                 fairing.assignLobes(design, lobeSides);

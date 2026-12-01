@@ -6,12 +6,14 @@ import java.util.List;
 /** A piecewise linear profile revolved about the Y axis. Coordinates are in metres. */
 public record RevolvedProfile(List<Ring> rings) {
     public static final int SECTORS = 48;
+    // Stored control rings stay within this limit. A fairing's nose is tessellated after loading.
     static final int MAX_RINGS = 16;
+    private static final int NOSE_SEGMENTS = 16;
 
     public RevolvedProfile {
         rings = List.copyOf(rings);
-        if (rings.size() < 2 || rings.size() > MAX_RINGS || rings.getFirst().y() >= rings.getLast().y()) {
-            throw new IllegalArgumentException("A profile needs 2–16 rings and positive height");
+        if (rings.size() < 2 || rings.getFirst().y() >= rings.getLast().y()) {
+            throw new IllegalArgumentException("A profile needs at least two rings and positive height");
         }
         if (rings.stream().noneMatch(ring -> ring.radius() > 0)) {
             throw new IllegalArgumentException("A profile needs a positive radius");
@@ -23,6 +25,51 @@ public record RevolvedProfile(List<Ring> rings) {
                 throw new IllegalArgumentException("Profile rings must advance along the axis");
             }
         }
+    }
+
+    /** Control rings for a fairing grown around the radial extent of each piece of payload. */
+    public static RevolvedProfile fairing(double baseRadius, List<PayloadExtent> payload) {
+        double radius = baseRadius;
+        double top = 0;
+        for (var extent : payload) {
+            radius = Math.max(radius, extent.radius() + 0.25);
+            top = Math.max(top, extent.top());
+        }
+        var rings = new ArrayList<Ring>();
+        rings.add(new Ring(0, baseRadius));
+        if (radius > baseRadius) {
+            double rise = Math.min(radius - baseRadius, top);
+            for (var extent : payload) {
+                double expansion = extent.radius() + 0.25 - baseRadius;
+                if (expansion > 0) {
+                    // The flare must already clear this extent where the payload starts.
+                    rise = Math.min(rise, extent.bottom() * (radius - baseRadius) / expansion);
+                }
+            }
+            rings.add(new Ring(rise, radius));
+        }
+        if (top > rings.getLast().y()) {
+            rings.add(new Ring(top, radius));
+        }
+        rings.add(new Ring(top + 1.5 * radius, 0));
+        return new RevolvedProfile(rings);
+    }
+
+    RevolvedProfile tessellateFairingNose() {
+        var shoulder = rings.get(rings.size() - 2);
+        var tip = rings.getLast();
+        double radius = shoulder.radius();
+        double length = tip.y() - shoulder.y();
+        if (tip.radius() != 0 || radius == 0 || Math.abs(length - 1.5 * radius) > 1.0e-8) {
+            return this;
+        }
+        var points = new ArrayList<>(rings.subList(0, rings.size() - 1));
+        for (int i = 1; i < NOSE_SEGMENTS; i++) {
+            double angle = i * (Math.PI / 2) / NOSE_SEGMENTS;
+            points.add(new Ring(shoulder.y() + length * Math.sin(angle), radius * Math.cos(angle)));
+        }
+        points.add(tip);
+        return new RevolvedProfile(points);
     }
 
     public double height() {
@@ -183,4 +230,5 @@ public record RevolvedProfile(List<Ring> rings) {
     public record Vertex(Point position, Point normal) {}
     public record Quad(Vertex a, Vertex b, Vertex c, Vertex d) {}
     public record Sample(Point position, double weight) {}
+    public record PayloadExtent(double bottom, double top, double radius) {}
 }

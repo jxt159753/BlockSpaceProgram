@@ -183,14 +183,15 @@ final class ShipFlightState {
         if (shell.mass() == 0) {
             return;
         }
-        var profile = shell.profile();
         var weights = new LinkedHashMap<BlockPos, Double>();
-        for (var sample : profile.samples(0, 2 * Math.PI, false)) {
+        double area = 0;
+        for (var sample : shell.massSamples()) {
             var p = sample.position();
             var cell = BlockPos.containing(node.point(new Vec3(p.x(), p.y(), p.z())));
             weights.merge(cell, sample.weight(), Double::sum);
+            area += sample.weight();
         }
-        double massPerArea = shell.mass() / profile.area(false);
+        double massPerArea = shell.mass() / area;
         weights.forEach((pos, weight) -> shellMass.add(new AirMass(pos, weight * massPerArea, Vec3.ZERO)));
     }
 
