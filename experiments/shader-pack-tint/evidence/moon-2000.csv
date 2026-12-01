@@ -1,0 +1,5 @@
+environment,pack,dimension,x,y,z,yaw,pitch,game_time,shader_time,orbit_seconds,sun_elevation,samples,coverage,strength
+dh-256,ComplementaryReimagined_r5.5.1.zip,blockspaceprogram:moon,19.50000,2063.00000,3.50000,-89.98327,90.00000,6000,9779,1364.000,45.0229,0,0.0,0.0
+dh-256,BSL_v10.1.3.zip,blockspaceprogram:moon,19.50000,2063.00000,3.50000,-89.98327,90.00000,6000,9779,1364.000,45.0229,0,0.0,0.0
+physical-no-dh,ComplementaryReimagined_r5.5.1.zip,blockspaceprogram:moon,19.50000,2063.00000,3.50000,-89.98327,90.00000,6000,9779,1364.000,45.0229,0,0.0,0.0
+physical-no-dh,BSL_v10.1.3.zip,blockspaceprogram:moon,19.50000,2063.00000,3.50000,-89.98327,90.00000,6000,9779,1364.000,45.0229,0,0.0,0.0
