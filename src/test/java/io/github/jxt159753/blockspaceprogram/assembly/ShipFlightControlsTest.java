@@ -10,6 +10,7 @@ import org.junit.Test;
 
 import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode.HOLD;
 import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode.KILL_ROTATION;
+import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode.MANEUVER;
 import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode.PROGRADE;
 import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode.RETROGRADE;
 import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.ThrottleMode.*;
@@ -258,8 +259,38 @@ public class ShipFlightControlsTest {
         assertEquals(0.12, resolve(target, 0, arrival, STILL, STILL).x(), 1e-9);
     }
 
+    @Test
+    public void maneuverTracksTheShipNoseAfterPilotRateInputAndClearsOnHandoff() {
+        var source = new ShipFlightControls();
+        var ship = new Quaterniond();
+        var seat = new Quaterniond().rotateZ(-Math.PI / 2);
+        var authority = new AttitudeRateController.Authority(AUTHORITY.inertia(), seat, AUTHORITY.wheelTorque(),
+                AUTHORITY.jets());
+        source.setAttitudeMode(RETROGRADE, seat);
+        assertEquals(ShipFlightControl.AttitudeMode.MANUAL, source.nextAttitudeMode());
+
+        source.setManeuverDirection(new Vector3d(1, 0, 0));
+        assertEquals(MANEUVER, source.nextAttitudeMode());
+        source.setAttitudeMode(MANEUVER, seat);
+        assertTrue(source.resolveAttitudeAcceleration(0, seat, ship, STILL, STILL, 0.05, LIMITS, authority).z() < 0);
+        var targetRate = AttitudeRateController.pilotRate(new Vector3d(0, 0, 1), LIMITS, authority);
+        var spin = seat.transform(targetRate);
+        assertEquals(0, source.resolveAttitudeAcceleration(ROLL_RIGHT, seat, ship, STILL, spin, 0.05, LIMITS, authority)
+                .lengthSquared(), 1e-12);
+        assertTrue(source.resolveAttitudeAcceleration(0, seat, ship, STILL, spin, 0.05, LIMITS, authority).z() < 0);
+        assertEquals(ShipFlightControl.AttitudeMode.MANUAL, source.nextAttitudeMode());
+
+        var restored = new ShipFlightControls();
+        var arrival = new Quaterniond().rotateY(0.4);
+        restored.inheritForHandoff(source, new Quaterniond().rotateX(0.4), arrival);
+        assertEquals(HOLD, restored.attitudeMode());
+        assertEquals(0, resolve(restored, 0, arrival, STILL, STILL).lengthSquared(), 1e-12);
+        restored.setAttitudeMode(RETROGRADE, arrival);
+        assertEquals(ShipFlightControl.AttitudeMode.MANUAL, restored.nextAttitudeMode());
+    }
+
     private static Vector3d resolve(ShipFlightControls controls, int keys, Quaterniondc orientation, Vector3dc velocity,
             Vector3dc angularVelocity) {
-        return controls.resolveAttitudeAcceleration(keys, orientation, velocity, angularVelocity, 0.05, LIMITS, AUTHORITY);
+        return controls.resolveAttitudeAcceleration(keys, orientation, orientation, velocity, angularVelocity, 0.05, LIMITS, AUTHORITY);
     }
 }

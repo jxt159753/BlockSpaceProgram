@@ -25,6 +25,11 @@ public final class SeparatorTankBlock extends FuelTankBlock {
     }
 
     @Override
+    protected boolean supportsLayer(BlockState state) {
+        return state.getValue(BlockStateProperties.FACING).getAxis().isVertical();
+    }
+
+    @Override
     protected boolean connectsOnFace(BlockState state, BlockState neighbor, Direction face) {
         return state.getValue(BlockStateProperties.FACING) != face;
     }

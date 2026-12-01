@@ -6,6 +6,10 @@ import java.util.List;
 
 /** Full-throttle estimates for the selected burn and the remaining capacity of the current stage. */
 public record ManeuverBudget(double seconds, double fuel, double electric, double remainingDeltaV, boolean supplied) {
+    public double ignitionSeconds(Burn node) {
+        return node.seconds() - seconds / 2;
+    }
+
     public static ManeuverBudget estimate(VacuumPropulsion propulsion, List<Burn> chronological, Burn selected, double now) {
         double earlier = 0;
         for (var burn : chronological) {

@@ -83,6 +83,7 @@ public final class SableShipFlight implements ShipFlightControl {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String OWNER = "BlockSpaceProgramShip";
     private static final int INPUT_TIMEOUT = 10;
+    private static final int MANEUVER_TIMEOUT = 5 * 20;
     private static final double STANDARD_AIR_DENSITY = 1.225;
     private static final double SEPARATION_SPEED = 2;
     private static final double LANDING_SPEED_SQUARED = 0.25;
@@ -112,6 +113,8 @@ public final class SableShipFlight implements ShipFlightControl {
     private final Flights flights;
     @Nullable private UnaryOperator<Vec3> orbitalGravity;
     private Vec3 orbitalVelocity = Vec3.ZERO;
+    @Nullable private UUID maneuverPilot;
+    private long maneuverExpiresAt;
     private double previousHandoffY;
     private int keys;
     private int pressedKeys;
@@ -332,7 +335,9 @@ public final class SableShipFlight implements ShipFlightControl {
         var state = savedState(ship, design, savedPropellant, savedStage);
         var body = new ShipCollisionBody(container, subLevel, origin);
         body.restoreBlocks(state.cells(), state.hull(), state.airMass());
-        return new SableShipFlight(ship, body, state, design, true);
+        var flight = new SableShipFlight(ship, body, state, design, true);
+        flight.setAttitudeMode(AttitudeMode.HOLD);
+        return flight;
     }
 
     static boolean hasHullAt(ServerLevel level, BlockPos pos) {
@@ -390,7 +395,9 @@ public final class SableShipFlight implements ShipFlightControl {
     static SableShipFlight rebuild(AssembledShipEntity ship, ServerLevel level, ShipDesign design, ShipPropellantData savedPropellant,
             Motion motion) {
         var state = savedState(ship, design, savedPropellant, ship.activeStage());
-        return spawn(ship, level, design, state, vector(motion.center()), motion.orientation());
+        var flight = spawn(ship, level, design, state, vector(motion.center()), motion.orientation());
+        flight.setAttitudeMode(AttitudeMode.HOLD);
+        return flight;
     }
 
     private static ShipFlightState savedState(AssembledShipEntity ship, ShipDesign design, ShipPropellantData savedPropellant,
@@ -713,7 +720,7 @@ public final class SableShipFlight implements ShipFlightControl {
         next.pressedKeys = pressedKeys;
         next.stageRequested = stageRequested;
         try {
-            next.inheritHandoffControls(controls, rotation);
+            next.inheritHandoffControls(controls, rotation, new Quaterniond(after.orientation()).mul(pilotRotation()));
         } catch (RuntimeException error) {
             next.removeForOrbit();
             throw error;
@@ -773,7 +780,10 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     public void inheritHandoffControls(ShipFlightControls source, Quaterniondc rotation) {
-        var orientation = controlOrientation();
+        inheritHandoffControls(source, rotation, controlOrientation());
+    }
+
+    private void inheritHandoffControls(ShipFlightControls source, Quaterniondc rotation, Quaterniondc orientation) {
         controls.inheritForHandoff(source, rotation, orientation);
         if (controls.remote() != null) {
             if (hasRemoteTicketCapacity()) {
@@ -1172,22 +1182,51 @@ public final class SableShipFlight implements ShipFlightControl {
         inputExpiresAt = Long.MIN_VALUE;
     }
 
+    void updateManeuverAttitude(ServerPlayer pilot, @Nullable Vec3 direction) {
+        if (direction == null || maneuverPilot != null && !maneuverPilot.equals(pilot.getUUID())) {
+            clearManeuverAttitude();
+        }
+        if (direction == null) {
+            return;
+        }
+        maneuverPilot = pilot.getUUID();
+        maneuverExpiresAt = ship.level().getGameTime() + MANEUVER_TIMEOUT;
+        controls.setManeuverDirection(vector(direction).normalize());
+    }
+
+    private void clearManeuverAttitude() {
+        controls.setManeuverDirection(null);
+        if (controls.attitudeMode() == AttitudeMode.MANEUVER) {
+            setAttitudeMode(AttitudeMode.HOLD);
+            if (maneuverPilot != null) {
+                var pilot = body.subLevel().getLevel().getServer().getPlayerList().getPlayer(maneuverPilot);
+                if (pilot != null) {
+                    pilot.displayClientMessage(Component.translatable("flight.blockspaceprogram.maneuver_lost"), true);
+                }
+            }
+        }
+        maneuverPilot = null;
+    }
+
     void tickControls() {
         if (!isActive()) {
             return;
         }
         checkRemoteControl();
-        if (!(ship.getFirstPassenger() instanceof ServerPlayer pilot) || pilot.isSpectator()
-                || !pilot.isAlive() || !ship.canPilotFrom(ship.assignedSeat(pilot))) {
+        long now = ship.level().getGameTime();
+        var seated = ship.getFirstPassenger() instanceof ServerPlayer player && ship.isPilot(player) ? player : null;
+        if (maneuverPilot != null && (now >= maneuverExpiresAt || seated != null && !maneuverPilot.equals(seated.getUUID()))) {
+            clearManeuverAttitude();
+        }
+        if (seated == null) {
             clearInput();
-        } else if (ship.level().getGameTime() >= inputExpiresAt) {
+        } else if (now >= inputExpiresAt) {
             keys &= STAGE | CYCLE_ATTITUDE | CYCLE_THROTTLE | TOGGLE_RCS | TOGGLE_LANDING_LEGS;
             pressedKeys = 0;
             controls.clearPilot();
         } else {
             if ((pressedKeys & CYCLE_ATTITUDE) != 0) {
-                var modes = AttitudeMode.values();
-                setAttitudeMode(modes[(controls.attitudeMode().ordinal() + 1) % modes.length]);
+                setAttitudeMode(controls.nextAttitudeMode());
             }
             if ((pressedKeys & CYCLE_THROTTLE) != 0) {
                 switch (controls.throttleMode()) {
@@ -2107,7 +2146,7 @@ public final class SableShipFlight implements ShipFlightControl {
         var authority = new AttitudeRateController.Authority(massData.getInertiaTensor(), podRotation, wheelTorque, rcsTorque);
         var limits = new AttitudeRateController.Limits(Math.toRadians(ShipServerConfig.ATTITUDE_STOP_DEGREES.get()),
                 Math.toRadians(ShipServerConfig.ATTITUDE_RATE_CAP_DEGREES_PER_SECOND.get()));
-        var acceleration = controls.resolveAttitudeAcceleration(keys, new Quaterniond(orientation).mul(podRotation),
+        var acceleration = controls.resolveAttitudeAcceleration(keys, new Quaterniond(orientation).mul(podRotation), orientation,
                 attitudeVelocity, angularVelocity, seconds, limits, authority);
         var wheel = massData.getInertiaTensor().transform(acceleration);
         ShipRcs.Command rcs = null;

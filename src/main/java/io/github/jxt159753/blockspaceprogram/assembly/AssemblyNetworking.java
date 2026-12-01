@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -29,6 +30,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.extensions.ICommonPacketListener;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -51,6 +53,15 @@ public final class AssemblyNetworking {
 
     public static void register(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("2");
+        registrar.optional().playToServer(ManeuverAttitude.TYPE, ManeuverAttitude.CODEC, (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player
+                    && player.getVehicle() instanceof AssembledShipEntity ship && ship.getId() == payload.shipId()) {
+                var direction = payload.direction().orElse(null);
+                if (direction == null || Math.abs(direction.lengthSqr() - 1) <= 1e-6) {
+                    ship.acceptManeuverAttitude(player, direction);
+                }
+            }
+        });
         registrar.optional().playToClient(Handoff.TYPE, Handoff.CODEC, (payload, context) -> {
             SeatedPlayerRotation.captureHandoff(payload);
             HandoffTransition.receive(payload);
@@ -71,6 +82,11 @@ public final class AssemblyNetworking {
                     && menu.containerId == payload.container() && !menu.isWorldAssembly() && !menu.readOnly()
                     && menu.stillValid(player)) {
                 menu.generateTank(player, payload);
+            }
+        });
+        registrar.optional().playToServer(UpdateWrench.TYPE, UpdateWrench.CODEC, (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player) {
+                payload.apply(player);
             }
         });
         registrar.playToServer(Place.TYPE, Place.CODEC, (payload, context) -> {
@@ -189,6 +205,35 @@ public final class AssemblyNetworking {
 
         @Override
         public Type<GenerateTank> type() {
+            return TYPE;
+        }
+    }
+
+    public record UpdateWrench(int hand, int mode, int scope, int color) implements CustomPacketPayload {
+        public static final Type<UpdateWrench> TYPE = payloadType("update_ship_wrench");
+        private static final StreamCodec<FriendlyByteBuf, UpdateWrench> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, UpdateWrench::hand, ByteBufCodecs.VAR_INT, UpdateWrench::mode,
+                ByteBufCodecs.VAR_INT, UpdateWrench::scope, ByteBufCodecs.VAR_INT, UpdateWrench::color, UpdateWrench::new);
+
+        public UpdateWrench(InteractionHand hand, ShipWrenchSettings settings) {
+            this(hand.ordinal(), settings.mode().ordinal(), settings.scope().ordinal(), settings.color().getId());
+        }
+
+        private void apply(ServerPlayer player) {
+            var hands = InteractionHand.values();
+            if (hand < 0 || hand >= hands.length) {
+                return;
+            }
+            var stack = player.getItemInHand(hands[hand]);
+            var settings = ShipWrenchSettings.fromIds(mode, scope, color);
+            if (stack.is(BlockSpaceProgram.SHIP_ASSEMBLER.get()) && settings != null) {
+                stack.set(BlockSpaceProgram.SHIP_WRENCH_SETTINGS, settings);
+                player.getInventory().setChanged();
+            }
+        }
+
+        @Override
+        public Type<UpdateWrench> type() {
             return TYPE;
         }
     }
@@ -547,5 +592,22 @@ public final class AssemblyNetworking {
 
     private static <T extends CustomPacketPayload> CustomPacketPayload.Type<T> payloadType(String path) {
         return new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, path));
+    }
+
+    public record ManeuverAttitude(int shipId, Optional<Vec3> direction) implements CustomPacketPayload {
+        private static final Type<ManeuverAttitude> TYPE = payloadType("maneuver_attitude");
+        private static final StreamCodec<FriendlyByteBuf, ManeuverAttitude> CODEC = StreamCodec.of((buf, payload) -> {
+            buf.writeVarInt(payload.shipId());
+            buf.writeNullable(payload.direction().orElse(null), FriendlyByteBuf::writeVec3);
+        }, buf -> new ManeuverAttitude(buf.readVarInt(), Optional.ofNullable(buf.readNullable(FriendlyByteBuf::readVec3))));
+
+        public static boolean available(ICommonPacketListener connection) {
+            return NetworkRegistry.hasChannel(connection, TYPE.id());
+        }
+
+        @Override
+        public Type<ManeuverAttitude> type() {
+            return TYPE;
+        }
     }
 }

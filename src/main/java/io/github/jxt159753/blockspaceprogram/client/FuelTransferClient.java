@@ -45,6 +45,7 @@ public final class FuelTransferClient {
     }
 
     public static void receive(FuelTransferNetworking.Snapshot snapshot) {
+        ClientManeuver.receiveFuel(snapshot);
         var current = Minecraft.getInstance().screen;
         if (current instanceof FuelTransferScreen screen && screen.ship().getId() == snapshot.shipId()) {
             screen.update(snapshot.reading());

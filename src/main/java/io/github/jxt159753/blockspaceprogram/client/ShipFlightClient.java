@@ -89,8 +89,10 @@ public final class ShipFlightClient {
             LANDING_LEGS_KEY.setDown(false);
         }
         if (game.player == null || !(game.player.getVehicle() instanceof AssembledShipEntity ship) || !ship.isFlyingShip()) {
+            ClientManeuver.tick(game, null);
             return;
         }
+        ClientManeuver.tick(game, ship.isPilot(game.player) ? ship : null);
         var options = game.options;
         int keys = 0;
         if (game.screen == null) {
@@ -188,6 +190,11 @@ public final class ShipFlightClient {
                         if (orbit != null) {
                             var heights = Component.translatable("flight.blockspaceprogram.orbit_heights", orbit.altitude(), orbit.periapsis());
                             graphics.drawCenteredString(game.font, heights, graphics.guiWidth() / 2, row, 0xFFFFFF);
+                            row -= 12;
+                        }
+                        var maneuver = ClientManeuver.status(ship, tick.getGameTimeDeltaPartialTick(false));
+                        if (maneuver != null) {
+                            graphics.drawCenteredString(game.font, maneuver, graphics.guiWidth() / 2, row, 0xFFFFFF);
                         }
                     }
                 });
