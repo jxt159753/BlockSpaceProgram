@@ -11,9 +11,12 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart;
+import io.github.jxt159753.blockspaceprogram.part.RevolvedShell;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -27,8 +30,10 @@ import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FastColor;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.Blocks;
@@ -75,6 +80,27 @@ public final class PartMeshRenderer {
 
     static void renderBlocks(PartBlockView blocks, PoseStack poses, MultiBufferSource buffers, int light) {
         var mesh = getMesh(blocks, blocks.blocks().size(), (cutout, translucent) -> bakeBlocks(blocks, cutout, translucent));
+        renderMesh(mesh, poses, buffers, light);
+    }
+
+    static void renderHull(ShipDesign design, PoseStack poses, MultiBufferSource buffers, int light) {
+        var mesh = getMesh(design, design.hullBlockCount(), (cutout, translucent) -> {
+            var blocks = new ArrayList<BakedPart.StructureBlock>();
+            for (var node : design.nodes()) {
+                if (node.hull() != null) {
+                    var origin = BlockPos.containing(node.pose().position());
+                    node.hull().forEachBlock((pos, state) -> blocks.add(new BakedPart.StructureBlock(origin.offset(pos), state)));
+                }
+            }
+            var bounds = design.bounds();
+            int minY = Mth.floor(bounds.minY);
+            bakeBlocks(new PartBlockView(blocks, minY, Mth.ceil(bounds.maxY) - minY), cutout, translucent);
+        });
+        renderMesh(mesh, poses, buffers, light);
+    }
+
+    static void renderShell(RevolvedShell shell, PoseStack poses, MultiBufferSource buffers, int light) {
+        var mesh = getMesh(shell, 0, (cutout, translucent) -> ShellMesh.bake(shell, cutout));
         renderMesh(mesh, poses, buffers, light);
     }
 

@@ -82,6 +82,23 @@ record ShipDockingState(List<StageBlock> stages, Set<PortKey> released) {
         return new ShipDockingState(stages, ports);
     }
 
+    ShipDockingState remap(ShipDesign.SourceNodes source) {
+        var indices = source.indices();
+        var blocks = stages.stream().map(block -> {
+            int root = source.index(block.root());
+            return new StageBlock(ShipNodeBits.remap(block.parts, indices), root, block.count(), block.progress(),
+                    root < 0 ? Optional.empty() : block.identity());
+        }).toList();
+        var ports = new HashSet<PortKey>();
+        for (var port : released) {
+            int node = source.index(port.node());
+            if (node >= 0) {
+                ports.add(port.at(node));
+            }
+        }
+        return new ShipDockingState(blocks, ports);
+    }
+
     int nextStage(int current) {
         int next = current + 1;
         int start = 0;
@@ -175,7 +192,7 @@ record ShipDockingState(List<StageBlock> stages, Set<PortKey> released) {
                 PARTS.fieldOf("parts").forGetter(StageBlock::parts),
                 Codec.INT.fieldOf("root").forGetter(StageBlock::root),
                 Codec.intRange(1, ShipDesign.MAX_MERGED_STAGES).fieldOf("count").forGetter(StageBlock::count),
-                ShipDesign.FLIGHT_STAGE.fieldOf("progress").forGetter(StageBlock::progress),
+                ShipDesign.StageCodecs.FLIGHT.fieldOf("progress").forGetter(StageBlock::progress),
                 IDENTITY.optionalFieldOf("ship").forGetter(StageBlock::identity)
         ).apply(instance, StageBlock::new));
         private static final Codec<PortKey> PORT = RecordCodecBuilder.create(instance -> instance.group(

@@ -274,7 +274,7 @@ public class HullRegionTest {
             buffer.writeNbt(tag);
             assertTrue(buffer.readableBytes() < ShipDesign.MAX_FLIGHT_LAYOUT_BYTES);
             buffer.clear();
-            var state = new AssemblyNetworking.State(1, 2, design, "", 0, null, 0, 0, Map.of());
+            var state = new AssemblyNetworking.State(1, 2, design, "", 0, null, 0, 0, Map.of(), Map.of());
             AssemblyNetworking.State.CODEC.encode(buffer, state);
             assertTrue(buffer.readableBytes() < ShipDesign.MAX_FLIGHT_LAYOUT_BYTES);
             assertEquals(state, AssemblyNetworking.State.CODEC.decode(buffer));
@@ -289,7 +289,7 @@ public class HullRegionTest {
         var seams = Map.of(new BlockPos(-2, 7, 6), Axis.Z, new BlockPos(1, 2, -5), Axis.Y);
         var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
         try {
-            var state = new AssemblyNetworking.State(1, 2, ShipDesign.EMPTY, "", 0, null, 0, 0, seams);
+            var state = new AssemblyNetworking.State(1, 2, ShipDesign.EMPTY, "", 0, null, 0, 0, seams, Map.of());
             AssemblyNetworking.State.CODEC.encode(buffer, state);
             assertEquals(state, AssemblyNetworking.State.CODEC.decode(buffer));
             assertFalse(buffer.isReadable());

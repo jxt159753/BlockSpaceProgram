@@ -1545,10 +1545,14 @@ public final class SableShipFlight implements ShipFlightControl {
         if (parts > maxParts) {
             return Component.translatable("docking.blockspaceprogram.parts_limit", parts, maxParts);
         }
-        int hulls = primary.nodes().size() + incoming.nodes().size() - parts;
+        int hulls = primary.hullNodeCount() + incoming.hullNodeCount();
         int maxHulls = ShipServerConfig.MAX_MERGED_HULL_NODES.get();
         if (hulls > maxHulls) {
             return Component.translatable("docking.blockspaceprogram.hulls_limit", hulls, maxHulls);
+        }
+        int nodes = primary.nodes().size() + incoming.nodes().size();
+        if (nodes > ShipDesign.MAX_MERGED_NODES) {
+            return Component.translatable("docking.blockspaceprogram.nodes_limit", nodes, ShipDesign.MAX_MERGED_NODES);
         }
         int stages = primary.stageCount() + incoming.stageCount();
         int maxStages = ShipServerConfig.MAX_MERGED_STAGES.get();

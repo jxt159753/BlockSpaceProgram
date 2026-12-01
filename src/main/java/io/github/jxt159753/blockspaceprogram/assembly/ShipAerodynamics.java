@@ -2,6 +2,8 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.assembly.AeroProjection.Grid;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
+import io.github.jxt159753.blockspaceprogram.part.ProfileProjection;
+import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Point;
 import java.util.function.IntPredicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
@@ -17,6 +19,10 @@ final class ShipAerodynamics {
                 continue;
             }
             var node = design.nodes().get(index);
+            if (node.shell() != null) {
+                addShell(grid, node, index);
+                continue;
+            }
             if (node.hull() != null) {
                 addHull(grid, node, index);
                 continue;
@@ -33,6 +39,15 @@ final class ShipAerodynamics {
             }
         }
         return grid.summarize(design.nodes().size());
+    }
+
+    private static void addShell(Grid grid, ShipDesign.Node node, int index) {
+        var shell = node.shell();
+        ProfileProjection.rasterize(shell.mesh(), point -> {
+            var transformed = node.point(new Vec3(point.x(), point.y(), point.z()));
+            return new Point(transformed.x, transformed.y, transformed.z);
+        }, (axis, positive, depth, u, v) ->
+                grid.addFace(AeroProjection.Side.of(axis, positive ? 1 : -1), depth, u, v, 1, index, shell.dragCoefficient()));
     }
 
     static BlockPos shipQuarter(ShipDesign.Node node, BlockPos modelPoint) {

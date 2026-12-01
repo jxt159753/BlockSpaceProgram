@@ -7,13 +7,13 @@ import java.util.function.IntPredicate;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3dc;
 
-/** Transient node temperatures and the windward projection after hull burn-through. */
+/** Transient node temperatures and the windward projection after burn-through. */
 final class ReentryHeating {
     private static final double FLAME_TEMPERATURE = ReentryTemperature.AMBIENT_KELVIN + 50;
 
     private final ShipDesign design;
-    private final BitSet hullNodes = new BitSet();
-    private final BitSet burnedHull = new BitSet();
+    private final BitSet occludingNodes = new BitSet();
+    private final BitSet burnedThrough = new BitSet();
     private final BitSet overheated = new BitSet();
     private final double[] dryMass;
     private final double[] resistance;
@@ -33,11 +33,12 @@ final class ReentryHeating {
         for (int index = 0; index < count; index++) {
             var node = design.nodes().get(index);
             dryMass[index] = node.dryMass();
-            if (node.hull() != null) {
-                hullNodes.set(index);
+            if (node.hull() != null || node.shell() != null) {
+                occludingNodes.set(index);
             }
             var properties = node.properties();
-            double limit = properties == null ? hullResistance(node.hull(), defaultResistance) : properties.heatResistance();
+            double limit = node.shell() != null ? node.shell().heatResistance()
+                    : properties == null ? hullResistance(node.hull(), defaultResistance) : properties.heatResistance();
             limit = limit > 0 ? limit : defaultResistance;
             resistance[index] = limit;
             maximumRatio = Math.max(maximumRatio, temperature[index] / limit);
@@ -58,14 +59,14 @@ final class ReentryHeating {
 
     void updateProjection(IntPredicate isDamaged) {
         boolean changed = false;
-        for (int index = hullNodes.nextSetBit(0); index >= 0; index = hullNodes.nextSetBit(index + 1)) {
-            if (!burnedHull.get(index) && isDamaged.test(index)) {
-                burnedHull.set(index);
+        for (int index = occludingNodes.nextSetBit(0); index >= 0; index = occludingNodes.nextSetBit(index + 1)) {
+            if (!burnedThrough.get(index) && isDamaged.test(index)) {
+                burnedThrough.set(index);
                 changed = true;
             }
         }
         if (changed) {
-            projection = ShipAerodynamics.project(design, burnedHull::get);
+            projection = ShipAerodynamics.project(design, burnedThrough::get);
         }
     }
 
