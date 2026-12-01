@@ -5,12 +5,16 @@ import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.ticket.SubLevelLoadingTicketType;
 import dev.ryanhcode.sable.companion.math.BoundingBox3d;
+import dev.ryanhcode.sable.companion.math.Pose3d;
+import dev.ryanhcode.sable.companion.math.Pose3dc;
 import dev.ryanhcode.sable.mixinterface.entity.entity_sublevel_collision.EntityMovementExtension;
 import dev.ryanhcode.sable.neoforge.event.ForgeSablePostPhysicsTickEvent;
 import dev.ryanhcode.sable.neoforge.event.ForgeSablePrePhysicsTickEvent;
 import dev.ryanhcode.sable.neoforge.event.ForgeSableSubLevelContainerReadyEvent;
 import dev.ryanhcode.sable.physics.config.dimension_physics.DimensionPhysicsData;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import dev.ryanhcode.sable.sublevel.SubLevel;
+import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.CaptureLimits;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.Port;
@@ -78,6 +82,7 @@ public final class SableShipFlight implements ShipFlightControl {
     private static final double SEPARATION_SPEED = 2;
     private static final double LANDING_SPEED_SQUARED = 0.25;
     private static final int LANDING_CONTACT_TICKS = 5;
+    private static final double GAME_TICK_SECONDS = 0.05;
     private static final int PROPULSION_SYNC_TICKS = 4;
     private static final double DISASSEMBLY_SPEED = 0.05;
     private static final double DISASSEMBLY_SPIN = 0.01;
@@ -157,8 +162,10 @@ public final class SableShipFlight implements ShipFlightControl {
         NeoForge.EVENT_BUS.addListener(ShipDockingCommands::register);
         SableHullInteractions.register();
         NeoForge.EVENT_BUS.addListener((ForgeSablePrePhysicsTickEvent event) -> {
-            var flights = LEVELS.get(event.getPhysicsSystem().getLevel());
+            var physics = event.getPhysicsSystem();
+            var flights = LEVELS.get(physics.getLevel());
             if (flights != null) {
+                flights.captureImpactMotion(physics);
                 for (SableShipFlight flight : flights.active.values()) {
                     if (!flight.body.subLevel().isRemoved()) {
                         flight.step(event.getTimeStep());
@@ -167,10 +174,15 @@ public final class SableShipFlight implements ShipFlightControl {
             }
         });
         NeoForge.EVENT_BUS.addListener((ForgeSablePostPhysicsTickEvent event) -> {
-            var flights = LEVELS.get(event.getPhysicsSystem().getLevel());
+            var physics = event.getPhysicsSystem();
+            var flights = LEVELS.get(physics.getLevel());
             if (flights != null) {
+                boolean lastSubstep = physics.getPartialPhysicsTick() == 1;
                 for (SableShipFlight flight : flights.active.values()) {
                     if (!flight.body.subLevel().isRemoved()) {
+                        if (lastSubstep) {
+                            flight.probeHullImpacts();
+                        }
                         flight.applyDamage();
                     }
                 }
@@ -190,7 +202,7 @@ public final class SableShipFlight implements ShipFlightControl {
         var nodes = ship.design().nodes();
         for (var hit : hits) {
             var node = nodes.get(hit.index());
-            var center = vector(worldPoint(node.bounds().getCenter()));
+            var center = hit.impactPoint() == null ? vector(worldPoint(node.bounds().getCenter())) : hit.impactPoint();
             batch.add(center, ShipExplosionBatch.strength(node.dryMass(), hit.remainingFuel()));
         }
     }
@@ -823,13 +835,110 @@ public final class SableShipFlight implements ShipFlightControl {
         return new AABB(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ());
     }
 
-    private Iterable<GroundContact.Box> terrainBoxes(GroundContact.Box feet) {
+    private static GroundContact.Box contactBox(AABB box) {
+        return new GroundContact.Box(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ);
+    }
+
+    private List<GroundContact.Box> terrainBoxes(GroundContact.Box search) {
+        // World coordinates see terrain. A query in a Sable plot sees its stored blocks instead.
         var boxes = new ArrayList<GroundContact.Box>();
-        // Vanilla block collisions at world coordinates exclude the blocks stored in Sable plots.
-        for (var shape : body.subLevel().getLevel().getBlockCollisions(null, bounds(feet))) {
+        for (var shape : body.subLevel().getLevel().getBlockCollisions(null, bounds(search))) {
             shape.forAllBoxes((x1, y1, z1, x2, y2, z2) -> boxes.add(new GroundContact.Box(x1, y1, z1, x2, y2, z2)));
         }
         return boxes;
+    }
+
+    private static AABB currentImpactBounds(SubLevel subLevel) {
+        // Sable's cached world bounds can still reflect the pose before the physics substeps.
+        return new BoundingBox3d(subLevel.getPlot().getBoundingBox().toAABB()).transform(subLevel.logicalPose()).toMojang();
+    }
+
+    private void probeHullImpacts() {
+        double resistance = state.weakestHullImpact();
+        var subLevel = body.subLevel();
+        var motion = flights.impactMotions.get(subLevel);
+        if (motion == null) {
+            return;
+        }
+        double speed = motion.speedBound();
+        boolean canHitTerrain = speed > resistance;
+        boolean canHitShip = flights.impactMotions.size() > 1 && speed + flights.fastestImpactMotion > resistance;
+        if (!canHitTerrain && !canHitShip) {
+            return;
+        }
+        var worldBounds = currentImpactBounds(subLevel);
+        if (canHitTerrain) {
+            // Only terrain within contact reach can matter, even when a tick's travel is much longer.
+            double expansion = Math.min(speed * GAME_TICK_SECONDS, ShipImpact.REACH + 1.0e-6);
+            var search = worldBounds.inflate(expansion);
+            var level = subLevel.getLevel();
+            if (search.minY < level.getMaxBuildHeight() + 1 && search.maxY > level.getMinBuildHeight()) {
+                probeHullContacts(motion, null, speed, search);
+            }
+        }
+        if (canHitShip) {
+            var search = worldBounds.inflate(ShipImpact.REACH + 1.0e-6);
+            var candidates = new BoundingBox3d(search.inflate(flights.fastestImpactMotion * GAME_TICK_SECONDS));
+            for (var candidate : body.container().queryIntersecting(candidates)) {
+                var other = flights.impactMotions.get(candidate);
+                if (candidate == subLevel || other == null || candidate.isRemoved()) {
+                    continue;
+                }
+                double relativeSpeed = motion.linear().distance(other.linear()) + motion.spinSpeed() + other.spinSpeed();
+                if (relativeSpeed <= resistance) {
+                    continue;
+                }
+                var otherBounds = currentImpactBounds(candidate);
+                if (search.intersects(otherBounds)) {
+                    var localSearch = new BoundingBox3d(search.intersect(otherBounds))
+                            .transformInverse(other.currentPose()).toMojang();
+                    probeHullContacts(motion, other, relativeSpeed, localSearch);
+                }
+            }
+        }
+    }
+
+    private void probeHullContacts(ImpactMotion motion, @Nullable ImpactMotion other, double speedBound, AABB search) {
+        var nearby = terrainBoxes(contactBox(search));
+        if (nearby.isEmpty()) {
+            return;
+        }
+        var occupied = nearby.getFirst();
+        for (int i = 1; i < nearby.size(); i++) {
+            occupied = occupied.union(nearby.get(i));
+        }
+        var pose = motion.currentPose();
+        var frame = other == null ? null : other.currentPose();
+        var origin = pose.transformPosition(vector(plotPosition()));
+        var rotation = new Quaterniond(pose.orientation());
+        if (frame != null) {
+            frame.transformPositionInverse(origin);
+            rotation.premul(new Quaterniond(frame.orientation()).conjugate());
+        }
+        var probe = new ShipImpact.Probe(origin, rotation);
+        var previousPoint = new Vector3d();
+        for (var cell : state.hullImpactBoxes()) {
+            if (speedBound <= cell.resistance() || state.isDamaged(cell.part())) {
+                continue;
+            }
+            var reach = probe.select(cell.bounds());
+            if (!reach.intersects(occupied)) {
+                continue;
+            }
+            var obstacles = terrainBoxes(reach);
+            for (var obstacle : obstacles) {
+                var contact = probe.nearestFace(obstacle, obstacles);
+                if (contact != null) {
+                    var point = frame == null ? contact.point() : frame.transformPosition(contact.point(), new Vector3d());
+                    var normal = frame == null ? contact.normal() : frame.orientation().transform(contact.normal(), new Vector3d());
+                    double speed = motion.closingSpeed(point, normal, previousPoint);
+                    if (other != null) {
+                        speed -= other.closingSpeed(point, normal, previousPoint);
+                    }
+                    state.recordImpact(cell.part(), point, ShipImpact.excess(speed, cell.resistance()));
+                }
+            }
+        }
     }
 
     private boolean terrainBelow(ServerLevel level, AABB local) {
@@ -1987,16 +2096,68 @@ public final class SableShipFlight implements ShipFlightControl {
 
     private record HullRider(ServerPlayer player, int node, Vec3 local) {}
 
+    private record ImpactMotion(Pose3dc currentPose, Pose3dc previousPose, Vector3dc linear, Vector3dc angular,
+                                double spinSpeed) {
+        static ImpactMotion capture(SubLevelPhysicsSystem physics, ServerSubLevel subLevel) {
+            var pose = subLevel.logicalPose();
+            var linear = physics.getPipeline().getLinearVelocity(subLevel, new Vector3d());
+            var angular = physics.getPipeline().getAngularVelocity(subLevel, new Vector3d());
+            var box = subLevel.getPlot().getBoundingBox();
+            var center = pose.rotationPoint();
+            double x = Math.max(Math.abs(box.minX() - center.x()), Math.abs(box.maxX() + 1 - center.x()));
+            double y = Math.max(Math.abs(box.minY() - center.y()), Math.abs(box.maxY() + 1 - center.y()));
+            double z = Math.max(Math.abs(box.minZ() - center.z()), Math.abs(box.maxZ() + 1 - center.z()));
+            double radius = Math.sqrt(x * x + y * y + z * z) + ShipImpact.REACH;
+            return new ImpactMotion(pose, new Pose3d(pose), linear, angular, angular.length() * radius);
+        }
+
+        double speedBound() {
+            return linear.length() + spinSpeed;
+        }
+
+        double closingSpeed(Vector3dc point, Vector3dc normal, Vector3d previousPoint) {
+            // Measure the previous velocity of the same point on the rigid body.
+            currentPose.transformPositionInverse(point, previousPoint);
+            previousPose.transformPosition(previousPoint);
+            return ShipImpact.closingSpeed(linear, angular, previousPose.position(), previousPoint, normal);
+        }
+    }
+
     private static final class Flights {
         final Vector3dc baseGravity;
         final Map<ServerSubLevel, SableShipFlight> active = new IdentityHashMap<>();
         final Map<AssembledShipEntity, ShipExplosionBatch> explosions = new IdentityHashMap<>();
         final Map<DockingContact, DockingLayoutKey> rejectedDocking = new HashMap<>();
+        final Map<ServerSubLevel, ImpactMotion> impactMotions = new IdentityHashMap<>();
+        int impactMotionTick = Integer.MIN_VALUE;
+        double fastestImpactMotion;
         boolean frozenForWarp;
         boolean pausedBeforeWarp;
 
         Flights(Vector3dc baseGravity) {
             this.baseGravity = baseGravity;
+        }
+
+        void captureImpactMotion(SubLevelPhysicsSystem physics) {
+            var level = physics.getLevel();
+            int tick = level.getServer().getTickCount();
+            if (impactMotionTick == tick) {
+                return;
+            }
+            impactMotionTick = tick;
+            impactMotions.clear();
+            fastestImpactMotion = 0;
+            if (active.values().stream().noneMatch(flight -> Double.isFinite(flight.state.weakestHullImpact()))) {
+                return;
+            }
+            // Before the first substep, the solver still has the velocities from the preceding game tick.
+            for (var subLevel : SubLevelContainer.getContainer(level).getAllSubLevels()) {
+                if (!subLevel.isRemoved()) {
+                    var motion = ImpactMotion.capture(physics, subLevel);
+                    impactMotions.put(subLevel, motion);
+                    fastestImpactMotion = Math.max(fastestImpactMotion, motion.speedBound());
+                }
+            }
         }
     }
 }
