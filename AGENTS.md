@@ -10,6 +10,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - Sable 2.0.6 是可选依赖，负责近地刚体物理。不装 Sable 时模组仍须正常加载，发射台生成静态飞船。
 - 科技树、合同和任务在整合包仓库用 KubeJS 和任务模组编写。任务模组由 jxt159753/BlockSpaceProgram-Modpack#8 决定。本模组只提供事件和数据接口。
 - 做新功能前先确认现有模组能否覆盖。能覆盖的交给整合包，不在本模组里重写。
+- 许可证为 PolyForm Perimeter 1.0.1。0.2.0 及更早的版本按 MIT 发布。
 
 ## 分工
 
@@ -127,7 +128,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 其他模组的联动放在 `compat/<模组 ID>` 包中，入口同样用 `isLoaded` 守住，不拆成单独的 JAR。已规划的有 CC:Tweaked（#42、#44）、Iris（#51、#52）、FTB Teams（#21、#69）和 Exotic Worlds（#165）。
 - 上表中的包不能引用 `compat`。联动的实现由主类在 `isLoaded` 判断后接入。例如 `facility` 定义解析等级归属的接口，装了 FTB Teams 时，主类把它换成 `compat/ftbteams` 中的实现。
 - 母星东西环绕由 Exotic Worlds 实现，本模组不重写地形环绕、实体越缝和原版网络包的改写。`compat/exotic_worlds` 只负责本模组自己的周长、坐标比较和网络包（#165）。
-- 新增依赖（包括 `compileOnly`）属于架构决策，须先在 issue 中定下。复制其他模组的源码，或把它打包进本模组的 JAR 之前，须确认其许可证与 MIT 兼容。只在编译期引用公开 API 的不受此限，例如 FTB Teams（All Rights Reserved）。
+- 新增依赖（包括 `compileOnly`）属于架构决策，须先在 issue 中定下。复制其他模组的源码之前，须确认其许可证允许以 PolyForm Perimeter 1.0.1 再授权，例如 MIT、Apache-2.0 和 BSD，并保留原有的版权和许可证声明。GPL、LGPL 这类著佐权许可的代码不能复制进来。把其他模组打包进本模组的 JAR 之前，须确认其许可证允许再分发，并随 JAR 附上它的许可证。只在编译期引用公开 API 的不受此限，例如 FTB Teams（All Rights Reserved）。
 
 ### 注册、附属与存档兼容
 
@@ -165,7 +166,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 
 ### 美术与音效资源
 
-- 本模组的方块、物品和零件模型使用本模组自带的贴图，不引用原版贴图（#114）。贴图和模型须为原创，或者采用与 MIT 兼容的许可。不复制原版资源，也不提交在原版贴图上修改出来的图。
+- 本模组的方块、物品和零件模型使用本模组自带的贴图，不引用原版贴图（#114）。贴图和模型须为原创，或者采用允许以 PolyForm Perimeter 1.0.1 再授权的许可，例如 CC0 和 MIT。不复制原版资源，也不提交在原版贴图上修改出来的图。
 - 方块模型默认用 Blockbench 导出的原版 JSON（#113）。必须表达复杂曲面时，可以用 NeoForge 的 OBJ 加载器。使用前复测三档缩放、邻面剔除和 Iris 光影，并在 PR 中记录零件网格的顶点数。光滑外壳的网格在运行时按剖面生成，不用模型文件（#290）。
 - 方块模型不超出方块已占用的格子。跨格的外形由多个方块分块拼成，例如喷管段。
 - 随相邻方块变化的外观，例如储箱的接缝、圆角和封口，以及整流罩层间的斜面（#246），由模型在区块编译时查询相邻方块得出，不展开成方块状态（#229）。查询范围不超过本格周围 2 格，能否在各渲染场合读到 2 格外的方块由 #246 验证。每个方块的方块状态组合数控制在数百以内，不用 multipart 展开上千个状态。如果 #242 验证出查询相邻方块的做法不可行，再修订本条。
