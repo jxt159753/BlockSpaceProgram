@@ -471,6 +471,8 @@
   "block.blockspaceprogram.baking_table.unsupported": "%s cannot be baked.",
   "block.blockspaceprogram.baking_table.invalid_properties": "The part's combined properties exceed the supported range.",
   "block.blockspaceprogram.baking_table.shared_nozzle": "Two combustion chambers share one nozzle.",
+  "block.blockspaceprogram.baking_table.chamber_square_2": "Use four matching chambers behind the 2×2 nozzle.",
+  "block.blockspaceprogram.baking_table.chamber_square_3": "Use one centered chamber or nine matching chambers behind the 3×3 nozzle.",
   "block.blockspaceprogram.baking_table.template_part": "Factory-made parts cannot be dismantled at the Baking Table.",
   "block.blockspaceprogram.baking_table.protected": "The structure contains a block you cannot remove.",
   "block.blockspaceprogram.baking_table.changed": "The structure changed during baking. Try again.",

@@ -78,6 +78,8 @@ public final class HullAssembly {
             regions = partition.regions().stream().map(region -> HullRegion.capture(region, start, click)).toList();
         } catch (ModularEngines.SharedNozzle error) {
             return new Inspection(null, Component.translatable("block.blockspaceprogram.baking_table.shared_nozzle"));
+        } catch (ModularEngines.InvalidChamberSquare error) {
+            return new Inspection(null, error.message());
         } catch (IllegalStateException error) {
             return Inspection.rejected("hull_mass");
         }
