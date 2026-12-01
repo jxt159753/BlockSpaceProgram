@@ -46,12 +46,13 @@ public final class ModularNozzleModel extends BakedModelWrapper<BakedModel> {
     private final Direction south;
     private final Map<NozzleSquare, List<BakedQuad>> pieces;
 
-    private ModularNozzleModel(BakedModel original, Direction facing, Map<NozzleSquare, List<BakedQuad>> pieces) {
+    ModularNozzleModel(BakedModel original, Direction facing, Map<NozzleSquare, List<BakedQuad>> pieces) {
         super(original);
         this.facing = facing;
-        var rotation = ROTATIONS.get(facing).actualRotation();
-        this.east = rotation.rotate(Direction.EAST);
-        this.south = rotation.rotate(Direction.SOUTH);
+        // Use the same transform as the mesh for the local axes, including combined X/Y rotations.
+        var matrix = ROTATIONS.get(facing).getRotation().getMatrix();
+        this.east = Direction.rotate(matrix, Direction.EAST);
+        this.south = Direction.rotate(matrix, Direction.SOUTH);
         this.pieces = pieces;
     }
 
@@ -119,10 +120,12 @@ public final class ModularNozzleModel extends BakedModelWrapper<BakedModel> {
         if (rotation == BlockModelRotation.X0_Y0) {
             return quads;
         }
-        var transform = QuadTransformers.applying(rotation.getRotation().blockCenterToCorner());
+        var modelRotation = rotation.getRotation();
+        var matrix = modelRotation.getMatrix();
+        var transform = QuadTransformers.applying(modelRotation.blockCenterToCorner());
         var rotated = new ArrayList<BakedQuad>(quads.size());
         for (var quad : quads) {
-            Direction face = rotation.actualRotation().rotate(quad.getDirection());
+            Direction face = Direction.rotate(matrix, quad.getDirection());
             var copy = new BakedQuad(quad.getVertices().clone(), quad.getTintIndex(), face, quad.getSprite(), quad.isShade(),
                     quad.hasAmbientOcclusion());
             transform.processInPlace(copy);
