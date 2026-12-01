@@ -218,3 +218,7 @@ if (providers.gradleProperty('distantHorizons').isPresent()) {
 if (providers.gradleProperty('seamlessHandoff').isPresent()) {
     apply from: 'experiments/seamless-handoff/seamless-handoff.gradle'
 }
+
+if (providers.gradleProperty('shipBatchBuild').isPresent()) {
+    apply from: 'experiments/ship-batch-build/ship-batch-build.gradle'
+}
