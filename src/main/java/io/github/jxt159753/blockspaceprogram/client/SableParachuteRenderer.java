@@ -141,12 +141,12 @@ final class SableParachuteRenderer {
         return phase == Phase.SEMI_OPEN || phase == Phase.FULL_OPEN;
     }
 
-    private static double groundHeight(ClientLevel level, Vector3dc point, double radius) {
+    private static double groundHeight(ClientLevel level, Vector3dc point, double radius, double bottomY) {
         Vec3 start = vec(point).add(0, Math.max(2, radius), 0);
-        Vec3 end = vec(point).subtract(0, Math.max(8, 2 * radius), 0);
+        Vec3 end = new Vec3(point.x(), Math.min(point.y(), bottomY - 1), point.z());
         var ray = new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty());
         var hit = SableExhaustRaycast.clip(level, ray);
-        return hit.getType() == HitResult.Type.BLOCK ? hit.getLocation().y : point.y() - 1;
+        return hit.getType() == HitResult.Type.BLOCK ? hit.getLocation().y : Double.NaN;
     }
 
     private static Vec3 vec(Vector3dc vector) {
@@ -201,8 +201,16 @@ final class SableParachuteRenderer {
                     visible = true;
                 } else {
                     if (!canopy.animation.isClosing()) {
-                        double ground = shipSpeed < ParachuteAnimation.LOW_SPEED
-                                ? groundHeight(level, canopy.animation.landingPoint(canopy.frame.anchor()), canopy.radius) : 0;
+                        // Identical pose samples can momentarily report zero speed in the air.
+                        double ground = Double.NaN;
+                        if (shipSpeed < ParachuteAnimation.LOW_SPEED) {
+                            double bottomY = subLevel.boundingBox().minY();
+                            var destination = canopy.animation.landingPoint(canopy.frame.anchor());
+                            ground = groundHeight(level, destination, canopy.radius, bottomY);
+                            if (Double.isNaN(ground)) {
+                                ground = groundHeight(level, canopy.anchor, canopy.radius, bottomY);
+                            }
+                        }
                         canopy.animation.startClosing(canopy.frame, shipSpeed, ground);
                     }
                     canopy.frame = canopy.animation.retract(canopy.anchor, seconds);

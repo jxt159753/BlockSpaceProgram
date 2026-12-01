@@ -84,6 +84,16 @@ public class ParachuteAnimationTest {
     }
 
     @Test
+    public void aZeroSpeedSampleWithoutTerrainStillReleasesTheCanopy() {
+        var animation = new ParachuteAnimation(SHIP, 0, RADIUS, 2);
+        var from = animation.deploy(ANCHOR, new Vector3d(0, 8, 0), SINGLE, TETHER, true, 1, 0);
+        animation.startClosing(from, 0, Double.NaN);
+        var drifting = animation.retract(ANCHOR, 0.5);
+        assertTrue(drifting.rim().y() > from.rim().y());
+        assertEquals(from.radius(), drifting.radius(), EPS);
+    }
+
+    @Test
     public void semiOpenIsLongAndFullOpeningPeaksAtEightPercent() {
         var animation = new ParachuteAnimation(SHIP, 0, RADIUS, 2);
         var wind = new Vector3d(0, 6, 0);

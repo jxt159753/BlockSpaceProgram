@@ -136,7 +136,7 @@ final class ParachuteAnimation {
     }
 
     void startClosing(Frame from, double shipSpeed, double groundY) {
-        boolean landed = shipSpeed < LOW_SPEED;
+        boolean landed = shipSpeed < LOW_SPEED && Double.isFinite(groundY);
         closing = new Closing(from, landed ? fallDirection() : new Vector3d(wind), landed, groundY);
         closedTime = 0;
     }
