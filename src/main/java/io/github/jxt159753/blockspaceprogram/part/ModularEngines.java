@@ -23,6 +23,7 @@ import net.neoforged.neoforge.registries.datamaps.RegisterDataMapTypesEvent;
 import org.joml.Vector3d;
 
 public final class ModularEngines {
+    private static final double ROUND_NOZZLE_DIAMETER_INSET = 0.12;
     private static final DataMapType<Block, Chamber> PROFILES = DataMapType.builder(
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "engine_performance"),
             Registries.BLOCK, Chamber.CODEC).synced(Chamber.CODEC, false).build();
@@ -73,10 +74,23 @@ public final class ModularEngines {
             }
             var pending = new ArrayDeque<BlockPos>();
             var outlets = new ArrayList<Vector3d>();
+            var sides = NozzleSegmentBlock.sides(facing);
+            Direction.Axis columnAxis = sides.get(1).getAxis();
+            Direction.Axis rowAxis = sides.get(0).getAxis();
+            int minColumn = block.pos().get(columnAxis);
+            int maxColumn = minColumn;
+            int minRow = block.pos().get(rowAxis);
+            int maxRow = minRow;
             BlockState chamber = null;
             pending.add(block.pos());
             while (!pending.isEmpty()) {
                 BlockPos segment = pending.removeFirst();
+                int column = segment.get(columnAxis);
+                int row = segment.get(rowAxis);
+                minColumn = Math.min(minColumn, column);
+                maxColumn = Math.max(maxColumn, column);
+                minRow = Math.min(minRow, row);
+                maxRow = Math.max(maxRow, row);
                 Vec3 point = Vec3.atCenterOf(segment).relative(facing, 0.5);
                 outlets.add(new Vector3d(point.x, point.y, point.z));
                 BlockState adjacent = chambers.get(segment.relative(facing.getOpposite()));
@@ -86,7 +100,7 @@ public final class ModularEngines {
                     }
                     chamber = adjacent;
                 }
-                for (Direction side : NozzleSegmentBlock.sides(facing)) {
+                for (Direction side : sides) {
                     BlockPos neighbor = segment.relative(side);
                     if (segments.get(neighbor) == facing && visited.add(neighbor)) {
                         pending.addLast(neighbor);
@@ -97,7 +111,14 @@ public final class ModularEngines {
             if (profile != null) {
                 var center = EnginePerformance.outletCenter(outlets);
                 var outlet = new PartEngine.Outlet(new Vec3(center.x, center.y, center.z), facing);
-                engines.add(new PartEngine(outlet, profile.rating(outlets.size()), profile.electricPower(), outlets.size()));
+                int count = outlets.size();
+                int square = NozzleSquare.sideLength(maxColumn - minColumn + 1, maxRow - minRow + 1, count);
+                double exitArea = count;
+                if (square > 0) {
+                    double radius = (square - ROUND_NOZZLE_DIAMETER_INSET) / 2;
+                    exitArea = Math.PI * radius * radius;
+                }
+                engines.add(new PartEngine(outlet, profile.rating(count), profile.electricPower(), exitArea));
             }
         }
         return engines;
