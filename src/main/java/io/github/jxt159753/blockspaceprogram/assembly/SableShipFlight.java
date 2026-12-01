@@ -35,7 +35,6 @@ import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
@@ -46,7 +45,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.TagKey;
 import net.minecraft.util.Unit;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -54,7 +52,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.AABB;
@@ -89,8 +86,6 @@ public final class SableShipFlight implements ShipFlightControl {
     private static final double DISASSEMBLY_ANGLE = Math.toRadians(10);
     private static final double DISASSEMBLY_GROUND_GAP = 0.08;
     private static final int DISASSEMBLY_CONFIRM_TICKS = 60;
-    private static final TagKey<Block> HULL_INTERACTIVE = TagKey.create(Registries.BLOCK,
-            ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "hull_interactive"));
     // Keep these bounded bodies loaded until the cleanup rules have removed them.
     private static final SubLevelLoadingTicketType<Unit> DEBRIS_TICKET = SubLevelLoadingTicketType.create(
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "debris"), Unit.CODEC);
@@ -325,7 +320,7 @@ public final class SableShipFlight implements ShipFlightControl {
     InteractionResult boardFromHull(ServerPlayer player, BlockHitResult hit) {
         var pos = hit.getBlockPos();
         if (player.isSpectator() || player.getVehicle() == ship || isDebris()
-                || player.serverLevel().getBlockState(pos).is(HULL_INTERACTIVE)) {
+                || player.serverLevel().getBlockState(pos).is(HullAssembly.HULL_INTERACTIVE)) {
             return InteractionResult.PASS;
         }
         ShipSeat seat;

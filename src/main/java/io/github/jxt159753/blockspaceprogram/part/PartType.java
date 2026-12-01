@@ -26,7 +26,7 @@ public enum PartType implements StringRepresentable {
             Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "engine_nozzles"));
     public static final TagKey<Block> COMMAND_SEATS = TagKey.create(
             Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "command_seats"));
-    private static final TagKey<Block> LANDING_LEGS = TagKey.create(
+    public static final TagKey<Block> LANDING_LEGS = TagKey.create(
             Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "landing_legs"));
 
     @Override
