@@ -14,6 +14,7 @@
     "blockspaceprogram:fairing_panel",
     "blockspaceprogram:heat_shield",
     "blockspaceprogram:rcs_quad",
+    "blockspaceprogram:landing_leg",
     "blockspaceprogram:fuel_tank",
     "blockspaceprogram:separator_tank",
     "blockspaceprogram:interstage_shroud",

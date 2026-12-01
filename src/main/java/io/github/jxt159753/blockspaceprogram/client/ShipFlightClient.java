@@ -105,31 +105,36 @@ public final class ShipFlightClient {
     }
 
     @SubscribeEvent
-    public static void renderParachutes(RenderLevelStageEvent event) {
+    public static void renderLandingEquipment(RenderLevelStageEvent event) {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES && ModList.get().isLoaded("sable")) {
             SableParachuteRenderer.render(event);
+            SableLandingLegRenderer.render(event);
         }
     }
 
     @SubscribeEvent
-    public static void beginParachuteFrame(RenderFrameEvent.Pre event) {
+    public static void beginLandingEquipmentFrame(RenderFrameEvent.Pre event) {
         if (ModList.get().isLoaded("sable")) {
-            SableParachuteRenderer.beginFrame(Minecraft.getInstance().isPaused());
+            boolean paused = Minecraft.getInstance().isPaused();
+            SableParachuteRenderer.beginFrame(paused);
+            SableLandingLegRenderer.beginFrame(paused);
         }
     }
 
     @SubscribeEvent
-    public static void removeParachutes(EntityLeaveLevelEvent event) {
+    public static void removeLandingEquipment(EntityLeaveLevelEvent event) {
         if (event.getLevel().isClientSide() && event.getEntity() instanceof AssembledShipEntity ship
                 && ModList.get().isLoaded("sable")) {
             SableParachuteRenderer.remove(ship);
+            SableLandingLegRenderer.remove(ship);
         }
     }
 
     @SubscribeEvent
-    public static void clearParachutes(LevelEvent.Unload event) {
+    public static void clearLandingEquipment(LevelEvent.Unload event) {
         if (event.getLevel().isClientSide() && ModList.get().isLoaded("sable")) {
             SableParachuteRenderer.clear();
+            SableLandingLegRenderer.clear();
         }
     }
 

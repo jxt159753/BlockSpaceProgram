@@ -1,0 +1,66 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {"particle": "blockspaceprogram:block/landing_leg", "metal": "blockspaceprogram:block/landing_leg"},
+  "elements": [
+    {
+      "from": [0, 12, 0],
+      "to": [16, 16, 16],
+      "faces": {
+        "north": {"texture": "#metal", "uv": [8, 0, 16, 8]},
+        "east": {"texture": "#metal", "uv": [8, 0, 16, 8]},
+        "south": {"texture": "#metal", "uv": [8, 0, 16, 8]},
+        "west": {"texture": "#metal", "uv": [8, 0, 16, 8]},
+        "up": {"texture": "#metal", "uv": [0, 0, 8, 8]},
+        "down": {"texture": "#metal", "uv": [0, 0, 8, 8]}
+      }
+    },
+    {
+      "from": [1, 9, 1],
+      "to": [15, 12, 15],
+      "faces": {
+        "north": {"texture": "#metal", "uv": [8, 0, 16, 8]},
+        "east": {"texture": "#metal", "uv": [8, 0, 16, 8]},
+        "south": {"texture": "#metal", "uv": [8, 0, 16, 8]},
+        "west": {"texture": "#metal", "uv": [8, 0, 16, 8]},
+        "up": {"texture": "#metal", "uv": [8, 0, 16, 8]},
+        "down": {"texture": "#metal", "uv": [8, 0, 16, 8]}
+      }
+    },
+    {
+      "from": [3, 8, 3],
+      "to": [13, 9, 13],
+      "faces": {
+        "north": {"texture": "#metal", "uv": [8, 0, 16, 8]},
+        "east": {"texture": "#metal", "uv": [8, 0, 16, 8]},
+        "south": {"texture": "#metal", "uv": [8, 0, 16, 8]},
+        "west": {"texture": "#metal", "uv": [8, 0, 16, 8]},
+        "up": {"texture": "#metal", "uv": [0, 0, 8, 8]},
+        "down": {"texture": "#metal", "uv": [0, 0, 8, 8]}
+      }
+    },
+    {
+      "from": [6, 6, 6],
+      "to": [10, 8, 10],
+      "faces": {
+        "north": {"texture": "#metal", "uv": [8, 0, 16, 8]},
+        "east": {"texture": "#metal", "uv": [8, 0, 16, 8]},
+        "south": {"texture": "#metal", "uv": [8, 0, 16, 8]},
+        "west": {"texture": "#metal", "uv": [8, 0, 16, 8]},
+        "up": {"texture": "#metal", "uv": [8, 0, 16, 8]},
+        "down": {"texture": "#metal", "uv": [8, 0, 16, 8]}
+      }
+    },
+    {
+      "from": [6.75, 4.25, 6.75],
+      "to": [9.25, 6, 9.25],
+      "faces": {
+        "north": {"texture": "#metal", "uv": [4, 9, 12, 16]},
+        "east": {"texture": "#metal", "uv": [4, 9, 12, 16]},
+        "south": {"texture": "#metal", "uv": [4, 9, 12, 16]},
+        "west": {"texture": "#metal", "uv": [4, 9, 12, 16]},
+        "up": {"texture": "#metal", "uv": [0, 8, 8, 16]},
+        "down": {"texture": "#metal", "uv": [0, 8, 8, 16]}
+      }
+    }
+  ]
+}

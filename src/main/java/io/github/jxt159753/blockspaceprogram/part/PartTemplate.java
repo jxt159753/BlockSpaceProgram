@@ -37,7 +37,8 @@ import org.slf4j.Logger;
 
 /** Data pack definition of a factory-made part in unscaled block coordinates. */
 public record PartTemplate(Component name, BlockPos size, List<PartConnector> connectors, List<PartEngine> engines,
-                           BlockPartProperties properties, Optional<ResourceLocation> displayModel, List<PartRcsThruster> rcs) {
+                           BlockPartProperties properties, Optional<ResourceLocation> displayModel, List<PartRcsThruster> rcs,
+                           List<PartLandingLeg> landingLegs) {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String DIRECTORY = "part_template";
     private static final String LARGE_ENGINE_RESOURCE = "/data/blockspaceprogram/part_template/large_engine.json";
@@ -50,7 +51,9 @@ public record PartTemplate(Component name, BlockPos size, List<PartConnector> co
             PartEngine.CODEC.listOf(0, BakedPart.MAX_BLOCKS).fieldOf("engines").forGetter(PartTemplate::engines),
             BlockPartProperties.CODEC.fieldOf("properties").forGetter(PartTemplate::properties),
             ResourceLocation.CODEC.optionalFieldOf("display_model").forGetter(PartTemplate::displayModel),
-            PartRcsThruster.CODEC.listOf(0, BakedPart.MAX_BLOCKS).optionalFieldOf("rcs", List.of()).forGetter(PartTemplate::rcs)
+            PartRcsThruster.CODEC.listOf(0, BakedPart.MAX_BLOCKS).optionalFieldOf("rcs", List.of()).forGetter(PartTemplate::rcs),
+            PartLandingLeg.CODEC.listOf(0, BakedPart.MAX_BLOCKS).optionalFieldOf("landing_legs", List.of())
+                    .forGetter(PartTemplate::landingLegs)
     ).apply(instance, PartTemplate::new));
 
     public static void register(AddReloadListenerEvent event) {
@@ -127,6 +130,12 @@ public record PartTemplate(Component name, BlockPos size, List<PartConnector> co
                 return DataResult.error(() -> "An RCS outlet must be within the part bounds");
             }
         }
+        for (PartLandingLeg leg : landingLegs) {
+            Vec3 foot = leg.foot();
+            if (!(foot.x >= 0 && foot.x <= max.x && foot.y >= 0 && foot.y <= max.y && foot.z >= 0 && foot.z <= max.z)) {
+                return DataResult.error(() -> "A landing leg foot must be within the part bounds");
+            }
+        }
 
         var rating = EnginePerformance.combine(engines.stream().map(PartEngine::performance).toList());
         double power = engines.stream().mapToDouble(PartEngine::electricPower).sum();
@@ -145,13 +154,16 @@ public record PartTemplate(Component name, BlockPos size, List<PartConnector> co
                 properties.wheelTorque());
         var inertia = new BakedPart.InertiaTensor(xx, yy, zz, 0, 0, 0);
         return DataResult.success(new BakedPart(BakedPart.Geometry.filledBox(size), bakedProperties, max.scale(0.5), inertia,
-                types(), 1.0F, connectors, engines, displayModel, Optional.of(name), List.of(), rcs));
+                types(), 1.0F, connectors, engines, displayModel, Optional.of(name), List.of(), rcs, landingLegs));
     }
 
     private Set<PartType> types() {
         var types = EnumSet.noneOf(PartType.class);
         if (!engines.isEmpty()) {
             types.add(PartType.ENGINE);
+        }
+        if (!landingLegs.isEmpty()) {
+            types.add(PartType.LANDING_LEG);
         }
         if (properties.fuelCapacity().values().stream().anyMatch(capacity -> capacity > 0)) {
             types.add(PartType.FUEL_TANK);
