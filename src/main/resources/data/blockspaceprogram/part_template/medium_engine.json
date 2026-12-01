@@ -1,0 +1,35 @@
+{
+  "name": {
+    "translate": "part_template.blockspaceprogram.medium_engine",
+    "fallback": "Medium Engine"
+  },
+  "size": [2, 3, 2],
+  "connectors": [
+    {
+      "kind": "stack",
+      "center": [1, 3, 1],
+      "normal": "up",
+      "width": 2,
+      "height": 2
+    }
+  ],
+  "engines": [
+    {
+      "outlet": {
+        "position": [1, 0, 1],
+        "face": "down"
+      },
+      "performance": {
+        "thrust": 150000,
+        "vacuum_specific_impulse": 310,
+        "sea_level_specific_impulse": 280
+      },
+      "exit_area": 2.5446900494077327
+    }
+  ],
+  "properties": {
+    "mass": 280,
+    "impact_resistance": 12
+  },
+  "display_model": "blockspaceprogram:part/medium_engine"
+}

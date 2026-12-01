@@ -1,5 +1,7 @@
 # 钟形发动机原型
 
+本目录保存 #259 的原型与实测记录。使用下文的 `-PengineBells` 命令时，请在原型提交 `4d6f22b` 上运行。正式的成品发动机随模组默认构建。 [原型提交](https://github.com/jxt159753/BlockSpaceProgram/tree/4d6f22b1c26f3ff84d2f1b569a9a7eb0556be4c0/experiments/engine-bells)
+
 通过 `-PengineBells` 启用五款成品发动机和拼装发动机圆口。试做 #259 中三项 A 方案，外观和阵容由维护者决定。 [Issue #259](https://github.com/jxt159753/BlockSpaceProgram/issues/259)
 
 ## 第二轮成品发动机

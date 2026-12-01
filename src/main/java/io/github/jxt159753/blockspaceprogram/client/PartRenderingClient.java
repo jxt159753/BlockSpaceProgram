@@ -157,7 +157,7 @@ public final class PartRenderingClient {
             var design = entity.design();
             if (entity.isFlyingShip() && design != null && ModList.get().isLoaded("sable")
                     && (design.hasHull() || ReentryFlameRenderer.active(entity))) {
-                var visible = SableShipRenderCulling.shouldRender(entity, design, frustum, cameraX, cameraY, cameraZ);
+                var visible = SableShipRendering.shouldRender(entity, design, frustum, cameraX, cameraY, cameraZ);
                 if (visible != null) {
                     return visible;
                 }
@@ -171,20 +171,25 @@ public final class PartRenderingClient {
             var design = entity.design();
             if (design != null) {
                 poses.pushPose();
-                if (!entity.isFlyingShip()) {
+                boolean flying = entity.isFlyingShip();
+                boolean sable = flying && ModList.get().isLoaded("sable");
+                if (!flying) {
                     poses.mulPose(PartPose.orientation(entity.launchRotation()));
                 }
-                if (!entity.isFlyingShip() && design.hasHull()) {
+                if (!flying && design.hasHull()) {
                     PartMeshRenderer.renderHull(design, poses, buffers, light);
                 }
                 var damage = entity.damagedParts();
                 for (int index = 0; index < design.nodes().size(); index++) {
                     var node = design.nodes().get(index);
-                    if (node.part() != null || node.shell() != null && !damage.get(index)) {
-                        AssemblyViewport.renderPart(node, poses, buffers, light, entity.isFlyingShip());
+                    var part = node.part();
+                    if (part != null || node.shell() != null && !damage.get(index)) {
+                        int partLight = sable && part != null && part.displayModel().isPresent()
+                                ? SableShipRendering.displayModelLight(entity, node, partialTick, light) : light;
+                        AssemblyViewport.renderPart(node, poses, buffers, partLight, flying);
                     }
                 }
-                if (entity.isFlyingShip()) {
+                if (flying) {
                     ReentryFlameRenderer.render(entity, design, partialTick, poses, buffers);
                     EnginePlumeRenderer.render(entity, design, partialTick, poses, buffers);
                 }
