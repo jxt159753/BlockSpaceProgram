@@ -60,6 +60,30 @@ public class LandingSuspensionTest {
     }
 
     @Test
+    public void splayedStrutSupportsItsShareOfTheWeightAtRest() {
+        var leg = LandingLegDeployment.at(1, new Vector3d(0, -1, 0), new Vector3d(1, 0, 0), 1, 3, 25, TRAVEL);
+        double mass = 450;
+        double seconds = 0.025;
+        double stroke = leg.verticalStroke();
+        double compression = LandingSuspension.restCompression(stroke);
+        assertEquals(0.675, compression / leg.vertical(), 1.0e-8);
+        assertEquals(mass * SEA_LEVEL_GRAVITY * seconds, LandingSuspension.normalImpulse(
+                compression, compression, stroke, LIMIT, mass, mass, SEA_LEVEL_GRAVITY, 0, seconds), 1.0e-8);
+    }
+
+    @Test
+    public void splayedAndBottomMountsCanLevelAcrossAOneBlockStep() {
+        var leg = LandingLegDeployment.at(1, new Vector3d(0, -1, 0), new Vector3d(1, 0, 0), 1, 3, 25, TRAVEL);
+        var lower = new LandingSuspension.Support(0, leg.verticalStroke());
+        var upper = new LandingSuspension.Support(1, TRAVEL);
+        double height = LandingSuspension.levelHeight(List.of(lower, lower, upper, upper));
+        assertTrue(lower.compressionAt(height) > 0);
+        assertTrue(upper.compressionAt(height) < TRAVEL);
+        assertEquals(height, lower.height() + leg.verticalStroke() - lower.compressionAt(height), 1.0e-8);
+        assertEquals(height, upper.height() + TRAVEL - upper.compressionAt(height), 1.0e-8);
+    }
+
+    @Test
     public void measuresOnlyInwardSpeedAlongTheContactNormal() {
         var normal = new Vector3d(0, 1, 0);
         assertEquals(0, LandingSuspension.touchdownExcess(new Vector3d(15, -7, 0), normal, LIMIT), 0);

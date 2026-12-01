@@ -190,6 +190,10 @@ if (providers.gradleProperty('functionBlockModels').isPresent()) {
     apply from: 'experiments/function-block-models/function-block-models.gradle'
 }
 
+if (providers.gradleProperty('engineBells').isPresent()) {
+    apply from: 'experiments/engine-bells/engine-bells.gradle'
+}
+
 if (providers.gradleProperty('fuelTank').isPresent()) {
     apply from: 'experiments/fuel-tank/fuel-tank.gradle'
 }
@@ -197,6 +201,10 @@ if (providers.gradleProperty('fuelTank').isPresent()) {
 
 if (providers.gradleProperty('fuelTransfer').isPresent()) {
     apply from: 'experiments/fuel-transfer/fuel-transfer.gradle'
+}
+
+if (providers.gradleProperty('orbitMap3d').isPresent()) {
+    apply from: 'experiments/orbit-map-3d/orbit-map-3d.gradle'
 }
 
 if (providers.gradleProperty('distantHorizons').isPresent()) {

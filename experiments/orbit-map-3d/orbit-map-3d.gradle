@@ -1,0 +1,42 @@
+def experiment = 'experiments/orbit-map-3d'
+def run = providers.gradleProperty('orbitMap3dRun').getOrElse('vanilla')
+def serverRun = providers.gradleProperty('orbitMap3dServerRun').getOrElse('server')
+def join = providers.gradleProperty('orbitMap3dJoin')
+def verify = providers.gradleProperty('orbitMap3dVerify').isPresent()
+def verifyReload = providers.gradleProperty('orbitMap3dVerifyReload').isPresent()
+
+sourceSets {
+    orbitMap3d {
+        java.srcDirs = ["${experiment}/java"]
+        resources.srcDirs = ["${experiment}/resources"]
+    }
+    test.java.srcDir "${experiment}/test"
+}
+
+neoForge.addModdingDependenciesTo(sourceSets.orbitMap3d)
+neoForge.mods[mod_id].sourceSet(sourceSets.orbitMap3d)
+dependencies {
+    orbitMap3dCompileOnly sourceSets.main.output
+    testImplementation sourceSets.orbitMap3d.output
+}
+
+neoForge.runs.register('orbitMap3dServer') {
+    server()
+    gameDirectory = file("runs/orbitMap3d/${serverRun}")
+    programArgument '--nogui'
+}
+
+tasks.named('runOrbitMap3dServer', JavaExec) {
+    standardInput = System.in
+}
+
+neoForge.runs.register('orbitMap3dClient') {
+    client()
+    gameDirectory = file("runs/orbitMap3d/${run}")
+    programArguments.addAll '--username', 'OrbitProbe', '--width', '1920', '--height', '1080'
+    systemProperty 'bsp.orbitMap3d.verify', verify.toString()
+    systemProperty 'bsp.orbitMap3d.verifyReload', verifyReload.toString()
+    if (join.isPresent()) {
+        programArguments.addAll '--quickPlayMultiplayer', join.get()
+    }
+}

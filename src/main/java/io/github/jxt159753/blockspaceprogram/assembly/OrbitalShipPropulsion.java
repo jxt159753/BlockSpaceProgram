@@ -21,11 +21,13 @@ public final class OrbitalShipPropulsion {
     private final int[] groups;
     private final VacuumPropulsion propulsion;
     private final int stage;
+    private final ShipFlightControl.LandingLegStatus landingLegs;
 
     private OrbitalShipPropulsion(CompoundTag shipData, ShipDesign design, int stage, ShipPropellantData saved, BitSet damage) {
         this.shipData = shipData;
         sourceNodes = design.sourceNodes();
         this.stage = stage;
+        landingLegs = ShipLandingLegs.savedStatus(design, AssembledShipEntity.readRetractedLandingLegs(shipData, sourceNodes), damage);
         int count = design.nodes().size();
         partFuel = new double[count];
         partElectric = new double[count];
@@ -82,6 +84,10 @@ public final class OrbitalShipPropulsion {
 
     public int stage() {
         return stage;
+    }
+
+    public ShipFlightControl.LandingLegStatus landingLegs() {
+        return landingLegs;
     }
 
     public CompoundTag afterBurn(VacuumPropulsion.Burn burn) {

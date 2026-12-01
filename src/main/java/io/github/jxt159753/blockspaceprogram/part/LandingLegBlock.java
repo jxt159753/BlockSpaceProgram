@@ -9,17 +9,18 @@ import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-import static net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
-
 public final class LandingLegBlock extends Block {
-    private static final VoxelShape[] MOUNTS = {
-            box(0, 8, 0, 16, 16, 16), box(0, 0, 0, 16, 8, 16),
-            box(0, 0, 8, 16, 16, 16), box(0, 0, 0, 16, 16, 8),
-            box(8, 0, 0, 16, 16, 16), box(0, 0, 0, 8, 16, 16)
-    };
+    public static final EnumProperty<Direction> FACING = EnumProperty.create("facing", Direction.class,
+            direction -> direction != Direction.UP);
+    private static final VoxelShape BOTTOM = box(0, 8, 0, 16, 16, 16);
+    private static final VoxelShape NORTH = box(0, 0, 8, 16, 16, 16);
+    private static final VoxelShape SOUTH = box(0, 0, 0, 16, 16, 8);
+    private static final VoxelShape WEST = box(8, 0, 0, 16, 16, 16);
+    private static final VoxelShape EAST = box(0, 0, 0, 8, 16, 16);
 
     public LandingLegBlock(Properties properties) {
         super(properties);
@@ -33,8 +34,8 @@ public final class LandingLegBlock extends Block {
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        Direction direction = context.isSecondaryUseActive() ? context.getClickedFace() : Direction.DOWN;
-        return defaultBlockState().setValue(FACING, direction);
+        Direction face = context.getClickedFace();
+        return defaultBlockState().setValue(FACING, face.getAxis().isHorizontal() ? face : Direction.DOWN);
     }
 
     @Override
@@ -49,6 +50,12 @@ public final class LandingLegBlock extends Block {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return MOUNTS[state.getValue(FACING).get3DDataValue()];
+        return switch (state.getValue(FACING)) {
+            case NORTH -> NORTH;
+            case SOUTH -> SOUTH;
+            case WEST -> WEST;
+            case EAST -> EAST;
+            default -> BOTTOM;
+        };
     }
 }

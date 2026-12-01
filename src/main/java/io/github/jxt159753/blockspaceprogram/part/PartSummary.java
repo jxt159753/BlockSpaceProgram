@@ -192,8 +192,8 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
                         thruster.performance())).toList(),
                 fuelCavities.stream().map(cavity -> cavity.rotateYaw(pos ->
                         BlockPos.containing(rotate(axes, Vec3.atCenterOf(pos))))).toList(),
-                landingLegs.stream().map(leg -> new PartLandingLeg(rotate(axes, leg.foot()),
-                        rotation.rotate(leg.direction()), leg.performance())).toList());
+                landingLegs.stream().map(leg -> new PartLandingLeg(rotate(axes, leg.anchor()),
+                        rotation.rotate(leg.down()), rotation.rotate(leg.facing()), leg.performance())).toList());
     }
 
     private static PartEngine.Outlet rotate(Matrix3d axes, OctahedralGroup rotation, PartEngine.Outlet outlet) {

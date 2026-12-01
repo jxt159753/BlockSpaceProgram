@@ -131,9 +131,10 @@ public record PartTemplate(Component name, BlockPos size, List<PartConnector> co
             }
         }
         for (PartLandingLeg leg : landingLegs) {
-            Vec3 foot = leg.foot();
-            if (!(foot.x >= 0 && foot.x <= max.x && foot.y >= 0 && foot.y <= max.y && foot.z >= 0 && foot.z <= max.z)) {
-                return DataResult.error(() -> "A landing leg foot must be within the part bounds");
+            Vec3 anchor = leg.anchor();
+            if (!(anchor.x >= 0 && anchor.x <= max.x && anchor.y >= 0 && anchor.y <= max.y
+                    && anchor.z >= 0 && anchor.z <= max.z)) {
+                return DataResult.error(() -> "A landing leg mount must be within the part bounds");
             }
         }
 

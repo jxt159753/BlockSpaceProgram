@@ -2,10 +2,13 @@ package io.github.jxt159753.blockspaceprogram.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.companion.math.JOMLConversion;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.LandingLegDeployment;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipLandingLeg;
 import java.util.IdentityHashMap;
@@ -24,6 +27,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import org.joml.Vector3d;
 
 final class SableLandingLegRenderer {
     private static final RenderType METAL = RenderType.entitySolid(
@@ -40,7 +44,7 @@ final class SableLandingLegRenderer {
 
     static void beginFrame(boolean paused) {
         long now = System.nanoTime();
-        frameSeconds = paused || previousFrame == 0 ? 0 : Math.min(0.1, (now - previousFrame) * 1.0e-9);
+        frameSeconds = paused || previousFrame == 0 ? 0 : (now - previousFrame) * 1.0e-9;
         previousFrame = now;
     }
 
@@ -50,6 +54,11 @@ final class SableLandingLegRenderer {
 
     static void clear() {
         SHIPS.clear();
+    }
+
+    static boolean isPlotBlock(BlockPos position) {
+        var level = Minecraft.getInstance().level;
+        return level != null && Sable.HELPER.getContaining(level, position) instanceof ClientSubLevel;
     }
 
     static void render(RenderLevelStageEvent event) {
@@ -74,9 +83,11 @@ final class SableLandingLegRenderer {
                 remove(ship);
                 continue;
             }
+            var retracted = ship.retractedLandingLegs();
             var legs = SHIPS.get(ship);
             if (legs == null || legs.design != design) {
-                legs = new Legs(design, ShipLandingLeg.mounts(design).stream().map(Leg::new).toList());
+                legs = new Legs(design, ShipLandingLeg.mounts(design).stream()
+                        .map(mount -> new Leg(mount, retracted.get(mount.node()))).toList());
                 SHIPS.put(ship, legs);
             }
             if (legs.mounts.isEmpty()) {
@@ -94,14 +105,17 @@ final class SableLandingLegRenderer {
                 if (damage.get(mount.node())) {
                     continue;
                 }
-                var anchor = pose.transformPosition(origin.add(mount.foot()));
-                var direction = pose.transformPosition(origin.add(mount.foot()).add(mount.direction())).subtract(anchor);
-                var end = anchor.add(direction.scale(mount.travel()));
-                if (!event.getFrustum().isVisible(new AABB(anchor, end).inflate(0.3 * mount.scale()))) {
+                leg.progress = LandingLegDeployment.advance(leg.progress, !retracted.get(mount.node()), seconds, mount.deployTime());
+                var deployment = mount.deployment(leg.progress);
+                var anchor = pose.transformPosition(origin.add(mount.anchor()));
+                var direction = JOMLConversion.toMojang(pose.orientation().transform(deployment.direction(), new Vector3d()));
+                var end = anchor.add(direction.scale(deployment.length()));
+                if (!event.getFrustum().isVisible(new AABB(anchor, end).inflate(0.6 * mount.scale()))) {
                     continue;
                 }
-                leg.update(level, anchor, direction, end, seconds);
-                leg.render(level, buffers.getBuffer(METAL), matrices, camera, anchor, direction);
+                var down = JOMLConversion.toMojang(pose.orientation().transform(mount.down(), new Vector3d()));
+                var outward = JOMLConversion.toMojang(pose.orientation().transform(mount.outward(), new Vector3d()));
+                leg.render(level, buffers.getBuffer(METAL), matrices, camera, anchor, direction, down, outward, end, deployment);
             }
         }
         buffers.endBatch(METAL);
@@ -111,44 +125,58 @@ final class SableLandingLegRenderer {
 
     private static final class Leg {
         private final ShipLandingLeg mount;
-        private double length = Double.NaN;
-        private Vec3 normal;
+        private final double foldedLength;
+        private final double extension;
+        private double progress;
 
-        Leg(ShipLandingLeg mount) {
+        Leg(ShipLandingLeg mount, boolean retracted) {
             this.mount = mount;
-        }
-
-        void update(ClientLevel level, Vec3 anchor, Vec3 direction, Vec3 end, double seconds) {
-            var ray = new ClipContext(anchor, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty());
-            var hit = SableExhaustRaycast.clip(level, ray);
-            Vec3 up = direction.scale(-1);
-            Vec3 surface = Vec3.atLowerCornerOf(hit.getDirection().getNormal());
-            boolean touching = hit.getType() == HitResult.Type.BLOCK && !hit.isInside() && surface.dot(up) > 0.05;
-            double target = touching ? Math.clamp(hit.getLocation().subtract(anchor).dot(direction), 0, mount.travel())
-                    : mount.travel();
-            if (Double.isNaN(length)) {
-                length = target;
-                normal = touching ? surface : up;
-            } else {
-                length += (target - length) * -Math.expm1(-(target < length ? 60 : 28) * seconds);
-                normal = normal.lerp(touching ? surface : up, -Math.expm1(-30 * seconds)).normalize();
-            }
+            foldedLength = mount.deployment(0).length();
+            extension = mount.deployment(1).length() - foldedLength;
+            progress = retracted ? 0 : 1;
         }
 
         void render(ClientLevel level, VertexConsumer vertices, PoseStack.Pose matrices, Vec3 camera,
-                Vec3 anchor, Vec3 direction) {
+                Vec3 anchor, Vec3 direction, Vec3 down, Vec3 outward, Vec3 end, LandingLegDeployment.Pose deployment) {
+            if (deployment.length() == 0) {
+                return;
+            }
+
+            Vec3 up = down.scale(-1);
+            Vec3 pad = end;
+            Vec3 padNormal = mount.sideMounted() ? outward.scale(-1).lerp(up, deployment.swing()).normalize() : up;
+            double length = deployment.length();
+            if (deployment.stroke() > 0) {
+                var ray = new ClipContext(mount.rayStart(anchor, direction), end, ClipContext.Block.COLLIDER,
+                        ClipContext.Fluid.NONE, CollisionContext.empty());
+                var hit = SableExhaustRaycast.clip(level, ray);
+                Vec3 surface = Vec3.atLowerCornerOf(hit.getDirection().getNormal());
+                if (hit.getType() == HitResult.Type.BLOCK && !hit.isInside() && surface.dot(direction) < -0.05) {
+                    pad = hit.getLocation();
+                    padNormal = padUp(up, surface);
+                    length = Math.clamp(pad.subtract(anchor).dot(direction), 0, length);
+                }
+            }
             double scale = mount.scale();
-            double thickness = 0.1 * scale;
-            double rodLength = Math.max(0, length - thickness * 0.65);
-            double sleeveLength = Math.min(mount.travel() * 0.48, rodLength);
-            var pad = anchor.add(direction.scale(length));
-            var padNormal = padUp(direction.scale(-1), normal);
+            double thickness = Math.min(0.1 * scale, length);
+            double rodLength = Math.max(0, length - thickness * 0.65 * deployment.swing());
+            double extended = Math.max(0, deployment.length() - foldedLength);
+            double outer = Math.min(rodLength, 0.58 * foldedLength + Math.min(extended, 0.24 * extension));
+            double middle = Math.min(rodLength - outer, 0.25 * foldedLength
+                    + Math.clamp(extended - 0.24 * extension, 0, 0.16 * extension));
             int light = LevelRenderer.getLightColor(level, BlockPos.containing(anchor));
-            var start = anchor.subtract(camera);
-            var joint = start.add(direction.scale(sleeveLength));
-            tube(vertices, matrices, start, direction, sleeveLength, 0.125 * scale, 0, light, false);
-            tube(vertices, matrices, joint, direction, rodLength - sleeveLength, 0.09 * scale, 1, light, false);
-            tube(vertices, matrices, pad.subtract(camera), padNormal, thickness, 0.3 * scale, 2, light, true);
+            var start = anchor.subtract(camera).subtract(outward.scale(0.125 * scale * (1 - deployment.swing())));
+            var joint = start.add(direction.scale(outer));
+            var tip = joint.add(direction.scale(middle));
+            tube(vertices, matrices, start, direction, outer, 0.125 * scale, 0, light);
+            tube(vertices, matrices, joint, direction, middle, 0.1 * scale, 1, light);
+            tube(vertices, matrices, tip, direction, rodLength - outer - middle, 0.08 * scale, 2, light);
+            tube(vertices, matrices, pad.subtract(camera), padNormal, thickness, 0.3 * scale, 3, light);
+            if (mount.sideMounted()) {
+                var braceBase = anchor.subtract(camera).add(down.scale(0.7 * scale)).subtract(outward.scale(0.51 * scale));
+                var brace = start.add(direction.scale(0.4 * outer)).subtract(braceBase);
+                tube(vertices, matrices, braceBase, brace.normalize(), brace.length(), 0.036 * scale, 4, light);
+            }
         }
     }
 
@@ -162,15 +190,17 @@ final class SableLandingLegRenderer {
     }
 
     private static void tube(VertexConsumer vertices, PoseStack.Pose pose, Vec3 base, Vec3 axis,
-            double length, double radius, int material, int light, boolean cap) {
+            double length, double radius, int material, int light) {
         if (length <= 1.0e-6) {
             return;
         }
         Vec3 across = axis.cross(Math.abs(axis.y) < 0.9 ? UP : EAST).normalize();
         Vec3 around = axis.cross(across);
         Vec3 top = base.add(axis.scale(length));
-        float v0 = (material * 8 + 0.5F) / 32;
-        float v1 = (material * 8 + 7.5F) / 32;
+        float v0 = (material * 8 + 0.5F) / 48;
+        float v1 = (material * 8 + 7.5F) / 48;
+        float centerV = (v0 + v1) * 0.5F;
+        Vec3 underside = axis.scale(-1);
         for (int side = 0; side < SIDES; side++) {
             double angle = side * (2 * Math.PI / SIDES);
             double next = (side + 1) * (2 * Math.PI / SIDES);
@@ -184,17 +214,14 @@ final class SableLandingLegRenderer {
             vertex(vertices, pose, base.add(b), nextNormal, u1, v0, light);
             vertex(vertices, pose, top.add(b), nextNormal, u1, v1, light);
             vertex(vertices, pose, top.add(a), normal, u0, v1, light);
-            if (cap) {
-                Vec3 underside = axis.scale(-1);
-                vertex(vertices, pose, base, underside, 0.5F, 0.875F, light);
-                vertex(vertices, pose, base.add(b), underside, capU(next), capV(next), light);
-                vertex(vertices, pose, base.add(a), underside, capU(angle), capV(angle), light);
-                vertex(vertices, pose, base, underside, 0.5F, 0.875F, light);
-                vertex(vertices, pose, top, axis, 0.5F, 0.875F, light);
-                vertex(vertices, pose, top.add(a), axis, capU(angle), capV(angle), light);
-                vertex(vertices, pose, top.add(b), axis, capU(next), capV(next), light);
-                vertex(vertices, pose, top, axis, 0.5F, 0.875F, light);
-            }
+            vertex(vertices, pose, base, underside, 0.5F, centerV, light);
+            vertex(vertices, pose, base.add(b), underside, capU(next), capV(centerV, next), light);
+            vertex(vertices, pose, base.add(a), underside, capU(angle), capV(centerV, angle), light);
+            vertex(vertices, pose, base, underside, 0.5F, centerV, light);
+            vertex(vertices, pose, top, axis, 0.5F, centerV, light);
+            vertex(vertices, pose, top.add(a), axis, capU(angle), capV(centerV, angle), light);
+            vertex(vertices, pose, top.add(b), axis, capU(next), capV(centerV, next), light);
+            vertex(vertices, pose, top, axis, 0.5F, centerV, light);
         }
     }
 
@@ -202,8 +229,8 @@ final class SableLandingLegRenderer {
         return (float) (0.5 + 0.45 * Math.cos(angle));
     }
 
-    private static float capV(double angle) {
-        return (float) (0.875 + 0.10 * Math.sin(angle));
+    private static float capV(float center, double angle) {
+        return center + (float) (0.065 * Math.sin(angle));
     }
 
     private static void vertex(VertexConsumer consumer, PoseStack.Pose pose, Vec3 point, Vec3 normal, float u, float v, int light) {

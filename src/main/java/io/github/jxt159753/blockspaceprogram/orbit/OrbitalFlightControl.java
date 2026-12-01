@@ -132,7 +132,8 @@ public final class OrbitalFlightControl {
                 body.gravitationalParameter() / (radius * radius), 0, 0, snapshot == null ? -1 : snapshot.stage(),
                 controls == null ? AttitudeMode.MANUAL : controls.attitudeMode(),
                 controls == null ? ThrottleMode.MANUAL : controls.throttleMode(), Vec3.ZERO, false,
-                profile == null ? null : profile.flight(), state.position().dot(state.velocity()) / radius);
+                profile == null ? null : profile.flight(), state.position().dot(state.velocity()) / radius, false, Vec3.ZERO,
+                snapshot == null ? ShipFlightControl.LandingLegStatus.RETRACTED : snapshot.landingLegs());
     }
 
     public record Telemetry(ShipFlightControl.Telemetry flight, @Nullable OrbitTelemetry orbit) {}

@@ -251,7 +251,7 @@ public final class BlockSpaceProgram {
         registerPartBlockItem(COMBUSTION_CHAMBER, 2);
         registerPartBlockItem(NOZZLE_SEGMENT, 2);
         registerPartBlockItem(PARACHUTE, 2);
-        registerPartBlockItem(LANDING_LEG, 2);
+        registerPartBlockItem(LANDING_LEG, 3);
         registerPartBlockItem(RCS_QUAD, 2);
         registerPartBlockItem(FAIRING_PANEL, 2);
         registerPartBlockItem(HEAT_SHIELD, 2);
