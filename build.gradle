@@ -211,6 +211,10 @@ if (providers.gradleProperty('distantHorizons').isPresent()) {
     apply from: 'experiments/distant-horizons/distant-horizons.gradle'
 }
 
+if (providers.gradleProperty('moonAlbedo').isPresent()) {
+    apply from: 'experiments/moon-albedo/moon-albedo.gradle'
+}
+
 if (providers.gradleProperty('seamlessHandoff').isPresent()) {
     apply from: 'experiments/seamless-handoff/seamless-handoff.gradle'
 }

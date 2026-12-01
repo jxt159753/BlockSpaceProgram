@@ -56,6 +56,8 @@ Windows PowerShell 使用 `.\gradlew.bat build`。JAR 位于 `build/libs/`，可
 
 天体地表颜色图的采样、传输和画面对照见原型记录。 [天体地表颜色图原型](experiments/surface-color-map/README.md)
 
+卫星安山岩与球面的亮度校准和复测见原型记录。 [卫星地表亮度原型](experiments/moon-albedo/README.md)
+
 化学推进与电推进的 Δv 算例、Sable 推力和长时间点火实测见原型记录。 [推进剂原型](experiments/propellant-electric/README.md)
 
 喷管的 JSON 与 OBJ 模型对照、截图和顶点计数见原型记录。 [功能方块模型原型](experiments/function-block-models/README.md)
