@@ -7,6 +7,7 @@ import dev.ryanhcode.sable.api.sublevel.ticket.SubLevelLoadingTicketType;
 import dev.ryanhcode.sable.companion.math.BoundingBox3d;
 import dev.ryanhcode.sable.companion.math.Pose3d;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
+import dev.ryanhcode.sable.mixinterface.clip_overwrite.ClipContextExtension;
 import dev.ryanhcode.sable.mixinterface.entity.entity_sublevel_collision.EntityMovementExtension;
 import dev.ryanhcode.sable.neoforge.event.ForgeSablePostPhysicsTickEvent;
 import dev.ryanhcode.sable.neoforge.event.ForgeSablePrePhysicsTickEvent;
@@ -22,6 +23,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.PortKey;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipMilestoneEvent.Stage;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Collection;
 import java.util.Comparator;
@@ -55,6 +57,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.portal.DimensionTransition;
@@ -1764,7 +1767,9 @@ public final class SableShipFlight implements ShipFlightControl {
             Vec3 position = worldPoint(separation.scale(1.0 / cuts.size()));
             var passengers = level.players().stream().filter(this::carries).toList();
             separatedShipIds = cutLinks(design, cuts, design.components(cuts), stage, ship.dockingState());
-            if (!separatedShipIds.isEmpty()) {
+            if (!separatedShipIds.isEmpty() || cuts.stream().map(design.links()::get).anyMatch(link ->
+                    EnvelopeFairings.isLobe(design.nodes().get(link.first().node()))
+                            || EnvelopeFairings.isLobe(design.nodes().get(link.second().node())))) {
                 playShipSound(level, BlockSpaceProgram.SHIP_STAGE_SEPARATE, position, 1, passengers::contains);
             }
         }
@@ -1783,10 +1788,17 @@ public final class SableShipFlight implements ShipFlightControl {
         var riders = riders();
         var standing = hullRiders(design);
         int[] componentForPart = new int[design.nodes().size()];
+        Arrays.fill(componentForPart, -1);
         List<Fragment> fragments = new ArrayList<>(components.size());
+        var shellDebris = new ArrayList<Integer>();
         try {
-            for (int index = 0; index < components.size(); index++) {
-                var members = new ArrayList<>(components.get(index));
+            for (var component : components) {
+                if (component.size() == 1 && EnvelopeFairings.isLobe(design.nodes().get(component.getFirst()))) {
+                    shellDebris.add(component.getFirst());
+                    continue;
+                }
+                int index = fragments.size();
+                var members = new ArrayList<>(component);
                 for (int part : members) {
                     componentForPart[part] = index;
                 }
@@ -1831,7 +1843,7 @@ public final class SableShipFlight implements ShipFlightControl {
                 var link = design.links().get(index);
                 int first = componentForPart[link.first().node()];
                 int second = componentForPart[link.second().node()];
-                if (first != second) {
+                if (first >= 0 && second >= 0 && first != second) {
                     var node = design.nodes().get(link.first().node());
                     var normal = node.pose().rotation().rotate(link.first().normal());
                     var from = fragments.get(first);
@@ -1880,9 +1892,32 @@ public final class SableShipFlight implements ShipFlightControl {
             var fragment = fragments.get(componentForPart[rider.node()]);
             fragment.flight.moveHullRider(rider.player(), fragment.frame.localPoint(rider.local()));
         }
+        for (int node : shellDebris) {
+            if (!state.isDamaged(node)) {
+                ejectShell(level, design.nodes().get(node), previous);
+            }
+        }
         removeBodyNow();
         cleanupDebris(level);
         return fragments.subList(1, fragments.size()).stream().map(fragment -> fragment.flight.ship.getUUID()).toList();
+    }
+
+    private void ejectShell(ServerLevel level, ShipDesign.Node node, Motion previous) {
+        var shell = node.shell();
+        var center = shell.sampleCenter();
+        var worldCenter = worldPoint(node.point(new Vec3(center.x(), center.y(), center.z())));
+        var rotation = new Quaterniond(previous.orientation()).mul(new Quaterniond(PartPose.orientation(node.pose().rotation())));
+        var radial = rotation.transform(new Vector3d(0, 0, 1));
+        var axis = rotation.transform(new Vector3d(0, 1, 0));
+        var velocity = previous.velocity().add(previous.angularVelocity().cross(worldCenter.subtract(previous.center())))
+                .add(vec(radial).scale(SEPARATION_SPEED));
+        var spin = FairingSeparation.spin(axis, radial, SEPARATION_SPEED, center.y()).add(vector(previous.angularVelocity()));
+        level.addFreshEntity(ShellDebris.create(level, shell, worldCenter, rotation, velocity, spin));
+    }
+
+    static void skipShipPlots(ClipContext ray) {
+        // With projection disabled Sable keeps the center ray in terrain coordinates.
+        ((ClipContextExtension) ray).sable$setDoNotProject(true);
     }
 
     private Set<Integer> separateFairings(ShipDesign design, Set<Integer> cuts, int[] components,
@@ -1890,7 +1925,7 @@ public final class SableShipFlight implements ShipFlightControl {
         var handled = new HashSet<Integer>();
         var kicksBySupport = new LinkedHashMap<SableShipFlight, List<FairingLobe>>();
         for (var fairing : HullFairings.groups(design)) {
-            if (!fairing.valid() || !cuts.containsAll(fairing.links())) {
+            if (!fairing.valid() || fairing.isEnvelope(design) || !cuts.containsAll(fairing.links())) {
                 continue;
             }
             handled.addAll(fairing.links());

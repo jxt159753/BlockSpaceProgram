@@ -58,6 +58,9 @@
     "blockspaceprogram:separation_interface": {
       "heat_resistance": 800.0
     },
+    "blockspaceprogram:fairing_base": {
+      "heat_resistance": 800.0
+    },
     "blockspaceprogram:docking_interface": {
       "heat_resistance": 800.0
     },

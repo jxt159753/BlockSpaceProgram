@@ -158,7 +158,7 @@ public final class HullFairings {
             }
         }
         if (panels.isEmpty()) {
-            return List.of();
+            return EnvelopeFairings.groups(design);
         }
         var outside = new HashSet<Integer>();
         for (int i = 0; i < design.links().size(); i++) {
@@ -188,6 +188,7 @@ public final class HullFairings {
         for (int i = 0; i < groups.size(); i++) {
             result.add(group(design, panels, groups.get(i), groupLinks.get(i)));
         }
+        result.addAll(EnvelopeFairings.groups(design));
         return result;
     }
 
@@ -319,14 +320,26 @@ public final class HullFairings {
             return error == null;
         }
 
-        /** The lowest block position in the layout's frame. */
+        public boolean isEnvelope(ShipDesign design) {
+            return EnvelopeFairings.isLobe(design.nodes().get(nodes.getFirst()));
+        }
+
+        /** The base or lowest shell block position in the layout's frame. */
         public BlockPos id(ShipDesign design) {
+            if (isEnvelope(design)) {
+                return BlockPos.containing(base.relative(axis, -0.5));
+            }
             return nodes.stream().map(design.nodes()::get)
                     .map(node -> node.hullOrigin().offset(node.hull().minimumBlock()))
                     .min(BlockPos::compareTo).orElseThrow();
         }
 
         public void assignLobes(ShipDesign design, int[] lobes) {
+            if (isEnvelope(design)) {
+                lobes[nodes.getFirst()] = 0;
+                lobes[nodes.getLast()] = 1;
+                return;
+            }
             // Every saved cut between panel nodes crosses the seam, including after a blueprint is rotated.
             for (int node : nodes) {
                 lobes[node] = -1;
@@ -378,6 +391,12 @@ public final class HullFairings {
     }
 
     private static FairingSeparation.Body previewBody(Node node) {
+        if (node.shell() != null) {
+            var sample = node.shell().sampleCenter();
+            var center = node.point(new Vec3(sample.x(), sample.y(), sample.z()));
+            return new FairingSeparation.Body(new Vector3d(center.x, center.y, center.z),
+                    ShipFlightState.flightDryMass(node.dryMass()));
+        }
         var moment = new Vector4d();
         node.hull().forEach((pos, material) -> {
             double mass = material.mass() + material.fuelCapacity();

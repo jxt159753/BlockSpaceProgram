@@ -12,6 +12,7 @@
     "blockspaceprogram:nozzle_segment",
     "blockspaceprogram:parachute",
     "blockspaceprogram:fairing_panel",
+    "blockspaceprogram:fairing_base",
     "blockspaceprogram:heat_shield",
     "blockspaceprogram:rcs_quad",
     "blockspaceprogram:landing_leg",

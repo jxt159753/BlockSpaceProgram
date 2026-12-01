@@ -316,13 +316,17 @@ public final class AssemblyNetworking {
 
         public static ConfirmHull of(AssemblyMenu menu) {
             var design = menu.design();
-            // Generated shells are appended by the server and have no staging actions.
+            // Optional rigid shells are appended by the server and have no staging actions.
             return new ConfirmHull(menu.containerId, menu.revision(), design.stageCount(),
-                    design.nodes().stream().filter(node -> node.shell() == null)
+                    design.nodes().stream().filter(ConfirmHull::hasStageAssignment)
                             .map(node -> new NodeStages(node.engineStage(), node.parachuteStage())).toList(),
-                    design.links().stream().filter(link -> design.nodes().get(link.first().node()).shell() == null
-                            && design.nodes().get(link.second().node()).shell() == null)
+                    design.links().stream().filter(link -> hasStageAssignment(design.nodes().get(link.first().node()))
+                            && hasStageAssignment(design.nodes().get(link.second().node())))
                             .map(ShipDesign.Link::separationStage).toList(), menu.fairingSeams());
+        }
+
+        private static boolean hasStageAssignment(ShipDesign.Node node) {
+            return node.shell() == null || EnvelopeFairings.isLobe(node);
         }
 
         @Nullable

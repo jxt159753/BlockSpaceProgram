@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "blockspaceprogram:block/fairing_base_side",
+    "north": "blockspaceprogram:block/fairing_base_front",
+    "east": "blockspaceprogram:block/fairing_base_side",
+    "south": "blockspaceprogram:block/fairing_base_side",
+    "west": "blockspaceprogram:block/fairing_base_side",
+    "up": "blockspaceprogram:block/fairing_base_side",
+    "down": "blockspaceprogram:block/fairing_base_side"
+  }
+}

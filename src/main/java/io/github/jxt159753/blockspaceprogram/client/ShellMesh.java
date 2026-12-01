@@ -25,7 +25,7 @@ final class ShellMesh {
     static void bake(RevolvedShell shell, VertexConsumer vertices) {
         var texture = ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "block/" + switch (shell.kind()) {
             case INTERSTAGE -> "interstage_shell";
-            case FAIRING -> "fairing_panel";
+            case FAIRING -> "fairing_shell";
             case TANK -> "fuel_tank_paint";
         });
         var sprite = Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS).apply(texture);
@@ -35,11 +35,12 @@ final class ShellMesh {
         double top = shell.profile().rings().getLast().y();
         double trim = Math.min(0.1, (top - bottom) / 2);
         var bands = new Bands(bottom, bottom + trim, top - trim, top);
+        int textureSpan = shell.kind() == Kind.FAIRING ? RevolvedProfile.SECTORS / 2 : SECTORS_PER_PANEL;
         for (int i = 0; i < mesh.size(); i++) {
             var quad = mesh.get(i);
-            int sector = i % SECTORS_PER_PANEL;
-            float u0 = sprite.getU((float) sector / SECTORS_PER_PANEL);
-            float u1 = sprite.getU((float) (sector + 1) / SECTORS_PER_PANEL);
+            int sector = i % textureSpan;
+            float u0 = sprite.getU((float) sector / textureSpan);
+            float u1 = sprite.getU((float) (sector + 1) / textureSpan);
             var lowerLeft = quad.a();
             var lowerRight = quad.d();
             for (double split : new double[]{bands.lowerTrim(), bands.upperTrim()}) {

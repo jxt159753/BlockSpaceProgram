@@ -122,11 +122,17 @@ public final class HullAssembly {
             }
         }
         var parts = groups.values().stream().flatMap(List::stream).toList();
-        var raw = design(regions, partition, start, origin, contacts, groups, parts, wrapping);
+        var structureDesign = design(regions, partition, start, origin, contacts, groups, parts, wrapping);
+        var envelopes = EnvelopeFairings.attach(structureDesign, structure, start, seams);
+        var raw = envelopes.design();
         var fairings = HullFairings.groups(raw);
         var fairingProblem = fairings.stream().filter(group -> !group.valid()).findFirst().orElse(null);
         Component fairingRejection = fairingProblem == null ? null : message(fairingProblem.error(),
                 wrapping.fold(start.offset(fairingProblem.warnings().getFirst().block())).toShortString());
+        if (fairingRejection == null && envelopes.problem() != null) {
+            var problem = envelopes.problem();
+            fairingRejection = message(problem.key(), wrapping.fold(problem.block()).toShortString());
+        }
         int root = closestPod(raw.nodes(), click.subtract(origin));
         if (root < 0 && fairingRejection == null) {
             return Inspection.rejected("hull_root");
@@ -137,6 +143,9 @@ public final class HullAssembly {
             order.addFirst(root);
         }
         var design = defaultStages(raw.subset(order, Set.of(), BlockPos.ZERO));
+        if (design.stageCount() > ShipDesign.MAX_STAGES) {
+            return Inspection.rejected("hull_invalid_stages");
+        }
         if (fairingRejection != null && !design.isValidLayout()) {
             return new Inspection(null, fairingRejection);
         }
@@ -168,7 +177,7 @@ public final class HullAssembly {
             }
         }
         var interstages = Interstage.find(design, structure, start);
-        return new Inspection(new Snapshot(design, structure, groups, parts, raw.nodes().subList(0, parts.size()),
+        return new Inspection(new Snapshot(design, structure, groups, parts, structureDesign.nodes().subList(0, parts.size()),
                 partition.bypass(), Map.copyOf(appliedSeams), interstages), fairingRejection);
     }
 

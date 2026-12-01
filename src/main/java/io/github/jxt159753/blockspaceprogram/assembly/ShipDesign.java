@@ -16,6 +16,7 @@ import io.github.jxt159753.blockspaceprogram.part.PartRcsThruster;
 import io.github.jxt159753.blockspaceprogram.part.PartSummary;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedShell;
+import io.github.jxt159753.blockspaceprogram.part.ShellMaterial.Kind;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
 import java.util.ArrayList;
@@ -345,7 +346,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
             if (shell != null) {
                 var profile = shell.profile();
                 double radius = profile.radius();
-                return transform(new AABB(-radius, profile.rings().getFirst().y(), -radius,
+                return transform(new AABB(-radius, profile.rings().getFirst().y(), shell.kind() == Kind.FAIRING ? 0 : -radius,
                         radius, profile.rings().getLast().y(), radius));
             }
             return part != null ? pose.bounds(part) : hull.bounds().move(pose.position());
@@ -608,8 +609,10 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
         Node first = nodes.get(link.first().node());
         Node second = nodes.get(link.second().node());
         if (first.shell() != null || second.shell() != null) {
+            var shell = first.shell() != null ? first.shell() : second.shell();
             return (first.hull() != null || second.hull() != null)
-                    && link.surface() && !link.separable() && link.cutFaces().isEmpty()
+                    && link.surface() && !link.docking() && link.separable() == (shell.kind() == Kind.FAIRING)
+                    && link.cutFaces().isEmpty()
                     && link.first().marker() == -1 && link.second().marker() == -1
                     && first.pose().rotation().rotate(link.first().normal())
                             == second.pose().rotation().rotate(link.second().normal()).getOpposite()
