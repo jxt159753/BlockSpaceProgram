@@ -155,7 +155,8 @@ public final class PartRenderingClient {
         public boolean shouldRender(AssembledShipEntity entity, Frustum frustum,
                 double cameraX, double cameraY, double cameraZ) {
             var design = entity.design();
-            if (entity.isFlyingShip() && design != null && design.hasHull() && ModList.get().isLoaded("sable")) {
+            if (entity.isFlyingShip() && design != null && ModList.get().isLoaded("sable")
+                    && (design.hasHull() || ReentryFlameRenderer.active(entity))) {
                 var visible = SableShipRenderCulling.shouldRender(entity, design, frustum, cameraX, cameraY, cameraZ);
                 if (visible != null) {
                     return visible;
@@ -179,7 +180,7 @@ public final class PartRenderingClient {
                     }
                 }
                 if (entity.isFlyingShip()) {
-                    ReentryFlameRenderer.render(entity, entity.localRenderBounds(), partialTick, poses, buffers);
+                    ReentryFlameRenderer.render(entity, design, partialTick, poses, buffers);
                     EnginePlumeRenderer.render(entity, design, partialTick, poses, buffers);
                 }
                 if (entity.level().dimension().equals(BlockSpaceProgram.ORBITAL_SPACE)) {

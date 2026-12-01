@@ -1,6 +1,5 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -94,16 +93,8 @@ final class EnginePlumeRenderer {
         renderPlumes(ship, design, partialTick, poses.last().pose(), buffers);
     }
 
-    static void drawAfterSky(Matrix4f view) {
-        var modelView = RenderSystem.getModelViewStack();
-        modelView.pushMatrix().mul(view);
-        RenderSystem.applyModelViewMatrix();
-        try {
-            AFTER_SKY.endBatch();
-        } finally {
-            modelView.popMatrix();
-            RenderSystem.applyModelViewMatrix();
-        }
+    static void drawAfterSky() {
+        AFTER_SKY.endBatch();
     }
 
     static AABB extendCullingBounds(AssembledShipEntity ship, ShipDesign design, AABB bounds) {
@@ -238,7 +229,7 @@ final class EnginePlumeRenderer {
         return (float) Mth.frac(noise(seed) - seconds * FLOW_LENGTHS_PER_SECOND * TEXTURE_REPEATS);
     }
 
-    private static float jitter(double seconds, int seed) {
+    static float jitter(double seconds, int seed) {
         double sample = seconds * JITTER_HZ;
         int interval = Mth.floor(sample);
         int key = seed + interval * 31;
