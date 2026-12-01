@@ -1,7 +1,10 @@
 package io.github.jxt159753.blockspaceprogram.part;
 
+import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import com.mojang.serialization.Decoder;
+import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
@@ -26,6 +29,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
 
 /** Snapshot of a module in local block coordinates, with its origin at the minimum occupied corner. */
 public record BakedPart(
@@ -42,6 +46,7 @@ public record BakedPart(
         List<PartParachute> parachutes,
         List<PartRcsThruster> rcs) {
 
+    private static final Logger LOGGER = LogUtils.getLogger();
     public static final int MAX_SIDE = 9;
     public static final int MAX_BLOCKS = MAX_SIDE * MAX_SIDE * MAX_SIDE;
     private static final int MAX_RCS_OUTLETS = MAX_BLOCKS * RcsQuadBlock.NOZZLE_COUNT;
@@ -294,14 +299,26 @@ public record BakedPart(
 
     /** The unscaled model is shared by all instances of the same structure. */
     public static final class Geometry {
-        private static final Codec<Geometry> CODEC = StructureBlock.CODEC.listOf(1, MAX_BLOCKS)
+        private static final Codec<List<StructureBlock>> BLOCKS_CODEC = StructureBlock.CODEC.listOf(1, MAX_BLOCKS)
                 .validate(blocks -> blocks.stream().map(StructureBlock::pos).distinct().count() == blocks.size()
-                        ? DataResult.success(blocks) : DataResult.error(() -> "Duplicate block positions in part"))
-                .xmap(Geometry::new, Geometry::blocks);
+                        ? DataResult.success(blocks) : DataResult.error(() -> "Duplicate block positions in part"));
+        private static final Codec<Geometry> CODEC = Codec.of(
+                BLOCKS_CODEC.comap(Geometry::blocks), Decoder.ofTerminal(Geometry::decode));
 
         private final List<StructureBlock> blocks;
         private final Vec3 size;
         private final int hash;
+
+        private static <T> DataResult<Geometry> decode(DynamicOps<T> ops, T input) {
+            var blocks = BLOCKS_CODEC.parse(ops, input);
+            if (blocks.isSuccess()) {
+                return blocks.map(Geometry::new);
+            }
+            // A partial block list can't use the saved mass and outlets of the complete part.
+            var error = blocks.error().orElseThrow();
+            LOGGER.warn("Discarding baked part with invalid geometry: {}", error.message());
+            return DataResult.error(error.messageSupplier(), error.lifecycle());
+        }
 
         private Geometry(List<StructureBlock> blocks) {
             this.blocks = blocks.stream().sorted(Comparator.comparing(StructureBlock::pos)).toList();

@@ -1,16 +1,19 @@
 {
   "type": "minecraft:crafting_shaped",
   "pattern": [
-    " T ",
-    "TIT",
-    " T "
+    "CIC",
+    "INI",
+    "CIC"
   ],
   "key": {
-    "T": {
-      "item": "blockspaceprogram:rcs_thruster"
+    "C": {
+      "item": "minecraft:copper_ingot"
     },
     "I": {
       "item": "minecraft:iron_ingot"
+    },
+    "N": {
+      "item": "minecraft:iron_nugget"
     }
   },
   "result": {

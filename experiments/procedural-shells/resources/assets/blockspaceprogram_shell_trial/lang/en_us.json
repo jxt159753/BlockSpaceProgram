@@ -1,0 +1,16 @@
+{
+  "block.blockspaceprogram.procedural_fairing_base": "Fairing Base",
+  "entity.blockspaceprogram.shell_debris": "Fairing Fragment",
+  "procedural_shells.blockspaceprogram.tank": "Procedural Tank",
+  "procedural_shells.blockspaceprogram.interstage": "Procedural Interstage",
+  "procedural_shells.blockspaceprogram.fairing": "Procedural Fairing",
+  "procedural_shells.blockspaceprogram.bottom": "Bottom diameter (m)",
+  "procedural_shells.blockspaceprogram.top": "Top diameter (m)",
+  "procedural_shells.blockspaceprogram.length": "Length (m)",
+  "procedural_shells.blockspaceprogram.collision": "Enable Sable collision",
+  "procedural_shells.blockspaceprogram.create": "Create Tank",
+  "procedural_shells.blockspaceprogram.step": "0.25 m steps",
+  "procedural_shells.blockspaceprogram.inventory_full": "Free a slot for the tank.",
+  "procedural_shells.blockspaceprogram.inspect_failed": "Could not inspect the hull.",
+  "procedural_shells.blockspaceprogram.report": "%s"
+}

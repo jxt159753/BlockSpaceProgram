@@ -21,6 +21,7 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 public class BakedPartSummaryTest {
     @BeforeClass
@@ -49,6 +50,20 @@ public class BakedPartSummaryTest {
                 assertEquals("Structure " + i, expected.get(i), actual.get(i));
             }
         }
+    }
+
+    @Test
+    public void rejectsPartWithAMissingBlock() {
+        var part = BakedPart.bake(Map.of(BlockPos.ZERO, Blocks.STONE.defaultBlockState(),
+                BlockPos.ZERO.east(), Blocks.IRON_BLOCK.defaultBlockState()), state -> null).orElseThrow();
+        var saved = BakedPart.CODEC.encodeStart(JsonOps.INSTANCE, part).getOrThrow().getAsJsonObject();
+        saved.getAsJsonArray("blocks").get(1).getAsJsonObject().getAsJsonObject("state")
+                .addProperty("Name", "blockspaceprogram:missing_test_block");
+
+        var decoded = BakedPart.CODEC.parse(JsonOps.INSTANCE, saved);
+
+        assertTrue(decoded.resultOrPartial().isEmpty());
+        assertTrue(decoded.error().orElseThrow().message().contains("blockspaceprogram:missing_test_block"));
     }
 
     private static List<Map<BlockPos, BlockState>> structures() {
