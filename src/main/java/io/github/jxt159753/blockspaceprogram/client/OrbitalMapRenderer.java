@@ -10,6 +10,7 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapOrbits;
 import java.io.IOException;
 import java.util.Comparator;
 import java.util.List;
@@ -28,7 +29,7 @@ import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL30;
 
 @EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID, value = Dist.CLIENT)
-final class OrbitMap3dRenderer implements AutoCloseable {
+final class OrbitalMapRenderer implements AutoCloseable {
     private static ShaderInstance depthShader;
     private static ShaderInstance lineShader;
     private static final Matrix4f IDENTITY = new Matrix4f();
@@ -47,8 +48,8 @@ final class OrbitMap3dRenderer implements AutoCloseable {
         return ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, name);
     }
 
-    void render(GuiGraphics graphics, PixelRect area, OrbitMap3dView view, List<Globe> globes, List<Stroke> lines,
-                double seconds) {
+    void render(GuiGraphics graphics, PixelRect area, OrbitalMapViewport view, List<Globe> globes, List<Stroke> lines,
+                double seconds, float nightSideBrightness) {
         graphics.flush();
         var main = Minecraft.getInstance().getMainRenderTarget();
         var previousShader = RenderSystem.getShader();
@@ -81,11 +82,11 @@ final class OrbitMap3dRenderer implements AutoCloseable {
             RenderSystem.disableDepthTest();
             RenderSystem.enableBlend();
             RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-            if (PlanetSkyClient.beginMapBodies(view.clipToWorld(), view.width(), view.height(), seconds)) {
+            if (PlanetSkyClient.beginMapBodies(view.clipToWorld(), view.width(), view.height(), seconds, nightSideBrightness)) {
                 // The sky shader has premultiplied alpha and no depth output.
                 for (var globe : globes.stream().sorted(Comparator.comparingDouble(
-                        (Globe body) -> body.sphere().center().distanceToSqr(view.eye())).reversed()).toList()) {
-                    PlanetSkyClient.drawMapBody(globe.id(), globe.sphere().center().subtract(view.eye()),
+                        (Globe body) -> body.sphere().center().subtract(view.eye()).lengthSquared()).reversed()).toList()) {
+                    PlanetSkyClient.drawMapBody(globe.id(), OrbitalMapOrbits.minecraftVector(globe.sphere().center().subtract(view.eye())),
                             globe.sphere().radius(), globe.prime());
                 }
             }
@@ -124,15 +125,16 @@ final class OrbitMap3dRenderer implements AutoCloseable {
         }
     }
 
-    private static void drawDepth(OrbitMap3dView view, OrbitMap3dView.Sphere sphere) {
+    private static void drawDepth(OrbitalMapViewport view, OrbitalMapViewport.Sphere sphere) {
         var bounds = view.sphereBounds(sphere);
         if (bounds == null) {
             return;
         }
         var shader = depthShader;
-        shader.safeGetUniform("RayScale").set((float) view.halfWidth(), (float) OrbitMap3dView.TAN_HALF_FOV);
+        shader.safeGetUniform("RayScale").set((float) view.halfWidth(), (float) OrbitalMapViewport.TAN_HALF_FOV);
         shader.safeGetUniform("Depth").set((float) view.depthOffset(), (float) view.depthScale());
-        shader.safeGetUniform("CenterInRadii").set(view.toCamera(sphere.center()).scale(1 / sphere.radius()).toVector3f());
+        var center = view.toCamera(sphere.center()).scale(1 / sphere.radius());
+        shader.safeGetUniform("CenterInRadii").set((float) center.x(), (float) center.y(), (float) center.z());
         shader.safeGetUniform("Radius").set((float) sphere.radius());
         RenderSystem.setShader(() -> shader);
         var vertices = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
@@ -143,7 +145,7 @@ final class OrbitMap3dRenderer implements AutoCloseable {
         BufferUploader.drawWithShader(vertices.buildOrThrow());
     }
 
-    private void drawLines(OrbitMap3dView view, List<Stroke> lines) {
+    private void drawLines(OrbitalMapViewport view, List<Stroke> lines) {
         var vertices = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         for (var line : lines) {
             var a = line.segment().a();
@@ -182,7 +184,7 @@ final class OrbitMap3dRenderer implements AutoCloseable {
         }
     }
 
-    private static void vertex(BufferBuilder vertices, OrbitMap3dView view, OrbitMap3dView.Point point,
+    private static void vertex(BufferBuilder vertices, OrbitalMapViewport view, OrbitalMapViewport.Point point,
                                double x, double y, int color) {
         float clipX = (float) (2 * (point.x() + x) / view.width() - 1);
         float clipY = (float) (1 - 2 * (point.y() + y) / view.height());
@@ -204,7 +206,7 @@ final class OrbitMap3dRenderer implements AutoCloseable {
 
     record PixelRect(int left, int top, int width, int height) {}
 
-    record Globe(ResourceLocation id, OrbitMap3dView.Sphere sphere, Vec3 prime) {}
+    record Globe(ResourceLocation id, OrbitalMapViewport.Sphere sphere, Vec3 prime) {}
 
-    record Stroke(OrbitMap3dView.Segment segment, int color, float width) {}
+    record Stroke(OrbitalMapViewport.Segment segment, int color, float width) {}
 }

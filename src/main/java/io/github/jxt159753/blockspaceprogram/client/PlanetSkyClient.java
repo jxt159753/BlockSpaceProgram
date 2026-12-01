@@ -370,6 +370,7 @@ public final class PlanetSkyClient {
         shader.safeGetUniform("StarBrightness").set(starBrightness);
         shader.safeGetUniform("Horizon").set(horizon);
         shader.safeGetUniform("BodyOpacity").set(1.0F, 1.0F);
+        shader.safeGetUniform("NightSideBrightness").set(0.0F);
         shader.safeGetUniform("LightDirection").set(sun.toVector3f());
         shader.safeGetUniform("BodyPole").set(pole.toVector3f());
         double cloudAngle = (seconds % CLOUD_REVOLUTION_SECONDS) * (2 * Math.PI / CLOUD_REVOLUTION_SECONDS);
@@ -385,12 +386,13 @@ public final class PlanetSkyClient {
     }
 
     /** Set up a vacuum view in inertial axes. The caller owns the framebuffer and depth state. */
-    static boolean beginMapBodies(Matrix4f clipToWorld, int width, int height, double seconds) {
+    static boolean beginMapBodies(Matrix4f clipToWorld, int width, int height, double seconds, float nightSideBrightness) {
         if (shader == null) {
             return false;
         }
         setView(clipToWorld, width, height, PlanetSkyProjection.SUN_DIRECTION, PlanetSkyProjection.NORTH_POLE,
                 seconds, 0, 0, 0, -1);
+        shader.safeGetUniform("NightSideBrightness").set(nightSideBrightness);
         return true;
     }
 
@@ -400,7 +402,8 @@ public final class PlanetSkyClient {
             return;
         }
         var properties = PlanetFlightProperties.clientIn(dimension);
-        int mode = properties != null && properties.hasAtmosphere() ? ATMOSPHERIC_BODY : ROCKY_BODY;
+        boolean atmospheric = properties == null ? dimension.equals(OrbitalSystem.MOTHER_PLANET) : properties.hasAtmosphere();
+        int mode = atmospheric ? ATMOSPHERIC_BODY : ROCKY_BODY;
         drawBody(new Disc(mode, displacement.scale(1 / distance), primeMeridian, radius, distance, distance - radius,
                 dimension, properties, 0), false);
     }
