@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.client.FlightCaptionClient;
 import io.github.jxt159753.blockspaceprogram.client.HandoffTransition;
 import io.github.jxt159753.blockspaceprogram.client.ShipExplosionEffects;
 import java.util.ArrayList;
@@ -39,6 +40,8 @@ public final class AssemblyNetworking {
                 (payload, context) -> ShipExplosionEffects.receive(payload, false));
         registrar.optional().playToClient(OnboardShipExplosion.TYPE, OnboardShipExplosion.CODEC,
                 (payload, context) -> ShipExplosionEffects.receive(payload.explosion(), true));
+        registrar.optional().playToClient(FlightCaption.TYPE, FlightCaption.CODEC,
+                (payload, context) -> FlightCaptionClient.receive(payload.caption()));
         registrar.playToServer(Place.TYPE, Place.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) {
                 AssemblyMenu menu = activeMenu(player, payload.container(), payload.revision());
@@ -99,6 +102,27 @@ public final class AssemblyNetworking {
         if (NetworkRegistry.hasChannel(player.connection, Handoff.TYPE.id())) {
             PacketDistributor.sendToPlayer(player, new Handoff(destination.level().dimension().location(),
                     destination.getUUID(), destination.getId(), new Quaternionf(rotation), seated));
+        }
+    }
+
+    static void sendFlightCaption(AssembledShipEntity ship, String stage, Component caption) {
+        var payload = new FlightCaption(stage, caption);
+        for (var passenger : ship.getPassengers()) {
+            if (passenger instanceof ServerPlayer player && NetworkRegistry.hasChannel(player.connection, FlightCaption.TYPE.id())) {
+                PacketDistributor.sendToPlayer(player, payload);
+            }
+        }
+    }
+
+    private record FlightCaption(String stage, Component caption) implements CustomPacketPayload {
+        private static final Type<FlightCaption> TYPE = payloadType("flight_caption");
+        private static final StreamCodec<RegistryFriendlyByteBuf, FlightCaption> CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, FlightCaption::stage,
+                ComponentSerialization.STREAM_CODEC, FlightCaption::caption, FlightCaption::new);
+
+        @Override
+        public Type<FlightCaption> type() {
+            return TYPE;
         }
     }
 

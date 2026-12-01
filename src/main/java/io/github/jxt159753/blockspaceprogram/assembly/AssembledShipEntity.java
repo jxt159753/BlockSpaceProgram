@@ -93,6 +93,7 @@ public final class AssembledShipEntity extends Entity {
     private UUID bodyId;
     private ShipPropellantData savedPropellant = ShipPropellantData.EMPTY;
     private ShipDockingState docking = ShipDockingState.EMPTY;
+    private ShipMilestoneProgress milestones = new ShipMilestoneProgress();
     private CompoundTag seats = new CompoundTag();
     private long debrisSince = -1;
     private boolean triedFlight;
@@ -219,6 +220,10 @@ public final class AssembledShipEntity extends Entity {
     @Nullable
     public UUID owner() {
         return owner;
+    }
+
+    public ShipMilestoneProgress milestones() {
+        return milestones;
     }
 
     void inheritOwner(AssembledShipEntity primary) {
@@ -886,6 +891,7 @@ public final class AssembledShipEntity extends Entity {
         if (tag.hasUUID("FlightBody")) {
             bodyId = tag.getUUID("FlightBody");
             savedPropellant = ShipPropellantData.read(tag);
+            milestones = ShipMilestoneProgress.read(tag);
             entityData.set(FLYING, true);
             entityData.set(ACTIVE_STAGE, tag.contains("FlightStage") ? tag.getInt("FlightStage") : NO_SAVED_STAGE);
             setDamagedParts(readDamagedParts(tag));
@@ -903,6 +909,7 @@ public final class AssembledShipEntity extends Entity {
         if (bodyId != null) {
             tag.putUUID("FlightBody", bodyId);
             (flight == null ? savedPropellant : flight.savePropellant()).write(tag);
+            milestones.write(tag);
             tag.putLongArray(DAMAGE, entityData.get(DAMAGED_PARTS).getLongArray(DAMAGE));
             if (activeStage() >= -1) {
                 tag.putInt("FlightStage", activeStage());

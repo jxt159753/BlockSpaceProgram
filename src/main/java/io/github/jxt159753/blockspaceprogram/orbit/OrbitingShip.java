@@ -77,6 +77,10 @@ public record OrbitingShip(UUID id, Orbit orbit, Quaterniond orientation, Vec3 a
         return new OrbitingShip(id, next, orientation, angularVelocity, shipData, maneuver, maneuverProgress);
     }
 
+    OrbitingShip withShipData(CompoundTag next) {
+        return new OrbitingShip(id, orbit, orientation, angularVelocity, next, maneuver, maneuverProgress);
+    }
+
     OrbitingShip withManeuver(Optional<ManeuverNode> next) {
         return new OrbitingShip(id, orbit, orientation, angularVelocity, shipData, next);
     }
