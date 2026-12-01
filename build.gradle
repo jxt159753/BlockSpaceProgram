@@ -197,3 +197,7 @@ if (providers.gradleProperty('fuelTank').isPresent()) {
 if (providers.gradleProperty('proceduralShells').isPresent()) {
     apply from: 'experiments/procedural-shells/procedural-shells.gradle'
 }
+
+if (providers.gradleProperty('fuelTransfer').isPresent()) {
+    apply from: 'experiments/fuel-transfer/fuel-transfer.gradle'
+}
