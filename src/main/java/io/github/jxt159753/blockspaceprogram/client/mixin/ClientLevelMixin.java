@@ -4,6 +4,7 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.client.LoadedSurface;
 import io.github.jxt159753.blockspaceprogram.client.PlanetSkyClient;
 import io.github.jxt159753.blockspaceprogram.client.ShipWrenchClient;
+import io.github.jxt159753.blockspaceprogram.client.WorldSmoothTanks;
 import io.github.jxt159753.blockspaceprogram.part.FairingPanelBlock;
 import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
 import io.github.jxt159753.blockspaceprogram.part.NozzleSegmentBlock;
@@ -12,6 +13,7 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.LevelTimeAccess;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -31,7 +33,13 @@ abstract class ClientLevelMixin implements LevelTimeAccess {
         LoadedSurface.blockChanged(level, pos);
         if (oldState != newState) {
             ShipWrenchClient.blockChanged(level, pos);
+            WorldSmoothTanks.blockChanged(level, pos, oldState, newState);
         }
+    }
+
+    @Inject(method = "unload", at = @At("TAIL"))
+    private void bsp$unloadWorldTanks(LevelChunk chunk, CallbackInfo ci) {
+        WorldSmoothTanks.unloaded((ClientLevel) (Object) this, chunk.getPos());
     }
 
     @Inject(method = "setBlocksDirty", at = @At("TAIL"))

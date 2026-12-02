@@ -1,15 +1,20 @@
 package io.github.jxt159753.blockspaceprogram.client.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import io.github.jxt159753.blockspaceprogram.client.PlanetSkyClient;
+import io.github.jxt159753.blockspaceprogram.client.WorldSmoothTanks;
 import net.minecraft.client.Camera;
+import net.minecraft.client.PrioritizeChunkUpdates;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.EXTBlendColor;
 import org.lwjgl.opengl.GL11;
@@ -23,6 +28,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(LevelRenderer.class)
 abstract class LevelRendererMixin {
     @Shadow private ClientLevel level;
+
+    @ModifyExpressionValue(method = "compileSections", at = @At(value = "INVOKE", target =
+            "Lnet/minecraft/client/OptionInstance;get()Ljava/lang/Object;"))
+    private Object bsp$rebuildWorldTankSections(Object priority, @Local SectionRenderDispatcher.RenderSection section) {
+        // Swap the old block mesh in the frame that publishes the replacement shell.
+        return WorldSmoothTanks.replacesTerrainThisFrame(section.getOrigin())
+                ? PrioritizeChunkUpdates.PLAYER_AFFECTED : priority;
+    }
 
     @Inject(method = "renderSky", at = @At(value = "INVOKE", target = "Ljava/lang/Runnable;run()V", ordinal = 0),
             cancellable = true)

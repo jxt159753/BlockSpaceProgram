@@ -16,6 +16,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.assembly.SmoothTankHulls;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedShell;
+import io.github.jxt159753.blockspaceprogram.part.SmoothTankLayout.Shell;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
@@ -111,12 +112,17 @@ public final class PartMeshRenderer {
             IntUnaryOperator light) {
         for (var tank : tanks.shells()) {
             var shell = tank.shell();
-            var mesh = getMesh(shell, 0, (cutout, translucent) -> SmoothTankMesh.bake(shell, cutout));
             poses.pushPose();
             poses.translate(shell.axis().x(), shell.baseY(), shell.axis().z());
-            renderMesh(mesh, poses, buffers, light.applyAsInt(tank.node()));
+            renderSmoothTank(shell, poses, buffers, light.applyAsInt(tank.node()));
             poses.popPose();
         }
+    }
+
+    static void renderSmoothTank(Shell shell, PoseStack poses, MultiBufferSource buffers, int light) {
+        // The tank sprites are opaque. This path writes depth and keeps the Iris entity lightmap.
+        var mesh = getMesh(shell, 0, (cutout, translucent) -> SmoothTankMesh.bake(shell, cutout));
+        renderMesh(mesh, poses, buffers, light);
     }
 
     static HandoffHull bakeHandoffHull(ShipDesign design) {

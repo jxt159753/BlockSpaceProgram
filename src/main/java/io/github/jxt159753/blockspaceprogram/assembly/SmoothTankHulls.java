@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.SolidBlock;
+import io.github.jxt159753.blockspaceprogram.part.BakingTableBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock.Shape;
 import io.github.jxt159753.blockspaceprogram.part.SmoothTankLayout;
@@ -39,13 +40,7 @@ public final class SmoothTankHulls {
             var result = find(visitor -> node.hull().forEachBlock((pos, state) -> visitor.accept(origin.offset(pos), state)));
             for (var shell : result.shells()) {
                 shells.add(new HullShell(index, shell));
-                for (var layer : shell.layers()) {
-                    for (int z = layer.minZ(); z < layer.minZ() + layer.size(); z++) {
-                        for (int x = layer.minX(); x < layer.minX() + layer.size(); x++) {
-                            covered.add(new BlockPos(x, layer.y(), z));
-                        }
-                    }
-                }
+                forEachCovered(shell, covered::add);
             }
         }
         return new Layout(List.copyOf(shells), Set.copyOf(covered));
@@ -76,6 +71,29 @@ public final class SmoothTankHulls {
             }
         }
         return new Inspection(Set.copyOf(cells), Map.copyOf(problems), error);
+    }
+
+    public static boolean isHullBlock(Level level, BlockPos pos, BlockState state) {
+        return !HullAssembly.isBoundary(state) && BakingTableBlock.canCopyBlock(level, pos, state);
+    }
+
+    public static List<Shell> worldShells(Map<BlockPos, BlockState> structure) {
+        // Include both sides of each marked face. The partition expands the cut across the rest of the hull.
+        var shells = new ArrayList<Shell>();
+        for (var region : HullAssembly.smoothTankRegions(structure)) {
+            shells.addAll(find(region::forEach).shells());
+        }
+        return shells;
+    }
+
+    public static void forEachCovered(Shell shell, Consumer<BlockPos> consumer) {
+        for (var layer : shell.layers()) {
+            for (int z = layer.minZ(); z < layer.minZ() + layer.size(); z++) {
+                for (int x = layer.minX(); x < layer.minX() + layer.size(); x++) {
+                    consumer.accept(new BlockPos(x, layer.y(), z));
+                }
+            }
+        }
     }
 
     private static SmoothTankLayout.Result find(Consumer<BiConsumer<BlockPos, BlockState>> blocks) {
