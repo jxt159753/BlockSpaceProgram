@@ -32,15 +32,34 @@ def load_jfr(path, java, properties, start_ns, end_ns):
                                      text=True)
     samples = collections.defaultdict(list)
     spans = collections.defaultdict(list)
+    terrain = []
     for event in csv.DictReader(output.splitlines()):
         start = int(event["start_ns"])
         thread = event["thread"]
-        if event["kind"] in SAMPLE_EVENTS:
+        if event["kind"] == "bsp.AscentTerrainReset":
+            terrain.append(event)
+        elif event["kind"] in SAMPLE_EVENTS:
             if event["top_method"]:
                 samples[thread].append((start, event["top_method"], event["bsp_method"]))
         else:
             spans[thread or None].append((start, int(event["end_ns"]), event["kind"], event["top_method"]))
-    return samples, spans
+    return samples, spans, terrain
+
+
+def write_terrain(output, events, frames):
+    fields = ["start_ns", "end_ns", "duration_ms", "handoff_frame", "operation", "dimension", "sections", "allocated_bytes"]
+    frame_starts = [row["start_ns"] for row in frames]
+    with output.open("w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=fields)
+        writer.writeheader()
+        for event in sorted(events, key=lambda item: int(item["start_ns"])):
+            start, end = int(event["start_ns"]), int(event["end_ns"])
+            index = bisect.bisect_right(frame_starts, start) - 1
+            frame = frames[index] if index >= 0 and end <= frames[index]["end_ns"] else None
+            row = {key: event[key] for key in ("start_ns", "end_ns", "operation", "dimension", "sections", "allocated_bytes")}
+            row["duration_ms"] = (end - start) / 1e6
+            row["handoff_frame"] = frame["handoff"] if frame else ""
+            writer.writerow(row)
 
 
 def list_hitches(output, frames, ticks, sample_index, spans):
@@ -163,8 +182,9 @@ def main():
     label = properties["label"]
     first_ns = min(rows[0]["start_ns"] for rows in streams)
     last_ns = max(rows[-1]["end_ns"] for rows in streams)
-    samples, spans = load_jfr(args.jfr, args.java, properties, first_ns, last_ns)
+    samples, spans, terrain = load_jfr(args.jfr, args.java, properties, first_ns, last_ns)
     list_hitches(args.capture / "hitches.csv", frames, ticks, samples, spans)
+    write_terrain(args.capture / "terrain.csv", terrain, frames)
     draw(args.capture / "timeline.png", label, frames, ticks)
     altitudes = [float(tick["altitude_m"]) for tick in ticks]
     hitches = {"frames": summarize(frames), "ticks": summarize(ticks),
