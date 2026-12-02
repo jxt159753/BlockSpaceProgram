@@ -92,7 +92,7 @@ public final class AssemblyNetworking {
                 menu.generateTank(player, payload);
             }
         });
-        registrar.optional().playToServer(UpdateWrench.TYPE, UpdateWrench.CODEC, (payload, context) -> {
+        registrar.optional().versioned("3").playToServer(UpdateWrench.TYPE, UpdateWrench.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) {
                 payload.apply(player);
             }
@@ -217,14 +217,16 @@ public final class AssemblyNetworking {
         }
     }
 
-    public record UpdateWrench(int hand, int mode, int scope, int color) implements CustomPacketPayload {
+    public record UpdateWrench(int hand, int mode, int scope, int color, int direction) implements CustomPacketPayload {
         public static final Type<UpdateWrench> TYPE = payloadType("update_ship_wrench");
         private static final StreamCodec<FriendlyByteBuf, UpdateWrench> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, UpdateWrench::hand, ByteBufCodecs.VAR_INT, UpdateWrench::mode,
-                ByteBufCodecs.VAR_INT, UpdateWrench::scope, ByteBufCodecs.VAR_INT, UpdateWrench::color, UpdateWrench::new);
+                ByteBufCodecs.VAR_INT, UpdateWrench::scope, ByteBufCodecs.VAR_INT, UpdateWrench::color,
+                ByteBufCodecs.VAR_INT, UpdateWrench::direction, UpdateWrench::new);
 
         public UpdateWrench(InteractionHand hand, ShipWrenchSettings settings) {
-            this(hand.ordinal(), settings.mode().ordinal(), settings.scope().ordinal(), settings.color().getId());
+            this(hand.ordinal(), settings.mode().ordinal(), settings.scope().ordinal(), settings.color().getId(),
+                    settings.direction().ordinal());
         }
 
         private void apply(ServerPlayer player) {
@@ -233,7 +235,7 @@ public final class AssemblyNetworking {
                 return;
             }
             var stack = player.getItemInHand(hands[hand]);
-            var settings = ShipWrenchSettings.fromIds(mode, scope, color);
+            var settings = ShipWrenchSettings.fromIds(mode, scope, color, direction);
             if (stack.is(BlockSpaceProgram.SHIP_ASSEMBLER.get()) && settings != null) {
                 stack.set(BlockSpaceProgram.SHIP_WRENCH_SETTINGS, settings);
                 player.getInventory().setChanged();

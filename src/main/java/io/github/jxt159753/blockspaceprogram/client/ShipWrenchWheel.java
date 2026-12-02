@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipAssemblerItem;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings.Mode;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings.RotationDirection;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -17,11 +18,16 @@ import org.joml.Matrix4f;
 final class ShipWrenchWheel extends Screen {
     private static final Mode[] MODES = Mode.values();
     private static final Scope[] SCOPES = Scope.values();
+    private static final RotationDirection[] DIRECTIONS = RotationDirection.values();
     private static final int INNER = 34;
+    private static final int ROTATION_INNER = 40;
     private static final int SPLIT = 70;
     private static final int OUTER = 106;
     private static final int SWATCH = 11;
     private static final int PALETTE_HALF = 2 * SWATCH;
+    private static final int DIRECTION_WIDTH = 32;
+    private static final int DIRECTION_HEIGHT = 14;
+    private static final int DIRECTION_HALF_HEIGHT = 3 * DIRECTION_HEIGHT / 2;
     private static final double TOP = -Math.PI / 2;
     private static final int ACTIVE = 0xF0326379;
     private static final int INACTIVE = 0xD51C262F;
@@ -31,6 +37,7 @@ final class ShipWrenchWheel extends Screen {
     private Mode mode;
     private Scope scope;
     private DyeColor color;
+    private RotationDirection direction;
 
     ShipWrenchWheel(InteractionHand hand, ItemStack stack) {
         super(Component.translatable("item.blockspaceprogram.ship_assembler"));
@@ -40,6 +47,7 @@ final class ShipWrenchWheel extends Screen {
         mode = settings.mode();
         scope = settings.scope();
         color = settings.color();
+        direction = settings.direction();
     }
 
     @Override
@@ -70,7 +78,7 @@ final class ShipWrenchWheel extends Screen {
     }
 
     private void confirm() {
-        ShipWrenchClient.confirm(minecraft, hand, stack, new ShipWrenchSettings(mode, scope, color));
+        ShipWrenchClient.confirm(minecraft, hand, stack, new ShipWrenchSettings(mode, scope, color, direction));
         onClose();
     }
 
@@ -81,7 +89,7 @@ final class ShipWrenchWheel extends Screen {
         double radius = Math.hypot(dx, dy);
         if (radius >= SPLIT && radius <= OUTER) {
             mode = MODES[sector(dx, dy, MODES.length)];
-        } else if (mode.usesScope() && radius >= INNER && radius < SPLIT) {
+        } else if (mode.usesScope() && radius >= scopeInnerRadius() && radius < SPLIT) {
             scope = SCOPES[sector(dx, dy, SCOPES.length)];
         } else if (mode == Mode.PAINT && dx >= -PALETTE_HALF && dx < PALETTE_HALF && dy >= -PALETTE_HALF && dy < PALETTE_HALF) {
             int xInPalette = (int) (dx + PALETTE_HALF);
@@ -89,7 +97,16 @@ final class ShipWrenchWheel extends Screen {
             if (inSwatch(xInPalette) && inSwatch(yInPalette)) {
                 color = DyeColor.byId(yInPalette / SWATCH * 4 + xInPalette / SWATCH);
             }
+        } else if (mode == Mode.ROTATE && dx >= -DIRECTION_WIDTH && dx < DIRECTION_WIDTH
+                && dy >= -DIRECTION_HALF_HEIGHT && dy < DIRECTION_HALF_HEIGHT) {
+            int column = (int) (dx + DIRECTION_WIDTH) / DIRECTION_WIDTH;
+            int row = (int) (dy + DIRECTION_HALF_HEIGHT) / DIRECTION_HEIGHT;
+            direction = DIRECTIONS[row * 2 + column];
         }
+    }
+
+    private int scopeInnerRadius() {
+        return mode == Mode.ROTATE ? ROTATION_INNER : INNER;
     }
 
     private static boolean inSwatch(int coordinate) {
@@ -116,7 +133,7 @@ final class ShipWrenchWheel extends Screen {
         var matrix = poses.last().pose();
         drawBand(vertices, matrix, SPLIT + 1, OUTER, MODES.length, mode.ordinal());
         if (mode.usesScope()) {
-            drawBand(vertices, matrix, INNER, SPLIT - 1, SCOPES.length, scope.ordinal());
+            drawBand(vertices, matrix, scopeInnerRadius(), SPLIT - 1, SCOPES.length, scope.ordinal());
         }
         graphics.flush();
         for (var value : MODES) {
@@ -124,12 +141,14 @@ final class ShipWrenchWheel extends Screen {
         }
         if (mode.usesScope()) {
             for (var value : SCOPES) {
-                drawLabel(graphics, value.label(), value.ordinal(), SCOPES.length, (INNER + SPLIT) / 2, value == scope);
+                drawLabel(graphics, value.label(), value.ordinal(), SCOPES.length, (scopeInnerRadius() + SPLIT) / 2, value == scope);
             }
         }
         if (mode == Mode.PAINT) {
             drawPalette(graphics);
             graphics.drawCenteredString(font, Component.translatable("color.minecraft." + color.getName()), 0, OUTER + 7, 0xFFFFFF);
+        } else if (mode == Mode.ROTATE) {
+            drawDirections(graphics);
         }
         graphics.drawCenteredString(font, Component.translatable("wrench.blockspaceprogram.confirm",
                 Component.keybind(ShipAssemblerItem.WHEEL_KEY)), 0, OUTER + (mode == Mode.PAINT ? 19 : 7), 0xE1EDF4);
@@ -174,6 +193,17 @@ final class ShipWrenchWheel extends Screen {
                 graphics.fill(x, y, x + SWATCH, y + SWATCH, 0xFFFFFFFF);
             }
             graphics.fill(x + 1, y + 1, x + SWATCH - 1, y + SWATCH - 1, 0xFF000000 | dye.getTextureDiffuseColor());
+        }
+    }
+
+    private void drawDirections(GuiGraphics graphics) {
+        for (var value : DIRECTIONS) {
+            int x = (value.ordinal() % 2 - 1) * DIRECTION_WIDTH;
+            int y = value.ordinal() / 2 * DIRECTION_HEIGHT - DIRECTION_HALF_HEIGHT;
+            boolean active = value == direction;
+            graphics.fill(x + 1, y + 1, x + DIRECTION_WIDTH - 1, y + DIRECTION_HEIGHT - 1, active ? ACTIVE : INACTIVE);
+            graphics.drawCenteredString(font, value.label(), x + DIRECTION_WIDTH / 2,
+                    y + (DIRECTION_HEIGHT - font.lineHeight) / 2, active ? 0xFFFFFF : 0xD8E1E6);
         }
     }
 }

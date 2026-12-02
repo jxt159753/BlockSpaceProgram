@@ -37,8 +37,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.jetbrains.annotations.Nullable;
@@ -158,9 +160,22 @@ public final class PartMeshRenderer {
         Mesh mesh = getMesh(part, false);
         poses.pushPose();
         poses.scale(part.scale(), part.scale(), part.scale());
+        drawPreview(mesh, poses, buffers, tint);
+        poses.popPose();
+    }
+
+    static BlockPreview bakeBlockPreview(BlockAndTintGetter view, BlockPos origin, Map<BlockPos, BlockState> changes) {
+        var blocks = changes.entrySet().stream()
+                .map(entry -> new BakedPart.StructureBlock(entry.getKey(), entry.getValue())).toList();
+        // Offset the surface of the ghost so it is visible over the original block.
+        var mesh = bake(blocks.size(), (cutout, translucent) ->
+                bakeBlocks(view, blocks, origin, 1.004F, false, cutout, translucent), false);
+        return new BlockPreview(origin, mesh);
+    }
+
+    private static void drawPreview(Mesh mesh, PoseStack poses, MultiBufferSource buffers, int tint) {
         drawBuffered(mesh.cutout(), PLACEMENT_PREVIEW, poses.last(), buffers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, tint);
         drawBuffered(mesh.translucent(), PLACEMENT_PREVIEW, poses.last(), buffers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, tint);
-        poses.popPose();
     }
 
     static void renderItem(BakedPart part, PoseStack poses, MultiBufferSource buffers, int light, int overlay) {
@@ -261,9 +276,15 @@ public final class PartMeshRenderer {
 
     private static void bakeBlocks(PartBlockView view, List<BakedPart.StructureBlock> blocks,
             boolean animatedLegs, VertexConsumer cutout, VertexConsumer translucent) {
+        bakeBlocks(view, blocks, BlockPos.ZERO, 1.0F, animatedLegs, cutout, translucent);
+    }
+
+    private static void bakeBlocks(BlockAndTintGetter view, List<BakedPart.StructureBlock> blocks, BlockPos origin, float scale,
+            boolean animatedLegs, VertexConsumer cutout, VertexConsumer translucent) {
         var dispatcher = Minecraft.getInstance().getBlockRenderer();
         PoseStack poses = new PoseStack();
         RandomSource random = RandomSource.create();
+        double offset = (1.0 - scale) / 2.0;
         for (BakedPart.StructureBlock block : blocks) {
             var state = block.state();
             if (state.getRenderShape() != RenderShape.MODEL) {
@@ -275,7 +296,8 @@ public final class PartMeshRenderer {
                     : model.getModelData(view, pos, state, ModelData.EMPTY);
             random.setSeed(state.getSeed(pos));
             poses.pushPose();
-            poses.translate(pos.getX(), pos.getY(), pos.getZ());
+            poses.translate(pos.getX() - origin.getX() + offset, pos.getY() - origin.getY() + offset, pos.getZ() - origin.getZ() + offset);
+            poses.scale(scale, scale, scale);
             for (RenderType layer : model.getRenderTypes(state, random, data)) {
                 var target = layer == RenderType.translucent() ? translucent : cutout;
                 dispatcher.renderBatched(state, pos, view, poses, target, true, random, data, layer);
@@ -397,6 +419,15 @@ public final class PartMeshRenderer {
     }
 
     private record HandoffHullNode(int index, byte[] cutout, byte[] translucent) {}
+
+    record BlockPreview(BlockPos origin, Mesh mesh) {
+        void render(PoseStack poses, MultiBufferSource buffers, Vec3 camera) {
+            poses.pushPose();
+            poses.translate(origin.getX() - camera.x, origin.getY() - camera.y, origin.getZ() - camera.z);
+            drawPreview(mesh, poses, buffers, 0x99FFFFFF);
+            poses.popPose();
+        }
+    }
 
     private record Mesh(byte[] cutout, byte[] translucent, @Nullable VertexBuffer cutoutBuffer, long bytes) {
         private void close() {

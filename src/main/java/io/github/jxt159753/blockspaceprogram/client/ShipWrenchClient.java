@@ -5,22 +5,33 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.UpdateWrench;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipAssemblerItem;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchRotation;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings.Mode;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings.RotationDirection;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.BlockAndTintGetter;
+import net.minecraft.world.level.ColorResolver;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.lighting.LevelLightEngine;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -33,6 +44,7 @@ import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderHighlightEvent;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
+import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import org.jetbrains.annotations.Nullable;
@@ -121,6 +133,20 @@ public final class ShipWrenchClient {
     }
 
     @SubscribeEvent
+    public static void tagsUpdated(TagsUpdatedEvent event) {
+        if (event.getUpdateCause() == TagsUpdatedEvent.UpdateCause.CLIENT_PACKET_RECEIVED) {
+            preview = null;
+        }
+    }
+
+    public static void blockChanged(ClientLevel level, BlockPos pos) {
+        // A selected block may arrive after the crosshair block in a separate server update.
+        if (preview != null && preview.key().level() == level && preview.rotationTargets().contains(pos)) {
+            preview = null;
+        }
+    }
+
+    @SubscribeEvent
     public static void singleDismantleClick(InputEvent.InteractionKeyMappingTriggered event) {
         var game = Minecraft.getInstance();
         if (!event.isUseItem() || game.player == null || game.level == null) {
@@ -150,40 +176,120 @@ public final class ShipWrenchClient {
         var hand = heldHand(game.player);
         var pos = event.getTarget().getBlockPos();
         var state = game.level.getBlockState(pos);
-        if (hand == null || !(state.getBlock() instanceof ConnectedHullBlock hull)
-                || hand == InteractionHand.OFF_HAND && game.player.getMainHandItem().getItem() instanceof DyeItem) {
+        if (hand == null || hand == InteractionHand.OFF_HAND && game.player.getMainHandItem().getItem() instanceof DyeItem) {
             preview = null;
             return;
         }
         var settings = ShipWrenchSettings.get(game.player.getItemInHand(hand));
-        if (!settings.mode().usesScope() || settings.mode().editsHull() && ShipAssemblerItem.isHullEditLocked(game.level, pos)) {
+        boolean rotating = settings.mode() == Mode.ROTATE;
+        if (!settings.mode().usesScope() || !rotating && !(state.getBlock() instanceof ConnectedHullBlock)
+                || settings.mode().editsHull() && ShipAssemblerItem.isHullEditLocked(game.level, pos)) {
             preview = null;
             return;
         }
         // NeoForge synchronizes the server configuration when the client joins.
         int limit = settings.scope() == Scope.GROUP ? BlockSpaceProgram.maxHullBlocks() : 0;
-        var key = new PreviewKey(game.level, pos, hull, settings.mode(), settings.scope(), limit);
+        var key = new PreviewKey(game.level, pos, state, settings.mode(), settings.scope(), limit,
+                rotating ? settings.direction() : null, rotating ? game.player.getDirection() : null);
         if (preview == null || !preview.key().equals(key)) {
-            var selection = hull.collect(game.level, pos, state, settings.scope(), limit);
-            if (selection.error() != null) {
-                game.player.displayClientMessage(selection.error(), true);
-            }
-            preview = new Preview(key, selection.blocks().keySet().stream().map(AABB::new).map(box -> box.inflate(0.002)).toList());
+            preview = buildPreview(key, game.player);
         }
         event.setCanceled(true);
-        if (preview.boxes().isEmpty()) {
+        var camera = event.getCamera().getPosition();
+        if (preview.ghost() != null) {
+            preview.ghost().render(event.getPoseStack(), event.getMultiBufferSource(), camera);
+        }
+        drawBoxes(event, preview.valid(), 0.22F, 0.86F, 1.0F);
+        drawBoxes(event, preview.invalid(), 1.0F, 0.22F, 0.22F);
+    }
+
+    private static Preview buildPreview(PreviewKey key, LocalPlayer player) {
+        if (key.direction() != null) {
+            var plan = ShipWrenchRotation.plan(key.level(), player, key.pos(), key.state(), key.scope(), key.limit(),
+                    key.direction().resolve(key.horizontal()));
+            if (plan.positions().isEmpty() && plan.error() != null) {
+                player.displayClientMessage(plan.error(), true);
+            }
+            var changes = plan.changes();
+            var valid = changes.keySet().stream().map(ShipWrenchClient::box).toList();
+            var invalid = plan.positions().stream().filter(pos -> !changes.containsKey(pos)).map(ShipWrenchClient::box).toList();
+            var ghost = changes.isEmpty() ? null
+                    : PartMeshRenderer.bakeBlockPreview(new RotationBlockView(key.level(), changes), key.pos(), changes);
+            return new Preview(key, valid, invalid, plan.positions(), ghost);
+        }
+        var hull = (ConnectedHullBlock) key.state().getBlock();
+        var selection = hull.collect(key.level(), key.pos(), key.state(), key.scope(), key.limit());
+        if (selection.error() != null) {
+            player.displayClientMessage(selection.error(), true);
+        }
+        return new Preview(key, selection.blocks().keySet().stream().map(ShipWrenchClient::box).toList(),
+                List.of(), Set.of(), null);
+    }
+
+    private static AABB box(BlockPos pos) {
+        return new AABB(pos).inflate(0.002);
+    }
+
+    private static void drawBoxes(RenderHighlightEvent.Block event, List<AABB> boxes, float red, float green, float blue) {
+        if (boxes.isEmpty()) {
             return;
         }
         var camera = event.getCamera().getPosition();
         var lines = event.getMultiBufferSource().getBuffer(RenderType.lines());
-        for (var box : preview.boxes()) {
+        for (var box : boxes) {
             LevelRenderer.renderLineBox(event.getPoseStack(), lines,
                     box.minX - camera.x, box.minY - camera.y, box.minZ - camera.z,
-                    box.maxX - camera.x, box.maxY - camera.y, box.maxZ - camera.z, 0.22F, 0.86F, 1.0F, 1.0F);
+                    box.maxX - camera.x, box.maxY - camera.y, box.maxZ - camera.z, red, green, blue, 1.0F);
         }
     }
 
-    private record PreviewKey(ClientLevel level, BlockPos pos, Block block, Mode mode, Scope scope, int limit) {}
+    private record PreviewKey(ClientLevel level, BlockPos pos, BlockState state, Mode mode, Scope scope, int limit,
+            @Nullable RotationDirection direction, @Nullable Direction horizontal) {}
 
-    private record Preview(PreviewKey key, List<AABB> boxes) {}
+    private record Preview(PreviewKey key, List<AABB> valid, List<AABB> invalid, Set<BlockPos> rotationTargets,
+            @Nullable PartMeshRenderer.BlockPreview ghost) {}
+
+    /** Connected models see the whole proposed selection while the client world stays unchanged. */
+    private record RotationBlockView(ClientLevel level, Map<BlockPos, BlockState> changes) implements BlockAndTintGetter {
+        @Override
+        public BlockState getBlockState(BlockPos pos) {
+            var state = changes.get(pos);
+            return state != null ? state : level.getBlockState(pos);
+        }
+
+        @Override
+        public FluidState getFluidState(BlockPos pos) {
+            return getBlockState(pos).getFluidState();
+        }
+
+        @Override
+        public @Nullable BlockEntity getBlockEntity(BlockPos pos) {
+            return level.getBlockEntity(pos);
+        }
+
+        @Override
+        public int getHeight() {
+            return level.getHeight();
+        }
+
+        @Override
+        public int getMinBuildHeight() {
+            return level.getMinBuildHeight();
+        }
+
+        @Override
+        public float getShade(Direction direction, boolean shade) {
+            return level.getShade(direction, shade);
+        }
+
+        @Override
+        public LevelLightEngine getLightEngine() {
+            return level.getLightEngine();
+        }
+
+        @Override
+        public int getBlockTint(BlockPos pos, ColorResolver resolver) {
+            return level.getBlockTint(pos, resolver);
+        }
+    }
 }
