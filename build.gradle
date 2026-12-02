@@ -200,6 +200,10 @@ if (providers.gradleProperty('smoothBlockTanks').isPresent()) {
     apply from: 'experiments/smooth-block-tanks/smooth-block-tanks.gradle'
 }
 
+if (providers.gradleProperty('noseCones').isPresent()) {
+    apply from: 'experiments/nose-cones/nose-cones.gradle'
+}
+
 if (providers.gradleProperty('fuelTransfer').isPresent()) {
     apply from: 'experiments/fuel-transfer/fuel-transfer.gradle'
 }

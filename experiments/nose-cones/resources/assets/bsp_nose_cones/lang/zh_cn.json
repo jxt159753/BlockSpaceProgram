@@ -1,0 +1,17 @@
+{
+  "block.blockspaceprogram.nose_cone": "鼻锥",
+  "tooltip.blockspaceprogram.nose_cone": "按下方船体截面生成鼻锥。",
+  "tooltip.blockspaceprogram.nose_cone.usage.1": "放在实心正方形截面的中心。",
+  "nose_cones.blockspaceprogram.no_support": "%s 的鼻锥下方需要船体方块。",
+  "nose_cones.blockspaceprogram.irregular": "%s 下方的截面不是实心正方形，鼻锥使用 1 m 直径。",
+  "nose_cones.blockspaceprogram.off_center": "%s 的鼻锥偏离截面中心，使用 1 m 直径。",
+  "nose_cones.blockspaceprogram.multiple": "%s 所在层有多个鼻锥，均使用 1 m 直径。",
+  "nose_cones.blockspaceprogram.blocked": "鼻锥内部有 %s 格障碍。移除预览中标出的障碍后可组装。",
+  "nose_cones.blockspaceprogram.size": "%s 的鼻锥超过维度高度上限或材料参数无效。",
+  "nose_cones.blockspaceprogram.node_limit": "加上鼻锥后会超过组装的 %s 个节点上限。",
+  "nose_cones.blockspaceprogram.fixture": "试件的座椅位于 %s。",
+  "nose_cones.blockspaceprogram.built": "已放置 %s 根带鼻锥的储箱柱。",
+  "nose_cones.blockspaceprogram.inspection": "%s 位于 %s。直径 %s m，高度 %s m，轴线 %s，质量 %s kg，阻力系数 %s，格数 %s，尺寸判断 %s。",
+  "nose_cones.blockspaceprogram.flight": "以 200 m/s 竖直上升的阻力为 %s N。生成了 %s 个碰撞格。",
+  "nose_cones.blockspaceprogram.blueprint": "已发放试件蓝图。"
+}

@@ -1,0 +1,624 @@
+diff --git a/io/github/jxt159753/blockspaceprogram/BlockSpaceProgram.java b/io/github/jxt159753/blockspaceprogram/BlockSpaceProgram.java
+--- a/io/github/jxt159753/blockspaceprogram/BlockSpaceProgram.java
++++ b/io/github/jxt159753/blockspaceprogram/BlockSpaceProgram.java
+@@ -53,6 +53,9 @@
+ import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
+ import io.github.jxt159753.blockspaceprogram.part.PartTemplate;
+ import io.github.jxt159753.blockspaceprogram.part.PartTemplateRecipe;
++import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
++import io.github.jxt159753.blockspaceprogram.part.NoseConeStyleNetworking;
++import io.github.jxt159753.blockspaceprogram.part.NoseConeStyles;
+ import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
+ import io.github.jxt159753.blockspaceprogram.part.RcsQuadBlock;
+ import io.github.jxt159753.blockspaceprogram.part.SeparatorTankBlock;
+@@ -194,6 +197,8 @@
+     public static final DeferredBlock<FuelTankBlock> FUEL_TANK = BLOCKS.registerBlock(
+             "fuel_tank", FuelTankBlock::new,
+             BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
++    public static final DeferredBlock<NoseConeBlock> NOSE_CONE = BLOCKS.registerBlock(
++            "nose_cone", NoseConeBlock::new, BlockBehaviour.Properties.of().strength(1.0F).noOcclusion());
+     public static final DeferredBlock<SeparatorTankBlock> SEPARATOR_TANK = BLOCKS.registerBlock(
+             "separator_tank", SeparatorTankBlock::new,
+             BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
+@@ -266,6 +271,7 @@
+         registerPartBlockItem(FAIRING_PANEL, 2);
+         registerPartBlockItem(HEAT_SHIELD, 2);
+         registerPartBlockItem(FUEL_TANK, 2);
++        registerPartBlockItem(NOSE_CONE, 1);
+         registerPartBlockItem(SEPARATOR_TANK, 2);
+         registerPartBlockItem(INTERSTAGE_SHROUD, 2);
+         registerPartBlockItem(TANK_WALL, 2);
+@@ -289,6 +295,7 @@
+                     output.accept(FAIRING_BASE);
+                     output.accept(HEAT_SHIELD);
+                     output.accept(FUEL_TANK);
++                    output.accept(NOSE_CONE);
+                     output.accept(SEPARATOR_TANK);
+                     output.accept(INTERSTAGE_SHROUD);
+                     output.accept(TANK_WALL);
+@@ -313,6 +320,9 @@
+         NeoForge.EVENT_BUS.addListener(FacilityCommands::register);
+         NeoForge.EVENT_BUS.addListener(PartTemplate::register);
+         NeoForge.EVENT_BUS.addListener(ShellMaterial::register);
++        NeoForge.EVENT_BUS.addListener(NoseConeStyles::register);
++        NeoForge.EVENT_BUS.addListener(NoseConeStyleNetworking::sync);
++        modBus.addListener(NoseConeStyleNetworking::register);
+         NeoForge.EVENT_BUS.addListener(AssemblyNetworking::syncTankMaterial);
+         NeoForge.EVENT_BUS.addListener(TankWallInteraction::inspect);
+         BLOCKS.register(modBus);
+diff --git a/io/github/jxt159753/blockspaceprogram/assembly/AssemblyMenu.java b/io/github/jxt159753/blockspaceprogram/assembly/AssemblyMenu.java
+--- a/io/github/jxt159753/blockspaceprogram/assembly/AssemblyMenu.java
++++ b/io/github/jxt159753/blockspaceprogram/assembly/AssemblyMenu.java
+@@ -6,6 +6,7 @@
+ import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
+ import java.util.HashMap;
+ import java.util.HashSet;
++import java.util.List;
+ import java.util.Locale;
+ import java.util.Map;
+ import java.util.Objects;
+@@ -59,6 +60,7 @@
+     private boolean hullUpdatePending;
+     private final Set<BlockPos> disabledInterstages = new HashSet<>();
+     private Map<Integer, Interstage.Status> interstages = Map.of();
++    private List<BlockPos> noseObstructions = List.of();
+     private ShipDesign design = ShipDesign.EMPTY;
+     private int revision;
+     private double seaLevelDensity;
+@@ -102,9 +104,14 @@
+
+     @Nullable
+     private static Component hullExhaustWarning(HullAssembly.Target target, HullAssembly.Snapshot snapshot) {
+-        return ExhaustWarning.blockedHull(snapshot.design(), snapshot.blocks().keySet(), target.start())
++        var warning = ExhaustWarning.blockedHull(snapshot.design(), snapshot.blocks().keySet(), target.start())
+                 ? Component.translatable("assembly.blockspaceprogram." + ExhaustWarning.MESSAGE).withStyle(ChatFormatting.GOLD)
+                 : null;
++        if (snapshot.noseWarning() == null) {
++            return warning;
++        }
++        var nose = snapshot.noseWarning().copy().withStyle(ChatFormatting.GOLD);
++        return warning == null ? nose : nose.append(" ").append(warning);
+     }
+
+     private static OptionalInt openWorldMenu(ServerPlayer player, MenuConstructor menu, boolean readOnly, String title) {
+@@ -316,6 +323,10 @@
+     }
+
+     @Nullable
++    public List<BlockPos> noseObstructions() {
++        return noseObstructions;
++    }
++
+     public Interstage.Status interstageStatus(int link) {
+         return interstages.get(link);
+     }
+@@ -372,6 +383,7 @@
+         revision = state.revision();
+         clientFairingSeams = state.fairingSeams();
+         interstages = state.interstages();
++        noseObstructions = state.noseObstructions();
+         hullUpdatePending = false;
+         seaLevelDensity = state.seaLevelDensity();
+         surfaceGravity = state.surfaceGravity();
+@@ -740,7 +752,8 @@
+             }
+         }
+         PacketDistributor.sendToPlayer(player, new AssemblyNetworking.State(containerId, revision, design, feedback, count,
+-                notice, density, gravity, fairingSeams(), interstages));
++                notice, density, gravity, fairingSeams(), interstages,
++                hullSnapshot == null ? List.of() : hullSnapshot.noseObstructions()));
+         if (history != null) {
+             AssemblyNetworking.sendHistory(player, containerId, history.nextUndo(), history.nextRedo());
+         }
+diff --git a/io/github/jxt159753/blockspaceprogram/assembly/AssemblyNetworking.java b/io/github/jxt159753/blockspaceprogram/assembly/AssemblyNetworking.java
+--- a/io/github/jxt159753/blockspaceprogram/assembly/AssemblyNetworking.java
++++ b/io/github/jxt159753/blockspaceprogram/assembly/AssemblyNetworking.java
+@@ -483,7 +483,7 @@
+         }
+
+         private static boolean hasStageAssignment(ShipDesign.Node node) {
+-            return node.shell() == null || EnvelopeFairings.isLobe(node);
++            return node.shell() == null || EnvelopeFairings.isLobe(node) || NoseConeAssembly.isNose(node);
+         }
+
+         @Nullable
+@@ -581,8 +581,17 @@
+
+     public record State(int container, int revision, ShipDesign design, String message, int count,
+             @Nullable Component notice, double seaLevelDensity, double surfaceGravity, Map<BlockPos, Axis> fairingSeams,
+-            Map<Integer, Interstage.Status> interstages)
++            Map<Integer, Interstage.Status> interstages, List<BlockPos> noseObstructions)
+             implements CustomPacketPayload {
++        private static final StreamCodec<ByteBuf, List<BlockPos>> NOSE_OBSTRUCTIONS_CODEC =
++                BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list(NoseConeAssembly.MAX_HIGHLIGHTS));
++        public State(int container, int revision, ShipDesign design, String message, int count,
++                @Nullable Component notice, double seaLevelDensity, double surfaceGravity, Map<BlockPos, Axis> fairingSeams,
++                Map<Integer, Interstage.Status> interstages) {
++            this(container, revision, design, message, count, notice, seaLevelDensity, surfaceGravity, fairingSeams,
++                    interstages, List.of());
++        }
++
+         private static final Type<State> TYPE = payloadType("assembly_state");
+         static final StreamCodec<RegistryFriendlyByteBuf, State> CODEC = StreamCodec.of((buffer, payload) -> {
+             buffer.writeVarInt(payload.container());
+@@ -590,7 +599,8 @@
+             ShipDesign.FLIGHT_STREAM_CODEC.encode(buffer, payload.design());
+             buffer.writeUtf(payload.message(), 64);
+             buffer.writeVarInt(payload.count());
+-            boolean hasInterstages = !payload.interstages().isEmpty();
++            boolean hasObstructions = !payload.noseObstructions().isEmpty();
++            boolean hasInterstages = !payload.interstages().isEmpty() || hasObstructions;
+             boolean hasSeams = !payload.fairingSeams().isEmpty() || hasInterstages;
+             if (payload.notice() != null || payload.seaLevelDensity() > 0 || hasSeams) {
+                 ComponentSerialization.STREAM_CODEC.encode(buffer, payload.notice() == null ? Component.empty() : payload.notice());
+@@ -604,6 +614,9 @@
+             }
+             if (hasInterstages) {
+                 INTERSTAGES_CODEC.encode(buffer, payload.interstages());
++            }
++            if (hasObstructions) {
++                NOSE_OBSTRUCTIONS_CODEC.encode(buffer, payload.noseObstructions());
+             }
+         }, buffer -> {
+             int container = buffer.readVarInt();
+@@ -616,7 +629,8 @@
+             double gravity = buffer.isReadable() ? buffer.readDouble() : 0;
+             return new State(container, revision, design, message, count, Component.empty().equals(notice) ? null : notice,
+                     density, gravity, buffer.isReadable() ? Map.copyOf(FAIRING_SEAMS_CODEC.decode(buffer)) : Map.of(),
+-                    buffer.isReadable() ? Map.copyOf(INTERSTAGES_CODEC.decode(buffer)) : Map.of());
++                    buffer.isReadable() ? Map.copyOf(INTERSTAGES_CODEC.decode(buffer)) : Map.of(),
++                    buffer.isReadable() ? List.copyOf(NOSE_OBSTRUCTIONS_CODEC.decode(buffer)) : List.of());
+         });
+
+         @Override
+diff --git a/io/github/jxt159753/blockspaceprogram/assembly/HullAssembly.java b/io/github/jxt159753/blockspaceprogram/assembly/HullAssembly.java
+--- a/io/github/jxt159753/blockspaceprogram/assembly/HullAssembly.java
++++ b/io/github/jxt159753/blockspaceprogram/assembly/HullAssembly.java
+@@ -12,6 +12,7 @@
+ import io.github.jxt159753.blockspaceprogram.part.BakingTableBlock;
+ import io.github.jxt159753.blockspaceprogram.part.InterstageShroudBlock;
+ import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
++import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
+ import io.github.jxt159753.blockspaceprogram.part.PartType;
+ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+ import java.util.ArrayDeque;
+@@ -126,7 +127,8 @@
+         var parts = groups.values().stream().flatMap(List::stream).toList();
+         var structureDesign = design(regions, partition, start, origin, contacts, groups, parts, wrapping);
+         var envelopes = EnvelopeFairings.attach(structureDesign, structure, start, seams);
+-        var raw = envelopes.design();
++        var noses = NoseConeAssembly.attach(envelopes.design(), structure, partition.owners(), parts.size(), level, start);
++        var raw = noses.design();
+         var fairings = HullFairings.groups(raw);
+         var fairingProblem = fairings.stream().filter(group -> !group.valid()).findFirst().orElse(null);
+         Component fairingRejection = fairingProblem == null ? null : message(fairingProblem.error(),
+@@ -136,7 +138,8 @@
+             fairingRejection = message(problem.key(), wrapping.fold(problem.block()).toShortString());
+         }
+         int root = closestPod(raw.nodes(), click.subtract(origin));
+-        if (root < 0 && fairingRejection == null) {
++        Component layoutRejection = fairingRejection == null ? noses.error() : fairingRejection;
++        if (root < 0 && layoutRejection == null) {
+             return Inspection.rejected("hull_root");
+         }
+         var order = new ArrayList<>(IntStream.range(0, raw.nodes().size()).boxed().toList());
+@@ -148,10 +151,10 @@
+         if (design.stageCount() > ShipDesign.MAX_STAGES) {
+             return Inspection.rejected("hull_invalid_stages");
+         }
+-        if (fairingRejection != null && !design.isValidLayout()) {
+-            return new Inspection(null, fairingRejection);
+-        }
+-        if (fairingRejection == null && !design.isValid()) {
++        if (layoutRejection != null && !design.isValidLayout()) {
++            return new Inspection(null, layoutRejection);
++        }
++        if (layoutRejection == null && !design.isValid()) {
+             var reachable = new BitSet(order.size());
+             design.tree(Set.of()).forEach(branch -> reachable.set(branch.node()));
+             for (int node = reachable.nextClearBit(0); node < order.size(); node = reachable.nextClearBit(node + 1)) {
+@@ -180,7 +183,8 @@
+         }
+         var interstages = Interstage.find(design, structure, start);
+         return new Inspection(new Snapshot(design, structure, groups, parts, structureDesign.nodes().subList(0, parts.size()),
+-                partition.bypass(), Map.copyOf(appliedSeams), interstages), fairingRejection);
++                partition.bypass(), Map.copyOf(appliedSeams), interstages, noses.blocked(), noses.warning()),
++                layoutRejection);
+     }
+
+     @Nullable
+@@ -294,7 +298,7 @@
+         return unsupported == null ? null : unsupported(unsupported);
+     }
+
+-    private static boolean isBoundary(BlockState state) {
++    public static boolean isBoundary(BlockState state) {
+         return state.isAir() || state.is(HULL_BOUNDARY) || state.canBeReplaced() || state.liquid();
+     }
+
+@@ -515,6 +519,19 @@
+         return faces;
+     }
+
++    static Set<CutFace> noseConeCuts(Map<BlockPos, BlockState> structure) {
++        var cuts = new HashSet<CutFace>();
++        for (var face : planeFaces(structure, indexCells(structure))) {
++            cuts.add(new CutFace(face.from().pos, face.normal()));
++            cuts.add(new CutFace(face.to().pos, face.normal().getOpposite()));
++        }
++        return cuts;
++    }
++
++    static boolean noseConeSupport(@Nullable BlockState state) {
++        return structural(state) && !NoseConeBlock.isMarker(state);
++    }
++
+     private static void addPlaneFace(List<PlaneFace> faces, Cell from, Cell to, Direction normal) {
+         int bit = sideBit(normal);
+         if ((from.cutSides & bit) == 0) {
+@@ -768,7 +785,8 @@
+     record Snapshot(ShipDesign design, Map<BlockPos, BlockState> blocks,
+                     Map<WorldAssembly.Group, List<PlacedPartEntity>> groups, List<PlacedPartEntity> parts,
+                     List<Node> partNodes, @Nullable BlockPos bypass, Map<BlockPos, Axis> fairingSeams,
+-                    List<Interstage.Option> interstages) {}
++                    List<Interstage.Option> interstages, List<BlockPos> noseObstructions,
++                    @Nullable Component noseWarning) {}
+
+     private record Contact(BlockPos block, Vec3 point, Direction normal, int marker) {}
+
+diff --git a/io/github/jxt159753/blockspaceprogram/assembly/LaunchPadBlock.java b/io/github/jxt159753/blockspaceprogram/assembly/LaunchPadBlock.java
+--- a/io/github/jxt159753/blockspaceprogram/assembly/LaunchPadBlock.java
++++ b/io/github/jxt159753/blockspaceprogram/assembly/LaunchPadBlock.java
+@@ -74,6 +74,13 @@
+                 continue;
+             }
+             if (node.shell() != null) {
++                if (NoseConeAssembly.isNose(node)) {
++                    var base = BlockPos.containing(origin);
++                    if (NoseConeAssembly.cells(node).stream()
++                            .anyMatch(cell -> !isHullCellFree(level, base.offset(cell), hasSable))) {
++                        return reject(player, "blocked");
++                    }
++                }
+                 continue;
+             }
+             AABB box = node.bounds().move(origin);
+diff --git a/io/github/jxt159753/blockspaceprogram/assembly/ShipAerodynamics.java b/io/github/jxt159753/blockspaceprogram/assembly/ShipAerodynamics.java
+--- a/io/github/jxt159753/blockspaceprogram/assembly/ShipAerodynamics.java
++++ b/io/github/jxt159753/blockspaceprogram/assembly/ShipAerodynamics.java
+@@ -3,6 +3,7 @@
+ import io.github.jxt159753.blockspaceprogram.assembly.AeroProjection.Grid;
+ import io.github.jxt159753.blockspaceprogram.assembly.AeroProjection.Side;
+ import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
++import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
+ import io.github.jxt159753.blockspaceprogram.part.ProfileProjection;
+ import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Point;
+ import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Quad;
+@@ -77,9 +78,11 @@
+     private static void addHull(Grid grid, ShipDesign.Node node, int index) {
+         var origin = node.hullOrigin();
+         node.hull().forEach((pos, material) -> {
+-            BlockPos corner = origin.offset(pos);
+-            grid.addBlock(corner.getX(), corner.getY(), corner.getZ(), 1, index,
+-                    BlockPartProperties.get(material.state()).dragCoefficient());
++            if (!NoseConeBlock.isMarker(material.state())) {
++                BlockPos corner = origin.offset(pos);
++                grid.addBlock(corner.getX(), corner.getY(), corner.getZ(), 1, index,
++                        BlockPartProperties.get(material.state()).dragCoefficient());
++            }
+         });
+     }
+ }
+diff --git a/io/github/jxt159753/blockspaceprogram/assembly/ShipFlightState.java b/io/github/jxt159753/blockspaceprogram/assembly/ShipFlightState.java
+--- a/io/github/jxt159753/blockspaceprogram/assembly/ShipFlightState.java
++++ b/io/github/jxt159753/blockspaceprogram/assembly/ShipFlightState.java
+@@ -6,6 +6,7 @@
+ import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout;
+ import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout.Cell;
+ import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
++import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
+ import io.github.jxt159753.blockspaceprogram.part.PartEngine;
+ import io.github.jxt159753.blockspaceprogram.part.PartType;
+ import java.util.ArrayList;
+@@ -128,7 +129,7 @@
+                     double fraction = capacity > 0 ? material.fuelCapacity() / capacity : 0;
+                     hullBlocks.put(cell, new SolidBlock(material.state(), material.mass() + remaining * fraction));
+                     var shape = material.state().getCollisionShape(EmptyBlockGetter.INSTANCE, cell);
+-                    if (!shape.isEmpty()) {
++                    if (!shape.isEmpty() && !NoseConeBlock.isMarker(material.state())) {
+                         double resistance = BlockPartProperties.get(material.state()).impactResistance();
+                         hullResistance[part] = Math.min(hullResistance[part], resistance);
+                         shape.forAllBoxes((minX, minY, minZ, maxX, maxY, maxZ) -> {
+@@ -171,6 +172,18 @@
+             hullBlocks.put(first.getKey(), new SolidBlock(first.getValue().state(), first.getValue().mass() + extraMass));
+         }
+         hull = hullBlocks;
++        if (NoseConeAssembly.collisionsEnabled()) {
++            var full = new Cell(BlockPos.ZERO, new BlockPos(4, 4, 4), 0);
++            for (var node : design.nodes()) {
++                if (NoseConeAssembly.isNose(node)) {
++                    for (var pos : NoseConeAssembly.cells(node)) {
++                        if (!hullBlocks.containsKey(pos)) {
++                            cells.putIfAbsent(pos, full);
++                        }
++                    }
++                }
++            }
++        }
+         cells.forEach((pos, cell) -> addCollisionBox(pos,
+                 new AABB(PartPose.fromQuarters(cell.min()), PartPose.fromQuarters(cell.max()))));
+         int firstPod = commandPods.nextSetBit(0);
+diff --git a/io/github/jxt159753/blockspaceprogram/client/AssemblyScreen.java b/io/github/jxt159753/blockspaceprogram/client/AssemblyScreen.java
+--- a/io/github/jxt159753/blockspaceprogram/client/AssemblyScreen.java
++++ b/io/github/jxt159753/blockspaceprogram/client/AssemblyScreen.java
+@@ -186,7 +186,7 @@
+     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+         ShipDesign design = menu.design();
+         if (hullRevision != menu.revision()) {
+-            viewport.showHull(design, menu.isHullPreview());
++            viewport.showHull(design, menu.isHullPreview(), menu.noseObstructions());
+             hullRevision = menu.revision();
+         }
+         if (design != shownDesign) {
+diff --git a/io/github/jxt159753/blockspaceprogram/client/AssemblyViewport.java b/io/github/jxt159753/blockspaceprogram/client/AssemblyViewport.java
+--- a/io/github/jxt159753/blockspaceprogram/client/AssemblyViewport.java
++++ b/io/github/jxt159753/blockspaceprogram/client/AssemblyViewport.java
+@@ -77,8 +77,8 @@
+         zoomFactor = Mth.clamp(zoomFactor * (float) Math.pow(1.2, amount), 0.45F, 6.0F);
+     }
+
+-    void showHull(ShipDesign design, boolean diagnoseFairings) {
+-        hull = design.hasHull() ? new HullPreview(design, diagnoseFairings) : null;
++    void showHull(ShipDesign design, boolean diagnoseFairings, List<BlockPos> noseObstructions) {
++        hull = design.hasHull() ? new HullPreview(design, diagnoseFairings, noseObstructions) : null;
+     }
+
+     @Nullable
+diff --git a/io/github/jxt159753/blockspaceprogram/client/HullPreview.java b/io/github/jxt159753/blockspaceprogram/client/HullPreview.java
+--- a/io/github/jxt159753/blockspaceprogram/client/HullPreview.java
++++ b/io/github/jxt159753/blockspaceprogram/client/HullPreview.java
+@@ -42,8 +42,10 @@
+     private final List<Arrow> arrows = new ArrayList<>();
+     private final int[] lobeSides;
+     private final boolean fairingError;
+-
+-    HullPreview(ShipDesign design, boolean diagnoseFairings) {
++    private final List<BlockPos> noseObstructions;
++
++    HullPreview(ShipDesign design, boolean diagnoseFairings, List<BlockPos> noseObstructions) {
++        this.noseObstructions = noseObstructions;
+         var states = new ArrayList<StructureBlock>();
+         var structure = new LinkedHashMap<BlockPos, BlockState>();
+         var owners = new HashMap<BlockPos, Integer>();
+@@ -219,6 +221,7 @@
+     void renderCuts(PoseStack pose, VertexConsumer lines) {
+         separations.forEach(box -> AssemblyViewport.renderBox(pose, lines, box.inflate(0.004), SEPARATION_COLOR));
+         bypasses.forEach(box -> AssemblyViewport.renderBox(pose, lines, box.inflate(0.004), BYPASS_COLOR));
++        noseObstructions.forEach(pos -> AssemblyViewport.renderBox(pose, lines, new AABB(pos).inflate(0.006), 0xFFFF6672));
+     }
+
+     void renderArrows(PoseStack pose, VertexConsumer lines) {
+diff --git a/io/github/jxt159753/blockspaceprogram/client/PartMeshRenderer.java b/io/github/jxt159753/blockspaceprogram/client/PartMeshRenderer.java
+--- a/io/github/jxt159753/blockspaceprogram/client/PartMeshRenderer.java
++++ b/io/github/jxt159753/blockspaceprogram/client/PartMeshRenderer.java
+@@ -145,6 +145,12 @@
+         renderMesh(mesh, poses, buffers, light);
+     }
+
++    static void renderNoseGhost(RevolvedShell shell, PoseStack poses, MultiBufferSource buffers, int light) {
++        var mesh = getMesh(shell, 0, (cutout, translucent) -> ShellMesh.bake(shell, cutout));
++        drawBuffered(mesh.cutout(), Sheets.translucentCullBlockSheet(), poses.last(), buffers, light, OverlayTexture.NO_OVERLAY,
++                0x80B0C8FF);
++    }
++
+     private static void renderMesh(Mesh mesh, PoseStack poses, MultiBufferSource buffers, int light) {
+         if (mesh.cutoutBuffer() != null && !BlockSpaceProgram.isIrisShaderPackInUse()) {
+             drawCutout(mesh.cutoutBuffer(), poses.last(), light);
+diff --git a/io/github/jxt159753/blockspaceprogram/client/ShellMesh.java b/io/github/jxt159753/blockspaceprogram/client/ShellMesh.java
+--- a/io/github/jxt159753/blockspaceprogram/client/ShellMesh.java
++++ b/io/github/jxt159753/blockspaceprogram/client/ShellMesh.java
+@@ -32,7 +32,12 @@
+             case INTERSTAGE -> "interstage_shell";
+             case FAIRING -> "fairing_shell";
+             case TANK -> "fuel_tank_paint";
++            case NOSE_CONE -> "nose_cone_skin";
+         });
++        if (shell.kind() == Kind.NOSE_CONE) {
++            NoseConeMesh.bake(shell, sprite, vertices);
++            return;
++        }
+         var mesh = shell.mesh();
+         boolean open = shell.kind() != Kind.TANK;
+         double bottom = shell.profile().rings().getFirst().y();
+diff --git a/io/github/jxt159753/blockspaceprogram/collision/ProceduralCollision.java b/io/github/jxt159753/blockspaceprogram/collision/ProceduralCollision.java
+--- a/io/github/jxt159753/blockspaceprogram/collision/ProceduralCollision.java
++++ b/io/github/jxt159753/blockspaceprogram/collision/ProceduralCollision.java
+@@ -4,6 +4,9 @@
+ import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout.Cell;
+ import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout.PartBox;
+ import io.github.jxt159753.blockspaceprogram.part.ProceduralTank;
++import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile;
++import java.util.LinkedHashSet;
++import java.util.Set;
+ import java.util.LinkedHashMap;
+ import java.util.Map;
+ import net.minecraft.core.BlockPos;
+@@ -22,28 +25,35 @@
+         var base = origin.add(Vec3.atLowerCornerOf(rotation.rotate(Direction.EAST).getNormal()).scale(tank.axis()))
+                 .add(Vec3.atLowerCornerOf(rotation.rotate(Direction.SOUTH).getNormal()).scale(tank.axis()));
+         double length = tank.profile().height();
+-        var cells = new LinkedHashMap<BlockPos, Cell>();
+-        var full = new Cell(BlockPos.ZERO, FULL, 1);
+-        for (BlockPos cell : box.coveredCells()) {
+-            Vec3 offset = Vec3.atCenterOf(cell).subtract(base);
+-            double height = offset.dot(axis);
+-            if (height >= 0 && height < length) {
+-                double radius = tank.profile().radiusAt(height);
+-                if (offset.lengthSqr() - height * height <= radius * radius) {
+-                    cells.put(cell.immutable(), full);
+-                }
+-            }
+-        }
+-        if (cells.isEmpty()) {
++        var positions = centersInside(tank.profile(), base, axis, box.coveredCells());
++        if (positions.isEmpty()) {
+             // With no centres inside the tank, fill the cells along its axis. Stay inside both end faces.
+             BlockPos first = BlockPos.containing(base.add(axis.scale(0.125)));
+             BlockPos last = BlockPos.containing(base.add(axis.scale(length - 0.125)));
+             for (BlockPos cell : BlockPos.betweenClosed(first, last)) {
+-                cells.put(cell.immutable(), full);
++                positions.add(cell.immutable());
+             }
+         }
+-        var share = new Cell(BlockPos.ZERO, FULL, 1.0 / cells.size());
+-        cells.replaceAll((pos, cell) -> share);
++        var share = new Cell(BlockPos.ZERO, FULL, 1.0 / positions.size());
++        var cells = new LinkedHashMap<BlockPos, Cell>();
++        positions.forEach(pos -> cells.put(pos, share));
+         return cells;
+     }
++
++    static Set<BlockPos> centersInside(RevolvedProfile profile, Vec3 base, Vec3 axis, Iterable<BlockPos> candidates) {
++        var positions = new LinkedHashSet<BlockPos>();
++        double bottom = profile.rings().getFirst().y();
++        double top = profile.rings().getLast().y();
++        for (BlockPos cell : candidates) {
++            Vec3 offset = Vec3.atCenterOf(cell).subtract(base);
++            double height = offset.dot(axis);
++            if (height >= bottom && height < top) {
++                double radius = profile.radiusAt(height);
++                if (offset.lengthSqr() - height * height <= radius * radius) {
++                    positions.add(cell.immutable());
++                }
++            }
++        }
++        return positions;
++    }
+ }
+diff --git a/io/github/jxt159753/blockspaceprogram/collision/ShipCollisionLayout.java b/io/github/jxt159753/blockspaceprogram/collision/ShipCollisionLayout.java
+--- a/io/github/jxt159753/blockspaceprogram/collision/ShipCollisionLayout.java
++++ b/io/github/jxt159753/blockspaceprogram/collision/ShipCollisionLayout.java
+@@ -3,9 +3,11 @@
+ import com.mojang.math.OctahedralGroup;
+ import io.github.jxt159753.blockspaceprogram.part.BakedPart;
+ import io.github.jxt159753.blockspaceprogram.part.LandingLegBlock;
++import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile;
+ import java.util.LinkedHashMap;
+ import java.util.List;
+ import java.util.Map;
++import java.util.Set;
+ import java.util.function.IntToDoubleFunction;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Direction;
+@@ -76,6 +78,13 @@
+             double z = (max.getZ() - min.getZ()) / (double) QUARTERS;
+             return new Vec3((y * y + z * z) / 12, (x * x + z * z) / 12, (x * x + y * y) / 12);
+         }
++    }
++
++    public static Set<BlockPos> revolvedCells(RevolvedProfile profile, Vec3 origin, Direction axis, AABB bounds) {
++        var first = BlockPos.containing(bounds.minX, bounds.minY, bounds.minZ);
++        var last = BlockPos.containing(bounds.maxX, bounds.maxY, bounds.maxZ);
++        return ProceduralCollision.centersInside(profile, origin, Vec3.atLowerCornerOf(axis.getNormal()),
++                BlockPos.betweenClosed(first, last));
+     }
+
+     /** Rasterizes a part with unit total mass, shared between its blocks or tank cells. */
+diff --git a/io/github/jxt159753/blockspaceprogram/part/BlockPartProperties.java b/io/github/jxt159753/blockspaceprogram/part/BlockPartProperties.java
+--- a/io/github/jxt159753/blockspaceprogram/part/BlockPartProperties.java
++++ b/io/github/jxt159753/blockspaceprogram/part/BlockPartProperties.java
+@@ -72,7 +72,7 @@
+
+     /** Looks up the current data map value. */
+     public static BlockPartProperties get(BlockState state) {
+-        if (state.isAir()) {
++        if (state.isAir() || NoseConeBlock.isMarker(state)) {
+             return AIR;
+         }
+         return Objects.requireNonNullElse(state.getBlockHolder().getData(DATA_MAP), DEFAULT);
+diff --git a/io/github/jxt159753/blockspaceprogram/part/RevolvedShell.java b/io/github/jxt159753/blockspaceprogram/part/RevolvedShell.java
+--- a/io/github/jxt159753/blockspaceprogram/part/RevolvedShell.java
++++ b/io/github/jxt159753/blockspaceprogram/part/RevolvedShell.java
+@@ -3,13 +3,15 @@
+ import com.mojang.serialization.Codec;
+ import com.mojang.serialization.DataResult;
+ import com.mojang.serialization.codecs.RecordCodecBuilder;
++import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock.Appearance;
+ import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Ring;
+ import io.github.jxt159753.blockspaceprogram.part.ShellMaterial.Kind;
+ import java.util.List;
+ import java.util.Optional;
+
+ /** A profile and the material properties fixed at assembly time. */
+-public record RevolvedShell(Kind kind, RevolvedProfile profile, double mass, double heatResistance, double dragCoefficient) {
++public record RevolvedShell(Kind kind, RevolvedProfile profile, double mass, double heatResistance,
++                            double dragCoefficient, Optional<Appearance> nose) {
+     private static final Codec<Ring> RING_CODEC = RecordCodecBuilder.create(instance -> instance.group(
+             Codec.DOUBLE.validate(value -> Double.isFinite(value) ? DataResult.success(value)
+                     : DataResult.error(() -> "Non-finite ring height")).fieldOf("height").forGetter(Ring::y),
+@@ -22,11 +24,35 @@
+             PROFILE_CODEC.fieldOf("profile").forGetter(RevolvedShell::profile),
+             ShellMaterial.NONNEGATIVE.optionalFieldOf("mass").forGetter(shell -> Optional.of(shell.mass())),
+             ShellMaterial.NONNEGATIVE.optionalFieldOf("heat_resistance", 0.0).forGetter(RevolvedShell::heatResistance),
+-            ShellMaterial.NONNEGATIVE.optionalFieldOf("drag_coefficient", 1.0).forGetter(RevolvedShell::dragCoefficient)
+-    ).apply(instance, (kind, profile, mass, heat, drag) -> new RevolvedShell(kind, profile,
+-            mass.orElseGet(() -> kind.defaults().mass(kind, profile)), heat, drag)))
+-            .validate(shell -> Double.isFinite(shell.mass()) ? DataResult.success(shell)
+-                    : DataResult.error(() -> "Non-finite shell mass"));
++            ShellMaterial.NONNEGATIVE.optionalFieldOf("drag_coefficient", 1.0).forGetter(RevolvedShell::dragCoefficient),
++            Appearance.CODEC.optionalFieldOf("nose").forGetter(RevolvedShell::nose)
++    ).apply(instance, (kind, profile, mass, heat, drag, nose) -> new RevolvedShell(kind, profile,
++            mass.orElseGet(() -> kind.defaults().mass(kind,
++                    kind == Kind.NOSE_CONE && nose.isPresent() && profile.rings().size() == 2
++                            && profile.rings().getFirst().y() == 0 && profile.rings().getFirst().radius() > 0
++                            && profile.rings().getLast().radius() == 0
++                                ? nose.get().style().silhouette().tessellate(profile) : profile)), heat, drag, nose)))
++            .validate(RevolvedShell::validate);
++
++    public RevolvedShell(Kind kind, RevolvedProfile profile, double mass, double heatResistance, double dragCoefficient) {
++        this(kind, profile, mass, heatResistance, dragCoefficient, Optional.empty());
++    }
++
++    private static DataResult<RevolvedShell> validate(RevolvedShell shell) {
++        if (!Double.isFinite(shell.mass())) {
++            return DataResult.error(() -> "Non-finite shell mass");
++        }
++        if (shell.kind() == Kind.NOSE_CONE) {
++            var rings = shell.profile().rings();
++            if (shell.nose().isEmpty() || rings.size() != 2 || rings.getFirst().y() != 0
++                    || rings.getFirst().radius() <= 0 || rings.getLast().radius() != 0) {
++                return DataResult.error(() -> "Invalid nose cone control profile or appearance");
++            }
++        } else if (shell.nose().isPresent()) {
++            return DataResult.error(() -> "Nose cone appearance on a different shell kind");
++        }
++        return DataResult.success(shell);
++    }
+
+     public static RevolvedShell create(Kind kind, RevolvedProfile profile, ShellMaterial material) {
+         return new RevolvedShell(kind, profile, material.mass(kind, profile),
+@@ -53,7 +79,10 @@
+         return new RevolvedProfile.Point(x / total, y / total, z / total);
+     }
+
+-    private RevolvedProfile geometry() {
++    public RevolvedProfile geometry() {
++        if (kind == Kind.NOSE_CONE) {
++            return nose.orElseThrow().style().silhouette().tessellate(profile);
++        }
+         return kind == Kind.FAIRING ? profile.tessellateFairingNose() : profile;
+     }
+
+diff --git a/io/github/jxt159753/blockspaceprogram/part/ShellMaterial.java b/io/github/jxt159753/blockspaceprogram/part/ShellMaterial.java
+--- a/io/github/jxt159753/blockspaceprogram/part/ShellMaterial.java
++++ b/io/github/jxt159753/blockspaceprogram/part/ShellMaterial.java
+@@ -29,7 +29,8 @@
+     public enum Kind implements StringRepresentable {
+         INTERSTAGE("interstage", 10, 0, 0),
+         FAIRING("fairing", 10, 0, 0),
+-        TANK("tank", 4, 2, 50);
++        TANK("tank", 4, 2, 50),
++        NOSE_CONE("nose_cone", 5, 0, 0);
+
+         static final Codec<Kind> CODEC = StringRepresentable.fromEnum(Kind::values);
+         private final String id;
