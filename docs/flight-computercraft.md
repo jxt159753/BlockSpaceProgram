@@ -29,12 +29,14 @@
 | `setLandingLegs(deployed)` | 对已加载的实体飞船发送收放指令。`true` 展开，`false` 收起。指令被接受时返回 `true`。任一支腿接地时拒绝收起并返回 `false` |
 | `releaseControl()` | 主动交还控制权，关闭节流、清除电脑的平移指令并保持当前姿态。交还成功时返回 `true` |
 
+`setAxes`、`setTranslation` 和 `holdAttitude` 使用当前驾驶员的座椅方向。无人驾驶时使用第一个可入座的驾驶位，找不到时使用船体坐标轴。例如 `setAxes(1, 0, 0)` 和默认按键 `S` 都绕驾驶坐标系的 +X 轴俯仰。 [驾驶坐标系](flight.md)
+
 | 遥测字段 | 单位或含义 |
 | --- | --- |
 | `ship`、`dimension` | 飞船 UUID、当前维度 ID |
 | `position`、`velocity` | 质心世界坐标（m）和世界坐标系速度（m/s）。表键为 `x`、`y`、`z` |
 | `altitude`、`verticalSpeed` | 相对海平面的海拔（m）、垂直速度（m/s）。无天体配置的维度以 Y=0 为海平面 |
-| `attitude`、`angularVelocity` | 姿态表含 `pitch`、`yaw`、`roll`，单位为度。角速度是世界坐标系下的 `x`、`y`、`z`，单位为 rad/s |
+| `attitude`、`angularVelocity` | 船体姿态表含 `pitch`、`yaw`、`roll`，单位为度。角速度是世界坐标系下的 `x`、`y`、`z`，单位为 rad/s |
 | `mass`、`fuel` | 湿质量、全船剩余燃料质量，单位为 kg |
 | `electric` | 全船剩余电量，单位为 J |
 | `thrust`、`availableThrust` | 实际合推力、已点火且完好有供能的发动机在满节流时的合推力，单位为 N。均取船体坐标中推力矢量和的大小 |
@@ -74,7 +76,7 @@ flight.releaseControl()
 
 ## RCS 平移示例
 
-在装有 RCS 喷口且有可用燃料的飞船上运行。平移沿 `pilotRotation` 的坐标轴。+X、+Y、+Z 分别对应默认键位的右、上和 PageDown。越界或非有限分量会抛出 Lua 错误。驾驶员可用默认键 O 切换同一个 RCS 开关。
+在装有 RCS 喷口且有可用燃料的飞船上运行。驾驶坐标系的 +X、+Y、+Z 分别指向座椅的右方、上方和后方，对应默认键 `→`、`↑` 和 `Page Down`。越界或非有限分量会抛出 Lua 错误。驾驶员可用默认键 `O` 切换同一个 RCS 开关。
 
 ```lua
 local flight = assert(peripheral.find("bsp_flight_terminal"))

@@ -23,7 +23,8 @@ public final class ShipFlightControls {
     private final Vector3d axes = new Vector3d();
     private final Vector3d directAxes = new Vector3d();
     private final Vector3d directTranslation = new Vector3d();
-    private final Quaterniond heading = new Quaterniond();
+    // Keep the target ship pose when a different seat takes control.
+    private final Quaterniond shipHeading = new Quaterniond();
     @Nullable private Vector3dc maneuverDirection;
     private boolean steeringHeading;
     private double lowestBrakingRate;
@@ -103,7 +104,7 @@ public final class ShipFlightControls {
         } else {
             attitudeMode = source.attitudeMode;
             directAxes.set(source.directAxes);
-            heading.set(rotation).mul(source.heading);
+            shipHeading.set(rotation).mul(source.shipHeading);
             steeringHeading = source.steeringHeading;
             lowestBrakingRate = source.lowestBrakingRate;
             brakingSettleSeconds = source.brakingSettleSeconds;
@@ -222,11 +223,11 @@ public final class ShipFlightControls {
         return value >= -1 && value <= 1;
     }
 
-    void setAttitudeMode(AttitudeMode mode, Quaterniondc orientation) {
+    void setAttitudeMode(AttitudeMode mode, Quaterniondc shipOrientation) {
         attitudeMode = mode;
         steeringHeading = false;
         directAxes.zero();
-        heading.set(orientation);
+        shipHeading.set(shipOrientation);
     }
 
     void setManeuverDirection(@Nullable Vector3dc direction) {
@@ -246,18 +247,20 @@ public final class ShipFlightControls {
         return new Quaterniond().rotationYXZ(Math.toRadians(yaw), Math.toRadians(pitch), Math.toRadians(roll));
     }
 
-    Vector3d resolveAttitudeAcceleration(int keys, Quaterniondc orientation, Quaterniondc shipOrientation, Vector3dc velocity,
+    Vector3d resolveAttitudeAcceleration(int keys, Quaterniondc shipOrientation, Vector3dc velocity,
             Vector3dc angularVelocity, double seconds, AttitudeRateController.Limits limits,
             AttitudeRateController.Authority authority) {
         var pilot = new Vector3d(axis(keys, PITCH_DOWN, PITCH_UP), axis(keys, YAW_LEFT, YAW_RIGHT),
                 axis(keys, ROLL_RIGHT, ROLL_LEFT));
+        var pilotToShip = authority.pilotToShipRotation();
         if (attitudeMode == AttitudeMode.MANUAL) {
             blendPilotAxes(keys, pilot, axes.set(directAxes));
-            return authority.pilotRotation().transform(authority.direct(axes));
+            return pilotToShip.transform(authority.direct(axes));
         }
 
-        trackDirection(orientation, shipOrientation, velocity);
-        var rate = orientation.transformInverse(angularVelocity, new Vector3d());
+        var pilotOrientation = new Quaterniond(shipOrientation).mul(pilotToShip);
+        trackDirection(pilotOrientation, shipOrientation, velocity);
+        var rate = pilotOrientation.transformInverse(angularVelocity, new Vector3d());
         boolean steering = pilot.lengthSquared() > 0;
         if (attitudeMode == AttitudeMode.HOLD) {
             if (steering) {
@@ -265,18 +268,19 @@ public final class ShipFlightControls {
                 lowestBrakingRate = Double.POSITIVE_INFINITY;
                 brakingSettleSeconds = 0;
             } else if (steeringHeading && brakingComplete(rate.length(), seconds)) {
-                heading.set(orientation);
+                shipHeading.set(shipOrientation);
                 steeringHeading = false;
             }
         }
         var target = attitudeMode == AttitudeMode.KILL_ROTATION || steeringHeading
                 ? new Vector3d()
-                : AttitudeRateController.headingRate(AttitudeRateController.rotationError(orientation, heading), authority);
+                : AttitudeRateController.headingRate(AttitudeRateController.rotationError(pilotOrientation,
+                        new Quaterniond(shipHeading).mul(pilotToShip)), authority);
         blendPilotAxes(keys, steering ? AttitudeRateController.pilotRate(pilot, limits, authority) : pilot, target);
         // RCS openings are held for a game tick across the physics substeps.
         var acceleration = authority.limit(target.sub(rate).div(Math.max(seconds, RATE_RESPONSE_SECONDS)));
         axes.set(acceleration).div(AttitudeRateController.MAX_ACCELERATION);
-        return authority.pilotRotation().transform(acceleration);
+        return pilotToShip.transform(acceleration);
     }
 
     private boolean brakingComplete(double rate, double seconds) {
@@ -293,7 +297,7 @@ public final class ShipFlightControls {
         return brakingSettleSeconds >= BRAKING_SETTLE_SECONDS;
     }
 
-    private void trackDirection(Quaterniondc orientation, Quaterniondc shipOrientation, Vector3dc velocity) {
+    private void trackDirection(Quaterniondc pilotOrientation, Quaterniondc shipOrientation, Vector3dc velocity) {
         var direction = switch (attitudeMode) {
             case PROGRADE, RETROGRADE -> velocity.lengthSquared() >= MIN_TRACKING_SPEED_SQUARED
                     ? velocity.normalize(attitudeMode == AttitudeMode.PROGRADE ? 1 : -1, new Vector3d()) : null;
@@ -301,9 +305,8 @@ public final class ShipFlightControls {
             default -> null;
         };
         if (direction != null) {
-            var nose = (attitudeMode == AttitudeMode.MANEUVER ? shipOrientation : orientation)
-                    .transformPositiveY(new Vector3d());
-            heading.rotationTo(nose, direction).mul(orientation);
+            var nose = pilotOrientation.transformPositiveY(new Vector3d());
+            shipHeading.rotationTo(nose, direction).mul(shipOrientation);
         }
     }
 

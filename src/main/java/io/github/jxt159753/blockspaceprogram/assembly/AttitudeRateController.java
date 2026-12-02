@@ -34,12 +34,12 @@ final class AttitudeRateController {
         }
     }
 
-    record Authority(Matrix3dc inertia, Quaterniondc pilotRotation, double wheelTorque, JetTorque jets) {
+    record Authority(Matrix3dc inertia, Quaterniondc pilotToShipRotation, double wheelTorque, JetTorque jets) {
         double along(Vector3dc pilotDirection) {
             if (pilotDirection.lengthSquared() == 0) {
                 return 0;
             }
-            var torque = pilotRotation.transform(pilotDirection.normalize(new Vector3d()));
+            var torque = pilotToShipRotation.transform(pilotDirection.normalize(new Vector3d()));
             inertia.transform(torque);
             double required = torque.length();
             if (required == 0) {
