@@ -1,6 +1,8 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
+import com.mojang.math.OctahedralGroup;
 import java.util.concurrent.atomic.AtomicBoolean;
+import net.minecraft.core.Direction;
 import org.joml.Matrix3d;
 import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
@@ -23,6 +25,51 @@ public class ShipFlightControlsTest {
     private static final AttitudeRateController.Limits LIMITS = new AttitudeRateController.Limits(
             Math.toRadians(10), Math.toRadians(30));
     private static final Vector3dc STILL = new Vector3d();
+
+    @Test
+    public void keyboardAndRemoteAxesFollowTheSeatInAllFourDirections() {
+        var ship = new Quaterniond();
+        var up = new Vector3d(0, 1, 0);
+        for (var facing : Direction.Plane.HORIZONTAL) {
+            var controls = new ShipFlightControls();
+            var forward = new Vector3d(facing.getStepX(), 0, facing.getStepZ());
+            var right = forward.cross(up, new Vector3d());
+            var back = forward.negate(new Vector3d());
+            var seat = ShipSeat.rotationInShip(OctahedralGroup.IDENTITY, facing);
+            var authority = new AttitudeRateController.Authority(AUTHORITY.inertia(), seat, AUTHORITY.wheelTorque(),
+                    AUTHORITY.jets());
+            int[] keys = {PITCH_UP, PITCH_DOWN, YAW_LEFT, YAW_RIGHT, ROLL_LEFT, ROLL_RIGHT};
+            Vector3dc[] expected = {right.negate(new Vector3d()), right, up, up.negate(new Vector3d()), forward, back};
+            for (int index = 0; index < keys.length; index++) {
+                var actual = controls.resolveAttitudeAcceleration(keys[index], ship, STILL, STILL, 0.05, LIMITS, authority);
+                assertEquals(facing + " key " + keys[index], 0, expected[index].distance(actual.mul(2)), 1e-9);
+            }
+
+            controls.setAxes(1, 0, 0);
+            var pitch = controls.resolveAttitudeAcceleration(0, ship, STILL, STILL, 0.05, LIMITS, authority);
+            assertEquals(facing.toString(), 0, right.distance(pitch.mul(2)), 1e-9);
+
+            controls.setRcs(true);
+            assertEquals(0, forward.distance(seat.transform(controls.resolveTranslation(TRANSLATE_FORWARD))), 1e-9);
+            controls.setTranslation(1, 0, 0);
+            assertEquals(0, right.distance(seat.transform(controls.resolveTranslation(0))), 1e-9);
+        }
+    }
+
+    @Test
+    public void seatYawIsComposedBeforeTheNodeRotation() {
+        var node = PartPose.align(Direction.UP, Direction.NORTH, Direction.EAST, Direction.UP);
+        var eastSeat = ShipSeat.rotationInShip(node, Direction.EAST);
+        assertEquals(0, eastSeat.transformPositiveY(new Vector3d()).distance(1, 0, 0), 1e-7);
+        var north = new Vector3d(0, 0, -1);
+        var forward = node.rotate(Direction.EAST);
+        assertEquals(0, eastSeat.transform(north).distance(forward.getStepX(), forward.getStepY(), forward.getStepZ()), 1e-7);
+
+        var nodeRotation = new Quaterniond(PartPose.orientation(node)).normalize();
+        assertEquals(nodeRotation, ShipSeat.rotationInShip(node, null));
+        assertEquals(nodeRotation, ShipSeat.rotationInShip(node, Direction.UP));
+        assertEquals(nodeRotation, ShipSeat.rotationInShip(node, Direction.NORTH));
+    }
 
     @Test
     public void pilotArbitratesOnlyTheAxesWithKeysDown() {
@@ -148,6 +195,23 @@ public class ShipFlightControlsTest {
     }
 
     @Test
+    public void holdingKeepsTheShipHeadingWhenAnotherSeatTakesOver() {
+        var controls = new ShipFlightControls();
+        var ship = ShipFlightControls.heading(15, 35, -12);
+        controls.setAttitudeMode(HOLD, ship);
+
+        var seat = ShipSeat.rotationInShip(OctahedralGroup.IDENTITY, Direction.EAST);
+        var authority = new AttitudeRateController.Authority(AUTHORITY.inertia(), seat, AUTHORITY.wheelTorque(),
+                AUTHORITY.jets());
+        var atTarget = controls.resolveAttitudeAcceleration(0, ship, STILL, STILL, 0.05, LIMITS, authority);
+        assertEquals(0, atTarget.length(), 1e-9);
+        var disturbed = new Quaterniond(ship).rotateX(0.1);
+        var correction = controls.resolveAttitudeAcceleration(0, disturbed, STILL, STILL, 0.05, LIMITS, authority);
+        assertTrue(correction.x() < 0);
+        assertEquals(0, correction.z(), 1e-9);
+    }
+
+    @Test
     public void handoffKeepsTheRemoteControllerAndItsSetpoints() {
         var source = new ShipFlightControls();
         var connected = new AtomicBoolean(true);
@@ -260,24 +324,25 @@ public class ShipFlightControlsTest {
     }
 
     @Test
-    public void maneuverTracksTheShipNoseAfterPilotRateInputAndClearsOnHandoff() {
+    public void maneuverTracksTheSeatUpAfterPilotRateInputAndClearsOnHandoff() {
         var source = new ShipFlightControls();
         var ship = new Quaterniond();
         var seat = new Quaterniond().rotateZ(-Math.PI / 2);
         var authority = new AttitudeRateController.Authority(AUTHORITY.inertia(), seat, AUTHORITY.wheelTorque(),
                 AUTHORITY.jets());
-        source.setAttitudeMode(RETROGRADE, seat);
+        source.setAttitudeMode(RETROGRADE, ship);
         assertEquals(ShipFlightControl.AttitudeMode.MANUAL, source.nextAttitudeMode());
 
         source.setManeuverDirection(new Vector3d(1, 0, 0));
         assertEquals(MANEUVER, source.nextAttitudeMode());
-        source.setAttitudeMode(MANEUVER, seat);
-        assertTrue(source.resolveAttitudeAcceleration(0, seat, ship, STILL, STILL, 0.05, LIMITS, authority).z() < 0);
+        source.setAttitudeMode(MANEUVER, ship);
+        assertEquals(0, source.resolveAttitudeAcceleration(0, ship, STILL, STILL, 0.05, LIMITS, authority).length(), 1e-9);
         var targetRate = AttitudeRateController.pilotRate(new Vector3d(0, 0, 1), LIMITS, authority);
         var spin = seat.transform(targetRate);
-        assertEquals(0, source.resolveAttitudeAcceleration(ROLL_RIGHT, seat, ship, STILL, spin, 0.05, LIMITS, authority)
+        assertEquals(0, source.resolveAttitudeAcceleration(ROLL_RIGHT, ship, STILL, spin, 0.05, LIMITS, authority)
                 .lengthSquared(), 1e-12);
-        assertTrue(source.resolveAttitudeAcceleration(0, seat, ship, STILL, spin, 0.05, LIMITS, authority).z() < 0);
+        var turned = new Quaterniond().rotateZ(0.2);
+        assertTrue(source.resolveAttitudeAcceleration(0, turned, STILL, STILL, 0.05, LIMITS, authority).z() < 0);
         assertEquals(ShipFlightControl.AttitudeMode.MANUAL, source.nextAttitudeMode());
 
         var restored = new ShipFlightControls();
@@ -291,6 +356,6 @@ public class ShipFlightControlsTest {
 
     private static Vector3d resolve(ShipFlightControls controls, int keys, Quaterniondc orientation, Vector3dc velocity,
             Vector3dc angularVelocity) {
-        return controls.resolveAttitudeAcceleration(keys, orientation, orientation, velocity, angularVelocity, 0.05, LIMITS, AUTHORITY);
+        return controls.resolveAttitudeAcceleration(keys, orientation, velocity, angularVelocity, 0.05, LIMITS, AUTHORITY);
     }
 }

@@ -39,6 +39,7 @@ import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Quaterniond;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 import org.slf4j.Logger;
@@ -845,6 +846,17 @@ public final class AssembledShipEntity extends Entity {
     public boolean isPilot(Player player) {
         return getFirstPassenger() == player && player.isAlive() && !player.isSpectator()
                 && canPilotFrom(assignedSeat(player));
+    }
+
+    /** Rotates pilot axes (right, up, back) into ship axes. */
+    public Quaterniond pilotToShipRotation() {
+        var layout = design();
+        if (layout == null) {
+            return new Quaterniond();
+        }
+        var seat = getFirstPassenger() instanceof Player player && isPilot(player)
+                ? assignedSeat(player) : closestAvailableSeat(null);
+        return seat == null ? new Quaterniond() : seat.rotationInShip(layout);
     }
 
     boolean canPilotFrom(ShipSeat seat) {
