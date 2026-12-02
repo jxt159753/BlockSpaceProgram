@@ -15,7 +15,8 @@ import net.minecraft.world.level.Level;
 @Label("Terrain view reset")
 @StackTrace(false)
 public final class TerrainReset extends Event {
-    private static final ThreadMXBean THREADS = ManagementFactory.getPlatformMXBean(ThreadMXBean.class);
+    private static final ThreadMXBean THREADS =
+            ManagementFactory.getThreadMXBean() instanceof ThreadMXBean threads ? threads : null;
 
     public String operation;
     public String dimension;
@@ -37,7 +38,8 @@ public final class TerrainReset extends Event {
             reset.run();
         } finally {
             event.end();
-            event.allocatedBytes = before < 0 ? -1 : allocated() - before;
+            long after = allocated();
+            event.allocatedBytes = before < 0 || after < before ? -1 : after - before;
             event.commit();
         }
     }

@@ -1,0 +1,15 @@
+label,coast_start_utc,capture_stop_utc,elapsed_log_seconds,complete_tick_span_seconds,complete_ticks_after_handoff
+pass2-control-1,17:53:02,17:54:02,60,60.060072,1203
+pass2-control-2,17:56:35,17:57:35,60,58.470385,1053
+pass2-control-3,18:02:06,18:03:06,60,60.041693,1204
+pass2-final-1,18:17:08,18:18:10,62,58.168373,849
+pass2-final-2,18:21:10,18:22:10,60,60.060135,1203
+pass2-final-3,18:23:51,18:24:51,60,60.060761,1204
+pass2-large-control,18:12:06,18:13:06,60,60.061464,1207
+pass2-large-control-2,18:40:25,18:41:25,60,60.060467,1208
+pass2-large-control-3,18:46:40,18:47:40,60,60.121476,1214
+pass2-large-final,18:34:16,18:35:16,60,60.395500,1159
+pass2-large-final-2,18:43:32,18:44:32,60,60.071300,1205
+pass2-large-final-3,18:49:52,18:50:55,63,60.091647,1137
+pass2-final-iris,18:28:49,18:29:49,60,60.033999,676
+pass2-final-iris-large,18:31:34,18:32:34,60,60.151480,1214

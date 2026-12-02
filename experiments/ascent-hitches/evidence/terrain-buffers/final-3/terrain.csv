@@ -1,0 +1,3 @@
+start_ns,end_ns,duration_ms,handoff_frame,operation,dimension,sections,allocated_bytes
+26526787219,26529252120,2.464901,true,release,minecraft:overworld,15000,520592
+26529368494,26540059543,10.691049,true,create,blockspaceprogram:orbital_space,15000,9780040

@@ -18,11 +18,11 @@ python3 experiments/ascent-hitches/analyze.py \
 
 ## 复现增强动力补测
 
-实验资源里有两座备好蓝图和材料的发射台。使用开启指令的新世界，在开阔地面上方放置其中一座。大船先执行 `/bsp_facility set @s assembly_table 2`。结构占地 5 × 5，发射台在中央。大船上方及四周要为 18 格宽的船体留出空间。
+实验资源里有两座备好蓝图和材料的发射台。复现本轮数据时，分别新建开启指令的默认地形世界，种子设为 67，在出生点附近执行对应命令。小船发射台中心为 `(0, 150, 0)`，大船为 `(0, 155, 0)`。大船先执行 `/bsp_facility set @s assembly_table 2`。换用其他地形时，结构占地 5 × 5，发射台在中央，周围及上方要为 18 格宽的大船留出空间。
 
 ```mcfunction
-/place template bsp_ascent_hitches:small_powered_pad ~ ~ ~
-/place template bsp_ascent_hitches:large_powered_pad ~ ~ ~
+/place template bsp_ascent_hitches:small_powered_pad -2 150 -2
+/place template bsp_ascent_hitches:large_powered_pad -2 155 -2
 ```
 
 从发射台北侧的箱子取出蓝图，拿着蓝图使用发射台，然后登船。选择保持航向，开到 100% 节流。小船在总燃料剩约 455 kg 时分级。大船保持第一级。跨过 6,000 m 上升交接线后关机，滑行 60 秒。两座发射台使用与补测相同的增强动力蓝图。原样船仍按上文的验收步骤搭建。

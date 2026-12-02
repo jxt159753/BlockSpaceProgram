@@ -1,5 +1,7 @@
 # #393 单人测试记录
 
+第二轮记录比较了延迟创建区块渲染缓冲前后的三趟原版小船航程，还包含增强动力大船从发射台进入轨道空间的记录。逐次的交接帧、交接刻、区块视图分配量和光影结果见 [区块渲染缓冲复测](terrain-buffers/README.md)。
+
 基线为 `8f577d09ddaf932614f0918ecbd0331cfa11d976`，只加计时器和测试夹具。Minecraft 1.21.1、NeoForge 21.1.267、Sable 2.0.6，Temurin Java 21.0.13，堆上限 6 GiB。测试机为 Linux 云实例，Intel Xeon Platinum 8573C，5 个可见 CPU，CPU 配额相当于 4 核，内存上限 16 GiB。OpenGL 使用 Mesa 25.0.7 llvmpipe 软件渲染。窗口 854 × 480，帧率上限 120，关闭垂直同步，模拟距离 5。新建默认地形世界，种子 67。原版视距为 12。
 
 ## 发射台样船
@@ -74,6 +76,8 @@ Run Minecraft 1.21.1 with NeoForge 21.1.267, Sable 2.0.6 and BlockSpaceProgram 0
 RenderSection construction during a dimension switch on an integrated server
 
 Use Minecraft 1.21.1 with NeoForge 21.1.267, BlockSpaceProgram 0.3.0 and Sable 2.0.6. Use the vanilla renderer at 12 chunks and create a default world with seed 67. Ascend through the dimension boundary at 6,000 m with a crewed rocket. The renderer switches to an empty orbit dimension while the integrated server runs. With llvmpipe, the frame containing the switch lasted 324.35 ms in one recording and 227.99 ms in another. Samples include `ViewArea.createSections`, `SectionRenderDispatcher.RenderSection.<init>` and `RenderSection.cancelTasks`. BlockSpaceProgram already defers GPU buffer allocation for these sections. The timings include other work on the same frame. [Before](before-vanilla-powered-small/hitches.csv) · [After](after-vanilla-powered-small/hitches.csv)
+
+A subsequent three-flight comparison measured 15,000 sections per view. Capturing the layer list once per view and delaying Java buffer creation reduced median render-thread allocations across release and creation from 19.78 to 9.83 MiB. The median whole switch frame went from 200.25 to 111.09 ms. The development run includes two stocked launch pads for reproduction. [Measurements](terrain-buffers/README.md) · [Launch pads](../README.md#复现增强动力补测)
 
 ## Iris 上游报告草稿
 
