@@ -743,7 +743,7 @@ public final class SableShipFlight implements ShipFlightControl {
         next.pressedKeys = pressedKeys;
         next.stageRequested = stageRequested;
         try {
-            next.inheritHandoffControls(controls, rotation, new Quaterniond(after.orientation()).mul(pilotRotation()));
+            next.inheritHandoffControls(controls, rotation, after.orientation());
         } catch (RuntimeException error) {
             next.removeForOrbit();
             throw error;
@@ -810,7 +810,7 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     public void inheritHandoffControls(ShipFlightControls source, Quaterniondc rotation) {
-        inheritHandoffControls(source, rotation, controlOrientation());
+        inheritHandoffControls(source, rotation, shipOrientation());
     }
 
     private void inheritHandoffControls(ShipFlightControls source, Quaterniondc rotation, Quaterniondc orientation) {
@@ -1192,16 +1192,8 @@ public final class SableShipFlight implements ShipFlightControl {
         return ship.getFirstPassenger() instanceof ServerPlayer player && player.isAlive() && !player.isSpectator();
     }
 
-    private Quaterniond pilotRotation() {
-        if (!hasPilot()) {
-            return new Quaterniond();
-        }
-        var pod = ship.design().nodes().get(ship.assignedSeat(ship.getFirstPassenger()).node());
-        return new Quaterniond(PartPose.orientation(pod.pose().rotation())).normalize();
-    }
-
-    private Quaterniond controlOrientation() {
-        return new Quaterniond(body.subLevel().logicalPose().orientation()).mul(pilotRotation());
+    private Quaterniondc shipOrientation() {
+        return body.subLevel().logicalPose().orientation();
     }
 
     public void setMotion(Motion motion) {
@@ -1417,12 +1409,13 @@ public final class SableShipFlight implements ShipFlightControl {
 
     @Override
     public void setAttitudeMode(AttitudeMode mode) {
-        controls.setAttitudeMode(mode, controlOrientation());
+        controls.setAttitudeMode(mode, shipOrientation());
     }
 
     @Override
     public void holdAttitude(double pitch, double yaw, double roll) {
-        controls.setAttitudeMode(AttitudeMode.HOLD, ShipFlightControls.heading(pitch, yaw, roll));
+        var target = ShipFlightControls.heading(pitch, yaw, roll).div(ship.pilotToShipRotation());
+        controls.setAttitudeMode(AttitudeMode.HOLD, target);
     }
 
     @Override
@@ -1471,7 +1464,7 @@ public final class SableShipFlight implements ShipFlightControl {
 
     @Override
     public boolean releaseRemote(BooleanSupplier connection) {
-        if (!controls.releaseRemote(connection, controlOrientation())) {
+        if (!controls.releaseRemote(connection, shipOrientation())) {
             return false;
         }
         setRemoteTicket(false);
@@ -1484,7 +1477,7 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     private void checkRemoteControl() {
-        if (controls.checkConnection(controlOrientation())) {
+        if (controls.checkConnection(shipOrientation())) {
             setRemoteTicket(false);
         }
     }
@@ -2229,7 +2222,7 @@ public final class SableShipFlight implements ShipFlightControl {
         var impulse = new Vector3d();
         var moment = new Vector3d();
         double throttle = controls.resolveThrottle(keys, linearVelocity.y, hoverAcceleration, maxUpAcceleration, maxThrustToWeight);
-        var podRotation = pilotRotation();
+        var pilotToShip = ship.pilotToShipRotation();
         // The local physics velocity omits the orbital frame's translation around the planet.
         var attitudeVelocity = orbitalGravity == null ? linearVelocity : vector(orbitalVelocity).add(linearVelocity);
         double wheelTorque = state.wheelTorque();
@@ -2238,15 +2231,15 @@ public final class SableShipFlight implements ShipFlightControl {
         var center = new Vector3d(massData.getCenterOfMass()).sub(origin.getX(), origin.getY(), origin.getZ());
         long tick = subLevel.getLevel().getServer().getTickCount();
         var rcsTorque = controls.rcsEnabled() ? state.attitudeRcs(tick, center) : AttitudeRateController.JetTorque.NONE;
-        var authority = new AttitudeRateController.Authority(massData.getInertiaTensor(), podRotation, wheelTorque, rcsTorque);
+        var authority = new AttitudeRateController.Authority(massData.getInertiaTensor(), pilotToShip, wheelTorque, rcsTorque);
         var limits = new AttitudeRateController.Limits(Math.toRadians(ShipServerConfig.ATTITUDE_STOP_DEGREES.get()),
                 Math.toRadians(ShipServerConfig.ATTITUDE_RATE_CAP_DEGREES_PER_SECOND.get()));
-        var acceleration = controls.resolveAttitudeAcceleration(keys, new Quaterniond(orientation).mul(podRotation), orientation,
+        var acceleration = controls.resolveAttitudeAcceleration(keys, orientation,
                 attitudeVelocity, angularVelocity, seconds, limits, authority);
         var wheel = massData.getInertiaTensor().transform(acceleration);
         ShipRcs.Command rcs = null;
         if (controls.rcsEnabled()) {
-            var translation = podRotation.transform(controls.resolveTranslation(keys));
+            var translation = pilotToShip.transform(controls.resolveTranslation(keys));
             rcs = state.rcsCommand(tick, center, translation, wheel, wheelTorque);
         }
         var rcsImpulse = new Vector3d();

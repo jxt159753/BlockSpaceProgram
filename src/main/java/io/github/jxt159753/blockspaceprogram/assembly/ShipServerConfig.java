@@ -21,6 +21,7 @@ public final class ShipServerConfig {
     static final ModConfigSpec.DoubleValue ATTITUDE_RATE_CAP_DEGREES_PER_SECOND;
     static final ModConfigSpec.DoubleValue FUEL_TRANSFER_RATE;
     static final ModConfigSpec.DoubleValue IMPACT_PENETRATION_SECONDS;
+    public static final ModConfigSpec.BooleanValue ALLOW_RETURN_HOME;
     public static final ModConfigSpec.IntValue MAX_HULL_BLOCKS;
     static final ModConfigSpec.DoubleValue AERO_TORQUE_MULTIPLIER;
     static final ModConfigSpec.DoubleValue DEFAULT_HEAT_RESISTANCE;
@@ -65,6 +66,8 @@ public final class ShipServerConfig {
         IMPACT_PENETRATION_SECONDS = builder.comment("Multiply excess normal impact speed by this many seconds to get penetration depth in metres.",
                         "0 limits damage to the directly struck nodes.")
                 .defineInRange("impact_penetration_seconds", 0.1, 0.0, 1.0);
+        ALLOW_RETURN_HOME = builder.comment("Allow players in orbital space or on another celestial body to return to their respawn point.")
+                .define("allow_return_home", true);
         builder.pop();
         builder.push("hull");
         MAX_HULL_BLOCKS = builder.comment("Maximum blocks in a connected hull or fuel tank group.")

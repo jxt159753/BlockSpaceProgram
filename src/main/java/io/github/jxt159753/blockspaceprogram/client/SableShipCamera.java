@@ -196,9 +196,10 @@ public final class SableShipCamera {
     }
 
     @Nullable
-    static Vec3 shipNose(AssembledShipEntity ship, float partialTick) {
+    static Vec3 pilotUp(AssembledShipEntity ship, float partialTick) {
         if (Sable.HELPER.getContaining(ship) instanceof ClientSubLevel plot) {
-            var nose = plot.renderPose(partialTick).orientation().transformPositiveY(new Vector3d());
+            var nose = ship.pilotToShipRotation().transformPositiveY(new Vector3d());
+            plot.renderPose(partialTick).orientation().transform(nose);
             return new Vec3(nose.x, nose.y, nose.z);
         }
         return null;

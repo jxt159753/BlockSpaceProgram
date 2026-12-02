@@ -1,0 +1,5 @@
+scene,lobe,vertices,direction_x,direction_z,clearance_after_m,mesh_preserved
+panel-smooth-3,0,1632,-0.316669,-0.948536,1.647072,true
+panel-smooth-3,1,1632,0.316669,0.948536,1.647072,true
+panel-smooth-5,0,1824,-0.179003,-0.983848,1.202838,true
+panel-smooth-5,1,1824,0.179003,0.983848,1.202838,true

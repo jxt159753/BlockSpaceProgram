@@ -69,7 +69,8 @@ public record ShipWrenchSettings(Mode mode, Scope scope, DyeColor color, Rotatio
     }
 
     public enum Mode implements StringRepresentable {
-        ASSEMBLE("assemble"), DISASSEMBLE("disassemble"), VIEW("view"), SHAPE("shape"), PAINT("paint"), ROTATE("rotate");
+        ASSEMBLE("assemble"), DISASSEMBLE("disassemble"), VIEW("view"), SHAPE("shape"), PAINT("paint"), ROTATE("rotate"),
+        EXTRUDE("extrude");
 
         private final String name;
 
