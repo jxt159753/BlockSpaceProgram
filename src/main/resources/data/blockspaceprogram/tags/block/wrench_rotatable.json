@@ -1,0 +1,17 @@
+{
+  "replace": false,
+  "values": [
+    "blockspaceprogram:command_seat",
+    "blockspaceprogram:stack_interface",
+    "blockspaceprogram:separation_interface",
+    "blockspaceprogram:fairing_base",
+    "blockspaceprogram:docking_interface",
+    "blockspaceprogram:attachment_face",
+    "blockspaceprogram:combustion_chamber",
+    "blockspaceprogram:nozzle_segment",
+    "blockspaceprogram:landing_leg",
+    "blockspaceprogram:rcs_quad",
+    "blockspaceprogram:separator_tank",
+    "blockspaceprogram:interstage_shroud"
+  ]
+}

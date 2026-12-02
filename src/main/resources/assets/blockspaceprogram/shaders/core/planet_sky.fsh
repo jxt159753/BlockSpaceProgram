@@ -52,6 +52,7 @@ const vec2 CLOUD_THRESHOLDS = vec2(0.47, 0.66);
 const vec3 WATER_GLINT = vec3(1.0, 0.91, 0.75);
 const vec3 SOLAR_HALO = vec3(1.0, 0.77, 0.49);
 const vec2 SOLAR_HALO_STRENGTH = vec2(0.44, 0.11);
+const float HORIZON_ROUNDING_TOLERANCE = 2e-7;
 
 vec3 atmosphere(vec3 ray) {
     float daylight = smoothstep(-0.18, 0.15, LightDirection.y);
@@ -353,7 +354,11 @@ void main() {
     float radiusSquared = Radius * Radius;
     float discriminant = radiusSquared - distanceSquared;
     float pixelWidth = max(fwidth(discriminant), 1e-10);
-    float coverage = alongRay > 0.0 ? clamp(0.5 + discriminant / pixelWidth, 0.0, 1.0) : 0.0;
+    bool localAirless = Mode == 5;
+    // Cover the local airless horizon fully, including rounding in the normalized ray.
+    float edgeCoverage = localAirless ? step(-Horizon - HORIZON_ROUNDING_TOLERANCE, alongRay)
+            : clamp(0.5 + discriminant / pixelWidth, 0.0, 1.0);
+    float coverage = alongRay > 0.0 ? edgeCoverage : 0.0;
     bool atmospheric = Mode == 2 || Mode == 4;
     // Evaluate ray derivatives before the non-uniform disk and horizon tests.
     float rayStep = Mode == 3 ? 0.0 : max(length(dFdx(ray)), length(dFdy(ray)));
@@ -366,7 +371,7 @@ void main() {
     float shellDiscriminant = outerRadius * outerRadius - distanceSquared;
     bool inShell = atmospheric && outerRadius > Radius && shellDiscriminant > 0.0
                 && (alongRay > 0.0 || outerRadius > 1.0);
-    if (ray.y < Horizon || (coverage == 0.0 && !inHalo && !inShell)) {
+    if ((!localAirless && ray.y < Horizon) || (coverage == 0.0 && !inHalo && !inShell)) {
         discard;
     }
 
@@ -389,6 +394,9 @@ void main() {
 
     float depth = sqrt(max(0.0, discriminant));
     float distance = alongRay - depth;
+    if (localAirless) {
+        distance = max(0.0, distance);
+    }
     vec3 color = vec3(0.0);
     if (coverage > 0.0) {
         vec3 normal = normalize(ray * distance - BodyDirection);
@@ -403,8 +411,9 @@ void main() {
             // A pixel spans more of the surface near the limb. The square-root bound
             // accounts for curvature at tangency, where the linear estimate diverges.
             float projectedStep = rayStep * distance / Radius;
-            float footprint = projectedStep / max(viewCosine, sqrt(projectedStep));
-            if (Mode == 1) {
+            float footprint = localAirless && projectedStep == 0.0 ? 0.0
+                    : projectedStep / max(viewCosine, sqrt(projectedStep));
+            if (Mode == 1 || localAirless) {
                 // Lommel-Seeliger, normalized to a uniform disk at full phase.
                 float reflected = 2.0 * light / max(light + viewCosine, 1e-4);
                 // Limit the grazing-angle gain to keep albedo detail visible from close orbit.
@@ -418,9 +427,9 @@ void main() {
     }
 
     vec3 sky = Mode == 4 || SkyDensity <= 0.0 ? vec3(0.0) : atmosphere(ray);
-    // The globe fills the edge of the loaded ground sooner on steep rays. Keep the
-    // horizon transition broad and interpolate continuously from 30 to 45 degrees below it.
-    float bodyOpacity = mix(BodyOpacity.x, BodyOpacity.y, smoothstep(0.5, 0.70710678, -ray.y));
+    // The local atmospheric globe fills the edge of the loaded ground sooner on steep rays.
+    // Keep its horizon transition broad and interpolate from 30 to 45 degrees below it.
+    float bodyOpacity = Mode == 4 ? mix(BodyOpacity.x, BodyOpacity.y, smoothstep(0.5, 0.70710678, -ray.y)) : 1.0;
     if (inShell) {
         Air air = traceAtmosphere(ray, alongRay, shellDiscriminant, distance, coverage);
         float opacity = 1.0 - (1.0 - coverage) * air.transmission.b;

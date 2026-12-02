@@ -48,6 +48,7 @@ public final class PlanetSkyClient {
     private static final int ATMOSPHERIC_BODY = 2;
     private static final int STAR = 3;
     private static final int LOCAL_ATMOSPHERIC_GLOBE = 4;
+    private static final int LOCAL_AIRLESS_GLOBE = 5;
     private static final double SUN_RADIUS = Math.sin(Math.toRadians(1.5));
     private static final double CLOUD_REVOLUTION_SECONDS = 72_000;
     private static final Vec3 NADIR = new Vec3(0, -1, 0);
@@ -310,14 +311,15 @@ public final class PlanetSkyClient {
             return false;
         }
         double altitude = planet == null ? 0 : position.y - planet.seaLevel();
-        double cloudAltitude = planet != null && planet.hasAtmosphere() ? level.effects().getCloudHeight() - planet.seaLevel() : 0;
+        boolean hasAtmosphere = planet != null && planet.hasAtmosphere();
+        double cloudAltitude = hasAtmosphere ? level.effects().getCloudHeight() - planet.seaLevel() : 0;
         int distanceInBlocks = viewDistance();
-        float globeOpacity = planet == null ? 0 : AscentSky.globeOpacity(altitude, distanceInBlocks, cloudAltitude);
-        float nadirOpacity = planet == null ? 0 : AscentSky.nadirOpacity(altitude, distanceInBlocks);
+        float globeOpacity = planet == null ? 0 : AscentSky.globeOpacity(altitude, distanceInBlocks, cloudAltitude, hasAtmosphere);
+        float nadirOpacity = planet == null ? 0 : AscentSky.nadirOpacity(altitude, distanceInBlocks, hasAtmosphere);
         double radius = home != null ? home.radius() : planet == null ? 0 : planet.radius();
         double distance = radius + Math.max(altitude, 0);
         double ratio = planet == null ? 0 : radius / distance;
-        float horizon = region != null ? -1.0F : (float) -Math.sqrt(1 - ratio * ratio);
+        float horizon = region != null ? -1.0F : AscentSky.horizonY(ratio);
         Vec3 sun;
         if (observer == null) {
             double angle = level.getSunAngle(partialTick);
@@ -361,7 +363,7 @@ public final class PlanetSkyClient {
             } else if (globeOpacity > 0) {
                 shader.safeGetUniform("BodyOpacity").set(globeOpacity, nadirOpacity);
                 shader.safeGetUniform("Horizon").set(-1.0F);
-                drawBody(new Disc(planet.hasAtmosphere() ? LOCAL_ATMOSPHERIC_GLOBE : ROCKY_BODY, NADIR,
+                drawBody(new Disc(hasAtmosphere ? LOCAL_ATMOSPHERIC_GLOBE : LOCAL_AIRLESS_GLOBE, NADIR,
                         new Vec3(0, 1, 0), radius, distance, altitude, dimension, planet, 0), false);
             }
         } finally {
@@ -437,14 +439,18 @@ public final class PlanetSkyClient {
             Vec3 center = system.bodyState(body.id(), seconds).position();
             Vec3 displacement = center.subtract(observer.position());
             double distance = displacement.length();
-            if (distance > body.radius()) {
-                var properties = PlanetFlightProperties.clientIn(body.id());
-                boolean atmospheric = properties == null ? body.id().equals(OrbitalSystem.MOTHER_PLANET) : properties.hasAtmosphere();
-                int mode = atmospheric ? (local ? LOCAL_ATMOSPHERIC_GLOBE : ATMOSPHERIC_BODY) : ROCKY_BODY;
+            var properties = PlanetFlightProperties.clientIn(body.id());
+            boolean atmospheric = properties == null ? body.id().equals(OrbitalSystem.MOTHER_PLANET) : properties.hasAtmosphere();
+            boolean localAirless = local && !atmospheric;
+            // An observer at or below sea level is projected onto the body's surface.
+            if (distance > body.radius() || localAirless) {
+                int mode = atmospheric ? (local ? LOCAL_ATMOSPHERIC_GLOBE : ATMOSPHERIC_BODY)
+                        : (localAirless ? LOCAL_AIRLESS_GLOBE : ROCKY_BODY);
                 Vec3 direction = observer.toLocal(displacement.scale(1 / distance));
                 Vec3 primeMeridian = observer.toLocal(PlanetFrame.primeMeridian(system, body, seconds));
                 double altitude = (eye == observer.position() ? distance : eye.distanceTo(center)) - body.radius();
-                visible.add(new Disc(mode, direction, primeMeridian, body.radius(), distance, altitude, body.id(),
+                double globeDistance = localAirless ? Math.max(distance, body.radius()) : distance;
+                visible.add(new Disc(mode, direction, primeMeridian, body.radius(), globeDistance, altitude, body.id(),
                         properties, local || localDimension == null ? PlanetFrame.worldWidth(body) : 0));
             }
         }
@@ -468,7 +474,11 @@ public final class PlanetSkyClient {
         shader.setSampler("LoadedSurfaceFade", null);
         var appearance = appearance(disc.dimension());
         double relativeRadius = disc.radius() / disc.distance();
-        if (disc.mode() == ROCKY_BODY) {
+        if (disc.mode() == LOCAL_AIRLESS_GLOBE) {
+            // Compute the cutoff before rounding the radius ratio for the shader.
+            shader.safeGetUniform("Horizon").set(AscentSky.horizonY(relativeRadius));
+        }
+        if (disc.mode() == ROCKY_BODY || disc.mode() == LOCAL_AIRLESS_GLOBE) {
             setColor("HighlandColor", appearance.moonSurface().highlandColor());
             setColor("MareColor", appearance.moonSurface().mareColor());
         } else {

@@ -1,8 +1,11 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
+import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings.Mode;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings.RotationDirection;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
+import net.minecraft.core.Direction;
 import net.minecraft.world.item.DyeColor;
 import org.junit.Test;
 
@@ -12,7 +15,7 @@ import static org.junit.Assert.assertNull;
 public class ShipWrenchSettingsTest {
     @Test
     public void roundTripsPaintSettings() {
-        var settings = new ShipWrenchSettings(Mode.PAINT, Scope.LAYER, DyeColor.RED);
+        var settings = new ShipWrenchSettings(Mode.PAINT, Scope.LAYER, DyeColor.RED, RotationDirection.UP);
         var data = ShipWrenchSettings.CODEC.encodeStart(JsonOps.INSTANCE, settings).getOrThrow();
 
         assertEquals("paint", data.getAsJsonObject().get("mode").getAsString());
@@ -22,14 +25,50 @@ public class ShipWrenchSettingsTest {
     }
 
     @Test
+    public void roundTripsRelativeDirection() {
+        var settings = new ShipWrenchSettings(Mode.ROTATE, Scope.LAYER, DyeColor.WHITE, RotationDirection.LEFT);
+        var data = ShipWrenchSettings.CODEC.encodeStart(JsonOps.INSTANCE, settings).getOrThrow();
+
+        assertEquals("left", data.getAsJsonObject().get("direction").getAsString());
+        assertEquals(settings, ShipWrenchSettings.CODEC.parse(JsonOps.INSTANCE, data).getOrThrow());
+        assertEquals(settings, ShipWrenchSettings.fromIds(5, 1, 0, 4));
+    }
+
+    @Test
+    public void defaultsMissingOrUnreadableDirection() {
+        var data = JsonParser.parseString("""
+                {"mode":"paint","scope":"layer","color":"red"}
+                """).getAsJsonObject();
+        var expected = new ShipWrenchSettings(Mode.PAINT, Scope.LAYER, DyeColor.RED, RotationDirection.UP);
+
+        assertEquals(expected, ShipWrenchSettings.CODEC.parse(JsonOps.INSTANCE, data).getOrThrow());
+        data.addProperty("direction", "sideways");
+        assertEquals(expected, ShipWrenchSettings.CODEC.parse(JsonOps.INSTANCE, data).getOrThrow());
+    }
+
+    @Test
+    public void resolvesDirectionsAgainstCurrentHorizontalFacing() {
+        assertEquals(Direction.EAST, RotationDirection.FRONT.resolve(Direction.EAST));
+        assertEquals(Direction.NORTH, RotationDirection.FRONT.resolve(Direction.NORTH));
+        assertEquals(Direction.WEST, RotationDirection.BACK.resolve(Direction.EAST));
+        assertEquals(Direction.NORTH, RotationDirection.LEFT.resolve(Direction.EAST));
+        assertEquals(Direction.SOUTH, RotationDirection.RIGHT.resolve(Direction.EAST));
+        assertEquals(Direction.UP, RotationDirection.UP.resolve(Direction.WEST));
+        assertEquals(Direction.DOWN, RotationDirection.DOWN.resolve(Direction.SOUTH));
+    }
+
+    @Test
     public void rejectsInvalidNetworkIds() {
-        assertEquals(ShipWrenchSettings.DEFAULT, ShipWrenchSettings.fromIds(0, 0, 0));
-        assertEquals(new ShipWrenchSettings(Mode.PAINT, Scope.GROUP, DyeColor.BLACK), ShipWrenchSettings.fromIds(4, 2, 15));
-        assertNull(ShipWrenchSettings.fromIds(-1, 0, 0));
-        assertNull(ShipWrenchSettings.fromIds(5, 0, 0));
-        assertNull(ShipWrenchSettings.fromIds(0, -1, 0));
-        assertNull(ShipWrenchSettings.fromIds(0, 3, 0));
-        assertNull(ShipWrenchSettings.fromIds(0, 0, -1));
-        assertNull(ShipWrenchSettings.fromIds(0, 0, 16));
+        assertEquals(ShipWrenchSettings.DEFAULT, ShipWrenchSettings.fromIds(0, 0, 0, 0));
+        assertEquals(new ShipWrenchSettings(Mode.PAINT, Scope.GROUP, DyeColor.BLACK, RotationDirection.UP),
+                ShipWrenchSettings.fromIds(4, 2, 15, 0));
+        assertNull(ShipWrenchSettings.fromIds(-1, 0, 0, 0));
+        assertNull(ShipWrenchSettings.fromIds(6, 0, 0, 0));
+        assertNull(ShipWrenchSettings.fromIds(0, -1, 0, 0));
+        assertNull(ShipWrenchSettings.fromIds(0, 3, 0, 0));
+        assertNull(ShipWrenchSettings.fromIds(0, 0, -1, 0));
+        assertNull(ShipWrenchSettings.fromIds(0, 0, 16, 0));
+        assertNull(ShipWrenchSettings.fromIds(0, 0, 0, -1));
+        assertNull(ShipWrenchSettings.fromIds(0, 0, 0, 6));
     }
 }

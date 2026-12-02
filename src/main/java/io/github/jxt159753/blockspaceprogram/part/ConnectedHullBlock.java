@@ -112,6 +112,10 @@ public abstract class ConnectedHullBlock extends Block {
         return ItemInteractionResult.sidedSuccess(level.isClientSide);
     }
 
+    public static boolean canEdit(Level level, Player player, Collection<BlockPos> positions) {
+        return player.getAbilities().mayBuild && positions.stream().allMatch(pos -> level.mayInteract(player, pos));
+    }
+
     public static <T extends Comparable<T>> boolean edit(ServerLevel level, Player player,
             Map<BlockPos, BlockState> blocks, Property<T> property, T value) {
         return edit(level, player, blocks, state -> state.setValue(property, value));
@@ -139,7 +143,7 @@ public abstract class ConnectedHullBlock extends Block {
 
     private static boolean edit(ServerLevel level, Player player, Map<BlockPos, BlockState> blocks,
             UnaryOperator<BlockState> operation) {
-        if (!player.getAbilities().mayBuild || blocks.keySet().stream().anyMatch(pos -> !level.mayInteract(player, pos))) {
+        if (!canEdit(level, player, blocks.keySet())) {
             return false;
         }
         boolean changed = false;

@@ -8,6 +8,7 @@ import dev.ryanhcode.sable.mixinterface.player_freezing.PlayerFreezeExtension;
 import dev.ryanhcode.sable.network.packets.tcp.ClientboundFreezePlayerPacket;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings.Mode;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import net.minecraft.core.BlockPos;
@@ -56,11 +57,12 @@ final class SableHullInteractions {
             var pos = event.getPos();
             var stack = event.getItemStack();
             boolean emptyHands = player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty();
-            boolean appearanceEdit = stack.getItem() instanceof DyeItem
-                    || stack.is(BlockSpaceProgram.SHIP_ASSEMBLER.get()) && ShipWrenchSettings.get(stack).mode().editsHull();
-            boolean flyingPanel = (emptyHands || appearanceEdit) && level.getBlockState(pos).getBlock() instanceof ConnectedHullBlock
+            var mode = stack.is(BlockSpaceProgram.SHIP_ASSEMBLER.get()) ? ShipWrenchSettings.get(stack).mode() : null;
+            boolean appearanceEdit = stack.getItem() instanceof DyeItem || mode != null && mode.editsHull();
+            boolean lockedHull = (mode == Mode.ROTATE
+                    || (emptyHands || appearanceEdit) && level.getBlockState(pos).getBlock() instanceof ConnectedHullBlock)
                     && inSubLevel(level, pos);
-            if (flyingPanel && appearanceEdit) {
+            if (lockedHull && appearanceEdit) {
                 notifyPlayer(player);
                 event.setCancellationResult(InteractionResult.CONSUME);
                 event.setCanceled(true);
@@ -70,7 +72,7 @@ final class SableHullInteractions {
             if (result != InteractionResult.PASS) {
                 event.setCancellationResult(result);
                 event.setCanceled(true);
-            } else if (flyingPanel) {
+            } else if (lockedHull) {
                 event.setUseBlock(TriState.FALSE);
             }
         }

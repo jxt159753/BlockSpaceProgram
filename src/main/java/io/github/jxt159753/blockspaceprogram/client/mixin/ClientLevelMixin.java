@@ -26,14 +26,17 @@ abstract class ClientLevelMixin implements LevelTimeAccess {
     @Shadow @Final private LevelRenderer levelRenderer;
 
     @Inject(method = "setBlocksDirty", at = @At("TAIL"))
-    private void bsp$updateSurfaceColumn(BlockPos pos, BlockState oldState, BlockState newState, CallbackInfo ci) {
-        LoadedSurface.blockChanged((ClientLevel) (Object) this, pos);
+    private void bsp$onBlockChanged(BlockPos pos, BlockState oldState, BlockState newState, CallbackInfo ci) {
+        var level = (ClientLevel) (Object) this;
+        LoadedSurface.blockChanged(level, pos);
+        if (oldState != newState) {
+            ShipWrenchClient.blockChanged(level, pos);
+        }
     }
 
     @Inject(method = "setBlocksDirty", at = @At("TAIL"))
     private void bsp$updateContextModels(BlockPos pos, BlockState oldState, BlockState newState, CallbackInfo ci) {
         var level = (ClientLevel) (Object) this;
-        ShipWrenchClient.blockChanged(level, pos);
         int x = pos.getX(), y = pos.getY(), z = pos.getZ();
         if (!bsp$crossesSecondNeighbor(x) && !bsp$crossesSecondNeighbor(y) && !bsp$crossesSecondNeighbor(z)) {
             return;

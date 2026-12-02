@@ -4,14 +4,19 @@ package io.github.jxt159753.blockspaceprogram.client;
 public final class AscentSky {
     private AscentSky() {}
 
-    static float globeOpacity(double altitude, double viewDistance, double cloudAltitude) {
+    static float globeOpacity(double altitude, double viewDistance, double cloudAltitude, boolean hasAtmosphere) {
+        if (!hasAtmosphere) return 1;
         // At shallow angles the horizon is already outside the loaded terrain near the cloud deck.
         double horizonDistance = cloudAltitude > 0 ? Math.min(viewDistance, 1.5 * cloudAltitude) : viewDistance;
         return smooth((altitude / horizonDistance - 0.25) / 2.5);
     }
 
-    static float nadirOpacity(double altitude, double viewDistance) {
-        return smooth(altitude / viewDistance - 0.25);
+    static float nadirOpacity(double altitude, double viewDistance, boolean hasAtmosphere) {
+        return hasAtmosphere ? smooth(altitude / viewDistance - 0.25) : 1;
+    }
+
+    static float horizonY(double radiusRatio) {
+        return (float) -Math.sqrt(1 - radiusRatio * radiusRatio);
     }
 
     static float skyDensity(float density, float globeOpacity) {
