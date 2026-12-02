@@ -108,8 +108,9 @@ final class AssemblyViewport {
         var inverse = new Quaternionf(frame.view()).conjugate();
         Vec3 center = frame.center();
         float reach = Math.max(1024, (float) (frame.bounds().getSize() + 1) * 2);
-        Vec3 start = center.add(new Vec3(inverse.transform(new Vector3f(rayX, rayY, -reach))));
-        Vec3 end = center.add(new Vec3(inverse.transform(new Vector3f(rayX, rayY, reach))));
+        // The viewport looks toward -Z in view space.
+        Vec3 start = center.add(new Vec3(inverse.transform(new Vector3f(rayX, rayY, reach))));
+        Vec3 end = center.add(new Vec3(inverse.transform(new Vector3f(rayX, rayY, -reach))));
         Hit closest = null;
         double distance = Double.POSITIVE_INFINITY;
         for (ShipDesign.Branch branch : design.tree(Set.of())) {
@@ -163,9 +164,11 @@ final class AssemblyViewport {
                 Math.max(center.z - bounds.minZ, bounds.maxZ - center.z)).length() + 0.05;
         pose.pushPose();
         pose.translate(x + width / 2.0, y + height / 2.0, SCENE_Z);
-        pose.scale(frame.zoom(), -frame.zoom(), -frame.zoom());
-        // Keep geometry between the background and the GUI overlay at any viewing angle.
-        // Only the position matrix needs depth compression. Lighting still uses the original normals.
+        // Larger GUI Z is closer to the viewer, matching view-space Z.
+        pose.scale(frame.zoom(), -frame.zoom(), frame.zoom());
+        // Preserve the normal orientation used by the inventory lights.
+        pose.last().normal().scale(1, 1, -1);
+        // Compress position depth to fit between the background and the GUI overlay.
         pose.last().pose().scale(1, 1, (float) Math.min(1, SCENE_DEPTH / (frame.zoom() * depthRadius)));
         pose.mulPose(frame.view());
         pose.translate(-center.x, -center.y, -center.z);
