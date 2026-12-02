@@ -19,6 +19,7 @@ repositories {
         content {
             includeModule 'maven.modrinth', 'T9PomCSv'
             includeModule 'maven.modrinth', 'CdjG7l5z'
+            includeModule 'maven.modrinth', 'Xs0XTOVv'
         }
     }
     maven {
@@ -55,6 +56,7 @@ dependencies {
     compileOnly 'dev.ryanhcode.sable-companion:sable-companion-common-1.21.1:1.6.0'
     compileOnly "cc.tweaked:cc-tweaked-1.21.1-forge-api:${cc_tweaked_version}"
     compileOnly('dev.ftb.mods:ftb-teams-neoforge:2101.1.12') { transitive = false }
+    compileOnly 'maven.modrinth:Xs0XTOVv:LTP8vW3B' // Distant Horizons API 7.2.0 (LGPL-3.0-only)
     add(exoticWorldsBundle.name, 'maven.modrinth:CdjG7l5z:J0AlHSdN')
     compileOnly files(extractedMods.map { it.file(exoticWorldsJarName) }).builtBy(extractExoticWorlds)
     testImplementation 'junit:junit:4.13.2'
@@ -198,11 +200,6 @@ if (providers.gradleProperty('smoothBlockTanks').isPresent()) {
     apply from: 'experiments/smooth-block-tanks/smooth-block-tanks.gradle'
 }
 
-if (providers.gradleProperty('chamberSquares').isPresent()) {
-    apply from: 'experiments/chamber-squares/chamber-squares.gradle'
-}
-
-
 if (providers.gradleProperty('fuelTransfer').isPresent()) {
     apply from: 'experiments/fuel-transfer/fuel-transfer.gradle'
 }
@@ -211,12 +208,16 @@ if (providers.gradleProperty('orbitMap3d').isPresent()) {
     apply from: 'experiments/orbit-map-3d/orbit-map-3d.gradle'
 }
 
-if (providers.gradleProperty('distantHorizons').isPresent()) {
-    apply from: 'experiments/distant-horizons/distant-horizons.gradle'
+if (providers.gradleProperty('moonAlbedo').isPresent()) {
+    apply from: 'experiments/moon-albedo/moon-albedo.gradle'
 }
 
 if (providers.gradleProperty('seamlessHandoff').isPresent()) {
     apply from: 'experiments/seamless-handoff/seamless-handoff.gradle'
+}
+
+if (providers.gradleProperty('shaderPackTint').isPresent()) {
+    apply from: 'experiments/shader-pack-tint/shader-pack-tint.gradle'
 }
 
 if (providers.gradleProperty('shipBatchBuild').isPresent()) {

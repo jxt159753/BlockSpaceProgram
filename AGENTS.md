@@ -51,6 +51,8 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 光滑外壳（#272）是绕一条轴线旋转的剖面，作为节点存进零件图，只存种类和剖面。网格、质量采样和六向投影都从剖面重新生成。剖面计算放在 `part` 包，不引用 Minecraft 类型。
 - 外壳有三种。级间段（#290）在组装时于竖直的分离面上自动生成，挂在下一级上。整流罩（#292）由 `fairing_base` 包络其上方的载荷，分成两瓣，共用一个分离级。程序化储箱（#293）在装配台按直径和长度生成，是带碰撞格的烘焙零件。
 - 级间段和整流罩没有碰撞格，质量经 `ShipCollisionBody.AirMass` 加到最近的整格中心。落地拆回方块时，它们不放回方块，下次组装时重新生成。外壳节点计入 63 个节点的合计，不计入设施的零件数上限。`interstage_shroud` 和方块整流罩保留到 #290、#292、#293 验收后，再决定是否删除。
+- 方块储箱的光滑外形（#325、#361）只影响外观，不是零件图中的外壳节点。`fuel_tank` 和 `separator_tank` 的外形有方形、圆角、光滑三档，另有内部状态 `hidden`。在一个船体节点中，同一层实心 n×n 的光滑储箱构成有效层，上下相触且同轴的有效层连成外壳，直径为 n m，宽度变化处的锥面放在宽层内。外壳不跨可分离连接，不另存字段，读档、蓝图和同步时从方块状态重新识别。识别规则是 `part` 包中的纯计算，服务端和客户端共用。容量、质量、碰撞、气动和耐热都按方块计算。
+- 生成 Sable 子层级时，光滑有效层的方块放成 `hidden`，模型为空，由飞船实体画外壳。落地拆回时按零件图放回光滑方块。`hidden` 出现在子层级以外时，服务端把它改回光滑。
 - Sable 子层级、飞船实体存档、轨道层快照和蓝图都保存或生成自零件图。不从子层级反向读取方块。落地静止的飞船拆回方块时（#199），同样按零件图放回方块和零件实体。
 - 组装船体时，从点击的方块沿面相连扩散，遇到空气、可替换方块、流体和 `#blockspaceprogram:hull_boundary` 时停下（#265）。这个标签默认包含发射台、脚手架和天然地形，整合包可以加入其他模组的地形方块。
 - 船体方块与烘焙零件按同一套规则提供质量和功能属性（#194）。汇总计算放在 `part` 包，与尺寸无关，烘焙和船体共用。船体节点的汇总在组装时写入零件图，之后不随数据包变化。含 `command_seats` 方块的船体节点可以作指令节点。
@@ -118,6 +120,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
   - 客户端缓存在 `<游戏目录>/blockspaceprogram/surface_maps/`（#90），保存服务端发来的原始生物群系网格，不保存上色后的贴图。
 - 颜色图按「清单加请求」发送。外观参数用 `sky_appearance` 载荷同步。这些载荷都在 `sky` 包中，用 `optional()` 注册。旧客户端和旧服务端都能连接。`sky_atmospheres` 载荷的格式不变。
 - 颜色图与程序化海陆按相机高度混合（#105）：低空用颜色图，高空用程序化海陆。混合只影响海陆从哪里来。大气层、云、海面反光和光照在各个高度都照常叠加。
+- Iris 光影包下，后合成把地平线以下的球面向光影包画出的地形色调靠拢（#341、#366）。取样只用地平线以下、有原版深度或 DH 深度的像素。地形像素和地平线以上的天空都不改。拟合与合成放在 `client` 包，装 DH 时由 `compat/distanthorizons` 调用。强度按天体取 `appearance.shader_pack_tint`，为 0 时与不加色调相同。不装光影时不运行。
 - 外观参数写在 `ship_flight` 文件的可选对象 `appearance` 中。它的记录类型与 `PlanetFlightProperties.Profile` 一起放在 `assembly` 包。字段都可选，缺省值等于着色器常量，不写 `appearance` 时画面不变。
 - 生物群系的地表颜色由数据映射 `blockspaceprogram:surface_color` 决定（#99），不放进 `appearance`，因为生物群系的颜色与天体无关。
 
@@ -173,6 +176,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 拼装发动机的推力、耗电和比冲档位用数据映射 `data_maps/block/engine_performance.json`，以燃烧室方块为键。成品发动机的模板放在 `data/<命名空间>/part_template/<名称>.json`，配方类型为 `blockspaceprogram:part_template`。
 - 降落伞和 RCS 的性能参数分别用数据映射 `data_maps/block/parachute_performance.json` 和 `data_maps/block/rcs_performance.json`，以伞包方块和 RCS 方块为键。四向推力块的参数按单个喷嘴计。着陆支架的行程、接地速度上限、伸出长度、外展角和收放时长用数据映射 `data_maps/block/landing_leg_performance.json`，以支腿方块为键（#266、#297）。
 - 空腔储箱的燃料种类和每格容量用数据映射 `data_maps/block/tank_wall.json`，以储箱壁方块或标签为键（#200）。
+- 造船扳手能旋转的方块由方块标签 `#blockspaceprogram:wrench_rotatable` 决定（#360）。扳手只改名为 `facing` 的方向属性和名为 `axis` 的轴属性。
 - 光滑外壳的面密度、体密度、耐热温度和阻力系数放在 `data/<命名空间>/shell_material/<种类>.json`，种类为 `interstage`、`fairing` 和 `tank`（#290）。程序化储箱的每立方米容量 `fuel_density` 也在 `tank` 中（#293）。
 - Sable 的维度物理参数放在 `data/<命名空间>/dimension_physics/` 中，例如 `universal_drag`。整合包可用同名数据包覆盖。
 - 服务器管理员调整的参数放在 `blockspaceprogram-server.toml`（`ModConfigSpec`）。
@@ -194,6 +198,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 方块模型默认用 Blockbench 导出的原版 JSON（#113）。必须表达复杂曲面时，可以用 NeoForge 的 OBJ 加载器。使用前复测三档缩放、邻面剔除和 Iris 光影，并在 PR 中记录零件网格的顶点数。光滑外壳的网格在运行时按剖面生成，不用模型文件（#290）。
 - 方块模型不超出方块已占用的格子。跨格的外形由多个方块分块拼成，例如喷管段。
 - 随相邻方块变化的外观，例如储箱的接缝、圆角和封口、整流罩层间的斜面（#246），以及拼装喷管拼成的圆口（#303）和拼合的燃烧室（#340），由模型在区块编译时查询相邻方块得出，不展开成方块状态（#229）。查询范围不超过本格周围 2 格，能否在各渲染场合读到 2 格外的方块由 #246 验证。原版只重建变化方块周围 1 格内的区块段，所以这类方块变化时，客户端要把周围 2 格内涉及的区块段一起标记重建（#340）。每个方块的方块状态组合数控制在数百以内，不用 multipart 展开上千个状态。如果 #242 验证出查询相邻方块的做法不可行，再修订本条。
+- 光滑储箱要识别整层的正方形，超出 2 格的邻居查询，所以不由模型自己判断。世界中由客户端渲染器跟踪已加载的光滑储箱，增量识别有效层并画外壳。被外壳替代的方块在区块编译时查询渲染器的可见性快照，不画模型（#362）。
 - 成品零件的显示模型放在 `assets/<命名空间>/models/part/`。模型 0–16 的坐标按三个轴分别映射到零件包围盒。
 - 可编辑的源文件放在仓库根目录的 `models/`，包括 `.bbmodel` 和可编辑的 OBJ，不打进 JAR。运行时用的 JSON、OBJ 和 MTL 放在 `src/main/resources/assets/`。
 - 用脚本生成的模型，例如发动机的钟形喷管和圆口（#302、#303），脚本同样放在 `models/`。生成的 OBJ、MTL、模型 JSON 和贴图提交到 `src/main/resources/assets/`。构建不运行脚本，也不依赖 Python。

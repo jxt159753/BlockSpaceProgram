@@ -1,0 +1,3 @@
+phase,ship_uuid,crew_uuid,fuel_kg,electric_j,stage,region_local_center,region_local_velocity
+before-stop,62441c1c-5b75-434a-bbcb-15e49420d159,b052c92c-6562-32f6-a9db-ead2f79c7f0c,50.0,0.0,0,"(0.0, 4096.0, 0.0)","(0.0, 0.0, 0.0)"
+after-login,62441c1c-5b75-434a-bbcb-15e49420d159,b052c92c-6562-32f6-a9db-ead2f79c7f0c,50.0,0.0,0,"(0.0, 4096.0, 0.0)","(0.0, 0.0, 0.0)"

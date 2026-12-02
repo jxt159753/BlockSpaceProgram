@@ -1,5 +1,7 @@
 # Distant Horizons 升空原型
 
+联动已在 #319 移入正式版。下方的编译命令和复测步骤适用于原型提交。 [正式版联动](../../docs/sky.md#distant-horizons) · [第一轮图集与录像](evidence/issue-319) · [第二轮对照与录像](evidence/issue-319/round-2) · [原型提交](https://github.com/jxt159753/BlockSpaceProgram/tree/3b13ca9abd4567abb5bf375c6403d0ac71f8a2fd/experiments/distant-horizons)
+
 验证行星曲率、云雾联动和远景向球面的交叉淡化。 [#298](https://github.com/jxt159753/BlockSpaceProgram/issues/298) · [PR #308](https://github.com/jxt159753/BlockSpaceProgram/pull/308)
 
 ## 编译和运行

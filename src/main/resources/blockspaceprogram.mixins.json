@@ -2,6 +2,7 @@
   "required": true,
   "minVersion": "0.8",
   "package": "io.github.jxt159753.blockspaceprogram.client.mixin",
+  "plugin": "io.github.jxt159753.blockspaceprogram.client.mixin.HandoffPlotVisibilityPlugin",
   "compatibilityLevel": "JAVA_21",
   "client": ["CameraEyeHeightAccessor", "ClientLevelMixin", "HandoffCameraMixin", "HandoffPlotVisibilityMixin",
     "LiveHandoffCameraMixin", "LiveHandoffCameraMixin$Mouse", "LiveHandoffCameraMixin$Player", "LiveHandoffLevelMixin",

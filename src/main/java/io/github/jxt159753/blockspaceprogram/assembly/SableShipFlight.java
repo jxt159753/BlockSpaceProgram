@@ -726,7 +726,7 @@ public final class SableShipFlight implements ShipFlightControl {
             return new Crew(player, seat, position, velocityAt(position),
                     player.getYRot(), player.getXRot(), hasHull && !player.isPassenger());
         }).toList();
-        var replacement = AssembledShipEntity.restoreFromOrbit(target, ship.getUUID(), ship.handoffSnapshot(), after, reentry);
+        var replacement = AssembledShipEntity.restoreHandoff(target, ship, after, reentry);
         if (replacement == null) {
             return null;
         }

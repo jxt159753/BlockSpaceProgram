@@ -17,8 +17,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Map;
-import java.util.function.IntSupplier;
-import java.util.function.Predicate;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -58,14 +56,12 @@ public final class PlanetSkyClient {
     private static OrbitalView orbitalView;
     private static LightingSample lightingSample;
     private static ShaderInstance shader;
-    private static IntSupplier distantTerrainDistance = () -> 0;
-    private static Predicate<RenderLevelStageEvent> distantTerrainSky = event -> false;
+    private static DistantTerrain distantTerrain;
 
     private PlanetSkyClient() {}
 
-    public static void setDistantTerrain(IntSupplier distanceInBlocks, Predicate<RenderLevelStageEvent> composeSky) {
-        distantTerrainDistance = distanceInBlocks;
-        distantTerrainSky = composeSky;
+    public static void setDistantTerrain(@Nullable DistantTerrain terrain) {
+        distantTerrain = terrain;
     }
 
     @SubscribeEvent
@@ -169,7 +165,7 @@ public final class PlanetSkyClient {
     }
 
     private static int ascentViewDistance() {
-        return Math.max(viewDistance(), distantTerrainDistance.getAsInt());
+        return Math.max(viewDistance(), distantTerrain == null ? 0 : distantTerrain.viewDistanceBlocks());
     }
 
     public static float cloudOpacity(ClientLevel level, double y) {
@@ -257,7 +253,7 @@ public final class PlanetSkyClient {
     @SubscribeEvent
     public static void renderAfterShaderPack(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
-        boolean composed = distantTerrainSky.test(event);
+        boolean composed = distantTerrain != null && distantTerrain.composeSky(event);
         if (!BlockSpaceProgram.isIrisShaderPackInUse()) return;
         if (!composed) renderPostSky(event, true);
         // The post-composition sky covers pixels with no world depth. Draw additive flight effects over it.
@@ -315,9 +311,9 @@ public final class PlanetSkyClient {
         }
         double altitude = planet == null ? 0 : position.y - planet.seaLevel();
         double cloudAltitude = planet != null && planet.hasAtmosphere() ? level.effects().getCloudHeight() - planet.seaLevel() : 0;
-        int ascentDistance = planet == null ? 0 : ascentViewDistance();
-        float globeOpacity = planet == null ? 0 : AscentSky.globeOpacity(altitude, ascentDistance, cloudAltitude);
-        float nadirOpacity = planet == null ? 0 : AscentSky.nadirOpacity(altitude, ascentDistance);
+        int distanceInBlocks = viewDistance();
+        float globeOpacity = planet == null ? 0 : AscentSky.globeOpacity(altitude, distanceInBlocks, cloudAltitude);
+        float nadirOpacity = planet == null ? 0 : AscentSky.nadirOpacity(altitude, distanceInBlocks);
         double radius = home != null ? home.radius() : planet == null ? 0 : planet.radius();
         double distance = radius + Math.max(altitude, 0);
         double ratio = planet == null ? 0 : radius / distance;

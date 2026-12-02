@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.jxt159753.blockspaceprogram.client.tint.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["DistantSkyBlendMixin", "PlanetSkyClientMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

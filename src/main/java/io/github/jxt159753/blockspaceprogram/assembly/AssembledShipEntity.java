@@ -100,6 +100,7 @@ public final class AssembledShipEntity extends Entity {
     private CompoundTag seats = new CompoundTag();
     private long debrisSince = -1;
     private boolean triedFlight;
+    private boolean transferringBlueprint;
 
     public AssembledShipEntity(EntityType<? extends AssembledShipEntity> type, Level level) {
         super(type, level);
@@ -278,15 +279,7 @@ public final class AssembledShipEntity extends Entity {
     }
 
     public CompoundTag orbitSnapshot() {
-        return saveOrbitSnapshot(new CompoundTag());
-    }
-
-    CompoundTag handoffSnapshot() {
-        // Both levels use the same registries. Keep the live blueprint out of the NBT codec round trip.
-        return saveOrbitSnapshot(new HandoffSnapshot(entityData.get(BLUEPRINT).copy()));
-    }
-
-    private CompoundTag saveOrbitSnapshot(CompoundTag tag) {
+        var tag = new CompoundTag();
         // Players keep their own data and cross dimensions as the same server-side entity.
         if (!saveAsPassenger(tag) || snapshotSize(tag) != getSelfAndPassengers()
                 .filter(member -> !(member instanceof Player)).count()) {
@@ -295,19 +288,50 @@ public final class AssembledShipEntity extends Entity {
         return tag;
     }
 
-    private static final class HandoffSnapshot extends CompoundTag {
-        private final ItemStack blueprint;
-
-        private HandoffSnapshot(ItemStack blueprint) {
-            this.blueprint = blueprint;
+    @Nullable
+    static AssembledShipEntity restoreHandoff(ServerLevel level, AssembledShipEntity source,
+            SableShipFlight.Motion motion, boolean reentry) {
+        // Both levels share registries. Transfer the blueprint separately from the entity tag.
+        var blueprint = source.entityData.get(BLUEPRINT).copy();
+        CompoundTag tag;
+        source.transferringBlueprint = true;
+        try {
+            tag = source.orbitSnapshot();
+        } finally {
+            source.transferringBlueprint = false;
         }
+        var ship = BlockSpaceProgram.ASSEMBLED_SHIP.get().create(level);
+        if (ship == null) {
+            return null;
+        }
+        ship.setBlueprint(blueprint);
+        ship.transferringBlueprint = true;
+        try {
+            ship.load(tag);
+        } finally {
+            ship.transferringBlueprint = false;
+        }
+        var passengers = tag.getList("Passengers", Tag.TAG_COMPOUND);
+        for (int index = 0; index < passengers.size(); index++) {
+            var passenger = EntityType.loadEntityRecursive(passengers.getCompound(index), level, loaded -> loaded);
+            if (passenger != null) {
+                passenger.startRiding(ship, true);
+            }
+        }
+        return restoreFlight(level, source.getUUID(), tag, ship, motion, reentry);
     }
 
     @Nullable
     public static AssembledShipEntity restoreFromOrbit(ServerLevel level, UUID id, CompoundTag tag,
             SableShipFlight.Motion motion, boolean reentry) {
         var entity = EntityType.loadEntityRecursive(tag, level, loaded -> loaded);
-        if (!(entity instanceof AssembledShipEntity ship) || !id.equals(ship.getUUID()) || ship.bodyId == null) {
+        return entity instanceof AssembledShipEntity ship ? restoreFlight(level, id, tag, ship, motion, reentry) : null;
+    }
+
+    @Nullable
+    private static AssembledShipEntity restoreFlight(ServerLevel level, UUID id, CompoundTag tag, AssembledShipEntity ship,
+            SableShipFlight.Motion motion, boolean reentry) {
+        if (!id.equals(ship.getUUID()) || ship.bodyId == null) {
             return null;
         }
         ShipDesign design = ship.design();
@@ -970,8 +994,8 @@ public final class AssembledShipEntity extends Entity {
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         entityData.set(LAUNCH_ROTATION, tag.getByte("LaunchRotation"));
-        var blueprint = tag instanceof HandoffSnapshot snapshot
-                ? snapshot.blueprint : ItemStack.parseOptional(registryAccess(), tag.getCompound("Blueprint"));
+        var blueprint = transferringBlueprint
+                ? entityData.get(BLUEPRINT) : ItemStack.parseOptional(registryAccess(), tag.getCompound("Blueprint"));
         var layout = design(blueprint);
         var source = layout == null ? null : layout.sourceNodes();
         if (source != null) {
@@ -1028,7 +1052,7 @@ public final class AssembledShipEntity extends Entity {
 
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
-        if (!(tag instanceof HandoffSnapshot)) {
+        if (!transferringBlueprint) {
             tag.put("Blueprint", entityData.get(BLUEPRINT).saveOptional(registryAccess()));
         }
         tag.putByte("LaunchRotation", entityData.get(LAUNCH_ROTATION));

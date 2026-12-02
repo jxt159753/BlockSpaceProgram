@@ -4,6 +4,8 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.client.LoadedSurface;
 import io.github.jxt159753.blockspaceprogram.client.PlanetSkyClient;
 import io.github.jxt159753.blockspaceprogram.part.FairingPanelBlock;
+import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
+import io.github.jxt159753.blockspaceprogram.part.NozzleSegmentBlock;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.core.BlockPos;
@@ -28,14 +30,16 @@ abstract class ClientLevelMixin implements LevelTimeAccess {
     }
 
     @Inject(method = "setBlocksDirty", at = @At("TAIL"))
-    private void bsp$updateFairingSlopes(BlockPos pos, BlockState oldState, BlockState newState, CallbackInfo ci) {
+    private void bsp$updateContextModels(BlockPos pos, BlockState oldState, BlockState newState, CallbackInfo ci) {
         var level = (ClientLevel) (Object) this;
         int x = pos.getX(), y = pos.getY(), z = pos.getZ();
         if (!bsp$crossesSecondNeighbor(x) && !bsp$crossesSecondNeighbor(y) && !bsp$crossesSecondNeighbor(z)) {
             return;
         }
         if (FairingPanelBlock.isPanel(oldState) != FairingPanelBlock.isPanel(newState)
-                || (oldState.isAir() != newState.isAir() && FairingPanelBlock.isPanel(level.getBlockState(pos.above(2))))) {
+                || (oldState.isAir() != newState.isAir() && FairingPanelBlock.isPanel(level.getBlockState(pos.above(2))))
+                || oldState.getBlock() instanceof NozzleSegmentBlock || newState.getBlock() instanceof NozzleSegmentBlock
+                || ModularEngines.isChamber(oldState) || ModularEngines.isChamber(newState)) {
             // Vanilla and Sodium pad block ranges differently. Mark the affected sections directly.
             for (int sx = (x - 2) >> 4; sx <= (x + 2) >> 4; sx++) {
                 for (int sy = (y - 2) >> 4; sy <= (y + 2) >> 4; sy++) {
