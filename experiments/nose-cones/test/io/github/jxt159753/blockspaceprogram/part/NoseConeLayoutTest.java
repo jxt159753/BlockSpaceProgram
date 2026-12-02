@@ -1,0 +1,68 @@
+package io.github.jxt159753.blockspaceprogram.part;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout.Cell;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout.Fit;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout.Issue;
+import java.util.HashSet;
+import java.util.Set;
+import org.junit.Test;
+
+public class NoseConeLayoutTest {
+    private static final Cell MARKER = new Cell(10, 1, -5);
+
+    @Test
+    public void fitsOddAndEvenSolidSquares() {
+        for (int size : new int[]{1, 2, 3, 5}) {
+            var layer = rectangle(size, size);
+            var fit = NoseConeLayout.fit(Set.of(MARKER), layer::contains, (from, to) -> true, false).get(MARKER);
+            double offset = size % 2 == 0 ? 1 : 0.5;
+            assertEquals(new Fit(MARKER.x() + offset, 1, MARKER.z() + offset, size, Issue.NONE), fit);
+            var wide = NoseConeLayout.fit(Set.of(MARKER), layer::contains, (from, to) -> true, true).get(MARKER);
+            assertEquals(size * Math.sqrt(2), wide.diameter(), 1e-9);
+        }
+    }
+
+    @Test
+    public void bypassesNeitherCutsNorHoles() {
+        var layer = rectangle(3, 3);
+        var booster = new Cell(MARKER.x() + 2, 1, MARKER.z());
+        layer.add(below(booster));
+        var fits = NoseConeLayout.fit(Set.of(MARKER, booster), layer::contains,
+                (from, to) -> !from.equals(below(booster)) && !to.equals(below(booster)), false);
+        assertEquals(3, fits.get(MARKER).diameter(), 0);
+        assertEquals(new Fit(booster.x() + 0.5, 1, booster.z() + 0.5, 1, Issue.NONE), fits.get(booster));
+        layer.remove(below(booster));
+        layer.remove(new Cell(MARKER.x() - 1, 0, MARKER.z() + 1));
+        assertEquals(Issue.IRREGULAR, NoseConeLayout.fit(Set.of(MARKER), layer::contains, (a, b) -> true, false)
+                .get(MARKER).issue());
+    }
+
+    @Test
+    public void fallsBackForRectangularOffCenterAndDuplicateMarkers() {
+        assertEquals(Issue.IRREGULAR, NoseConeLayout.fit(Set.of(MARKER), rectangle(3, 4)::contains,
+                (a, b) -> true, false).get(MARKER).issue());
+        var edge = new Cell(MARKER.x() + 1, 1, MARKER.z());
+        var layer = rectangle(3, 3);
+        assertEquals(new Fit(edge.x() + 0.5, 1, edge.z() + 0.5, 1, Issue.OFF_CENTER),
+                NoseConeLayout.fit(Set.of(edge), layer::contains, (a, b) -> true, true).get(edge));
+        var duplicates = NoseConeLayout.fit(Set.of(MARKER, edge), layer::contains, (a, b) -> true, false);
+        assertTrue(duplicates.values().stream().allMatch(fit -> fit.diameter() == 1 && fit.issue() == Issue.MULTIPLE));
+    }
+
+    private static Set<Cell> rectangle(int width, int length) {
+        var layer = new HashSet<Cell>();
+        for (int x = 0; x < width; x++) {
+            for (int z = 0; z < length; z++) {
+                layer.add(new Cell(MARKER.x() - (width - 1) / 2 + x, 0, MARKER.z() - (length - 1) / 2 + z));
+            }
+        }
+        return layer;
+    }
+
+    private static Cell below(Cell marker) {
+        return new Cell(marker.x(), marker.y() - 1, marker.z());
+    }
+}

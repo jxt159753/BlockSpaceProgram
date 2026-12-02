@@ -1,0 +1,17 @@
+{
+  "block.blockspaceprogram.nose_cone": "Nose Cone",
+  "tooltip.blockspaceprogram.nose_cone": "Shapes a nose cone to the hull layer below it.",
+  "tooltip.blockspaceprogram.nose_cone.usage.1": "Place on the center of a solid square layer.",
+  "nose_cones.blockspaceprogram.no_support": "Nose cone at %s needs a hull block below it.",
+  "nose_cones.blockspaceprogram.irregular": "Nose cone at %s uses a 1 m diameter because its layer is not a solid square.",
+  "nose_cones.blockspaceprogram.off_center": "Nose cone at %s uses a 1 m diameter because it is off center.",
+  "nose_cones.blockspaceprogram.multiple": "Nose cones on the layer at %s use a 1 m diameter.",
+  "nose_cones.blockspaceprogram.blocked": "%s cells obstruct the nose cone. Remove the highlighted obstructions to assemble.",
+  "nose_cones.blockspaceprogram.size": "The nose cone at %s exceeds the dimension height or has invalid material properties.",
+  "nose_cones.blockspaceprogram.node_limit": "The nose cone would exceed the %s-node assembly limit.",
+  "nose_cones.blockspaceprogram.fixture": "Fixture seats at %s.",
+  "nose_cones.blockspaceprogram.built": "Built %s nose-cone columns.",
+  "nose_cones.blockspaceprogram.inspection": "%s at %s: D=%s m, L=%s m, axis=%s, mass=%s kg, Cd=%s, cells=%s, fit=%s",
+  "nose_cones.blockspaceprogram.flight": "Vertical drag at 200 m/s: %s N. Generated collision cells: %s.",
+  "nose_cones.blockspaceprogram.blueprint": "Gave the fixture blueprint."
+}
