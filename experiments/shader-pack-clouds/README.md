@@ -10,10 +10,10 @@
 ./gradlew -PshaderPackClouds=B build
 ```
 
-用 `./gradlew.bat` 在 Windows 上执行相同的命令。常规 JAR 提供现状对照。另两个 JAR 的文件名分别以 `-shader-pack-clouds-a.jar` 和 `-shader-pack-clouds-b.jar` 结尾。每次在客户端的 `mods/` 中放一种 JAR。
+用 `.\gradlew.bat` 在 Windows 上执行相同的命令。常规 JAR 提供现状对照。另两个 JAR 的文件名分别以 `-shader-pack-clouds-a.jar` 和 `-shader-pack-clouds-b.jar` 结尾。每次在客户端的 `mods/` 中放一种 JAR。
 
 1. 启动种子为 `346169` 的 Minecraft 1.21.1、NeoForge 21.1.267、Sable 2.0.6 专用服。两端使用 Java 21。客户端加装 Sodium 0.8.13、Iris 1.8.14-beta.1、Distant Horizons 3.3.3。游戏视距 12 区块，DH 视距 256 区块，视角 70°。
-2. 执行 `/gamerule doDaylightCycle false` 和 `/time set 6000`。固定 `x=19.5, z=3.5`。用测试探针分别把卫星和母星的客户端轨道时钟固定在 1,364.000 s 和 448.000 s。两处偏航分别为 −89.98327° 和 −89.99659°。相机 Y 坐标取 63 m 加海拔。先让近处区块和 DH 的 LOD 完成加载。
+2. 执行 `/gamerule doDaylightCycle false` 和 `/time set 6000`。固定 `x=19.5, z=3.5`。用测试探针固定 `ClientOrbitalState.orbitSeconds(float)` 的返回值，卫星为 1,364.000 s，母星为 448.000 s。两处偏航分别为 −89.98327° 和 −89.99659°。相机 Y 坐标取 63 m 加海拔。在旁观模式用传送命令时，玩家 Y 坐标比相机低 1.62 m。先让近处区块和 DH 的 LOD 完成加载。
 3. 依次加载默认设置的 Complementary Reimagined r5.5.1、r5.10 和 BSL v10.1.3。卫星在 0、300、1,000 和 1,475 m 各取俯仰 90°、0° 和 25°。
 4. 用 Complementary r5.10 分别打开和关闭 `CLOUD_SHADOWS`，比较同一处近地地形。再在光影包副本的 `dimension.properties` 中把 `blockspaceprogram:moon` 明确映射到 `world1` 和 `world0`，用相同机位复测。
 
@@ -36,3 +36,61 @@
 Complementary 的云绘制和云影使用不同的取样路径。A 把云层抬远后，云影路径仍可在云纹理上取到非零样本。 [r5.5.1 固定云高](https://github.com/ComplementaryDevelopment/ComplementaryReimagined/blob/4ce3fe197794402ae8d641da6f210a8289723092/shaders/lib/common.glsl#L735-L736) · [r5.10 云高](https://github.com/ComplementaryDevelopment/ComplementaryReimagined/blob/e10d27dec5acfb18509fdcc3cda704152dc2f7df/shaders/lib/common.glsl#L861-L868) · [r5.10 云影](https://github.com/ComplementaryDevelopment/ComplementaryReimagined/blob/e10d27dec5acfb18509fdcc3cda704152dc2f7df/shaders/lib/lighting/cloudShadows.glsl#L28-L69)
 
 BSL 源码取自作者发布的 ZIP，SHA-1 为 `c2459c82c23dc7442eaf1976dade30c2c2f18a9f`。云和云影的入口分别在 `shaders/lib/atmospherics/clouds.glsl` 第 328 行和 `shaders/lib/lighting/shadows.glsl` 第 306–319 行。 [BSL v10.1.3](https://modrinth.com/shader/bsl-shaders/version/10.1.3)
+
+## 实测
+
+基线为 `6fd474d`。客户端使用 Linux、Mesa 25.0.7 的 llvmpipe、OpenGL 4.5 和 Java 21.0.13，画幅为 1088×608。白天的卫星和母星机位分别向光影包传入游戏时间 9,779 和 9,738，与 #319 相同。原始画幅的相机坐标、时间、Iris 维度选择和整幅平均 RGB 已记录。 [机位与 RGB](evidence/cameras.csv)
+
+| 默认光影包 | 现状 | 方案 A | 方案 B |
+| --- | --- | --- | --- |
+| Complementary Reimagined r5.5.1 | 有云块 | 仍有云块 | 未见光影云 |
+| Complementary Reimagined r5.10 | 有云块 | 未见光影云 | 未见光影云 |
+| BSL v10.1.3 | 有体积云 | 未见光影云 | 未见光影云 |
+
+现状的三款光影包在 300 m 俯视时都能看到云。A 保留原程序组。B 在三款光影包上选择末地程序，月面色调随之改变。这两个原型各有未满足的验收项，供维护者选型。 [300 m 三款光影包对照](evidence/moon-clouds-300.webp)
+
+### 固定机位
+
+每张图从左到右为现状、A、B。每张图从上到下为卫星海拔 0、300、1,000 和 1,475 m。0 m 相机在 Y=63，该测试点的地表顶面在 Y=69。水平和 25° 镜头里也能看到由地形背面形成的方块，可以用同位置的 B 图对照。
+
+| 光影包 | 俯视 90° | 水平 0° | 俯仰 25° |
+| --- | --- | --- | --- |
+| Complementary Reimagined r5.5.1 | [图集](evidence/r551-moon-90.webp) | [图集](evidence/r551-moon-00.webp) | [图集](evidence/r551-moon-25.webp) |
+| Complementary Reimagined r5.10 | [图集](evidence/r510-moon-90.webp) | [图集](evidence/r510-moon-00.webp) | [图集](evidence/r510-moon-25.webp) |
+| BSL v10.1.3 | [图集](evidence/bsl-moon-90.webp) | [图集](evidence/bsl-moon-00.webp) | [图集](evidence/bsl-moon-25.webp) |
+
+r5.10 补拍了相机 Y=209、230 和 260 m 的俯视图。探针在光影包读取 `cloudHeight` 时记录取值，现状为 192，A 为 100,000。A 在 r5.10 显式映射到 `world0` 的对照中读到 192。机位记录的 `cloud_height` 只填写探针记录到的数值。 [云层附近对照](evidence/r510-cloud-layer.webp) · [机位和云高](evidence/cameras.csv)
+
+### 地形照明
+
+相机海拔 28 m、俯仰 32°。把卫星轨道时钟从白天的 1,364.000 s 切到夜晚的 4,976.762 s，原版游戏时间保持 6,000。下表为 8 位全幅平均 RGB。
+
+| 光影包 | 现状白天 | 现状夜晚 | A 白天 | A 夜晚 | B 白天 | B 夜晚 |
+| --- | --- | --- | --- | --- | --- | --- |
+| r5.5.1 | 125.3/91.3/62.4 | 22.3/27.2/38.0 | 123.9/89.4/59.9 | 22.5/27.5/38.6 | 41.1/32.7/59.1 | 31.0/22.9/49.0 |
+| r5.10 | 120.6/95.0/62.2 | 21.7/25.7/34.3 | 120.6/95.0/62.2 | 21.7/25.7/34.3 | 49.4/37.9/68.3 | 36.3/26.4/54.1 |
+| BSL v10.1.3 | 129.5/129.2/135.1 | 15.9/28.8/36.6 | 129.6/129.3/135.2 | 15.9/28.8/36.6 | 46.0/46.5/55.7 | 33.2/33.8/42.3 |
+
+B 的三组昼夜亮度差均缩小。两版 Complementary 的日面和夜面都呈紫色。r5.10 的主世界地形程序在夜晚转换 `sunVec` 的符号来取月亮方向，末地分支直接用 `sunVec`。末地的地形光色由包内的末地常量决定。这会改变原来的昼夜光照和阴影表现。 [r5.5.1 昼夜图](evidence/r551-moon-day-night.webp) · [r5.10 昼夜图](evidence/r510-moon-day-night.webp) · [BSL 昼夜图](evidence/bsl-moon-day-night.webp) · [r5.10 光源方向](https://github.com/ComplementaryDevelopment/ComplementaryReimagined/blob/e10d27dec5acfb18509fdcc3cda704152dc2f7df/shaders/program/gbuffers_terrain.glsl#L65-L79) · [r5.10 末地色调](https://github.com/ComplementaryDevelopment/ComplementaryReimagined/blob/e10d27dec5acfb18509fdcc3cda704152dc2f7df/shaders/lib/colors/lightAndAmbientColors.glsl#L82-L99)
+
+### 云影和帧时间
+
+r5.10 开启 `CLOUD_SHADOWS` 后，A 在海拔 28 m 的同机位仍出现大块地面云影。相对关闭时，全幅平均 RGB 分别降低 7.39、5.66 和 3.22。整幅画面的 57,595 个像素平均 RGB 降幅超过 20。B 的对照中降幅超过 20 的像素为 0，光影包在末地程序中停用该选项。 [云影图](evidence/r510-cloud-shadows.webp) · [像素统计](evidence/pixels.csv) · [r5.10 的云影条件](https://github.com/ComplementaryDevelopment/ComplementaryReimagined/blob/e10d27dec5acfb18509fdcc3cda704152dc2f7df/shaders/lib/common.glsl#L603-L610)
+
+r5.10 的海拔 300 m 俯视机位在各自预热后各取连续 32 帧。现状中位帧时间为 740.77 ms，P95 为 1,271.39 ms。A 的中位数为 624.63 ms，P95 为 1,051.38 ms。该组数据来自软件渲染环境，硬件显卡上的帧时间尚未验证。 [采样记录](evidence/frame-times.csv)
+
+### 显式映射、母星和无光影对照
+
+在 r5.10 的两种显式映射中，三个构建的 Iris 维度键均为 `blockspaceprogram:moon`，由光影包选择对应程序。海拔 300 m 的 `world0` 对照中，A、B 的 661,504 个像素各自都与现状相同。`world1` 分帧对照的全幅平均绝对 RGB 差分别为 0.796 和 2.629，逐像素一致还需复测。 [映射对照](evidence/r510-explicit-mappings.webp) · [像素统计](evidence/pixels.csv)
+
+母星开启 r5.10 的高空机位，以及母星和卫星的无光影高空机位，共 6 组对照逐像素相同。海拔 300 m 的母星和无光影分帧对照有像素差异，各组全幅平均绝对 RGB 差均小于 0.153。低空逐像素一致还需复测。 [像素统计](evidence/pixels.csv)
+
+### 维度交接和升空录像
+
+两种原型均在卫星退出后重新登录。另用专用服的 `handoff314 small`、`handoff314 ascent` 和 `handoff314 moon` 测试指令把载人飞船分别放到母星入轨和卫星下降交接线附近。飞船实际飞经母星、轨道空间和卫星，两个交接都保留飞船 UUID。A 在抵达卫星的固定机位再次读到 `cloudHeight=100000`。B 在重登和抵达后都选中 `minecraft:the_end`。 [交接记录](evidence/handoffs.csv) · [测试指令](../seamless-handoff/README.md)
+
+录像用 r5.10 和 A，在卫星上搭建 25 个方块的两级火箭。采用 #319 的第一人称座舱机位，起拍点附近为 `x=20.5, z=0.5`，俯仰 25°。从地面起飞时录制，直到服务端记录入轨。卫星段固定客户端轨道时钟为 1,364 s。录像中未见光影云块或明显的 NaN 色块。采集频率为 12 fps，实际渲染帧率受软件 OpenGL 限制。 [升空录像](evidence/moon-ascent-a.mp4) · [遥测](evidence/moon-ascent-a.csv) · [火箭搭建](../../wiki/第一次入轨.md)
+
+### 构建
+
+常规构建、`-PshaderPackClouds=A` 和 `-PshaderPackClouds=B` 各通过 386 项 JUnit 测试。Wiki 链接检查通过，浏览器轨道测试通过 8 项。分别检查了三个 JAR 的 mixin 注册。A、B 的 JAR 各注册对应客户端 mixin，常规 JAR 使用原有配置。
