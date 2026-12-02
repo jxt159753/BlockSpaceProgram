@@ -123,6 +123,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 颜色图按「清单加请求」发送。外观参数用 `sky_appearance` 载荷同步。这些载荷都在 `sky` 包中，用 `optional()` 注册。旧客户端和旧服务端都能连接。`sky_atmospheres` 载荷的格式不变。
 - 颜色图与程序化海陆按相机高度混合（#105）：低空用颜色图，高空用程序化海陆。混合只影响海陆从哪里来。大气层、云、海面反光和光照在各个高度都照常叠加。
 - Iris 光影包下，后合成把地平线以下的球面向光影包画出的地形色调靠拢（#341、#366）。取样只用地平线以下、有原版深度或 DH 深度的像素。地形像素和地平线以上的天空都不改。拟合与合成放在 `client` 包，装 DH 时由 `compat/distanthorizons` 调用。强度按天体取 `appearance.shader_pack_tint`，为 0 时与不加色调相同。不装光影时不运行。
+- Iris 光影包下，没有大气的天体把传给光影包的 `cloudHeight` 改为 −100,000，让光影包的云和云影落到地形下方（#356、#383）。光影包继续使用原来的程序组，不改用末地程序。是否有大气按 `ship_flight` 判断。光影包的 `dimension.properties` 精确声明了当前维度时不改。代码放在 `compat/iris`。
 - 外观参数写在 `ship_flight` 文件的可选对象 `appearance` 中。它的记录类型与 `PlanetFlightProperties.Profile` 一起放在 `assembly` 包。字段都可选，缺省值等于着色器常量，不写 `appearance` 时画面不变。
 - 生物群系的地表颜色由数据映射 `blockspaceprogram:surface_color` 决定（#99），不放进 `appearance`，因为生物群系的颜色与天体无关。
 
