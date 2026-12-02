@@ -1,0 +1,10 @@
+{
+  "values": [
+    "blockspaceprogram:fuel_tank",
+    "blockspaceprogram:separator_tank",
+    "blockspaceprogram:tank_wall",
+    "blockspaceprogram:tank_window",
+    "blockspaceprogram:interstage_shroud",
+    "blockspaceprogram:fairing_panel"
+  ]
+}

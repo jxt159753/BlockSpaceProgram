@@ -10,6 +10,7 @@ import net.minecraft.world.item.DyeColor;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 
 public class ShipWrenchSettingsTest {
@@ -32,6 +33,17 @@ public class ShipWrenchSettingsTest {
         assertEquals("left", data.getAsJsonObject().get("direction").getAsString());
         assertEquals(settings, ShipWrenchSettings.CODEC.parse(JsonOps.INSTANCE, data).getOrThrow());
         assertEquals(settings, ShipWrenchSettings.fromIds(5, 1, 0, 4));
+    }
+
+    @Test
+    public void roundTripsExtrudeModeWithoutUsingItsSavedScope() {
+        var settings = new ShipWrenchSettings(Mode.EXTRUDE, Scope.GROUP, DyeColor.WHITE, RotationDirection.UP);
+        var data = ShipWrenchSettings.CODEC.encodeStart(JsonOps.INSTANCE, settings).getOrThrow();
+
+        assertEquals("extrude", data.getAsJsonObject().get("mode").getAsString());
+        assertEquals(settings, ShipWrenchSettings.CODEC.parse(JsonOps.INSTANCE, data).getOrThrow());
+        assertEquals(settings, ShipWrenchSettings.fromIds(6, 2, 0, 0));
+        assertFalse(Mode.EXTRUDE.usesScope());
     }
 
     @Test
@@ -63,7 +75,7 @@ public class ShipWrenchSettingsTest {
         assertEquals(new ShipWrenchSettings(Mode.PAINT, Scope.GROUP, DyeColor.BLACK, RotationDirection.UP),
                 ShipWrenchSettings.fromIds(4, 2, 15, 0));
         assertNull(ShipWrenchSettings.fromIds(-1, 0, 0, 0));
-        assertNull(ShipWrenchSettings.fromIds(6, 0, 0, 0));
+        assertNull(ShipWrenchSettings.fromIds(7, 0, 0, 0));
         assertNull(ShipWrenchSettings.fromIds(0, -1, 0, 0));
         assertNull(ShipWrenchSettings.fromIds(0, 3, 0, 0));
         assertNull(ShipWrenchSettings.fromIds(0, 0, -1, 0));
