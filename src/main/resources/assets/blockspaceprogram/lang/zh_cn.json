@@ -556,7 +556,7 @@
   "map.blockspaceprogram.execute_button": "执行",
   "map.blockspaceprogram.cancel_button": "取消点火",
   "map.blockspaceprogram.map_controls": "点击轨道添加节点 · 拖动节点或手柄 · Shift 点击选目标",
-  "map.blockspaceprogram.view_controls": "拖动空白处旋转 · 滚轮缩放 · 双击聚焦",
+  "map.blockspaceprogram.view_controls": "拖动空白处旋转 · 中键或 Shift 加左键拖动平移 · 滚轮缩放 · 双击聚焦或居中",
   "map.blockspaceprogram.empty": "当前没有可追踪的飞船",
   "map.blockspaceprogram.selected": "%s · %s",
   "map.blockspaceprogram.vessel": "飞船 %s",

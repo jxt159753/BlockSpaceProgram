@@ -556,7 +556,7 @@
   "map.blockspaceprogram.execute_button": "Execute",
   "map.blockspaceprogram.cancel_button": "Cancel",
   "map.blockspaceprogram.map_controls": "Click orbit to add a node · Drag nodes and handles · Shift-click target",
-  "map.blockspaceprogram.view_controls": "Drag background to rotate · Scroll to zoom · Double-click to focus",
+  "map.blockspaceprogram.view_controls": "Drag background to rotate · Middle/Shift-left drag to pan · Scroll to zoom · Double-click to focus/center",
   "map.blockspaceprogram.empty": "No tracked spacecraft",
   "map.blockspaceprogram.selected": "%s · %s",
   "map.blockspaceprogram.vessel": "Ship %s",
