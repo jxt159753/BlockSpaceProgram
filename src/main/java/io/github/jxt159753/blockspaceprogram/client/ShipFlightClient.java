@@ -48,6 +48,8 @@ public final class ShipFlightClient {
     private static final KeyMapping THROTTLE_DOWN_KEY = key("throttle_down", GLFW.GLFW_KEY_V);
     private static final KeyMapping CUTOFF_KEY = key("cutoff", GLFW.GLFW_KEY_X);
     private static final KeyMapping ATTITUDE_KEY = key("cycle_attitude", GLFW.GLFW_KEY_J);
+    private static final KeyMapping ALIGN_MANEUVER_KEY = new KeyMapping("key.blockspaceprogram.align_maneuver",
+            FlightKeyContext.PILOT, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F7, "key.categories.blockspaceprogram");
     private static final KeyMapping THROTTLE_MODE_KEY = key("cycle_throttle", GLFW.GLFW_KEY_K);
     private static final KeyMapping TRANSLATE_LEFT_KEY = key("translate_left", GLFW.GLFW_KEY_LEFT);
     private static final KeyMapping TRANSLATE_RIGHT_KEY = key("translate_right", GLFW.GLFW_KEY_RIGHT);
@@ -71,6 +73,7 @@ public final class ShipFlightClient {
         event.register(THROTTLE_DOWN_KEY);
         event.register(CUTOFF_KEY);
         event.register(ATTITUDE_KEY);
+        event.register(ALIGN_MANEUVER_KEY);
         event.register(THROTTLE_MODE_KEY);
         event.register(TRANSLATE_LEFT_KEY);
         event.register(TRANSLATE_RIGHT_KEY);
@@ -95,8 +98,11 @@ public final class ShipFlightClient {
         var game = Minecraft.getInstance();
         boolean toggleRcs = TOGGLE_RCS_KEY.consumeClick();
         boolean toggleLandingLegs = LANDING_LEGS_KEY.consumeClick();
+        boolean alignManeuver = ALIGN_MANEUVER_KEY.consumeClick();
         if (!FlightKeyContext.PILOT.isActive()) {
             LANDING_LEGS_KEY.setDown(false);
+            ALIGN_MANEUVER_KEY.setDown(false);
+            alignManeuver = false;
         }
         if (LiveShipHandoff.proxyActive()) {
             return;
@@ -115,6 +121,7 @@ public final class ShipFlightClient {
                     | flag(ROLL_LEFT_KEY, ROLL_LEFT) | flag(ROLL_RIGHT_KEY, ROLL_RIGHT)
                     | flag(THROTTLE_UP_KEY, THROTTLE_UP) | flag(THROTTLE_DOWN_KEY, THROTTLE_DOWN) | flag(CUTOFF_KEY, CUTOFF)
                     | flag(options.keyJump, STAGE) | flag(ATTITUDE_KEY, CYCLE_ATTITUDE) | flag(THROTTLE_MODE_KEY, CYCLE_THROTTLE)
+                    | (alignManeuver ? ALIGN_MANEUVER : 0) | flag(ALIGN_MANEUVER_KEY, ALIGN_MANEUVER)
                     | flag(TRANSLATE_LEFT_KEY, TRANSLATE_LEFT) | flag(TRANSLATE_RIGHT_KEY, TRANSLATE_RIGHT)
                     | flag(TRANSLATE_UP_KEY, TRANSLATE_UP) | flag(TRANSLATE_DOWN_KEY, TRANSLATE_DOWN)
                     | flag(TRANSLATE_FORWARD_KEY, TRANSLATE_FORWARD) | flag(TRANSLATE_BACK_KEY, TRANSLATE_BACK)
@@ -213,6 +220,9 @@ public final class ShipFlightClient {
     public static void registerHud(RegisterGuiLayersEvent event) {
         event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "flight_status"),
                 (graphics, tick) -> renderHud(graphics, Minecraft.getInstance(), tick.getGameTimeDeltaPartialTick(false)));
+        event.registerAbove(VanillaGuiLayers.SUBTITLE_OVERLAY,
+                ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "attitude_indicator"),
+                (graphics, tick) -> ShipAttitudeHud.render(graphics, tick.getGameTimeDeltaPartialTick(false)));
     }
 
     private static void renderHud(GuiGraphics graphics, Minecraft game, float partialTick) {

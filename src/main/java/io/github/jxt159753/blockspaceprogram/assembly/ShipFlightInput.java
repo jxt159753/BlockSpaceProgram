@@ -29,7 +29,8 @@ public record ShipFlightInput(int shipId, int keys) implements CustomPacketPaylo
     public static final int TRANSLATE_BACK = 1 << 17;
     public static final int TOGGLE_RCS = 1 << 18;
     public static final int TOGGLE_LANDING_LEGS = 1 << 19;
-    private static final int KEY_MASK = (TOGGLE_LANDING_LEGS << 1) - 1;
+    public static final int ALIGN_MANEUVER = 1 << 20;
+    private static final int KEY_MASK = (ALIGN_MANEUVER << 1) - 1;
     private static final Type<ShipFlightInput> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "ship_flight_input"));
     private static final StreamCodec<FriendlyByteBuf, ShipFlightInput> CODEC = StreamCodec.of((buf, input) -> {
@@ -52,7 +53,7 @@ public record ShipFlightInput(int shipId, int keys) implements CustomPacketPaylo
 
     static int releaseHeldKeys(int keys) {
         // Keep edge-triggered keys latched to avoid replaying them when packets resume.
-        return keys & (STAGE | CYCLE_ATTITUDE | CYCLE_THROTTLE | TOGGLE_RCS | TOGGLE_LANDING_LEGS);
+        return keys & (STAGE | CYCLE_ATTITUDE | CYCLE_THROTTLE | TOGGLE_RCS | TOGGLE_LANDING_LEGS | ALIGN_MANEUVER);
     }
 
     @Override

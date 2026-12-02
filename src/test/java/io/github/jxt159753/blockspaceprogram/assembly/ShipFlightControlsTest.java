@@ -161,7 +161,7 @@ public class ShipFlightControlsTest {
         for (int i = 0; i < 8; i++) {
             controls.tickPilot(THROTTLE_UP);
         }
-        int latched = STAGE | CYCLE_ATTITUDE | CYCLE_THROTTLE | TOGGLE_RCS | TOGGLE_LANDING_LEGS;
+        int latched = STAGE | CYCLE_ATTITUDE | CYCLE_THROTTLE | TOGGLE_RCS | TOGGLE_LANDING_LEGS | ALIGN_MANEUVER;
         int keys = releaseHeldKeys(latched | PITCH_UP | YAW_LEFT | ROLL_RIGHT | TRANSLATE_FORWARD
                 | THROTTLE_UP | THROTTLE_DOWN | CUTOFF);
         assertEquals(latched, keys);
@@ -297,6 +297,20 @@ public class ShipFlightControlsTest {
         assertTrue(resolve(controls, 0, orientation, velocity, still).z() > 0);
         assertTrue(resolve(controls, ROLL_LEFT, orientation, velocity, still).z() < 0);
         assertTrue(resolve(controls, 0, orientation, velocity, still).z() > 0);
+    }
+
+    @Test
+    public void maneuverShortcutRequiresDirectionAndTogglesBackToHold() {
+        var controls = new ShipFlightControls();
+        var orientation = new Quaterniond();
+        controls.setAttitudeMode(PROGRADE, orientation);
+        assertNull(controls.toggledManeuverMode());
+        assertEquals(PROGRADE, controls.attitudeMode());
+
+        controls.setManeuverDirection(new Vector3d(1, 0, 0));
+        assertEquals(MANEUVER, controls.toggledManeuverMode());
+        controls.setAttitudeMode(controls.toggledManeuverMode(), orientation);
+        assertEquals(HOLD, controls.toggledManeuverMode());
     }
 
     @Test
