@@ -32,6 +32,13 @@ public enum Facility {
         return Component.translatable("facility.blockspaceprogram." + unit, number);
     }
 
+    public Component usage(double amount, boolean overLimit) {
+        if (this == LAUNCH_PAD && amount >= 0 && amount < Long.MAX_VALUE) {
+            amount = overLimit ? Math.ceil(amount) : Math.round(amount);
+        }
+        return quantity(amount);
+    }
+
     public Component maximum(double amount) {
         return amount == 0 ? Component.translatable("facility.blockspaceprogram.unlimited") : quantity(amount);
     }
@@ -42,6 +49,6 @@ public enum Facility {
             return null;
         }
         return Component.translatable("facility.blockspaceprogram.exceeded",
-                displayName(), limit.tier(), quantity(actual), quantity(limit.maximum()));
+                displayName(), limit.tier(), usage(actual, true), quantity(limit.maximum()));
     }
 }

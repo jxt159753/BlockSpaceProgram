@@ -233,9 +233,10 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         drawStages(graphics, mouseX, mouseY);
         if (world) {
             double maximumMass = menu.maximumMass();
+            boolean massOverLimit = maximumMass > 0 && wetMass > maximumMass;
             var facility = Facility.LAUNCH_PAD;
-            graphics.drawString(font, text("world_mass", facility.quantity(wetMass), facility.maximum(maximumMass)),
-                    LEFT, TOOLS_Y + 1, maximumMass > 0 && wetMass > maximumMass ? OVER_LIMIT : WHITE);
+            graphics.drawString(font, text("world_mass", facility.usage(wetMass, massOverLimit), facility.maximum(maximumMass)),
+                    LEFT, TOOLS_Y + 1, massOverLimit ? OVER_LIMIT : WHITE);
             graphics.drawString(font, hullCount, LEFT, TOOLS_Y + 12, hullOverLimit ? OVER_LIMIT : WHITE);
             if (menu.isHullPreview()) {
                 graphics.drawString(font, text("hull_nodes", design.hullNodeCount(), ShipDesign.MAX_HULL_NODES),
