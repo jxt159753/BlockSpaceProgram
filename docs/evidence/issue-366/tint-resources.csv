@@ -1,0 +1,17 @@
+checkpoint,dimension,framebuffer_size,pbo_names,tint_resources,gl_error
+lifecycle-first,blockspaceprogram:moon,1088x608,"684,687,688,",5,0
+reload-state-1,blockspaceprogram:moon,1088x608,"391,394,395,",5,0
+reload-state-2,blockspaceprogram:moon,1088x608,"400,403,430,",5,0
+reload-state-3,blockspaceprogram:moon,1088x608,"397,401,403,",5,0
+reload-state-4,blockspaceprogram:moon,1088x608,"426,436,437,",5,0
+reload-state-5,blockspaceprogram:moon,1088x608,"423,427,432,",5,0
+reload-state-6,blockspaceprogram:moon,1088x608,"427,435,436,",5,0
+reload-state-7,blockspaceprogram:moon,1088x608,"400,422,423,",5,0
+reload-state-8,blockspaceprogram:moon,1088x608,"400,423,428,",5,0
+reload-state-9,blockspaceprogram:moon,1088x608,"399,422,423,",5,0
+reload-state-10,blockspaceprogram:moon,1088x608,"399,403,422,",5,0
+resize-state,blockspaceprogram:moon,960x540,"455,471,958,",5,0
+resize-back-state,blockspaceprogram:moon,1088x608,"952,956,971,",5,0
+orbit-state,blockspaceprogram:orbital_space,1088x608,,0,0
+moon-return,blockspaceprogram:moon,1088x608,"276,283,285,",5,0
+resource-shutdown,,,,0,0
