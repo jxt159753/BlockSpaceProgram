@@ -5,7 +5,7 @@ import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.jxt159753.blockspaceprogram.client.LiveShipHandoff;
 import io.github.jxt159753.blockspaceprogram.client.PlanetSkyClient;
-import io.github.jxt159753.blockspaceprogram.client.WorldSmoothTanks;
+import io.github.jxt159753.blockspaceprogram.client.WorldHullShells;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.culling.Frustum;
 import org.joml.Quaternionf;
@@ -34,6 +34,6 @@ abstract class IrisShadowRendererMixin {
             "Lnet/irisshaders/iris/mixin/LevelRendererAccessor;invokeRenderSectionLayer(Lnet/minecraft/client/renderer/RenderType;DDDLorg/joml/Matrix4f;Lorg/joml/Matrix4f;)V"))
     private void bsp$handoffShadow(CallbackInfo callback, @Local(argsOnly = true) Camera camera, @Local PoseStack poses) {
         LiveShipHandoff.renderShadow(poses, camera);
-        WorldSmoothTanks.renderShadow(poses, camera, FRUSTUM);
+        WorldHullShells.renderShadow(poses, camera, FRUSTUM);
     }
 }

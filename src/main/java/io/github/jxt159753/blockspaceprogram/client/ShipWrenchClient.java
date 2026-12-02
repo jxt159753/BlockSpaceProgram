@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.UpdateWrench;
@@ -13,6 +14,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.SmoothTankHulls;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.SmoothTankLayout.Problem;
 import java.util.List;
 import java.util.Map;
@@ -211,6 +213,18 @@ public final class ShipWrenchClient {
             return;
         }
         var settings = ShipWrenchSettings.get(game.player.getItemInHand(hand));
+        if (NoseConeBlock.isVisible(state) && (settings.mode() == Mode.SHAPE || settings.mode() == Mode.VIEW)) {
+            preview = null;
+            var cells = WorldHullShells.noseCells(game.level, pos);
+            if (!cells.isEmpty()) {
+                event.setCanceled(true);
+                var lines = event.getMultiBufferSource().getBuffer(RenderType.lines());
+                for (var cell : cells) {
+                    drawOutline(event, lines, new AABB(cell).inflate(0.002), SELECTION_COLOR);
+                }
+            }
+            return;
+        }
         boolean rotating = settings.mode() == Mode.ROTATE;
         if (!settings.mode().usesScope() || !rotating && !(state.getBlock() instanceof ConnectedHullBlock)
                 || settings.mode().editsHull() && ShipAssemblerItem.isHullEditLocked(game.level, pos)) {
@@ -225,23 +239,25 @@ public final class ShipWrenchClient {
             preview = buildPreview(key, game.player);
         }
         event.setCanceled(true);
-        var camera = event.getCamera().getPosition();
         if (preview.ghost() != null) {
-            preview.ghost().render(event.getPoseStack(), event.getMultiBufferSource(), camera);
+            preview.ghost().render(event.getPoseStack(), event.getMultiBufferSource(), event.getCamera().getPosition());
         }
         if (preview.boxes().isEmpty()) {
             return;
         }
         var lines = event.getMultiBufferSource().getBuffer(RenderType.lines());
         for (var outline : preview.boxes()) {
-            var box = outline.box();
-            int color = outline.color();
-            LevelRenderer.renderLineBox(event.getPoseStack(), lines,
-                    box.minX - camera.x, box.minY - camera.y, box.minZ - camera.z,
-                    box.maxX - camera.x, box.maxY - camera.y, box.maxZ - camera.z,
-                    FastColor.ARGB32.red(color) / 255F, FastColor.ARGB32.green(color) / 255F,
-                    FastColor.ARGB32.blue(color) / 255F, 1.0F);
+            drawOutline(event, lines, outline.box(), outline.color());
         }
+    }
+
+    private static void drawOutline(RenderHighlightEvent.Block event, VertexConsumer lines, AABB box, int color) {
+        var camera = event.getCamera().getPosition();
+        LevelRenderer.renderLineBox(event.getPoseStack(), lines,
+                box.minX - camera.x, box.minY - camera.y, box.minZ - camera.z,
+                box.maxX - camera.x, box.maxY - camera.y, box.maxZ - camera.z,
+                FastColor.ARGB32.red(color) / 255F, FastColor.ARGB32.green(color) / 255F,
+                FastColor.ARGB32.blue(color) / 255F, 1.0F);
     }
 
     private static Preview buildPreview(PreviewKey key, LocalPlayer player) {

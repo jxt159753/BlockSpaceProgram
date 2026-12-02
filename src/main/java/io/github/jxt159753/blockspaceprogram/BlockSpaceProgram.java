@@ -50,6 +50,9 @@ import io.github.jxt159753.blockspaceprogram.part.PartLandingLeg;
 import io.github.jxt159753.blockspaceprogram.part.PartParachute;
 import io.github.jxt159753.blockspaceprogram.part.PartRcsThruster;
 import io.github.jxt159753.blockspaceprogram.part.PartBlockItem;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeStyleNetworking;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeStyles;
 import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartTemplate;
 import io.github.jxt159753.blockspaceprogram.part.PartTemplateRecipe;
@@ -67,6 +70,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -103,6 +107,8 @@ import net.neoforged.neoforge.registries.datamaps.RegisterDataMapTypesEvent;
 @Mod(BlockSpaceProgram.MOD_ID)
 public final class BlockSpaceProgram {
     public static final String MOD_ID = "blockspaceprogram";
+    public static final TagKey<Block> HULL_BOUNDARY = TagKey.create(Registries.BLOCK,
+            ResourceLocation.fromNamespaceAndPath(MOD_ID, "hull_boundary"));
     public static final ResourceKey<Level> ORBITAL_SPACE = ResourceKey.create(Registries.DIMENSION,
             ResourceLocation.fromNamespaceAndPath(MOD_ID, "orbital_space"));
     public static final DataMapType<Biome, SurfaceColor> SURFACE_COLOR = AdvancedDataMapType
@@ -194,6 +200,9 @@ public final class BlockSpaceProgram {
     public static final DeferredBlock<FuelTankBlock> FUEL_TANK = BLOCKS.registerBlock(
             "fuel_tank", FuelTankBlock::new,
             BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
+    public static final DeferredBlock<NoseConeBlock> NOSE_CONE = BLOCKS.registerBlock(
+            "nose_cone", NoseConeBlock::new, BlockBehaviour.Properties.of().strength(2.0F, 6.0F)
+                    .sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion());
     public static final DeferredBlock<SeparatorTankBlock> SEPARATOR_TANK = BLOCKS.registerBlock(
             "separator_tank", SeparatorTankBlock::new,
             BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
@@ -266,6 +275,7 @@ public final class BlockSpaceProgram {
         registerPartBlockItem(FAIRING_PANEL, 2);
         registerPartBlockItem(HEAT_SHIELD, 2);
         registerPartBlockItem(FUEL_TANK, 2);
+        registerPartBlockItem(NOSE_CONE, 2);
         registerPartBlockItem(SEPARATOR_TANK, 2);
         registerPartBlockItem(INTERSTAGE_SHROUD, 2);
         registerPartBlockItem(TANK_WALL, 2);
@@ -289,6 +299,7 @@ public final class BlockSpaceProgram {
                     output.accept(FAIRING_BASE);
                     output.accept(HEAT_SHIELD);
                     output.accept(FUEL_TANK);
+                    output.accept(NOSE_CONE);
                     output.accept(SEPARATOR_TANK);
                     output.accept(INTERSTAGE_SHROUD);
                     output.accept(TANK_WALL);
@@ -313,6 +324,10 @@ public final class BlockSpaceProgram {
         NeoForge.EVENT_BUS.addListener(FacilityCommands::register);
         NeoForge.EVENT_BUS.addListener(PartTemplate::register);
         NeoForge.EVENT_BUS.addListener(ShellMaterial::register);
+        NeoForge.EVENT_BUS.addListener(NoseConeStyles::register);
+        NeoForge.EVENT_BUS.addListener(NoseConeStyleNetworking::sync);
+        NeoForge.EVENT_BUS.addListener(NoseConeBlock::chunkLoaded);
+        modBus.addListener(NoseConeStyleNetworking::register);
         NeoForge.EVENT_BUS.addListener(AssemblyNetworking::syncTankMaterial);
         NeoForge.EVENT_BUS.addListener(TankWallInteraction::inspect);
         BLOCKS.register(modBus);

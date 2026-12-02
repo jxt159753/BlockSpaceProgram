@@ -105,6 +105,7 @@ public final class PartRenderingClient {
     @SubscribeEvent
     public static void clearMeshes(ModelEvent.BakingCompleted event) {
         PartMeshRenderer.clear();
+        WorldHullShells.reloadMeshes();
     }
 
     private static final class PartItemRenderer extends BlockEntityWithoutLevelRenderer {

@@ -1,0 +1,218 @@
+package io.github.jxt159753.blockspaceprogram.assembly;
+
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.CutFace;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Endpoint;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Link;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
+import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout;
+import io.github.jxt159753.blockspaceprogram.part.BakedPart;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout.Cell;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout.Fit;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout.Issue;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout.Match;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeProfile;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeStyles;
+import io.github.jxt159753.blockspaceprogram.part.RevolvedShell;
+import io.github.jxt159753.blockspaceprogram.part.ShellMaterial.Kind;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+public final class NoseConeAssembly {
+    public static final int MAX_HIGHLIGHTS = 16384;
+
+    private NoseConeAssembly() {}
+
+    public static Map<BlockPos, Match> fit(Map<BlockPos, BlockState> structure, Set<BlockPos> markers, Set<CutFace> cuts) {
+        var fits = new LinkedHashMap<BlockPos, Match>();
+        var targets = markers.stream().map(NoseConeAssembly::cell).collect(Collectors.toSet());
+        NoseConeLayout.match(targets, cell -> NoseConeBlock.isMarker(structure.get(pos(cell))),
+                cell -> HullAssembly.noseConeSupport(structure.get(pos(cell))),
+                (from, to) -> !cuts.contains(new CutFace(pos(from), direction(from, to))))
+                .forEach((marker, fit) -> fits.put(pos(marker), fit));
+        return fits;
+    }
+
+    static Component inspect(ServerLevel level, BlockPos pos, BlockState state) {
+        var structure = new LinkedHashMap<BlockPos, BlockState>();
+        var error = HullAssembly.collect(level, pos, structure, WorldWrapping.in(level));
+        var fit = error == null ? fit(structure, Set.of(pos), HullAssembly.noseConeCuts(structure)).get(pos).fit()
+                : fallback(pos, Issue.NONE);
+        var placement = new Placement(fit, NoseConeBlock.appearance(state));
+        var shell = placement.shell(NoseConeStyles.server(), level.getHeight());
+        if (shell == null) {
+            return message("size", pos.toShortString());
+        }
+        var status = message("inspection", placement.appearance().style().label(),
+                decimal(fit.diameter(), 2), decimal(shell.profile().height(), 2),
+                decimal(shell.mass(), 2), decimal(shell.dragCoefficient(), 3));
+        var warning = error == null ? warning(fit, pos.toShortString()) : error;
+        return warning == null ? status : status.copy().append(" ").append(warning);
+    }
+
+    static Result attach(ShipDesign design, Map<BlockPos, BlockState> structure, Map<BlockPos, Integer> owners,
+            int hullOffset, ServerLevel level, BlockPos origin) {
+        var markers = structure.keySet().stream().filter(pos -> NoseConeBlock.isMarker(structure.get(pos)))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        if (markers.isEmpty()) {
+            return new Result(design, List.of(), null, null);
+        }
+        var fits = fit(structure, markers, HullAssembly.noseConeCuts(structure));
+        var settings = NoseConeStyles.server();
+        var nodes = new ArrayList<>(design.nodes());
+        var links = new ArrayList<>(design.links());
+        var blocked = new HashSet<BlockPos>();
+        Component error = null;
+        Component warning = null;
+        var wrapping = WorldWrapping.in(level);
+        for (var pos : markers) {
+            var placement = new Placement(fits.get(pos).fit(), NoseConeBlock.appearance(structure.get(pos)));
+            var marker = wrapping.fold(pos).toShortString();
+            Integer owner = owners.get(pos.below());
+            if (owner == null || placement.fit().issue() == Issue.NO_SUPPORT) {
+                error = message("no_support", marker);
+                continue;
+            }
+            if (nodes.size() >= ShipDesign.MAX_ASSEMBLY_NODES) {
+                error = message("node_limit", ShipDesign.MAX_ASSEMBLY_NODES);
+                break;
+            }
+            var shell = placement.shell(settings, level.getHeight());
+            if (shell == null) {
+                error = message("size", marker);
+                continue;
+            }
+            Vec3 axis = placement.axis().subtract(Vec3.atLowerCornerOf(origin));
+            var node = Node.shell(shell, axis);
+            if (warning == null) {
+                warning = warning(placement.fit(), marker);
+            }
+            var cells = cells(node);
+            findObstructions(level, origin, wrapping, pos, node, cells, blocked);
+            var parent = new Endpoint(hullOffset + owner, -1, Direction.UP,
+                    nodes.get(hullOffset + owner).pose().localPoint(axis));
+            links.add(new Link(parent, new Endpoint(nodes.size(), -1, Direction.DOWN, Vec3.ZERO), true, false, -1));
+            nodes.add(node);
+        }
+        if (!blocked.isEmpty()) {
+            error = message("blocked", blocked.size());
+        }
+        return new Result(new ShipDesign(nodes, links, design.stageCount()),
+                blocked.stream().sorted().limit(MAX_HIGHLIGHTS).toList(), error, warning);
+    }
+
+    private static void findObstructions(ServerLevel level, BlockPos origin, WorldWrapping.XAxis wrapping,
+            BlockPos marker, Node node, Set<BlockPos> cells, Set<BlockPos> blocked) {
+        if (cells.isEmpty()) {
+            return;
+        }
+        for (var cell : cells) {
+            var world = wrapping.fold(origin.offset(cell));
+            if (!world.equals(wrapping.fold(marker)) && (!level.isInWorldBounds(world) || !level.hasChunkAt(world)
+                    || !HullAssembly.isBoundary(level.getBlockState(world)))) {
+                blocked.add(cell);
+            }
+        }
+        var reference = Vec3.atLowerCornerOf(origin);
+        // Baked parts can overlap the edge of a rasterized cell outside the continuous surface.
+        var bounds = node.bounds().move(reference).inflate(0.5);
+        var center = bounds.getCenter();
+        var query = bounds.move(wrapping.fold(center).subtract(center)).inflate(BakedPart.MAX_EXTENT);
+        var parts = new HashSet<>(level.getEntitiesOfClass(PlacedPartEntity.class, query, PlacedPartEntity::isPickable));
+        if (wrapping.width() > 0) {
+            double half = wrapping.width() / 2.0;
+            if (query.minX < -half) {
+                parts.addAll(level.getEntitiesOfClass(PlacedPartEntity.class,
+                        query.move(wrapping.width(), 0, 0), PlacedPartEntity::isPickable));
+            }
+            if (query.maxX > half) {
+                parts.addAll(level.getEntitiesOfClass(PlacedPartEntity.class,
+                        query.move(-wrapping.width(), 0, 0), PlacedPartEntity::isPickable));
+            }
+        }
+        for (var part : parts) {
+            if (!wrapping.nearestCopy(reference, part.getBoundingBox()).intersects(bounds)) {
+                continue;
+            }
+            var quarters = PartPose.snap(wrapping.delta(reference, part.position()));
+            ShipCollisionLayout.rasterize(part.part(), quarters, part.rotation()).keySet().stream()
+                    .filter(cells::contains).forEach(blocked::add);
+        }
+    }
+
+    public static boolean isNose(Node node) {
+        return node.shell() != null && node.shell().kind() == Kind.NOSE_CONE;
+    }
+
+    static Set<BlockPos> cells(Node node) {
+        return ShipCollisionLayout.revolvedCells(node.shell().geometry(), node.pose().position(),
+                node.pose().rotation().rotate(Direction.UP), node.bounds());
+    }
+
+    private static Direction direction(Cell from, Cell to) {
+        return to.x() > from.x() ? Direction.EAST : to.x() < from.x() ? Direction.WEST
+                : to.z() > from.z() ? Direction.SOUTH : Direction.NORTH;
+    }
+
+    private static BlockPos pos(Cell cell) {
+        return new BlockPos(cell.x(), cell.y(), cell.z());
+    }
+
+    private static Cell cell(BlockPos pos) {
+        return new Cell(pos.getX(), pos.getY(), pos.getZ());
+    }
+
+    public static Fit fallback(BlockPos pos, Issue issue) {
+        return NoseConeLayout.fallback(cell(pos), issue);
+    }
+
+    private static @Nullable Component warning(Fit fit, String marker) {
+        return fit.issue() == Issue.NONE ? null : message(fit.issue().name().toLowerCase(Locale.ROOT), marker);
+    }
+
+    private static String decimal(double value, int places) {
+        return String.format(Locale.ROOT, "%." + places + "f", value);
+    }
+
+    private static Component message(String key, Object... arguments) {
+        return Component.translatable("nose_cones.blockspaceprogram." + key, arguments);
+    }
+
+    record Result(ShipDesign design, List<BlockPos> blocked, @Nullable Component error, @Nullable Component warning) {}
+
+    private record Placement(Fit fit, NoseConeBlock.Appearance appearance) {
+        public Vec3 axis() {
+            return new Vec3(fit.x(), fit.y(), fit.z());
+        }
+
+        @Nullable
+        RevolvedShell shell(NoseConeStyles.Settings settings, int maxHeight) {
+            var values = settings.values(appearance.style());
+            double diameter = fit.diameter();
+            double height = diameter * values.lengthRatio();
+            if (height > maxHeight || !(height > 0)) {
+                return null;
+            }
+            var profile = NoseConeProfile.control(diameter, values.lengthRatio());
+            double mass = appearance.style().silhouette().tessellate(profile).area(false) * settings.surfaceDensity();
+            return Double.isFinite(mass) ? new RevolvedShell(Kind.NOSE_CONE, profile, mass, settings.heatResistance(),
+                    values.dragCoefficient(), Optional.of(appearance)) : null;
+        }
+    }
+}

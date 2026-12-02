@@ -6,6 +6,7 @@ import io.github.jxt159753.blockspaceprogram.part.ProceduralTank;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -59,6 +60,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     private boolean hullUpdatePending;
     private final Set<BlockPos> disabledInterstages = new HashSet<>();
     private Map<Integer, Interstage.Status> interstages = Map.of();
+    private List<BlockPos> noseObstructions = List.of();
     private ShipDesign design = ShipDesign.EMPTY;
     private int revision;
     private double seaLevelDensity;
@@ -102,9 +104,14 @@ public final class AssemblyMenu extends AbstractContainerMenu {
 
     @Nullable
     private static Component hullExhaustWarning(HullAssembly.Target target, HullAssembly.Snapshot snapshot) {
-        return ExhaustWarning.blockedHull(snapshot.design(), snapshot.blocks().keySet(), target.start())
+        var warning = ExhaustWarning.blockedHull(snapshot.design(), snapshot.blocks().keySet(), target.start())
                 ? Component.translatable("assembly.blockspaceprogram." + ExhaustWarning.MESSAGE).withStyle(ChatFormatting.GOLD)
                 : null;
+        if (snapshot.noseWarning() == null) {
+            return warning;
+        }
+        var nose = snapshot.noseWarning().copy().withStyle(ChatFormatting.GOLD);
+        return warning == null ? nose : nose.append(" ").append(warning);
     }
 
     private static OptionalInt openWorldMenu(ServerPlayer player, MenuConstructor menu, boolean readOnly, String title) {
@@ -315,6 +322,10 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         }
     }
 
+    public List<BlockPos> noseObstructions() {
+        return noseObstructions;
+    }
+
     @Nullable
     public Interstage.Status interstageStatus(int link) {
         return interstages.get(link);
@@ -372,6 +383,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         revision = state.revision();
         clientFairingSeams = state.fairingSeams();
         interstages = state.interstages();
+        noseObstructions = state.noseObstructions();
         hullUpdatePending = false;
         seaLevelDensity = state.seaLevelDensity();
         surfaceGravity = state.surfaceGravity();
@@ -740,7 +752,8 @@ public final class AssemblyMenu extends AbstractContainerMenu {
             }
         }
         PacketDistributor.sendToPlayer(player, new AssemblyNetworking.State(containerId, revision, design, feedback, count,
-                notice, density, gravity, fairingSeams(), interstages));
+                notice, density, gravity, fairingSeams(), interstages,
+                hullSnapshot == null ? List.of() : hullSnapshot.noseObstructions()));
         if (history != null) {
             AssemblyNetworking.sendHistory(player, containerId, history.nextUndo(), history.nextRedo());
         }

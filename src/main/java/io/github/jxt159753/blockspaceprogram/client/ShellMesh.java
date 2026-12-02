@@ -32,7 +32,12 @@ final class ShellMesh {
             case INTERSTAGE -> "interstage_shell";
             case FAIRING -> "fairing_shell";
             case TANK -> "fuel_tank_paint";
+            case NOSE_CONE -> "nose_cone_skin";
         });
+        if (shell.kind() == Kind.NOSE_CONE) {
+            NoseConeMesh.bake(shell, sprite, vertices);
+            return;
+        }
         var mesh = shell.mesh();
         boolean open = shell.kind() != Kind.TANK;
         double bottom = shell.profile().rings().getFirst().y();

@@ -1,5 +1,7 @@
 # 火箭鼻锥原型
 
+本目录保留 #359 的原型和验收记录。要运行下文的原型命令，请使用原型提交。当前构建已包含 #373 的鼻锥。 [原型提交](https://github.com/jxt159753/BlockSpaceProgram/tree/74f7bc821a8988c196058da834e01854feb5beac/experiments/nose-cones)
+
 在构建时加上 `-PnoseCones`，注册 `blockspaceprogram:nose_cone` 并生成 `build/libs/blockspaceprogram-0.2.0-nose-cones.jar`。把标记方块放在船体顶层中央。组装后，外壳作为 `nose_cone` 节点保存，经刚性连接挂在下方船体节点上。标记方块保留原有状态，外壳承担全部质量。 [设计讨论 #359](https://github.com/jxt159753/BlockSpaceProgram/issues/359)
 
 奇数截面用中心格，偶数截面可用中心四格之一，轴线经过四格交界。识别使用组装的平面切割截断同层截面。截面缺格或呈非正方形、标记偏离中心、同层有多个标记时使用 1 m 直径，并在预览提示。鼻锥内有船体方块或已放置的烘焙零件时，组装会被拒绝。预览用红框标出受阻格。

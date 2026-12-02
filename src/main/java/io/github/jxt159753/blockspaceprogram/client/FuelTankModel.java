@@ -1,7 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
-import io.github.jxt159753.blockspaceprogram.client.WorldSmoothTankRegions.Visibility;
+import io.github.jxt159753.blockspaceprogram.client.WorldHullRegions.Visibility;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.InterstageShroudBlock;
 import io.github.jxt159753.blockspaceprogram.part.SeparatorTankBlock;
@@ -87,7 +87,7 @@ public final class FuelTankModel extends BakedModelWrapper<BakedModel> {
         if (state.getRenderShape() == RenderShape.INVISIBLE) {
             return data;
         }
-        var visibility = WorldSmoothTanks.visibility(level);
+        var visibility = WorldHullShells.visibility(level);
         if (visibility.hides(pos, state)) {
             return data.derive().with(LAYOUT, HIDDEN).build();
         }

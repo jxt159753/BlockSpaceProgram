@@ -723,5 +723,21 @@
   "subtitles.blockspaceprogram.ship_stage_separate": "Stage separates",
   "subtitles.blockspaceprogram.ship_parachute_open": "Parachute deploys",
   "subtitles.blockspaceprogram.ship_dock": "Docking port locks",
-  "subtitles.blockspaceprogram.ship_explosion": "Ship explodes"
+  "subtitles.blockspaceprogram.ship_explosion": "Ship explodes",
+  "block.blockspaceprogram.nose_cone": "Nose Cone",
+  "tooltip.blockspaceprogram.nose_cone": "Shapes a nose cone to the hull layer below it.",
+  "tooltip.blockspaceprogram.nose_cone.usage.1": "Place on the center of a solid square layer.",
+  "nose_cones.blockspaceprogram.no_support": "Nose cone at %s needs a hull block below it.",
+  "nose_cones.blockspaceprogram.irregular": "Nose cone at %s uses a 1 m diameter because its layer is not a solid square.",
+  "nose_cones.blockspaceprogram.off_center": "Nose cone at %s uses a 1 m diameter because it is off center.",
+  "nose_cones.blockspaceprogram.multiple": "Nose cones on the layer at %s use a 1 m diameter.",
+  "nose_cones.blockspaceprogram.blocked": "%s cells obstruct the nose cone. Remove the highlighted obstructions to assemble.",
+  "nose_cones.blockspaceprogram.size": "The nose cone at %s exceeds the dimension height or has invalid material properties.",
+  "nose_cones.blockspaceprogram.node_limit": "The nose cone would exceed the %s-node assembly limit.",
+  "nose_cones.blockspaceprogram.inspection": "%s • Diameter %s m • Height %s m • Mass %s kg • Drag coefficient %s",
+  "tooltip.blockspaceprogram.nose_cone.usage.2": "Use the Shipbuilding Wrench to change the style or paint.",
+  "nose_cones.blockspaceprogram.style.ogive": "Ogive",
+  "nose_cones.blockspaceprogram.style.cone": "Cone",
+  "nose_cones.blockspaceprogram.style.blunt": "Blunt",
+  "nose_cones.blockspaceprogram.style.dome": "Dome"
 }

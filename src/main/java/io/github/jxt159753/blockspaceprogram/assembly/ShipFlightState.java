@@ -6,6 +6,7 @@ import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.SolidBl
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout.Cell;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartEngine;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import java.util.ArrayList;
@@ -128,7 +129,9 @@ final class ShipFlightState {
                     double fraction = capacity > 0 ? material.fuelCapacity() / capacity : 0;
                     hullBlocks.put(cell, new SolidBlock(material.state(), material.mass() + remaining * fraction));
                     var shape = material.state().getCollisionShape(EmptyBlockGetter.INSTANCE, cell);
-                    if (!shape.isEmpty()) {
+                    if (NoseConeBlock.isMarker(material.state())) {
+                        addCollisionBox(cell, new AABB(0, 0, 0, 1, 1, 1));
+                    } else if (!shape.isEmpty()) {
                         double resistance = BlockPartProperties.get(material.state()).impactResistance();
                         hullResistance[part] = Math.min(hullResistance[part], resistance);
                         shape.forAllBoxes((minX, minY, minZ, maxX, maxY, maxZ) -> {
@@ -171,6 +174,16 @@ final class ShipFlightState {
             hullBlocks.put(first.getKey(), new SolidBlock(first.getValue().state(), first.getValue().mass() + extraMass));
         }
         hull = hullBlocks;
+        var noseCell = new Cell(BlockPos.ZERO, new BlockPos(4, 4, 4), 0);
+        for (var node : design.nodes()) {
+            if (NoseConeAssembly.isNose(node)) {
+                for (var pos : NoseConeAssembly.cells(node)) {
+                    if (!hullBlocks.containsKey(pos)) {
+                        cells.putIfAbsent(pos, noseCell);
+                    }
+                }
+            }
+        }
         cells.forEach((pos, cell) -> addCollisionBox(pos,
                 new AABB(PartPose.fromQuarters(cell.min()), PartPose.fromQuarters(cell.max()))));
         int firstPod = commandPods.nextSetBit(0);

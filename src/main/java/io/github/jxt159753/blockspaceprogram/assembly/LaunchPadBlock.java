@@ -74,6 +74,13 @@ public final class LaunchPadBlock extends Block {
                 continue;
             }
             if (node.shell() != null) {
+                if (NoseConeAssembly.isNose(node)) {
+                    var base = BlockPos.containing(origin);
+                    if (NoseConeAssembly.cells(node).stream()
+                            .anyMatch(cell -> !isHullCellFree(level, base.offset(cell), hasSable))) {
+                        return reject(player, "blocked");
+                    }
+                }
                 continue;
             }
             AABB box = node.bounds().move(origin);

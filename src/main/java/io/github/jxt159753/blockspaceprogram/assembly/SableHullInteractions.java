@@ -11,6 +11,7 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings.Mode;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
@@ -45,6 +46,7 @@ final class SableHullInteractions {
 
     static void register() {
         FuelTankBlock.setSubLevelLookup(SableHullInteractions::inSubLevel);
+        NoseConeBlock.setSubLevelLookup(SableHullInteractions::inSubLevel);
         NeoForge.EVENT_BUS.addListener(SableHullInteractions::onBreak);
         NeoForge.EVENT_BUS.addListener(SableHullInteractions::onPlace);
         NeoForge.EVENT_BUS.addListener(SableHullInteractions::onUse);

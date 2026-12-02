@@ -44,8 +44,10 @@ final class HullPreview {
     private final List<Arrow> arrows = new ArrayList<>();
     private final int[] lobeSides;
     private final boolean fairingError;
+    private final List<BlockPos> noseObstructions;
 
-    HullPreview(ShipDesign design, boolean diagnoseFairings) {
+    HullPreview(ShipDesign design, boolean diagnoseFairings, List<BlockPos> noseObstructions) {
+        this.noseObstructions = noseObstructions;
         smoothTanks = PartMeshRenderer.smoothTanks(design);
         var states = new ArrayList<StructureBlock>();
         var structure = new LinkedHashMap<BlockPos, BlockState>();
@@ -225,6 +227,7 @@ final class HullPreview {
     void renderCuts(PoseStack pose, VertexConsumer lines) {
         separations.forEach(box -> AssemblyViewport.renderBox(pose, lines, box.inflate(0.004), SEPARATION_COLOR));
         bypasses.forEach(box -> AssemblyViewport.renderBox(pose, lines, box.inflate(0.004), BYPASS_COLOR));
+        noseObstructions.forEach(pos -> AssemblyViewport.renderBox(pose, lines, new AABB(pos).inflate(0.006), 0xFFFF6672));
     }
 
     void renderArrows(PoseStack pose, VertexConsumer lines) {

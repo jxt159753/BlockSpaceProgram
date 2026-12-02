@@ -29,7 +29,8 @@ public record ShellMaterial(double surfaceDensity, double volumeDensity, double 
     public enum Kind implements StringRepresentable {
         INTERSTAGE("interstage", 10, 0, 0),
         FAIRING("fairing", 10, 0, 0),
-        TANK("tank", 4, 2, 50);
+        TANK("tank", 4, 2, 50),
+        NOSE_CONE("nose_cone", 5, 0, 0);
 
         static final Codec<Kind> CODEC = StringRepresentable.fromEnum(Kind::values);
         private final String id;

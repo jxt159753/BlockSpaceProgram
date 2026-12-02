@@ -17,6 +17,7 @@
     "blockspaceprogram:rcs_quad",
     "blockspaceprogram:landing_leg",
     "blockspaceprogram:fuel_tank",
+    "blockspaceprogram:nose_cone",
     "blockspaceprogram:separator_tank",
     "blockspaceprogram:interstage_shroud",
     "blockspaceprogram:tank_wall"

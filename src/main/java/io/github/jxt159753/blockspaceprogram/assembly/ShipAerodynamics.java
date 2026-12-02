@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 import io.github.jxt159753.blockspaceprogram.assembly.AeroProjection.Grid;
 import io.github.jxt159753.blockspaceprogram.assembly.AeroProjection.Side;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.ProfileProjection;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Point;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Quad;
@@ -77,9 +78,11 @@ final class ShipAerodynamics {
     private static void addHull(Grid grid, ShipDesign.Node node, int index) {
         var origin = node.hullOrigin();
         node.hull().forEach((pos, material) -> {
-            BlockPos corner = origin.offset(pos);
-            grid.addBlock(corner.getX(), corner.getY(), corner.getZ(), 1, index,
-                    BlockPartProperties.get(material.state()).dragCoefficient());
+            if (!NoseConeBlock.isMarker(material.state())) {
+                BlockPos corner = origin.offset(pos);
+                grid.addBlock(corner.getX(), corner.getY(), corner.getZ(), 1, index,
+                        BlockPartProperties.get(material.state()).dragCoefficient());
+            }
         });
     }
 }

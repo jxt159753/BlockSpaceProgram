@@ -12,6 +12,7 @@ import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import io.github.jxt159753.blockspaceprogram.part.BakingTableBlock;
 import io.github.jxt159753.blockspaceprogram.part.InterstageShroudBlock;
 import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.ArrayDeque;
@@ -47,8 +48,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 public final class HullAssembly {
-    public static final TagKey<Block> HULL_BOUNDARY = TagKey.create(Registries.BLOCK,
-            ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "hull_boundary"));
+    public static final TagKey<Block> HULL_BOUNDARY = BlockSpaceProgram.HULL_BOUNDARY;
     public static final TagKey<Block> HULL_INTERACTIVE = TagKey.create(Registries.BLOCK,
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "hull_interactive"));
     private static final Direction[] SIDES = Direction.values();
@@ -127,7 +127,8 @@ public final class HullAssembly {
         var parts = groups.values().stream().flatMap(List::stream).toList();
         var structureDesign = design(regions, partition, start, origin, contacts, groups, parts, wrapping);
         var envelopes = EnvelopeFairings.attach(structureDesign, structure, start, seams);
-        var raw = envelopes.design();
+        var noses = NoseConeAssembly.attach(envelopes.design(), structure, partition.owners(), parts.size(), level, start);
+        var raw = noses.design();
         var fairings = HullFairings.groups(raw);
         var fairingProblem = fairings.stream().filter(group -> !group.valid()).findFirst().orElse(null);
         Component fairingRejection = fairingProblem == null ? null : message(fairingProblem.error(),
@@ -136,8 +137,9 @@ public final class HullAssembly {
             var problem = envelopes.problem();
             fairingRejection = message(problem.key(), wrapping.fold(problem.block()).toShortString());
         }
+        Component layoutRejection = fairingRejection == null ? noses.error() : fairingRejection;
         int root = closestPod(raw.nodes(), click.subtract(origin));
-        if (root < 0 && fairingRejection == null) {
+        if (root < 0 && layoutRejection == null) {
             return Inspection.rejected("hull_root");
         }
         var order = new ArrayList<>(IntStream.range(0, raw.nodes().size()).boxed().toList());
@@ -149,10 +151,10 @@ public final class HullAssembly {
         if (design.stageCount() > ShipDesign.MAX_STAGES) {
             return Inspection.rejected("hull_invalid_stages");
         }
-        if (fairingRejection != null && !design.isValidLayout()) {
-            return new Inspection(null, fairingRejection);
+        if (layoutRejection != null && !design.isValidLayout()) {
+            return new Inspection(null, layoutRejection);
         }
-        if (fairingRejection == null && !design.isValid()) {
+        if (layoutRejection == null && !design.isValid()) {
             var reachable = new BitSet(order.size());
             design.tree(Set.of()).forEach(branch -> reachable.set(branch.node()));
             for (int node = reachable.nextClearBit(0); node < order.size(); node = reachable.nextClearBit(node + 1)) {
@@ -181,7 +183,8 @@ public final class HullAssembly {
         }
         var interstages = Interstage.find(design, structure, start);
         return new Inspection(new Snapshot(design, structure, groups, parts, structureDesign.nodes().subList(0, parts.size()),
-                partition.bypass(), Map.copyOf(appliedSeams), interstages), fairingRejection);
+                partition.bypass(), Map.copyOf(appliedSeams), interstages, noses.blocked(), noses.warning()),
+                layoutRejection);
     }
 
     @Nullable
@@ -526,6 +529,27 @@ public final class HullAssembly {
         return faces;
     }
 
+    public static Set<CutFace> noseConeCuts(Map<BlockPos, BlockState> structure) {
+        if (structure.values().stream().noneMatch(state -> {
+            var normal = separationNormal(state);
+            return normal != null && normal.getAxis().isHorizontal();
+        })) {
+            return Set.of();
+        }
+        var cuts = new HashSet<CutFace>();
+        for (var face : planeFaces(structure, indexCells(structure))) {
+            if (face.normal().getAxis().isHorizontal()) {
+                cuts.add(new CutFace(face.from().pos, face.normal()));
+                cuts.add(new CutFace(face.to().pos, face.normal().getOpposite()));
+            }
+        }
+        return cuts;
+    }
+
+    static boolean noseConeSupport(@Nullable BlockState state) {
+        return structural(state) && !NoseConeBlock.isMarker(state);
+    }
+
     private static void addPlaneFace(List<PlaneFace> faces, Cell from, Cell to, Direction normal) {
         int bit = sideBit(normal);
         if ((from.cutSides & bit) == 0) {
@@ -779,7 +803,7 @@ public final class HullAssembly {
     record Snapshot(ShipDesign design, Map<BlockPos, BlockState> blocks,
                     Map<WorldAssembly.Group, List<PlacedPartEntity>> groups, List<PlacedPartEntity> parts,
                     List<Node> partNodes, @Nullable BlockPos bypass, Map<BlockPos, Axis> fairingSeams,
-                    List<Interstage.Option> interstages) {}
+                    List<Interstage.Option> interstages, List<BlockPos> noseObstructions, @Nullable Component noseWarning) {}
 
     private record Contact(BlockPos block, Vec3 point, Direction normal, int marker) {}
 

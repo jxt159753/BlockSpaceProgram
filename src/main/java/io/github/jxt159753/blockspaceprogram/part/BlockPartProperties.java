@@ -72,7 +72,7 @@ public record BlockPartProperties(
 
     /** Looks up the current data map value. */
     public static BlockPartProperties get(BlockState state) {
-        if (state.isAir()) {
+        if (state.isAir() || NoseConeBlock.isMarker(state)) {
             return AIR;
         }
         return Objects.requireNonNullElse(state.getBlockHolder().getData(DATA_MAP), DEFAULT);

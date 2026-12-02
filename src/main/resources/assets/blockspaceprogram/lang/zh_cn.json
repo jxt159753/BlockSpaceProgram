@@ -723,5 +723,21 @@
   "subtitles.blockspaceprogram.ship_stage_separate": "分级分离",
   "subtitles.blockspaceprogram.ship_parachute_open": "降落伞展开",
   "subtitles.blockspaceprogram.ship_dock": "对接口锁定",
-  "subtitles.blockspaceprogram.ship_explosion": "飞船爆炸"
+  "subtitles.blockspaceprogram.ship_explosion": "飞船爆炸",
+  "block.blockspaceprogram.nose_cone": "鼻锥",
+  "tooltip.blockspaceprogram.nose_cone": "按下方船体截面生成鼻锥。",
+  "tooltip.blockspaceprogram.nose_cone.usage.1": "放在实心正方形截面的中心。",
+  "nose_cones.blockspaceprogram.no_support": "%s 的鼻锥下方需要船体方块。",
+  "nose_cones.blockspaceprogram.irregular": "%s 下方的截面不是实心正方形，鼻锥使用 1 m 直径。",
+  "nose_cones.blockspaceprogram.off_center": "%s 的鼻锥偏离截面中心，使用 1 m 直径。",
+  "nose_cones.blockspaceprogram.multiple": "%s 所在层有多个鼻锥，均使用 1 m 直径。",
+  "nose_cones.blockspaceprogram.blocked": "鼻锥内部有 %s 格障碍。移除预览中标出的障碍后可组装。",
+  "nose_cones.blockspaceprogram.size": "%s 的鼻锥超过维度高度上限或材料参数无效。",
+  "nose_cones.blockspaceprogram.node_limit": "加上鼻锥后会超过组装的 %s 个节点上限。",
+  "nose_cones.blockspaceprogram.inspection": "%s · 直径 %s m · 高度 %s m · 质量 %s kg · 阻力系数 %s",
+  "tooltip.blockspaceprogram.nose_cone.usage.2": "用造船扳手切换样式或涂装。",
+  "nose_cones.blockspaceprogram.style.ogive": "尖拱",
+  "nose_cones.blockspaceprogram.style.cone": "锥形",
+  "nose_cones.blockspaceprogram.style.blunt": "钝头",
+  "nose_cones.blockspaceprogram.style.dome": "圆顶"
 }

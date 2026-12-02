@@ -3,9 +3,11 @@ package io.github.jxt159753.blockspaceprogram.collision;
 import com.mojang.math.OctahedralGroup;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import io.github.jxt159753.blockspaceprogram.part.LandingLegBlock;
+import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.IntToDoubleFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -76,6 +78,13 @@ public final class ShipCollisionLayout {
             double z = (max.getZ() - min.getZ()) / (double) QUARTERS;
             return new Vec3((y * y + z * z) / 12, (x * x + z * z) / 12, (x * x + y * y) / 12);
         }
+    }
+
+    public static Set<BlockPos> revolvedCells(RevolvedProfile profile, Vec3 origin, Direction axis, AABB bounds) {
+        var first = BlockPos.containing(bounds.minX, bounds.minY, bounds.minZ);
+        var last = BlockPos.containing(bounds.maxX, bounds.maxY, bounds.maxZ);
+        return ProceduralCollision.centersInside(profile, origin, Vec3.atLowerCornerOf(axis.getNormal()),
+                BlockPos.betweenClosed(first, last));
     }
 
     /** Rasterizes a part with unit total mass, shared between its blocks or tank cells. */

@@ -9,6 +9,7 @@ final class ShipClientConfig {
     static final ModConfigSpec.BooleanValue CAPTIONS_ENABLED;
     static final ModConfigSpec.DoubleValue NIGHT_SIDE_BRIGHTNESS;
     static final ModConfigSpec.BooleanValue WORLD_TANK_SHELLS;
+    static final ModConfigSpec.BooleanValue WORLD_NOSE_SHELLS;
 
     static {
         var builder = new ModConfigSpec.Builder();
@@ -30,6 +31,10 @@ final class ShipClientConfig {
         builder.pop();
         builder.push("smooth_tanks");
         WORLD_TANK_SHELLS = builder.comment("Show smooth tank shells on unassembled blocks in the world.")
+                .define("world_shells", true);
+        builder.pop();
+        builder.push("nose_cones");
+        WORLD_NOSE_SHELLS = builder.comment("Fit world nose cones to the hull below them. When disabled, show a small nose cone inside each block.")
                 .define("world_shells", true);
         builder.pop();
         SPEC = builder.build();
