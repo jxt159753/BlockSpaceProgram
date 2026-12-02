@@ -379,7 +379,7 @@ public final class OrbitalRegion {
         var frame = region.frame(data);
         boolean transferred = false;
         for (Entity member : List.copyOf(region.members.values())) {
-            if (member instanceof AssembledShipEntity ship) {
+            if (member instanceof AssembledShipEntity ship && ship.activeFlight() != null) {
                 try {
                     var id = ship.getUUID();
                     var descent = pendingDescents.get(id);
