@@ -1,0 +1,25 @@
+sourceSets {
+    fairingShapes {
+        java.srcDir 'experiments/fairing-shapes/java'
+    }
+}
+
+neoForge.addModdingDependenciesTo(sourceSets.fairingShapes)
+
+dependencies {
+    fairingShapesImplementation sourceSets.main.output
+    testImplementation sourceSets.fairingShapes.output
+}
+
+sourceSets.test.java.srcDir 'experiments/fairing-shapes/test'
+
+tasks.register('runFairingShapes', JavaExec) {
+    group = 'verification'
+    description = 'Measure the fairing prototypes and capture their fixed-camera views.'
+    classpath = sourceSets.fairingShapes.runtimeClasspath
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    mainClass = 'io.github.jxt159753.blockspaceprogram.client.FairingShapeCapture'
+    jvmArgs '-Djava.awt.headless=true', '-Xms256m', '-Xmx1g'
+    workingDir layout.buildDirectory.get().asFile
+    args layout.buildDirectory.dir('fairing-shapes').get().asFile.absolutePath
+}
