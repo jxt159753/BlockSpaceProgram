@@ -20,6 +20,7 @@ public final class ShipServerConfig {
     static final ModConfigSpec.DoubleValue ATTITUDE_STOP_DEGREES;
     static final ModConfigSpec.DoubleValue ATTITUDE_RATE_CAP_DEGREES_PER_SECOND;
     static final ModConfigSpec.DoubleValue FUEL_TRANSFER_RATE;
+    static final ModConfigSpec.DoubleValue IMPACT_PENETRATION_SECONDS;
     public static final ModConfigSpec.IntValue MAX_HULL_BLOCKS;
     static final ModConfigSpec.DoubleValue AERO_TORQUE_MULTIPLIER;
     static final ModConfigSpec.DoubleValue DEFAULT_HEAT_RESISTANCE;
@@ -61,6 +62,9 @@ public final class ShipServerConfig {
                 .defineInRange("attitude_rate_cap_degrees_per_second", 30.0, 0.1, 180.0);
         FUEL_TRANSFER_RATE = builder.comment("Manual fuel transfer rate in kilograms per game second.")
                 .defineInRange("fuel_transfer_rate", 100.0, 0.01, Double.MAX_VALUE);
+        IMPACT_PENETRATION_SECONDS = builder.comment("Multiply excess normal impact speed by this many seconds to get penetration depth in metres.",
+                        "0 limits damage to the directly struck nodes.")
+                .defineInRange("impact_penetration_seconds", 0.1, 0.0, 1.0);
         builder.pop();
         builder.push("hull");
         MAX_HULL_BLOCKS = builder.comment("Maximum blocks in a connected hull or fuel tank group.")

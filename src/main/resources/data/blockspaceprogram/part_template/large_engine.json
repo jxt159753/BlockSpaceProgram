@@ -65,7 +65,7 @@
   ],
   "properties": {
     "mass": 220,
-    "impact_resistance": 12
+    "impact_resistance": 8
   },
   "display_model": "blockspaceprogram:part/large_engine"
 }
