@@ -156,6 +156,35 @@ public class ShipFlightControlsTest {
     }
 
     @Test
+    public void expiredPilotInputReleasesHeldKeysAndKeepsManualThrottle() {
+        var controls = new ShipFlightControls();
+        for (int i = 0; i < 8; i++) {
+            controls.tickPilot(THROTTLE_UP);
+        }
+        int latched = STAGE | CYCLE_ATTITUDE | CYCLE_THROTTLE | TOGGLE_RCS | TOGGLE_LANDING_LEGS;
+        int keys = releaseHeldKeys(latched | PITCH_UP | YAW_LEFT | ROLL_RIGHT | TRANSLATE_FORWARD
+                | THROTTLE_UP | THROTTLE_DOWN | CUTOFF);
+        assertEquals(latched, keys);
+        assertEquals(0.4, controls.resolveThrottle(keys, 0, 0, 0, 0), 1e-9);
+        assertEquals(MANUAL, controls.throttleMode());
+
+        controls.tickPilot(THROTTLE_DOWN);
+        assertEquals(0.35, controls.resolveThrottle(THROTTLE_DOWN, 0, 0, 0, 0), 1e-9);
+    }
+
+    @Test
+    public void clearingPilotAfterDismountCutsManualThrottle() {
+        var controls = new ShipFlightControls();
+        controls.tickPilot(THROTTLE_UP);
+        assertEquals(0.05, controls.resolveThrottle(0, 0, 0, 0, 0), 1e-9);
+
+        controls.clearPilot();
+        assertEquals(0, controls.throttle(), 0);
+        assertEquals(0, controls.resolveThrottle(0, 0, 0, 0, 0), 0);
+        assertEquals(MANUAL, controls.throttleMode());
+    }
+
+    @Test
     public void remoteLossCutsThrustAndCapturesCurrentHeading() {
         var controls = new ShipFlightControls();
         var connected = new AtomicBoolean(true);

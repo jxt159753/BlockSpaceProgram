@@ -50,6 +50,11 @@ public record ShipFlightInput(int shipId, int keys) implements CustomPacketPaylo
         return Integer.bitCount(keys & positive) - Integer.bitCount(keys & negative);
     }
 
+    static int releaseHeldKeys(int keys) {
+        // Keep edge-triggered keys latched to avoid replaying them when packets resume.
+        return keys & (STAGE | CYCLE_ATTITUDE | CYCLE_THROTTLE | TOGGLE_RCS | TOGGLE_LANDING_LEGS);
+    }
+
     @Override
     public Type<ShipFlightInput> type() {
         return TYPE;

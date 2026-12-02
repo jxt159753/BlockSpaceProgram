@@ -933,7 +933,7 @@ public final class AssembledShipEntity extends Entity {
         }
         if (flight != null) {
             if (wasPilot) {
-                flight.clearInput();
+                flight.pilotDismounted(passenger);
             }
             if (passenger instanceof ServerPlayer player && flight.isActive()) {
                 flight.inheritDismountVelocity(player);
