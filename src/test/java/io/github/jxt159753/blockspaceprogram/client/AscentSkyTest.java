@@ -4,21 +4,31 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class AscentSkyTest {
-    @Test public void globeFadesBeforeTheFarPlaneInEitherDirection() {
+    @Test public void airlessGlobeIsOpaqueAtEveryHeight() {
         for (int distance : new int[] {192, 512}) {
-            assertEquals(0, AscentSky.globeOpacity(-20, distance, Double.NaN), 0);
-            assertEquals(0, AscentSky.globeOpacity(0.25 * distance, distance, 0), 0);
-            assertEquals(0.5, AscentSky.globeOpacity(1.5 * distance, distance, 1000), 1e-6);
-            assertEquals(1, AscentSky.globeOpacity(2.75 * distance, distance, 1000), 0);
-            assertEquals(0, AscentSky.nadirOpacity(0.25 * distance, distance), 0);
-            assertEquals(0.5, AscentSky.nadirOpacity(0.75 * distance, distance), 0);
-            assertEquals(1, AscentSky.nadirOpacity(1.25 * distance, distance), 0);
-            for (int y = 301; y <= 340; y++) {
-                assertTrue(Math.abs(AscentSky.globeOpacity(y - 63, distance, 129)
-                        - AscentSky.globeOpacity(y - 64, distance, 129)) < 0.01);
+            for (int altitude : new int[] {-20, 0, 2, 50, 100, 150, 300, 500, 1500}) {
+                assertEquals(1, AscentSky.globeOpacity(altitude, distance, 0, false), 0);
+                assertEquals(1, AscentSky.nadirOpacity(altitude, distance, false), 0);
             }
         }
-        assertEquals(1, AscentSky.globeOpacity(2.75 * 1.5 * 129, 512, 129), 0);
+    }
+
+    @Test public void atmosphericGlobeFadesBeforeTheFarPlaneInEitherDirection() {
+        for (int distance : new int[] {192, 512}) {
+            assertEquals(0, AscentSky.globeOpacity(-20, distance, Double.NaN, true), 0);
+            assertEquals(0, AscentSky.globeOpacity(0.25 * distance, distance, 0, true), 0);
+            assertEquals(0.5, AscentSky.globeOpacity(1.5 * distance, distance, Double.NaN, true), 1e-6);
+            assertEquals(0.5, AscentSky.globeOpacity(1.5 * distance, distance, 1000, true), 1e-6);
+            assertEquals(1, AscentSky.globeOpacity(2.75 * distance, distance, 1000, true), 0);
+            assertEquals(0, AscentSky.nadirOpacity(0.25 * distance, distance, true), 0);
+            assertEquals(0.5, AscentSky.nadirOpacity(0.75 * distance, distance, true), 0);
+            assertEquals(1, AscentSky.nadirOpacity(1.25 * distance, distance, true), 0);
+            for (int y = 301; y <= 340; y++) {
+                assertTrue(Math.abs(AscentSky.globeOpacity(y - 63, distance, 129, true)
+                        - AscentSky.globeOpacity(y - 64, distance, 129, true)) < 0.01);
+            }
+        }
+        assertEquals(1, AscentSky.globeOpacity(2.75 * 1.5 * 129, 512, 129, true), 0);
         assertEquals(0.25, AscentSky.skyDensity(0.25F, 0), 0);
         assertEquals(0.1875, AscentSky.skyDensity(0.25F, 0.5F), 0);
         assertEquals(0.125, AscentSky.skyDensity(0.25F, 1), 0);
