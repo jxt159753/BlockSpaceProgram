@@ -50,12 +50,12 @@ import io.github.jxt159753.blockspaceprogram.part.PartLandingLeg;
 import io.github.jxt159753.blockspaceprogram.part.PartParachute;
 import io.github.jxt159753.blockspaceprogram.part.PartRcsThruster;
 import io.github.jxt159753.blockspaceprogram.part.PartBlockItem;
-import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
-import io.github.jxt159753.blockspaceprogram.part.PartTemplate;
-import io.github.jxt159753.blockspaceprogram.part.PartTemplateRecipe;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeStyleNetworking;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeStyles;
+import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
+import io.github.jxt159753.blockspaceprogram.part.PartTemplate;
+import io.github.jxt159753.blockspaceprogram.part.PartTemplateRecipe;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import io.github.jxt159753.blockspaceprogram.part.RcsQuadBlock;
 import io.github.jxt159753.blockspaceprogram.part.SeparatorTankBlock;
@@ -70,6 +70,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -106,6 +107,8 @@ import net.neoforged.neoforge.registries.datamaps.RegisterDataMapTypesEvent;
 @Mod(BlockSpaceProgram.MOD_ID)
 public final class BlockSpaceProgram {
     public static final String MOD_ID = "blockspaceprogram";
+    public static final TagKey<Block> HULL_BOUNDARY = TagKey.create(Registries.BLOCK,
+            ResourceLocation.fromNamespaceAndPath(MOD_ID, "hull_boundary"));
     public static final ResourceKey<Level> ORBITAL_SPACE = ResourceKey.create(Registries.DIMENSION,
             ResourceLocation.fromNamespaceAndPath(MOD_ID, "orbital_space"));
     public static final DataMapType<Biome, SurfaceColor> SURFACE_COLOR = AdvancedDataMapType

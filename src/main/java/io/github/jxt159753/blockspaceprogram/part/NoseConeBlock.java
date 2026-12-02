@@ -2,6 +2,7 @@ package io.github.jxt159753.blockspaceprogram.part;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import java.util.Locale;
 import java.util.function.BiPredicate;
 import net.minecraft.core.BlockPos;
@@ -87,8 +88,9 @@ public final class NoseConeBlock extends Block {
         var level = context.getLevel();
         var below = context.getClickedPos().below();
         var state = level.getBlockState(below);
-        return context.getClickedFace() == Direction.UP && !state.canBeReplaced() && !isMarker(state)
-                && !(state.getBlock() instanceof InterstageShroudBlock) && BakingTableBlock.canCopyBlock(level, below, state)
+        return context.getClickedFace() == Direction.UP && !state.canBeReplaced() && !state.is(BlockSpaceProgram.HULL_BOUNDARY)
+                && !isMarker(state) && !(state.getBlock() instanceof InterstageShroudBlock)
+                && !(state.getBlock() instanceof FairingPanelBlock) && BakingTableBlock.canCopyBlock(level, below, state)
                 ? defaultBlockState() : null;
     }
 
