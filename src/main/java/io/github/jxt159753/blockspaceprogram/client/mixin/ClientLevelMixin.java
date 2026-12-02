@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.client.mixin;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.client.LoadedSurface;
 import io.github.jxt159753.blockspaceprogram.client.PlanetSkyClient;
+import io.github.jxt159753.blockspaceprogram.client.ShipWrenchClient;
 import io.github.jxt159753.blockspaceprogram.part.FairingPanelBlock;
 import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
 import io.github.jxt159753.blockspaceprogram.part.NozzleSegmentBlock;
@@ -25,8 +26,12 @@ abstract class ClientLevelMixin implements LevelTimeAccess {
     @Shadow @Final private LevelRenderer levelRenderer;
 
     @Inject(method = "setBlocksDirty", at = @At("TAIL"))
-    private void bsp$updateSurfaceColumn(BlockPos pos, BlockState oldState, BlockState newState, CallbackInfo ci) {
-        LoadedSurface.blockChanged((ClientLevel) (Object) this, pos);
+    private void bsp$onBlockChanged(BlockPos pos, BlockState oldState, BlockState newState, CallbackInfo ci) {
+        var level = (ClientLevel) (Object) this;
+        LoadedSurface.blockChanged(level, pos);
+        if (oldState != newState) {
+            ShipWrenchClient.blockChanged(level, pos);
+        }
     }
 
     @Inject(method = "setBlocksDirty", at = @At("TAIL"))
