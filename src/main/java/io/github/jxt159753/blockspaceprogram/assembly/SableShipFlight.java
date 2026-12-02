@@ -125,6 +125,7 @@ public final class SableShipFlight implements ShipFlightControl {
     private boolean disassembling;
     private boolean restoring;
     @Nullable private Dismount dismount;
+    @Nullable private ServerPlayer handoffPilot;
     private double settledSeconds;
     private final Map<UUID, Long> disassemblyConfirmations = new HashMap<>();
     private long inputExpiresAt = Long.MIN_VALUE;
@@ -749,38 +750,47 @@ public final class SableShipFlight implements ShipFlightControl {
         var preview = new AssemblyNetworking.HandoffState(orbitTicks, next.bodyId(), sourceAnchor,
                 after.center(), next.worldPoint(Vec3.ZERO), new Quaternionf(after.orientation()), after.velocity(),
                 acceleration, after.angularVelocity(), region);
+        // Preserve the pilot's inputs while moving between seats, including a return to the source on failure.
+        var pilot = seatedPilot();
+        handoffPilot = pilot;
+        next.handoffPilot = pilot;
         var moved = new ArrayList<Crew>();
-        for (var member : crew) {
-            var player = member.player();
-            Vec3 position = member.seat() != null ? next.seatPosition(player, member.seat())
-                    : after.center().add(vec(rotation.transform(vector(member.position().subtract(before.center())))));
-            Vec3 velocity = member.standing() ? Vec3.ZERO : next.velocityAt(position);
-            if (next.moveCrew(member, ship, position, velocity, rotation, preview)) {
-                moved.add(member);
-                if (member.standing()) {
-                    SableHullInteractions.awaitPlot(player, next.body.subLevel(), position);
-                }
-                if (member.seat() == null || next.mountAfterTravel(player, member.seat())) {
-                    continue;
-                }
-            }
-            for (var previous : moved.reversed()) {
-                Vec3 savedVelocity = previous.standing() ? Vec3.ZERO : previous.velocity();
-                if (moveCrew(previous, replacement, previous.position(), savedVelocity, new Quaterniond(rotation).conjugate(), null)) {
-                    if (previous.standing()) {
-                        SableHullInteractions.awaitPlot(previous.player(), body.subLevel(), previous.position());
-                    } else if (previous.seat() != null) {
-                        mountAfterTravel(previous.player(), previous.seat());
+        try {
+            for (var member : crew) {
+                var player = member.player();
+                Vec3 position = member.seat() != null ? next.seatPosition(player, member.seat())
+                        : after.center().add(vec(rotation.transform(vector(member.position().subtract(before.center())))));
+                Vec3 velocity = member.standing() ? Vec3.ZERO : next.velocityAt(position);
+                if (next.moveCrew(member, ship, position, velocity, rotation, preview)) {
+                    moved.add(member);
+                    if (member.standing()) {
+                        SableHullInteractions.awaitPlot(player, next.body.subLevel(), position);
+                    }
+                    if (member.seat() == null || next.mountAfterTravel(player, member.seat())) {
+                        continue;
                     }
                 }
+                for (var previous : moved.reversed()) {
+                    Vec3 savedVelocity = previous.standing() ? Vec3.ZERO : previous.velocity();
+                    if (moveCrew(previous, replacement, previous.position(), savedVelocity, new Quaterniond(rotation).conjugate(), null)) {
+                        if (previous.standing()) {
+                            SableHullInteractions.awaitPlot(previous.player(), body.subLevel(), previous.position());
+                        } else if (previous.seat() != null) {
+                            mountAfterTravel(previous.player(), previous.seat());
+                        }
+                    }
+                }
+                next.removeForOrbit();
+                return null;
             }
-            next.removeForOrbit();
-            return null;
+            // A client that changed levels can reuse the source plot's network address in its new level.
+            moved.forEach(member -> body.subLevel().getTrackingPlayers().remove(member.player().getUUID()));
+            removeForOrbit();
+            return replacement;
+        } finally {
+            handoffPilot = null;
+            next.handoffPilot = null;
         }
-        // A client that changed levels can reuse the source plot's network address in its new level.
-        moved.forEach(member -> body.subLevel().getTrackingPlayers().remove(member.player().getUUID()));
-        removeForOrbit();
-        return replacement;
     }
 
     private boolean moveCrew(Crew member, AssembledShipEntity source, Vec3 position, Vec3 velocity, Quaterniondc rotation,
@@ -1208,11 +1218,22 @@ public final class SableShipFlight implements ShipFlightControl {
         inputExpiresAt = gameTime + INPUT_TIMEOUT;
     }
 
-    void clearInput() {
+    void pilotDismounted(Entity passenger) {
+        if (passenger != handoffPilot) {
+            clearInput();
+        }
+    }
+
+    private void clearInput() {
         keys = 0;
         pressedKeys = 0;
         controls.clearPilot();
         inputExpiresAt = Long.MIN_VALUE;
+    }
+
+    @Nullable
+    private ServerPlayer seatedPilot() {
+        return ship.getFirstPassenger() instanceof ServerPlayer player && ship.isPilot(player) ? player : null;
     }
 
     void updateManeuverAttitude(ServerPlayer pilot, @Nullable Vec3 direction) {
@@ -1247,36 +1268,16 @@ public final class SableShipFlight implements ShipFlightControl {
         }
         checkRemoteControl();
         long now = ship.level().getGameTime();
-        var seated = ship.getFirstPassenger() instanceof ServerPlayer player && ship.isPilot(player) ? player : null;
+        var seated = seatedPilot();
         if (maneuverPilot != null && (now >= maneuverExpiresAt || seated != null && !maneuverPilot.equals(seated.getUUID()))) {
             clearManeuverAttitude();
         }
-        if (seated == null) {
-            clearInput();
-        } else if (now >= inputExpiresAt) {
-            keys &= STAGE | CYCLE_ATTITUDE | CYCLE_THROTTLE | TOGGLE_RCS | TOGGLE_LANDING_LEGS;
-            pressedKeys = 0;
-            controls.clearPilot();
-        } else {
-            if ((pressedKeys & CYCLE_ATTITUDE) != 0) {
-                setAttitudeMode(controls.nextAttitudeMode());
+        if (handoffPilot == null || seated == handoffPilot) {
+            if (seated == null) {
+                clearInput();
+            } else {
+                tickPilotInput(now);
             }
-            if ((pressedKeys & CYCLE_THROTTLE) != 0) {
-                switch (controls.throttleMode()) {
-                    case MANUAL, DIRECT -> setThrottle(ThrottleMode.VERTICAL_SPEED, motion().velocity().y);
-                    case VERTICAL_SPEED -> setThrottle(ThrottleMode.THRUST_TO_WEIGHT, telemetry().thrustToWeight());
-                    case THRUST_TO_WEIGHT -> setThrottle(ThrottleMode.MANUAL, 0);
-                }
-            }
-            if ((pressedKeys & TOGGLE_RCS) != 0) {
-                controls.setRcs(!controls.rcsEnabled());
-            }
-            if ((pressedKeys & TOGGLE_LANDING_LEGS) != 0) {
-                setLandingLegs(!state.landingLegs().deploying(state.damagedParts()));
-            }
-            controls.tickPilot(keys | (pressedKeys & CUTOFF));
-            stageRequested |= (pressedKeys & STAGE) != 0;
-            pressedKeys = 0;
         }
         updateFlightEvents();
         syncStatus(false);
@@ -1299,6 +1300,33 @@ public final class SableShipFlight implements ShipFlightControl {
                 NeoForge.EVENT_BUS.post(event);
             }
         }
+    }
+
+    private void tickPilotInput(long now) {
+        if (now >= inputExpiresAt) {
+            keys = releaseHeldKeys(keys);
+            pressedKeys = 0;
+            return;
+        }
+        if ((pressedKeys & CYCLE_ATTITUDE) != 0) {
+            setAttitudeMode(controls.nextAttitudeMode());
+        }
+        if ((pressedKeys & CYCLE_THROTTLE) != 0) {
+            switch (controls.throttleMode()) {
+                case MANUAL, DIRECT -> setThrottle(ThrottleMode.VERTICAL_SPEED, motion().velocity().y);
+                case VERTICAL_SPEED -> setThrottle(ThrottleMode.THRUST_TO_WEIGHT, telemetry().thrustToWeight());
+                case THRUST_TO_WEIGHT -> setThrottle(ThrottleMode.MANUAL, 0);
+            }
+        }
+        if ((pressedKeys & TOGGLE_RCS) != 0) {
+            controls.setRcs(!controls.rcsEnabled());
+        }
+        if ((pressedKeys & TOGGLE_LANDING_LEGS) != 0) {
+            setLandingLegs(!state.landingLegs().deploying(state.damagedParts()));
+        }
+        controls.tickPilot(keys | (pressedKeys & CUTOFF));
+        stageRequested |= (pressedKeys & STAGE) != 0;
+        pressedKeys = 0;
     }
 
     void syncStatus(boolean newFlightState) {
