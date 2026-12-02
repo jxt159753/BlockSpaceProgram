@@ -11,6 +11,9 @@ uniform float HorizonY;
 uniform int HasDistantDepth;
 out vec4 fragColor;
 
+// Iris scales hand clip-space Z by 1/8, so hand fragments have window depth at most 0.5625.
+const float HAND_FAR_DEPTH = 0.5625;
+
 void main() {
     // Five columns of 16x9 tiles. Each tile reduces 4x4 of the 64x36 sample grid.
     ivec2 tile = ivec2(gl_FragCoord.xy);
@@ -22,7 +25,9 @@ void main() {
         for (int x = 0; x < 4; ++x) {
             vec2 uv = (vec2(sampleStart + ivec2(x, y)) + 0.5) / vec2(64.0, 36.0);
             ivec2 pixel = ivec2(uv * size);
-            bool vanilla = texelFetch(WorldDepth, pixel, 0).r < 1.0;
+            float worldDepth = texelFetch(WorldDepth, pixel, 0).r;
+            if (worldDepth <= HAND_FAR_DEPTH) continue;
+            bool vanilla = worldDepth < 1.0;
             if (group == 4) {
                 sums.x += vanilla ? 1.0 : 0.0;
                 continue;
