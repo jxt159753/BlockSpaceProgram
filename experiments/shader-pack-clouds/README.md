@@ -1,5 +1,7 @@
 # 卫星光影云原型
 
+方案 A2 已在 #383 移入正式版。复测下文的原型构建前，请检出 PR #379 的合并提交 `2dac8cbc2f5e7a069d2f1b37b344dac21f13c11e`。 [正式版规则](../../docs/sky.md#iris-光影) · [原型合并提交](https://github.com/jxt159753/BlockSpaceProgram/commit/2dac8cbc2f5e7a069d2f1b37b344dac21f13c11e)
+
 这个实验比较卫星上的光影云处理。A 和 A2 保留光影包的程序组，分别把 Iris 的 `cloudHeight` 设为 100,000 m 和 −100,000 m。第一轮的 B 使用光影包为末地声明的程序组。三个构建都按客户端同步的 `ship_flight` 参数识别无大气天体，并优先使用光影包对当前维度的精确映射。 [Issue #356](https://github.com/jxt159753/BlockSpaceProgram/issues/356)
 
 ## 构建和复测

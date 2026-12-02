@@ -1,0 +1,9 @@
+shader_pack,altitude_m,build,pixels_darker_by_more_than_20,rgb_mean_absolute_difference
+r510,28,baseline,52151,6.485
+r510,28,fix,5131,2.275
+r510,300,baseline,129786,12.206
+r510,300,fix,26483,5.012
+bsl,28,baseline,168993,12.008
+bsl,28,fix,1370,1.261
+bsl,300,baseline,74131,9.892
+bsl,300,fix,19904,4.934

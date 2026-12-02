@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "io.github.jxt159753.blockspaceprogram.compat.iris.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["IrisCelestialUniformsMixin", "IrisMatrixUniformsMixin", "IrisShadowRendererMixin"],
+  "client": ["IrisCelestialUniformsMixin", "IrisCloudHeightMixin", "IrisMatrixUniformsMixin", "IrisShadowRendererMixin"],
   "injectors": { "defaultRequire": 1 }
 }

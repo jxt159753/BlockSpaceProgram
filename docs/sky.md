@@ -120,7 +120,11 @@
 
 光影包读取的本地昼夜时间会随轨道时钟变化。在轨道空间，光照和阴影以飞船下方的当地地平线为准。光影包的太阳轨迹使用固定的倾角，高纬度的地面阴影可能与模组中太阳的方位有偏差。
 
-卫星维度使用黑色天空。光影包可为地形额外绘制大气雾。Complementary Reimagined 和 BSL 的卫星维度映射及去雾设置见整合包说明。 [整合包光影配置](https://github.com/jxt159753/BlockSpaceProgram-Modpack/blob/main/README.md#iris-光影) · [天空光影兼容 #52](https://github.com/jxt159753/BlockSpaceProgram/issues/52)
+在读取 `cloudHeight` 的光影包中，没有大气的天体隐藏云和云影。天体的大气由 `ship_flight` 参数决定。模组向光影包提供 `cloudHeight = −100,000`，沿用光影包原来的程序组。如果光影包在 `dimension.properties` 中精确声明了当前维度，就使用 Iris 提供的云高。
+
+已用 Iris 1.8.14-beta.1 实测 Complementary Reimagined r5.10 和 BSL v10.1.3。Complementary 需要 r5.6 或更高版本才能读取 `cloudHeight`。旧版按整合包说明把卫星映射到 `world1`。 [光影云实测](evidence/issue-383/README.md)
+
+卫星维度使用黑色天空。光影包可为地形额外绘制大气雾。整合包说明列出了卫星维度映射和这两款光影包的去雾设置。 [整合包光影配置](https://github.com/jxt159753/BlockSpaceProgram-Modpack/blob/main/README.md#iris-光影) · [天空光影兼容 #52](https://github.com/jxt159753/BlockSpaceProgram/issues/52)
 
 ## Distant Horizons
 

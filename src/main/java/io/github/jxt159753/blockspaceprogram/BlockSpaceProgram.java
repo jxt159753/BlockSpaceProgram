@@ -28,6 +28,7 @@ import io.github.jxt159753.blockspaceprogram.compat.computercraft.FlightPeripher
 import io.github.jxt159753.blockspaceprogram.compat.distanthorizons.DistantHorizonsAscent;
 import io.github.jxt159753.blockspaceprogram.compat.exotic_worlds.ExoticWorldsCompat;
 import io.github.jxt159753.blockspaceprogram.compat.ftbteams.FtbTeamsFacilityOwnerResolver;
+import io.github.jxt159753.blockspaceprogram.compat.iris.IrisCloudHeight;
 import io.github.jxt159753.blockspaceprogram.compat.iris.IrisCompat;
 import io.github.jxt159753.blockspaceprogram.facility.FacilityCommands;
 import io.github.jxt159753.blockspaceprogram.facility.FacilityLevels;
@@ -361,9 +362,10 @@ public final class BlockSpaceProgram {
         if (ModList.get().isLoaded("computercraft")) {
             FlightPeripheral.register(modBus);
         }
-        if (ModList.get().isLoaded("iris")) {
+        if (FMLEnvironment.dist.isClient() && ModList.get().isLoaded("iris")) {
             irisShaderPackInUse = IrisCompat::isShaderPackInUse;
             irisShadowPass = IrisCompat::isRenderingShadowPass;
+            IrisCloudHeight.install();
         }
         if (FMLEnvironment.dist.isClient() && ModList.get().isLoaded("distanthorizons")) {
             PlanetSkyClient.setDistantTerrain(DistantHorizonsAscent.install(modBus));

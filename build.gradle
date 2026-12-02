@@ -212,10 +212,6 @@ if (providers.gradleProperty('shaderPackTint').isPresent()) {
     apply from: 'experiments/shader-pack-tint/shader-pack-tint.gradle'
 }
 
-if (providers.gradleProperty('shaderPackClouds').isPresent()) {
-    apply from: 'experiments/shader-pack-clouds/shader-pack-clouds.gradle'
-}
-
 if (providers.gradleProperty('shipBatchBuild').isPresent()) {
     apply from: 'experiments/ship-batch-build/ship-batch-build.gradle'
 }

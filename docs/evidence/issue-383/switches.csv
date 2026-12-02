@@ -1,0 +1,11 @@
+scene,dimension,shader_pack,cloud_height
+fix-moon-relog,blockspaceprogram:moon,ComplementaryReimagined_r5.10.zip,-100000.0
+fix-bsl-300-down-smoke,blockspaceprogram:moon,BSL_v10.1.3.zip,-100000.0
+fix-no-shader,blockspaceprogram:moon,off,
+fix-enable-r510,blockspaceprogram:moon,ComplementaryReimagined_r5.10.zip,-100000.0
+fix-world1-smoke,blockspaceprogram:moon,ComplementaryReimagined_r5.10_world1.zip,192.0
+fix-remove-world1,blockspaceprogram:moon,ComplementaryReimagined_r5.10.zip,-100000.0
+fix-overworld-smoke,minecraft:overworld,ComplementaryReimagined_r5.10.zip,192.0
+fix-orbital-space,blockspaceprogram:orbital_space,ComplementaryReimagined_r5.10.zip,192.0
+fix-moon-after-orbital-space,blockspaceprogram:moon,ComplementaryReimagined_r5.10.zip,-100000.0
+fix-overworld-return,minecraft:overworld,ComplementaryReimagined_r5.10.zip,192.0
