@@ -6,6 +6,7 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.UpdateWrench;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipAssemblerItem;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchExtrusion;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchRotation;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings.Mode;
@@ -16,6 +17,8 @@ import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.SmoothTankLayout.Problem;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -153,6 +156,20 @@ public final class ShipWrenchClient {
             preview = null;
             return;
         }
+        if (preview.key().mode() == Mode.EXTRUDE) {
+            // A rejected search can become valid when the layer changes. Connected models read up to two cells away.
+            if (preview.cells().isEmpty()) {
+                preview = null;
+                return;
+            }
+            for (var nearby : BlockPos.betweenClosed(pos.offset(-2, -2, -2), pos.offset(2, 2, 2))) {
+                if (preview.cells().contains(nearby)) {
+                    preview = null;
+                    break;
+                }
+            }
+            return;
+        }
         if (preview.key().mode() != Mode.SHAPE) {
             return;
         }
@@ -167,6 +184,13 @@ public final class ShipWrenchClient {
     @SubscribeEvent
     public static void chunkLoaded(ChunkEvent.Load event) {
         if (preview != null && preview.incomplete() && preview.key().level() == event.getLevel()) {
+            preview = null;
+        }
+    }
+
+    @SubscribeEvent
+    public static void chunkUnloaded(ChunkEvent.Unload event) {
+        if (preview != null && preview.key().mode() == Mode.EXTRUDE && preview.key().level() == event.getLevel()) {
             preview = null;
         }
     }
@@ -226,15 +250,19 @@ public final class ShipWrenchClient {
             return;
         }
         boolean rotating = settings.mode() == Mode.ROTATE;
-        if (!settings.mode().usesScope() || !rotating && !(state.getBlock() instanceof ConnectedHullBlock)
-                || settings.mode().editsHull() && ShipAssemblerItem.isHullEditLocked(game.level, pos)) {
+        boolean extruding = settings.mode() == Mode.EXTRUDE;
+        var face = event.getTarget().getDirection();
+        boolean previewable = extruding ? face.getAxis().isVertical() && state.is(ShipWrenchExtrusion.EXTRUDABLE)
+                : settings.mode().usesScope() && (rotating || state.getBlock() instanceof ConnectedHullBlock);
+        if (!previewable || (extruding || settings.mode().editsHull()) && ShipAssemblerItem.isHullEditLocked(game.level, pos)) {
             preview = null;
             return;
         }
         // NeoForge synchronizes the server configuration when the client joins.
-        int limit = settings.scope() == Scope.GROUP || settings.mode() == Mode.SHAPE ? BlockSpaceProgram.maxHullBlocks() : 0;
-        var key = new PreviewKey(game.level, pos, state, settings.mode(), settings.scope(), limit,
-                rotating ? settings.direction() : null, rotating ? game.player.getDirection() : null);
+        int limit = extruding || settings.scope() == Scope.GROUP || settings.mode() == Mode.SHAPE
+                ? BlockSpaceProgram.maxHullBlocks() : 0;
+        var key = new PreviewKey(game.level, pos, state, settings.mode(), extruding ? Scope.LAYER : settings.scope(), limit,
+                rotating ? settings.direction() : null, rotating ? game.player.getDirection() : null, extruding ? face : null);
         if (preview == null || !preview.key().equals(key)) {
             preview = buildPreview(key, game.player);
         }
@@ -261,6 +289,9 @@ public final class ShipWrenchClient {
     }
 
     private static Preview buildPreview(PreviewKey key, LocalPlayer player) {
+        if (key.face() != null) {
+            return buildExtrusionPreview(key, player);
+        }
         if (key.direction() != null) {
             var plan = ShipWrenchRotation.plan(key.level(), player, key.pos(), key.state(), key.scope(), key.limit(),
                     key.direction().resolve(key.horizontal()));
@@ -271,11 +302,30 @@ public final class ShipWrenchClient {
             var boxes = plan.positions().stream()
                     .map(pos -> new Outline(pos, changes.containsKey(pos) ? SELECTION_COLOR : INVALID_COLOR)).toList();
             var ghost = changes.isEmpty() ? null
-                    : PartMeshRenderer.bakeBlockPreview(new RotationBlockView(key.level(), changes), key.pos(), changes);
+                    : PartMeshRenderer.bakeBlockPreview(new ProposedBlockView(key.level(), changes), key.pos(), changes);
             return new Preview(key, boxes, plan.positions(), false, ghost);
         }
         var hull = (ConnectedHullBlock) key.state().getBlock();
         return buildHullPreview(key, hull, player);
+    }
+
+    private static Preview buildExtrusionPreview(PreviewKey key, LocalPlayer player) {
+        var face = key.face();
+        var plan = ShipWrenchExtrusion.plan(key.level(), key.pos(), key.state(), face, key.limit());
+        if (plan.error() != null) {
+            player.displayClientMessage(plan.error(), true);
+            return new Preview(key, List.of(), Set.of(), true, null);
+        }
+        var cells = new HashSet<>(plan.blocks().keySet());
+        for (var target : plan.blocks().keySet()) {
+            cells.add(target.relative(face.getOpposite()));
+        }
+        var boxes = plan.blocked().stream().map(pos -> new Outline(pos, INVALID_COLOR)).toList();
+        var visible = new LinkedHashMap<>(plan.blocks());
+        plan.blocked().forEach(visible::remove);
+        var ghost = visible.isEmpty() ? null
+                : PartMeshRenderer.bakeBlockPreview(new ProposedBlockView(key.level(), visible), key.pos(), visible);
+        return new Preview(key, boxes, cells, false, ghost);
     }
 
     private static Preview buildHullPreview(PreviewKey key, ConnectedHullBlock hull, Player player) {
@@ -321,7 +371,7 @@ public final class ShipWrenchClient {
     }
 
     private record PreviewKey(ClientLevel level, BlockPos pos, BlockState state, Mode mode, Scope scope, int limit,
-            @Nullable RotationDirection direction, @Nullable Direction horizontal) {}
+            @Nullable RotationDirection direction, @Nullable Direction horizontal, @Nullable Direction face) {}
 
     private record Outline(AABB box, int color) {
         Outline(BlockPos pos, int color) {
@@ -333,7 +383,7 @@ public final class ShipWrenchClient {
             @Nullable PartMeshRenderer.BlockPreview ghost) {}
 
     /** Connected models see the whole proposed selection while the client world stays unchanged. */
-    private record RotationBlockView(ClientLevel level, Map<BlockPos, BlockState> changes) implements BlockAndTintGetter {
+    private record ProposedBlockView(ClientLevel level, Map<BlockPos, BlockState> changes) implements BlockAndTintGetter {
         @Override
         public BlockState getBlockState(BlockPos pos) {
             var state = changes.get(pos);

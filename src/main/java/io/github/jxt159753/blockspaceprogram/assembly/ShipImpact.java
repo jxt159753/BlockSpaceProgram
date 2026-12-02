@@ -5,6 +5,7 @@ import java.util.List;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Intersectiond;
 import org.joml.Quaterniondc;
+import org.joml.Vector2d;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
@@ -23,6 +24,44 @@ final class ShipImpact {
 
     static double excess(double closingSpeed, double resistance) {
         return Math.max(0, closingSpeed - resistance);
+    }
+
+    static double penetrationDepth(double excess, double seconds) {
+        return excess * seconds;
+    }
+
+    /** A segment from the contact point into the ship, in ship coordinates. */
+    static final class Penetration {
+        private final Vector3dc point;
+        private final Vector3dc inward;
+        private final double depth;
+        private final Vector2d interval = new Vector2d();
+
+        Penetration(Vector3dc point, Vector3dc inwardNormal, double depth) {
+            this.point = point;
+            inward = inwardNormal;
+            this.depth = depth;
+        }
+
+        boolean reaches(Box box) {
+            interval.set(0, depth);
+            return depth > 0
+                    && clip(point.x(), inward.x(), box.minX(), box.maxX())
+                    && clip(point.y(), inward.y(), box.minY(), box.maxY())
+                    && clip(point.z(), inward.z(), box.minZ(), box.maxZ())
+                    && interval.y > 0;
+        }
+
+        private boolean clip(double start, double direction, double min, double max) {
+            if (Math.abs(direction) < EPSILON) {
+                return start >= min && start <= max;
+            }
+            double first = (min - start) / direction;
+            double last = (max - start) / direction;
+            interval.x = Math.max(interval.x, Math.min(first, last));
+            interval.y = Math.min(interval.y, Math.max(first, last));
+            return interval.x <= interval.y + EPSILON;
+        }
     }
 
     record Contact(Vector3dc point, Vector3dc normal) {}

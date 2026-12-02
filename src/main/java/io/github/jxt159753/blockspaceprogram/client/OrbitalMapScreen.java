@@ -12,6 +12,7 @@ import io.github.jxt159753.blockspaceprogram.client.ClientOrbitalState.ManeuverP
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapLabels.Rect;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.Contact;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.Handle;
+import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.ManeuverHit;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.MarkerKey;
 import io.github.jxt159753.blockspaceprogram.orbit.CelestialBody;
 import io.github.jxt159753.blockspaceprogram.orbit.ManeuverBudget;
@@ -41,7 +42,9 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Pattern;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.ObjectSelectionList;
@@ -51,6 +54,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FormattedCharSequence;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
@@ -59,7 +63,12 @@ final class OrbitalMapScreen extends Screen {
     private static final int MUTED = 0xff9fb4cc;
     private static final int PLAN = NODE;
     private static final int RED = 0xffff877e;
-    private static final int AXIS_HEIGHT = 14;
+    private static final int FIELD_HEIGHT = 13;
+    private static final int PANEL_TOP = 28;
+    private static final int PANEL_BODY_TOP = 50;
+    private static final int PANEL_PADDING = 7;
+    private static final int PANEL_GAP = 5;
+    private static final int MENU_Z = 500;
     private static final Direction.Axis[] AXES = Direction.Axis.values();
     private static final String[] AXIS_NAMES = { "prograde", "normal", "radial" };
     private static final int MAP_LEFT = 8;
@@ -68,12 +77,14 @@ final class OrbitalMapScreen extends Screen {
     private static final int JUMP_Y = BUTTON_Y + BUTTON_HEIGHT + 3;
     private static final int MAP_TOP = JUMP_Y + BUTTON_HEIGHT + 3;
     private static final long DOUBLE_CLICK_MS = 350;
+    private static final double PAN_DRAG_THRESHOLD = 3;
     private static final int MAX_NODES = 8;
     private static final double MIN_NODE_GAP = 1;
     private static final Pattern DECIMAL = Pattern.compile("[+-]?[0-9]*(?:[.,][0-9]*)?");
 
     private final OrbitalMapScene scene = new OrbitalMapScene();
     private final Map<UUID, OrbitalMapShip> ships = new HashMap<>();
+    private final NodeRow[] nodeRows = new NodeRow[MAX_NODES];
     private final EditBox[] fields = new EditBox[AXES.length];
     private Map<UUID, OrbitalShipView> lastShips = Map.of();
     @Nullable private OrbitalMapShip lastLiveShip;
@@ -82,8 +93,9 @@ final class OrbitalMapScreen extends Screen {
     private Rect mapBounds;
     private int panelLeft;
     private int panelWidth;
-    private int panelRow;
-    private int nodeTop;
+    private int panelScroll;
+    private boolean panelScrolling;
+    @Nullable private PanelLayout panelLayout;
     private Button shipButton;
     private Button targetButton;
     private Button focusShipButton;
@@ -117,16 +129,17 @@ final class OrbitalMapScreen extends Screen {
     @Nullable private OrbitalPlanner.TransferWindow window;
     @Nullable private Double phase;
     @Nullable private ManeuverResult feedback;
-    @Nullable private Contact lastContact;
+    @Nullable private Object lastMapClick;
     @Nullable private MarkerKey selectedMarker;
-    private long lastContactMillis;
+    private long lastMapClickMillis;
     private boolean updatingFields;
     private boolean awaitingServer;
     private boolean shipPicked;
     private int mapPress = -1;
     private boolean rotating;
     private boolean dragged;
-    private boolean pressedManeuver;
+    @Nullable private PanPress panPress;
+    @Nullable private ManeuverHit pressedManeuver;
     @Nullable private Handle draggingHandle;
     @Nullable private Track<ResourceLocation> dragPath;
 
@@ -137,33 +150,48 @@ final class OrbitalMapScreen extends Screen {
     @Override
     protected void init() {
         boolean first = mapBounds == null;
+        clearMapPress();
+        lastMapClick = null;
         menu = null;
         panelWidth = Math.clamp(width / 3, 139, 210);
         panelLeft = width - panelWidth - 8;
-        panelRow = height < 255 ? 10 : 12;
-        nodeTop = 50 + 7 * panelRow;
-        mapBounds = new Rect(MAP_LEFT, MAP_TOP, panelLeft - 6, height - 31);
-        shipButton = addButton("ship_button", 0, BUTTON_Y, this::cycleShip);
-        targetButton = addButton("target_button", 1, BUTTON_Y, this::openTargetMenu);
-        hohmannButton = addButton("hohmann_button", 0, nodeTop + 102, this::planTransfer);
-        hohmannButton.setTooltip(Tooltip.create(text("hohmann_tip")));
-        int clearWidth = Math.min(68, panelWidth - 85);
-        clearButton = addRenderableWidget(Button.builder(text("clear_button"), button -> changeNode(selectedBurn, null))
-                .bounds(panelLeft + panelWidth - clearWidth - 6, nodeTop, clearWidth, 16).build());
-        previousNode = addNodeButton("‹", "previous_node", 6, -1);
-        nextNode = addNodeButton("›", "next_node", 62, 1);
-        executeButton = addButton("execute_button", 1, nodeTop + 102, () -> send(Optional.ofNullable(draft)));
-        cancelButton = addButton("cancel_button", 1, nodeTop + 102, () -> send(Optional.empty()));
+        panelScrolling = false;
+        mapBounds = new Rect(MAP_LEFT, MAP_TOP, panelLeft - 6, height - 8);
+        shipButton = addRenderableWidget(Button.builder(text("ship_button"), button -> cycleShip())
+                .bounds(panelLeft + panelWidth - 88, PANEL_TOP + 2, 62, BUTTON_HEIGHT).build());
+        addRenderableWidget(Button.builder(text("help_button"), button -> {})
+                .bounds(panelLeft + panelWidth - 22, PANEL_TOP + 2, 16, BUTTON_HEIGHT)
+                .tooltip(Tooltip.create(Component.empty().append(text("map_controls")).append("\n")
+                        .append(text("view_controls")).append("\n").append(text("node_controls"))))
+                .build());
+        int targetWidth = Math.max(66, font.width(text("target_button")) + 8);
+        targetButton = addWidget(Button.builder(text("target_button"), button -> openTargetMenu())
+                .bounds(panelLeft + panelWidth - targetWidth - PANEL_PADDING, 0, targetWidth, BUTTON_HEIGHT).build());
+        int clearWidth = Math.max(44, font.width(text("clear_button")) + 8);
+        int clearLeft = panelWidth - clearWidth - PANEL_PADDING;
+        previousNode = addNodeButton("previous_node_button", "previous_node", clearLeft - 38, -1);
+        nextNode = addNodeButton("next_node_button", "next_node", clearLeft - 19, 1);
+        clearButton = addWidget(Button.builder(text("clear_button"), button -> changeNode(selectedBurn, null))
+                .bounds(panelLeft + clearLeft, 0, clearWidth, BUTTON_HEIGHT).build());
+        for (int index = 0; index < nodeRows.length; index++) {
+            nodeRows[index] = addWidget(new NodeRow(index));
+        }
         for (int axis = 0; axis < fields.length; axis++) {
             int left = panelLeft + panelWidth / 2;
-            var field = new EditBox(font, left, axisY(axis), panelLeft + panelWidth - 33 - left, 13, text(AXIS_NAMES[axis]));
+            int unitWidth = font.width(text("delta_v_unit"));
+            var field = new EditBox(font, left, 0, panelLeft + panelWidth - PANEL_PADDING - unitWidth - 4 - left,
+                    FIELD_HEIGHT, text(AXIS_NAMES[axis]));
             field.setMaxLength(24);
             field.setFilter(value -> DECIMAL.matcher(value).matches());
             field.setTextColorUneditable(MUTED);
             final int index = axis;
             field.setResponder(value -> editComponent(index, value));
-            fields[axis] = addRenderableWidget(field);
+            fields[axis] = addWidget(field);
         }
+        hohmannButton = addPanelButton("hohmann_button", 0, this::planTransfer);
+        hohmannButton.setTooltip(Tooltip.create(text("hohmann_tip")));
+        executeButton = addPanelButton("execute_button", 1, () -> send(Optional.ofNullable(draft)));
+        cancelButton = addPanelButton("cancel_button", 1, () -> send(Optional.empty()));
         addMapButton("overview", 0, BUTTON_Y, () -> scene.focus(null));
         focusShipButton = addMapButton("focus_ship", 1, BUTTON_Y, () -> scene.focus(new Contact(null, selectedShip)));
         addMapButton("focus_body", 2, BUTTON_Y, this::focusBody);
@@ -173,24 +201,22 @@ final class OrbitalMapScreen extends Screen {
         jumpPeriapsisButton = addMapButton("warp_periapsis", 2, JUMP_Y,
                 () -> jumpTo(apsisJumpSeconds(Kind.PERIAPSIS, ClientOrbitalState.orbitSeconds(0))));
         refresh(true);
+        layoutPanel(ClientOrbitalState.orbitSeconds(0), null);
         if (first) {
             focusBody();
         }
     }
 
     private Button addNodeButton(String label, String tooltip, int offset, int step) {
-        return addRenderableWidget(Button.builder(Component.literal(label), button -> cycleNode(step))
-                .tooltip(Tooltip.create(text(tooltip))).bounds(panelLeft + offset, nodeTop, 16, 16).build());
+        return addWidget(Button.builder(text(label), button -> cycleNode(step))
+                .tooltip(Tooltip.create(text(tooltip)))
+                .bounds(panelLeft + offset, 0, 16, BUTTON_HEIGHT).build());
     }
 
-    private int axisY(int axis) {
-        return nodeTop + 18 + axis * AXIS_HEIGHT;
-    }
-
-    private Button addButton(String label, int column, int y, Runnable action) {
-        int buttonWidth = (panelWidth - 15) / 2;
-        return addRenderableWidget(Button.builder(text(label), button -> action.run())
-                .bounds(panelLeft + 6 + column * (buttonWidth + 3), y, buttonWidth, BUTTON_HEIGHT).build());
+    private Button addPanelButton(String label, int column, Runnable action) {
+        int buttonWidth = (panelWidth - 2 * PANEL_PADDING - 3) / 2;
+        return addWidget(Button.builder(text(label), button -> action.run())
+                .bounds(panelLeft + PANEL_PADDING + column * (buttonWidth + 3), 0, buttonWidth, BUTTON_HEIGHT).build());
     }
 
     private Button addMapButton(String label, int column, int y, Runnable action) {
@@ -263,7 +289,6 @@ final class OrbitalMapScreen extends Screen {
             updateBudget(selected, now);
         }
         shipButton.active = ships.size() > 1 || selected == null && !ships.isEmpty();
-        targetButton.active = true;
         focusShipButton.active = selected != null;
         hohmannButton.active = armed == null && window != null
                 && window.node().seconds() <= now + ManeuverNode.MAX_LEAD_SECONDS && window.node().valid()
@@ -394,6 +419,8 @@ final class OrbitalMapScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         double now = ClientOrbitalState.orbitSeconds(partialTick);
+        int backgroundX = menu == null ? mouseX : -1;
+        int backgroundY = menu == null ? mouseY : -1;
         graphics.fill(0, 0, width, height, 0xff0a111d);
         graphics.fill(0, 0, width, 23, 0xff1b2b42);
         graphics.drawString(font, title, 8, 8, WHITE);
@@ -402,28 +429,62 @@ final class OrbitalMapScreen extends Screen {
         var data = new OrbitalMapScene.Data(selectedShip, target, forecast, targetForecast, approach, burns, selectedBurn,
                 livePlan, armed != null, dragPath, selectedMarker);
         var main = minecraft.getMainRenderTarget();
-        scene.render(graphics, font, mapBounds, main.viewWidth / (double) width, main.viewHeight / (double) height,
-                mouseX, mouseY, ClientOrbitalState.system(), ships, data, now);
+        var viewLabel = scene.render(graphics, font, mapBounds, main.viewWidth / (double) width,
+                main.viewHeight / (double) height, backgroundX, backgroundY, ClientOrbitalState.system(), ships, data, now);
         graphics.renderOutline(mapBounds.left() - 1, mapBounds.top() - 1, mapBounds.right() - mapBounds.left() + 2,
                 Math.max(1, mapBounds.bottom() - mapBounds.top() + 2), 0xff32455d);
-        graphics.fill(panelLeft, 28, panelLeft + panelWidth, height - 3, 0xff142033);
-        graphics.renderOutline(panelLeft, 28, panelWidth, height - 31, 0xff32455d);
-        drawPanel(graphics, now);
-        drawText(graphics, text("map_controls"), 8, height - 24, width - 16, MUTED);
-        drawText(graphics, text("view_controls"), 8, height - 12, width - 16, MUTED);
-        if (feedback != null) {
-            drawText(graphics, text("result." + feedback.name().toLowerCase(Locale.ROOT)), MAP_LEFT + 6, MAP_TOP + 6,
-                    mapBounds.right() - MAP_LEFT - 12, PLAN);
-        }
-        super.render(graphics, mouseX, mouseY, partialTick);
+        graphics.fill(panelLeft, PANEL_TOP, panelLeft + panelWidth, panelBottom(), 0xff142033);
+        graphics.renderOutline(panelLeft, PANEL_TOP, panelWidth, panelBottom() - PANEL_TOP, 0xff32455d);
+        graphics.drawString(font, heading("ship_section"), panelLeft + PANEL_PADDING, PANEL_TOP + 6, WHITE);
+        layoutPanel(now, viewLabel).render(graphics, backgroundX, backgroundY, partialTick);
+        super.render(graphics, backgroundX, backgroundY, partialTick);
         FlightCaptionClient.render(graphics);
+        if (menu != null) {
+            // Glyphs and widgets already occupy the depth buffer by the time the list is rendered.
+            graphics.flush();
+            graphics.pose().pushPose();
+            graphics.pose().translate(0, 0, MENU_Z);
+            menu.render(graphics, mouseX, mouseY, partialTick);
+            graphics.flush();
+            graphics.pose().popPose();
+        }
     }
 
-    private void drawPanel(GuiGraphics graphics, double now) {
+    private PanelLayout layoutPanel(double now, @Nullable Component viewLabel) {
+        var layout = new PanelLayout();
         var system = ClientOrbitalState.system();
         var selected = selectedView();
+        drawShip(layout, system, selected, now);
+        if (viewLabel != null) {
+            layout.line(viewLabel, MUTED);
+        }
+
+        layout.section("target_section", targetButton);
+        drawTarget(layout, system, now);
+
+        layout.section("node_section", previousNode, nextNode, clearButton);
+        for (int index = 0; index < nodeRows.length; index++) {
+            var row = nodeRows[index];
+            row.visible = index < burns.size();
+            if (row.visible) {
+                var burn = burns.get(index);
+                row.update(burn, now);
+                layout.controls(row.getHeight(), row);
+            }
+        }
+        drawNodeEditor(layout, now, selected);
+        layout.controls(BUTTON_HEIGHT, hohmannButton, executeButton, cancelButton);
+        if (feedback != null) {
+            layout.line(text("result." + feedback.name().toLowerCase(Locale.ROOT)), PLAN);
+        }
+        panelLayout = layout;
+        setPanelScroll(panelScroll);
+        return layout;
+    }
+
+    private void drawShip(PanelLayout layout, OrbitalSystem system, @Nullable OrbitalMapShip selected, double now) {
         if (selected == null) {
-            panelLine(graphics, text("empty"), 54, MUTED);
+            layout.line(text("empty"), MUTED);
             return;
         }
         var orbit = selected.orbit();
@@ -433,109 +494,141 @@ final class OrbitalMapScreen extends Screen {
         double altitude = live ? selected.position(system, now).distanceTo(system.bodyState(body.id(), now).position()) - body.radius()
                 : system.relativeState(orbit, now).position().length() - body.radius();
         var altitudeText = text("altitude", altitude(altitude, live));
-        int line = 52;
-        panelLine(graphics, text("selected", shortId(selectedShip), bodyName(body.id())), 52, SHIP);
+        layout.line(text("selected", shortId(selectedShip), bodyName(body.id())), SHIP);
         if (elements == null) {
-            panelLine(graphics, text(selected.status() == OrbitalMapShip.FlightStatus.LANDED ? "landed" : "vertical_flight"),
-                    line + panelRow, WHITE);
-            panelLine(graphics, altitudeText, line + 2 * panelRow, WHITE);
+            layout.line(text(selected.status() == OrbitalMapShip.FlightStatus.LANDED ? "landed" : "vertical_flight"), WHITE);
+            layout.line(altitudeText, WHITE);
         } else {
             double periapsis = elements.periapsis() - body.radius();
             boolean showPeriapsis = !live || periapsis >= 0;
-            panelPair(graphics, showPeriapsis ? text("periapsis", altitude(periapsis, live)) : altitudeText,
-                    text("apoapsis", altitude(elements.apoapsis() - body.radius(), live)), line + panelRow);
+            layout.pair(showPeriapsis ? text("periapsis", altitude(periapsis, live)) : altitudeText,
+                    text("apoapsis", altitude(elements.apoapsis() - body.radius(), live)));
             var impact = forecast == null ? null : forecast.coast().impact();
             var period = text("period", duration(elements.period(body.gravitationalParameter())));
             if (impact != null) {
-                panelLine(graphics, text("surface_time", duration(impact.seconds() - now)), line + 2 * panelRow, WHITE);
+                layout.line(text("surface_time", duration(impact.seconds() - now)), WHITE);
             } else if (showPeriapsis) {
-                panelPair(graphics, altitudeText, period, line + 2 * panelRow);
+                layout.pair(altitudeText, period);
             } else {
-                panelLine(graphics, period, line + 2 * panelRow, WHITE);
+                layout.line(period, WHITE);
             }
         }
-        panelLine(graphics, target == null ? text("no_target") : text("target", target.label()), line + 3 * panelRow, TARGET);
+    }
+
+    private void drawTarget(PanelLayout layout, OrbitalSystem system, double now) {
+        if (target == null) {
+            layout.line(text("no_target"), MUTED);
+            return;
+        }
+        layout.line(target.label(), TARGET);
         if (window != null) {
-            panelLine(graphics, text("phase", degrees(window.currentPhase()), degrees(window.departurePhase())),
-                    line + 4 * panelRow, TARGET);
+            layout.line(text("phase", degrees(window.currentPhase()), degrees(window.departurePhase())), TARGET);
         } else if (phase != null) {
-            panelLine(graphics, text("phase_only", degrees(phase)), line + 4 * panelRow, TARGET);
+            layout.line(text("phase_only", degrees(phase)), TARGET);
         }
         if (approach != null) {
             var label = "closest";
-            if (!approach.contact() && target != null && target.body() != null && system.body(target.body()).orbit() != null
+            if (!approach.contact() && target.body() != null && system.body(target.body()).orbit() != null
                     && approach.distance() < system.sphereOfInfluence(target.body())) {
                 label = "encounter";
             }
-            panelLine(graphics, text(label, distance(approach.distance()), number(approach.relativeSpeed(), 0)),
-                    line + 5 * panelRow, TARGET);
-            panelLine(graphics, text(approach.contact() ? "surface_time" : "approach_time",
-                    duration(approach.seconds() - now)), line + 6 * panelRow, MUTED);
+            layout.line(text(label, distance(approach.distance()), number(approach.relativeSpeed(), 0)), TARGET);
+            layout.line(text(approach.contact() ? "surface_time" : "approach_time", duration(approach.seconds() - now)), MUTED);
         }
+    }
 
+    private void drawNodeEditor(PanelLayout layout, double now, @Nullable OrbitalMapShip selected) {
+        if (selected == null) {
+            return;
+        }
+        boolean live = selected.isLive();
+        var orbit = selected.orbit();
         if (selectedBurn == null) {
-            if (elements != null) {
-                panelLine(graphics, window == null ? text("place_node")
-                        : text("window", duration(window.node().seconds() - now)), nodeTop + 6, MUTED);
+            if (orbit != null) {
+                layout.line(window == null ? text("place_node") : text("window", duration(window.node().seconds() - now)), MUTED);
             }
             if (propulsion != null && !live) {
-                panelLine(graphics, text("propellant", number(propulsion.fuel(), 1), energy(propulsion.electric())),
-                        nodeTop + 22, MUTED);
+                layout.line(text("propellant", number(propulsion.fuel(), 1), energy(propulsion.electric())), MUTED);
             }
             return;
         }
+
         var node = selectedBurn;
         boolean expired = isExpired(node, now);
-        int color = expired ? OrbitalMapScene.EXPIRED : PLAN;
-        graphics.drawCenteredString(font, text("node_count", burns.indexOf(node) + 1, burns.size()), panelLeft + 42,
-                nodeTop + 4, color);
+        layout.y += 3;
+        var unit = text("delta_v_unit");
         for (int axis = 0; axis < AXES.length; axis++) {
-            int y = axisY(axis) + 2;
-            panelLine(graphics, text(AXIS_NAMES[axis]), y, expired ? color : OrbitalMapScene.axisColor(axis));
-            graphics.drawString(font, text("delta_v_unit"), panelLeft + panelWidth - 29, y, MUTED);
+            var field = fields[axis];
+            int labelWidth = field.getX() - layout.left() - 4;
+            int labelHeight = layout.wrap(text(AXIS_NAMES[axis]), layout.left(), layout.y + 2, labelWidth,
+                    expired ? OrbitalMapScene.EXPIRED : OrbitalMapScene.axisColor(axis));
+            layout.wrap(unit, panelLeft + panelWidth - PANEL_PADDING - font.width(unit), layout.y + 2, font.width(unit), MUTED);
+            layout.controls(Math.max(FIELD_HEIGHT, labelHeight + 1) + 1, field);
         }
         var amount = number(node.deltaV().length(), 2);
-        boolean burning = armed != null && elements != null && node.seconds() < Math.max(now, elements.epochSeconds());
-        var summary = expired ? text("expired_delta_v", amount) : burning ? text("burning", amount)
-                : text(armed == null ? "node" : "armed", duration(node.seconds() - now), amount);
-        panelLine(graphics, summary, nodeTop + 62, color);
-        if (expired || !burning && !hasPlacement(node)) {
-            if (!expired) {
-                panelLine(graphics, text("node_unreachable"), nodeTop + 74, MUTED);
-            }
+        boolean burning = armed != null && orbit != null && node.seconds() < Math.max(now, orbit.elements().epochSeconds());
+        if (expired || armed != null) {
+            var summary = expired ? text("expired_delta_v", amount) : burning ? text("burning", amount)
+                    : text("armed", duration(node.seconds() - now), amount);
+            layout.line(summary, expired ? OrbitalMapScene.EXPIRED : PLAN);
+        }
+        if (expired) {
+            return;
+        }
+        if (!burning && !hasPlacement(node)) {
+            layout.line(text("node_unreachable"), MUTED);
             return;
         }
         if (budget == null) {
-            panelLine(graphics, text("no_propulsion_estimate"), nodeTop + 74, MUTED);
+            layout.line(text("no_propulsion_estimate"), MUTED);
             return;
         }
         if (!live && propulsion.thrustCancels()) {
-            panelLine(graphics, text("result.no_thrust"), nodeTop + 74, RED);
+            layout.line(text("result.no_thrust"), RED);
             return;
         }
         boolean supplied = budget.supplied();
         var burn = live ? text(supplied ? "burn_time" : "burn_until_empty", number(budget.seconds(), 2))
                 : text("burn", number(budget.seconds(), 2), number(budget.fuel(), 1), energy(budget.electric()));
-        panelLine(graphics, burn, nodeTop + 74, supplied ? WHITE : RED);
+        layout.line(burn, supplied ? WHITE : RED);
         if (live) {
             var remaining = number(Math.abs(budget.remainingDeltaV()), 2);
             var label = supplied ? liveStage < 0 ? text("stage_remaining", remaining)
                     : text("stage_number_remaining", liveStage + 1, remaining)
                     : text("stage_shortfall", remaining);
-            panelLine(graphics, label, nodeTop + 86, supplied ? SHIP : RED);
+            layout.line(label, supplied ? SHIP : RED);
         } else if (!supplied) {
             var key = propulsion.electricityLimits(node.deltaV().length()) ? "result.insufficient_electricity"
                     : "result.insufficient_fuel";
-            panelLine(graphics, text(key), nodeTop + 86, RED);
+            layout.line(text(key), RED);
+        }
+    }
+
+    private static Component heading(String key) {
+        return text(key).copy().withStyle(ChatFormatting.BOLD);
+    }
+
+    private int panelBottom() {
+        return Math.max(PANEL_BODY_TOP + 1, height - 8);
+    }
+
+    private void setPanelScroll(int scroll) {
+        if (panelLayout != null) {
+            panelScroll = Math.clamp(scroll, 0, panelLayout.maxScroll());
+            panelLayout.positionWidgets();
+        }
+    }
+
+    private void scrollPanel(int scroll) {
+        setPanelScroll(scroll);
+        if (getFocused() instanceof AbstractWidget widget && widget.getY() < 0) {
+            setFocused(null);
+            refreshFields(ClientOrbitalState.orbitSeconds(0));
         }
     }
 
     private boolean hasPlacement(Burn burn) {
         return forecast != null && forecast.nodes().stream().anyMatch(node -> node.burn().equals(burn));
-    }
-
-    private void panelLine(GuiGraphics graphics, Component value, int y, int color) {
-        drawText(graphics, value, panelLeft + 7, y, panelWidth - 14, color);
     }
 
     private static String energy(double joules) {
@@ -548,39 +641,46 @@ final class OrbitalMapScreen extends Screen {
         return number(joules, 0) + " J";
     }
 
-    private void panelPair(GuiGraphics graphics, Component first, Component second, int y) {
-        int half = (panelWidth - 14) / 2;
-        drawText(graphics, first, panelLeft + 7, y, half, WHITE);
-        drawText(graphics, second, panelLeft + 7 + half, y, half, WHITE);
-    }
-
-    private void drawText(GuiGraphics graphics, Component value, int x, int y, int maxWidth, int color) {
-        graphics.drawString(font, font.plainSubstrByWidth(value.getString(), maxWidth), x, y, color);
-    }
-
-
     @Override
     public boolean mouseClicked(double x, double y, int button) {
         if (menu != null) {
+            lastMapClick = null;
             if (menu.isMouseOver(x, y)) {
-                return menu.mouseClicked(x, y, button);
+                menu.mouseClicked(x, y, button);
+            } else {
+                closeTargetMenu();
             }
-            closeTargetMenu();
             return true;
         }
-        if (inMap(x, y) && (button == 0 || button == 1)) {
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && panelLayout != null && panelLayout.onScrollbar(x, y)) {
+            lastMapClick = null;
+            panelScrolling = true;
+            scrollPanel(panelLayout.scrollAt(y));
+            return true;
+        }
+        if (inMap(x, y) && (button == GLFW.GLFW_MOUSE_BUTTON_LEFT || button == GLFW.GLFW_MOUSE_BUTTON_RIGHT
+                || button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE)) {
             if (getFocused() instanceof EditBox) {
                 setFocused(null);
                 refreshFields(ClientOrbitalState.orbitSeconds(0));
             }
+            clearMapPress();
             mapPress = button;
             dragged = false;
-            var maneuver = button == 0 ? scene.maneuverAt(x, y) : null;
-            pressedManeuver = maneuver != null && burns.contains(maneuver.burn());
-            if (pressedManeuver) {
+            if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE || button == GLFW.GLFW_MOUSE_BUTTON_LEFT && hasShiftDown()) {
+                var contact = button == GLFW.GLFW_MOUSE_BUTTON_LEFT ? scene.contactAt(x, y) : null;
+                panPress = new PanPress(x, y, scene.panAnchor(x, y), contact);
+                lastMapClick = null;
+                return true;
+            }
+            var maneuver = button == GLFW.GLFW_MOUSE_BUTTON_LEFT ? scene.maneuverAt(x, y) : null;
+            if (maneuver != null && burns.contains(maneuver.burn())) {
+                pressedManeuver = maneuver;
                 selectBurn(maneuver.burn());
                 rotating = false;
-                lastContact = null;
+                if (maneuver.handle() != null) {
+                    lastMapClick = null;
+                }
                 if (canEdit(ClientOrbitalState.orbitSeconds(0))) {
                     draggingHandle = maneuver.handle();
                     if (draggingHandle == null) {
@@ -589,11 +689,32 @@ final class OrbitalMapScreen extends Screen {
                 }
                 return true;
             }
-            rotating = button == 1 || scene.contactAt(x, y) == null && scene.markerAt(x, y) == null
+            rotating = button == GLFW.GLFW_MOUSE_BUTTON_RIGHT || scene.contactAt(x, y) == null && scene.markerAt(x, y) == null
                     && !Double.isFinite(orbitAt(x, y));
+            if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+                lastMapClick = null;
+            }
             return true;
         }
-        return super.mouseClicked(x, y, button);
+        lastMapClick = null;
+        boolean handled = super.mouseClicked(x, y, button);
+        if (menu != null) {
+            // The parent sets focus to the button after its click callback opens the menu.
+            setFocused(menu);
+            setDragging(false);
+        }
+        return handled;
+    }
+
+    private void clearMapPress() {
+        if (panPress != null) {
+            scene.releasePan();
+            panPress = null;
+        }
+        mapPress = -1;
+        pressedManeuver = null;
+        dragPath = null;
+        draggingHandle = null;
     }
 
     private boolean inMap(double x, double y) {
@@ -608,8 +729,7 @@ final class OrbitalMapScreen extends Screen {
     private void clickMap(double x, double y) {
         var hit = scene.contactAt(x, y);
         if (hit != null && hasShiftDown()) {
-            setTarget(hit.equals(target) ? null : hit);
-            lastContact = null;
+            toggleTarget(hit);
             return;
         }
         if (hit != null && hit.ship() != null) {
@@ -619,8 +739,12 @@ final class OrbitalMapScreen extends Screen {
         } else {
             var mark = scene.markerAt(x, y);
             if (mark != null) {
-                selectedMarker = mark.equals(selectedMarker) ? null : mark;
-                lastContact = null;
+                if (mapDoubleClick(mark)) {
+                    selectedMarker = mark;
+                    scene.centerOn(mark);
+                } else {
+                    selectedMarker = mark.equals(selectedMarker) ? null : mark;
+                }
                 return;
             }
             var selected = selectedView();
@@ -628,28 +752,49 @@ final class OrbitalMapScreen extends Screen {
                 double seconds = orbitAt(x, y);
                 if (Double.isFinite(seconds) && canAdd(seconds)) {
                     changeNode(null, new Burn(seconds, draft == null ? OrbitVector.ZERO : draft.deltaV()));
-                    lastContact = null;
+                    lastMapClick = null;
                     return;
                 }
             }
         }
-        long clickMillis = System.nanoTime() / 1_000_000;
-        if (hit != null && hit.equals(lastContact) && clickMillis - lastContactMillis <= DOUBLE_CLICK_MS) {
+        if (mapDoubleClick(hit)) {
             scene.focus(hit);
-            lastContact = null;
-        } else {
-            lastContact = hit;
-            lastContactMillis = clickMillis;
         }
+    }
+
+    private void toggleTarget(Contact hit) {
+        setTarget(hit.equals(target) ? null : hit);
+        lastMapClick = null;
+    }
+
+    private boolean mapDoubleClick(@Nullable Object hit) {
+        long now = System.nanoTime() / 1_000_000;
+        boolean repeated = hit != null && hit.equals(lastMapClick) && now - lastMapClickMillis <= DOUBLE_CLICK_MS;
+        lastMapClick = repeated ? null : hit;
+        lastMapClickMillis = now;
+        return repeated;
     }
 
     @Override
     public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
         if (menu != null) {
-            return menu.mouseDragged(x, y, button, dx, dy);
+            menu.mouseDragged(x, y, button, dx, dy);
+            return true;
+        }
+        if (panelScrolling && button == GLFW.GLFW_MOUSE_BUTTON_LEFT && panelLayout != null) {
+            scrollPanel(panelLayout.scrollAt(y));
+            return true;
         }
         if (mapPress == button) {
+            if (panPress != null) {
+                if (dragged || button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE || panPress.beyondThreshold(x, y)) {
+                    scene.pan(panPress.anchor(), x, y);
+                    dragged = true;
+                }
+                return true;
+            }
             dragged = true;
+            lastMapClick = null;
             if (rotating) {
                 scene.rotate(dx, dy);
             } else if (canEdit(ClientOrbitalState.orbitSeconds(0))) {
@@ -671,24 +816,50 @@ final class OrbitalMapScreen extends Screen {
     @Override
     public boolean mouseReleased(double x, double y, int button) {
         if (menu != null) {
-            return menu.mouseReleased(x, y, button);
+            menu.mouseReleased(x, y, button);
+            return true;
+        }
+        if (panelScrolling && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            panelScrolling = false;
+            return true;
         }
         if (mapPress == button) {
-            mapPress = -1;
-            dragPath = null;
-            draggingHandle = null;
-            if (button == 0 && !dragged && !pressedManeuver && inMap(x, y)) {
-                clickMap(x, y);
+            var press = panPress;
+            var maneuver = pressedManeuver;
+            clearMapPress();
+            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && !dragged && inMap(x, y)) {
+                if (press != null) {
+                    if (press.contact() != null && !press.beyondThreshold(x, y)) {
+                        toggleTarget(press.contact());
+                    }
+                } else if (maneuver == null) {
+                    clickMap(x, y);
+                } else if (maneuver.handle() == null && burns.contains(maneuver.burn()) && mapDoubleClick(maneuver.burn())) {
+                    scene.centerOn(maneuver.burn());
+                }
             }
             return true;
         }
         return super.mouseReleased(x, y, button);
     }
 
+    private record PanPress(double x, double y, @Nullable OrbitVector anchor, @Nullable Contact contact) {
+        boolean beyondThreshold(double mouseX, double mouseY) {
+            return Math.hypot(mouseX - x, mouseY - y) > PAN_DRAG_THRESHOLD;
+        }
+    }
+
     @Override
     public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
         if (menu != null) {
-            return menu.mouseScrolled(x, y, horizontal, vertical);
+            if (menu.isMouseOver(x, y)) {
+                menu.mouseScrolled(x, y, horizontal, vertical);
+            }
+            return true;
+        }
+        if (x >= panelLeft && x < panelLeft + panelWidth && y >= PANEL_TOP && y < panelBottom()) {
+            scrollPanel(panelScroll - (int) Math.round(24 * vertical));
+            return true;
         }
         if (inMap(x, y)) {
             scene.zoom(vertical);
@@ -708,16 +879,20 @@ final class OrbitalMapScreen extends Screen {
                 closeTargetMenu();
                 return true;
             }
-            if (menu.keyPressed(key, scanCode, modifiers)) {
-                return true;
-            }
+            menu.keyPressed(key, scanCode, modifiers);
+            return true;
         }
         if (getFocused() instanceof EditBox && (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER)) {
             setFocused(null);
             refreshFields(ClientOrbitalState.orbitSeconds(0));
             return true;
         }
-        return super.keyPressed(key, scanCode, modifiers);
+        var previous = getFocused();
+        boolean handled = super.keyPressed(key, scanCode, modifiers);
+        if (getFocused() != previous && panelLayout != null) {
+            panelLayout.revealFocused();
+        }
+        return handled;
     }
 
     private void focusBody() {
@@ -747,8 +922,25 @@ final class OrbitalMapScreen extends Screen {
                 choices.add(new Contact(null, id));
             }
         }
-        menu = addRenderableWidget(new TargetMenu(choices));
+        int rowHeight = choices.stream().map(this::targetLabel)
+                .mapToInt(label -> font.split(label, panelWidth - 32).size() * font.lineHeight + 6)
+                .max().orElse(17);
+        int desiredHeight = rowHeight * choices.size() + 8;
+        int above = targetButton.getY() - PANEL_TOP;
+        int below = panelBottom() - targetButton.getBottom();
+        boolean opensUp = desiredHeight > below && above > below;
+        int menuHeight = Math.min(desiredHeight, Math.max(1, opensUp ? above : below));
+        int menuTop = opensUp ? targetButton.getY() - menuHeight : targetButton.getBottom();
+        menu = addWidget(new TargetMenu(choices, menuTop, menuHeight, rowHeight));
         setFocused(menu);
+        setDragging(false);
+        clearMapPress();
+        lastMapClick = null;
+        panelScrolling = false;
+    }
+
+    private Component targetLabel(@Nullable Contact contact) {
+        return contact == null ? text("no_target") : contact.label();
     }
 
     private void closeTargetMenu() {
@@ -761,6 +953,9 @@ final class OrbitalMapScreen extends Screen {
 
     private void setTarget(@Nullable Contact hit) {
         if (hit == null || !selectedShipEquals(hit.ship())) {
+            if (!Objects.equals(target, hit)) {
+                scene.targetChanged();
+            }
             target = hit;
             selectedMarker = null;
             refresh(true);
@@ -777,6 +972,7 @@ final class OrbitalMapScreen extends Screen {
         if (Objects.equals(id, selectedShip)) {
             return;
         }
+        scene.stopCentering();
         selectedShip = id;
         if (target != null && selectedShipEquals(target.ship())) {
             target = null;
@@ -810,6 +1006,9 @@ final class OrbitalMapScreen extends Screen {
 
     private void selectBurn(Burn burn) {
         if (!burn.equals(selectedBurn)) {
+            if (getFocused() instanceof EditBox) {
+                setFocused(null);
+            }
             selectedBurn = burn;
             selectedMarker = null;
             refresh(true);
@@ -819,6 +1018,9 @@ final class OrbitalMapScreen extends Screen {
     private void changeNode(@Nullable Burn old, @Nullable Burn next) {
         if (Objects.equals(old, next)) {
             return;
+        }
+        if (old != null) {
+            scene.replaceBurn(old, next);
         }
         selectedBurn = next;
         if (livePlan == null) {
@@ -894,6 +1096,8 @@ final class OrbitalMapScreen extends Screen {
                 }
                 field.setTextColor(WHITE);
             }
+            field.setTooltip(visible && font.width(field.getValue()) > field.getInnerWidth()
+                    ? Tooltip.create(Component.literal(field.getValue())) : null);
         }
         updatingFields = false;
     }
@@ -1015,13 +1219,159 @@ final class OrbitalMapScreen extends Screen {
     }
 
 
-    private final class TargetMenu extends ObjectSelectionList<TargetMenu.Choice> {
-        private static final int ROW_HEIGHT = 17;
+    private record PanelText(FormattedCharSequence text, int x, int y, int color) {}
+    private record PanelControl(AbstractWidget widget, int y) {}
 
-        TargetMenu(List<Contact> choices) {
-            super(OrbitalMapScreen.this.minecraft, panelWidth - 12,
-                    Math.min(ROW_HEIGHT * choices.size() + 8, OrbitalMapScreen.this.height - BUTTON_Y - BUTTON_HEIGHT - 8),
-                    BUTTON_Y + BUTTON_HEIGHT, ROW_HEIGHT);
+    private final class PanelLayout {
+        private final List<PanelText> lines = new ArrayList<>();
+        private final List<PanelControl> controls = new ArrayList<>();
+        private int y = PANEL_BODY_TOP;
+
+        int left() {
+            return panelLeft + PANEL_PADDING;
+        }
+
+        int contentWidth() {
+            return panelWidth - 2 * PANEL_PADDING;
+        }
+
+        int wrap(Component text, int x, int top, int width, int color) {
+            int lineY = top;
+            for (var line : font.split(text, width)) {
+                lines.add(new PanelText(line, x, lineY, color));
+                lineY += font.lineHeight + 2;
+            }
+            return lineY - top;
+        }
+
+        void line(Component text, int color) {
+            y += wrap(text, left(), y, contentWidth(), color);
+        }
+
+        void pair(Component first, Component second) {
+            int half = (contentWidth() - PANEL_GAP) / 2;
+            int firstHeight = wrap(first, left(), y, half, WHITE);
+            int secondHeight = wrap(second, left() + half + PANEL_GAP, y, half, WHITE);
+            y += Math.max(firstHeight, secondHeight);
+        }
+
+        void section(String title, AbstractWidget... widgets) {
+            y += PANEL_GAP;
+            int headingHeight = wrap(heading(title), left(), y + 4, widgets[0].getX() - left() - 4, WHITE);
+            controls(Math.max(BUTTON_HEIGHT + 3, headingHeight + 5), widgets);
+        }
+
+        void controls(int height, AbstractWidget... widgets) {
+            for (var widget : widgets) {
+                if (widget.visible) {
+                    controls.add(new PanelControl(widget, y));
+                }
+            }
+            y += height;
+        }
+
+        int maxScroll() {
+            return Math.max(0, y + 4 - panelBottom());
+        }
+
+        void positionWidgets() {
+            for (var control : controls) {
+                int top = control.y() - panelScroll;
+                var widget = control.widget();
+                widget.setY(top >= PANEL_BODY_TOP && top + widget.getHeight() <= panelBottom() ? top : -widget.getHeight());
+            }
+        }
+
+        void revealFocused() {
+            for (var control : controls) {
+                if (control.widget() == getFocused()) {
+                    int top = control.y() - panelScroll;
+                    int bottom = top + control.widget().getHeight();
+                    setPanelScroll(panelScroll + Math.min(0, top - PANEL_BODY_TOP) + Math.max(0, bottom - panelBottom()));
+                    return;
+                }
+            }
+        }
+
+        boolean onScrollbar(double x, double y) {
+            return maxScroll() > 0 && x >= panelLeft + panelWidth - 6 && x < panelLeft + panelWidth
+                    && y >= PANEL_BODY_TOP && y < panelBottom();
+        }
+
+        int thumbHeight() {
+            int viewHeight = panelBottom() - PANEL_BODY_TOP;
+            return Math.min(viewHeight, Math.max(12, viewHeight * viewHeight / (viewHeight + maxScroll())));
+        }
+
+        int scrollAt(double mouseY) {
+            int travel = Math.max(1, panelBottom() - PANEL_BODY_TOP - thumbHeight());
+            return (int) Math.round((mouseY - PANEL_BODY_TOP - thumbHeight() / 2.0) * maxScroll() / travel);
+        }
+
+        void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            graphics.enableScissor(panelLeft + 1, PANEL_BODY_TOP, panelLeft + panelWidth - 1, panelBottom());
+            for (var line : lines) {
+                graphics.drawString(font, line.text(), line.x(), line.y() - panelScroll, line.color());
+            }
+            for (var control : controls) {
+                var widget = control.widget();
+                if (widget.getY() >= PANEL_BODY_TOP) {
+                    widget.render(graphics, mouseX, mouseY, partialTick);
+                }
+            }
+            graphics.disableScissor();
+
+            int maxScroll = maxScroll();
+            if (maxScroll > 0) {
+                int right = panelLeft + panelWidth;
+                int thumbHeight = thumbHeight();
+                int travel = panelBottom() - PANEL_BODY_TOP - thumbHeight;
+                int thumbTop = PANEL_BODY_TOP + (int) (travel * (panelScroll / (double) maxScroll));
+                graphics.fill(right - 5, PANEL_BODY_TOP, right - 1, panelBottom(), 0xff1b2b42);
+                graphics.fill(right - 5, thumbTop, right - 1, thumbTop + thumbHeight, 0xff627c98);
+            }
+        }
+    }
+
+    private final class NodeRow extends Button {
+        private final int index;
+        private List<FormattedCharSequence> lines = List.of();
+        private int color;
+
+        NodeRow(int index) {
+            super(panelLeft + PANEL_PADDING, 0, panelWidth - 2 * PANEL_PADDING, 14, Component.empty(),
+                    button -> selectBurn(burns.get(index)), DEFAULT_NARRATION);
+            this.index = index;
+        }
+
+        void update(Burn burn, double now) {
+            double delta = burn.seconds() - now;
+            setMessage(text(delta >= 0 ? "node_row" : "node_row_elapsed", index + 1, duration(Math.abs(delta)),
+                    number(burn.deltaV().length(), 2)));
+            lines = font.split(getMessage(), getWidth() - 8);
+            setHeight(lines.size() * (font.lineHeight + 2) + 3);
+            color = isExpired(burn, now) ? OrbitalMapScene.EXPIRED : PLAN;
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            if (burns.get(index).equals(selectedBurn)) {
+                graphics.fill(getX(), getY(), getRight(), getBottom(), 0xff32455d);
+                graphics.fill(getX(), getY(), getX() + 2, getBottom(), color);
+            } else if (isHoveredOrFocused()) {
+                graphics.fill(getX(), getY(), getRight(), getBottom(), 0xff263951);
+            }
+            int y = getY() + 2;
+            for (var line : lines) {
+                graphics.drawString(font, line, getX() + 5, y, color);
+                y += font.lineHeight + 2;
+            }
+        }
+    }
+
+    private final class TargetMenu extends ObjectSelectionList<TargetMenu.Choice> {
+        TargetMenu(List<Contact> choices, int top, int height, int rowHeight) {
+            super(OrbitalMapScreen.this.minecraft, panelWidth - 12, height, top, rowHeight);
             setX(panelLeft + 6);
             centerListVertically = false;
             for (var contact : choices) {
@@ -1081,7 +1431,7 @@ final class OrbitalMapScreen extends Screen {
 
             Choice(@Nullable Contact contact) {
                 this.contact = contact;
-                label = contact == null ? text("no_target") : contact.label();
+                label = targetLabel(contact);
             }
 
             void choose() {
@@ -1109,7 +1459,11 @@ final class OrbitalMapScreen extends Screen {
                 if (hovered) {
                     graphics.fill(left, top, left + width, top + height, 0xff3b4f69);
                 }
-                drawText(graphics, label, left + 3, top + 3, width - 6, WHITE);
+                int y = top + 3;
+                for (var line : font.split(label, width - 6)) {
+                    graphics.drawString(font, line, left + 3, y, WHITE);
+                    y += font.lineHeight;
+                }
             }
         }
     }

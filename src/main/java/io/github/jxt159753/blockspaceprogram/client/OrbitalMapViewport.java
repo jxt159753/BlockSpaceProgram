@@ -7,10 +7,11 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
 /** Camera and projected geometry shared by the depth pass and the mouse hit test. */
-record OrbitalMapViewport(int width, int height, OrbitVector eye, OrbitVector right, OrbitVector up, OrbitVector forward,
-                          double near, double far, List<Sphere> spheres) {
+record OrbitalMapViewport(int width, int height, OrbitVector center, OrbitVector eye, OrbitVector right, OrbitVector up,
+                          OrbitVector forward, double near, double far, List<Sphere> spheres) {
     static final double TAN_HALF_FOV = Math.tan(Math.toRadians(43) / 2);
     static final double PICK_RADIUS = 6;
+    static final double VIEW_SMOOTHING = 0.24;
 
     static OrbitalMapViewport lookingAt(int width, int height, OrbitVector focus, double distance, double yaw, double pitch,
                                         List<Sphere> spheres) {
@@ -19,19 +20,28 @@ record OrbitalMapViewport(int width, int height, OrbitVector eye, OrbitVector ri
 
     static OrbitalMapViewport lookingAt(int width, int height, OrbitVector focus, double distance, double yaw, double pitch,
                                         List<Sphere> spheres, double minPixelRadius) {
+        return lookingAt(width, height, focus, distance, yaw, pitch, spheres, minPixelRadius, null, 0);
+    }
+
+    static OrbitalMapViewport lookingAt(int width, int height, OrbitVector center, double distance, double yaw, double pitch,
+                                        List<Sphere> spheres, double minPixelRadius, @Nullable Pan pan, double maxOffset) {
         double horizontal = Math.cos(pitch);
         OrbitVector forward = new OrbitVector(-horizontal * Math.cos(yaw), -horizontal * Math.sin(yaw), -Math.sin(pitch));
         OrbitVector right = forward.cross(OrbitVector.NORTH).normalize();
-        OrbitVector eye = focus.subtract(forward.scale(distance));
-        for (var sphere : spheres) {
-            if (eye.subtract(sphere.center()).length() < sphere.radius() + 4) {
-                var offset = focus.subtract(sphere.center());
-                double along = offset.dot(forward);
-                double radius = sphere.radius() + 4;
-                distance = along + Math.sqrt(Math.max(0, radius * radius - offset.cross(forward).lengthSquared()));
-                eye = focus.subtract(forward.scale(distance));
+        OrbitVector up = right.cross(forward);
+        if (pan != null) {
+            var screen = screenOffset(width, height, right, up, pan.x(), pan.y());
+            // Back away along the cursor ray when the eye would enter a body.
+            double dragDepth = outsideBodies(center.add(pan.anchor()), forward.add(screen), distance, spheres);
+            var offset = pan.anchor().subtract(screen.scale(dragDepth));
+            var bounded = limitOffset(offset, maxOffset);
+            center = center.add(bounded);
+            if (bounded == offset) {
+                distance = dragDepth;
             }
         }
+        distance = outsideBodies(center, forward, distance, spheres);
+        OrbitVector eye = center.subtract(forward.scale(distance));
         double clearance = distance;
         double far = distance + 1;
         double minimumAngle = minPixelRadius / Math.hypot(height * 0.5 / TAN_HALF_FOV, minPixelRadius);
@@ -45,7 +55,39 @@ record OrbitalMapViewport(int width, int height, OrbitVector eye, OrbitVector ri
             far = Math.max(far, fromBody + sphere.radius());
         }
         double near = Math.max(1, Math.min(clearance * 0.8, distance * 0.04));
-        return new OrbitalMapViewport(width, height, eye, right, right.cross(forward), forward, near, far * 4, displayed);
+        return new OrbitalMapViewport(width, height, center, eye, right, up, forward, near, far * 4, displayed);
+    }
+
+    private static double outsideBodies(OrbitVector point, OrbitVector ray, double depth, List<Sphere> spheres) {
+        double rayLengthSquared = ray.lengthSquared();
+        for (var sphere : spheres) {
+            var offset = point.subtract(sphere.center());
+            double radius = sphere.radius() + 4;
+            if (offset.subtract(ray.scale(depth)).lengthSquared() < radius * radius) {
+                double discriminant = radius * radius * rayLengthSquared - offset.cross(ray).lengthSquared();
+                depth = (offset.dot(ray) + Math.sqrt(Math.max(0, discriminant))) / rayLengthSquared;
+            }
+        }
+        return depth;
+    }
+
+    private static OrbitVector screenOffset(int width, int height, OrbitVector right, OrbitVector up, double x, double y) {
+        double scale = TAN_HALF_FOV / (height * 0.5);
+        return right.scale((x - width * 0.5) * scale).add(up.scale((height * 0.5 - y) * scale));
+    }
+
+    OrbitVector offsetOnCenterPlane(double x, double y) {
+        return screenOffset(width, height, right, up, x, y).scale(toCamera(center).z());
+    }
+
+    static OrbitVector moveOffset(OrbitVector offset, @Nullable OrbitVector target, double maxOffset) {
+        offset = limitOffset(offset, maxOffset);
+        return target == null ? offset : offset.lerp(limitOffset(target, maxOffset), VIEW_SMOOTHING);
+    }
+
+    private static OrbitVector limitOffset(OrbitVector offset, double maxOffset) {
+        double length = offset.length();
+        return length > maxOffset ? offset.scale(maxOffset / length) : offset;
     }
 
     double focal() {
@@ -195,6 +237,8 @@ record OrbitalMapViewport(int width, int height, OrbitVector eye, OrbitVector ri
     }
 
     record Sphere(OrbitVector center, double radius) {}
+
+    record Pan(OrbitVector anchor, double x, double y) {}
 
     record ClipBounds(float left, float bottom, float right, float top) {}
 

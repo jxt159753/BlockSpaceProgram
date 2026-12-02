@@ -29,7 +29,7 @@
   ],
   "properties": {
     "mass": 280,
-    "impact_resistance": 12
+    "impact_resistance": 8
   },
   "display_model": "blockspaceprogram:part/medium_engine"
 }

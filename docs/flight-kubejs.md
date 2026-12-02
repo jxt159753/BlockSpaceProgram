@@ -69,6 +69,23 @@ NativeEvents.onEvent(BspShipMilestoneEvent, event => {
 })
 ```
 
+## 返回母星
+
+玩家确认「返回母星」且通过服务端检查后，服务端主线程发出 `orbit.PlayerReturnHomeEvent`。此时玩家仍在原处，`player()` 返回 `ServerPlayer`。脚本可检查条件或扣除物品，再决定是否允许传送。
+
+调用 `setCanceled(true)` 可阻止离座和传送。用 `setCancellationReason(Component)` 指定动作栏文案。省略原因时，动作栏会显示默认提示。示例用玩家的 `expedition` 标签限制返回，可在整合包的语言文件中为 `pack.return_home.expedition` 提供译文。
+
+```js
+const BspPlayerReturnHomeEvent = Java.loadClass('io.github.jxt159753.blockspaceprogram.orbit.PlayerReturnHomeEvent')
+const ReturnHomeComponent = Java.loadClass('net.minecraft.network.chat.Component')
+
+NativeEvents.onEvent(BspPlayerReturnHomeEvent, event => {
+  if (!event.player().getTags().contains('expedition')) return
+  event.setCancellationReason(ReturnHomeComponent.translatableWithFallback('pack.return_home.expedition', '远征期间无法返回母星。'))
+  event.setCanceled(true)
+})
+```
+
 ## 着陆后输送燃料
 
 用 `flightControl().fuelStatus()` 读取 `layout()`、当前级剩余真空 `deltaV()`（m/s）、`segments()` 和 `order()`。空闲时 `order()` 返回 `null`。段的 `id()` 与界面一样从 1 开始，`separationStage()` 从 0 开始，`-1` 表示无分离级。段的 `fuel()` 和 `capacity()` 单位为 kg。

@@ -164,7 +164,7 @@ final class ClientManeuver {
         if (guidance == null || guidance.ship != ship || guidance.direction == null) {
             return null;
         }
-        var nose = SableShipCamera.shipNose(ship, partialTick);
+        var nose = SableShipCamera.pilotUp(ship, partialTick);
         if (nose == null) {
             return null;
         }

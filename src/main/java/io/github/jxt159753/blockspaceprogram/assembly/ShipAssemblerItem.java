@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings.Mode;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
+import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartTooltips;
 import java.util.List;
@@ -31,15 +32,17 @@ public final class ShipAssemblerItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         var settings = ShipWrenchSettings.get(stack);
-        var summary = settings.mode() == Mode.ROTATE
-                ? Component.translatable("wrench.blockspaceprogram.rotation_settings", settings.mode().label(),
-                        settings.scope().label(), settings.direction().label())
-                : Component.translatable("wrench.blockspaceprogram.settings", settings.mode().label(), settings.scope().label());
+        var summary = switch (settings.mode()) {
+            case ROTATE -> Component.translatable("wrench.blockspaceprogram.rotation_settings", settings.mode().label(),
+                    settings.scope().label(), settings.direction().label());
+            case EXTRUDE -> Component.translatable("wrench.blockspaceprogram.settings", settings.mode().label(), Scope.LAYER.label());
+            default -> Component.translatable("wrench.blockspaceprogram.settings", settings.mode().label(), settings.scope().label());
+        };
         tooltip.add(summary.withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("tooltip.blockspaceprogram.ship_assembler.usage.1", Component.keybind(WHEEL_KEY))
                 .withStyle(ChatFormatting.GRAY));
         if (PartTooltips.appendDescription(tooltip, "ship_assembler", 0)) {
-            for (int line = 2; line <= 7; line++) {
+            for (int line = 2; line <= 8; line++) {
                 tooltip.add(PartTooltips.text("ship_assembler.usage." + line));
             }
         } else {
@@ -52,6 +55,16 @@ public final class ShipAssemblerItem extends Item {
         var settings = ShipWrenchSettings.get(stack);
         var level = context.getLevel();
         var pos = context.getClickedPos();
+        if (settings.mode() == Mode.EXTRUDE) {
+            if (context.getPlayer() instanceof ServerPlayer player) {
+                var error = ShipWrenchExtrusion.place(player, context);
+                if (error != null) {
+                    player.displayClientMessage(error, true);
+                    return InteractionResult.FAIL;
+                }
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
         if (settings.mode() == Mode.ROTATE) {
             if (context.getPlayer() instanceof ServerPlayer player) {
                 rotate(player, pos, settings);
