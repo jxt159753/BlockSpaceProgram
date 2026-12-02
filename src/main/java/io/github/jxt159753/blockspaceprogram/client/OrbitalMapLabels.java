@@ -19,7 +19,7 @@ final class OrbitalMapLabels {
                 if (viewport.contains(padded) && blockers.stream().noneMatch(padded::overlaps)
                         && placed.stream().noneMatch(label -> padded.overlaps(label.bounds().inflate(2)))
                         && (request.priority() != Priority.BODY || !crossesOrbit.test(padded))) {
-                    placed.add(new Placed(request.text(), request.color(), candidate));
+                    placed.add(new Placed(request, candidate));
                     break;
                 }
             }
@@ -46,7 +46,15 @@ final class OrbitalMapLabels {
 
     record Request(Component text, Priority priority, int color, List<Rect> positions) {}
 
-    record Placed(Component text, int color, Rect bounds) {}
+    record Placed(Request request, Rect bounds) {
+        Component text() {
+            return request.text();
+        }
+
+        int color() {
+            return request.color();
+        }
+    }
 
     record Rect(int left, int top, int right, int bottom) {
         static Rect at(int x, int y, int width, int height) {
