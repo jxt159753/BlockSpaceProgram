@@ -30,6 +30,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.extensions.ICommonPacketListener;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
@@ -66,6 +67,11 @@ public final class OrbitalNetworking {
                 (payload, context) -> ClientOrbitalState.receiveSystem(payload.moonOrbit()));
         registrar.optional().playToClient(TrajectoryUpdate.TYPE, TrajectoryUpdate.CODEC,
                 (payload, context) -> ClientOrbitalState.receiveTrajectory(payload.sample()));
+        registrar.optional().playToServer(ReturnHomeRequest.TYPE, ReturnHomeRequest.CODEC, (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player) {
+                PlayerReturnHome.handleRequest(player);
+            }
+        });
         registrar.playToClient(Clock.TYPE, Clock.CODEC,
                 (payload, context) -> ClientOrbitalState.receiveClock(payload.orbitTicks()));
         registrar.versioned("4").playToClient(ShipUpdate.TYPE, ShipUpdate.CODEC,
@@ -83,6 +89,14 @@ public final class OrbitalNetworking {
 
     public static void sendManeuver(UUID ship, Optional<ManeuverNode> node) {
         PacketDistributor.sendToServer(new ManeuverCommand(ship, node));
+    }
+
+    public static boolean supportsReturnHome(ICommonPacketListener connection) {
+        return NetworkRegistry.hasChannel(connection, ReturnHomeRequest.TYPE.id());
+    }
+
+    public static void sendReturnHome() {
+        PacketDistributor.sendToServer(ReturnHomeRequest.INSTANCE);
     }
 
     private static void handleCommand(ServerPlayer player, ManeuverCommand command) {
@@ -316,6 +330,17 @@ public final class OrbitalNetworking {
 
         @Override
         public Type<ManeuverFeedback> type() {
+            return TYPE;
+        }
+    }
+
+    private record ReturnHomeRequest() implements CustomPacketPayload {
+        private static final Type<ReturnHomeRequest> TYPE = payloadType("return_home");
+        private static final ReturnHomeRequest INSTANCE = new ReturnHomeRequest();
+        private static final StreamCodec<ByteBuf, ReturnHomeRequest> CODEC = StreamCodec.unit(INSTANCE);
+
+        @Override
+        public Type<ReturnHomeRequest> type() {
             return TYPE;
         }
     }
