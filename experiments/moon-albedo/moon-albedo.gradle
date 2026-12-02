@@ -1,0 +1,5 @@
+tasks.register('moonAlbedoPack', Zip) {
+    from layout.projectDirectory.dir('experiments/moon-albedo/datapack')
+    archiveFileName = 'moon-albedo.zip'
+    destinationDirectory = layout.buildDirectory.dir('datapacks')
+}

@@ -1,0 +1,7 @@
+sample,frame,video_seconds,altitude_m,altitude_of,luma
+pad,45,0.75,33.07,camera,119.28
+300m,427,7.117,300.16,camera,101.0
+1000m,742,12.367,999.89,camera,109.17
+pre-handoff,963,16.05,1475.87,camera,105.93
+post-handoff,1035,17.25,1679.18,ship,101.8
+3000m,1703,28.383,2979.33,ship,82.51
