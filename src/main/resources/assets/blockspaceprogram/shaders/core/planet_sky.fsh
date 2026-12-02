@@ -52,6 +52,7 @@ const vec2 CLOUD_THRESHOLDS = vec2(0.47, 0.66);
 const vec3 WATER_GLINT = vec3(1.0, 0.91, 0.75);
 const vec3 SOLAR_HALO = vec3(1.0, 0.77, 0.49);
 const vec2 SOLAR_HALO_STRENGTH = vec2(0.44, 0.11);
+const float HORIZON_ROUNDING_TOLERANCE = 2e-7;
 
 vec3 atmosphere(vec3 ray) {
     float daylight = smoothstep(-0.18, 0.15, LightDirection.y);
@@ -354,8 +355,9 @@ void main() {
     float discriminant = radiusSquared - distanceSquared;
     float pixelWidth = max(fwidth(discriminant), 1e-10);
     bool localAirless = Mode == 5;
-    // Every ray inside the local airless horizon must fully cover the sky behind it.
-    float edgeCoverage = localAirless ? step(-Horizon, alongRay) : clamp(0.5 + discriminant / pixelWidth, 0.0, 1.0);
+    // Cover the local airless horizon fully, including rounding in the normalized ray.
+    float edgeCoverage = localAirless ? step(-Horizon - HORIZON_ROUNDING_TOLERANCE, alongRay)
+            : clamp(0.5 + discriminant / pixelWidth, 0.0, 1.0);
     float coverage = alongRay > 0.0 ? edgeCoverage : 0.0;
     bool atmospheric = Mode == 2 || Mode == 4;
     // Evaluate ray derivatives before the non-uniform disk and horizon tests.
