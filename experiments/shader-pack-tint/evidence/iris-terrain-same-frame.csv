@@ -1,0 +1,17 @@
+environment,pack,take,vanilla_depth_pixels,different_vanilla_depth_pixels
+dh-256,comp,overworld-1000-25,0,0
+dh-256,comp,overworld-2000-25,0,0
+dh-256,comp,overworld-3000-90,0,0
+dh-256,comp,overworld-3000-25,0,0
+dh-256,bsl,overworld-1000-25,0,0
+dh-256,bsl,overworld-2000-25,0,0
+dh-256,bsl,overworld-3000-90,0,0
+dh-256,bsl,overworld-3000-25,0,0
+physical-no-dh,comp,moon-300-90,193483,0
+physical-no-dh,comp,moon-300-25,10091,0
+physical-no-dh,comp,overworld-300-90,36459,0
+physical-no-dh,comp,overworld-300-25,17957,0
+physical-no-dh,bsl,moon-300-90,185095,0
+physical-no-dh,bsl,moon-300-25,9904,0
+physical-no-dh,bsl,overworld-300-90,39272,0
+physical-no-dh,bsl,overworld-300-25,17797,0
