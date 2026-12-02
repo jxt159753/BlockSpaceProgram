@@ -39,7 +39,7 @@
 | `heat_resistance` | 耐热温度，K。0 表示未配置 | `0.0` |
 | `electric_capacity` | 电量容量，J | `0.0` |
 | `electric_power` | 满推力时的耗电功率，W | `0.0` |
-| `impact_resistance` | 耐冲击速度，m/s | `8.0` |
+| `impact_resistance` | 耐冲击速度，m/s | `6.0` |
 | `wheel_torque` | 反作用轮扭矩，N·m | `0.0` |
 
 所有数值须为有限非负数。内置燃料 ID 为 `blockspaceprogram:fuel`。当前飞行计算将容量表中的各项合计为可用燃料。未配置的非空气方块使用表中的默认值，空气的属性为零。可以用优先级更高的数据包覆盖内置属性。同一方块匹配多条条目时，后加载的记录整体覆盖先加载的记录，省略的字段取默认值。 [NeoForge Data Maps](https://docs.neoforged.net/docs/1.21.1/resources/server/datamaps/)
@@ -62,16 +62,17 @@
 
 烘焙时将各方块的电量容量相加。没有燃烧室时，零件的 `electric_power` 取有推力方块的功率加权平均值，权重为各方块的推力。汇总功率与汇总推力一起平分给各个带标签的喷口。有燃烧室时，推力、比冲和耗电由 `engine_performance` 提供。内置燃烧室的额定推力为 40,000 N。拼装发动机的功率按台记录，功率大于零的发动机同时消耗燃料和电力。 [拼装发动机](engines.md)
 
-建立或重建飞行状态时，系统从当前 `part_properties` 逐块读取船体的耐冲击速度。烘焙零件保存烘焙时取到的最低值。没有保存该字段的旧零件使用默认值 8 m/s。 [着陆和撞击损坏](flight.md#着陆)
+建立或重建飞行状态时，系统从当前 `part_properties` 逐块读取船体的耐冲击速度。烘焙零件保存烘焙时取到的最低值。省略该字段的零件使用默认值 6 m/s。 [着陆和撞击损坏](flight.md#着陆)
 
 | 方块 | 耐冲击速度 |
 | --- | ---: |
-| 整块燃料储箱 `fuel_tank`、分离储箱 `separator_tank`、储箱壁 `tank_wall`、储箱观察窗 `tank_window` | 6 m/s |
-| 整流罩板 `fairing_panel`、级间遮罩 `interstage_shroud` | 6 m/s |
-| 燃烧室 `combustion_chamber`、喷管段 `nozzle_segment`、四向 RCS `rcs_quad`、降落伞 `parachute` | 8 m/s |
-| 指令舱座椅 `command_seat` | 10 m/s |
-| 隔热罩 `heat_shield` | 14 m/s |
-| 原版方块及其他未配置的方块 | 8 m/s |
+| 整块燃料储箱 `fuel_tank`、分离储箱 `separator_tank`、储箱壁 `tank_wall`、储箱观察窗 `tank_window` | 4 m/s |
+| 整流罩板 `fairing_panel`、级间遮罩 `interstage_shroud` | 4 m/s |
+| 燃烧室 `combustion_chamber`、喷管段 `nozzle_segment`、四向 RCS `rcs_quad`、降落伞 `parachute` | 6 m/s |
+| 指令舱座椅 `command_seat` | 7 m/s |
+| 着陆支架 `landing_leg`、隔热罩 `heat_shield` | 10 m/s |
+| 五种内置成品发动机模板 | 8 m/s |
+| 原版方块及其他未配置的方块 | 6 m/s |
 
 烘焙时将方块的 `wheel_torque` 相加。飞行时只有完好零件提供扭矩。指令舱的内置扭矩可在服务端配置中调整。 [RCS 与反作用轮](flight.md#rcs-平移)
 
@@ -149,7 +150,7 @@
 | `splay` | 25 | 侧装完全展开时支柱与船体下方轴的夹角，单位 ° |
 | `deploy_time` | 1.5 | 完整收起或展开所需时间，单位 s |
 
-`splay` 可取大于等于 0°、小于 90° 的值。其他值须大于 0。底装使用 `travel` 作为伸出长度。支架的干质量为 40 kg，安装座的耐冲击速度为 12 m/s，耐热温度为 800 K，由 `part_properties` 配置。
+`splay` 可取大于等于 0°、小于 90° 的值。其他值须大于 0。底装使用 `travel` 作为伸出长度。支架的干质量为 40 kg，安装座的耐冲击速度为 10 m/s，耐热温度为 800 K，由 `part_properties` 配置。
 
 烘焙或组装船体时，安装位置、方向和性能存入节点的 `landing_legs` 列表。成品模板也可填写该列表。每项的 `foot` 是侧装铰点或底装伸出口，`down` 是零件坐标中的下方轴，通常为 `down`。底装的 `direction` 与 `down` 相同。侧装的 `direction` 指向船外，与 `down` 垂直。`performance` 填写上表中的参数。
 

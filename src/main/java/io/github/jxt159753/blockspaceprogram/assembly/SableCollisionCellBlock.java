@@ -9,7 +9,7 @@ import io.github.jxt159753.blockspaceprogram.collision.CollisionCellBlock;
 public final class SableCollisionCellBlock extends CollisionCellBlock implements BlockWithSubLevelCollisionCallback {
     private static final BlockSubLevelCollisionCallback CONTACT = (cell, otherCell, point, speed) -> {
         var system = SubLevelPhysicsSystem.getCurrentlySteppingSystem();
-        SableShipFlight.recordImpact(system.getLevel(), cell, point, speed);
+        SableShipFlight.recordImpact(system.getLevel(), cell, otherCell, point, speed);
         return BlockSubLevelCollisionCallback.CollisionResult.NONE;
     };
 
