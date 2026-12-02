@@ -459,6 +459,19 @@ def modular_piece(mesh, x, z):
     return piece
 
 
+def write_modular_pieces(prefix, mesh, size):
+    positions = vertices = 0
+    for x in range(size):
+        for z in range(size):
+            obj = f"block/engine_bells/{prefix}_{size}_{x}_{z}"
+            piece = modular_piece(mesh, x, z)
+            count, baked = piece.write(ASSETS / "models" / (obj + ".obj"), (1, 1, 1), (x, 0, z))
+            positions += count
+            vertices += baked
+            write_model(obj, obj, ambientocclusion=False)
+    return positions, vertices
+
+
 def generate_modular(library):
     models = ASSETS / "models"
     write_text(models / "block/engine_bells/engine_bells.mtl", library)
@@ -474,15 +487,26 @@ def generate_modular(library):
         bell = Mesh(size / 2, size / 2)
         bore = (size - .12) / 2
         add_bell(bell, 1, bore, .17, angle, shell=STANDARD_SHELL, shell_scale=.55)
-        positions = vertices = 0
-        for x in range(size):
-            for z in range(size):
-                obj = f"block/engine_bells/nozzle_{size}_{x}_{z}"
-                count, baked = modular_piece(bell, x, z).write(models / (obj + ".obj"), (1, 1, 1), (x, 0, z))
-                positions += count
-                vertices += baked
-                write_model(obj, obj, ambientocclusion=False)
+        positions, vertices = write_modular_pieces("nozzle", bell, size)
         print(f"modular {size}x{size}: {positions} positions, {vertices} baked vertices, outlet {2 * bore:.5f}")
+
+    for size in (2, 3):
+        positions, vertices = write_modular_pieces("head", chamber_head(size), size)
+        print(f"head {size}x{size}: {positions} positions, {vertices} baked vertices")
+
+
+def chamber_head(size):
+    center = size / 2
+    head = Mesh(center, center)
+    radius = (size - .2) / 2
+    shoulder = .35
+    slope = (.17 - radius) / shoulder
+    neck = head.ring(0, .17, slope, 1, 24)
+    lower = head.ring(shoulder, radius, slope, .65, 24)
+    head.join(lower, neck, "copper")
+    head.join(head.ring(1, radius, 0, 0, 24), head.ring(shoulder, radius, 0, .65, 24), "copper")
+    head.disk(1, radius, 24, "copper", up=True)
+    return head
 
 
 def texture(path, material, rgb):

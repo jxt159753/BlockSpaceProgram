@@ -1,0 +1,564 @@
+--- a/main/java/io/github/jxt159753/blockspaceprogram/assembly/HullAssembly.java
++++ b/main/java/io/github/jxt159753/blockspaceprogram/assembly/HullAssembly.java
+@@ -78,6 +78,8 @@
+             regions = partition.regions().stream().map(region -> HullRegion.capture(region, start, click)).toList();
+         } catch (ModularEngines.SharedNozzle error) {
+             return new Inspection(null, Component.translatable("block.blockspaceprogram.baking_table.shared_nozzle"));
++        } catch (ModularEngines.InvalidChamberSquare error) {
++            return new Inspection(null, error.message());
+         } catch (IllegalStateException error) {
+             return Inspection.rejected("hull_mass");
+         }
+--- a/main/java/io/github/jxt159753/blockspaceprogram/client/mixin/ClientLevelMixin.java
++++ b/main/java/io/github/jxt159753/blockspaceprogram/client/mixin/ClientLevelMixin.java
+@@ -4,6 +4,8 @@
+ import io.github.jxt159753.blockspaceprogram.client.LoadedSurface;
+ import io.github.jxt159753.blockspaceprogram.client.PlanetSkyClient;
+ import io.github.jxt159753.blockspaceprogram.part.FairingPanelBlock;
++import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
++import io.github.jxt159753.blockspaceprogram.part.NozzleSegmentBlock;
+ import net.minecraft.client.multiplayer.ClientLevel;
+ import net.minecraft.client.renderer.LevelRenderer;
+ import net.minecraft.core.BlockPos;
+@@ -28,14 +30,16 @@
+     }
+
+     @Inject(method = "setBlocksDirty", at = @At("TAIL"))
+-    private void bsp$updateFairingSlopes(BlockPos pos, BlockState oldState, BlockState newState, CallbackInfo ci) {
++    private void bsp$updateContextModels(BlockPos pos, BlockState oldState, BlockState newState, CallbackInfo ci) {
+         var level = (ClientLevel) (Object) this;
+         int x = pos.getX(), y = pos.getY(), z = pos.getZ();
+         if (!bsp$crossesSecondNeighbor(x) && !bsp$crossesSecondNeighbor(y) && !bsp$crossesSecondNeighbor(z)) {
+             return;
+         }
+         if (FairingPanelBlock.isPanel(oldState) != FairingPanelBlock.isPanel(newState)
+-                || (oldState.isAir() != newState.isAir() && FairingPanelBlock.isPanel(level.getBlockState(pos.above(2))))) {
++                || (oldState.isAir() != newState.isAir() && FairingPanelBlock.isPanel(level.getBlockState(pos.above(2))))
++                || oldState.getBlock() instanceof NozzleSegmentBlock || newState.getBlock() instanceof NozzleSegmentBlock
++                || ModularEngines.isChamber(oldState) || ModularEngines.isChamber(newState)) {
+             // Vanilla and Sodium pad block ranges differently. Mark the affected sections directly.
+             for (int sx = (x - 2) >> 4; sx <= (x + 2) >> 4; sx++) {
+                 for (int sy = (y - 2) >> 4; sy <= (y + 2) >> 4; sy++) {
+--- a/main/java/io/github/jxt159753/blockspaceprogram/client/ModularNozzleModel.java
++++ b/main/java/io/github/jxt159753/blockspaceprogram/client/ModularNozzleModel.java
+@@ -1,12 +1,15 @@
+ package io.github.jxt159753.blockspaceprogram.client;
+
+ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
++import io.github.jxt159753.blockspaceprogram.part.ChamberSquare;
++import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
+ import io.github.jxt159753.blockspaceprogram.part.NozzleSquare;
+ import java.util.ArrayList;
+ import java.util.EnumMap;
+ import java.util.HashMap;
+ import java.util.List;
+ import java.util.Map;
++import java.util.function.Predicate;
+ import net.minecraft.client.renderer.RenderType;
+ import net.minecraft.client.renderer.block.BlockModelShaper;
+ import net.minecraft.client.renderer.block.model.BakedQuad;
+@@ -18,6 +21,7 @@
+ import net.minecraft.resources.ResourceLocation;
+ import net.minecraft.util.RandomSource;
+ import net.minecraft.world.level.BlockAndTintGetter;
++import net.minecraft.world.level.block.Block;
+ import net.minecraft.world.level.block.state.BlockState;
+ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+ import net.neoforged.api.distmarker.Dist;
+@@ -33,7 +37,10 @@
+
+ @EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID, value = Dist.CLIENT)
+ public final class ModularNozzleModel extends BakedModelWrapper<BakedModel> {
+-    private static final Map<NozzleSquare, ModelResourceLocation> PIECE_MODELS = pieceModels();
++    private static final Map<NozzleSquare, ModelResourceLocation> NOZZLE_MODELS = pieceModels("nozzle", 1);
++    private static final String HEAD = System.getProperty("bsp.chamberSquares.head", "A").equalsIgnoreCase("B")
++            ? "head_b" : "head_a";
++    private static final Map<NozzleSquare, ModelResourceLocation> CHAMBER_MODELS = pieceModels(HEAD, 2);
+     // Match the blockstate rotations so the lateral axes follow the existing connection flags.
+     private static final Map<Direction, BlockModelRotation> ROTATIONS = Map.of(
+             Direction.DOWN, BlockModelRotation.X0_Y0, Direction.UP, BlockModelRotation.X180_Y0,
+@@ -45,8 +52,12 @@
+     private final Direction east;
+     private final Direction south;
+     private final Map<NozzleSquare, List<BakedQuad>> pieces;
++    private final boolean chamber;
++    private final Block nozzleBlock;
++    private final Predicate<BlockState> alignedChamber;
+
+-    ModularNozzleModel(BakedModel original, Direction facing, Map<NozzleSquare, List<BakedQuad>> pieces) {
++    ModularNozzleModel(BakedModel original, Direction facing, Map<NozzleSquare, List<BakedQuad>> pieces,
++            boolean chamber, Block nozzleBlock, Predicate<BlockState> alignedChamber) {
+         super(original);
+         this.facing = facing;
+         // Use the same transform as the mesh for the local axes, including combined X/Y rotations.
+@@ -54,38 +65,74 @@
+         this.east = Direction.rotate(matrix, Direction.EAST);
+         this.south = Direction.rotate(matrix, Direction.SOUTH);
+         this.pieces = pieces;
++        this.chamber = chamber;
++        this.nozzleBlock = nozzleBlock;
++        this.alignedChamber = alignedChamber;
+     }
+
+     @SubscribeEvent
+     public static void registerPieces(ModelEvent.RegisterAdditional event) {
+-        PIECE_MODELS.values().forEach(event::register);
++        NOZZLE_MODELS.values().forEach(event::register);
++        CHAMBER_MODELS.values().forEach(event::register);
+     }
+
+     @SubscribeEvent
+     public static void wrapModels(ModelEvent.ModifyBakingResult event) {
+         var allModels = event.getModels();
++        wrap(allModels, BlockSpaceProgram.NOZZLE_SEGMENT.get(), NOZZLE_MODELS, false);
++        wrap(allModels, BlockSpaceProgram.COMBUSTION_CHAMBER.get(), CHAMBER_MODELS, true);
++    }
++
++    private static void wrap(Map<ModelResourceLocation, BakedModel> allModels, Block block,
++            Map<NozzleSquare, ModelResourceLocation> models, boolean chamber) {
+         var pieces = new EnumMap<Direction, Map<NozzleSquare, List<BakedQuad>>>(Direction.class);
+         ROTATIONS.forEach((direction, rotation) -> {
+             var variants = new HashMap<NozzleSquare, List<BakedQuad>>();
+-            PIECE_MODELS.forEach((piece, id) -> variants.put(piece, rotate(allModels.get(id), rotation)));
++            models.forEach((piece, id) -> variants.put(piece, rotate(allModels.get(id), rotation)));
+             pieces.put(direction, variants);
+         });
+-        for (var state : BlockSpaceProgram.NOZZLE_SEGMENT.get().getStateDefinition().getPossibleStates()) {
++        for (var state : block.getStateDefinition().getPossibleStates()) {
+             var key = BlockModelShaper.stateToModelLocation(state);
+             var facing = state.getValue(BlockStateProperties.FACING);
+-            allModels.computeIfPresent(key, (id, original) -> new ModularNozzleModel(original, facing, pieces.get(facing)));
++            allModels.computeIfPresent(key, (id, original) -> new ModularNozzleModel(original, facing,
++                    pieces.get(facing), chamber, BlockSpaceProgram.NOZZLE_SEGMENT.get(),
++                    behind -> ModularEngines.isAlignedChamber(behind, facing)));
+         }
+     }
+
+     @Override
+     public ModelData getModelData(BlockAndTintGetter level, BlockPos pos, BlockState state, ModelData data) {
++        BlockPos nozzlePos = chamber ? pos.relative(facing) : pos;
++        BlockState nozzle = chamber ? level.getBlockState(nozzlePos) : state;
++        if (!nozzle.is(nozzleBlock) || nozzle.getValue(BlockStateProperties.FACING) != facing) {
++            return originalModel.getModelData(level, pos, state, data);
++        }
++        var piece = squareAt(level, nozzlePos, nozzle);
++        if (piece == null) {
++            return originalModel.getModelData(level, pos, state, data);
++        }
++        var back = nozzlePos.relative(facing.getOpposite());
+         var cursor = new BlockPos.MutableBlockPos();
+-        var piece = NozzleSquare.find((x, z, side) -> {
++        int chamberSide = ChamberSquare.sideLength(piece.size(), cell -> {
++            int x = cell % piece.size() - piece.column();
++            int z = cell / piece.size() - piece.row();
++            var behind = level.getBlockState(cursor.set(back).move(east, x).move(south, z));
++            return alignedChamber.test(behind) ? behind.getBlock() : null;
++        });
++        if (chamber ? chamberSide < 2 : chamberSide <= 0) {
++            return originalModel.getModelData(level, pos, state, data);
++        }
++        return data.derive().with(CURVED_QUADS, pieces.get(piece)).build();
++    }
++
++    private @Nullable NozzleSquare squareAt(BlockAndTintGetter level, BlockPos pos, BlockState nozzle) {
++        var cursor = new BlockPos.MutableBlockPos();
++        return NozzleSquare.find((x, z, side) -> {
+             int nextX = x + side.dx;
+             int nextZ = z + side.dz;
+             if (NozzleSquare.inRange(nextX, nextZ)) {
+                 var neighbor = level.getBlockState(cursor.set(pos).move(east, nextX).move(south, nextZ));
+-                return neighbor.is(state.getBlock()) && neighbor.getValue(BlockStateProperties.FACING) == facing;
++                return neighbor.is(nozzle.getBlock()) && neighbor.getValue(BlockStateProperties.FACING) == facing;
+             }
+             // The far edge's connection flags detect extensions beyond the two-block sample.
+             var edge = level.getBlockState(cursor.set(pos).move(east, x).move(south, z));
+@@ -96,8 +143,6 @@
+                 case WEST -> BlockStateProperties.WEST;
+             });
+         });
+-        return piece == null ? originalModel.getModelData(level, pos, state, data)
+-                : data.derive().with(CURVED_QUADS, pieces.get(piece)).build();
+     }
+
+     @Override
+@@ -134,13 +179,13 @@
+         return List.copyOf(rotated);
+     }
+
+-    private static Map<NozzleSquare, ModelResourceLocation> pieceModels() {
++    private static Map<NozzleSquare, ModelResourceLocation> pieceModels(String prefix, int firstSize) {
+         var models = new HashMap<NozzleSquare, ModelResourceLocation>();
+-        for (int size = 1; size <= NozzleSquare.MAX_SIDE; size++) {
++        for (int size = firstSize; size <= NozzleSquare.MAX_SIDE; size++) {
+             for (int x = 0; x < size; x++) {
+                 for (int z = 0; z < size; z++) {
+                     var id = ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID,
+-                            "block/engine_bells/nozzle_" + size + "_" + x + "_" + z);
++                            "block/engine_bells/" + prefix + "_" + size + "_" + x + "_" + z);
+                     models.put(new NozzleSquare(size, x, z), ModelResourceLocation.standalone(id));
+                 }
+             }
+--- a/main/java/io/github/jxt159753/blockspaceprogram/part/BakingTableBlock.java
++++ b/main/java/io/github/jxt159753/blockspaceprogram/part/BakingTableBlock.java
+@@ -81,6 +81,9 @@
+             return reject(player, "connector_" + error.reason, error.pos.toShortString());
+         } catch (ModularEngines.SharedNozzle error) {
+             return reject(player, "shared_nozzle");
++        } catch (ModularEngines.InvalidChamberSquare error) {
++            player.displayClientMessage(error.message(), true);
++            return false;
+         }
+         if (part == null) {
+             return reject(player, "invalid_properties");
+--- a/main/java/io/github/jxt159753/blockspaceprogram/part/ModularEngines.java
++++ b/main/java/io/github/jxt159753/blockspaceprogram/part/ModularEngines.java
+@@ -13,6 +13,7 @@
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Direction;
+ import net.minecraft.core.registries.Registries;
++import net.minecraft.network.chat.Component;
+ import net.minecraft.resources.ResourceLocation;
+ import net.minecraft.world.level.block.Block;
+ import net.minecraft.world.level.block.state.BlockState;
+@@ -34,8 +35,12 @@
+         event.register(PROFILES);
+     }
+
+-    static boolean isChamber(BlockState state) {
++    public static boolean isChamber(BlockState state) {
+         return isChamber(state, ModularEngines::profile);
++    }
++
++    public static boolean isAlignedChamber(BlockState state, Direction facing) {
++        return PartEngine.exhaustDirection(state) == facing && isChamber(state);
+     }
+
+     private static boolean isChamber(BlockState state, Function<BlockState, Chamber> profiles) {
+@@ -81,7 +86,7 @@
+             int maxColumn = minColumn;
+             int minRow = block.pos().get(rowAxis);
+             int maxRow = minRow;
+-            BlockState chamber = null;
++            var attached = new HashMap<BlockPos, BlockState>();
+             pending.add(block.pos());
+             while (!pending.isEmpty()) {
+                 BlockPos segment = pending.removeFirst();
+@@ -95,10 +100,7 @@
+                 outlets.add(new Vector3d(point.x, point.y, point.z));
+                 BlockState adjacent = chambers.get(segment.relative(facing.getOpposite()));
+                 if (adjacent != null && PartEngine.exhaustDirection(adjacent) == facing) {
+-                    if (chamber != null) {
+-                        throw new SharedNozzle();
+-                    }
+-                    chamber = adjacent;
++                    attached.put(segment, adjacent);
+                 }
+                 for (Direction side : sides) {
+                     BlockPos neighbor = segment.relative(side);
+@@ -107,24 +109,52 @@
+                     }
+                 }
+             }
+-            Chamber profile = chamber == null ? null : profiles.apply(chamber);
++            if (attached.isEmpty()) {
++                continue;
++            }
++            int count = outlets.size();
++            int square = NozzleSquare.sideLength(maxColumn - minColumn + 1, maxRow - minRow + 1, count);
++            double exitArea = count;
++            if (square > 0) {
++                var layout = new Block[square * square];
++                for (var entry : attached.entrySet()) {
++                    int column = entry.getKey().get(columnAxis) - minColumn;
++                    int row = entry.getKey().get(rowAxis) - minRow;
++                    layout[row * square + column] = entry.getValue().getBlock();
++                }
++                if (ChamberSquare.sideLength(square, cell -> layout[cell]) == ChamberSquare.INVALID) {
++                    throw new InvalidChamberSquare(square);
++                }
++                double radius = (square - ROUND_NOZZLE_DIAMETER_INSET) / 2;
++                exitArea = Math.PI * radius * radius;
++            } else if (attached.size() > 1) {
++                throw new SharedNozzle();
++            }
++
++            Chamber profile = profiles.apply(attached.values().iterator().next());
+             if (profile != null) {
+                 var center = EnginePerformance.outletCenter(outlets);
+                 var outlet = new PartEngine.Outlet(new Vec3(center.x, center.y, center.z), facing);
+-                int count = outlets.size();
+-                int square = NozzleSquare.sideLength(maxColumn - minColumn + 1, maxRow - minRow + 1, count);
+-                double exitArea = count;
+-                if (square > 0) {
+-                    double radius = (square - ROUND_NOZZLE_DIAMETER_INSET) / 2;
+-                    exitArea = Math.PI * radius * radius;
+-                }
+-                engines.add(new PartEngine(outlet, profile.rating(count), profile.electricPower(), exitArea));
++                engines.add(new PartEngine(outlet, profile.rating(count, attached.size()),
++                        profile.electricPower() * attached.size(), exitArea));
+             }
+         }
+         return engines;
+     }
+
+     public static final class SharedNozzle extends RuntimeException {}
++
++    public static final class InvalidChamberSquare extends RuntimeException {
++        private final int nozzleSide;
++
++        private InvalidChamberSquare(int nozzleSide) {
++            this.nozzleSide = nozzleSide;
++        }
++
++        public Component message() {
++            return Component.translatable("block.blockspaceprogram.baking_table.chamber_square_" + nozzleSide);
++        }
++    }
+
+     record Tier(int segments, double vacuum, double seaLevel) {
+         private static final Codec<Tier> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+@@ -153,7 +183,7 @@
+                 TIERS.fieldOf("tiers").forGetter(Chamber::tiers)
+         ).apply(instance, Chamber::new));
+
+-        EnginePerformance rating(int segments) {
++        EnginePerformance rating(int segments, int chamberCount) {
+             Tier selected = tiers.getFirst();
+             for (Tier tier : tiers) {
+                 if (tier.segments() > segments) {
+@@ -161,7 +191,7 @@
+                 }
+                 selected = tier;
+             }
+-            return new EnginePerformance(thrust, selected.vacuum(), selected.seaLevel());
++            return new EnginePerformance(thrust * chamberCount, selected.vacuum(), selected.seaLevel());
+         }
+     }
+ }
+--- a/test/java/io/github/jxt159753/blockspaceprogram/client/ModularNozzleModelTest.java
++++ b/test/java/io/github/jxt159753/blockspaceprogram/client/ModularNozzleModelTest.java
+@@ -6,6 +6,7 @@
+ import java.util.HashMap;
+ import java.util.List;
+ import java.util.Map;
++import java.util.function.Predicate;
+ import net.minecraft.SharedConstants;
+ import net.minecraft.client.renderer.block.model.BakedQuad;
+ import net.minecraft.client.renderer.block.model.ItemOverrides;
+@@ -16,6 +17,7 @@
+ import net.minecraft.server.Bootstrap;
+ import net.minecraft.util.RandomSource;
+ import net.minecraft.world.level.block.Blocks;
++import net.minecraft.world.level.block.state.BlockState;
+ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+ import net.neoforged.fml.loading.LoadingModList;
+ import net.neoforged.neoforge.client.model.data.ModelData;
+@@ -36,21 +38,28 @@
+     public void eastAndWestUseThePhysicalNozzlePlane() {
+         var fallback = new SimpleBakedModel(List.of(), Map.of(), false, false, false, null,
+                 ItemTransforms.NO_TRANSFORMS, ItemOverrides.EMPTY);
++        var nozzleBlock = Blocks.OBSERVER;
++        var chamberBlock = Blocks.DISPENSER;
+         for (var facing : List.of(Direction.EAST, Direction.WEST)) {
+             var across = facing == Direction.EAST ? Direction.SOUTH : Direction.NORTH;
+-            var state = Blocks.OBSERVER.defaultBlockState().setValue(BlockStateProperties.FACING, facing);
++            var state = nozzleBlock.defaultBlockState().setValue(BlockStateProperties.FACING, facing);
++            var chamber = chamberBlock.defaultBlockState().setValue(BlockStateProperties.FACING, facing);
+             var pieces = new HashMap<NozzleSquare, List<BakedQuad>>();
+             var blocks = new ArrayList<BakedPart.StructureBlock>();
+             for (int column = 0; column < 2; column++) {
+                 for (int row = 0; row < 2; row++) {
+                     var pos = BlockPos.ZERO.relative(across, column).below(row);
+                     blocks.add(new BakedPart.StructureBlock(pos, state));
++                    blocks.add(new BakedPart.StructureBlock(pos.relative(facing.getOpposite()), chamber));
+                     pieces.put(new NozzleSquare(2, column, row),
+                             List.of(new BakedQuad(new int[0], -1, facing, null, false)));
+                 }
+             }
+             var view = new PartBlockView(blocks, -1, 2);
+-            var model = new ModularNozzleModel(fallback, facing, pieces);
++            Predicate<BlockState> alignedChamber = block -> block.is(chamberBlock)
++                    && block.getValue(BlockStateProperties.FACING) == facing;
++            var model = new ModularNozzleModel(fallback, facing, pieces, false, nozzleBlock, alignedChamber);
++            var head = new ModularNozzleModel(fallback, facing, pieces, true, nozzleBlock, alignedChamber);
+             var random = RandomSource.create(0);
+             for (int column = 0; column < 2; column++) {
+                 for (int row = 0; row < 2; row++) {
+@@ -58,8 +67,17 @@
+                     var data = model.getModelData(view, pos, state, ModelData.EMPTY);
+                     assertSame(facing + " at " + pos, pieces.get(new NozzleSquare(2, column, row)),
+                             model.getQuads(state, null, random, data, null));
++                    var behind = pos.relative(facing.getOpposite());
++                    var headData = head.getModelData(view, behind, chamber, ModelData.EMPTY);
++                    assertSame(facing + " at " + behind, pieces.get(new NozzleSquare(2, column, row)),
++                            head.getQuads(chamber, null, random, headData, null));
+                 }
+             }
++            blocks.removeLast();
++            var invalid = new PartBlockView(blocks, -1, 2);
++            assertSame(ModelData.EMPTY, model.getModelData(invalid, BlockPos.ZERO, state, ModelData.EMPTY));
++            var behind = BlockPos.ZERO.relative(facing.getOpposite());
++            assertSame(ModelData.EMPTY, head.getModelData(invalid, behind, chamber, ModelData.EMPTY));
+         }
+     }
+ }
+--- a/test/java/io/github/jxt159753/blockspaceprogram/part/ModularEnginesTest.java
++++ b/test/java/io/github/jxt159753/blockspaceprogram/part/ModularEnginesTest.java
+@@ -8,6 +8,7 @@
+ import net.minecraft.core.Direction;
+ import net.minecraft.server.Bootstrap;
+ import net.minecraft.world.level.block.Blocks;
++import net.minecraft.world.level.block.state.BlockState;
+ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+ import net.minecraft.world.phys.Vec3;
+ import net.neoforged.fml.loading.LoadingModList;
+@@ -15,8 +16,14 @@
+ import org.junit.Test;
+
+ import static org.junit.Assert.assertEquals;
++import static org.junit.Assert.assertThrows;
++import static org.junit.Assert.assertTrue;
+
+ public class ModularEnginesTest {
++    private static final ModularEngines.Chamber PROFILE = new ModularEngines.Chamber(40_000, 50, List.of(
++            new ModularEngines.Tier(1, 260, 235), new ModularEngines.Tier(4, 330, 200),
++            new ModularEngines.Tier(9, 400, 160)));
++
+     @BeforeClass
+     public static void bootstrap() {
+         SharedConstants.tryDetectVersion();
+@@ -25,34 +32,58 @@
+     }
+
+     @Test
+-    public void countsOnlyConnectedSegmentsOnTheExhaustPlane() {
++    public void centeredSquaresProduceOneEngineAndSumChamberPower() {
+         var nozzle = Blocks.OBSERVER.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.DOWN);
+         var chamber = Blocks.DISPENSER.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.DOWN);
+-        var profile = new ModularEngines.Chamber(6_000, 0, List.of(
+-                new ModularEngines.Tier(1, 260, 235), new ModularEngines.Tier(4, 330, 200),
+-                new ModularEngines.Tier(9, 400, 160)));
+         double[] areas = {0.608, 2.776, 6.514};
+         int[] vacuumTiers = {260, 330, 400};
+-        for (int width = 1; width <= areas.length; width++) {
+-            var blocks = new ArrayList<BakedPart.StructureBlock>();
+-            blocks.add(new BakedPart.StructureBlock(new BlockPos(0, 1, 0), chamber));
+-            for (var pos : BlockPos.betweenClosed(BlockPos.ZERO, new BlockPos(width - 1, 0, width - 1))) {
+-                blocks.add(new BakedPart.StructureBlock(pos, nozzle));
++        int[] seaLevelTiers = {235, 200, 160};
++        for (int[] sizes : new int[][]{{1, 1}, {2, 2}, {3, 1}, {3, 3}}) {
++            int width = sizes[0];
++            int chamberWidth = sizes[1];
++            int inset = (width - chamberWidth) / 2;
++            var blocks = square(width);
++            for (int x = inset; x < inset + chamberWidth; x++) {
++                for (int z = inset; z < inset + chamberWidth; z++) {
++                    blocks.add(new BakedPart.StructureBlock(new BlockPos(x, 1, z), chamber));
++                }
+             }
+             blocks.add(new BakedPart.StructureBlock(new BlockPos(width + 1, 0, 0), nozzle));
+             blocks.add(new BakedPart.StructureBlock(new BlockPos(0, -1, 0), nozzle));
+             blocks.add(new BakedPart.StructureBlock(new BlockPos(-1, 0, 0),
+                     nozzle.setValue(BlockStateProperties.FACING, Direction.UP)));
+-            var engines = ModularEngines.bake(blocks,
+-                    state -> state.is(Blocks.OBSERVER) ? state.getValue(BlockStateProperties.FACING) : null,
+-                    state -> state.is(Blocks.DISPENSER) ? profile : null);
++            blocks.add(new BakedPart.StructureBlock(new BlockPos(-1, 1, 0), chamber));
++            var engines = bake(blocks);
+
+             assertEquals(1, engines.size());
+             var engine = engines.getFirst();
+             assertEquals(areas[width - 1], engine.exitArea(), 0.001);
+             assertEquals(new Vec3(width / 2.0, 0, width / 2.0), engine.outlet().point());
+-            assertEquals(6_000, engine.performance().thrust(), 0);
++            assertEquals(40_000 * chamberWidth * chamberWidth, engine.performance().thrust(), 0);
++            assertEquals(50 * chamberWidth * chamberWidth, engine.electricPower(), 0);
+             assertEquals(vacuumTiers[width - 1], engine.performance().vacuumSpecificImpulse(), 0);
++            assertEquals(seaLevelTiers[width - 1], engine.performance().seaLevelSpecificImpulse(), 0);
++        }
++    }
++
++    @Test
++    public void rejectsPartialOffCenterAndMixedRoundLayouts() {
++        assertInvalid("C.", "..");
++        assertInvalid("...", "C..", "...");
++        assertInvalid("C..", "...", "...");
++        assertInvalid(".C.", ".C.", "...");
++        assertInvalid("CC", "CD");
++        assertInvalid("CCC", "CDC", "CCC");
++    }
++
++    @Test
++    public void emptyAndOppositeFacingChambersAreDecoration() {
++        for (int width = 1; width <= 3; width++) {
++            var blocks = square(width);
++            assertTrue(bake(blocks).isEmpty());
++            blocks.add(new BakedPart.StructureBlock(BlockPos.ZERO.above(),
++                    Blocks.DISPENSER.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.UP)));
++            assertTrue(bake(blocks).isEmpty());
+         }
+     }
+
+@@ -60,6 +91,7 @@
+     public void keepsSegmentAreaForOtherShapes() {
+         // Four connected cells can span an L, and a complete 3x3 can have a protrusion.
+         assertArea(4, "###", "#..");
++        assertArea(2, "##");
+         assertArea(10, "###.", "####", "###.");
+         assertArea(16, "####", "####", "####", "####");
+     }
+@@ -67,7 +99,6 @@
+     private static void assertArea(int expected, String... rows) {
+         var nozzle = Blocks.OBSERVER.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.EAST);
+         var chamber = Blocks.DISPENSER.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.EAST);
+-        var profile = new ModularEngines.Chamber(6_000, 0, List.of(new ModularEngines.Tier(1, 260, 235)));
+         var blocks = new ArrayList<BakedPart.StructureBlock>();
+         blocks.add(new BakedPart.StructureBlock(new BlockPos(-1, 0, 0), chamber));
+         for (int y = 0; y < rows.length; y++) {
+@@ -77,9 +108,44 @@
+                 }
+             }
+         }
+-        var engines = ModularEngines.bake(blocks, state -> state.is(Blocks.OBSERVER) ? Direction.EAST : null,
+-                state -> state.is(Blocks.DISPENSER) ? profile : null);
++        var engines = bake(blocks);
+         assertEquals(1, engines.size());
+         assertEquals(expected, engines.getFirst().exitArea(), 0);
++        assertEquals(40_000, engines.getFirst().performance().thrust(), 0);
++        blocks.add(new BakedPart.StructureBlock(new BlockPos(-1, 0, 1), chamber));
++        assertThrows(ModularEngines.SharedNozzle.class, () -> bake(blocks));
++    }
++
++    private static void assertInvalid(String... rows) {
++        var blocks = square(rows.length);
++        for (int z = 0; z < rows.length; z++) {
++            for (int x = 0; x < rows.length; x++) {
++                BlockState state = switch (rows[z].charAt(x)) {
++                    case 'C' -> Blocks.DISPENSER.defaultBlockState();
++                    case 'D' -> Blocks.DROPPER.defaultBlockState();
++                    default -> null;
++                };
++                if (state != null) {
++                    blocks.add(new BakedPart.StructureBlock(new BlockPos(x, 1, z),
++                            state.setValue(BlockStateProperties.FACING, Direction.DOWN)));
++                }
++            }
++        }
++        assertThrows(ModularEngines.InvalidChamberSquare.class, () -> bake(blocks));
++    }
++
++    private static ArrayList<BakedPart.StructureBlock> square(int width) {
++        var blocks = new ArrayList<BakedPart.StructureBlock>();
++        var nozzle = Blocks.OBSERVER.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.DOWN);
++        for (var pos : BlockPos.betweenClosed(BlockPos.ZERO, new BlockPos(width - 1, 0, width - 1))) {
++            blocks.add(new BakedPart.StructureBlock(pos.immutable(), nozzle));
++        }
++        return blocks;
++    }
++
++    private static List<PartEngine> bake(List<BakedPart.StructureBlock> blocks) {
++        return ModularEngines.bake(blocks,
++                state -> state.is(Blocks.OBSERVER) ? state.getValue(BlockStateProperties.FACING) : null,
++                state -> state.is(Blocks.DISPENSER) || state.is(Blocks.DROPPER) ? PROFILE : null);
+     }
+ }

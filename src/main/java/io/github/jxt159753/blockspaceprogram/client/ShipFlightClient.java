@@ -201,10 +201,11 @@ public final class ShipFlightClient {
     }
 
     @SubscribeEvent
-    public static void clearLandingEquipment(LevelEvent.Unload event) {
-        if (event.getLevel().isClientSide() && ModList.get().isLoaded("sable")) {
+    public static void unloadLevel(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ClientLevel level && ModList.get().isLoaded("sable")) {
             SableParachuteRenderer.clear();
             SableLandingLegRenderer.clear();
+            SableShipRendering.unloadLevel(level);
         }
     }
 
@@ -218,10 +219,7 @@ public final class ShipFlightClient {
         if (game.options.hideGui || game.player == null) {
             return;
         }
-        Hud hud = LiveShipHandoff.hud();
-        if (hud == null && game.player.getVehicle() instanceof AssembledShipEntity ship && ship.isFlyingShip()) {
-            hud = Hud.capture(ship, game.level, partialTick);
-        }
+        Hud hud = visibleHud(game, partialTick);
         if (hud != null) {
             int row = graphics.guiHeight() - 85;
             for (var line : hud.lines()) {
@@ -229,6 +227,14 @@ public final class ShipFlightClient {
                 row -= 12;
             }
         }
+    }
+
+    static @Nullable Hud visibleHud(Minecraft game, float partialTick) {
+        Hud hud = LiveShipHandoff.hud(partialTick);
+        if (hud == null && game.player.getVehicle() instanceof AssembledShipEntity ship && ship.isFlyingShip()) {
+            hud = Hud.capture(ship, game.level, partialTick);
+        }
+        return hud;
     }
 
     record Hud(List<Component> lines) {

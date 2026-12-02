@@ -3,11 +3,13 @@ package io.github.jxt159753.blockspaceprogram.client;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
+import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
 import dev.ryanhcode.sable.companion.math.BoundingBox3d;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -15,6 +17,7 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniond;
@@ -23,6 +26,17 @@ import org.joml.Vector3dc;
 
 final class SableShipRendering {
     private SableShipRendering() {}
+
+    static void unloadLevel(ClientLevel level) {
+        var container = SubLevelContainer.getContainer(level);
+        if (container == null) {
+            return;
+        }
+        // Sable 2.0.6 closes each plot's render data on removal but skips removal when the level is replaced.
+        for (var plot : List.copyOf(container.getAllSubLevels())) {
+            container.removeSubLevel(plot, SubLevelRemovalReason.UNLOADED);
+        }
+    }
 
     @Nullable
     static Boolean shouldRender(AssembledShipEntity ship, ShipDesign design, Frustum frustum,
@@ -62,7 +76,11 @@ final class SableShipRendering {
         // Sable attenuates sky light at the shared entity probe, which can sit inside the hull.
         var center = node.point(part.modelSize().scale(0.5)).add(ship.getPosition(partialTick));
         var world = plot.renderPose(partialTick).transformPosition(center);
-        int worldLight = LevelRenderer.getLightColor(ship.level(), BlockPos.containing(world));
+        return partLight(ship.level(), BlockPos.containing(world), light);
+    }
+
+    static int partLight(Level level, BlockPos position, int light) {
+        int worldLight = LevelRenderer.getLightColor(level, position);
         return LightTexture.pack(Math.max(LightTexture.block(light), LightTexture.block(worldLight)),
                 LightTexture.sky(worldLight));
     }

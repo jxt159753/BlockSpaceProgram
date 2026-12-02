@@ -293,6 +293,10 @@ final class ShipOrbitHandoff {
 
     private static void preloadRegionDescent(ServerLevel level, OrbitalSystem system, CelestialBody body, Boundary boundary,
             AssembledShipEntity ship, OrbitalState state, double now) {
+        var flight = ship.activeFlight();
+        if (flight == null) {
+            return;
+        }
         double mu = body.gravitationalParameter();
         OrbitElements path;
         try {
@@ -305,7 +309,7 @@ final class ShipOrbitHandoff {
         if (crossing <= now + HANDOFF_LOOKAHEAD_SECONDS) {
             var frame = PlanetFrame.atOrbit(system, body, boundary.seaLevel(), path.stateAt(mu, crossing).position(), crossing);
             if (validPosition(level, frame.dimensionPosition())) {
-                requestHandoffChunks(level, frame.dimensionPosition(), ship.activeFlight().handoffRadius() + 1);
+                requestHandoffChunks(level, frame.dimensionPosition(), flight.handoffRadius() + 1);
             }
         }
     }
@@ -333,7 +337,8 @@ final class ShipOrbitHandoff {
 
     record RegionDescent(ServerLevel level, PlanetFrame frame, Vec3 velocity) {
         boolean ready(AssembledShipEntity ship) {
-            return requestHandoffChunks(level, frame.dimensionPosition(), ship.activeFlight().handoffRadius() + 1);
+            var flight = ship.activeFlight();
+            return flight != null && requestHandoffChunks(level, frame.dimensionPosition(), flight.handoffRadius() + 1);
         }
 
         boolean transfer(AssembledShipEntity ship, long orbitTicks) {

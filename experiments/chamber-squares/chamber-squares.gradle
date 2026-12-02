@@ -1,0 +1,61 @@
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
+
+abstract class PrepareChamberSquareSources extends DefaultTask {
+    @InputDirectory @PathSensitive(PathSensitivity.RELATIVE)
+    abstract DirectoryProperty getBaseSources()
+
+    @InputFile @PathSensitive(PathSensitivity.NONE)
+    abstract RegularFileProperty getIntegrationPatch()
+
+    @OutputDirectory
+    abstract DirectoryProperty getPreparedSources()
+
+    @Inject
+    abstract FileSystemOperations getFiles()
+
+    @Inject
+    abstract ExecOperations getProcesses()
+
+    @TaskAction
+    void prepare() {
+        files.sync {
+            from(baseSources) {
+                include 'main/java/**', 'test/java/**'
+            }
+            into preparedSources
+        }
+        processes.exec {
+            workingDir preparedSources.get().asFile
+            environment 'GIT_CEILING_DIRECTORIES', preparedSources.get().asFile.parent
+            def patch = integrationPatch.get().asFile.getText('UTF-8').replace('\r\n', '\n')
+            standardInput = new ByteArrayInputStream(patch.getBytes('UTF-8'))
+            commandLine 'git', 'apply', '--whitespace=nowarn', '-'
+        }
+    }
+}
+
+def experiment = 'experiments/chamber-squares'
+def prepare = tasks.register('prepareChamberSquareSources', PrepareChamberSquareSources) {
+    baseSources = layout.projectDirectory.dir('src')
+    integrationPatch = layout.projectDirectory.file("${experiment}/integration.patch")
+    preparedSources = layout.buildDirectory.dir('generated/chamberSquareSources')
+}
+sourceSets.main.java.setSrcDirs(sourceSets.main.java.srcDirs - file('src/main/java'))
+sourceSets.main.java.srcDir("${experiment}/java")
+sourceSets.main.java.srcDir(prepare.flatMap { it.preparedSources.dir('main/java') })
+sourceSets.main.resources.srcDir("${experiment}/resources")
+sourceSets.test.java.setSrcDirs(sourceSets.test.java.srcDirs - file('src/test/java'))
+sourceSets.test.java.srcDir(prepare.flatMap { it.preparedSources.dir('test/java') })
+
+tasks.named('jar', Jar) {
+    archiveClassifier = 'chamber-squares'
+}
+
+neoForge.runs.named('client') {
+    gameDirectory = file('runs/chamber-squares/client')
+    systemProperty 'bsp.chamberSquares.head', providers.gradleProperty('chamberHead').getOrElse('A')
+}
+neoForge.runs.named('server') {
+    gameDirectory = file('runs/chamber-squares/server')
+}

@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
         "dev.ryanhcode.sable.sublevel.render.dispatcher.FancySubLevelRenderDispatcher"}, remap = false)
 abstract class HandoffPlotVisibilityMixin {
     @ModifyVariable(method = {"renderSectionLayer", "renderAfterSections", "renderBlockEntities"}, at = @At("HEAD"),
-            argsOnly = true, ordinal = 0)
+            argsOnly = true, ordinal = 0, require = 0, expect = 0)
     private Iterable<?> bsp$hideReplacingPlot(Iterable<?> plots) {
         return LiveShipHandoff.visiblePlots(plots);
     }

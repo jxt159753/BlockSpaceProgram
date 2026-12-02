@@ -30,15 +30,31 @@ public class HandoffMotionTest {
     }
 
     @Test
+    public void spinIsInWorldCoordinatesForARotatedShip() {
+        var orientation = new Quaterniond().rotateX(Math.PI / 2);
+        var start = new HandoffMotion.Pose(new Vector3d(1, 0, 0), orientation);
+        var motion = HandoffMotion.extrapolate(start, new Vector3d(), new Vector3d(), new Vector3d(),
+                new Vector3d(0, 0, 2 * Math.PI), .25);
+        assertEquals(0, motion.anchor().distance(new Vector3d(0, 1, 0)), 1e-10);
+        assertEquals(0, motion.orientation().transform(new Vector3d(1, 0, 0)).distance(new Vector3d(0, 1, 0)), 1e-10);
+    }
+
+    @Test
+    public void firstFrameCatchesUpAfterRendererRebuild() {
+        assertEquals(.63, HandoffMotion.advance(0, .60, .03), 1e-12);
+        assertEquals(.85, HandoffMotion.advance(.63, .60, .60), 1e-12);
+    }
+
+    @Test
     public void stallsAfterAQuarterSecondAndResumesOnServerProgress() {
         double elapsed = 0;
         for (int frame = 1; frame <= 300; frame++) {
-            elapsed = HandoffMotion.advance(elapsed, .02, 0, frame * .02);
+            elapsed = HandoffMotion.advance(elapsed, 0, frame * .02);
         }
         assertEquals(.25, elapsed, 1e-12);
-        elapsed = HandoffMotion.advance(elapsed, .02, .20, 0);
+        elapsed = HandoffMotion.advance(elapsed, .20, 0);
         assertEquals(.25, elapsed, 1e-12);
-        elapsed = HandoffMotion.advance(elapsed, .02, .30, .02);
-        assertEquals(.27, elapsed, 1e-12);
+        elapsed = HandoffMotion.advance(elapsed, .30, .02);
+        assertEquals(.32, elapsed, 1e-12);
     }
 }
