@@ -6,8 +6,9 @@
   "compatibilityLevel": "JAVA_21",
   "client": ["CameraEyeHeightAccessor", "ClientLevelMixin", "HandoffCameraMixin", "HandoffPlotVisibilityMixin",
     "LiveHandoffCameraMixin", "LiveHandoffCameraMixin$Mouse", "LiveHandoffCameraMixin$Player", "LiveHandoffLevelMixin",
-    "HandoffSoundEngineMixin", "LevelRendererMixin", "LightEngineMixin", "LightingMixin", "SectionOcclusionGraphMixin",
+    "HandoffSoundEngineMixin", "LevelRendererMixin", "LevelRendererDirtySectionAccessor", "LightEngineMixin",
+    "LightingMixin", "SectionOcclusionGraphMixin",
     "SeatedPlayerRotationMixin", "ShipCameraKeyMixin", "ShipCameraZoomMixin", "SodiumOcclusionCullerMixin",
-    "TerrainVertexBufferMixin", "TerrainViewAreaMixin"],
+    "TerrainVertexBufferMixin", "TerrainViewAreaMixin", "WorldTankChunkCacheMixin"],
   "injectors": { "defaultRequire": 1 }
 }

@@ -295,7 +295,7 @@ public final class HullAssembly {
         return unsupported == null ? null : unsupported(unsupported);
     }
 
-    private static boolean isBoundary(BlockState state) {
+    static boolean isBoundary(BlockState state) {
         return state.isAir() || state.is(HULL_BOUNDARY) || state.canBeReplaced() || state.liquid();
     }
 
@@ -395,6 +395,16 @@ public final class HullAssembly {
 
     static Partition split(Map<BlockPos, BlockState> structure) {
         return split(structure, BlockPos.ZERO, Map.of());
+    }
+
+    static List<Map<BlockPos, BlockState>> smoothTankRegions(Map<BlockPos, BlockState> structure) {
+        // In a connected hull, only a cut, shroud or fairing can create a second node.
+        for (var state : structure.values()) {
+            if (!structural(state) || separationNormal(state) != null) {
+                return split(structure).regions();
+            }
+        }
+        return List.of(structure);
     }
 
     static Partition split(Map<BlockPos, BlockState> structure, BlockPos origin, Map<BlockPos, Axis> seams) {

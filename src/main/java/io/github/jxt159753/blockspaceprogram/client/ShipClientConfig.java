@@ -8,6 +8,7 @@ final class ShipClientConfig {
     static final ModConfigSpec.DoubleValue SHAKE_STRENGTH;
     static final ModConfigSpec.BooleanValue CAPTIONS_ENABLED;
     static final ModConfigSpec.DoubleValue NIGHT_SIDE_BRIGHTNESS;
+    static final ModConfigSpec.BooleanValue WORLD_TANK_SHELLS;
 
     static {
         var builder = new ModConfigSpec.Builder();
@@ -26,6 +27,10 @@ final class ShipClientConfig {
                 .comment("Minimum brightness of a celestial body's unlit surface in the orbital map.")
                 .translation("configuration.blockspaceprogram.orbit_map.night_side_brightness")
                 .defineInRange("night_side_brightness", 0.15, 0.0, 1.0);
+        builder.pop();
+        builder.push("smooth_tanks");
+        WORLD_TANK_SHELLS = builder.comment("Show smooth tank shells on unassembled blocks in the world.")
+                .define("world_shells", true);
         builder.pop();
         SPEC = builder.build();
     }
