@@ -1,0 +1,31 @@
+def experiment = 'experiments/ship-batch-build'
+def fixture = 'experiments/seamless-handoff/java/io/github/jxt159753/blockspaceprogram'
+def mode = providers.gradleProperty('shipBatchMode').getOrElse('batch')
+
+sourceSets.main.java.srcDir "${experiment}/java"
+sourceSets.main.resources.srcDir "${experiment}/resources"
+tasks.named('compileJava', JavaCompile) {
+    source files("${fixture}/assembly/HandoffTestShip.java", "${fixture}/orbit/HandoffTrialCommands.java")
+}
+
+tasks.named('generateModMetadata', ProcessResources) {
+    inputs.property('shipBatchBuild', true)
+    doLast { task ->
+        new File(task.destinationDir, 'META-INF/neoforge.mods.toml')
+                .append('\n[[mixins]]\nconfig="bsp_ship_batch_build.mixins.json"\n', 'UTF-8')
+    }
+}
+tasks.named('jar', Jar) {
+    archiveClassifier = 'ship-batch-build'
+}
+
+neoForge.runs.register('shipBatchBuildServer') {
+    server()
+    gameDirectory = file("runs/shipBatchBuild/${mode}")
+    programArgument '--nogui'
+    systemProperty 'bsp.shipBatchBuild.mode', mode
+    systemProperty 'bsp.handoff.fixture', 'true'
+}
+tasks.named('runShipBatchBuildServer', JavaExec) {
+    standardInput = System.in
+}

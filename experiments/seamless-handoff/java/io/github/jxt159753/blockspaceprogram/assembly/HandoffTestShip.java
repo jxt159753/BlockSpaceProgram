@@ -11,6 +11,7 @@ import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
@@ -27,12 +28,7 @@ public final class HandoffTestShip {
 
     public static AssembledShipEntity spawn(ServerPlayer player, boolean large) {
         var level = player.serverLevel();
-        var pod = single(BlockSpaceProgram.COMMAND_SEAT.get().defaultBlockState());
-        var tank = single(BlockSpaceProgram.FUEL_TANK.get().defaultBlockState());
-        var recipe = (PartTemplateRecipe) level.getRecipeManager().byKey(
-                ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "small_engine")).orElseThrow().value();
-        var engine = recipe.getResultItem(level.registryAccess()).get(BlockSpaceProgram.PART_DATA);
-        var design = large ? large(pod, tank, engine) : small(pod, tank, engine);
+        var design = design(level, large);
         if (!design.isValid()) {
             throw new IllegalStateException("Handoff test layout is invalid");
         }
@@ -44,6 +40,15 @@ public final class HandoffTestShip {
             throw new IllegalStateException("Could not board the handoff test ship");
         }
         return ship;
+    }
+
+    public static ShipDesign design(ServerLevel level, boolean large) {
+        var pod = single(BlockSpaceProgram.COMMAND_SEAT.get().defaultBlockState());
+        var tank = single(BlockSpaceProgram.FUEL_TANK.get().defaultBlockState());
+        var recipe = (PartTemplateRecipe) level.getRecipeManager().byKey(
+                ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "small_engine")).orElseThrow().value();
+        var engine = recipe.getResultItem(level.registryAccess()).get(BlockSpaceProgram.PART_DATA);
+        return large ? large(pod, tank, engine) : small(pod, tank, engine);
     }
 
     private static ShipDesign small(BakedPart pod, BakedPart tank, BakedPart engine) {

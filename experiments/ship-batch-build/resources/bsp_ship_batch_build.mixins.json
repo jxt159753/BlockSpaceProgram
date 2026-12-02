@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "package": "io.github.jxt159753.blockspaceprogram.experiment.batch.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "CollisionCellBlockAccess",
+    "ShipCollisionBodyMixin",
+    "ServerTickMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

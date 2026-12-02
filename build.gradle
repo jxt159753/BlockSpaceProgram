@@ -219,3 +219,7 @@ if (providers.gradleProperty('seamlessHandoff').isPresent()) {
 if (providers.gradleProperty('shaderPackTint').isPresent()) {
     apply from: 'experiments/shader-pack-tint/shader-pack-tint.gradle'
 }
+
+if (providers.gradleProperty('shipBatchBuild').isPresent()) {
+    apply from: 'experiments/ship-batch-build/ship-batch-build.gradle'
+}
