@@ -1,0 +1,6 @@
+{
+  "ascent.bsp_ascent_hitches.start_failed": "Stop any active trace and use 1–64 letters, digits, _ or -.",
+  "ascent.bsp_ascent_hitches.started": "Ascent trace started: %s",
+  "ascent.bsp_ascent_hitches.no_capture": "No ascent trace is active.",
+  "ascent.bsp_ascent_hitches.stopped": "Writing the ascent trace to ascent-hitches/."
+}

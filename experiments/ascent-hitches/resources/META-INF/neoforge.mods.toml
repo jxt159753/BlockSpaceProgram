@@ -1,0 +1,11 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="PolyForm Perimeter 1.0.1"
+
+[[mods]]
+modId="bsp_ascent_hitches"
+version="1"
+displayName="Ascent Hitch Recorder"
+
+[[mixins]]
+config="bsp_ascent_hitches.mixins.json"

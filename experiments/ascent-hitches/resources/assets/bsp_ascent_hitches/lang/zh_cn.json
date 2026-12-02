@@ -1,0 +1,6 @@
+{
+  "ascent.bsp_ascent_hitches.start_failed": "先停止已有记录。记录名应为 1 至 64 个字母、数字、下划线或连字符。",
+  "ascent.bsp_ascent_hitches.started": "已开始记录升空：%s",
+  "ascent.bsp_ascent_hitches.no_capture": "当前没有升空记录。",
+  "ascent.bsp_ascent_hitches.stopped": "正在将记录保存到 ascent-hitches/。"
+}
