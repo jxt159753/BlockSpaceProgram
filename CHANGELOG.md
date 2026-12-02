@@ -1,16 +1,38 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 ### English
 
-- BlockSpaceProgram is now licensed under the PolyForm Perimeter License 1.0.1 instead of MIT. You may still use, modify and redistribute the mod, but not to provide others with a product that competes with it. Version 0.2.0 and earlier remain available under MIT.
+- Back up your world before updating. Registry IDs and save formats can change during alpha. The single-nozzle RCS thruster (`blockspaceprogram:rcs_thruster`) has been removed. Use the Quad RCS Block, which has an updated recipe.
+- Build with Fuel Tank and Separator Tank blocks. Each holds 50 kg of fuel and weighs 15 kg dry by default. Smooth square tank layers can join into cylindrical shells in the world and on the ship. Sealed cavities now hold 50 kg per enclosed air block by default.
+- Cut entire staging planes with separator blocks or separator tanks. Cover the gap with an interstage shroud or let assembly generate a smooth interstage shell. Build fairings from panels or use a fairing base that shapes its shell around the payload. Fairings split into two halves when staged.
+- Generate smooth fuel tanks with custom end diameters and length at the Assembly Table. Add a nose cone that sizes itself to the square hull beneath it. Choose from four profiles and paint it with the Ship Wrench.
+- Craft five distinct bell-engine designs. Build modular engines with round nozzles and centred square banks of combustion chambers. The assembly preview warns when thrust is too low for liftoff.
+- Use the Ship Wrench wheel to assemble or dismantle ships, inspect parts, and change their shape, colour or orientation. Edit hull blueprints at the Assembly Table. Improved depth and picking make it easier to select parts in the preview.
+- Pilot with adaptive attitude control. In assisted modes, pitch, yaw and roll inputs command a rotation rate and releasing the key brakes the turn. Press **U** to transfer fuel between sections of a ship.
 - Increase the built-in reaction wheel torque per command pod from 1,500 to 4,000 N·m. Existing worlds keep their configured value. To adopt the new default, manually set `[flight].command_pod_wheel_torque` to `4000.0` in the server config used by the world.
+- Plan linked manoeuvres in a 3D orbital map. Rotate the view and focus on a body or ship. Track the time and remaining delta-v for a burn, use the manoeuvre attitude mode, and warp to before the burn in private singleplayer worlds.
+- Keep the live camera view and engine audio through spacecraft dimension transitions. Distant Horizons 3.3.3 blends distant terrain into the planet during ascent. With Iris shaders, the planet's colour follows the shaded terrain and airless worlds hide shader clouds and cloud shadows.
+- Deploy side-mounted or underside landing legs with **Y**. Landing detection now works on block hulls, and parachutes animate through deployment and collapse after touchdown. Improve impact damage placement, reentry effects and recovery of intact ships on uneven terrain.
+- See flight milestones as captions and use them as events in KubeJS. Block and item tooltips explain what each part does and show relevant values. The Simplified Chinese player wiki covers the first launch, construction, orbit, landing and multiplayer. [Player Wiki](https://github.com/jxt159753/BlockSpaceProgram/wiki)
+- BlockSpaceProgram now uses the PolyForm Perimeter License 1.0.1. The license permits use, modification and redistribution subject to its limits on competing products. Version 0.2.0 and earlier remain available under MIT. [License](https://github.com/jxt159753/BlockSpaceProgram/blob/v0.3.0/LICENSE)
 
 ### 简体中文
 
-- 许可证由 MIT 改为 PolyForm Perimeter 1.0.1。仍可使用、修改和再分发本模组，但不能用它向他人提供与本模组竞争的产品。0.2.0 及更早的版本仍可按 MIT 使用。
+- 升级前请备份存档。Alpha 阶段的注册 ID 和存档格式可能变化。单向 RCS 推力器（`blockspaceprogram:rcs_thruster`）已移除，可改用四向 RCS 推力块。四向推力块的配方已更新。
+- 新增整块燃料储箱和分离储箱。默认每块可装 50 kg 燃料，干重为 15 kg。实心方形的光滑储箱层可在世界和船体中连成圆柱外壳。封闭空腔的默认容量调整为每格 50 kg。
+- 用分离接口或分离储箱切开整片分级接触面。可以加装级间遮罩，也可在组装时自动生成光滑级间段。整流罩可以用罩板搭建，或用底座按载荷外形生成。分级时整流罩会分成两瓣抛离。
+- 在装配台按两端直径和长度生成光滑储箱。鼻锥会根据下方实心方形截面定尺寸，可用造船扳手切换四种样式并涂装。
+- 新增五款成品钟形发动机。拼装发动机可用圆形喷口和居中的方阵燃烧室。组装预览会提示起飞推力不足。
+- 造船扳手轮盘支持组装、拆回、查看、换形、涂装与旋转。装配台可编辑带船体的蓝图，并改进预览的遮挡和点选。
+- 内置飞控按飞船可用扭矩自适应。辅助模式下，俯仰、偏航和滚转按键控制转速，松键时制动。按 **U** 可以在同一艘船的各段间输送燃料。
 - 将每个指令舱的内置反作用轮扭矩从 1,500 提高到 4,000 N·m。已有存档保留原配置值。要使用新的默认值，请手动将该存档使用的服务端配置中的 `[flight].command_pod_wheel_torque` 改为 `4000.0`。
+- 在三维轨道地图中旋转视角、切换天体或飞船焦点，并串联规划机动节点。驾驶时可查看点火时间和剩余 Δv，使用机动节点姿态模式，并在未开放联机的单人存档中快进到点火前。
+- 随飞船换维度时保留实时视角和发动机声音。Distant Horizons 3.3.3 可在升空时把远景融入球面。使用 Iris 光影时，球面跟随光影包的地形色调，无大气天体隐藏光影云与云影。
+- 按 **Y** 收放侧装或底装着陆支架。改进方块船的着陆判定，降落伞会在飞行中展开并在触地后收拢。修复撞击损坏位置、再入特效和不平地面上的飞船拆回。
+- 新增飞行里程碑字幕与 KubeJS 事件。方块和物品提示会标明用途及相关数值。简体中文玩家 Wiki 涵盖首次发射、造船、入轨、着陆和多人玩法。 [玩家 Wiki](https://github.com/jxt159753/BlockSpaceProgram/wiki)
+- 本版本使用 PolyForm Perimeter 1.0.1 许可证。可在许可证对竞争产品的限制范围内使用、修改和再分发。0.2.0 及更早的版本仍可按 MIT 使用。 [许可证](https://github.com/jxt159753/BlockSpaceProgram/blob/v0.3.0/LICENSE)
 
 ## 0.2.0
 
