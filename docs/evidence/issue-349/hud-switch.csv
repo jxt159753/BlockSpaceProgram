@@ -1,0 +1,193 @@
+case,scene,frame_offset,elapsed_ms,hud
+final-dedicated-vanilla12-349,small-earth-up,-3,184.277,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6006 m   Periapsis -42792 m
+final-dedicated-vanilla12-349,small-earth-up,-2,192.029,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6006 m   Periapsis -42792 m
+final-dedicated-vanilla12-349,small-earth-up,-1,201.167,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6006 m   Periapsis -42792 m
+final-dedicated-vanilla12-349,small-earth-up,0,211.373,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6020 m   Periapsis -42792 m
+final-dedicated-vanilla12-349,small-earth-up,1,220.358,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6020 m   Periapsis -42792 m
+final-dedicated-vanilla12-349,small-earth-up,2,226.528,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6020 m   Periapsis -42792 m
+final-dedicated-vanilla12-349,small-moon-down,-3,200.162,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-vanilla12-349,small-moon-down,-2,205.374,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-vanilla12-349,small-moon-down,-1,214.153,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-vanilla12-349,small-moon-down,0,222.248,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-vanilla12-349,small-moon-down,1,230.827,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-vanilla12-349,small-moon-down,2,239.598,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-vanilla12-349,small-earth-down,-3,818.643,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-vanilla12-349,small-earth-down,-2,824.208,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-vanilla12-349,small-earth-down,-1,832.620,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-vanilla12-349,small-earth-down,0,841.471,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-vanilla12-349,small-earth-down,1,849.816,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-vanilla12-349,small-earth-down,2,863.041,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-vanilla12-349,small-powered-up,-3,163.072,Throttle 55%   Fuel 45.4 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6183 m   Periapsis -43029 m
+final-dedicated-vanilla12-349,small-powered-up,-2,172.369,Throttle 55%   Fuel 45.4 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6183 m   Periapsis -43029 m
+final-dedicated-vanilla12-349,small-powered-up,-1,181.458,Throttle 55%   Fuel 45.4 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6183 m   Periapsis -43029 m
+final-dedicated-vanilla12-349,small-powered-up,0,189.795,Throttle 55%   Fuel 45.4 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6183 m   Periapsis -43029 m
+final-dedicated-vanilla12-349,small-powered-up,1,198.081,Throttle 55%   Fuel 45.4 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6183 m   Periapsis -43029 m
+final-dedicated-vanilla12-349,small-powered-up,2,206.314,Throttle 55%   Fuel 45.3 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6183 m   Periapsis -43029 m
+final-dedicated-vanilla12-349,large-earth-up,-3,421.846,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6006 m   Periapsis -42792 m
+final-dedicated-vanilla12-349,large-earth-up,-2,430.435,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6006 m   Periapsis -42792 m
+final-dedicated-vanilla12-349,large-earth-up,-1,437.081,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6006 m   Periapsis -42792 m
+final-dedicated-vanilla12-349,large-earth-up,0,445.289,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6006 m   Periapsis -42792 m
+final-dedicated-vanilla12-349,large-earth-up,1,453.541,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6006 m   Periapsis -42792 m
+final-dedicated-vanilla12-349,large-earth-up,2,461.876,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6006 m   Periapsis -42792 m
+final-dedicated-vanilla12-349,large-moon-down,-3,197.076,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-vanilla12-349,large-moon-down,-2,205.588,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-vanilla12-349,large-moon-down,-1,213.932,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-vanilla12-349,large-moon-down,0,222.213,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-vanilla12-349,large-moon-down,1,230.578,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-vanilla12-349,large-moon-down,2,241.619,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-vanilla12-349,large-earth-down,-3,562.212,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-vanilla12-349,large-earth-down,-2,568.210,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-vanilla12-349,large-earth-down,-1,576.551,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-vanilla12-349,large-earth-down,0,586.253,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-vanilla12-349,large-earth-down,1,593.195,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-vanilla12-349,large-earth-down,2,601.640,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-vanilla12-349,large-powered-up,-3,413.099,Throttle 55%   Fuel 46.4 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6003 m   Periapsis -42788 m
+final-dedicated-vanilla12-349,large-powered-up,-2,416.950,Throttle 55%   Fuel 46.4 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6003 m   Periapsis -42788 m
+final-dedicated-vanilla12-349,large-powered-up,-1,425.990,Throttle 55%   Fuel 46.4 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6003 m   Periapsis -42788 m
+final-dedicated-vanilla12-349,large-powered-up,0,435.125,Throttle 55%   Fuel 46.4 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6003 m   Periapsis -42788 m
+final-dedicated-vanilla12-349,large-powered-up,1,443.695,Throttle 55%   Fuel 46.4 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6003 m   Periapsis -42788 m
+final-dedicated-vanilla12-349,large-powered-up,2,454.338,Throttle 55%   Fuel 46.4 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6003 m   Periapsis -42788 m
+current-single-vanilla12-349,small-earth-up,-3,195.488,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6006 m   Periapsis -42792 m
+current-single-vanilla12-349,small-earth-up,-2,203.548,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6006 m   Periapsis -42792 m
+current-single-vanilla12-349,small-earth-up,-1,212.008,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6006 m   Periapsis -42792 m
+current-single-vanilla12-349,small-earth-up,0,222.271,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6006 m   Periapsis -42792 m
+current-single-vanilla12-349,small-earth-up,1,229.818,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6020 m   Periapsis -42792 m
+current-single-vanilla12-349,small-earth-up,2,237.059,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6020 m   Periapsis -42792 m
+current-single-vanilla12-349,small-moon-down,-3,259.911,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+current-single-vanilla12-349,small-moon-down,-2,267.756,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+current-single-vanilla12-349,small-moon-down,-1,276.345,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+current-single-vanilla12-349,small-moon-down,0,300.526,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+current-single-vanilla12-349,small-moon-down,1,307.081,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+current-single-vanilla12-349,small-moon-down,2,315.166,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+current-single-vanilla12-349,small-earth-down,-3,263.688,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+current-single-vanilla12-349,small-earth-down,-2,279.760,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+current-single-vanilla12-349,small-earth-down,-1,283.854,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+current-single-vanilla12-349,small-earth-down,0,294.021,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+current-single-vanilla12-349,small-earth-down,1,300.814,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+current-single-vanilla12-349,small-earth-down,2,308.873,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+current-single-vanilla12-349,small-powered-up,-3,203.195,Throttle 55%   Fuel 47.3 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6014 m   Periapsis -42888 m
+current-single-vanilla12-349,small-powered-up,-2,211.366,Throttle 55%   Fuel 47.3 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6014 m   Periapsis -42888 m
+current-single-vanilla12-349,small-powered-up,-1,219.845,Throttle 55%   Fuel 47.3 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6014 m   Periapsis -42888 m
+current-single-vanilla12-349,small-powered-up,0,228.021,Throttle 55%   Fuel 47.3 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6014 m   Periapsis -42888 m
+current-single-vanilla12-349,small-powered-up,1,236.368,Throttle 55%   Fuel 47.3 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6014 m   Periapsis -42888 m
+current-single-vanilla12-349,small-powered-up,2,246.224,Throttle 55%   Fuel 47.2 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6014 m   Periapsis -42888 m
+current-single-vanilla12-349,large-earth-up,-3,229.100,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6009 m   Periapsis -42792 m
+current-single-vanilla12-349,large-earth-up,-2,237.980,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6009 m   Periapsis -42792 m
+current-single-vanilla12-349,large-earth-up,-1,246.429,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6009 m   Periapsis -42792 m
+current-single-vanilla12-349,large-earth-up,0,254.404,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6009 m   Periapsis -42792 m
+current-single-vanilla12-349,large-earth-up,1,264.925,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6009 m   Periapsis -42792 m
+current-single-vanilla12-349,large-earth-up,2,271.156,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6009 m   Periapsis -42792 m
+current-single-vanilla12-349,large-moon-down,-3,233.628,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+current-single-vanilla12-349,large-moon-down,-2,242.023,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+current-single-vanilla12-349,large-moon-down,-1,250.564,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+current-single-vanilla12-349,large-moon-down,0,258.605,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+current-single-vanilla12-349,large-moon-down,1,270.986,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+current-single-vanilla12-349,large-moon-down,2,276.946,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+current-single-vanilla12-349,large-earth-down,-3,197.458,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+current-single-vanilla12-349,large-earth-down,-2,205.582,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+current-single-vanilla12-349,large-earth-down,-1,213.939,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+current-single-vanilla12-349,large-earth-down,0,222.418,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+current-single-vanilla12-349,large-earth-down,1,232.379,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+current-single-vanilla12-349,large-earth-down,2,238.685,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+current-single-vanilla12-349,large-powered-up,-3,309.983,Throttle 55%   Fuel 46.2 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6018 m   Periapsis -42788 m
+current-single-vanilla12-349,large-powered-up,-2,316.520,Throttle 55%   Fuel 46.2 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6018 m   Periapsis -42788 m
+current-single-vanilla12-349,large-powered-up,-1,324.984,Throttle 55%   Fuel 46.2 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6018 m   Periapsis -42788 m
+current-single-vanilla12-349,large-powered-up,0,333.211,Throttle 55%   Fuel 46.2 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6018 m   Periapsis -42788 m
+current-single-vanilla12-349,large-powered-up,1,341.417,Throttle 55%   Fuel 46.2 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6018 m   Periapsis -42788 m
+current-single-vanilla12-349,large-powered-up,2,349.839,Throttle 55%   Fuel 46.2 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6018 m   Periapsis -42788 m
+final-dedicated-shader32-349,small-earth-up,-3,882.164,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6052 m   Periapsis -42792 m
+final-dedicated-shader32-349,small-earth-up,-2,932.467,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6065 m   Periapsis -42792 m
+final-dedicated-shader32-349,small-earth-up,-1,963.584,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6065 m   Periapsis -42792 m
+final-dedicated-shader32-349,small-earth-up,0,989.915,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6065 m   Periapsis -42792 m
+final-dedicated-shader32-349,small-earth-up,1,1014.664,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6065 m   Periapsis -42792 m
+final-dedicated-shader32-349,small-earth-up,2,1036.334,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6065 m   Periapsis -42792 m
+final-dedicated-shader32-349,small-moon-down,-3,561.893,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-shader32-349,small-moon-down,-2,685.289,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-shader32-349,small-moon-down,-1,718.942,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-shader32-349,small-moon-down,0,748.416,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-shader32-349,small-moon-down,1,767.678,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-shader32-349,small-moon-down,2,783.967,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-shader32-349,small-earth-down,-3,1553.488,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-shader32-349,small-earth-down,-2,1563.758,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-shader32-349,small-earth-down,-1,1610.133,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-shader32-349,small-earth-down,0,1629.432,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-shader32-349,small-earth-down,1,1643.821,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-shader32-349,small-earth-down,2,1655.085,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-shader32-349,small-powered-up,-3,471.583,Throttle 55%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6141 m   Periapsis -42792 m
+final-dedicated-shader32-349,small-powered-up,-2,581.553,Throttle 55%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6153 m   Periapsis -42792 m
+final-dedicated-shader32-349,small-powered-up,-1,606.959,Throttle 55%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6153 m   Periapsis -42792 m
+final-dedicated-shader32-349,small-powered-up,0,623.205,Throttle 55%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6153 m   Periapsis -42792 m
+final-dedicated-shader32-349,small-powered-up,1,633.424,Throttle 55%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6153 m   Periapsis -42792 m
+final-dedicated-shader32-349,small-powered-up,2,642.210,Throttle 55%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6153 m   Periapsis -42792 m
+final-dedicated-shader32-349,large-earth-up,-3,481.047,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6016 m   Periapsis -42792 m
+final-dedicated-shader32-349,large-earth-up,-2,565.720,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6016 m   Periapsis -42792 m
+final-dedicated-shader32-349,large-earth-up,-1,589.599,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6016 m   Periapsis -42792 m
+final-dedicated-shader32-349,large-earth-up,0,603.910,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6016 m   Periapsis -42792 m
+final-dedicated-shader32-349,large-earth-up,1,614.017,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6016 m   Periapsis -42792 m
+final-dedicated-shader32-349,large-earth-up,2,631.730,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6016 m   Periapsis -42792 m
+final-dedicated-shader32-349,large-moon-down,-3,467.324,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-shader32-349,large-moon-down,-2,551.653,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-shader32-349,large-moon-down,-1,572.668,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-shader32-349,large-moon-down,0,591.853,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-shader32-349,large-moon-down,1,604.658,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-shader32-349,large-moon-down,2,613.796,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-shader32-349,large-earth-down,-3,473.081,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-shader32-349,large-earth-down,-2,551.802,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-shader32-349,large-earth-down,-1,568.673,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-shader32-349,large-earth-down,0,578.969,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-shader32-349,large-earth-down,1,590.581,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-shader32-349,large-earth-down,2,598.327,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+final-dedicated-shader32-349,large-powered-up,-3,571.497,Throttle 55%   Fuel 46.1 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6014 m   Periapsis -42788 m
+final-dedicated-shader32-349,large-powered-up,-2,676.344,Throttle 55%   Fuel 46.1 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6014 m   Periapsis -42788 m
+final-dedicated-shader32-349,large-powered-up,-1,700.779,Throttle 55%   Fuel 46.1 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6014 m   Periapsis -42788 m
+final-dedicated-shader32-349,large-powered-up,0,716.931,Throttle 55%   Fuel 46.1 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6014 m   Periapsis -42788 m
+final-dedicated-shader32-349,large-powered-up,1,726.735,Throttle 55%   Fuel 46.1 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6014 m   Periapsis -42788 m
+final-dedicated-shader32-349,large-powered-up,2,734.563,Throttle 55%   Fuel 46.1 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6014 m   Periapsis -42788 m
+single-shader32-349,small-earth-up,-3,995.722,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6062 m   Periapsis -42792 m
+single-shader32-349,small-earth-up,-2,1045.296,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6062 m   Periapsis -42792 m
+single-shader32-349,small-earth-up,-1,1071.630,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6075 m   Periapsis -42792 m
+single-shader32-349,small-earth-up,0,1137.765,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6075 m   Periapsis -42792 m
+single-shader32-349,small-earth-up,1,1154.812,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6075 m   Periapsis -42792 m
+single-shader32-349,small-earth-up,2,1194.298,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6075 m   Periapsis -42792 m
+single-shader32-349,small-moon-down,-3,749.142,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+single-shader32-349,small-moon-down,-2,907.887,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+single-shader32-349,small-moon-down,-1,953.075,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+single-shader32-349,small-moon-down,0,968.662,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+single-shader32-349,small-moon-down,1,1011.421,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+single-shader32-349,small-moon-down,2,1031.351,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+single-shader32-349,small-earth-down,-3,740.551,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+single-shader32-349,small-earth-down,-2,925.102,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+single-shader32-349,small-earth-down,-1,970.990,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+single-shader32-349,small-earth-down,0,987.568,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+single-shader32-349,small-earth-down,1,998.767,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+single-shader32-349,small-earth-down,2,1010.712,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+single-shader32-349,small-powered-up,-3,666.689,Throttle 55%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6096 m   Periapsis -42792 m
+single-shader32-349,small-powered-up,-2,701.153,Throttle 55%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6109 m   Periapsis -42792 m
+single-shader32-349,small-powered-up,-1,716.971,Throttle 55%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6109 m   Periapsis -42792 m
+single-shader32-349,small-powered-up,0,730.151,Throttle 55%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6109 m   Periapsis -42792 m
+single-shader32-349,small-powered-up,1,745.991,Throttle 55%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6109 m   Periapsis -42792 m
+single-shader32-349,small-powered-up,2,757.748,Throttle 55%   Fuel 50.0 kg   Charge 0 J   Stage 1   Damaged nodes 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6109 m   Periapsis -42792 m
+single-shader32-349,large-earth-up,-3,529.780,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 5998 m   Periapsis -42796 m
+single-shader32-349,large-earth-up,-2,629.383,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 5998 m   Periapsis -42796 m
+single-shader32-349,large-earth-up,-1,656.321,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 5998 m   Periapsis -42796 m
+single-shader32-349,large-earth-up,0,674.331,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6013 m   Periapsis -42792 m
+single-shader32-349,large-earth-up,1,687.501,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6013 m   Periapsis -42792 m
+single-shader32-349,large-earth-up,2,698.514,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6013 m   Periapsis -42792 m
+single-shader32-349,large-moon-down,-3,679.555,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+single-shader32-349,large-moon-down,-2,820.023,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+single-shader32-349,large-moon-down,-1,870.734,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+single-shader32-349,large-moon-down,0,892.984,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+single-shader32-349,large-moon-down,1,908.053,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+single-shader32-349,large-moon-down,2,921.006,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+single-shader32-349,large-earth-down,-3,743.439,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+single-shader32-349,large-earth-down,-2,780.098,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+single-shader32-349,large-earth-down,-1,795.051,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+single-shader32-349,large-earth-down,0,809.443,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+single-shader32-349,large-earth-down,1,821.766,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+single-shader32-349,large-earth-down,2,826.442,Throttle 0%   Fuel 50.0 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45%
+single-shader32-349,large-powered-up,-3,256.353,Throttle 55%   Fuel 46.4 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6003 m   Periapsis -42788 m
+single-shader32-349,large-powered-up,-2,285.196,Throttle 55%   Fuel 46.4 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6003 m   Periapsis -42788 m
+single-shader32-349,large-powered-up,-1,293.091,Throttle 55%   Fuel 46.4 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6003 m   Periapsis -42788 m
+single-shader32-349,large-powered-up,0,301.526,Throttle 55%   Fuel 46.4 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6003 m   Periapsis -42788 m
+single-shader32-349,large-powered-up,1,307.639,Throttle 55%   Fuel 46.4 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6003 m   Periapsis -42788 m
+single-shader32-349,large-powered-up,2,316.182,Throttle 55%   Fuel 46.4 kg   Charge 0 J   Stage 1 | Attitude Manual   Throttle Direct   RCS Off | Heat Load 45% | Altitude 6003 m   Periapsis -42788 m

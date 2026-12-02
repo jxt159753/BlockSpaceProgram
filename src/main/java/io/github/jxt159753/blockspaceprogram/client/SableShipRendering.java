@@ -17,6 +17,7 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniond;
@@ -75,7 +76,11 @@ final class SableShipRendering {
         // Sable attenuates sky light at the shared entity probe, which can sit inside the hull.
         var center = node.point(part.modelSize().scale(0.5)).add(ship.getPosition(partialTick));
         var world = plot.renderPose(partialTick).transformPosition(center);
-        int worldLight = LevelRenderer.getLightColor(ship.level(), BlockPos.containing(world));
+        return partLight(ship.level(), BlockPos.containing(world), light);
+    }
+
+    static int partLight(Level level, BlockPos position, int light) {
+        int worldLight = LevelRenderer.getLightColor(level, position);
         return LightTexture.pack(Math.max(LightTexture.block(light), LightTexture.block(worldLight)),
                 LightTexture.sky(worldLight));
     }

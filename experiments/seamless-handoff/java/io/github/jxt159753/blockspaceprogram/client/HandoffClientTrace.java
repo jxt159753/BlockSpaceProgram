@@ -15,9 +15,11 @@ import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ReceivingLevelScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
@@ -42,9 +44,10 @@ public final class HandoffClientTrace {
     private static @Nullable ViewSample previousView;
     private static final Field LIVE = field("active");
     private static final Field POSE = field("pose");
-    private static final Field MATCHING = field("matchingAt");
+    private static final Field TRACKING = field("trackingAt");
     private static final Field MATCHED = field("matchedAt");
     private static final Field PRESENTED = field("presented");
+    private static final Field SAMPLE_TICKS = field("sampleTicks");
     private final Handoff marker;
     private final long started = System.nanoTime();
     private final Map<String, Double> stages = new LinkedHashMap<>();
@@ -58,7 +61,9 @@ public final class HandoffClientTrace {
         this.marker = marker;
         before = previousView;
         lastView = before;
-        samples.add("elapsed_ms,proxy,server_prediction_s,player_y,mounted,mouse_grabbed,hud,flight_loops,eye_x,eye_y,eye_z,eye_delta,view_delta_deg,correction_blocks,correction_deg");
+        samples.add("elapsed_ms,proxy,server_prediction_s,player_y,mounted,mouse_grabbed,hud,flight_loops,"
+                + "eye_x,eye_y,eye_z,eye_delta,view_delta_deg,correction_blocks,correction_deg,sample_ticks,frame_ms,hud_lines"
+                + poseColumns("estimate") + poseColumns("track") + poseColumns("actual") + poseColumns("shown"));
         for (var frame : frames) {
             longest = Math.max(longest, frame.duration());
         }
@@ -119,7 +124,7 @@ public final class HandoffClientTrace {
         var trace = current;
         var camera = event.getCamera();
         var ship = SableShipRendering.cameraShip(game);
-        Object handoff = value(LIVE, null);
+        var handoff = (LiveShipHandoff) value(LIVE, null);
         boolean proxy = LiveShipHandoff.proxyActive();
         var pose = proxy ? (HandoffMotion.Pose) value(POSE, handoff) : ship == null ? null
                 : SableShipRendering.handoffPose(ship, camera.getPartialTickTime());
@@ -190,17 +195,16 @@ public final class HandoffClientTrace {
         frames.clear();
     }
 
-    private void record(Minecraft game, ViewSample view, @Nullable Object handoff, boolean proxy,
+    private void record(Minecraft game, ViewSample view, @Nullable LiveShipHandoff handoff, boolean proxy,
             @Nullable AssembledShipEntity ship, float partialTick) {
-        double correction = -1;
-        double angle = -1;
-        if (proxy && (long) value(MATCHING, handoff) != 0 && !stages.containsKey("proxy_match_started") && ship != null) {
-            var actual = SableShipRendering.handoffPose(ship, partialTick);
-            if (actual != null) {
-                correction = view.ship().anchor().distance(actual.anchor());
-                angle = angle(view.ship().orientation(), actual.orientation());
-                note("proxy_match_started");
-            }
+        var entity = game.level.getEntity(marker.entityId());
+        var actual = entity instanceof AssembledShipEntity destination && destination.getUUID().equals(marker.ship())
+                ? SableShipRendering.handoffPose(destination, partialTick) : null;
+        var track = actual != null ? actual : handoff == null ? null : handoff.trackingPose(partialTick);
+        double correction = actual == null ? -1 : view.ship().anchor().distance(actual.anchor());
+        double angle = actual == null ? -1 : angle(view.ship().orientation(), actual.orientation());
+        if (proxy && (long) value(TRACKING, handoff) != 0 && actual != null && ship != null) {
+            note("proxy_match_started");
         }
         if (proxy && !stages.containsKey("proxy_frame")) {
             note("proxy_frame");
@@ -212,13 +216,34 @@ public final class HandoffClientTrace {
             note("proxy_replaced");
         }
         var eye = view.relativeEye();
-        samples.add(String.format(Locale.ROOT, "%.3f,%b,%.5f,%.5f,%b,%b,%b,%b,%.7f,%.7f,%.7f,%.7f,%.7f,%.5f,%.5f",
+        var hud = ShipFlightClient.visibleHud(game, partialTick);
+        String hudLines = hud == null ? "" : hud.lines().stream().map(Component::getString).collect(Collectors.joining(" | "));
+        samples.add(String.format(Locale.ROOT,
+                "%.3f,%b,%.5f,%.5f,%b,%b,%b,%b,%.7f,%.7f,%.7f,%.7f,%.7f,%.7f,%.7f,%d,%.3f,\"%s\"",
                 (System.nanoTime() - started) / 1e6, proxy, handoff == null ? 0 : (double) value(PRESENTED, handoff),
                 game.player.getY(), game.player.isPassenger(), game.mouseHandler.isMouseGrabbed(),
-                LiveShipHandoff.hud() != null, LiveShipHandoff.hasLoops(), eye.x(), eye.y(), eye.z(),
+                hud != null, LiveShipHandoff.hasLoops(), eye.x(), eye.y(), eye.z(),
                 lastView == null ? 0 : lastView.relativeEye().distance(eye),
-                lastView == null ? 0 : angle(lastView.relativeView(), view.relativeView()), correction, angle));
+                lastView == null ? 0 : angle(lastView.relativeView(), view.relativeView()), correction, angle,
+                handoff == null ? -1 : (long) value(SAMPLE_TICKS, handoff), (System.nanoTime() - previousFrame) / 1e6,
+                hudLines.replace("\"", "\"\""))
+                + poseValues(handoff == null ? null : handoff.estimate()) + poseValues(track)
+                + poseValues(actual) + poseValues(view.ship()));
         lastView = view;
+    }
+
+    private static String poseColumns(String name) {
+        return "," + name + "_x," + name + "_y," + name + "_z," + name + "_qx," + name + "_qy," + name + "_qz," + name + "_qw";
+    }
+
+    private static String poseValues(@Nullable HandoffMotion.Pose pose) {
+        if (pose == null) {
+            return ",,,,,,,";
+        }
+        var anchor = pose.anchor();
+        var q = pose.orientation();
+        return String.format(Locale.ROOT, ",%.7f,%.7f,%.7f,%.9f,%.9f,%.9f,%.9f",
+                anchor.x(), anchor.y(), anchor.z(), q.x(), q.y(), q.z(), q.w());
     }
 
     private void compareSky(ViewSample before, ViewSample after, double seconds) {

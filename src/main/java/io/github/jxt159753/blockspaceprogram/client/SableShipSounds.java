@@ -16,10 +16,21 @@ final class SableShipSounds {
         if (!(Sable.HELPER.getContaining(ship) instanceof ClientSubLevel plot) || !plot.isFinalized()) {
             return null;
         }
-        var pose = plot.renderPose(1);
-        var origin = ship.getPosition(1);
         boolean onboard = player.getRootVehicle() == ship || Sable.HELPER.getTrackingOrVehicleSubLevel(player) == plot
                 || Sable.HELPER.getContaining(player) == plot;
+        if (onboard) {
+            // The listener is the last rendered camera. A client tick can advance the plot
+            // several meters before the camera moves, especially just before it changes levels.
+            var rendered = LiveShipHandoff.renderedPose(ship);
+            if (rendered != null) {
+                return new Frame(point -> {
+                    var world = rendered.toWorld(LiveShipHandoff.vector(point));
+                    return new Vec3(world.x, world.y, world.z);
+                }, true);
+            }
+        }
+        var pose = plot.renderPose(1);
+        var origin = ship.getPosition(1);
         return new Frame(point -> pose.transformPosition(origin.add(point)), onboard);
     }
 
