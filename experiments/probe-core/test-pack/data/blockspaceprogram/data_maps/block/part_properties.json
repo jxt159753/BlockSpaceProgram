@@ -1,0 +1,15 @@
+{
+  "values": {
+    "blockspaceprogram:probe_core": {
+      "mass": 10.0,
+      "heat_resistance": 800.0,
+      "wheel_torque": 500.0,
+      "control_power": 50.0
+    },
+    "minecraft:iron_block": {
+      "mass": 200.0,
+      "heat_resistance": 800.0,
+      "electric_capacity": 500.0
+    }
+  }
+}

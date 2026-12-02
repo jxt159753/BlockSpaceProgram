@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "blockspaceprogram:block/flight_terminal_side",
+    "top": "blockspaceprogram:block/flight_terminal_top",
+    "bottom": "blockspaceprogram:block/flight_terminal_bottom"
+  }
+}

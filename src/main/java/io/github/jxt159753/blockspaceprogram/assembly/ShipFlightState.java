@@ -62,6 +62,7 @@ final class ShipFlightState {
     private final ReentryHeating reentry;
     private final double weakestPart;
     private final BitSet commandPods = new BitSet();
+    private final boolean hasControlNode;
     private final BitSet damagedParts;
     private final ShipLandingLegs landingLegs;
     private final BitSet pendingDamage = new BitSet();
@@ -196,6 +197,7 @@ final class ShipFlightState {
             }
         }
         cells.forEach((pos, cell) -> collisionBoxes.add(impactCellBox(pos, cell)));
+        hasControlNode = !commandPods.isEmpty() || design.nodes().stream().anyMatch(ShipDesign.Node::isControlNode);
         int firstPod = commandPods.nextSetBit(0);
         seat = firstPod < 0 ? Vec3.ZERO : seat(design, new ShipSeat(firstPod, 0));
         weakestPart = weakest;
@@ -289,6 +291,9 @@ final class ShipFlightState {
 
     static Vec3 seat(ShipDesign design, ShipSeat seat) {
         var root = design.nodes().get(seat.node());
+        if (seat.isVirtual()) {
+            return root.point(Vec3.atCenterOf(root.controlCore().pos())).add(0, 0.55, 0);
+        }
         if (root.hull() != null) {
             return root.point(Vec3.atCenterOf(root.hull().commandSeats().get(seat.slot()).pos()).add(0, 0.55, 0));
         }
@@ -312,6 +317,10 @@ final class ShipFlightState {
     }
 
     static Vec3 seatCenter(ShipDesign design, ShipSeat seat) {
+        if (seat.isVirtual()) {
+            var node = design.nodes().get(seat.node());
+            return node.point(Vec3.atCenterOf(node.controlCore().pos()));
+        }
         var block = seat.hullBlock(design);
         return block == null ? bakedSeatMarker(design.nodes().get(seat.node())) : Vec3.atCenterOf(block);
     }
@@ -415,7 +424,7 @@ final class ShipFlightState {
     }
 
     boolean isDebris() {
-        return commandPods.isEmpty();
+        return !hasControlNode;
     }
 
     int stage() {
@@ -621,6 +630,18 @@ final class ShipFlightState {
 
     double remainingFuel() {
         return Arrays.stream(fuel).sum();
+    }
+
+    boolean supplyControlPower(double joules) {
+        double available = remainingElectric();
+        if (available == 0) {
+            return false;
+        }
+        double fraction = Math.max(0, 1 - joules / available);
+        for (int part = 0; part < electric.length; part++) {
+            electric[part] *= fraction;
+        }
+        return fraction > 0;
     }
 
     double remainingElectric() {

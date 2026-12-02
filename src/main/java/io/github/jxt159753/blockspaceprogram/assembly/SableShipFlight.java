@@ -136,6 +136,7 @@ public final class SableShipFlight implements ShipFlightControl {
     private float dynamicPressure;
     private boolean fuelDepleted;
     private boolean electricDepleted;
+    private boolean controlPowerLost;
     private long supportAt = Long.MIN_VALUE;
     private long lastGroundProbe = Long.MIN_VALUE;
     @Nullable private BlockPos assemblyPad;
@@ -618,6 +619,9 @@ public final class SableShipFlight implements ShipFlightControl {
         }
         var design = ship.design();
         var seat = ship.assignedSeat(player);
+        if (seat.isVirtual()) {
+            return false;
+        }
         var seatBlock = seat.existsIn(design) ? seat.hullBlock(design) : null;
         Vec3 position = ship.getPassengerRidingPosition(player);
         Vec3 exterior = null;
@@ -697,6 +701,35 @@ public final class SableShipFlight implements ShipFlightControl {
         var seat = ship.availableSeat(player);
         return seat != null && movePlayer(player, body.subLevel().getLevel(), seatPosition(player, seat),
                 Vec3.ZERO, player.getYRot(), player.getXRot()) && mount(player, seat);
+    }
+
+    public boolean boardControlCore(ServerPlayer player) {
+        if (!ship.getPassengers().isEmpty()) {
+            return false;
+        }
+        var design = ship.design();
+        var damage = ship.damagedParts();
+        for (int node = 0; node < design.nodes().size(); node++) {
+            var part = design.nodes().get(node);
+            if (damage.get(node) || part.controlCore() == null
+                    || part.controlPower() > 0 && state.remainingElectric() == 0) {
+                continue;
+            }
+            var seat = ShipSeat.controlCore(node);
+            var level = body.subLevel().getLevel();
+            var position = seatPosition(player, seat);
+            return movePlayer(player, level, position, velocityAt(position), player.getYRot(), player.getXRot())
+                    && mount(player, seat);
+        }
+        return false;
+    }
+
+    public void clearControlCoreInput() {
+        clearInput();
+        setRemoteTicket(false);
+        controls.disconnect(shipOrientation());
+        controls.setRcs(false);
+        stageRequested = false;
     }
 
     boolean mount(ServerPlayer player, ShipSeat seat) {
@@ -1327,7 +1360,7 @@ public final class SableShipFlight implements ShipFlightControl {
             clearManeuverAttitude();
         }
         if (handoffPilot == null || seated == handoffPilot) {
-            if (seated == null) {
+            if (seated == null || controlPowerLost && ship.isRemotePilot(seated)) {
                 clearInput();
             } else {
                 tickPilotInput(now);
@@ -2189,12 +2222,33 @@ public final class SableShipFlight implements ShipFlightControl {
         return DimensionPhysicsData.getGravity(level).length();
     }
 
+    private void checkControlCorePower(double seconds) {
+        if (!(ship.getFirstPassenger() instanceof ServerPlayer pilot) || !ship.isRemotePilot(pilot)) {
+            controlPowerLost = false;
+            return;
+        }
+        boolean powered = ship.isPilot(pilot);
+        if (powered) {
+            var seat = ship.assignedSeat(pilot);
+            double watts = ship.design().nodes().get(seat.node()).controlPower();
+            powered = watts == 0 || state.supplyControlPower(watts * seconds);
+        }
+        if (!powered && !controlPowerLost) {
+            clearControlCoreInput();
+        }
+        controlPowerLost = !powered;
+        if (controlPowerLost) {
+            clearInput();
+        }
+    }
+
     private void step(double seconds) {
         var subLevel = body.subLevel();
         var pipeline = body.pipeline();
         var pose = subLevel.logicalPose();
         var orientation = pose.orientation();
         checkRemoteControl();
+        checkControlCorePower(seconds);
         var profile = PlanetFlightProperties.profile(subLevel.getLevel().dimension().location());
         var planet = profile == null ? null : profile.flight();
         double pressure = relativeDensity(subLevel.getLevel(), planet, pose.position());

@@ -5,6 +5,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.part.PartType;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -206,7 +207,9 @@ public final class WorldAssembly extends SavedData {
             if (!(level.getEntity(member.id()) instanceof PlacedPartEntity part) || !part.isPickable()) {
                 return new Inspection(null, "world_group");
             }
-            if (rootIndex < 0 && part.isCommandPod()) {
+            var baked = part.part();
+            if (rootIndex < 0 && (part.isCommandPod()
+                    || baked != null && baked.blocks().stream().anyMatch(block -> PartType.isProbeCore(block.state())))) {
                 rootIndex = parts.size();
             }
             parts.add(part);

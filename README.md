@@ -66,6 +66,8 @@ Windows PowerShell 使用 `.\gradlew.bat build`。JAR 位于 `build/libs/`，可
 
 自动级间段、包络整流罩和变径储箱的剖面、专用服实测与复测步骤见原型记录。 [光滑外形原型](experiments/procedural-shells/README.md)
 
+无人控制核心、在轨接管和返回位置的实测见远程驾驶原型。 [无人控制核心原型](experiments/probe-core/README.md)
+
 用 `/bsp_bench` 复测零件渲染和飞船压力场景。 [性能基准命令](docs/benchmark.md)
 
 Mod ID 为 `blockspaceprogram`，Java 包名为 `io.github.jxt159753.blockspaceprogram`。工程基于 [NeoForge 1.21.1 ModDevGradle MDK](https://github.com/NeoForgeMDKs/MDK-1.21.1-ModDevGradle)。

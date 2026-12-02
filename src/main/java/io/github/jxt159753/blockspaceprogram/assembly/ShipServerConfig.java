@@ -16,6 +16,7 @@ public final class ShipServerConfig {
     static final ModConfigSpec.IntValue DISTANCE;
     static final ModConfigSpec.IntValue LIFETIME;
     static final ModConfigSpec.IntValue MAX_REMOTE_SHIPS;
+    public static final ModConfigSpec.BooleanValue ALLOW_REMOTE_CONTROL;
     public static final ModConfigSpec.DoubleValue COMMAND_POD_WHEEL_TORQUE;
     static final ModConfigSpec.DoubleValue ATTITUDE_STOP_DEGREES;
     static final ModConfigSpec.DoubleValue ATTITUDE_RATE_CAP_DEGREES_PER_SECOND;
@@ -53,6 +54,8 @@ public final class ShipServerConfig {
                 .defineInRange("lifetimeSeconds", 300, 0, Integer.MAX_VALUE);
         builder.pop();
         builder.push("flight");
+        ALLOW_REMOTE_CONTROL = builder.comment("Allow players to pilot ships using the experimental probe core.")
+                .define("allow_remote_control", true);
         MAX_REMOTE_SHIPS = builder.comment("Maximum ships kept loaded by a remote flight controller per dimension.")
                 .defineInRange("maxRemoteShips", 8, 0, Integer.MAX_VALUE);
         COMMAND_POD_WHEEL_TORQUE = builder.comment("Reaction wheel torque per intact command pod in newton-metres.")

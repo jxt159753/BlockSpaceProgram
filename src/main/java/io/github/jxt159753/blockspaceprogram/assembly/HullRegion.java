@@ -48,13 +48,16 @@ public final class HullRegion {
     private final AABB bounds;
     private final double mass;
     private final List<StructureBlock> commandSeats;
+    @Nullable private final StructureBlock controlCore;
 
-    private HullRegion(Storage storage, LongSet cells, AABB bounds, double mass, List<StructureBlock> commandSeats) {
+    private HullRegion(Storage storage, LongSet cells, AABB bounds, double mass, List<StructureBlock> commandSeats,
+            @Nullable StructureBlock controlCore) {
         this.storage = storage;
         this.cells = cells;
         this.bounds = bounds;
         this.mass = mass;
         this.commandSeats = List.copyOf(commandSeats);
+        this.controlCore = controlCore;
     }
 
     static HullRegion capture(Map<BlockPos, BlockState> structure, BlockPos origin) {
@@ -114,6 +117,7 @@ public final class HullRegion {
         double total = 0;
         double fuel = 0;
         var seats = new ArrayList<StructureBlock>();
+        StructureBlock core = null;
         for (int i = 0; i < positions.size(); i++) {
             int material = indices.getInt(i);
             long position = positions.getLong(i);
@@ -127,6 +131,9 @@ public final class HullRegion {
             if (block.commandSeat()) {
                 seats.add(new StructureBlock(pos, block.state()));
             }
+            if (core == null && PartType.isProbeCore(block.state())) {
+                core = new StructureBlock(pos, block.state());
+            }
             var cell = new AABB(pos);
             box = box == null ? cell : box.minmax(cell);
         }
@@ -135,12 +142,12 @@ public final class HullRegion {
         }
         var summary = storage.summary().orElse(null);
         if (summary == null) {
-            return DataResult.success(new HullRegion(storage, seen, box, total, List.of()));
+            return DataResult.success(new HullRegion(storage, seen, box, total, List.of(), core));
         }
         if (summary.types().contains(PartType.COMMAND_POD) != !seats.isEmpty()) {
             return DataResult.error(() -> "Hull command seats do not match its summary");
         }
-        return DataResult.success(new HullRegion(storage, seen, box, total, seats));
+        return DataResult.success(new HullRegion(storage, seen, box, total, seats, core));
     }
 
     public int size() {
@@ -168,6 +175,10 @@ public final class HullRegion {
         return commandSeats;
     }
 
+    @Nullable StructureBlock controlCore() {
+        return controlCore;
+    }
+
     boolean contains(BlockPos position) {
         return cells.contains(position.asLong());
     }
@@ -186,9 +197,11 @@ public final class HullRegion {
                         material.commandSeat())).toList();
         var seats = commandSeats.stream().map(seat -> new StructureBlock(
                 seat.pos().rotate(rotation).offset(shift), seat.state().rotate(rotation))).toList();
+        var core = controlCore == null ? null : new StructureBlock(
+                controlCore.pos().rotate(rotation).offset(shift), controlCore.state().rotate(rotation));
         return new HullRegion(new Storage(palette, LongList.of(positions), storage.indices(),
                 storage.summary().map(summary -> summary.rotateYaw(axes))), new LongOpenHashSet(positions),
-                PartPose.rotateBounds(axes, bounds), mass, seats);
+                PartPose.rotateBounds(axes, bounds), mass, seats, core);
     }
 
     boolean positionsMatch(Predicate<BlockPos> predicate) {

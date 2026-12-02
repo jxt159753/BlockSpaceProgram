@@ -1,0 +1,55 @@
+def experiment = 'experiments/probe-core'
+def trialName = providers.gradleProperty('probeCoreRun').getOrElse('trial')
+def playerName = providers.gradleProperty('probeCorePlayer').getOrElse('ProbePilot')
+def fixture = providers.gradleProperty('probeCoreFixture').isPresent()
+
+sourceSets.main.java.srcDir "${experiment}/java"
+sourceSets.main.resources.srcDir "${experiment}/resources"
+if (fixture) {
+    def handoff = 'experiments/seamless-handoff/java/io/github/jxt159753/blockspaceprogram'
+    tasks.named('compileJava', JavaCompile) {
+        source files("${handoff}/assembly/HandoffTestShip.java", "${handoff}/orbit/HandoffTrialCommands.java")
+    }
+}
+
+tasks.named('generateModMetadata', ProcessResources) {
+    inputs.property('probeCore', true)
+    doLast { task ->
+        new File(task.destinationDir, 'META-INF/neoforge.mods.toml')
+                .append('\n[[mixins]]\nconfig="bsp_probe_core.mixins.json"\n\n[[mixins]]\nconfig="bsp_probe_core_client.mixins.json"\n', 'UTF-8')
+    }
+}
+tasks.named('processResources', ProcessResources) {
+    inputs.property('probeCoreProperties', true)
+    doLast { task ->
+        def file = new File(task.destinationDir, 'data/blockspaceprogram/data_maps/block/part_properties.json')
+        def data = new groovy.json.JsonSlurper().parse(file)
+        data.values['blockspaceprogram:probe_core'] = [mass: 10.0, heat_resistance: 800.0, wheel_torque: 500.0]
+        file.setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(data)) + '\n', 'UTF-8')
+    }
+}
+tasks.named('jar', Jar) {
+    archiveClassifier = 'probe-core'
+}
+
+neoForge.runs.register('probeCoreServer') {
+    server()
+    gameDirectory = file("runs/probeCore/${trialName}/server")
+    programArgument '--nogui'
+    systemProperty 'bsp.probeCore.fixture', fixture.toString()
+    systemProperty 'bsp.handoff.fixture', fixture.toString()
+    systemProperty 'bsp.probeCore.timing', 'true'
+}
+tasks.named('runProbeCoreServer', JavaExec) {
+    standardInput = System.in
+}
+neoForge.runs.register('probeCoreClient') {
+    client()
+    gameDirectory = file("runs/probeCore/${trialName}/${playerName}")
+    programArguments.addAll '--username', playerName
+    systemProperty 'bsp.probeCore.fixture', fixture.toString()
+    systemProperty 'bsp.handoff.fixture', fixture.toString()
+    if (providers.gradleProperty('probeCoreJoin').isPresent()) {
+        programArguments.addAll '--quickPlayMultiplayer', providers.gradleProperty('probeCoreJoin').get()
+    }
+}

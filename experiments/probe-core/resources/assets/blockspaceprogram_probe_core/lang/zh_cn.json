@@ -1,0 +1,13 @@
+{
+  "block.blockspaceprogram.probe_core": "无人控制核心",
+  "tooltip.blockspaceprogram.probe_core": "为无人飞船提供指令节点和反作用轮扭矩。",
+  "tooltip.blockspaceprogram.probe_core.usage.1": "装进船体或烘焙进零件，再从轨道地图选择飞船。",
+  "remote.blockspaceprogram.start": "远程驾驶",
+  "remote.blockspaceprogram.started": "已开始远程驾驶。按 %s 返回原处。",
+  "remote.blockspaceprogram.returned": "远程驾驶已结束。已返回原处。",
+  "remote.blockspaceprogram.seat_priority": "已由座椅上的驾驶员接管。已返回原处。",
+  "remote.blockspaceprogram.connection_lost": "远程驾驶已中断。已返回原处。",
+  "remote.blockspaceprogram.unavailable": "当前无法远程驾驶这艘飞船。",
+  "remote.blockspaceprogram.denied": "远程驾驶请求被拒绝。",
+  "remote.blockspaceprogram.exit_first": "按 %s 结束远程驾驶后，即可返回重生点。"
+}

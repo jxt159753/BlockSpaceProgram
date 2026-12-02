@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.jxt159753.blockspaceprogram.orbit.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["RemotePlayerListAccess", "RemotePilotPacketGuard", "RemotePilotPlayerMixin", "RemotePilotRideMixin", "RemotePilotVisibilityMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

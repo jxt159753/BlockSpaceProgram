@@ -1,0 +1,13 @@
+{
+  "block.blockspaceprogram.probe_core": "Probe Core",
+  "tooltip.blockspaceprogram.probe_core": "Provides a control point and reaction wheel torque for an uncrewed ship.",
+  "tooltip.blockspaceprogram.probe_core.usage.1": "Build it into the hull or bake it into a part, then select the ship on the orbital map.",
+  "remote.blockspaceprogram.start": "Remote Control",
+  "remote.blockspaceprogram.started": "Remote control active. Press %s to return.",
+  "remote.blockspaceprogram.returned": "Remote control ended. Returned to your original position.",
+  "remote.blockspaceprogram.seat_priority": "A seated pilot took control. Returned to your original position.",
+  "remote.blockspaceprogram.connection_lost": "Remote control lost. Returned to your original position.",
+  "remote.blockspaceprogram.unavailable": "Remote control is unavailable for this ship.",
+  "remote.blockspaceprogram.denied": "Remote control was denied.",
+  "remote.blockspaceprogram.exit_first": "Press %s to end remote control before returning to your respawn point."
+}

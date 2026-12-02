@@ -26,8 +26,14 @@ public enum PartType implements StringRepresentable {
             Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "engine_nozzles"));
     public static final TagKey<Block> COMMAND_SEATS = TagKey.create(
             Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "command_seats"));
+    public static final TagKey<Block> CONTROL_CORES = TagKey.create(
+            Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "control_cores"));
     public static final TagKey<Block> LANDING_LEGS = TagKey.create(
             Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "landing_legs"));
+
+    public static boolean isProbeCore(BlockState state) {
+        return state.is(CONTROL_CORES) && !state.is(COMMAND_SEATS);
+    }
 
     @Override
     public String getSerializedName() {

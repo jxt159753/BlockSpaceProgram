@@ -56,7 +56,7 @@ public final class LaunchPadBlock extends Block {
         }
 
         AABB bounds = design.bounds();
-        Vec3 center = design.nodes().stream().filter(ShipDesign.Node::isCommandPod).findFirst().orElseThrow().bounds().getCenter();
+        Vec3 center = design.nodes().stream().filter(ShipDesign.Node::isControlNode).findFirst().orElseThrow().bounds().getCenter();
         Vec3 offset = new Vec3(0.5 - center.x, 1 - bounds.minY, 0.5 - center.z);
         // A hull's blocks must line up with whole world cells. Round up to keep the lowest part above the pad.
         offset = hasHull ? new Vec3(Math.round(offset.x), Math.ceil(offset.y), Math.round(offset.z))

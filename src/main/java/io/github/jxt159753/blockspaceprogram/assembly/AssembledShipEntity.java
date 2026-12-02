@@ -426,7 +426,7 @@ public final class AssembledShipEntity extends Entity {
 
     public boolean isDebris() {
         ShipDesign design = design();
-        return design != null && design.nodes().stream().noneMatch(ShipDesign.Node::isCommandPod);
+        return design != null && design.nodes().stream().noneMatch(ShipDesign.Node::isControlNode);
     }
 
     long debrisSince() {
@@ -802,11 +802,15 @@ public final class AssembledShipEntity extends Entity {
         return ShipSeat.fromId(seats.getInt(passenger.getStringUUID()));
     }
 
+    public boolean isRemotePilot(Entity player) {
+        return player.getVehicle() == this && assignedSeat(player).isVirtual();
+    }
+
     @Nullable ShipSeat availableSeat(Player player) {
         var remembered = player.getPersistentData().getCompound(LAST_SEAT);
         var preferred = ShipSeat.fromId(remembered.getInt("pod"));
         if (remembered.hasUUID("ship") && remembered.getUUID("ship").equals(getUUID())
-                && canPilotFrom(preferred) && seatFree(preferred)) {
+                && !preferred.isVirtual() && canPilotFrom(preferred) && seatFree(preferred)) {
             return preferred;
         }
         return closestAvailableSeat(null);
@@ -862,7 +866,7 @@ public final class AssembledShipEntity extends Entity {
     boolean canPilotFrom(ShipSeat seat) {
         ShipDesign design = design();
         return design != null && seat.existsIn(design)
-                && (design.nodes().get(seat.node()).hull() == null || !damagedParts().get(seat.node()));
+                && (!damagedParts().get(seat.node()) || !seat.isVirtual() && design.nodes().get(seat.node()).hull() == null);
     }
 
     boolean seatFree(ShipSeat seat) {
@@ -884,6 +888,9 @@ public final class AssembledShipEntity extends Entity {
     void assignSeat(Player player, ShipSeat seat) {
         seats.putInt(player.getStringUUID(), seat.id());
         syncSeats();
+        if (seat.isVirtual()) {
+            return;
+        }
         var remembered = new CompoundTag();
         remembered.putUUID("ship", getUUID());
         remembered.putInt("pod", seat.id());

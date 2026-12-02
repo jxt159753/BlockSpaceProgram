@@ -45,7 +45,7 @@ public final class OrbitalRegion {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final SavedData.Factory<Region> FACTORY = new SavedData.Factory<>(Region::new, Region::load);
     private static final String STORAGE_ID = "blockspaceprogram_orbital_region";
-    private static final String PLAYER_RETURN = "BlockSpaceProgramOrbitalReturn";
+    static final String PLAYER_RETURN = "BlockSpaceProgramOrbitalReturn";
     private static final String EVA_FLIGHT = "BlockSpaceProgramEvaFlight";
     private static final ResourceLocation ZERO_GRAVITY =
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "orbital_gravity");
@@ -280,6 +280,42 @@ public final class OrbitalRegion {
             return false;
         }
         registerEntry(region, restored, orbit, frame);
+        return true;
+    }
+
+    boolean boardStoredShip(ServerPlayer player, OrbitalSavedData data, OrbitingShip ship) {
+        var space = player.getServer().getLevel(BlockSpaceProgram.ORBITAL_SPACE);
+        if (space == null) {
+            return false;
+        }
+        long start = System.nanoTime();
+        BenchmarkCommands.interruptOrbital(space);
+        syncMembers(space);
+        var absolute = data.system().absoluteState(ship.orbit(), data.orbitSeconds());
+        var region = entryRegion(space, data, absolute);
+        if (region == null) {
+            return false;
+        }
+        var frame = region.entryFrame(data, ship.orbit());
+        long frameReady = System.nanoTime();
+        var restored = restoreShip(space, data, frame, ship, absolute);
+        long shipReady = System.nanoTime();
+        if (restored == null) {
+            return false;
+        }
+        var flight = restored.activeFlight();
+        if (!flight.boardControlCore(player)) {
+            flight.removeForOrbit();
+            return false;
+        }
+        registerEntry(region, restored, ship.orbit(), frame);
+        track(region, player, false);
+        data.remove(ship.id());
+        if (Boolean.getBoolean("bsp.probeCore.timing")) {
+            LOGGER.info("probe390 board ship={} region_ms={} rebuild_ms={} mount_ms={}", ship.id(),
+                    (frameReady - start) / 1e6, (shipReady - frameReady) / 1e6,
+                    (System.nanoTime() - shipReady) / 1e6);
+        }
         return true;
     }
 
@@ -814,7 +850,13 @@ public final class OrbitalRegion {
         }
     }
 
-    private static void savePlayer(ServerPlayer player, OrbitalSavedData data, Region region) {
+    @Nullable CompoundTag captureReturnPoint(ServerPlayer player, OrbitalSavedData data) {
+        syncMembers(player.serverLevel());
+        var region = regionFor(player);
+        return region == null ? null : savePlayerLocation(player, data, region);
+    }
+
+    private static CompoundTag savePlayerLocation(ServerPlayer player, OrbitalSavedData data, Region region) {
         var tag = new CompoundTag();
         Motion motion = null;
         if (player.getRootVehicle() instanceof AssembledShipEntity ship && ship.activeFlight() != null) {
@@ -831,7 +873,11 @@ public final class OrbitalRegion {
         }
         tag.put("orbit", Orbit.CODEC.encodeStart(NbtOps.INSTANCE, path).getOrThrow());
         tag.putDouble("seconds", frame.seconds());
-        player.getPersistentData().put(PLAYER_RETURN, tag);
+        return tag;
+    }
+
+    private static void savePlayer(ServerPlayer player, OrbitalSavedData data, Region region) {
+        player.getPersistentData().put(PLAYER_RETURN, savePlayerLocation(player, data, region));
         player.stopRiding();
         SableShipFlight.clearTracking(player);
         configurePlayer(player, false);

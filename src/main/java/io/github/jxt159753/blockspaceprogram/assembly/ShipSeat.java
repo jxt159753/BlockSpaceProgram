@@ -13,6 +13,15 @@ record ShipSeat(int node, int slot) {
     // The first seat retains its saved node index. Additional seats use the upper bits of the same ID.
     private static final int NODE_BITS = 9; // Fits ShipDesign.MAX_MERGED_NODES.
     private static final int NODE_MASK = (1 << NODE_BITS) - 1;
+    private static final int CONTROL_CORE_SLOT = 1 << 20;
+
+    static ShipSeat controlCore(int node) {
+        return new ShipSeat(node, CONTROL_CORE_SLOT);
+    }
+
+    boolean isVirtual() {
+        return slot == CONTROL_CORE_SLOT;
+    }
 
     static ShipSeat fromId(int id) {
         return new ShipSeat(id & NODE_MASK, id >>> NODE_BITS);
@@ -34,12 +43,16 @@ record ShipSeat(int node, int slot) {
     }
 
     boolean existsIn(ShipDesign design) {
-        return node < design.nodes().size() && slot < count(design.nodes().get(node));
+        if (node >= design.nodes().size()) {
+            return false;
+        }
+        var part = design.nodes().get(node);
+        return isVirtual() ? part.controlCore() != null : slot < count(part);
     }
 
     @Nullable BlockPos hullBlock(ShipDesign design) {
         var part = design.nodes().get(node);
-        return part.hull() == null ? null : part.hullOrigin().offset(part.hull().commandSeats().get(slot).pos());
+        return isVirtual() || part.hull() == null ? null : part.hullOrigin().offset(part.hull().commandSeats().get(slot).pos());
     }
 
     @Nullable Direction forward(ShipDesign design) {
@@ -67,7 +80,8 @@ record ShipSeat(int node, int slot) {
     }
 
     @Nullable private Direction localFacing(ShipDesign.Node part) {
-        var seat = part.hull() == null ? bakedSeat(part) : part.hull().commandSeats().get(slot);
+        var seat = isVirtual() ? part.controlCore()
+                : part.hull() == null ? bakedSeat(part) : part.hull().commandSeats().get(slot);
         if (seat == null) {
             return null;
         }

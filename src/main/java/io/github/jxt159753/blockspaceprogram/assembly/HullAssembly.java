@@ -669,7 +669,7 @@ public final class HullAssembly {
         double nearest = Double.POSITIVE_INFINITY;
         for (int i = 0; i < nodes.size(); i++) {
             var node = nodes.get(i);
-            if (!node.isCommandPod()) {
+            if (!node.isControlNode()) {
                 continue;
             }
             double distance;
@@ -681,6 +681,10 @@ public final class HullAssembly {
                 distance = node.part().blocks().stream().filter(block -> block.state().is(PartType.COMMAND_SEATS))
                         .mapToDouble(block -> node.point(Vec3.atCenterOf(block.pos())).distanceToSqr(click))
                         .min().orElseGet(() -> node.bounds().getCenter().distanceToSqr(click));
+            }
+            var core = node.controlCore();
+            if (core != null) {
+                distance = Math.min(distance, node.point(Vec3.atCenterOf(core.pos())).distanceToSqr(click));
             }
             if (distance < nearest) {
                 closest = i;

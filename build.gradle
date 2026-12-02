@@ -215,3 +215,7 @@ if (providers.gradleProperty('shipBatchBuild').isPresent()) {
 if (providers.gradleProperty('fairingShapes').isPresent()) {
     apply from: 'experiments/fairing-shapes/fairing-shapes.gradle'
 }
+
+if (providers.gradleProperty('probeCore').isPresent()) {
+    apply from: 'experiments/probe-core/probe-core.gradle'
+}

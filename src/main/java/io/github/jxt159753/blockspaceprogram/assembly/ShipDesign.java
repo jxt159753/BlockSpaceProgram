@@ -211,6 +211,15 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
         return nodes.stream().filter(node -> node.hull() != null).mapToInt(node -> node.hull().size()).sum();
     }
 
+    public boolean hasWorkingControlCore(BitSet damaged) {
+        for (int index = 0; index < nodes.size(); index++) {
+            if (!damaged.get(index) && nodes.get(index).controlCore() != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public record Node(@Nullable BakedPart part, PartPose pose, int engineStage, int parachuteStage, @Nullable HullRegion hull,
                        @Nullable RevolvedShell shell) {
         private static final Node INVALID_SHELL = new Node(null, PartPose.ROOT, -1, -1, null, null);
@@ -297,6 +306,23 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
 
         boolean isCommandPod() {
             return hasType(PartType.COMMAND_POD);
+        }
+
+        boolean isControlNode() {
+            return isCommandPod() || controlCore() != null;
+        }
+
+        double controlPower() {
+            var properties = properties();
+            return properties == null ? 0 : properties.controlPower();
+        }
+
+        @Nullable BakedPart.StructureBlock controlCore() {
+            if (hull != null) {
+                return hull.controlCore();
+            }
+            return part == null ? null : part.blocks().stream().filter(block -> PartType.isProbeCore(block.state()))
+                    .findFirst().orElse(null);
         }
 
         boolean hasType(PartType type) {
@@ -514,9 +540,9 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
     private boolean hasBlueprintRoot() {
         if (hasHull()) {
             // Hull layouts retain their whole-block origin and may include docking links.
-            return nodes.stream().anyMatch(Node::isCommandPod);
+            return nodes.stream().anyMatch(Node::isControlNode);
         }
-        return !nodes.isEmpty() && nodes.getFirst().pose().equals(PartPose.ROOT) && nodes.getFirst().isCommandPod()
+        return !nodes.isEmpty() && nodes.getFirst().pose().equals(PartPose.ROOT) && nodes.getFirst().isControlNode()
                 && links.stream().noneMatch(Link::docking);
     }
 
