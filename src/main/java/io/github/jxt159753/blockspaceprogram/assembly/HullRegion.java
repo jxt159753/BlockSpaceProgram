@@ -7,6 +7,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart.StructureBlock;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartSummary;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import io.github.jxt159753.blockspaceprogram.part.TankCavity;
@@ -62,7 +63,7 @@ public final class HullRegion {
 
     static HullRegion capture(Map<BlockPos, BlockState> structure, BlockPos origin, Vec3 selection) {
         var blocks = structure.keySet().stream().sorted()
-                .map(pos -> new StructureBlock(pos.subtract(origin), FuelTankBlock.visibleState(structure.get(pos)))).toList();
+                .map(pos -> new StructureBlock(pos.subtract(origin), visibleState(structure.get(pos)))).toList();
         var summary = PartSummary.calculateHull(blocks).orElseThrow(() -> new IllegalStateException("Invalid hull properties"));
         var palette = new ArrayList<Material>();
         var lookup = new HashMap<BlockState, Integer>();
@@ -226,6 +227,10 @@ public final class HullRegion {
         return storage.hashCode();
     }
 
+    private static BlockState visibleState(BlockState state) {
+        return NoseConeBlock.visibleState(FuelTankBlock.visibleState(state));
+    }
+
     private record Storage(List<Material> palette, LongList positions, IntList indices, Optional<PartSummary> summary) {
         private Storage {
             palette = List.copyOf(palette);
@@ -241,7 +246,7 @@ public final class HullRegion {
         ).apply(instance, Material::new));
 
         Material {
-            state = FuelTankBlock.visibleState(state);
+            state = visibleState(state);
         }
     }
 }

@@ -77,8 +77,8 @@ final class AssemblyViewport {
         zoomFactor = Mth.clamp(zoomFactor * (float) Math.pow(1.2, amount), 0.45F, 6.0F);
     }
 
-    void showHull(ShipDesign design, boolean diagnoseFairings) {
-        hull = design.hasHull() ? new HullPreview(design, diagnoseFairings) : null;
+    void showHull(ShipDesign design, boolean diagnoseFairings, List<BlockPos> noseObstructions) {
+        hull = design.hasHull() ? new HullPreview(design, diagnoseFairings, noseObstructions) : null;
     }
 
     @Nullable

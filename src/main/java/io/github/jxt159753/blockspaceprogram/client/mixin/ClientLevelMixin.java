@@ -4,7 +4,7 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.client.LoadedSurface;
 import io.github.jxt159753.blockspaceprogram.client.PlanetSkyClient;
 import io.github.jxt159753.blockspaceprogram.client.ShipWrenchClient;
-import io.github.jxt159753.blockspaceprogram.client.WorldSmoothTanks;
+import io.github.jxt159753.blockspaceprogram.client.WorldHullShells;
 import io.github.jxt159753.blockspaceprogram.part.FairingPanelBlock;
 import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
 import io.github.jxt159753.blockspaceprogram.part.NozzleSegmentBlock;
@@ -33,13 +33,13 @@ abstract class ClientLevelMixin implements LevelTimeAccess {
         LoadedSurface.blockChanged(level, pos);
         if (oldState != newState) {
             ShipWrenchClient.blockChanged(level, pos);
-            WorldSmoothTanks.blockChanged(level, pos, oldState, newState);
+            WorldHullShells.blockChanged(level, pos, oldState, newState);
         }
     }
 
     @Inject(method = "unload", at = @At("TAIL"))
     private void bsp$unloadWorldTanks(LevelChunk chunk, CallbackInfo ci) {
-        WorldSmoothTanks.unloaded((ClientLevel) (Object) this, chunk.getPos());
+        WorldHullShells.unloaded((ClientLevel) (Object) this, chunk.getPos());
     }
 
     @Inject(method = "setBlocksDirty", at = @At("TAIL"))

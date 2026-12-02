@@ -186,7 +186,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         ShipDesign design = menu.design();
         if (hullRevision != menu.revision()) {
-            viewport.showHull(design, menu.isHullPreview());
+            viewport.showHull(design, menu.isHullPreview(), menu.noseObstructions());
             hullRevision = menu.revision();
         }
         if (design != shownDesign) {

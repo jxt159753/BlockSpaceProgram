@@ -3,8 +3,10 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings.Mode;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartTooltips;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -58,6 +60,12 @@ public final class ShipAssemblerItem extends Item {
         }
         if (settings.mode().usesScope()) {
             var state = level.getBlockState(pos);
+            if (NoseConeBlock.isVisible(state)) {
+                if (context.getPlayer() instanceof ServerPlayer player && !isHullEditLocked(level, pos)) {
+                    useOnNose(player, pos, state, settings);
+                }
+                return InteractionResult.sidedSuccess(level.isClientSide);
+            }
             if (!(state.getBlock() instanceof ConnectedHullBlock hull)) {
                 return InteractionResult.PASS;
             }
@@ -102,6 +110,22 @@ public final class ShipAssemblerItem extends Item {
 
     public static boolean isHullEditLocked(Level level, BlockPos pos) {
         return ModList.get().isLoaded("sable") && SableHullInteractions.inSubLevel(level, pos);
+    }
+
+    private static void useOnNose(ServerPlayer player, BlockPos pos, BlockState state, ShipWrenchSettings settings) {
+        var level = player.serverLevel();
+        var block = Map.of(pos, state);
+        switch (settings.mode()) {
+            case VIEW -> player.displayClientMessage(NoseConeAssembly.inspect(level, pos, state), true);
+            case SHAPE -> {
+                var next = state.getValue(NoseConeBlock.STYLE).next();
+                if (ConnectedHullBlock.edit(level, player, block, NoseConeBlock.STYLE, next)) {
+                    player.displayClientMessage(Component.translatable("wrench.blockspaceprogram.shape_changed", next.label()), true);
+                }
+            }
+            case PAINT -> ConnectedHullBlock.edit(level, player, block, NoseConeBlock.COLOR, settings.color());
+            default -> {}
+        }
     }
 
     private static void useOnHull(ServerPlayer player, BlockPos pos, BlockState state,

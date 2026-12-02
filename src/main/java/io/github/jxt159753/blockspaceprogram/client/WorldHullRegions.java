@@ -1,8 +1,17 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
+import static io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock.separationNormal;
+
+import io.github.jxt159753.blockspaceprogram.assembly.HullAssembly;
+import io.github.jxt159753.blockspaceprogram.assembly.NoseConeAssembly;
 import io.github.jxt159753.blockspaceprogram.assembly.SmoothTankHulls;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout.Match;
 import io.github.jxt159753.blockspaceprogram.part.SmoothTankLayout.Shell;
+import it.unimi.dsi.fastutil.longs.Long2IntMap;
+import it.unimi.dsi.fastutil.longs.Long2IntMaps;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
@@ -27,16 +36,18 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
-/** Tracks the loaded hulls around smooth tanks on the client thread. */
-final class WorldSmoothTankRegions {
+/** Tracks loaded hulls around world shells on the client thread. */
+final class WorldHullRegions {
     private static final Direction[] SIDES = Direction.values();
     private static final long FRAME_BUDGET_NS = 2_000_000;
     private static final int SEARCH_STEP = 128;
 
     final ClientLevel level;
+    final WorldNoseCones noses;
     private final LongSet loadedChunks = new LongOpenHashSet();
     private final LongLinkedOpenHashSet chunksToCheck = new LongLinkedOpenHashSet();
     private final Long2ObjectMap<LongSet> smoothByChunk = new Long2ObjectOpenHashMap<>();
+    private final Long2ObjectMap<LongSet> nosesByChunk = new Long2ObjectOpenHashMap<>();
     private final Long2ObjectMap<Region> regionsByCell = new Long2ObjectOpenHashMap<>();
     private final Long2ObjectMap<Set<Region>> regionsByChunk = new Long2ObjectOpenHashMap<>();
     private final Set<Region> indexed = new HashSet<>();
@@ -44,13 +55,20 @@ final class WorldSmoothTankRegions {
     private final Set<Region> visible = new HashSet<>();
     private final Set<Region> removed = new HashSet<>();
     private final Set<Region> added = new HashSet<>();
+    private final Long2IntMap publishedCuts = new Long2IntOpenHashMap();
+    private final LongSet changedCells = new LongOpenHashSet();
+    private final LongSet changedChunks = new LongOpenHashSet();
     private Visibility visibility = Visibility.EMPTY;
     private @Nullable Search search;
     private int limit;
+    private boolean smoothTanks;
+    private boolean fitNoses;
+    private boolean allNoseFitsDirty;
     private boolean checkViewRange;
 
-    WorldSmoothTankRegions(ClientLevel level) {
+    WorldHullRegions(ClientLevel level) {
         this.level = level;
+        noses = new WorldNoseCones(level);
     }
 
     void chunkChanged(ChunkPos chunk) {
@@ -64,20 +82,27 @@ final class WorldSmoothTankRegions {
     void blockChanged(BlockPos pos, BlockState before, BlockState after) {
         boolean wasSmooth = FuelTankBlock.isSmooth(before);
         boolean isSmooth = FuelTankBlock.isSmooth(after);
+        boolean wasNose = NoseConeBlock.isVisible(before);
+        boolean isNose = NoseConeBlock.isVisible(after);
         long cell = pos.asLong();
+        long chunk = chunkAt(pos);
         if (wasSmooth != isSmooth) {
-            long chunk = chunkAt(pos);
-            if (isSmooth) {
-                smoothByChunk.computeIfAbsent(chunk, key -> new LongOpenHashSet()).add(cell);
-            } else {
-                var marks = smoothByChunk.get(chunk);
-                if (marks != null && marks.remove(cell) && marks.isEmpty()) {
-                    smoothByChunk.remove(chunk);
-                }
+            updateMark(smoothByChunk, chunk, cell, isSmooth);
+        }
+        if (wasNose || isNose) {
+            updateMark(nosesByChunk, chunk, cell, isNose);
+            noses.track(cell, after);
+            if (wasNose && isNose) {
+                return; // Paint and style do not change the supporting layer or its cuts.
             }
         }
         if (limit == 0) {
             return;
+        }
+        if (fitNoses && (wasNose != isNose || before.getBlock() != after.getBlock()
+                || SmoothTankHulls.isHullBlock(level, pos, before) != SmoothTankHulls.isHullBlock(level, pos, after)
+                || separationNormal(before) != separationNormal(after))) {
+            changedCells.add(cell);
         }
         if (search != null && search.checked.contains(cell)) {
             restartSearch();
@@ -86,8 +111,19 @@ final class WorldSmoothTankRegions {
         for (var side : SIDES) {
             invalidate(regionsByCell.get(BlockPos.offset(cell, side)));
         }
-        if (isSmooth) {
+        if (smoothTanks && isSmooth || fitNoses && isNose) {
             seeds.add(cell);
+        }
+    }
+
+    private static void updateMark(Long2ObjectMap<LongSet> byChunk, long chunk, long cell, boolean present) {
+        if (present) {
+            byChunk.computeIfAbsent(chunk, key -> new LongOpenHashSet()).add(cell);
+            return;
+        }
+        var marks = byChunk.get(chunk);
+        if (marks != null && marks.remove(cell) && marks.isEmpty()) {
+            byChunk.remove(chunk);
         }
     }
 
@@ -96,13 +132,21 @@ final class WorldSmoothTankRegions {
             invalidate(region);
         }
         restartSearch();
-        smoothByChunk.values().forEach(seeds::addAll);
+        if (smoothTanks) {
+            smoothByChunk.values().forEach(seeds::addAll);
+        }
+        if (fitNoses) {
+            allNoseFitsDirty = true;
+            nosesByChunk.values().forEach(seeds::addAll);
+        }
     }
 
     /** Publish the whole replacement together, including every piece of a split hull. */
-    LongSet advance(int newLimit) {
-        if (limit != newLimit) {
+    LongSet advance(int newLimit, boolean newSmoothTanks, boolean newFitNoses) {
+        if (limit != newLimit || smoothTanks != newSmoothTanks || fitNoses != newFitNoses) {
             limit = newLimit;
+            smoothTanks = newSmoothTanks;
+            fitNoses = newFitNoses;
             invalidateAll();
         }
         if (checkViewRange) {
@@ -131,8 +175,8 @@ final class WorldSmoothTankRegions {
                     break;
                 }
                 long seed = seeds.removeFirstLong();
-                var marks = smoothByChunk.get(chunkAt(BlockPos.of(seed)));
-                if (marks != null && marks.contains(seed) && !regionsByCell.containsKey(seed)) {
+                long chunk = chunkAt(BlockPos.of(seed));
+                if (isSeed(chunk, seed) && !regionsByCell.containsKey(seed)) {
                     search = new Search(seed);
                 }
             }
@@ -144,6 +188,11 @@ final class WorldSmoothTankRegions {
         return search == null && seeds.isEmpty() && chunksToCheck.isEmpty() ? publish() : LongSet.of();
     }
 
+    private boolean isSeed(long chunk, long cell) {
+        return (smoothTanks && smoothByChunk.getOrDefault(chunk, LongSet.of()).contains(cell))
+                || (fitNoses && nosesByChunk.getOrDefault(chunk, LongSet.of()).contains(cell));
+    }
+
     private void refreshChunk(long key) {
         if (search != null && search.chunks.containsKey(key)) {
             restartSearch();
@@ -153,18 +202,47 @@ final class WorldSmoothTankRegions {
             List.copyOf(dependent).forEach(this::invalidate);
         }
         smoothByChunk.remove(key);
+        var previousNoses = nosesByChunk.remove(key);
         var chunk = loadedChunk(key);
+        if (fitNoses) {
+            changedChunks.add(key);
+        }
         if (chunk == null) {
             loadedChunks.remove(key);
+            if (previousNoses != null) {
+                previousNoses.forEach(noses::untrack);
+            }
             return;
         }
         loadedChunks.add(key);
         var marks = new LongOpenHashSet();
-        chunk.findBlocks(FuelTankBlock::isSmooth, (pos, state) -> marks.add(pos.asLong()));
+        var noseMarks = new LongOpenHashSet();
+        chunk.findBlocks(state -> FuelTankBlock.isSmooth(state) || NoseConeBlock.isVisible(state), (pos, state) -> {
+            long cell = pos.asLong();
+            if (NoseConeBlock.isVisible(state)) {
+                noseMarks.add(cell);
+                noses.track(cell, state);
+            } else {
+                marks.add(cell);
+            }
+        });
+        if (previousNoses != null) {
+            previousNoses.forEach((long cell) -> {
+                if (!noseMarks.contains(cell)) {
+                    noses.untrack(cell);
+                }
+            });
+        }
         if (!marks.isEmpty()) {
             smoothByChunk.put(key, marks);
-            if (limit > 0) {
+            if (smoothTanks) {
                 seeds.addAll(marks);
+            }
+        }
+        if (!noseMarks.isEmpty()) {
+            nosesByChunk.put(key, noseMarks);
+            if (fitNoses) {
+                seeds.addAll(noseMarks);
             }
         }
     }
@@ -173,6 +251,7 @@ final class WorldSmoothTankRegions {
         if (search != null) {
             seeds.add(search.seed);
             seeds.addAll(search.tanks);
+            seeds.addAll(search.noseMarkers);
             search = null;
         }
     }
@@ -181,7 +260,7 @@ final class WorldSmoothTankRegions {
         if (region == null || !indexed.remove(region)) {
             return;
         }
-        if (!added.remove(region) && !region.shells.isEmpty()) {
+        if (!added.remove(region) && region.hasShells()) {
             removed.add(region);
         }
         region.cells.forEach((long cell) -> regionsByCell.remove(cell));
@@ -193,32 +272,94 @@ final class WorldSmoothTankRegions {
             }
         });
         seeds.addAll(region.tanks);
+        seeds.addAll(region.noseMarkers);
     }
 
     private void index(Search result) {
-        if (result.tanks.isEmpty()) {
+        if (result.tanks.isEmpty() && result.noseMarkers.isEmpty()) {
             return;
         }
-        var shells = result.incomplete || result.cells.size() > limit ? List.<WorldShell>of()
+        boolean complete = !result.incomplete && result.cells.size() <= limit;
+        var shells = !complete || result.tanks.isEmpty() ? List.<WorldShell>of()
                 : SmoothTankHulls.worldShells(result.blocks).stream().map(WorldShell::new).toList();
-        var region = new Region(result.cells, result.tanks, new LongOpenHashSet(result.chunks.keySet()), shells);
+        var region = new Region(result.cells, result.tanks, result.noseMarkers, new LongOpenHashSet(result.chunks.keySet()), shells);
+        if (complete && !result.noseMarkers.isEmpty()) {
+            fitNoses(result.blocks, region);
+        }
         indexed.add(region);
         region.cells.forEach((long cell) -> regionsByCell.put(cell, region));
         region.chunks.forEach((long chunk) -> regionsByChunk.computeIfAbsent(chunk, key -> new HashSet<>()).add(region));
-        if (!shells.isEmpty()) {
+        if (region.hasShells()) {
             added.add(region);
         }
     }
 
+    private void fitNoses(Map<BlockPos, BlockState> structure, Region region) {
+        var cutFaces = HullAssembly.noseConeCuts(structure);
+        var cuts = new Long2IntOpenHashMap();
+        for (var cut : cutFaces) {
+            cuts.merge(cut.block().asLong(), 1 << cut.normal().ordinal(), (a, b) -> a | b);
+        }
+        region.noseCuts = cuts;
+        var edits = new LongOpenHashSet(changedCells);
+        // A cut can propagate into the support layer from a change several layers below it.
+        if (!publishedCuts.isEmpty() || !cuts.isEmpty()) {
+            region.cells.forEach((long cell) -> {
+                if (cuts.get(cell) != publishedCuts.get(cell)) {
+                    edits.add(cell);
+                }
+            });
+        }
+        var targets = new HashSet<BlockPos>();
+        region.noseMarkers.forEach((long marker) -> {
+            var previous = noses.match(marker);
+            if (previous == null || allNoseFitsDirty || touchesEdit(previous, edits)) {
+                targets.add(BlockPos.of(marker));
+            } else {
+                region.noseFits.put(marker, previous);
+            }
+        });
+        NoseConeAssembly.fit(structure, targets, cutFaces).forEach((pos, match) -> region.noseFits.put(pos.asLong(), match));
+    }
+
+    private boolean touchesEdit(Match match, LongSet edits) {
+        if (changedChunks.isEmpty() && edits.isEmpty()) {
+            return false;
+        }
+        for (var cell : match.dependencies()) {
+            if (edits.contains(BlockPos.asLong(cell.x(), cell.y(), cell.z()))
+                    || changedChunks.contains(ChunkPos.asLong(cell.x() >> 4, cell.z() >> 4))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private LongSet publish() {
+        changedCells.clear();
+        changedChunks.clear();
+        allNoseFitsDirty = false;
         if (removed.isEmpty() && added.isEmpty()) {
             return LongSet.of();
         }
         var edits = new Long2ObjectOpenHashMap<BitSet>();
         removed.forEach(region -> editVisibility(region, edits, false));
         added.forEach(region -> editVisibility(region, edits, true));
+        for (var region : removed) {
+            region.noseCuts.keySet().forEach((long cell) -> publishedCuts.remove(cell));
+            region.noseFits.keySet().forEach((long marker) -> {
+                var replacement = regionsByCell.get(marker);
+                if (replacement == null || !replacement.noseFits.containsKey(marker)) {
+                    noses.setMatch(marker, null);
+                }
+            });
+        }
+        for (var region : added) {
+            publishedCuts.putAll(region.noseCuts);
+            region.noseFits.forEach(noses::setMatch);
+        }
         visible.removeAll(removed);
-        visible.addAll(added);
+        added.stream().filter(region -> !region.shells.isEmpty()).forEach(visible::add);
         removed.clear();
         added.clear();
 
@@ -298,6 +439,7 @@ final class WorldSmoothTankRegions {
         private final LongSet checked = new LongOpenHashSet();
         private final LongSet cells = new LongOpenHashSet();
         private final LongSet tanks = new LongOpenHashSet();
+        private final LongSet noseMarkers = new LongOpenHashSet();
         private final LongArrayFIFOQueue pending = new LongArrayFIFOQueue();
         private final Long2ObjectMap<LevelChunk> chunks = new Long2ObjectOpenHashMap<>();
         private final Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
@@ -333,8 +475,12 @@ final class WorldSmoothTankRegions {
                 }
                 invalidate(regionsByCell.get(cell));
                 cells.add(cell);
-                if (FuelTankBlock.isSmooth(state)) {
+                if (smoothTanks && FuelTankBlock.isSmooth(state)) {
                     tanks.add(cell);
+                    seeds.remove(cell);
+                }
+                if (fitNoses && NoseConeBlock.isVisible(state)) {
+                    noseMarkers.add(cell);
                     seeds.remove(cell);
                 }
                 if (cells.size() <= limit) {
@@ -355,14 +501,22 @@ final class WorldSmoothTankRegions {
     static final class Region {
         private final LongSet cells;
         private final LongSet tanks;
+        private final LongSet noseMarkers;
         private final LongSet chunks;
         final List<WorldShell> shells;
+        private final Long2ObjectMap<Match> noseFits = new Long2ObjectOpenHashMap<>();
+        private Long2IntMap noseCuts = Long2IntMaps.EMPTY_MAP;
 
-        private Region(LongSet cells, LongSet tanks, LongSet chunks, List<WorldShell> shells) {
+        private Region(LongSet cells, LongSet tanks, LongSet noseMarkers, LongSet chunks, List<WorldShell> shells) {
             this.cells = cells;
             this.tanks = tanks;
+            this.noseMarkers = noseMarkers;
             this.chunks = chunks;
             this.shells = shells;
+        }
+
+        private boolean hasShells() {
+            return !shells.isEmpty() || !noseFits.isEmpty();
         }
     }
 

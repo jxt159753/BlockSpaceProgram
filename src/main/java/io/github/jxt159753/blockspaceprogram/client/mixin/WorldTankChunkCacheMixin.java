@@ -1,6 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.client.mixin;
 
-import io.github.jxt159753.blockspaceprogram.client.WorldSmoothTanks;
+import io.github.jxt159753.blockspaceprogram.client.WorldHullShells;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
 import org.spongepowered.asm.mixin.Final;
@@ -16,6 +16,6 @@ abstract class WorldTankChunkCacheMixin {
 
     @Inject(method = {"updateViewCenter", "updateViewRadius"}, at = @At("TAIL"))
     private void bsp$viewRangeChanged(CallbackInfo callback) {
-        WorldSmoothTanks.viewRangeChanged(level);
+        WorldHullShells.viewRangeChanged(level);
     }
 }

@@ -2,9 +2,11 @@ package io.github.jxt159753.blockspaceprogram.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
-import io.github.jxt159753.blockspaceprogram.client.WorldSmoothTankRegions.Visibility;
+import io.github.jxt159753.blockspaceprogram.client.WorldHullRegions.Visibility;
 import io.github.jxt159753.blockspaceprogram.client.mixin.LevelRendererDirtySectionAccessor;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeStyles;
 import it.unimi.dsi.fastutil.longs.LongSet;
+import java.util.Set;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -19,6 +21,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
@@ -26,12 +29,12 @@ import net.neoforged.neoforge.event.level.ChunkEvent;
 import org.jetbrains.annotations.Nullable;
 
 @EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID, value = Dist.CLIENT)
-public final class WorldSmoothTanks {
-    private static @Nullable WorldSmoothTankRegions regions;
+public final class WorldHullShells {
+    private static @Nullable WorldHullRegions regions;
     private static volatile Snapshot snapshot = new Snapshot(null, Visibility.EMPTY);
     private static LongSet immediateRebuilds = LongSet.of();
 
-    private WorldSmoothTanks() {}
+    private WorldHullShells() {}
 
     static Visibility visibility(BlockAndTintGetter view) {
         var current = snapshot;
@@ -40,9 +43,12 @@ public final class WorldSmoothTanks {
                 ? Visibility.EMPTY : current.visibility();
     }
 
-    private static @Nullable WorldSmoothTankRegions forLevel(@Nullable ClientLevel level) {
+    private static @Nullable WorldHullRegions forLevel(@Nullable ClientLevel level) {
         if (snapshot.level() != level) {
-            regions = level == null ? null : new WorldSmoothTankRegions(level);
+            if (regions != null) {
+                regions.noses.close();
+            }
+            regions = level == null ? null : new WorldHullRegions(level);
             snapshot = new Snapshot(level, Visibility.EMPTY);
         }
         return regions;
@@ -81,6 +87,21 @@ public final class WorldSmoothTanks {
     }
 
     @SubscribeEvent
+    public static void disconnected(ClientPlayerNetworkEvent.LoggingOut event) {
+        NoseConeStyles.resetClient();
+    }
+
+    static void reloadMeshes() {
+        if (regions != null) {
+            regions.noses.reloadMeshes();
+        }
+    }
+
+    static Set<BlockPos> noseCells(ClientLevel level, BlockPos pos) {
+        return regions != null && regions.level == level ? regions.noses.cells(pos) : Set.of(pos);
+    }
+
+    @SubscribeEvent
     public static void beforeFrame(RenderFrameEvent.Pre event) {
         var game = Minecraft.getInstance();
         var cache = forLevel(game.level);
@@ -88,7 +109,10 @@ public final class WorldSmoothTanks {
         if (cache == null) {
             return;
         }
-        var changed = cache.advance(ShipClientConfig.WORLD_TANK_SHELLS.get() ? BlockSpaceProgram.maxHullBlocks() : 0);
+        boolean smoothTanks = ShipClientConfig.WORLD_TANK_SHELLS.get();
+        boolean fitNoses = ShipClientConfig.WORLD_NOSE_SHELLS.get();
+        var changed = cache.advance(smoothTanks || fitNoses ? BlockSpaceProgram.maxHullBlocks() : 0, smoothTanks, fitNoses);
+        cache.noses.advance(fitNoses);
         if (!changed.isEmpty()) {
             immediateRebuilds = changed;
             snapshot = new Snapshot(cache.level, cache.visibility());
@@ -138,6 +162,7 @@ public final class WorldSmoothTanks {
         if (drawn) {
             buffers.endBatch(Sheets.cutoutBlockSheet());
         }
+        regions.noses.draw(poses, camera, frustum, shadow);
     }
 
     private record Snapshot(@Nullable ClientLevel level, Visibility visibility) {}

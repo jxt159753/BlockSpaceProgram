@@ -8,7 +8,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import io.github.jxt159753.blockspaceprogram.client.PlanetSkyClient;
-import io.github.jxt159753.blockspaceprogram.client.WorldSmoothTanks;
+import io.github.jxt159753.blockspaceprogram.client.WorldHullShells;
 import net.minecraft.client.Camera;
 import net.minecraft.client.PrioritizeChunkUpdates;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -33,7 +33,7 @@ abstract class LevelRendererMixin {
             "Lnet/minecraft/client/OptionInstance;get()Ljava/lang/Object;"))
     private Object bsp$rebuildWorldTankSections(Object priority, @Local SectionRenderDispatcher.RenderSection section) {
         // Swap the old block mesh in the frame that publishes the replacement shell.
-        return WorldSmoothTanks.replacesTerrainThisFrame(section.getOrigin())
+        return WorldHullShells.replacesTerrainThisFrame(section.getOrigin())
                 ? PrioritizeChunkUpdates.PLAYER_AFFECTED : priority;
     }
 
