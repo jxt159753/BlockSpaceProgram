@@ -290,8 +290,8 @@ public final class SableShipFlight implements ShipFlightControl {
 
     static SableShipFlight spawn(AssembledShipEntity ship, ServerLevel level, ShipDesign design,
             ShipFlightState state, Vector3dc origin, Quaterniondc orientation) {
-        var body = ShipCollisionBody.spawn(level, ship.getName().getString(), state.cells(), state.hull(), state.airMass(),
-                origin, orientation);
+        var blocks = SmoothTankHulls.plotBlocks(design, state.hull());
+        var body = ShipCollisionBody.spawn(level, ship.getName().getString(), state.cells(), blocks, state.airMass(), origin, orientation);
         var tag = new CompoundTag();
         tag.putUUID(OWNER, ship.getUUID());
         body.subLevel().setUserDataTag(tag);
@@ -336,7 +336,7 @@ public final class SableShipFlight implements ShipFlightControl {
         }
         var state = savedState(ship, design, savedPropellant, savedStage);
         var body = new ShipCollisionBody(container, subLevel, origin);
-        body.restoreBlocks(state.cells(), state.hull(), state.airMass());
+        body.restoreBlocks(state.cells(), SmoothTankHulls.plotBlocks(design, state.hull()), state.airMass());
         var flight = new SableShipFlight(ship, body, state, design, true);
         flight.setAttitudeMode(AttitudeMode.HOLD);
         return flight;

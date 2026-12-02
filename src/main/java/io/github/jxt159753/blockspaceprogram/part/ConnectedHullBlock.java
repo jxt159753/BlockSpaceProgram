@@ -7,6 +7,7 @@ import java.util.ArrayDeque;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
@@ -33,7 +34,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
 public abstract class ConnectedHullBlock extends Block {
-    public static final EnumProperty<Shape> SHAPE = EnumProperty.create("shape", Shape.class);
+    public static final EnumProperty<Shape> SHAPE = EnumProperty.create("shape", Shape.class, Shape.SQUARE, Shape.ROUNDED);
     public static final EnumProperty<DyeColor> COLOR = EnumProperty.create("color", DyeColor.class);
     private static final Direction[] DIRECTIONS = Direction.values();
     private static final Direction[] HORIZONTAL = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
@@ -43,12 +44,20 @@ public abstract class ConnectedHullBlock extends Block {
     protected ConnectedHullBlock(Properties properties, String messagePrefix) {
         super(properties);
         this.messagePrefix = messagePrefix;
-        registerDefaultState(defaultBlockState().setValue(SHAPE, Shape.SQUARE).setValue(COLOR, DyeColor.WHITE));
+        registerDefaultState(defaultBlockState().setValue(shapeProperty(), Shape.SQUARE).setValue(COLOR, DyeColor.WHITE));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(SHAPE, COLOR);
+        builder.add(shapeProperty(), COLOR);
+    }
+
+    protected EnumProperty<Shape> shapeProperty() {
+        return SHAPE;
+    }
+
+    public static Shape shape(BlockState state) {
+        return state.getValue(((ConnectedHullBlock) state.getBlock()).shapeProperty());
     }
 
     @Override
@@ -58,7 +67,10 @@ public abstract class ConnectedHullBlock extends Block {
             var clicked = context.getClickedPos().relative(context.getClickedFace().getOpposite());
             var neighbor = context.getLevel().getBlockState(clicked);
             if (inheritsAppearance(neighbor.getBlock())) {
-                return state.setValue(SHAPE, neighbor.getValue(SHAPE)).setValue(COLOR, neighbor.getValue(COLOR));
+                var shape = shape(FuelTankBlock.visibleState(neighbor));
+                var property = shapeProperty();
+                return state.setValue(property, property.getPossibleValues().contains(shape) ? shape : Shape.ROUNDED)
+                        .setValue(COLOR, neighbor.getValue(COLOR));
             }
         }
         return state;
@@ -106,13 +118,38 @@ public abstract class ConnectedHullBlock extends Block {
 
     public static <T extends Comparable<T>> boolean edit(ServerLevel level, Player player,
             Map<BlockPos, BlockState> blocks, Property<T> property, T value) {
+        return edit(level, player, blocks, state -> state.setValue(property, value));
+    }
+
+    public static void editShape(ServerLevel level, Player player, Map<BlockPos, BlockState> blocks, BlockState target) {
+        var targetShape = ((ConnectedHullBlock) target.getBlock()).shapeProperty();
+        var next = nextShape(target);
+        boolean changed = edit(level, player, blocks, state -> {
+            var property = ((ConnectedHullBlock) state.getBlock()).shapeProperty();
+            return state.setValue(property, property == targetShape ? next : nextShape(state));
+        });
+        if (changed) {
+            player.displayClientMessage(Component.translatable("wrench.blockspaceprogram.shape_changed", next.label()), true);
+        }
+    }
+
+    private static Shape nextShape(BlockState state) {
+        return switch (shape(state)) {
+            case SQUARE -> Shape.ROUNDED;
+            case ROUNDED -> state.hasProperty(FuelTankBlock.TANK_SHAPE) ? Shape.SMOOTH : Shape.SQUARE;
+            case SMOOTH, HIDDEN -> Shape.SQUARE;
+        };
+    }
+
+    private static boolean edit(ServerLevel level, Player player, Map<BlockPos, BlockState> blocks,
+            UnaryOperator<BlockState> operation) {
         if (!canEdit(level, player, blocks.keySet())) {
             return false;
         }
         boolean changed = false;
         for (var entry : blocks.entrySet()) {
             var state = entry.getValue();
-            var updated = state.setValue(property, value);
+            var updated = operation.apply(state);
             if (updated != state) {
                 changed |= level.setBlock(entry.getKey(), updated, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE);
             }

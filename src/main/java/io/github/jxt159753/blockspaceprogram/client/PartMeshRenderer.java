@@ -1,5 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
+import com.google.common.cache.CacheBuilder;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
@@ -12,6 +13,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
+import io.github.jxt159753.blockspaceprogram.assembly.SmoothTankHulls;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedShell;
 import java.nio.ByteBuffer;
@@ -21,7 +23,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.IntUnaryOperator;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LightTexture;
@@ -67,6 +71,8 @@ public final class PartMeshRenderer {
                     .createCompositeState(false));
 
     private static final Map<Object, Mesh> MESHES = new LinkedHashMap<>(16, 0.75F, true);
+    private static final Map<ShipDesign, SmoothTankHulls.Layout> SMOOTH_TANKS =
+            CacheBuilder.newBuilder().weakKeys().<ShipDesign, SmoothTankHulls.Layout>build().asMap();
     private static long cachedBytes;
     private static ShaderInstance cutoutShader;
 
@@ -92,14 +98,33 @@ public final class PartMeshRenderer {
     }
 
     static void renderHull(ShipDesign design, PoseStack poses, MultiBufferSource buffers, int light) {
-        renderMesh(hullMesh(design), poses, buffers, light);
+        var tanks = smoothTanks(design);
+        renderMesh(hullMesh(design, tanks.covered()), poses, buffers, light);
+        renderSmoothTanks(tanks, poses, buffers, node -> light);
+    }
+
+    static SmoothTankHulls.Layout smoothTanks(ShipDesign design) {
+        return SMOOTH_TANKS.computeIfAbsent(design, SmoothTankHulls::layout);
+    }
+
+    static void renderSmoothTanks(SmoothTankHulls.Layout tanks, PoseStack poses, MultiBufferSource buffers,
+            IntUnaryOperator light) {
+        for (var tank : tanks.shells()) {
+            var shell = tank.shell();
+            var mesh = getMesh(shell, 0, (cutout, translucent) -> SmoothTankMesh.bake(shell, cutout));
+            poses.pushPose();
+            poses.translate(shell.axis().x(), shell.baseY(), shell.axis().z());
+            renderMesh(mesh, poses, buffers, light.applyAsInt(tank.node()));
+            poses.popPose();
+        }
     }
 
     static HandoffHull bakeHandoffHull(ShipDesign design) {
         var blocks = new ArrayList<BakedPart.StructureBlock>(design.hullBlockCount());
         int[] ends = new int[design.nodes().size()];
+        var covered = smoothTanks(design).covered();
         for (int index = 0; index < ends.length; index++) {
-            addHullBlocks(design.nodes().get(index), blocks);
+            addHullBlocks(design.nodes().get(index), blocks, covered);
             ends[index] = blocks.size();
         }
         // Keep neighbors across node boundaries for face culling and connected models.
@@ -119,20 +144,25 @@ public final class PartMeshRenderer {
         return new HandoffHull(meshes);
     }
 
-    private static Mesh hullMesh(ShipDesign design) {
+    private static Mesh hullMesh(ShipDesign design, Set<BlockPos> covered) {
         return getMesh(design, design.hullBlockCount(), (cutout, translucent) -> {
             var blocks = new ArrayList<BakedPart.StructureBlock>();
             for (var node : design.nodes()) {
-                addHullBlocks(node, blocks);
+                addHullBlocks(node, blocks, covered);
             }
             bakeBlocks(hullView(design, blocks), false, cutout, translucent);
         });
     }
 
-    private static void addHullBlocks(ShipDesign.Node node, List<BakedPart.StructureBlock> blocks) {
+    private static void addHullBlocks(ShipDesign.Node node, List<BakedPart.StructureBlock> blocks, Set<BlockPos> covered) {
         if (node.hull() != null) {
             var origin = BlockPos.containing(node.pose().position());
-            node.hull().forEachBlock((pos, state) -> blocks.add(new BakedPart.StructureBlock(origin.offset(pos), state)));
+            node.hull().forEachBlock((pos, state) -> {
+                var cell = origin.offset(pos);
+                if (!covered.contains(cell)) {
+                    blocks.add(new BakedPart.StructureBlock(cell, state));
+                }
+            });
         }
     }
 

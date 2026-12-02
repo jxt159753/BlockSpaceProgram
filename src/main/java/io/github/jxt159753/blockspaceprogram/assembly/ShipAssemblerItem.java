@@ -115,8 +115,7 @@ public final class ShipAssemblerItem extends Item {
         var blocks = selection.blocks();
         switch (settings.mode()) {
             case VIEW -> player.displayClientMessage(hull.selectionStatus(blocks.values()), true);
-            case SHAPE -> ConnectedHullBlock.edit(level, player, blocks, ConnectedHullBlock.SHAPE,
-                    state.getValue(ConnectedHullBlock.SHAPE).next());
+            case SHAPE -> ConnectedHullBlock.editShape(level, player, blocks, state);
             case PAINT -> ConnectedHullBlock.edit(level, player, blocks, ConnectedHullBlock.COLOR, settings.color());
             default -> {}
         }

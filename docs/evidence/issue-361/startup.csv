@@ -1,0 +1,7 @@
+commit,sample,seconds_to_title_screen,rss_mib,fuel_tank_states,separator_tank_states,interstage_shroud_states,fairing_panel_states
+be20013,1,28.747,1339.92,32,192,192,32
+6c02e7d,1,27.575,1327.17,64,384,192,32
+be20013,2,29.048,1246.30,32,192,192,32
+6c02e7d,2,35.065,1293.88,64,384,192,32
+be20013,3,28.761,1302.96,32,192,192,32
+6c02e7d,3,32.102,1349.00,64,384,192,32
