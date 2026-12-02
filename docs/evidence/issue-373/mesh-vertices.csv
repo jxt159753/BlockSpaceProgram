@@ -1,0 +1,13 @@
+style,diameter_m,vertices
+ogive,1,4064
+ogive,3,5216
+ogive,5,6512
+cone,1,4288
+cone,3,5152
+cone,5,6016
+blunt,1,4704
+blunt,3,5696
+blunt,5,6464
+dome,1,4096
+dome,3,5152
+dome,5,5824

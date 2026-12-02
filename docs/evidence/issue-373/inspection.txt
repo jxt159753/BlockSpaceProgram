@@ -1,0 +1,47 @@
+square-1: OGIVE,white,D=1.0000,H=1.5000,mass=16.7118,cd=0.3000,cells=1,axis=(16.5, 73.0, 60.5)
+drag=11637.5000,collision_cells=0,blocked=0
+square-2: OGIVE,white,D=2.0000,H=3.0000,mass=66.8471,cd=0.3000,cells=8,axis=(37.0, 73.0, 61.0)
+drag=42262.5000,collision_cells=7,blocked=0
+square-3: OGIVE,white,D=3.0000,H=4.5000,mass=150.4061,cd=0.3000,cells=20,axis=(56.5, 73.0, 60.5)
+drag=100450.0000,collision_cells=19,blocked=0
+square-5: OGIVE,white,D=5.0000,H=7.5000,mass=417.7947,cd=0.3000,cells=87,axis=(76.5, 73.0, 60.5)
+drag=273787.5000,collision_cells=86,blocked=0
+rounded-1: OGIVE,white,D=1.0000,H=1.5000,mass=16.7118,cd=0.3000,cells=1,axis=(16.5, 73.0, 82.5)
+drag=11637.5000,collision_cells=0,blocked=0
+rounded-2: OGIVE,white,D=2.0000,H=3.0000,mass=66.8471,cd=0.3000,cells=8,axis=(37.0, 73.0, 83.0)
+drag=42262.5000,collision_cells=7,blocked=0
+rounded-3: OGIVE,white,D=3.0000,H=4.5000,mass=150.4061,cd=0.3000,cells=20,axis=(56.5, 73.0, 82.5)
+drag=100450.0000,collision_cells=19,blocked=0
+rounded-5: OGIVE,white,D=5.0000,H=7.5000,mass=417.7947,cd=0.3000,cells=87,axis=(76.5, 73.0, 82.5)
+drag=273787.5000,collision_cells=86,blocked=0
+ogive: OGIVE,white,D=3.0000,H=4.5000,mass=150.4061,cd=0.3000,cells=20,axis=(16.5, 73.0, 34.5)
+drag=100450.0000,collision_cells=19,blocked=0
+cone: CONE,white,D=3.0000,H=3.0000,mass=83.0702,cd=0.4000,cells=7,axis=(36.5, 73.0, 34.5)
+drag=117600.0000,collision_cells=6,blocked=0
+blunt: BLUNT,white,D=3.0000,H=2.1921,mass=76.5562,cd=0.5000,cells=6,axis=(56.5, 73.0, 34.5)
+drag=134750.0000,collision_cells=5,blocked=0
+dome: DOME,white,D=3.0000,H=1.8000,mass=80.1793,cd=0.6000,cells=10,axis=(76.5, 73.0, 34.5)
+drag=151900.0000,collision_cells=9,blocked=0
+rectangle: OGIVE,white,D=1.0000,H=1.5000,mass=16.7118,cd=0.3000,cells=1,axis=(-3.5, 73.0, 12.5)
+Nose cone at -4, 73, 12 uses a 1 m diameter because its layer is not a solid square.
+drag=281137.5000,collision_cells=0,blocked=0
+off_center: OGIVE,white,D=1.0000,H=1.5000,mass=16.7118,cd=0.3000,cells=1,axis=(-22.5, 73.0, 12.5)
+Nose cone at -23, 73, 12 uses a 1 m diameter because it is off center.
+drag=207637.5000,collision_cells=0,blocked=0
+multiple: OGIVE,white,D=1.0000,H=1.5000,mass=16.7118,cd=0.3000,cells=1,axis=(-3.5, 73.0, 32.5)
+OGIVE,red,D=1.0000,H=1.5000,mass=16.7118,cd=0.3000,cells=1,axis=(-2.5, 73.0, 32.5)
+Nose cones on the layer at -4, 73, 32 use a 1 m diameter.
+drag=194775.0000,collision_cells=0,blocked=0
+boosters: OGIVE,white,D=3.0000,H=4.5000,mass=150.4061,cd=0.3000,cells=20,axis=(-23.5, 73.0, 32.5)
+OGIVE,light_blue,D=1.0000,H=1.5000,mass=16.7118,cd=0.3000,cells=1,axis=(-25.5, 73.0, 32.5)
+OGIVE,light_blue,D=1.0000,H=1.5000,mass=16.7118,cd=0.3000,cells=1,axis=(-21.5, 73.0, 32.5)
+drag=123725.0000,collision_cells=19,blocked=0
+blocked: 1 cells obstruct the nose cone. Remove the highlighted obstructions to assemble.
+OGIVE,white,D=5.0000,H=7.5000,mass=417.7947,cd=0.3000,cells=87,axis=(-3.5, 73.0, 52.5)
+drag=273787.5000,collision_cells=85,blocked=1
+baked: 1 cells obstruct the nose cone. Remove the highlighted obstructions to assemble.
+OGIVE,white,D=5.0000,H=7.5000,mass=417.7947,cd=0.3000,cells=87,axis=(-23.5, 73.0, 52.5)
+drag=273787.5000,collision_cells=86,blocked=1
+aero-ogive: OGIVE,white,D=3.0000,H=4.5000,mass=150.4061,cd=0.3000,cells=20,axis=(80.5, 76.0, 12.5)
+drag=100450.0000,collision_cells=19,blocked=0
+aero-bare: drag=220500.0000,collision_cells=0,blocked=0
