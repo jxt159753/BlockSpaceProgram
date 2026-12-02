@@ -1,0 +1,23 @@
+{
+  "column": [
+    "[Ring[y=0.0, radius=1.5], Ring[y=6.0, radius=1.5]]"
+  ],
+  "odd": [
+    "[Ring[y=0.0, radius=2.5], Ring[y=1.0, radius=2.5], Ring[y=2.0, radius=1.5], Ring[y=3.0, radius=1.5], Ring[y=4.0, radius=0.5], Ring[y=6.0, radius=0.5]]"
+  ],
+  "even": [
+    "[Ring[y=0.0, radius=2.0], Ring[y=1.0, radius=2.0], Ring[y=2.0, radius=1.0], Ring[y=4.0, radius=1.0]]"
+  ],
+  "cut": [
+    "[Ring[y=0.0, radius=1.5], Ring[y=3.0, radius=1.5]]",
+    "[Ring[y=0.0, radius=1.5], Ring[y=3.0, radius=1.5]]"
+  ],
+  "invalid": [
+    "[Ring[y=0.0, radius=1.5], Ring[y=2.0, radius=1.5]]",
+    "[Ring[y=0.0, radius=1.5], Ring[y=3.0, radius=1.5]]"
+  ],
+  "outside-marker": [
+    "[Ring[y=0.0, radius=1.5], Ring[y=2.0, radius=1.5]]",
+    "[Ring[y=0.0, radius=1.5], Ring[y=2.0, radius=1.5]]"
+  ]
+}
