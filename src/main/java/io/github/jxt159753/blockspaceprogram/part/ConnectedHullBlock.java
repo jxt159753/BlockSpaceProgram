@@ -7,6 +7,7 @@ import java.util.ArrayDeque;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -165,6 +166,33 @@ public abstract class ConnectedHullBlock extends Block {
         if (layer && !supportsLayer(state)) {
             return Selection.rejected(Component.translatable("wrench.blockspaceprogram.layer_vertical"));
         }
+        return collect(level, start, state, layer ? HORIZONTAL : DIRECTIONS, layer ? -1 : groupLimit, messagePrefix,
+                (current, neighbor, side) -> connectsTo(current, neighbor, side) && (!layer || canSelectLayer(neighbor)));
+    }
+
+    public static Selection collectLayer(Level level, BlockPos start, BlockState state, int limit,
+            Predicate<BlockState> allowed, String messagePrefix) {
+        if (!canSelectLayer(state)) {
+            return Selection.rejected(Component.translatable("wrench.blockspaceprogram.layer_vertical"));
+        }
+        return collect(level, start, state, HORIZONTAL, limit, messagePrefix,
+                (current, neighbor, side) -> allowed.test(neighbor) && canSelectLayer(neighbor)
+                        && connectsInLayer(current, neighbor, side));
+    }
+
+    private static boolean canSelectLayer(BlockState state) {
+        return !(state.getBlock() instanceof ConnectedHullBlock hull) || hull.supportsLayer(state);
+    }
+
+    private static boolean connectsInLayer(BlockState state, BlockState neighbor, Direction side) {
+        if (state.getBlock() instanceof ConnectedHullBlock hull) {
+            return hull.connectsTo(state, neighbor, side);
+        }
+        return neighbor.is(state.getBlock()) || state.is(TankWallProperties.WALLS) && neighbor.is(TankWallProperties.WALLS);
+    }
+
+    private static Selection collect(Level level, BlockPos start, BlockState state, Direction[] directions,
+            int limit, String messagePrefix, Connection connection) {
         var blocks = new HashMap<BlockPos, BlockState>();
         // Use loaded chunks on both sides so previewing or editing never loads terrain.
         var chunks = new Long2ObjectOpenHashMap<LevelChunk>();
@@ -172,7 +200,6 @@ public abstract class ConnectedHullBlock extends Block {
         blocks.put(start, state);
         pending.add(start);
         var next = new BlockPos.MutableBlockPos();
-        var directions = layer ? HORIZONTAL : DIRECTIONS;
         while (!pending.isEmpty()) {
             var pos = pending.remove();
             var current = blocks.get(pos);
@@ -193,12 +220,11 @@ public abstract class ConnectedHullBlock extends Block {
                     chunks.put(chunkKey, chunk);
                 }
                 var neighbor = chunk.getBlockState(next);
-                if (!connectsTo(current, neighbor, side)
-                        || layer && neighbor.getBlock() instanceof ConnectedHullBlock hull && !hull.supportsLayer(neighbor)) {
+                if (!connection.connects(current, neighbor, side)) {
                     continue;
                 }
-                if (!layer && blocks.size() == groupLimit) {
-                    return Selection.rejected(Component.translatable(messagePrefix + ".limit", groupLimit));
+                if (blocks.size() == limit) {
+                    return Selection.rejected(Component.translatable(messagePrefix + ".limit", limit));
                 }
                 var adjacent = next.immutable();
                 blocks.put(adjacent, neighbor);
@@ -206,6 +232,10 @@ public abstract class ConnectedHullBlock extends Block {
             }
         }
         return new Selection(blocks, null);
+    }
+
+    private interface Connection {
+        boolean connects(BlockState state, BlockState neighbor, Direction side);
     }
 
     public record Selection(Map<BlockPos, BlockState> blocks, @Nullable Component error) {
