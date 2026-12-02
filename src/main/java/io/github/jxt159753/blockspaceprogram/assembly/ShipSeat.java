@@ -1,11 +1,13 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
+import com.mojang.math.OctahedralGroup;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart.StructureBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Quaterniond;
 
 record ShipSeat(int node, int slot) {
     // The first seat retains its saved node index. Additional seats use the upper bits of the same ID.
@@ -42,18 +44,36 @@ record ShipSeat(int node, int slot) {
 
     @Nullable Direction forward(ShipDesign design) {
         var part = design.nodes().get(node);
-        var seat = part.hull() == null ? bakedSeat(part) : part.hull().commandSeats().get(slot);
-        if (seat == null) {
-            return null;
-        }
-        var state = seat.state();
-        var facing = state.getOptionalValue(BlockStateProperties.HORIZONTAL_FACING)
-                .or(() -> state.getOptionalValue(BlockStateProperties.FACING)).orElse(null);
+        var facing = localFacing(part);
         if (facing == null || !facing.getAxis().isHorizontal()) {
             return null;
         }
         var forward = part.pose().rotation().rotate(facing);
         return forward.getAxis().isHorizontal() ? forward : null;
+    }
+
+    Quaterniond rotationInShip(ShipDesign design) {
+        var part = design.nodes().get(node);
+        return rotationInShip(part.pose().rotation(), localFacing(part));
+    }
+
+    static Quaterniond rotationInShip(OctahedralGroup nodeRotation, @Nullable Direction facing) {
+        var rotation = new Quaterniond(PartPose.orientation(nodeRotation)).normalize();
+        if (facing == null || !facing.getAxis().isHorizontal()) {
+            return rotation;
+        }
+        // Apply the seat's yaw in the node's axes. North (-Z) is the neutral seat facing.
+        return rotation.rotateY(Math.toRadians(Direction.NORTH.toYRot() - facing.toYRot()));
+    }
+
+    @Nullable private Direction localFacing(ShipDesign.Node part) {
+        var seat = part.hull() == null ? bakedSeat(part) : part.hull().commandSeats().get(slot);
+        if (seat == null) {
+            return null;
+        }
+        var state = seat.state();
+        return state.getOptionalValue(BlockStateProperties.HORIZONTAL_FACING)
+                .or(() -> state.getOptionalValue(BlockStateProperties.FACING)).orElse(null);
     }
 
     @Nullable static StructureBlock bakedSeat(ShipDesign.Node node) {

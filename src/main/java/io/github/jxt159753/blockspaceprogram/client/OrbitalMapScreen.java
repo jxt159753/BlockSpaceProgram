@@ -12,6 +12,7 @@ import io.github.jxt159753.blockspaceprogram.client.ClientOrbitalState.ManeuverP
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapLabels.Rect;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.Contact;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.Handle;
+import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.ManeuverHit;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.MarkerKey;
 import io.github.jxt159753.blockspaceprogram.orbit.CelestialBody;
 import io.github.jxt159753.blockspaceprogram.orbit.ManeuverBudget;
@@ -76,6 +77,7 @@ final class OrbitalMapScreen extends Screen {
     private static final int JUMP_Y = BUTTON_Y + BUTTON_HEIGHT + 3;
     private static final int MAP_TOP = JUMP_Y + BUTTON_HEIGHT + 3;
     private static final long DOUBLE_CLICK_MS = 350;
+    private static final double PAN_DRAG_THRESHOLD = 3;
     private static final int MAX_NODES = 8;
     private static final double MIN_NODE_GAP = 1;
     private static final Pattern DECIMAL = Pattern.compile("[+-]?[0-9]*(?:[.,][0-9]*)?");
@@ -127,16 +129,17 @@ final class OrbitalMapScreen extends Screen {
     @Nullable private OrbitalPlanner.TransferWindow window;
     @Nullable private Double phase;
     @Nullable private ManeuverResult feedback;
-    @Nullable private Contact lastContact;
+    @Nullable private Object lastMapClick;
     @Nullable private MarkerKey selectedMarker;
-    private long lastContactMillis;
+    private long lastMapClickMillis;
     private boolean updatingFields;
     private boolean awaitingServer;
     private boolean shipPicked;
     private int mapPress = -1;
     private boolean rotating;
     private boolean dragged;
-    private boolean pressedManeuver;
+    @Nullable private PanPress panPress;
+    @Nullable private ManeuverHit pressedManeuver;
     @Nullable private Handle draggingHandle;
     @Nullable private Track<ResourceLocation> dragPath;
 
@@ -147,6 +150,8 @@ final class OrbitalMapScreen extends Screen {
     @Override
     protected void init() {
         boolean first = mapBounds == null;
+        clearMapPress();
+        lastMapClick = null;
         menu = null;
         panelWidth = Math.clamp(width / 3, 139, 210);
         panelLeft = width - panelWidth - 8;
@@ -639,6 +644,7 @@ final class OrbitalMapScreen extends Screen {
     @Override
     public boolean mouseClicked(double x, double y, int button) {
         if (menu != null) {
+            lastMapClick = null;
             if (menu.isMouseOver(x, y)) {
                 menu.mouseClicked(x, y, button);
             } else {
@@ -646,24 +652,35 @@ final class OrbitalMapScreen extends Screen {
             }
             return true;
         }
-        if (button == 0 && panelLayout != null && panelLayout.onScrollbar(x, y)) {
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && panelLayout != null && panelLayout.onScrollbar(x, y)) {
+            lastMapClick = null;
             panelScrolling = true;
             scrollPanel(panelLayout.scrollAt(y));
             return true;
         }
-        if (inMap(x, y) && (button == 0 || button == 1)) {
+        if (inMap(x, y) && (button == GLFW.GLFW_MOUSE_BUTTON_LEFT || button == GLFW.GLFW_MOUSE_BUTTON_RIGHT
+                || button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE)) {
             if (getFocused() instanceof EditBox) {
                 setFocused(null);
                 refreshFields(ClientOrbitalState.orbitSeconds(0));
             }
+            clearMapPress();
             mapPress = button;
             dragged = false;
-            var maneuver = button == 0 ? scene.maneuverAt(x, y) : null;
-            pressedManeuver = maneuver != null && burns.contains(maneuver.burn());
-            if (pressedManeuver) {
+            if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE || button == GLFW.GLFW_MOUSE_BUTTON_LEFT && hasShiftDown()) {
+                var contact = button == GLFW.GLFW_MOUSE_BUTTON_LEFT ? scene.contactAt(x, y) : null;
+                panPress = new PanPress(x, y, scene.panAnchor(x, y), contact);
+                lastMapClick = null;
+                return true;
+            }
+            var maneuver = button == GLFW.GLFW_MOUSE_BUTTON_LEFT ? scene.maneuverAt(x, y) : null;
+            if (maneuver != null && burns.contains(maneuver.burn())) {
+                pressedManeuver = maneuver;
                 selectBurn(maneuver.burn());
                 rotating = false;
-                lastContact = null;
+                if (maneuver.handle() != null) {
+                    lastMapClick = null;
+                }
                 if (canEdit(ClientOrbitalState.orbitSeconds(0))) {
                     draggingHandle = maneuver.handle();
                     if (draggingHandle == null) {
@@ -672,10 +689,14 @@ final class OrbitalMapScreen extends Screen {
                 }
                 return true;
             }
-            rotating = button == 1 || scene.contactAt(x, y) == null && scene.markerAt(x, y) == null
+            rotating = button == GLFW.GLFW_MOUSE_BUTTON_RIGHT || scene.contactAt(x, y) == null && scene.markerAt(x, y) == null
                     && !Double.isFinite(orbitAt(x, y));
+            if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+                lastMapClick = null;
+            }
             return true;
         }
+        lastMapClick = null;
         boolean handled = super.mouseClicked(x, y, button);
         if (menu != null) {
             // The parent sets focus to the button after its click callback opens the menu.
@@ -683,6 +704,17 @@ final class OrbitalMapScreen extends Screen {
             setDragging(false);
         }
         return handled;
+    }
+
+    private void clearMapPress() {
+        if (panPress != null) {
+            scene.releasePan();
+            panPress = null;
+        }
+        mapPress = -1;
+        pressedManeuver = null;
+        dragPath = null;
+        draggingHandle = null;
     }
 
     private boolean inMap(double x, double y) {
@@ -697,8 +729,7 @@ final class OrbitalMapScreen extends Screen {
     private void clickMap(double x, double y) {
         var hit = scene.contactAt(x, y);
         if (hit != null && hasShiftDown()) {
-            setTarget(hit.equals(target) ? null : hit);
-            lastContact = null;
+            toggleTarget(hit);
             return;
         }
         if (hit != null && hit.ship() != null) {
@@ -708,8 +739,12 @@ final class OrbitalMapScreen extends Screen {
         } else {
             var mark = scene.markerAt(x, y);
             if (mark != null) {
-                selectedMarker = mark.equals(selectedMarker) ? null : mark;
-                lastContact = null;
+                if (mapDoubleClick(mark)) {
+                    selectedMarker = mark;
+                    scene.centerOn(mark);
+                } else {
+                    selectedMarker = mark.equals(selectedMarker) ? null : mark;
+                }
                 return;
             }
             var selected = selectedView();
@@ -717,19 +752,27 @@ final class OrbitalMapScreen extends Screen {
                 double seconds = orbitAt(x, y);
                 if (Double.isFinite(seconds) && canAdd(seconds)) {
                     changeNode(null, new Burn(seconds, draft == null ? OrbitVector.ZERO : draft.deltaV()));
-                    lastContact = null;
+                    lastMapClick = null;
                     return;
                 }
             }
         }
-        long clickMillis = System.nanoTime() / 1_000_000;
-        if (hit != null && hit.equals(lastContact) && clickMillis - lastContactMillis <= DOUBLE_CLICK_MS) {
+        if (mapDoubleClick(hit)) {
             scene.focus(hit);
-            lastContact = null;
-        } else {
-            lastContact = hit;
-            lastContactMillis = clickMillis;
         }
+    }
+
+    private void toggleTarget(Contact hit) {
+        setTarget(hit.equals(target) ? null : hit);
+        lastMapClick = null;
+    }
+
+    private boolean mapDoubleClick(@Nullable Object hit) {
+        long now = System.nanoTime() / 1_000_000;
+        boolean repeated = hit != null && hit.equals(lastMapClick) && now - lastMapClickMillis <= DOUBLE_CLICK_MS;
+        lastMapClick = repeated ? null : hit;
+        lastMapClickMillis = now;
+        return repeated;
     }
 
     @Override
@@ -738,12 +781,20 @@ final class OrbitalMapScreen extends Screen {
             menu.mouseDragged(x, y, button, dx, dy);
             return true;
         }
-        if (panelScrolling && button == 0 && panelLayout != null) {
+        if (panelScrolling && button == GLFW.GLFW_MOUSE_BUTTON_LEFT && panelLayout != null) {
             scrollPanel(panelLayout.scrollAt(y));
             return true;
         }
         if (mapPress == button) {
+            if (panPress != null) {
+                if (dragged || button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE || panPress.beyondThreshold(x, y)) {
+                    scene.pan(panPress.anchor(), x, y);
+                    dragged = true;
+                }
+                return true;
+            }
             dragged = true;
+            lastMapClick = null;
             if (rotating) {
                 scene.rotate(dx, dy);
             } else if (canEdit(ClientOrbitalState.orbitSeconds(0))) {
@@ -768,20 +819,34 @@ final class OrbitalMapScreen extends Screen {
             menu.mouseReleased(x, y, button);
             return true;
         }
-        if (panelScrolling && button == 0) {
+        if (panelScrolling && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             panelScrolling = false;
             return true;
         }
         if (mapPress == button) {
-            mapPress = -1;
-            dragPath = null;
-            draggingHandle = null;
-            if (button == 0 && !dragged && !pressedManeuver && inMap(x, y)) {
-                clickMap(x, y);
+            var press = panPress;
+            var maneuver = pressedManeuver;
+            clearMapPress();
+            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && !dragged && inMap(x, y)) {
+                if (press != null) {
+                    if (press.contact() != null && !press.beyondThreshold(x, y)) {
+                        toggleTarget(press.contact());
+                    }
+                } else if (maneuver == null) {
+                    clickMap(x, y);
+                } else if (maneuver.handle() == null && burns.contains(maneuver.burn()) && mapDoubleClick(maneuver.burn())) {
+                    scene.centerOn(maneuver.burn());
+                }
             }
             return true;
         }
         return super.mouseReleased(x, y, button);
+    }
+
+    private record PanPress(double x, double y, @Nullable OrbitVector anchor, @Nullable Contact contact) {
+        boolean beyondThreshold(double mouseX, double mouseY) {
+            return Math.hypot(mouseX - x, mouseY - y) > PAN_DRAG_THRESHOLD;
+        }
     }
 
     @Override
@@ -869,9 +934,8 @@ final class OrbitalMapScreen extends Screen {
         menu = addWidget(new TargetMenu(choices, menuTop, menuHeight, rowHeight));
         setFocused(menu);
         setDragging(false);
-        mapPress = -1;
-        dragPath = null;
-        draggingHandle = null;
+        clearMapPress();
+        lastMapClick = null;
         panelScrolling = false;
     }
 
@@ -889,6 +953,9 @@ final class OrbitalMapScreen extends Screen {
 
     private void setTarget(@Nullable Contact hit) {
         if (hit == null || !selectedShipEquals(hit.ship())) {
+            if (!Objects.equals(target, hit)) {
+                scene.targetChanged();
+            }
             target = hit;
             selectedMarker = null;
             refresh(true);
@@ -905,6 +972,7 @@ final class OrbitalMapScreen extends Screen {
         if (Objects.equals(id, selectedShip)) {
             return;
         }
+        scene.stopCentering();
         selectedShip = id;
         if (target != null && selectedShipEquals(target.ship())) {
             target = null;
@@ -950,6 +1018,9 @@ final class OrbitalMapScreen extends Screen {
     private void changeNode(@Nullable Burn old, @Nullable Burn next) {
         if (Objects.equals(old, next)) {
             return;
+        }
+        if (old != null) {
+            scene.replaceBurn(old, next);
         }
         selectedBurn = next;
         if (livePlan == null) {
