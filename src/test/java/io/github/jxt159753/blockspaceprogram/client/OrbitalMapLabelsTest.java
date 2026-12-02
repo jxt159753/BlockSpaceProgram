@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
 
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapLabels.Priority;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapLabels.Rect;
@@ -41,5 +42,19 @@ public class OrbitalMapLabelsTest {
         var node = new Request(Component.literal("Node"), Priority.NODE, -1, positions);
         var placed = OrbitalMapLabels.place(VIEW, List.of(node), handles, rect -> false);
         assertEquals(Rect.at(57, 57, 15, 9), placed.getFirst().bounds());
+    }
+
+    @Test
+    public void identicalShortLabelsKeepTheirOwnMarkerRequests() {
+        var firstPosition = Rect.at(12, 12, 16, 9);
+        var secondPosition = Rect.at(60, 12, 16, 9);
+        var entry = new Request(Component.literal("SOI"), Priority.SOI, -1, List.of(firstPosition));
+        var exit = new Request(Component.literal("SOI"), Priority.SOI, -1, List.of(firstPosition, secondPosition));
+
+        var placed = OrbitalMapLabels.place(VIEW, List.of(entry, exit), List.of(), rect -> false);
+
+        assertSame(entry, placed.get(0).request());
+        assertSame(exit, placed.get(1).request());
+        assertEquals(secondPosition, placed.get(1).bounds());
     }
 }
