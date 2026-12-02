@@ -1,8 +1,11 @@
 package io.github.jxt159753.blockspaceprogram.compat.iris.clouds;
 
 import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -11,12 +14,12 @@ import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
 public final class ShaderPackClouds {
-    public static final double HIDDEN_CLOUD_HEIGHT = 100_000;
+    public static final double HIDDEN_CLOUD_HEIGHT = readCloudHeight();
 
     private ShaderPackClouds() {
     }
 
-    public static boolean canLiftClouds(@Nullable ClientLevel level) {
+    public static boolean canOverrideCloudHeight(@Nullable ClientLevel level) {
         ResourceLocation airless = airlessDimension(level);
         if (airless == null) return false;
         Map<?, ?> dimensions = IrisDimensions.current();
@@ -28,6 +31,15 @@ public final class ShaderPackClouds {
         if (airlessDimension(level) == null) return false;
         Map<?, ?> dimensions = IrisDimensions.current();
         return dimensions != null && dimensions.containsKey(IrisDimensions.END);
+    }
+
+    private static double readCloudHeight() {
+        try (var resource = ShaderPackClouds.class.getResourceAsStream("/bsp_shader_pack_cloud_height.txt")) {
+            if (resource == null) throw new IllegalStateException("Missing experimental shader cloud height");
+            return Double.parseDouble(new String(resource.readAllBytes(), StandardCharsets.UTF_8).strip());
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not read the experimental shader cloud height", e);
+        }
     }
 
     private static @Nullable ResourceLocation airlessDimension(@Nullable ClientLevel level) {

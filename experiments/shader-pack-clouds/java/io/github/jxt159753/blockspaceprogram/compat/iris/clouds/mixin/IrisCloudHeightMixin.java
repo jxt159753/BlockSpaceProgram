@@ -18,7 +18,7 @@ abstract class IrisCloudHeightMixin {
         if (!"cloudHeight".equals(args.get(1))) return;
 
         DoubleSupplier original = args.get(2);
-        DoubleSupplier height = () -> ShaderPackClouds.canLiftClouds(Minecraft.getInstance().level)
+        DoubleSupplier height = () -> ShaderPackClouds.canOverrideCloudHeight(Minecraft.getInstance().level)
                 ? ShaderPackClouds.HIDDEN_CLOUD_HEIGHT : original.getAsDouble();
         args.set(2, height);
     }
