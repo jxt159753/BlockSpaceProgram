@@ -6,6 +6,8 @@
 
 ## 打包与复测
 
+正式版内置卫星已在 `data/blockspaceprogram/ship_flight/moon.json` 写入同一组数值。复测原型时，先检出 PR #351 的合并提交 `67113bcb82de6cac04d73bfd2bc016fe4e786bc5`，再按下列步骤打包。 [原型合并提交](https://github.com/jxt159753/BlockSpaceProgram/commit/67113bcb82de6cac04d73bfd2bc016fe4e786bc5)
+
 ```powershell
 .\gradlew.bat build
 .\gradlew.bat -PmoonAlbedo moonAlbedoPack

@@ -204,10 +204,6 @@ if (providers.gradleProperty('orbitMap3d').isPresent()) {
     apply from: 'experiments/orbit-map-3d/orbit-map-3d.gradle'
 }
 
-if (providers.gradleProperty('moonAlbedo').isPresent()) {
-    apply from: 'experiments/moon-albedo/moon-albedo.gradle'
-}
-
 if (providers.gradleProperty('seamlessHandoff').isPresent()) {
     apply from: 'experiments/seamless-handoff/seamless-handoff.gradle'
 }

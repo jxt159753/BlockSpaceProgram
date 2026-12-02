@@ -8,5 +8,11 @@
   "orbit_handoff": {
     "ascent_altitude": 1500,
     "descent_altitude": 1000
+  },
+  "appearance": {
+    "moon_surface": {
+      "highland_color": [0.526, 0.526, 0.526],
+      "mare_color": [0.30508, 0.30508, 0.30508]
+    }
   }
 }
