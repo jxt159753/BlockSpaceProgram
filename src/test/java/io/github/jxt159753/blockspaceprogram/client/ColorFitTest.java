@@ -1,4 +1,4 @@
-package io.github.jxt159753.blockspaceprogram.client.tint;
+package io.github.jxt159753.blockspaceprogram.client;
 
 import static org.junit.Assert.assertEquals;
 

@@ -1,4 +1,4 @@
-package io.github.jxt159753.blockspaceprogram.client.tint;
+package io.github.jxt159753.blockspaceprogram.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.nio.ByteOrder;
@@ -68,7 +68,6 @@ final class GpuMoments {
 
     @Nullable Sample poll(int generation) {
         if (pending == 0) return null;
-        long start = System.nanoTime();
         var slot = slots[oldest];
         int status = GL32.glClientWaitSync(slot.fence, 0, 0);
         if (status == GL32.GL_TIMEOUT_EXPIRED) return null;
@@ -76,7 +75,8 @@ final class GpuMoments {
         slot.fence = 0;
         oldest = (oldest + 1) % slots.length;
         pending--;
-        if (status == GL32.GL_WAIT_FAILED || slot.generation != generation) return null;
+        if ((status != GL32.GL_ALREADY_SIGNALED && status != GL32.GL_CONDITION_SATISFIED)
+                || slot.generation != generation) return null;
 
         double[] sums = new double[ColorFit.MOMENT_COUNT];
         GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, slot.pbo);
@@ -97,8 +97,7 @@ final class GpuMoments {
         } finally {
             GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, 0);
         }
-        long end = System.nanoTime();
-        return new Sample(sums, slot.sampledAt, end - start, end - slot.sampledAt);
+        return new Sample(sums, slot.sampledAt);
     }
 
     void close() {
@@ -110,7 +109,7 @@ final class GpuMoments {
         GL30.glDeleteFramebuffers(framebuffer);
     }
 
-    record Sample(double[] sums, long sampledAt, long cpuReadNanos, long latencyNanos) {}
+    record Sample(double[] sums, long sampledAt) {}
 
     private static final class Slot {
         final int pbo;

@@ -1,9 +1,8 @@
-package io.github.jxt159753.blockspaceprogram.client.tint;
+package io.github.jxt159753.blockspaceprogram.client;
 
 /** Per-channel least squares in the color space of the composited framebuffer. */
 record ColorFit(Channel red, Channel green, Channel blue) {
     static final int MOMENT_COUNT = 20;
-    static final ColorFit IDENTITY = new ColorFit(Channel.IDENTITY, Channel.IDENTITY, Channel.IDENTITY);
 
     static ColorFit solve(double[] moments) {
         double count = moments[15];
@@ -38,8 +37,6 @@ record ColorFit(Channel red, Channel green, Channel blue) {
     }
 
     record Channel(float gain, float offset, float rms) {
-        private static final Channel IDENTITY = new Channel(1, 0, 0);
-
         private Channel lerp(Channel target, double alpha) {
             return new Channel((float) (gain + alpha * (target.gain - gain)),
                     (float) (offset + alpha * (target.offset - offset)), target.rms);

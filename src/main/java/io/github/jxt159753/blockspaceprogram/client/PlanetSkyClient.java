@@ -332,12 +332,19 @@ public final class PlanetSkyClient {
         var target = Minecraft.getInstance().getMainRenderTarget();
         // Let the globe's shell take over from the ground gradient as the air thins.
         float skyDensity = AscentSky.skyDensity(density, globeOpacity);
-        float starBrightness = setView(new Matrix4f(view).invert().mul(new Matrix4f(projection).invert()),
+        var clipToWorld = new Matrix4f(view).invert().mul(new Matrix4f(projection).invert());
+        float starBrightness = setView(clipToWorld,
                 target.width, target.height, sun, pole, seconds, density, skyDensity, weather, horizon);
-        var air = appearance(dimension).atmosphere();
+        var appearance = appearance(dimension);
+        var air = appearance.atmosphere();
         setColor("AmbientExtinction", air.extinction());
         shader.safeGetUniform("LunarHaloStrength").set(air.halo());
-        if (afterShaderPack) {
+        // The DH compositor owns tinting while integrated, including the fade to zero when it stops drawing.
+        float tint = afterShaderPack && distantTerrain == null && region == null && globeOpacity > 0
+                && ShaderPackTint.available() ? appearance.shaderPackTint() : 0;
+        if (tint > 0) {
+            ShaderPackTint.bindVanillaLayer(target);
+        } else if (afterShaderPack) {
             // Shader packs can replace sky colors during composition. The main target still has world depth.
             RenderSystem.enableDepthTest();
             RenderSystem.depthFunc(GL11.GL_LEQUAL);
@@ -366,10 +373,17 @@ public final class PlanetSkyClient {
                 drawBody(new Disc(hasAtmosphere ? LOCAL_ATMOSPHERIC_GLOBE : LOCAL_AIRLESS_GLOBE, NADIR,
                         new Vec3(0, 1, 0), radius, distance, altitude, dimension, planet, 0), false);
             }
+            if (tint > 0) {
+                ShaderPackTint.composeVanilla(target, clipToWorld, horizon, tint);
+            }
         } finally {
             RenderSystem.disableBlend();
             RenderSystem.defaultBlendFunc();
             RenderSystem.depthMask(true);
+            if (tint > 0) {
+                target.bindWrite(true);
+                RenderSystem.enableDepthTest();
+            }
             if (afterShaderPack) {
                 GL11.glDepthRange(0, 1);
             }

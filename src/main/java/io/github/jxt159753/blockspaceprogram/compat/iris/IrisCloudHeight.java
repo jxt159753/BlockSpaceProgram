@@ -5,7 +5,6 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.function.DoubleSupplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
@@ -50,13 +49,11 @@ public final class IrisCloudHeight {
     }
 
     private static final class IrisDimensions {
-        private static final Method GET_CURRENT_PACK;
         private static final Method GET_DIMENSION_MAP;
         private static final Constructor<?> DIMENSION_ID;
 
         static {
             try {
-                GET_CURRENT_PACK = Class.forName("net.irisshaders.iris.Iris").getMethod("getCurrentPack");
                 GET_DIMENSION_MAP = Class.forName("net.irisshaders.iris.shaderpack.ShaderPack")
                         .getMethod("getDimensionMap");
                 DIMENSION_ID = Class.forName("net.irisshaders.iris.shaderpack.materialmap.NamespacedId")
@@ -68,8 +65,8 @@ public final class IrisCloudHeight {
 
         private static @Nullable Map<?, ?> currentMappings() {
             try {
-                var pack = (Optional<?>) GET_CURRENT_PACK.invoke(null);
-                return pack.isPresent() ? (Map<?, ?>) GET_DIMENSION_MAP.invoke(pack.get()) : null;
+                var pack = IrisCompat.currentPack();
+                return pack == null ? null : (Map<?, ?>) GET_DIMENSION_MAP.invoke(pack);
             } catch (ReflectiveOperationException e) {
                 throw new IllegalStateException("Could not read the current Iris dimension mappings", e);
             }

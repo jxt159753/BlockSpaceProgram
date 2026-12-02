@@ -29,7 +29,8 @@ void main() {
             }
             vec3 ray;
             if (vanilla) {
-                ray = (ClipToWorld * vec4(2.0 * uv - 1.0, 1.0, 1.0)).xyz;
+                vec2 ndc = 2.0 * (vec2(pixel) + 0.5) / size - 1.0;
+                ray = (ClipToWorld * vec4(ndc, 1.0, 1.0)).xyz;
             } else {
                 if (HasDistantDepth == 0) continue;
                 vec2 lodSize = vec2(textureSize(DistantDepth, 0));

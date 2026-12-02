@@ -164,9 +164,10 @@ public record PlanetFlightProperties(double seaLevel, double radius, double surf
     }
 
     public record Appearance(SurfaceMap surfaceMap, MoonSurface moonSurface, AtmosphereAppearance atmosphere,
-                             float cloudOpacity, float waterGlintStrength, float surfaceDetailStrength) {
+                             float cloudOpacity, float waterGlintStrength, float surfaceDetailStrength,
+                             float shaderPackTint) {
         public static final Appearance DEFAULT = new Appearance(SurfaceMap.DEFAULT, MoonSurface.DEFAULT,
-                AtmosphereAppearance.DEFAULT, 0.90F, 1, 1);
+                AtmosphereAppearance.DEFAULT, 0.90F, 1, 1, 1);
 
         public static final Codec<Appearance> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 SurfaceMap.CODEC.optionalFieldOf("surface_map", DEFAULT.surfaceMap()).forGetter(Appearance::surfaceMap),
@@ -174,7 +175,8 @@ public record PlanetFlightProperties(double seaLevel, double radius, double surf
                 AtmosphereAppearance.CODEC.optionalFieldOf("atmosphere", DEFAULT.atmosphere()).forGetter(Appearance::atmosphere),
                 UNIT.optionalFieldOf("cloud_opacity", DEFAULT.cloudOpacity()).forGetter(Appearance::cloudOpacity),
                 STRENGTH.optionalFieldOf("water_glint_strength", DEFAULT.waterGlintStrength()).forGetter(Appearance::waterGlintStrength),
-                STRENGTH.optionalFieldOf("surface_detail_strength", DEFAULT.surfaceDetailStrength()).forGetter(Appearance::surfaceDetailStrength)
+                STRENGTH.optionalFieldOf("surface_detail_strength", DEFAULT.surfaceDetailStrength()).forGetter(Appearance::surfaceDetailStrength),
+                UNIT.optionalFieldOf("shader_pack_tint", DEFAULT.shaderPackTint()).forGetter(Appearance::shaderPackTint)
         ).apply(instance, Appearance::new));
     }
 

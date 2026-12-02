@@ -2,7 +2,9 @@ package io.github.jxt159753.blockspaceprogram.compat.iris;
 
 import io.github.jxt159753.blockspaceprogram.client.PlanetSkyClient;
 import java.lang.reflect.Method;
+import java.util.Optional;
 import java.util.function.BooleanSupplier;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 
@@ -19,6 +21,14 @@ public final class IrisCompat {
 
     public static boolean isRenderingShadowPass() {
         return SHADOW_PASS.getAsBoolean();
+    }
+
+    public static @Nullable Object currentPack() {
+        try {
+            return ((Optional<?>) CurrentPack.GET.invoke(null)).orElse(null);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Could not read the current Iris shader pack", e);
+        }
     }
 
     public static Matrix4fc surfaceModelView(Matrix4fc orbitalView) {
@@ -40,6 +50,18 @@ public final class IrisCompat {
             };
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("Could not access the Iris shader pack API", e);
+        }
+    }
+
+    private static final class CurrentPack {
+        private static final Method GET;
+
+        static {
+            try {
+                GET = Class.forName("net.irisshaders.iris.Iris").getMethod("getCurrentPack");
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException("Could not access the current Iris shader pack", e);
+            }
         }
     }
 }

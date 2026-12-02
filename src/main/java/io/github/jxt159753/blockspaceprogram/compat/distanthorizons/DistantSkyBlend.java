@@ -11,6 +11,7 @@ import com.seibel.distanthorizons.api.DhApi;
 import com.seibel.distanthorizons.api.enums.config.EDhApiDepthRange;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.client.PlanetSkyClient;
+import io.github.jxt159753.blockspaceprogram.client.ShaderPackTint;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import net.minecraft.client.Minecraft;
@@ -59,6 +60,10 @@ final class DistantSkyBlend {
         RenderSystem.disableBlend();
         try {
             drawn = PlanetSkyClient.renderPostSky(event, false);
+            if (drawn) {
+                ShaderPackTint.prepareDistant(event, scene, layer, shader, horizonY, opacity,
+                        new ShaderPackTint.DistantDepth(depth.payload, distantClipToWorld, depthMin, farDepth));
+            }
         } finally {
             scene.bindWrite(true);
             RenderSystem.enableDepthTest();
@@ -97,6 +102,9 @@ final class DistantSkyBlend {
     }
 
     void close() {
-        if (layer != null) layer.destroyBuffers();
+        if (layer != null) {
+            layer.destroyBuffers();
+            layer = null;
+        }
     }
 }

@@ -7,6 +7,10 @@ uniform mat4 DistantClipToWorld;
 uniform vec2 DistantEdgeRange;
 uniform float HorizonY;
 uniform float Opacity;
+uniform mat4 TintClipToWorld;
+uniform vec3 TintGain;
+uniform vec3 TintOffset;
+uniform float TintStrength;
 in vec2 skyUv;
 out vec4 fragColor;
 
@@ -27,5 +31,12 @@ void main() {
     if (alpha == 0.0) {
         discard;
     }
-    fragColor = vec4(texture(SkyLayer, skyUv).rgb * alpha, alpha);
+    vec3 color = texture(SkyLayer, skyUv).rgb;
+    if (TintStrength > 0.0 && depth == DistantDepthRange.y) {
+        vec3 ray = (TintClipToWorld * vec4(2.0 * skyUv - 1.0, 1.0, 1.0)).xyz;
+        if (normalize(ray).y <= HorizonY) {
+            color = mix(color, clamp(TintGain * color + TintOffset, 0.0, 1.0), TintStrength);
+        }
+    }
+    fragColor = vec4(color * alpha, alpha);
 }

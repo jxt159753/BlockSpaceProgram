@@ -1,5 +1,5 @@
 {
-  "vertex": "blockspaceprogram:shader_pack_tint",
+  "vertex": "blockspaceprogram:distant_sky_blend",
   "fragment": "blockspaceprogram:shader_pack_tint_moments",
   "attributes": ["Position"],
   "samplers": [
