@@ -265,6 +265,7 @@ def build():
                 for name in ("paint", "band", "cap", "marked_paint", "marked_cap", "inner")}
     texture("fuel_tank_paint", lambda x, z: 216 + brushed(x, z))
     texture("fuel_tank_band", lambda x, z: 76 + brushed(x, z))
+    texture("fuel_tank_rim", lambda x, z: 241 + brushed(x, z))
     texture("fuel_tank_cap", plate)
     texture("fuel_tank_marked_paint", lambda x, z: (73 if abs(z - 0.5) < 1 / 64 else 216) + brushed(x, z))
     texture("fuel_tank_marked_cap", lambda x, z: 53 + brushed(x, z)

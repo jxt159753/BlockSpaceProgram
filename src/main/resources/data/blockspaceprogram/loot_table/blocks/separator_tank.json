@@ -6,7 +6,21 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "blockspaceprogram:separator_tank"
+          "name": "blockspaceprogram:separator_tank",
+          "functions": [
+            {
+              "function": "minecraft:copy_state",
+              "block": "blockspaceprogram:separator_tank",
+              "properties": ["shape"],
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "blockspaceprogram:separator_tank",
+                  "properties": {"shape": "smooth"}
+                }
+              ]
+            }
+          ]
         }
       ],
       "conditions": [

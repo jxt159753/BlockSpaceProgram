@@ -10,12 +10,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.item.DyeItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.fml.ModList;
 
@@ -29,12 +29,15 @@ public final class ShipAssemblerItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         var settings = ShipWrenchSettings.get(stack);
-        tooltip.add(Component.translatable("wrench.blockspaceprogram.settings", settings.mode().label(), settings.scope().label())
-                .withStyle(ChatFormatting.GRAY));
+        var summary = settings.mode() == Mode.ROTATE
+                ? Component.translatable("wrench.blockspaceprogram.rotation_settings", settings.mode().label(),
+                        settings.scope().label(), settings.direction().label())
+                : Component.translatable("wrench.blockspaceprogram.settings", settings.mode().label(), settings.scope().label());
+        tooltip.add(summary.withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("tooltip.blockspaceprogram.ship_assembler.usage.1", Component.keybind(WHEEL_KEY))
                 .withStyle(ChatFormatting.GRAY));
         if (PartTooltips.appendDescription(tooltip, "ship_assembler", 0)) {
-            for (int line = 2; line <= 6; line++) {
+            for (int line = 2; line <= 7; line++) {
                 tooltip.add(PartTooltips.text("ship_assembler.usage." + line));
             }
         } else {
@@ -47,6 +50,12 @@ public final class ShipAssemblerItem extends Item {
         var settings = ShipWrenchSettings.get(stack);
         var level = context.getLevel();
         var pos = context.getClickedPos();
+        if (settings.mode() == Mode.ROTATE) {
+            if (context.getPlayer() instanceof ServerPlayer player) {
+                rotate(player, pos, settings);
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
         if (settings.mode().usesScope()) {
             var state = level.getBlockState(pos);
             if (!(state.getBlock() instanceof ConnectedHullBlock hull)) {
@@ -106,36 +115,25 @@ public final class ShipAssemblerItem extends Item {
         var blocks = selection.blocks();
         switch (settings.mode()) {
             case VIEW -> player.displayClientMessage(hull.selectionStatus(blocks.values()), true);
-            case SHAPE -> ConnectedHullBlock.edit(level, player, blocks, ConnectedHullBlock.SHAPE,
-                    state.getValue(ConnectedHullBlock.SHAPE).next());
-            case PAINT -> {
-                ItemStack dye = ItemStack.EMPTY;
-                if (!player.getAbilities().instabuild) {
-                    var dyeItem = DyeItem.byColor(settings.color());
-                    dye = findDye(player, dyeItem);
-                    if (dye.isEmpty()) {
-                        player.displayClientMessage(Component.translatable("wrench.blockspaceprogram.missing_dye",
-                                dyeItem.getDescription()), true);
-                        return;
-                    }
-                }
-                if (ConnectedHullBlock.edit(level, player, blocks, ConnectedHullBlock.COLOR, settings.color())) {
-                    dye.consume(1, player);
-                    player.getInventory().setChanged();
-                }
-            }
+            case SHAPE -> ConnectedHullBlock.editShape(level, player, blocks, state);
+            case PAINT -> ConnectedHullBlock.edit(level, player, blocks, ConnectedHullBlock.COLOR, settings.color());
             default -> {}
         }
     }
 
-    private static ItemStack findDye(ServerPlayer player, DyeItem dye) {
-        var inventory = player.getInventory();
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            var stack = inventory.getItem(slot);
-            if (stack.is(dye)) {
-                return stack;
-            }
+    private static void rotate(ServerPlayer player, BlockPos pos, ShipWrenchSettings settings) {
+        var level = player.serverLevel();
+        if (isHullEditLocked(level, pos)) {
+            player.displayClientMessage(Component.translatable("flight.blockspaceprogram.hull_edit_locked"), true);
+            return;
         }
-        return ItemStack.EMPTY;
+        var direction = settings.direction().resolve(player.getDirection());
+        var plan = ShipWrenchRotation.plan(level, player, pos, level.getBlockState(pos), settings.scope(),
+                BlockSpaceProgram.maxHullBlocks(), direction);
+        if (plan.error() != null) {
+            player.displayClientMessage(plan.error(), true);
+            return;
+        }
+        plan.changes().forEach((target, state) -> level.setBlock(target, state, Block.UPDATE_ALL));
     }
 }

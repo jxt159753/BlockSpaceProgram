@@ -19,7 +19,7 @@
       "heat_resistance": 800.0
     },
     "blockspaceprogram:fuel_tank": {
-      "mass": 30.0,
+      "mass": 15.0,
       "fuel_capacity": {
         "blockspaceprogram:fuel": 50.0
       },
@@ -27,7 +27,7 @@
       "impact_resistance": 6.0
     },
     "blockspaceprogram:separator_tank": {
-      "mass": 30.0,
+      "mass": 15.0,
       "fuel_capacity": { "blockspaceprogram:fuel": 50.0 },
       "heat_resistance": 800.0,
       "impact_resistance": 6.0

@@ -113,7 +113,7 @@ diff --git a/io/github/jxt159753/blockspaceprogram/assembly/AssemblyMenu.java b/
 diff --git a/io/github/jxt159753/blockspaceprogram/assembly/AssemblyNetworking.java b/io/github/jxt159753/blockspaceprogram/assembly/AssemblyNetworking.java
 --- a/io/github/jxt159753/blockspaceprogram/assembly/AssemblyNetworking.java
 +++ b/io/github/jxt159753/blockspaceprogram/assembly/AssemblyNetworking.java
-@@ -483,7 +483,7 @@
+@@ -485,7 +485,7 @@
          }
 
          private static boolean hasStageAssignment(ShipDesign.Node node) {
@@ -122,7 +122,7 @@ diff --git a/io/github/jxt159753/blockspaceprogram/assembly/AssemblyNetworking.j
          }
 
          @Nullable
-@@ -581,8 +581,17 @@
+@@ -583,8 +583,17 @@
 
      public record State(int container, int revision, ShipDesign design, String message, int count,
              @Nullable Component notice, double seaLevelDensity, double surfaceGravity, Map<BlockPos, Axis> fairingSeams,
@@ -141,7 +141,7 @@ diff --git a/io/github/jxt159753/blockspaceprogram/assembly/AssemblyNetworking.j
          private static final Type<State> TYPE = payloadType("assembly_state");
          static final StreamCodec<RegistryFriendlyByteBuf, State> CODEC = StreamCodec.of((buffer, payload) -> {
              buffer.writeVarInt(payload.container());
-@@ -590,7 +599,8 @@
+@@ -592,7 +601,8 @@
              ShipDesign.FLIGHT_STREAM_CODEC.encode(buffer, payload.design());
              buffer.writeUtf(payload.message(), 64);
              buffer.writeVarInt(payload.count());
@@ -151,7 +151,7 @@ diff --git a/io/github/jxt159753/blockspaceprogram/assembly/AssemblyNetworking.j
              boolean hasSeams = !payload.fairingSeams().isEmpty() || hasInterstages;
              if (payload.notice() != null || payload.seaLevelDensity() > 0 || hasSeams) {
                  ComponentSerialization.STREAM_CODEC.encode(buffer, payload.notice() == null ? Component.empty() : payload.notice());
-@@ -604,6 +614,9 @@
+@@ -606,6 +616,9 @@
              }
              if (hasInterstages) {
                  INTERSTAGES_CODEC.encode(buffer, payload.interstages());
@@ -161,7 +161,7 @@ diff --git a/io/github/jxt159753/blockspaceprogram/assembly/AssemblyNetworking.j
              }
          }, buffer -> {
              int container = buffer.readVarInt();
-@@ -616,7 +629,8 @@
+@@ -618,7 +631,8 @@
              double gravity = buffer.isReadable() ? buffer.readDouble() : 0;
              return new State(container, revision, design, message, count, Component.empty().equals(notice) ? null : notice,
                      density, gravity, buffer.isReadable() ? Map.copyOf(FAIRING_SEAMS_CODEC.decode(buffer)) : Map.of(),
@@ -182,7 +182,7 @@ diff --git a/io/github/jxt159753/blockspaceprogram/assembly/HullAssembly.java b/
  import io.github.jxt159753.blockspaceprogram.part.PartType;
  import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
  import java.util.ArrayDeque;
-@@ -126,7 +127,8 @@
+@@ -127,7 +128,8 @@
          var parts = groups.values().stream().flatMap(List::stream).toList();
          var structureDesign = design(regions, partition, start, origin, contacts, groups, parts, wrapping);
          var envelopes = EnvelopeFairings.attach(structureDesign, structure, start, seams);
@@ -192,7 +192,7 @@ diff --git a/io/github/jxt159753/blockspaceprogram/assembly/HullAssembly.java b/
          var fairings = HullFairings.groups(raw);
          var fairingProblem = fairings.stream().filter(group -> !group.valid()).findFirst().orElse(null);
          Component fairingRejection = fairingProblem == null ? null : message(fairingProblem.error(),
-@@ -136,7 +138,8 @@
+@@ -137,7 +139,8 @@
              fairingRejection = message(problem.key(), wrapping.fold(problem.block()).toShortString());
          }
          int root = closestPod(raw.nodes(), click.subtract(origin));
@@ -202,7 +202,7 @@ diff --git a/io/github/jxt159753/blockspaceprogram/assembly/HullAssembly.java b/
              return Inspection.rejected("hull_root");
          }
          var order = new ArrayList<>(IntStream.range(0, raw.nodes().size()).boxed().toList());
-@@ -148,10 +151,10 @@
+@@ -149,10 +152,10 @@
          if (design.stageCount() > ShipDesign.MAX_STAGES) {
              return Inspection.rejected("hull_invalid_stages");
          }
@@ -217,7 +217,7 @@ diff --git a/io/github/jxt159753/blockspaceprogram/assembly/HullAssembly.java b/
              var reachable = new BitSet(order.size());
              design.tree(Set.of()).forEach(branch -> reachable.set(branch.node()));
              for (int node = reachable.nextClearBit(0); node < order.size(); node = reachable.nextClearBit(node + 1)) {
-@@ -180,7 +183,8 @@
+@@ -181,7 +184,8 @@
          }
          var interstages = Interstage.find(design, structure, start);
          return new Inspection(new Snapshot(design, structure, groups, parts, structureDesign.nodes().subList(0, parts.size()),
@@ -227,7 +227,7 @@ diff --git a/io/github/jxt159753/blockspaceprogram/assembly/HullAssembly.java b/
      }
 
      @Nullable
-@@ -294,7 +298,7 @@
+@@ -295,7 +299,7 @@
          return unsupported == null ? null : unsupported(unsupported);
      }
 
@@ -236,7 +236,7 @@ diff --git a/io/github/jxt159753/blockspaceprogram/assembly/HullAssembly.java b/
          return state.isAir() || state.is(HULL_BOUNDARY) || state.canBeReplaced() || state.liquid();
      }
 
-@@ -515,6 +519,19 @@
+@@ -516,6 +520,19 @@
          return faces;
      }
 
@@ -256,7 +256,7 @@ diff --git a/io/github/jxt159753/blockspaceprogram/assembly/HullAssembly.java b/
      private static void addPlaneFace(List<PlaneFace> faces, Cell from, Cell to, Direction normal) {
          int bit = sideBit(normal);
          if ((from.cutSides & bit) == 0) {
-@@ -768,7 +785,8 @@
+@@ -769,7 +786,8 @@
      record Snapshot(ShipDesign design, Map<BlockPos, BlockState> blocks,
                      Map<WorldAssembly.Group, List<PlacedPartEntity>> groups, List<PlacedPartEntity> parts,
                      List<Node> partNodes, @Nullable BlockPos bypass, Map<BlockPos, Axis> fairingSeams,
@@ -377,7 +377,7 @@ diff --git a/io/github/jxt159753/blockspaceprogram/client/AssemblyViewport.java 
 diff --git a/io/github/jxt159753/blockspaceprogram/client/HullPreview.java b/io/github/jxt159753/blockspaceprogram/client/HullPreview.java
 --- a/io/github/jxt159753/blockspaceprogram/client/HullPreview.java
 +++ b/io/github/jxt159753/blockspaceprogram/client/HullPreview.java
-@@ -42,8 +42,10 @@
+@@ -44,8 +44,10 @@
      private final List<Arrow> arrows = new ArrayList<>();
      private final int[] lobeSides;
      private final boolean fairingError;
@@ -387,10 +387,10 @@ diff --git a/io/github/jxt159753/blockspaceprogram/client/HullPreview.java b/io/
 +
 +    HullPreview(ShipDesign design, boolean diagnoseFairings, List<BlockPos> noseObstructions) {
 +        this.noseObstructions = noseObstructions;
+         smoothTanks = PartMeshRenderer.smoothTanks(design);
          var states = new ArrayList<StructureBlock>();
          var structure = new LinkedHashMap<BlockPos, BlockState>();
-         var owners = new HashMap<BlockPos, Integer>();
-@@ -219,6 +221,7 @@
+@@ -225,6 +227,7 @@
      void renderCuts(PoseStack pose, VertexConsumer lines) {
          separations.forEach(box -> AssemblyViewport.renderBox(pose, lines, box.inflate(0.004), SEPARATION_COLOR));
          bypasses.forEach(box -> AssemblyViewport.renderBox(pose, lines, box.inflate(0.004), BYPASS_COLOR));
@@ -401,7 +401,7 @@ diff --git a/io/github/jxt159753/blockspaceprogram/client/HullPreview.java b/io/
 diff --git a/io/github/jxt159753/blockspaceprogram/client/PartMeshRenderer.java b/io/github/jxt159753/blockspaceprogram/client/PartMeshRenderer.java
 --- a/io/github/jxt159753/blockspaceprogram/client/PartMeshRenderer.java
 +++ b/io/github/jxt159753/blockspaceprogram/client/PartMeshRenderer.java
-@@ -145,6 +145,12 @@
+@@ -177,6 +177,12 @@
          renderMesh(mesh, poses, buffers, light);
      }
 

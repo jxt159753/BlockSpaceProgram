@@ -92,7 +92,7 @@ final class ShellMesh {
         }
     }
 
-    private static TextureAtlasSprite sprite(String name) {
+    static TextureAtlasSprite sprite(String name) {
         var texture = ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "block/" + name);
         return Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS).apply(texture);
     }
@@ -114,8 +114,11 @@ final class ShellMesh {
         put(vertices, vertex, u, v, 1, axis, -1, 0);
     }
 
-    private static Vertex atHeight(Vertex a, Vertex b, double y) {
-        double t = (y - a.position().y()) / (b.position().y() - a.position().y());
+    static Vertex atHeight(Vertex a, Vertex b, double y) {
+        return interpolate(a, b, (y - a.position().y()) / (b.position().y() - a.position().y()));
+    }
+
+    static Vertex interpolate(Vertex a, Vertex b, double t) {
         var normal = lerp(a.normal(), b.normal(), t);
         double length = Math.sqrt(normal.x() * normal.x() + normal.y() * normal.y() + normal.z() * normal.z());
         return new Vertex(lerp(a.position(), b.position(), t),
@@ -147,6 +150,10 @@ final class ShellMesh {
 
     private static void put(VertexConsumer buffer, Vertex vertex, float u, float v, int side) {
         put(buffer, vertex, u, v, side, 0, -1, LightTexture.FULL_BRIGHT);
+    }
+
+    static void putLit(VertexConsumer buffer, Vertex vertex, float u, float v, int color) {
+        put(buffer, vertex, u, v, 1, 0, color, 0);
     }
 
     private static void put(VertexConsumer buffer, Vertex vertex, float u, float v, int side, double axis, int color,

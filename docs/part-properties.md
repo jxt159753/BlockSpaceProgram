@@ -77,9 +77,9 @@
 
 ## 整块燃料储箱
 
-`blockspaceprogram:fuel_tank` 在 `part_properties.json` 中的默认值为 `mass: 30`、`fuel_capacity: {"blockspaceprogram:fuel": 50}` 和 `heat_resistance: 800`，单位分别为 kg、kg 和 K。烘焙零件和直接组装的船体逐块累加燃料容量。发射时装满，飞行中只在各自的分离段内供给燃料。
+`blockspaceprogram:fuel_tank` 和 `blockspaceprogram:separator_tank` 在 `part_properties.json` 中的默认值为 `mass: 15`、`fuel_capacity: {"blockspaceprogram:fuel": 50}` 和 `heat_resistance: 800`，单位分别为 kg、kg 和 K。烘焙零件和直接组装的船体逐块累加燃料容量。发射时装满，飞行中只在各自的分离段内供给燃料。
 
-方形、圆角和颜色不影响属性。用造船扳手可按单块、一层或整组查看容量、换形和涂装。整组操作与空手查看整组共用服务端 `[hull] maxBlocks` 上限，默认 8,192 块。跨区块时请先加载所选范围所在的区块。 [造船扳手](vab.md#造船扳手) · [燃料舱示例](part-baking.md#燃料舱示例)
+方形、圆角和光滑三档外形均按方块计算容量、质量、碰撞、气动和耐热。用造船扳手可按单块、一层或整组查看容量、换形和涂装。整组操作与空手查看整组共用服务端 `[hull] maxBlocks` 上限，默认 8,192 块。跨区块时请先加载所选范围所在的区块。 [造船扳手](vab.md#造船扳手) · [燃料舱示例](part-baking.md#燃料舱示例)
 
 ## 整流罩板
 

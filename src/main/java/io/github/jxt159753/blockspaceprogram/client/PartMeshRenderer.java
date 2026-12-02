@@ -1,5 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
+import com.google.common.cache.CacheBuilder;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
@@ -12,6 +13,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
+import io.github.jxt159753.blockspaceprogram.assembly.SmoothTankHulls;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedShell;
 import java.nio.ByteBuffer;
@@ -21,7 +23,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.IntUnaryOperator;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LightTexture;
@@ -37,8 +41,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.jetbrains.annotations.Nullable;
@@ -65,6 +71,8 @@ public final class PartMeshRenderer {
                     .createCompositeState(false));
 
     private static final Map<Object, Mesh> MESHES = new LinkedHashMap<>(16, 0.75F, true);
+    private static final Map<ShipDesign, SmoothTankHulls.Layout> SMOOTH_TANKS =
+            CacheBuilder.newBuilder().weakKeys().<ShipDesign, SmoothTankHulls.Layout>build().asMap();
     private static long cachedBytes;
     private static ShaderInstance cutoutShader;
 
@@ -90,14 +98,33 @@ public final class PartMeshRenderer {
     }
 
     static void renderHull(ShipDesign design, PoseStack poses, MultiBufferSource buffers, int light) {
-        renderMesh(hullMesh(design), poses, buffers, light);
+        var tanks = smoothTanks(design);
+        renderMesh(hullMesh(design, tanks.covered()), poses, buffers, light);
+        renderSmoothTanks(tanks, poses, buffers, node -> light);
+    }
+
+    static SmoothTankHulls.Layout smoothTanks(ShipDesign design) {
+        return SMOOTH_TANKS.computeIfAbsent(design, SmoothTankHulls::layout);
+    }
+
+    static void renderSmoothTanks(SmoothTankHulls.Layout tanks, PoseStack poses, MultiBufferSource buffers,
+            IntUnaryOperator light) {
+        for (var tank : tanks.shells()) {
+            var shell = tank.shell();
+            var mesh = getMesh(shell, 0, (cutout, translucent) -> SmoothTankMesh.bake(shell, cutout));
+            poses.pushPose();
+            poses.translate(shell.axis().x(), shell.baseY(), shell.axis().z());
+            renderMesh(mesh, poses, buffers, light.applyAsInt(tank.node()));
+            poses.popPose();
+        }
     }
 
     static HandoffHull bakeHandoffHull(ShipDesign design) {
         var blocks = new ArrayList<BakedPart.StructureBlock>(design.hullBlockCount());
         int[] ends = new int[design.nodes().size()];
+        var covered = smoothTanks(design).covered();
         for (int index = 0; index < ends.length; index++) {
-            addHullBlocks(design.nodes().get(index), blocks);
+            addHullBlocks(design.nodes().get(index), blocks, covered);
             ends[index] = blocks.size();
         }
         // Keep neighbors across node boundaries for face culling and connected models.
@@ -117,20 +144,25 @@ public final class PartMeshRenderer {
         return new HandoffHull(meshes);
     }
 
-    private static Mesh hullMesh(ShipDesign design) {
+    private static Mesh hullMesh(ShipDesign design, Set<BlockPos> covered) {
         return getMesh(design, design.hullBlockCount(), (cutout, translucent) -> {
             var blocks = new ArrayList<BakedPart.StructureBlock>();
             for (var node : design.nodes()) {
-                addHullBlocks(node, blocks);
+                addHullBlocks(node, blocks, covered);
             }
             bakeBlocks(hullView(design, blocks), false, cutout, translucent);
         });
     }
 
-    private static void addHullBlocks(ShipDesign.Node node, List<BakedPart.StructureBlock> blocks) {
+    private static void addHullBlocks(ShipDesign.Node node, List<BakedPart.StructureBlock> blocks, Set<BlockPos> covered) {
         if (node.hull() != null) {
             var origin = BlockPos.containing(node.pose().position());
-            node.hull().forEachBlock((pos, state) -> blocks.add(new BakedPart.StructureBlock(origin.offset(pos), state)));
+            node.hull().forEachBlock((pos, state) -> {
+                var cell = origin.offset(pos);
+                if (!covered.contains(cell)) {
+                    blocks.add(new BakedPart.StructureBlock(cell, state));
+                }
+            });
         }
     }
 
@@ -158,9 +190,22 @@ public final class PartMeshRenderer {
         Mesh mesh = getMesh(part, false);
         poses.pushPose();
         poses.scale(part.scale(), part.scale(), part.scale());
+        drawPreview(mesh, poses, buffers, tint);
+        poses.popPose();
+    }
+
+    static BlockPreview bakeBlockPreview(BlockAndTintGetter view, BlockPos origin, Map<BlockPos, BlockState> changes) {
+        var blocks = changes.entrySet().stream()
+                .map(entry -> new BakedPart.StructureBlock(entry.getKey(), entry.getValue())).toList();
+        // Offset the surface of the ghost so it is visible over the original block.
+        var mesh = bake(blocks.size(), (cutout, translucent) ->
+                bakeBlocks(view, blocks, origin, 1.004F, false, cutout, translucent), false);
+        return new BlockPreview(origin, mesh);
+    }
+
+    private static void drawPreview(Mesh mesh, PoseStack poses, MultiBufferSource buffers, int tint) {
         drawBuffered(mesh.cutout(), PLACEMENT_PREVIEW, poses.last(), buffers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, tint);
         drawBuffered(mesh.translucent(), PLACEMENT_PREVIEW, poses.last(), buffers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, tint);
-        poses.popPose();
     }
 
     static void renderItem(BakedPart part, PoseStack poses, MultiBufferSource buffers, int light, int overlay) {
@@ -261,9 +306,15 @@ public final class PartMeshRenderer {
 
     private static void bakeBlocks(PartBlockView view, List<BakedPart.StructureBlock> blocks,
             boolean animatedLegs, VertexConsumer cutout, VertexConsumer translucent) {
+        bakeBlocks(view, blocks, BlockPos.ZERO, 1.0F, animatedLegs, cutout, translucent);
+    }
+
+    private static void bakeBlocks(BlockAndTintGetter view, List<BakedPart.StructureBlock> blocks, BlockPos origin, float scale,
+            boolean animatedLegs, VertexConsumer cutout, VertexConsumer translucent) {
         var dispatcher = Minecraft.getInstance().getBlockRenderer();
         PoseStack poses = new PoseStack();
         RandomSource random = RandomSource.create();
+        double offset = (1.0 - scale) / 2.0;
         for (BakedPart.StructureBlock block : blocks) {
             var state = block.state();
             if (state.getRenderShape() != RenderShape.MODEL) {
@@ -275,7 +326,8 @@ public final class PartMeshRenderer {
                     : model.getModelData(view, pos, state, ModelData.EMPTY);
             random.setSeed(state.getSeed(pos));
             poses.pushPose();
-            poses.translate(pos.getX(), pos.getY(), pos.getZ());
+            poses.translate(pos.getX() - origin.getX() + offset, pos.getY() - origin.getY() + offset, pos.getZ() - origin.getZ() + offset);
+            poses.scale(scale, scale, scale);
             for (RenderType layer : model.getRenderTypes(state, random, data)) {
                 var target = layer == RenderType.translucent() ? translucent : cutout;
                 dispatcher.renderBatched(state, pos, view, poses, target, true, random, data, layer);
@@ -397,6 +449,15 @@ public final class PartMeshRenderer {
     }
 
     private record HandoffHullNode(int index, byte[] cutout, byte[] translucent) {}
+
+    record BlockPreview(BlockPos origin, Mesh mesh) {
+        void render(PoseStack poses, MultiBufferSource buffers, Vec3 camera) {
+            poses.pushPose();
+            poses.translate(origin.getX() - camera.x, origin.getY() - camera.y, origin.getZ() - camera.z);
+            drawPreview(mesh, poses, buffers, 0x99FFFFFF);
+            poses.popPose();
+        }
+    }
 
     private record Mesh(byte[] cutout, byte[] translucent, @Nullable VertexBuffer cutoutBuffer, long bytes) {
         private void close() {
