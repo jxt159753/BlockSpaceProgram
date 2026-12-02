@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.client.mixin;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.client.LoadedSurface;
 import io.github.jxt159753.blockspaceprogram.client.PlanetSkyClient;
+import io.github.jxt159753.blockspaceprogram.client.ShipWrenchClient;
 import io.github.jxt159753.blockspaceprogram.part.FairingPanelBlock;
 import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
 import io.github.jxt159753.blockspaceprogram.part.NozzleSegmentBlock;
@@ -32,6 +33,7 @@ abstract class ClientLevelMixin implements LevelTimeAccess {
     @Inject(method = "setBlocksDirty", at = @At("TAIL"))
     private void bsp$updateContextModels(BlockPos pos, BlockState oldState, BlockState newState, CallbackInfo ci) {
         var level = (ClientLevel) (Object) this;
+        ShipWrenchClient.blockChanged(level, pos);
         int x = pos.getX(), y = pos.getY(), z = pos.getZ();
         if (!bsp$crossesSecondNeighbor(x) && !bsp$crossesSecondNeighbor(y) && !bsp$crossesSecondNeighbor(z)) {
             return;

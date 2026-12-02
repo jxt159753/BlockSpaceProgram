@@ -152,6 +152,9 @@ public final class PartRenderingClient {
 
     static void renderShipParts(ShipDesign design, BitSet damage, PoseStack poses, MultiBufferSource buffers,
             boolean flying, IntUnaryOperator light) {
+        if (flying && design.hasHull()) {
+            PartMeshRenderer.renderSmoothTanks(PartMeshRenderer.smoothTanks(design), poses, buffers, light);
+        }
         for (int index = 0; index < design.nodes().size(); index++) {
             var node = design.nodes().get(index);
             if (node.part() != null || node.shell() != null && !damage.get(index)) {

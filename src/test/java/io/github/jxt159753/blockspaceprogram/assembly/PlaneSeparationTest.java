@@ -8,8 +8,10 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.CutFace;
+import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.SolidBlock;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
+import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock.Shape;
 import io.github.jxt159753.blockspaceprogram.part.InterstageShroudBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
 import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
@@ -62,6 +64,38 @@ public class PlaneSeparationTest {
         } finally {
             registry.freeze();
         }
+    }
+
+    @Test
+    public void smoothTankShellsFollowTheCutAndOnlyHidePlotBlocks() {
+        var structure = new LinkedHashMap<BlockPos, BlockState>();
+        var smooth = tank.setValue(FuelTankBlock.TANK_SHAPE, Shape.SMOOTH);
+        var separator = separatorTank.setValue(FuelTankBlock.TANK_SHAPE, Shape.SMOOTH);
+        for (int y = 0; y < 6; y++) {
+            for (int x = -1; x <= 1; x++) {
+                for (int z = -1; z <= 1; z++) {
+                    structure.put(new BlockPos(x, y, z), x == 0 && z == 0 && y == 2 ? separator : smooth);
+                }
+            }
+        }
+        var partition = HullAssembly.split(structure);
+        assertEquals(2, partition.regions().size());
+        assertEquals(9, partition.cuts().values().iterator().next().size());
+        var nodes = partition.regions().stream().map(region -> ShipDesign.Node.hull(
+                HullRegion.capture(region, BlockPos.ZERO), BlockPos.ZERO)).toList();
+        var design = new ShipDesign(nodes, List.of(), 1);
+        var layout = SmoothTankHulls.layout(design);
+        assertEquals(structure.keySet(), layout.covered());
+        assertEquals(List.of(2, 2), layout.shells().stream().map(tank -> tank.shell().profile().rings().size()).toList());
+        var source = new LinkedHashMap<BlockPos, SolidBlock>();
+        structure.forEach((pos, state) -> source.put(pos, new SolidBlock(state, 57)));
+        var plot = SmoothTankHulls.plotBlocks(design, source);
+        plot.forEach((pos, block) -> {
+            assertEquals(Shape.HIDDEN, FuelTankBlock.shape(block.state()));
+            assertEquals(57, block.mass(), 0);
+            assertEquals(Shape.SMOOTH, FuelTankBlock.shape(source.get(pos).state()));
+            assertEquals(structure.get(pos), FuelTankBlock.visibleState(block.state()));
+        });
     }
 
     @Test

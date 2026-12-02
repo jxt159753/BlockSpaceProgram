@@ -6,7 +6,21 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "blockspaceprogram:fuel_tank"
+          "name": "blockspaceprogram:fuel_tank",
+          "functions": [
+            {
+              "function": "minecraft:copy_state",
+              "block": "blockspaceprogram:fuel_tank",
+              "properties": ["shape"],
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "blockspaceprogram:fuel_tank",
+                  "properties": {"shape": "smooth"}
+                }
+              ]
+            }
+          ]
         }
       ],
       "conditions": [

@@ -9,6 +9,7 @@ import dev.ryanhcode.sable.network.packets.tcp.ClientboundFreezePlayerPacket;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
+import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
@@ -42,6 +43,7 @@ final class SableHullInteractions {
     }
 
     static void register() {
+        FuelTankBlock.setSubLevelLookup(SableHullInteractions::inSubLevel);
         NeoForge.EVENT_BUS.addListener(SableHullInteractions::onBreak);
         NeoForge.EVENT_BUS.addListener(SableHullInteractions::onPlace);
         NeoForge.EVENT_BUS.addListener(SableHullInteractions::onUse);

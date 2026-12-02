@@ -25,6 +25,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.api.distmarker.Dist;
@@ -53,6 +54,7 @@ public final class FuelTankModel extends BakedModelWrapper<BakedModel> {
     private static final int ROUNDED_PROFILE = 16;
     private static final int DISCONNECTED = -1;
     private static final ModelProperty<Layout> LAYOUT = new ModelProperty<>();
+    private static final Layout HIDDEN = new Layout(null, null, null, false);
 
     private final Map<String, BakedModel> parts;
     private final Layout standaloneSquare;
@@ -80,6 +82,9 @@ public final class FuelTankModel extends BakedModelWrapper<BakedModel> {
 
     @Override
     public ModelData getModelData(BlockAndTintGetter level, BlockPos pos, BlockState state, ModelData data) {
+        if (state.getRenderShape() == RenderShape.INVISIBLE) {
+            return data;
+        }
         int sides = footprint(level, pos, state);
         int profile = profile(state, sides);
         var above = pos.above();
@@ -109,7 +114,7 @@ public final class FuelTankModel extends BakedModelWrapper<BakedModel> {
         for (var side : VERTICAL) {
             var end = pos.relative(side);
             var neighbor = level.getBlockState(end);
-            if (!isShroud(neighbor) && FuelTankBlock.connects(state, neighbor, side)) {
+            if (!isShroud(neighbor) && connects(state, neighbor, side)) {
                 sides |= horizontalMask(level, end, neighbor);
             }
         }
@@ -146,7 +151,7 @@ public final class FuelTankModel extends BakedModelWrapper<BakedModel> {
         int sides = 0;
         for (int i = 0; i < HORIZONTAL.length; i++) {
             var side = HORIZONTAL[i];
-            if (FuelTankBlock.connects(state, level.getBlockState(pos.relative(side)), side)) {
+            if (connects(state, level.getBlockState(pos.relative(side)), side)) {
                 sides |= 1 << i;
             }
         }
@@ -155,15 +160,19 @@ public final class FuelTankModel extends BakedModelWrapper<BakedModel> {
 
     private static int connectedProfile(BlockAndTintGetter level, BlockPos pos, BlockState state, BlockState neighbor,
             Direction side) {
-        if (!FuelTankBlock.connects(state, neighbor, side)) {
+        if (!connects(state, neighbor, side)) {
             return DISCONNECTED;
         }
-        return neighbor.getValue(FuelTankBlock.SHAPE) == FuelTankBlock.Shape.SQUARE
+        return FuelTankBlock.shape(neighbor) == FuelTankBlock.Shape.SQUARE
                 ? FLAT_PROFILE : profile(neighbor, footprint(level, pos, neighbor));
     }
 
+    private static boolean connects(BlockState state, BlockState neighbor, Direction side) {
+        return neighbor.getRenderShape() != RenderShape.INVISIBLE && FuelTankBlock.connects(state, neighbor, side);
+    }
+
     private static int profile(BlockState state, int sides) {
-        if (state.getValue(FuelTankBlock.SHAPE) == FuelTankBlock.Shape.SQUARE || Integer.bitCount(sides) >= 3
+        if (FuelTankBlock.shape(state) == FuelTankBlock.Shape.SQUARE || Integer.bitCount(sides) >= 3
                 || sides == 0b0101 || sides == 0b1010) {
             return FLAT_PROFILE;
         }
@@ -221,6 +230,9 @@ public final class FuelTankModel extends BakedModelWrapper<BakedModel> {
     }
 
     private Layout layout(@Nullable BlockState state, ModelData data) {
+        if (state != null && state.getRenderShape() == RenderShape.INVISIBLE) {
+            return HIDDEN;
+        }
         var layout = data.get(LAYOUT);
         if (layout != null) {
             return layout;

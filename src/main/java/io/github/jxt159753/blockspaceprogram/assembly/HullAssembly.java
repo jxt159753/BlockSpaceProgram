@@ -39,6 +39,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -244,7 +245,7 @@ public final class HullAssembly {
     }
 
     @Nullable
-    private static Component collect(ServerLevel level, BlockPos start, Map<BlockPos, BlockState> structure,
+    static Component collect(Level level, BlockPos start, Map<BlockPos, BlockState> structure,
             WorldWrapping.XAxis wrapping) {
         if (!level.hasChunkAt(start) || !level.getWorldBorder().isWithinBounds(start)) {
             return message("world_bounds");
