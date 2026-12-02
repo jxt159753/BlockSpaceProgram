@@ -211,3 +211,7 @@ if (providers.gradleProperty('seamlessHandoff').isPresent()) {
 if (providers.gradleProperty('shipBatchBuild').isPresent()) {
     apply from: 'experiments/ship-batch-build/ship-batch-build.gradle'
 }
+
+if (providers.gradleProperty('fairingShapes').isPresent()) {
+    apply from: 'experiments/fairing-shapes/fairing-shapes.gradle'
+}
