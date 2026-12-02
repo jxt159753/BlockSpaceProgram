@@ -1,0 +1,31 @@
+import java.util.Locale
+
+def variant = providers.gradleProperty('shaderPackClouds').get().toLowerCase(Locale.ROOT)
+if (!(variant in ['a', 'a2', 'b'])) {
+    throw new GradleException('Use -PshaderPackClouds=A, -PshaderPackClouds=A2, or -PshaderPackClouds=B.')
+}
+
+def experiment = 'experiments/shader-pack-clouds'
+def mixinVariant = variant == 'a2' ? 'a' : variant
+def cloudHeight = variant == 'a2' ? -100_000 : 100_000
+sourceSets.main.java.srcDir "${experiment}/java"
+sourceSets.main.resources.srcDir "${experiment}/resources"
+
+tasks.named('generateModMetadata', ProcessResources) {
+    inputs.property('shaderPackCloudsMixin', mixinVariant)
+    doLast { task ->
+        new File(task.destinationDir, 'META-INF/neoforge.mods.toml')
+                .append("\n[[mixins]]\nconfig=\"bsp_shader_pack_clouds.${mixinVariant}.mixins.json\"\n", 'UTF-8')
+    }
+}
+
+tasks.named('processResources', ProcessResources) {
+    inputs.property('shaderPackCloudHeight', cloudHeight)
+    filesMatching('bsp_shader_pack_cloud_height.txt') {
+        expand(cloudHeight: cloudHeight)
+    }
+}
+
+tasks.named('jar', Jar) {
+    archiveClassifier = "shader-pack-clouds-${variant}"
+}

@@ -1,0 +1,13 @@
+variant,stage,ship_id,dimension,iris_dimension,shader_pack,shaders_active,cloud_height
+a,relogin,,blockspaceprogram:moon,blockspaceprogram:moon,ComplementaryReimagined_r5.10.zip,true,
+a,overworld,b43214a6-573e-43f1-ba81-5bb512a14820,minecraft:overworld,minecraft:overworld,ComplementaryReimagined_r5.10.zip,true,
+a,orbital_space,b43214a6-573e-43f1-ba81-5bb512a14820,blockspaceprogram:orbital_space,blockspaceprogram:orbital_space,ComplementaryReimagined_r5.10.zip,true,
+a,moon_handoff,b43214a6-573e-43f1-ba81-5bb512a14820,blockspaceprogram:moon,blockspaceprogram:moon,ComplementaryReimagined_r5.10.zip,true,
+a,moon_rendered,b43214a6-573e-43f1-ba81-5bb512a14820,blockspaceprogram:moon,blockspaceprogram:moon,ComplementaryReimagined_r5.10.zip,true,100000.0
+b,relogin,,blockspaceprogram:moon,minecraft:the_end,ComplementaryReimagined_r5.10.zip,true,
+b,overworld,74661fc7-38ed-4980-92c0-fa0115afa3fe,minecraft:overworld,minecraft:overworld,ComplementaryReimagined_r5.10.zip,true,
+b,orbital_space,74661fc7-38ed-4980-92c0-fa0115afa3fe,blockspaceprogram:orbital_space,blockspaceprogram:orbital_space,ComplementaryReimagined_r5.10.zip,true,
+b,moon_handoff,74661fc7-38ed-4980-92c0-fa0115afa3fe,blockspaceprogram:moon,minecraft:the_end,ComplementaryReimagined_r5.10.zip,true,
+b,moon_rendered,74661fc7-38ed-4980-92c0-fa0115afa3fe,blockspaceprogram:moon,minecraft:the_end,ComplementaryReimagined_r5.10.zip,true,192.0
+a,relogin_round2,,blockspaceprogram:moon,blockspaceprogram:moon,ComplementaryReimagined_r5.10.zip,true,100000.0
+a2,relogin_round2,,blockspaceprogram:moon,blockspaceprogram:moon,ComplementaryReimagined_r5.10.zip,true,-100000.0

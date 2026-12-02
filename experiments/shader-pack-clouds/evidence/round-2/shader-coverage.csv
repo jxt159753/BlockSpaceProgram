@@ -1,0 +1,7 @@
+dimension,variant,before,after,different_pixels,pixels,mean_absolute_rgb_delta,max_delta,signed_mean_r,signed_mean_g,signed_mean_b,pixels_darker_by_more_than_20
+overworld,baseline,baseline-vanilla-overworld-low,baseline-r510-overworld-low,366707,661504,59.998975,216,60.606693,51.331291,66.096391,2201
+moon,baseline,baseline-vanilla-moon-low,baseline-r510-shadow-altitude-on,661504,661504,53.016071,130,-8.618667,-34.942965,-66.580482,387533
+overworld,a,a-vanilla-overworld-low,a-r510-overworld-low,368663,661504,59.358969,225,60.598321,51.552896,64.718922,1913
+moon,a,a-vanilla-moon-low,a-r510-shadow-altitude-on,661504,661504,72.633317,131,-53.721997,-73.125494,-90.908572,659455
+overworld,a2,a2-vanilla-overworld-low,a2-r510-overworld-low,368090,661504,59.662017,225,60.677325,51.557774,65.252407,1779
+moon,a2,a2-vanilla-moon-low,a2-r510-shadow-altitude-on,661504,661504,57.841962,118,-31.487028,-57.923802,-83.895843,658576
