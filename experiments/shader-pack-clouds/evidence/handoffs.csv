@@ -9,3 +9,5 @@ b,overworld,74661fc7-38ed-4980-92c0-fa0115afa3fe,minecraft:overworld,minecraft:o
 b,orbital_space,74661fc7-38ed-4980-92c0-fa0115afa3fe,blockspaceprogram:orbital_space,blockspaceprogram:orbital_space,ComplementaryReimagined_r5.10.zip,true,
 b,moon_handoff,74661fc7-38ed-4980-92c0-fa0115afa3fe,blockspaceprogram:moon,minecraft:the_end,ComplementaryReimagined_r5.10.zip,true,
 b,moon_rendered,74661fc7-38ed-4980-92c0-fa0115afa3fe,blockspaceprogram:moon,minecraft:the_end,ComplementaryReimagined_r5.10.zip,true,192.0
+a,relogin_round2,,blockspaceprogram:moon,blockspaceprogram:moon,ComplementaryReimagined_r5.10.zip,true,100000.0
+a2,relogin_round2,,blockspaceprogram:moon,blockspaceprogram:moon,ComplementaryReimagined_r5.10.zip,true,-100000.0

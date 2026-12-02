@@ -1,0 +1,13 @@
+scene,variant,before,after,different_pixels,pixels,mean_absolute_rgb_delta,max_delta,signed_mean_r,signed_mean_g,signed_mean_b,pixels_darker_by_more_than_20,off_pair_mae,on_pair_mae
+r510-shadow-altitude-28m,baseline,baseline-r510-shadow-ground-off,baseline-r510-shadow-ground-on,484917,661504,6.108619,128,-7.395750,-5.621881,-2.993475,54433,0.426480,0.463487
+r510-shadow-altitude-28m,a,a-r510-shadow-ground-off,a-r510-shadow-ground-on,490168,661504,9.100343,128,-9.308417,-6.903432,-3.035357,81266,0.501343,0.560236
+r510-shadow-altitude-28m,a2,a2-r510-shadow-ground-off,a2-r510-shadow-ground-on,477708,661504,3.260785,100,1.646722,1.563038,1.936582,4099,0.494485,0.547128
+r510-shadow-altitude-300m,baseline,baseline-r510-moon-0300-down,baseline-r510-shadow-altitude-on,660634,661504,13.371804,92,-15.456440,-12.575322,-8.681181,139294,1.094572,0.390388
+r510-shadow-altitude-300m,a,a-r510-moon-0300-down,a-r510-shadow-altitude-on,659765,661504,17.667788,92,-22.588232,-16.129547,-8.769218,241610,0.807775,0.206657
+r510-shadow-altitude-300m,a2,a2-r510-moon-0300-down,a2-r510-shadow-altitude-on,659086,661504,4.739358,76,-0.477545,-1.133685,-2.081517,19708,0.432721,0.344745
+bsl-shadow-altitude-28m,baseline,baseline-bsl-shadow-ground-off,baseline-bsl-shadow-ground-on,531886,661504,10.662118,97,-11.549413,-9.460253,-7.553723,144302,0.726231,1.562181
+bsl-shadow-altitude-28m,a,a-bsl-shadow-ground-off,a-bsl-shadow-ground-on,539258,661504,11.138882,95,-12.525989,-9.192543,-6.158628,138920,0.585858,1.190639
+bsl-shadow-altitude-28m,a2,a2-bsl-shadow-ground-off,a2-bsl-shadow-ground-on,520598,661504,3.126264,87,-1.303298,-0.257016,0.511534,13313,0.611683,1.065575
+bsl-shadow-altitude-300m,baseline,baseline-bsl-moon-0300-down,baseline-bsl-shadow-altitude-on,653078,661504,9.796984,74,-7.317969,-4.788733,-2.601782,69357,1.180729,1.476942
+bsl-shadow-altitude-300m,a,a-bsl-moon-0300-down,a-bsl-shadow-altitude-on,649122,661504,11.467162,67,-12.807796,-8.516240,-4.876170,144550,0.266172,0.653765
+bsl-shadow-altitude-300m,a2,a2-bsl-moon-0300-down,a2-bsl-shadow-altitude-on,632837,661504,5.366607,58,-1.253140,-0.938188,-0.682720,19324,0.280576,0.356538

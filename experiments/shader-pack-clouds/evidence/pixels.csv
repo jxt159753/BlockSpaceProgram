@@ -18,11 +18,11 @@ vanilla-moon-high,baseline-vanilla-moon-high,b-vanilla-moon-high,0,661504,0.0000
 r510-explicit-world0-horizon,baseline-r510-explicit-world0-horizon,a-r510-explicit-world0-horizon,28610,661504,0.272157,128,-0.100840,-0.084796,-0.038854,1852
 r510-explicit-world0-horizon,baseline-r510-explicit-world0-horizon,b-r510-explicit-world0-horizon,36752,661504,0.656889,184,-0.518963,-0.415452,-0.198780,4593
 r510-shadow-ground,baseline-r510-shadow-off,baseline-r510-shadow-on,340508,661504,5.814867,205,-1.722869,0.073573,2.378119,25873
-r510-shadow-altitude-300m,baseline-r510-shadow-altitude-off,baseline-r510-shadow-altitude-on,258312,661504,15.964443,182,-13.994801,-1.642397,12.852122,78497
+r510-shadow-altitude-300m,round2-baseline-r510-moon-0300-down,round2-baseline-r510-shadow-altitude-on,660634,661504,13.371804,92,-15.456440,-12.575322,-8.681181,139294
 r510-shadow-ground,a-r510-shadow-off,a-r510-shadow-on,363432,661504,6.078273,189,-7.385958,-5.664527,-3.215394,57595
-r510-shadow-altitude-300m,a-r510-shadow-altitude-off,a-r510-shadow-altitude-on,236655,661504,10.360970,183,-4.341488,6.095625,16.541709,396
+r510-shadow-altitude-300m,round2-a-r510-moon-0300-down,round2-a-r510-shadow-altitude-on,659765,661504,17.667788,92,-22.588232,-16.129547,-8.769218,241610
 r510-shadow-ground,b-r510-shadow-off,b-r510-shadow-on,437335,661504,4.932507,202,4.788136,5.664623,3.363479,0
-r510-shadow-altitude-300m,b-r510-shadow-altitude-off,b-r510-shadow-altitude-on,258312,661504,19.254066,203,20.667152,26.449808,10.447541,0
+r510-shadow-altitude-300m,round2-a2-r510-moon-0300-down,round2-a2-r510-shadow-altitude-on,659086,661504,4.739358,76,-0.477545,-1.133685,-2.081517,19708
 r551-300m-cloud,baseline-r551-0300-90,a-r551-0300-90,241596,661504,2.222918,216,-2.716398,-1.891393,-1.181985,1289
 r551-300m-cloud,baseline-r551-0300-90,b-r551-0300-90,258082,661504,17.712098,194,-26.764788,-17.877200,6.843739,209931
 r510-300m-cloud,baseline-r510-0300-90,a-r510-0300-90,252409,661504,10.255182,177,-10.792898,-10.045387,-7.310799,85912
