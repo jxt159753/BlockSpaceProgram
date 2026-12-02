@@ -24,6 +24,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.TankWallInteraction;
 import io.github.jxt159753.blockspaceprogram.collision.CollisionCellBlock;
 import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
 import io.github.jxt159753.blockspaceprogram.client.PlanetSkyClient;
+import io.github.jxt159753.blockspaceprogram.client.ShaderPackTint;
 import io.github.jxt159753.blockspaceprogram.compat.computercraft.FlightPeripheral;
 import io.github.jxt159753.blockspaceprogram.compat.distanthorizons.DistantHorizonsAscent;
 import io.github.jxt159753.blockspaceprogram.compat.exotic_worlds.ExoticWorldsCompat;
@@ -365,6 +366,7 @@ public final class BlockSpaceProgram {
         if (FMLEnvironment.dist.isClient() && ModList.get().isLoaded("iris")) {
             irisShaderPackInUse = IrisCompat::isShaderPackInUse;
             irisShadowPass = IrisCompat::isRenderingShadowPass;
+            ShaderPackTint.setPackLookup(IrisCompat::currentPack);
             IrisCloudHeight.install();
         }
         if (FMLEnvironment.dist.isClient() && ModList.get().isLoaded("distanthorizons")) {

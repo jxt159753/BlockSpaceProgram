@@ -1,10 +1,10 @@
 # Iris 地形与球面色调衔接原型
 
-原型在 #319 的 `AFTER_LEVEL` 后合成阶段运行。保持光影包输出的地形颜色，在地平线以下把球面颜色向光影包的地形色调靠拢。常规构建不包含该原型。 [Issue #341](https://github.com/jxt159753/BlockSpaceProgram/issues/341)
+原型在 #319 的 `AFTER_LEVEL` 后合成阶段运行。保持光影包输出的地形颜色，在地平线以下把球面颜色向光影包的地形色调靠拢。正式实现随 #366 进入常规构建。这里保留原型的实测记录。 [Issue #341](https://github.com/jxt159753/BlockSpaceProgram/issues/341) · [正式实现](../../docs/sky.md#iris-光影)
 
 ## 运行
 
-1. 在包含 #319 第二轮后合成的版本运行 `./gradlew build -PshaderPackTint`。Windows 用 `.\gradlew.bat build -PshaderPackTint`。
+1. 检出原型 PR #352 的合并提交 `bedcd1f893324276b5d5a7b8a3410e897522ed21`。运行 `./gradlew build -PshaderPackTint`。Windows 用 `.\gradlew.bat build -PshaderPackTint`。 [PR #352](https://github.com/jxt159753/BlockSpaceProgram/pull/352)
 2. 客户端装生成的 `*-shader-pack-tint.jar`、Sodium 0.8.13 和 Iris 1.8.14-beta.1。DH 组另装 DH 3.3.3，将远景设为 256 区块。原版视距设为 12 区块。
 3. 使用 Minecraft 1.21.1、NeoForge 21.1.267、Java 21 和 Sable 2.0.6 专用服。固定 `x=19.5, z=3.5`、原版时间 6,000、视角 70°。母星和卫星的客户端轨道时钟分别固定为 448.000 s 和 1,364.000 s。
 4. 用 `-Dbsp.shaderPackTint=false` 取得同一构建的 Iris 基线。启用原型时可用 `-Dbsp.shaderPackTint.smoothingSeconds=0.35` 指定平滑时间常数，单位为秒。
