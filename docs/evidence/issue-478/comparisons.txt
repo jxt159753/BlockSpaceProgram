@@ -1,0 +1,597 @@
+=== bare-culling-ded-retry3 ===
+mode=dedicated scenario=culling result=culling view window elapsed
+server mods: sable
+client mods: sable
+crew mods: sable
+
+[server/launch.log]
+[23:51:49] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:51:50] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:51:50] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:51:50] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:51:51] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:51:55] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for minecraft:overworld: biome source has only one biome
+[23:51:55] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for blockspaceprogram:moon: biome source has only one biome
+[23:53:33] [Server thread/INFO] [minecraft/MinecraftServer]: Crew478 joined the game
+[23:53:40] [Server thread/INFO] [minecraft/MinecraftServer]: Probe478 joined the game
+[23:53:50] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Ship assembled in place.
+[23:53:50] [Server thread/INFO] [bs.FlightProbe/]: BSP478 culling deck ready uuid=39bf6eb3-50ec-41a4-b259-06ef5279bcc2 hullBlocks=54 bakedParts=1
+[23:53:53] [Server thread/INFO] [bs.FlightProbe/]: BSP478 culling view=0 point=(14.5, 84.0, 1.5) crewMounted=true center=(0.5004748702049255, 76.75011444091797, 0.5732113122940063)
+[23:53:56] [Server thread/INFO] [bs.FlightProbe/]: BSP478 requested screenshot culling-view-0
+[23:53:58] [Server thread/INFO] [bs.FlightProbe/]: BSP478 requested screenshot culling-repeat-0
+[23:53:59] [Server thread/INFO] [bs.FlightProbe/]: BSP478 culling view=1 point=(-6.5, 84.0, 13.5) crewMounted=true center=(0.8596602082252502, 77.02484893798828, 0.5732113122940063)
+[23:54:02] [Server thread/INFO] [bs.FlightProbe/]: BSP478 requested screenshot culling-view-1
+[23:54:04] [Server thread/INFO] [bs.FlightProbe/]: BSP478 requested screenshot culling-repeat-1
+[23:54:05] [Server thread/INFO] [bs.FlightProbe/]: BSP478 culling view=2 point=(7.5, 78.0, 12.5) crewMounted=true center=(1.2188358306884766, 77.29962158203125, 0.5732113122940063)
+[23:54:09] [Server thread/INFO] [bs.FlightProbe/]: BSP478 requested screenshot culling-view-2
+[23:54:10] [Server thread/INFO] [bs.FlightProbe/]: BSP478 requested screenshot culling-repeat-2
+[23:54:11] [Server thread/INFO] [bs.FlightProbe/]: BSP478 culling view=3 point=(-13.5, 85.0, 0.5) crewMounted=true center=(1.578005075454712, 77.57443237304688, 0.5732113122940063)
+[23:54:14] [Server thread/INFO] [bs.FlightProbe/]: BSP478 requested screenshot culling-view-3
+[23:54:16] [Server thread/INFO] [bs.FlightProbe/]: BSP478 requested screenshot culling-repeat-3
+[23:54:17] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END culling view window elapsed
+[23:54:24] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+critical_mixins=0 overwrite_conflicts=0
+
+[client/launch.log]
+[23:53:11] [Render thread/INFO] [minecraft/ReloadableResourceManager]: Reloading ResourceManager: vanilla, mod_resources, mod/veil, mod/sablecompanion, mod/neoforge, mod/sable, mod/blockspaceprogram, mod/bspqa478
+[23:53:43] [Render thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:53:43] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:53:48] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT real world frame ready
+[23:53:55] [Render thread/INFO] [Veil/]: Finished uploading vanilla shaders
+[23:53:57] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot culling-view-0 Saved screenshot as culling-view-0.png
+[23:53:59] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot culling-repeat-0 Saved screenshot as culling-repeat-0.png
+[23:54:03] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot culling-view-1 Saved screenshot as culling-view-1.png
+[23:54:05] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot culling-repeat-1 Saved screenshot as culling-repeat-1.png
+[23:54:10] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot culling-view-2 Saved screenshot as culling-view-2.png
+[23:54:11] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot culling-repeat-2 Saved screenshot as culling-repeat-2.png
+[23:54:15] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot culling-view-3 Saved screenshot as culling-view-3.png
+[23:54:17] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot culling-repeat-3 Saved screenshot as culling-repeat-3.png
+critical_mixins=0 overwrite_conflicts=0
+
+[crew/launch.log]
+[23:53:03] [Render thread/INFO] [minecraft/ReloadableResourceManager]: Reloading ResourceManager: vanilla, mod_resources, mod/veil, mod/sablecompanion, mod/neoforge, mod/sable, mod/blockspaceprogram, mod/bspqa478
+[23:53:36] [Render thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:53:36] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:53:39] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT real world frame ready
+[23:53:40] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Probe478 joined the game
+[23:53:49] [Render thread/INFO] [Veil/]: Finished uploading vanilla shaders
+critical_mixins=0 overwrite_conflicts=0
+
+=== bare-hudsteady-ded ===
+mode=dedicated scenario=hudsteady result=HUD render observations recorded
+server mods: sable
+client mods: sable
+
+[server/launch.log]
+[23:40:16] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:40:16] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:40:16] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:40:17] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:40:17] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:40:19] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for minecraft:overworld: biome source has only one biome
+[23:40:19] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for blockspaceprogram:moon: biome source has only one biome
+[23:42:00] [Server thread/INFO] [minecraft/MinecraftServer]: Probe478 joined the game
+[23:42:08] [Server thread/INFO] [bs.FlightProbe/]: BSP478 world server=dedicated gamemode=CREATIVE
+[23:42:10] [Server thread/INFO] [minecraft/MinecraftServer]: Player Probe478 · Assembly Table set to tier 2 (limit 36 parts).
+[23:42:11] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Ship assembled on the pad.
+[23:42:11] [Server thread/INFO] [bs.FlightProbe/]: BSP478 blueprint launch uuid=d66e4248-dc91-4822-9665-9e8c91e7a13f nodes=2 blocks=15 stages=3 flying=true
+[23:42:11] [Server thread/INFO] [bs.FlightProbe/]: BSP478 pilot boarded initial position=(0.5, 73.17088607594937, 0.5) rotation=( 0.000E+0  0.000E+0  0.000E+0  1.000E+0) legs=RETRACTED
+[23:42:12] [Server thread/INFO] [bs.FlightProbe/]: BSP478 milestone liftoff
+[23:42:13] [Server thread/INFO] [bs.FlightProbe/]: BSP478 liftoff y=90.64822159362694 vy=39.574649810791016 engines={1}
+[23:42:13] [Server thread/INFO] [bs.FlightProbe/]: BSP478 HUD camera checkpoint y=123 in powered hover
+[23:42:18] [Server thread/INFO] [bs.FlightProbe/]: BSP478 requested screenshot hover-plume
+[23:42:20] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END HUD render observations recorded
+[23:42:29] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+critical_mixins=0 overwrite_conflicts=0
+
+[client/launch.log]
+[23:41:29] [Render thread/INFO] [minecraft/ReloadableResourceManager]: Reloading ResourceManager: vanilla, mod_resources, mod/veil, mod/sablecompanion, mod/neoforge, mod/sable, mod/blockspaceprogram, mod/bspqa478
+[23:42:03] [Render thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:42:04] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:42:08] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT real world frame ready
+[23:42:13] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT pilot mount uuid=d66e4248-dc91-4822-9665-9e8c91e7a13f dim=minecraft:overworld id=2
+[23:42:14] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-4 Saved screenshot as third-person-4.png
+[23:42:14] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-8 Saved screenshot as third-person-8.png
+[23:42:16] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot instruments-caption-plume-18 Saved screenshot as instruments-caption-plume-18.png
+[23:42:16] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-12 Saved screenshot as third-person-12.png
+[23:42:16] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-16 Saved screenshot as third-person-16.png
+[23:42:16] [IO-Worker-4/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-20 Saved screenshot as third-person-20.png
+[23:42:17] [IO-Worker-4/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-24 Saved screenshot as third-person-24.png
+[23:42:17] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot flight Saved screenshot as flight.png
+[23:42:17] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-28 Saved screenshot as third-person-28.png
+[23:42:17] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot instruments-caption-plume-28 Saved screenshot as instruments-caption-plume-28.png
+[23:42:17] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-32 Saved screenshot as third-person-32.png
+[23:42:18] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-36 Saved screenshot as third-person-36.png
+[23:42:18] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-40 Saved screenshot as third-person-40.png
+[23:42:18] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-44 Saved screenshot as third-person-44.png
+[23:42:18] [IO-Worker-4/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-48 Saved screenshot as third-person-48.png
+[23:42:18] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot instruments-caption-plume-42 Saved screenshot as instruments-caption-plume-42.png
+[23:42:18] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot hover-plume Saved screenshot as hover-plume.png
+[23:42:19] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-52 Saved screenshot as third-person-52.png
+[23:42:19] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-56 Saved screenshot as third-person-56.png
+[23:42:20] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-60 Saved screenshot as third-person-60.png
+[23:42:21] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-64 Saved screenshot as third-person-64.png
+[23:42:21] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot map Saved screenshot as map.png
+[23:42:21] [IO-Worker-4/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-68 Saved screenshot as third-person-68.png
+[23:42:21] [IO-Worker-4/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-72 Saved screenshot as third-person-72.png
+[23:42:21] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-76 Saved screenshot as third-person-76.png
+[23:42:21] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-80 Saved screenshot as third-person-80.png
+[23:42:21] [IO-Worker-4/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-84 Saved screenshot as third-person-84.png
+[23:42:22] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-92 Saved screenshot as third-person-92.png
+[23:42:22] [IO-Worker-4/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-88 Saved screenshot as third-person-88.png
+[23:42:22] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-96 Saved screenshot as third-person-96.png
+[23:42:22] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-100 Saved screenshot as third-person-100.png
+critical_mixins=0 overwrite_conflicts=0
+
+=== bare-models-ded ===
+mode=dedicated scenario=models result=resource reload screenshots recorded
+server mods: sable
+client mods: sable
+
+[server/launch.log]
+[23:35:44] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:35:45] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:35:45] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:35:45] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:35:45] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:35:48] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for minecraft:overworld: biome source has only one biome
+[23:35:48] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for blockspaceprogram:moon: biome source has only one biome
+[23:37:28] [Server thread/INFO] [minecraft/MinecraftServer]: Probe478 joined the game
+[23:37:40] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Ship assembled in place.
+[23:37:40] [Server thread/INFO] [bs.FlightProbe/]: BSP478 models modular chambers/nozzles=2x2 smooth tank=2x2x3, premade engine=Large Engine
+[23:37:41] [Server thread/INFO] [bs.FlightProbe/]: BSP478 requested screenshot models-before
+[23:38:02] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END resource reload screenshots recorded
+[23:38:08] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+critical_mixins=0 overwrite_conflicts=0
+
+[client/launch.log]
+[23:36:52] [Render thread/INFO] [minecraft/ReloadableResourceManager]: Reloading ResourceManager: vanilla, mod_resources, mod/veil, mod/sablecompanion, mod/neoforge, mod/sable, mod/blockspaceprogram, mod/bspqa478
+[23:37:29] [Render thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:37:29] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:37:39] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT real world frame ready
+[23:37:43] [Render thread/INFO] [minecraft/ReloadableResourceManager]: Reloading ResourceManager: vanilla, mod_resources, mod/veil, mod/sablecompanion, mod/neoforge, mod/sable, mod/blockspaceprogram, mod/bspqa478
+[23:37:43] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot models-before Saved screenshot as models-before.png
+[23:37:57] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT resource reload complete
+[23:38:02] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot models-after Saved screenshot as models-after.png
+critical_mixins=0 overwrite_conflicts=0
+
+=== bare-moon-ded ===
+mode=dedicated scenario=moon result=moon terrain and player travel OK
+server mods: sable
+client mods: sable
+
+[server/launch.log]
+[23:14:14] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:14:42] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:14:42] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:14:42] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:14:42] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:15:07] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for blockspaceprogram:moon: biome source has only one biome
+[23:15:46] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Surface map generated: dimension=minecraft:overworld grid=1024x512 y=256 gzip_bytes=302840 fragments=1 hash=cb4b76ff1c6b27d81dc910616f41032ed4e0b22471fcbe696c120e6a1952076f elapsed_ms=38937.442076 ready_ms=39005.901752
+[23:17:01] [Server thread/INFO] [minecraft/MinecraftServer]: Probe478 joined the game
+[23:17:11] [Server thread/INFO] [bs.FlightProbe/]: BSP478 moon sampled new chunks [-32,-32=66/block.minecraft.andesite, -32,0=61/block.minecraft.andesite, -32,32=64/block.minecraft.andesite, 0,-32=66/block.minecraft.andesite, 0,0=63/block.minecraft.andesite, 0,32=59/block.minecraft.andesite, 32,-32=67/block.minecraft.andesite, 32,0=62/block.minecraft.andesite, 32,32=60/block.minecraft.andesite]
+[23:17:15] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END moon terrain and player travel OK
+[23:17:31] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+critical_mixins=0 overwrite_conflicts=0
+
+[client/launch.log]
+[23:16:34] [Render thread/INFO] [minecraft/ReloadableResourceManager]: Reloading ResourceManager: vanilla, mod_resources, mod/veil, mod/sablecompanion, mod/neoforge, mod/sable, mod/blockspaceprogram, mod/bspqa478
+[23:17:03] [Render thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:17:03] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:17:16] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined blockspaceprogram:moon camera=FIRST_PERSON grabbed=false
+[23:17:21] [Worker-Main-1/INFO] [io.gi.jx.bl.cl.SurfaceMapClient/]: Surface map mipmaps generated: dimension=minecraft:overworld grid=1024x512 levels=11 generation_ms=121.520569
+critical_mixins=0 overwrite_conflicts=0
+
+=== bare-tnt-ded-retry2 ===
+mode=dedicated scenario=tnt result=TNT observation recorded
+server mods: sable
+client mods: sable
+
+[server/launch.log]
+[23:32:35] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:32:36] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:32:36] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:32:36] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:32:36] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:32:38] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for minecraft:overworld: biome source has only one biome
+[23:32:38] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for blockspaceprogram:moon: biome source has only one biome
+[23:34:36] [Server thread/INFO] [minecraft/MinecraftServer]: Probe478 joined the game
+[23:34:42] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Ship assembled in place.
+[23:34:49] [Server thread/INFO] [bs.FlightProbe/]: BSP478 requested screenshot tnt-before-detonation
+[23:34:49] [Server thread/INFO] [bs.FlightProbe/]: BSP478 BlockGetter.clip annotations [@org.spongepowered.asm.mixin.Overwrite(constraints="", aliases={}, remap=true), @org.spongepowered.asm.mixin.transformer.meta.MixinMerged(mixin="dev.ryanhcode.sable.mixin.clip_overwrite.BlockGetterMixin", priority=1100)]
+[23:34:50] [Server thread/INFO] [bs.FlightProbe/]: BSP478 TNT before center=(0.5000001192092896, 67.05033111572266, 0.49999886751174927) stationaryVelocity=(9.06325840333011E-6, 3.1526128623227123E-6, 6.729822416673414E-6) blocks=19 charge=(2.2, 66.55, 0.5) fuse=1 seed=478
+[23:34:55] [Server thread/INFO] [bs.FlightProbe/]: BSP478 requested screenshot tnt-after-detonation
+[23:34:55] [Server thread/INFO] [bs.FlightProbe/]: BSP478 TNT after ticks=80 intact=12/19 damageNodes=0 displacement=0.004286389440760802 maxDisplacement=0.004288742767178299 center=(0.4957531690597534, 67.05091094970703, 0.5000173449516296)
+[23:34:56] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END TNT observation recorded
+[23:35:09] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+critical_mixins=0 overwrite_conflicts=0
+
+[client/launch.log]
+[23:34:05] [Render thread/INFO] [minecraft/ReloadableResourceManager]: Reloading ResourceManager: vanilla, mod_resources, mod/veil, mod/sablecompanion, mod/neoforge, mod/sable, mod/blockspaceprogram, mod/bspqa478
+[23:34:39] [Render thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:34:39] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:34:44] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT real world frame ready
+[23:34:49] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot tnt-before-detonation Saved screenshot as tnt-before-detonation.png
+[23:34:50] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot tnt-before Saved screenshot as tnt-before.png
+[23:34:53] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot tnt-after Saved screenshot as tnt-after.png
+[23:34:56] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot tnt-after-detonation Saved screenshot as tnt-after-detonation.png
+critical_mixins=0 overwrite_conflicts=0
+
+=== bare-walk-ded-retry3 ===
+mode=dedicated scenario=walk result=walk and interactions recorded
+server mods: sable
+client mods: sable
+
+[server/launch.log]
+[23:48:50] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:48:51] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:48:51] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:48:51] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:48:51] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:48:53] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for minecraft:overworld: biome source has only one biome
+[23:48:53] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for blockspaceprogram:moon: biome source has only one biome
+[23:51:14] [Server thread/INFO] [minecraft/MinecraftServer]: Probe478 joined the game
+[23:51:29] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Ship assembled in place.
+[23:51:29] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk deck ready uuid=30eacd6a-b664-4733-a993-2d3a16a4a7d4 hullBlocks=51 bakedParts=0
+[23:51:30] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk start player=(0.5477872826159, 76.43869124994042, 0.4999999701976776) deckY=76.43869124994042
+[23:51:30] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=8 player=(0.5477872826159, 76.43869124994042, 0.4999999701976776) deckClearance=0.0 onGround=false mounted=false
+[23:51:30] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=12 player=(0.5769038653349962, 76.60852933507027, 0.5000005693030587) deckClearance=-0.03499544946929234 onGround=true mounted=false
+[23:51:30] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=16 player=(0.5888552334121661, 76.42149488939984, 0.5000015312947081) deckClearance=-0.03499573798198696 onGround=true mounted=false
+[23:51:30] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=20 player=(0.6008203371964699, 76.62632850151391, 0.4999992729411644) deckClearance=-0.034995660475146906 onGround=true mounted=false
+[23:51:30] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=24 player=(0.6127717052334364, 76.43929405584856, 0.5000002349105067) deckClearance=-0.03499594897466807 onGround=true mounted=false
+[23:51:30] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=28 player=(0.6247368090443771, 76.64412766795078, 0.49999797658281553) deckClearance=-0.03499587148698424 onGround=true mounted=false
+[23:51:30] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=32 player=(0.6366881770318863, 76.45709322229007, 0.49999893852985744) deckClearance=-0.034996159974568286 onGround=true mounted=false
+[23:51:30] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=36 player=(0.6486532809021531, 76.66192683438086, 0.4999966802152118) deckClearance=-0.03499608250602648 onGround=true mounted=false
+[23:51:30] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=40 player=(0.6606046488106062, 76.47490001811781, 0.49999764213995) deckClearance=-0.034996370982767644 onGround=true mounted=false
+[23:51:30] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=44 player=(1.7150153826072607, 76.67973551251634, 0.5000008750444146) deckClearance=-0.034994411215066634 onGround=true mounted=false
+[23:51:30] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=48 player=(1.7269667504680695, 76.49270664850576, 0.5000018125012929) deckClearance=-0.03499674743075332 onGround=true mounted=false
+[23:51:30] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=52 player=(1.7389318544579258, 76.69754497242204, 0.49999951908092344) deckClearance=-0.03499195815363976 onGround=true mounted=false
+[23:51:31] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=56 player=(1.7508832222634103, 76.51051610846176, 0.5000004565152577) deckClearance=-0.03499429431069245 onGround=true mounted=false
+[23:51:31] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=60 player=(1.7628483263018047, 76.71535443228535, 0.49999816310775325) deckClearance=-0.03498950513392174 onGround=true mounted=false
+[23:51:31] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=64 player=(1.7747996940501132, 76.52832556837689, 0.4999991005275328) deckClearance=-0.03499184123150201 onGround=true mounted=false
+[23:51:31] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=68 player=(1.7867647981389032, 76.73316389211274, 0.49999680713790384) deckClearance=-0.03498705214977349 onGround=true mounted=false
+[23:51:31] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=72 player=(1.7987161658318875, 76.54613502825455, 0.4999977445377841) deckClearance=-0.034989388189771375 onGround=true mounted=false
+[23:51:32] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=76 player=(1.9511149316677772, 76.75096491731223, 0.5000008776545249) deckClearance=-0.0349930337943789 onGround=true mounted=false
+[23:51:32] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=80 player=(1.9630662992757761, 76.56393577767271, 0.5000018117354684) deckClearance=-0.03499564560755175 onGround=true mounted=false
+[23:51:32] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=84 player=(1.9750314035248375, 76.76877473593085, 0.49999951050907165) deckClearance=-0.034990222020425676 onGround=true mounted=false
+[23:51:32] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=88 player=(1.9869827711050387, 76.58174559632594, 0.5000004445730807) deckClearance=-0.03499283379025542 onGround=true mounted=false
+[23:51:32] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=92 player=(1.9989524509949939, 77.9526881917408, 0.5000000665811378) deckClearance=1.1311162269462187 onGround=true mounted=false
+[23:51:32] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=96 player=(2.010906903063261, 77.62397387946453, 0.500002122261624) deckClearance=0.9894284425123914 onGround=true mounted=false
+[23:51:32] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=100 player=(2.022869403971346, 77.60112153820715, 0.49999896495512497) deckClearance=0.7617425665683726 onGround=true mounted=false
+[23:51:32] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=104 player=(2.0348223362657043, 77.41409239870374, 0.5000004630527982) deckClearance=0.7617399549156687 onGround=true mounted=false
+[23:51:33] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=108 player=(2.046794420130616, 76.82219310829409, 0.5000008293892476) deckClearance=-0.03499287018790653 onGround=true mounted=false
+[23:51:33] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=112 player=(2.058745787521614, 76.63516396883132, 0.5000017633836012) deckClearance=-0.03499548179269141 onGround=true mounted=false
+[23:51:33] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=116 player=(2.0707108919895276, 76.84000292673734, 0.49999946224175107) deckClearance=-0.03499005858938631 onGround=true mounted=false
+[23:51:33] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar key.blockspaceprogram.throttle_up / key.blockspaceprogram.throttle_down adjusts throttle   key.blockspaceprogram.cutoff cuts throttle   key.blockspaceprogram.toggle_engines toggles engines   key.jump stages
+[23:51:33] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk real command seat right-click mounted pilot
+[23:51:35] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar 1 selected blocks, 50.0 kg fuel capacity.
+[23:51:35] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar 1 selected blocks, 50.0 kg fuel capacity.
+[23:51:37] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar 1 selected blocks, 50.0 kg fuel capacity.
+[23:51:37] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar 1 selected blocks, 50.0 kg fuel capacity.
+[23:51:37] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar 1 selected blocks, 50.0 kg fuel capacity.
+[23:51:38] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar 1 selected blocks, 50.0 kg fuel capacity.
+[23:51:38] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar 1 selected blocks, 50.0 kg fuel capacity.
+[23:51:38] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar 1 selected blocks, 50.0 kg fuel capacity.
+[23:51:38] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar 1 selected blocks, 50.0 kg fuel capacity.
+[23:51:38] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar 1 selected blocks, 50.0 kg fuel capacity.
+[23:51:39] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END walk and interactions recorded
+[23:51:53] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+critical_mixins=0 overwrite_conflicts=0
+
+[client/launch.log]
+[23:50:24] [Render thread/INFO] [minecraft/ReloadableResourceManager]: Reloading ResourceManager: vanilla, mod_resources, mod/veil, mod/sablecompanion, mod/neoforge, mod/sable, mod/blockspaceprogram, mod/bspqa478
+[23:51:18] [Render thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:51:18] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:51:25] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT real world frame ready
+[23:51:30] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT walking forward
+[23:51:32] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT jump on moving deck
+[23:51:33] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot jump Saved screenshot as jump.png
+[23:51:33] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT right-click tick=42 hit=BLOCK Block{blockspaceprogram:command_seat}[facing=north] item=0 minecraft:air
+[23:51:33] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT right-click tick=47 hit=BLOCK Block{blockspaceprogram:command_seat}[facing=north] item=0 minecraft:air
+[23:51:34] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT seat mounted=AssembledShipEntity['Assembled Ship'/2, l='ClientLevel', x=20481032.00, y=128.00, z=20481032.00]
+[23:51:34] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot seat Saved screenshot as seat.png
+[23:51:35] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT right-click tick=57 hit=BLOCK Block{blockspaceprogram:fuel_tank}[color=white,shape=square] item=1 blockspaceprogram:ship_assembler
+[23:51:35] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT right-click tick=57 hit=BLOCK Block{blockspaceprogram:fuel_tank}[color=white,shape=square] item=1 blockspaceprogram:ship_assembler
+[23:51:37] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT right-click tick=57 hit=BLOCK Block{blockspaceprogram:fuel_tank}[color=white,shape=square] item=1 blockspaceprogram:ship_assembler
+[23:51:37] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT right-click tick=57 hit=BLOCK Block{blockspaceprogram:fuel_tank}[color=white,shape=square] item=1 blockspaceprogram:ship_assembler
+[23:51:37] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot wrench-view-17 Saved screenshot as wrench-view-17.png
+[23:51:37] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT right-click tick=57 hit=BLOCK Block{blockspaceprogram:fuel_tank}[color=white,shape=square] item=1 blockspaceprogram:ship_assembler
+[23:51:37] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT right-click tick=57 hit=BLOCK Block{blockspaceprogram:fuel_tank}[color=white,shape=square] item=1 blockspaceprogram:ship_assembler
+[23:51:38] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT right-click tick=57 hit=BLOCK Block{blockspaceprogram:fuel_tank}[color=white,shape=square] item=1 blockspaceprogram:ship_assembler
+[23:51:38] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot wrench-view-26 Saved screenshot as wrench-view-26.png
+[23:51:38] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT right-click tick=57 hit=BLOCK Block{blockspaceprogram:fuel_tank}[color=white,shape=square] item=1 blockspaceprogram:ship_assembler
+[23:51:38] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT right-click tick=57 hit=BLOCK Block{blockspaceprogram:fuel_tank}[color=white,shape=square] item=1 blockspaceprogram:ship_assembler
+[23:51:38] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT right-click tick=57 hit=BLOCK Block{blockspaceprogram:fuel_tank}[color=white,shape=square] item=1 blockspaceprogram:ship_assembler
+critical_mixins=0 overwrite_conflicts=0
+
+=== entityculling-culling-ded-retry3 ===
+mode=dedicated scenario=culling result=culling view window elapsed
+server mods: sable
+client mods: sable, entityculling
+crew mods: sable
+
+[server/launch.log]
+[23:51:19] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:51:21] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:51:22] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:51:22] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:51:22] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:51:26] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for minecraft:overworld: biome source has only one biome
+[23:51:26] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for blockspaceprogram:moon: biome source has only one biome
+[23:53:20] [Server thread/INFO] [minecraft/MinecraftServer]: Probe478 joined the game
+[23:53:36] [Server thread/INFO] [minecraft/MinecraftServer]: Crew478 joined the game
+[23:53:37] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Ship assembled in place.
+[23:53:37] [Server thread/INFO] [bs.FlightProbe/]: BSP478 culling deck ready uuid=50a69d32-5c40-4eea-a082-266da2f178e0 hullBlocks=54 bakedParts=1
+[23:53:40] [Server thread/INFO] [bs.FlightProbe/]: BSP478 culling view=0 point=(14.5, 84.0, 1.5) crewMounted=true center=(0.5004748702049255, 76.75011444091797, 0.5732113122940063)
+[23:53:43] [Server thread/INFO] [bs.FlightProbe/]: BSP478 requested screenshot culling-view-0
+[23:53:45] [Server thread/INFO] [bs.FlightProbe/]: BSP478 requested screenshot culling-repeat-0
+[23:53:46] [Server thread/INFO] [bs.FlightProbe/]: BSP478 culling view=1 point=(-6.5, 84.0, 13.5) crewMounted=true center=(0.8596602082252502, 77.02484893798828, 0.5732113122940063)
+[23:53:49] [Server thread/INFO] [bs.FlightProbe/]: BSP478 requested screenshot culling-view-1
+[23:53:51] [Server thread/INFO] [bs.FlightProbe/]: BSP478 requested screenshot culling-repeat-1
+[23:53:52] [Server thread/INFO] [bs.FlightProbe/]: BSP478 culling view=2 point=(7.5, 78.0, 12.5) crewMounted=true center=(1.2188358306884766, 77.29962158203125, 0.5732113122940063)
+[23:53:55] [Server thread/INFO] [bs.FlightProbe/]: BSP478 requested screenshot culling-view-2
+[23:53:57] [Server thread/INFO] [bs.FlightProbe/]: BSP478 requested screenshot culling-repeat-2
+[23:53:58] [Server thread/INFO] [bs.FlightProbe/]: BSP478 culling view=3 point=(-13.5, 85.0, 0.5) crewMounted=true center=(1.578005075454712, 77.57443237304688, 0.5732113122940063)
+[23:54:01] [Server thread/INFO] [bs.FlightProbe/]: BSP478 requested screenshot culling-view-3
+[23:54:03] [Server thread/INFO] [bs.FlightProbe/]: BSP478 requested screenshot culling-repeat-3
+[23:54:04] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END culling view window elapsed
+[23:54:11] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+critical_mixins=0 overwrite_conflicts=0
+
+[client/launch.log]
+[23:52:52] [Render thread/INFO] [minecraft/ReloadableResourceManager]: Reloading ResourceManager: vanilla, mod_resources, mod/entityculling, mod/trender, mod/veil, mod/sablecompanion, mod/neoforge, mod/transition, mod/sable, mod/blockspaceprogram, mod/bspqa478
+[23:53:21] [Render thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:53:21] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:53:25] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT real world frame ready
+[23:53:33] [Render thread/INFO] [Veil/]: Finished uploading vanilla shaders
+[23:53:36] [Render thread/INFO] [minecraft/ChatComponent]: [System] [CHAT] Crew478 joined the game
+[23:53:44] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot culling-view-0 Saved screenshot as culling-view-0.png
+[23:53:46] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot culling-repeat-0 Saved screenshot as culling-repeat-0.png
+[23:53:50] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot culling-view-1 Saved screenshot as culling-view-1.png
+[23:53:51] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot culling-repeat-1 Saved screenshot as culling-repeat-1.png
+[23:53:56] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot culling-view-2 Saved screenshot as culling-view-2.png
+[23:53:58] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot culling-repeat-2 Saved screenshot as culling-repeat-2.png
+[23:54:02] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot culling-view-3 Saved screenshot as culling-view-3.png
+[23:54:03] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot culling-repeat-3 Saved screenshot as culling-repeat-3.png
+critical_mixins=0 overwrite_conflicts=0
+
+[crew/launch.log]
+[23:53:05] [Render thread/INFO] [minecraft/ReloadableResourceManager]: Reloading ResourceManager: vanilla, mod_resources, mod/veil, mod/sablecompanion, mod/neoforge, mod/sable, mod/blockspaceprogram, mod/bspqa478
+[23:53:39] [Render thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:53:40] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:53:44] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT real world frame ready
+[23:53:53] [Render thread/INFO] [Veil/]: Finished uploading vanilla shaders
+critical_mixins=0 overwrite_conflicts=0
+
+=== immediatelyfast-hudsteady-ded ===
+mode=dedicated scenario=hudsteady result=HUD render observations recorded
+server mods: sable
+client mods: sable, immediatelyfast
+
+[server/launch.log]
+[23:43:27] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:43:29] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:43:29] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:43:29] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:43:29] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:43:31] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for minecraft:overworld: biome source has only one biome
+[23:43:31] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for blockspaceprogram:moon: biome source has only one biome
+[23:45:10] [Server thread/INFO] [minecraft/MinecraftServer]: Probe478 joined the game
+[23:45:16] [Server thread/INFO] [bs.FlightProbe/]: BSP478 world server=dedicated gamemode=CREATIVE
+[23:45:18] [Server thread/INFO] [minecraft/MinecraftServer]: Player Probe478 · Assembly Table set to tier 2 (limit 36 parts).
+[23:45:19] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Ship assembled on the pad.
+[23:45:19] [Server thread/INFO] [bs.FlightProbe/]: BSP478 blueprint launch uuid=070a8665-7ec1-42d1-90f4-2f8ab0fcb877 nodes=2 blocks=15 stages=3 flying=true
+[23:45:19] [Server thread/INFO] [bs.FlightProbe/]: BSP478 pilot boarded initial position=(0.5, 73.17088607594937, 0.5) rotation=( 0.000E+0  0.000E+0  0.000E+0  1.000E+0) legs=RETRACTED
+[23:45:22] [Server thread/INFO] [bs.FlightProbe/]: BSP478 milestone liftoff
+[23:45:23] [Server thread/INFO] [bs.FlightProbe/]: BSP478 liftoff y=90.64822159362694 vy=39.574649810791016 engines={1}
+[23:45:23] [Server thread/INFO] [bs.FlightProbe/]: BSP478 HUD camera checkpoint y=123 in powered hover
+[23:45:28] [Server thread/INFO] [bs.FlightProbe/]: BSP478 requested screenshot hover-plume
+[23:45:29] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END HUD render observations recorded
+[23:45:38] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+critical_mixins=0 overwrite_conflicts=0
+
+[client/launch.log]
+[23:44:40] [Render thread/INFO] [minecraft/ReloadableResourceManager]: Reloading ResourceManager: vanilla, mod_resources, mod/veil, mod/sablecompanion, mod/immediatelyfast, mod/neoforge, mod/sable, mod/blockspaceprogram, mod/bspqa478
+[23:45:13] [Render thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:45:13] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:45:16] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT real world frame ready
+[23:45:20] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT pilot mount uuid=070a8665-7ec1-42d1-90f4-2f8ab0fcb877 dim=minecraft:overworld id=2
+[23:45:24] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-12 Saved screenshot as third-person-12.png
+[23:45:24] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-16 Saved screenshot as third-person-16.png
+[23:45:24] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot instruments-caption-plume-18 Saved screenshot as instruments-caption-plume-18.png
+[23:45:25] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-20 Saved screenshot as third-person-20.png
+[23:45:25] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-24 Saved screenshot as third-person-24.png
+[23:45:25] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot flight Saved screenshot as flight.png
+[23:45:26] [IO-Worker-4/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-28 Saved screenshot as third-person-28.png
+[23:45:26] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot instruments-caption-plume-28 Saved screenshot as instruments-caption-plume-28.png
+[23:45:26] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-32 Saved screenshot as third-person-32.png
+[23:45:26] [IO-Worker-4/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-36 Saved screenshot as third-person-36.png
+[23:45:26] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-40 Saved screenshot as third-person-40.png
+[23:45:27] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot instruments-caption-plume-42 Saved screenshot as instruments-caption-plume-42.png
+[23:45:27] [IO-Worker-4/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-44 Saved screenshot as third-person-44.png
+[23:45:27] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-48 Saved screenshot as third-person-48.png
+[23:45:27] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-52 Saved screenshot as third-person-52.png
+[23:45:27] [IO-Worker-4/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-56 Saved screenshot as third-person-56.png
+[23:45:27] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-60 Saved screenshot as third-person-60.png
+[23:45:28] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot map Saved screenshot as map.png
+[23:45:28] [IO-Worker-4/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-64 Saved screenshot as third-person-64.png
+[23:45:28] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-68 Saved screenshot as third-person-68.png
+[23:45:28] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-72 Saved screenshot as third-person-72.png
+[23:45:28] [IO-Worker-4/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-76 Saved screenshot as third-person-76.png
+[23:45:29] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-80 Saved screenshot as third-person-80.png
+[23:45:29] [IO-Worker-4/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-84 Saved screenshot as third-person-84.png
+[23:45:29] [IO-Worker-4/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-88 Saved screenshot as third-person-88.png
+[23:45:29] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot hover-plume Saved screenshot as hover-plume.png
+[23:45:29] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-92 Saved screenshot as third-person-92.png
+[23:45:29] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-100 Saved screenshot as third-person-100.png
+[23:45:29] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot third-person-96 Saved screenshot as third-person-96.png
+critical_mixins=0 overwrite_conflicts=0
+
+=== lithium-tnt-ded-retry2 ===
+mode=dedicated scenario=tnt result=TNT observation recorded
+server mods: sable, lithium
+client mods: sable, lithium
+
+[server/launch.log]
+[23:36:16] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:36:17] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:36:17] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:36:17] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:36:17] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:36:18] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for minecraft:overworld: biome source has only one biome
+[23:36:18] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for blockspaceprogram:moon: biome source has only one biome
+[23:37:46] [Server thread/INFO] [minecraft/MinecraftServer]: Probe478 joined the game
+[23:37:50] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Ship assembled in place.
+[23:37:53] [Server thread/INFO] [bs.FlightProbe/]: BSP478 requested screenshot tnt-before-detonation
+[23:37:53] [Server thread/INFO] [bs.FlightProbe/]: BSP478 BlockGetter.clip annotations [@org.spongepowered.asm.mixin.Overwrite(constraints="", aliases={}, remap=true), @org.spongepowered.asm.mixin.transformer.meta.MixinMerged(mixin="dev.ryanhcode.sable.mixin.clip_overwrite.BlockGetterMixin", priority=1100)]
+[23:37:54] [Server thread/INFO] [bs.FlightProbe/]: BSP478 TNT before center=(0.499999463558197, 67.05033111572266, 0.5000003576278687) stationaryVelocity=(-9.053340181708336E-5, -6.114319694461301E-5, 1.145058122347109E-4) blocks=19 charge=(2.2, 66.55, 0.5) fuse=1 seed=478
+[23:37:57] [Server thread/INFO] [bs.FlightProbe/]: BSP478 requested screenshot tnt-after-detonation
+[23:37:57] [Server thread/INFO] [bs.FlightProbe/]: BSP478 TNT after ticks=80 intact=12/19 damageNodes=0 displacement=0.004286868842609125 maxDisplacement=0.004290918930689629 center=(0.4957520067691803, 67.05091094970703, 0.5000125169754028)
+[23:37:58] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END TNT observation recorded
+[23:38:04] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+critical_mixins=0 overwrite_conflicts=0
+
+[client/launch.log]
+[23:37:17] [Render thread/INFO] [minecraft/ReloadableResourceManager]: Reloading ResourceManager: vanilla, mod_resources, mod/lithium, mod/veil, mod/sablecompanion, mod/neoforge, mod/sable, mod/blockspaceprogram, mod/bspqa478
+[23:37:50] [Render thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:37:50] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:37:54] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT real world frame ready
+[23:37:54] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot tnt-before-detonation Saved screenshot as tnt-before-detonation.png
+[23:37:58] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot tnt-before Saved screenshot as tnt-before.png
+[23:37:58] [Render thread/INFO] [Veil/]: Finished uploading vanilla shaders
+[23:37:58] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot tnt-after-detonation Saved screenshot as tnt-after-detonation.png
+critical_mixins=0 overwrite_conflicts=0
+
+=== lithium-walk-ded-retry3 ===
+mode=dedicated scenario=walk result=walk and interactions recorded
+server mods: sable, lithium
+client mods: sable, lithium
+
+[server/launch.log]
+[23:48:49] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:48:51] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:48:51] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:48:51] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:48:51] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:48:53] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for minecraft:overworld: biome source has only one biome
+[23:48:53] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for blockspaceprogram:moon: biome source has only one biome
+[23:51:23] [Server thread/INFO] [minecraft/MinecraftServer]: Probe478 joined the game
+[23:51:40] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Ship assembled in place.
+[23:51:40] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk deck ready uuid=6ff14aba-348f-41c4-a1a2-a646e7576f22 hullBlocks=51 bakedParts=0
+[23:51:42] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk start player=(0.5477872826159, 76.43869124994042, 0.4999999701976776) deckY=76.43869124994042
+[23:51:42] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=8 player=(0.5477872826159, 76.43869124994042, 0.4999999701976776) deckClearance=0.0 onGround=false mounted=false
+[23:51:43] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=12 player=(0.5477872826159, 76.43869124994042, 0.4999999701976776) deckClearance=-0.2048335345991461 onGround=false mounted=false
+[23:51:43] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=16 player=(0.5477872826159, 76.43869124994042, 0.4999999701976776) deckClearance=-0.01779937744140625 onGround=false mounted=false
+[23:51:44] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=20 player=(1.7497859269001683, 76.62633076282768, 0.5000007221159761) deckClearance=-0.03499339916137956 onGround=true mounted=false
+[23:51:44] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=24 player=(1.761737294939394, 76.4392940600188, 0.5000016571404184) deckClearance=-0.03499594480443591 onGround=true mounted=false
+[23:51:44] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=28 player=(1.8075913906663654, 76.64413085699856, 0.4999993463182455) deckClearance=-0.03499268243920994 onGround=true mounted=false
+[23:51:45] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=32 player=(1.8195484135747733, 77.62320334860061, 0.5000023474908057) deckClearance=1.131113966335974 onGround=true mounted=false
+[23:51:45] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=36 player=(1.8315135110517615, 77.4586658350286, 0.5000001341735323) deckClearance=0.7617429181417066 onGround=true mounted=false
+[23:51:45] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=40 player=(1.8434664440765647, 77.27163669514417, 0.5000016325360539) deckClearance=0.7617403060435919 onGround=true mounted=false
+[23:51:45] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=44 player=(1.8554350967549862, 76.67973695617218, 0.5000009817978412) deckClearance=-0.034992967559233534 onGround=true mounted=false
+[23:51:46] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=48 player=(1.867386464618363, 76.49270781632532, 0.5000019159626916) deckClearance=-0.034995579611191374 onGround=true mounted=false
+[23:51:46] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=52 player=(1.8793515686040294, 76.69754677493668, 0.49999961465797704) deckClearance=-0.03499015563899377 onGround=true mounted=false
+[23:51:47] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=56 player=(1.891302936412786, 76.51051763514633, 0.5000005488006036) deckClearance=-0.03499276762612169 onGround=true mounted=false
+[23:51:47] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk elapsed=60 player=(1.903268040446286, 76.71535659365409, 0.49999824750841615) deckClearance=-0.03498734376518087 onGround=true mounted=false
+[23:51:47] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar key.blockspaceprogram.throttle_up / key.blockspaceprogram.throttle_down adjusts throttle   key.blockspaceprogram.cutoff cuts throttle   key.blockspaceprogram.toggle_engines toggles engines   key.jump stages
+[23:51:47] [Server thread/INFO] [bs.FlightProbe/]: BSP478 walk real command seat right-click mounted pilot
+[23:51:50] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar 1 selected blocks, 50.0 kg fuel capacity.
+[23:51:50] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar 1 selected blocks, 50.0 kg fuel capacity.
+[23:51:51] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar 1 selected blocks, 50.0 kg fuel capacity.
+[23:51:51] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar 1 selected blocks, 50.0 kg fuel capacity.
+[23:51:52] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar 1 selected blocks, 50.0 kg fuel capacity.
+[23:51:52] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar 1 selected blocks, 50.0 kg fuel capacity.
+[23:51:53] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar 1 selected blocks, 50.0 kg fuel capacity.
+[23:51:54] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar 1 selected blocks, 50.0 kg fuel capacity.
+[23:51:54] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar 1 selected blocks, 50.0 kg fuel capacity.
+[23:51:54] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END walk and interactions recorded
+[23:51:55] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar 1 selected blocks, 50.0 kg fuel capacity.
+[23:52:10] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+critical_mixins=0 overwrite_conflicts=0
+
+[client/launch.log]
+[23:50:39] [Render thread/INFO] [minecraft/ReloadableResourceManager]: Reloading ResourceManager: vanilla, mod_resources, mod/lithium, mod/veil, mod/sablecompanion, mod/neoforge, mod/sable, mod/blockspaceprogram, mod/bspqa478
+[23:51:28] [Render thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:51:28] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:51:35] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT real world frame ready
+[23:51:43] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT walking forward
+[23:51:44] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT jump on moving deck
+[23:51:45] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot jump Saved screenshot as jump.png
+[23:51:47] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT right-click tick=42 hit=BLOCK Block{blockspaceprogram:command_seat}[facing=north] item=0 minecraft:air
+[23:51:47] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT right-click tick=47 hit=BLOCK Block{blockspaceprogram:command_seat}[facing=north] item=0 minecraft:air
+[23:51:48] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT seat mounted=AssembledShipEntity['Assembled Ship'/2, l='ClientLevel', x=20481032.00, y=128.00, z=20481032.00]
+[23:51:48] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot seat Saved screenshot as seat.png
+[23:51:50] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT right-click tick=59 hit=BLOCK Block{blockspaceprogram:fuel_tank}[color=white,shape=square] item=1 blockspaceprogram:ship_assembler
+[23:51:50] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT right-click tick=59 hit=BLOCK Block{blockspaceprogram:fuel_tank}[color=white,shape=square] item=1 blockspaceprogram:ship_assembler
+[23:51:51] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT right-click tick=59 hit=BLOCK Block{blockspaceprogram:fuel_tank}[color=white,shape=square] item=1 blockspaceprogram:ship_assembler
+[23:51:51] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT right-click tick=59 hit=BLOCK Block{blockspaceprogram:fuel_tank}[color=white,shape=square] item=1 blockspaceprogram:ship_assembler
+[23:51:52] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot wrench-view-17 Saved screenshot as wrench-view-17.png
+[23:51:52] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT right-click tick=59 hit=BLOCK Block{blockspaceprogram:fuel_tank}[color=white,shape=square] item=1 blockspaceprogram:ship_assembler
+[23:51:52] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT right-click tick=59 hit=BLOCK Block{blockspaceprogram:fuel_tank}[color=white,shape=square] item=1 blockspaceprogram:ship_assembler
+[23:51:52] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT right-click tick=59 hit=BLOCK Block{blockspaceprogram:fuel_tank}[color=white,shape=square] item=1 blockspaceprogram:ship_assembler
+[23:51:53] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot wrench-view-26 Saved screenshot as wrench-view-26.png
+[23:51:54] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT right-click tick=59 hit=BLOCK Block{blockspaceprogram:fuel_tank}[color=white,shape=square] item=1 blockspaceprogram:ship_assembler
+[23:51:54] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT right-click tick=59 hit=BLOCK Block{blockspaceprogram:fuel_tank}[color=white,shape=square] item=1 blockspaceprogram:ship_assembler
+[23:51:55] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT right-click tick=59 hit=BLOCK Block{blockspaceprogram:fuel_tank}[color=white,shape=square] item=1 blockspaceprogram:ship_assembler
+critical_mixins=0 overwrite_conflicts=0
+
+=== modernfix-models-ded ===
+mode=dedicated scenario=models result=resource reload screenshots recorded
+server mods: sable, modernfix
+client mods: sable, modernfix
+
+[server/launch.log]
+[23:38:30] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:38:31] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:38:31] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:38:31] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:38:31] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:38:32] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for minecraft:overworld: biome source has only one biome
+[23:38:32] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for blockspaceprogram:moon: biome source has only one biome
+[23:39:00] [Server thread/INFO] [minecraft/MinecraftServer]: Probe478 joined the game
+[23:39:05] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Ship assembled in place.
+[23:39:05] [Server thread/INFO] [bs.FlightProbe/]: BSP478 models modular chambers/nozzles=2x2 smooth tank=2x2x3, premade engine=Large Engine
+[23:39:07] [Server thread/INFO] [bs.FlightProbe/]: BSP478 requested screenshot models-before
+[23:39:16] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END resource reload screenshots recorded
+[23:39:20] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+critical_mixins=0 overwrite_conflicts=0
+
+[client/launch.log]
+[23:38:51] [Render thread/INFO] [minecraft/ReloadableResourceManager]: Reloading ResourceManager: vanilla, mod_resources, mod/veil, mod/sablecompanion, mod/neoforge, mod/modernfix, mod/sable, mod/blockspaceprogram, mod/bspqa478
+[23:39:00] [Render thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:39:01] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:39:03] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT real world frame ready
+[23:39:03] [Render thread/INFO] [Veil/]: Finished uploading vanilla shaders
+[23:39:07] [Render thread/INFO] [minecraft/ReloadableResourceManager]: Reloading ResourceManager: vanilla, mod_resources, mod/veil, mod/sablecompanion, mod/neoforge, mod/modernfix, mod/sable, mod/blockspaceprogram, mod/bspqa478
+[23:39:07] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot models-before Saved screenshot as models-before.png
+[23:39:12] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT resource reload complete
+[23:39:16] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot models-after Saved screenshot as models-after.png
+[23:39:17] [Render thread/INFO] [Veil/]: Finished uploading vanilla shaders
+critical_mixins=0 overwrite_conflicts=0
+
+=== noisium-moon-ded ===
+mode=dedicated scenario=moon result=moon terrain and player travel OK
+server mods: sable, noisium
+client mods: sable
+
+[server/launch.log]
+[23:18:31] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:19:02] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:19:02] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:19:02] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:19:02] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:19:28] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for blockspaceprogram:moon: biome source has only one biome
+[23:19:52] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Surface map generated: dimension=minecraft:overworld grid=1024x512 y=256 gzip_bytes=302840 fragments=1 hash=cb4b76ff1c6b27d81dc910616f41032ed4e0b22471fcbe696c120e6a1952076f elapsed_ms=24038.855812 ready_ms=24097.871433
+[23:21:30] [Server thread/INFO] [minecraft/MinecraftServer]: Probe478 joined the game
+[23:21:41] [Server thread/INFO] [bs.FlightProbe/]: BSP478 moon sampled new chunks [-32,-32=66/block.minecraft.andesite, -32,0=61/block.minecraft.andesite, -32,32=64/block.minecraft.andesite, 0,-32=66/block.minecraft.andesite, 0,0=63/block.minecraft.andesite, 0,32=59/block.minecraft.andesite, 32,-32=67/block.minecraft.andesite, 32,0=62/block.minecraft.andesite, 32,32=60/block.minecraft.andesite]
+[23:21:45] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END moon terrain and player travel OK
+[23:22:05] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+critical_mixins=0 overwrite_conflicts=0
+
+[client/launch.log]
+[23:20:51] [Render thread/INFO] [minecraft/ReloadableResourceManager]: Reloading ResourceManager: vanilla, mod_resources, mod/veil, mod/sablecompanion, mod/neoforge, mod/sable, mod/blockspaceprogram, mod/bspqa478
+[23:21:35] [Render thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:21:36] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:21:47] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined blockspaceprogram:moon camera=FIRST_PERSON grabbed=false
+[23:21:53] [Worker-Main-1/INFO] [io.gi.jx.bl.cl.SurfaceMapClient/]: Surface map mipmaps generated: dimension=minecraft:overworld grid=1024x512 levels=11 generation_ms=181.066395
+critical_mixins=0 overwrite_conflicts=0

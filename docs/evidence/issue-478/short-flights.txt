@@ -1,0 +1,344 @@
+=== bare-short-ded-retry2 ===
+mode=dedicated scenario=short result=short OK
+server mods: sable
+client mods: sable
+
+[server/launch.log]
+[23:02:27] [Server thread/INFO] [bs.FlightProbe/]: BSP478 world server=dedicated gamemode=CREATIVE
+[23:02:30] [Server thread/INFO] [bs.FlightProbe/]: BSP478 blueprint launch uuid=d7ef2bc6-3618-4999-b628-8160b61b1c81 nodes=2 blocks=15 stages=3 flying=true
+[23:02:30] [Server thread/INFO] [bs.FlightProbe/]: BSP478 pilot boarded initial position=(0.5, 73.17088607594937, 0.5) rotation=( 0.000E+0  0.000E+0  0.000E+0  1.000E+0) legs=RETRACTED
+[23:02:31] [Server thread/INFO] [bs.FlightProbe/]: BSP478 liftoff y=91.68484162505189 vy=40.75971984863281 engines={1}
+[23:02:32] [Server thread/INFO] [bs.FlightProbe/]: BSP478 separation stage=1 nodes=2 -> 1 upperThrust=14400.0 y=145.19567667018592
+[23:02:36] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute semi-open y=191.42225646972656 velocity=(-3.1262970878742635E-4, -2.0860414505004883, -3.26127337757498E-4)
+[23:02:38] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute full-open y=171.41761779785156 velocity=(-1.7913720512297004E-4, -14.561088562011719, -1.8687147530727088E-4)
+[23:03:07] [Server thread/INFO] [bs.FlightProbe/]: BSP478 landed position=(0.504491925239563, 69.3794937133789, 0.5017344355583191) velocity=(0.09929238259792328, 0.02231597900390625, 0.049082931131124496) damaged=0 nodes=1
+[23:03:07] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END short OK
+critical_mixins=0 overwrite_conflicts=0
+
+[client/launch.log]
+[23:02:28] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:02:33] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT pilot mount uuid=d7ef2bc6-3618-4999-b628-8160b61b1c81 dim=minecraft:overworld id=2
+[23:02:38] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot flight Saved screenshot as flight.png
+[23:02:38] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot parachute Saved screenshot as parachute.png
+critical_mixins=0 overwrite_conflicts=0
+
+=== entityculling-short-ded ===
+mode=dedicated scenario=short result=short OK
+server mods: sable
+client mods: sable, entityculling
+
+[server/launch.log]
+[23:19:13] [Server thread/INFO] [bs.FlightProbe/]: BSP478 world server=dedicated gamemode=CREATIVE
+[23:19:17] [Server thread/INFO] [bs.FlightProbe/]: BSP478 blueprint launch uuid=67d5cfc2-e401-4019-b837-3109cd779d94 nodes=2 blocks=15 stages=3 flying=true
+[23:19:17] [Server thread/INFO] [bs.FlightProbe/]: BSP478 pilot boarded initial position=(0.5, 73.17088607594937, 0.5) rotation=( 0.000E+0  0.000E+0  0.000E+0  1.000E+0) legs=RETRACTED
+[23:19:18] [Server thread/INFO] [bs.FlightProbe/]: BSP478 liftoff y=91.68484162505189 vy=40.75971984863281 engines={1}
+[23:19:19] [Server thread/INFO] [bs.FlightProbe/]: BSP478 separation stage=1 nodes=2 -> 1 upperThrust=14400.0 y=145.19567667018592
+[23:19:22] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute semi-open y=191.42225646972656 velocity=(-3.1262970878742635E-4, -2.0860414505004883, -3.26127337757498E-4)
+[23:19:24] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute full-open y=171.41761779785156 velocity=(-1.7913720512297004E-4, -14.561088562011719, -1.8687147530727088E-4)
+[23:19:57] [Server thread/INFO] [bs.FlightProbe/]: BSP478 landed position=(0.504491925239563, 69.3794937133789, 0.5017344355583191) velocity=(0.09929238259792328, 0.02231597900390625, 0.049082931131124496) damaged=0 nodes=1
+[23:19:57] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END short OK
+critical_mixins=0 overwrite_conflicts=0
+
+[client/launch.log]
+[23:19:16] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:19:24] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT pilot mount uuid=67d5cfc2-e401-4019-b837-3109cd779d94 dim=minecraft:overworld id=2
+[23:19:25] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot parachute Saved screenshot as parachute.png
+[23:19:42] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot flight Saved screenshot as flight.png
+critical_mixins=0 overwrite_conflicts=0
+
+=== entityculling-short-int ===
+mode=singleplayer scenario=short result=short OK
+client mods: sable, entityculling
+
+[client/launch.log]
+[23:19:13] [Server thread/INFO] [bs.FlightProbe/]: BSP478 world server=integrated gamemode=CREATIVE
+[23:19:15] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:19:20] [Server thread/INFO] [bs.FlightProbe/]: BSP478 blueprint launch uuid=e1dcf464-916a-498a-99ae-39abafaf2dc4 nodes=2 blocks=15 stages=3 flying=true
+[23:19:20] [Server thread/INFO] [bs.FlightProbe/]: BSP478 pilot boarded initial position=(0.5, 73.17088607594937, 0.5) rotation=( 0.000E+0  0.000E+0  0.000E+0  1.000E+0) legs=RETRACTED
+[23:19:22] [Server thread/INFO] [bs.FlightProbe/]: BSP478 liftoff y=91.68484162505189 vy=40.75971984863281 engines={1}
+[23:19:24] [Server thread/INFO] [bs.FlightProbe/]: BSP478 separation stage=1 nodes=2 -> 1 upperThrust=14400.0 y=145.19567667018592
+[23:19:24] [Server thread/INFO] [bs.FlightProbe/]: BSP478 ascent setup y=6055 vy=45
+[23:19:27] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined blockspaceprogram:orbital_space camera=FIRST_PERSON grabbed=false
+[23:19:27] [Server thread/INFO] [bs.FlightProbe/]: BSP478 ascent handoff uuid=e1dcf464-916a-498a-99ae-39abafaf2dc4 dimension=blockspaceprogram:orbital_space pilot=true y=4096.0
+[23:19:33] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT pilot mount uuid=e1dcf464-916a-498a-99ae-39abafaf2dc4 dim=blockspaceprogram:orbital_space id=5
+[23:19:47] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot flight Saved screenshot as flight.png
+[23:19:51] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot orbit-90 Saved screenshot as orbit-90.png
+[23:19:56] [IO-Worker-5/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot orbit-180 Saved screenshot as orbit-180.png
+[23:20:00] [IO-Worker-5/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot orbit-270 Saved screenshot as orbit-270.png
+[23:20:00] [Server thread/INFO] [bs.FlightProbe/]: BSP478 descent handoff uuid=e1dcf464-916a-498a-99ae-39abafaf2dc4 dimension=minecraft:overworld pilot=true altitude=4998.0194701035 velocity=(10.582568168640137, -121.089111328125, -3.992962883785367E-4)
+[23:20:00] [Server thread/INFO] [bs.FlightProbe/]: BSP478 approach setup y=146 vy=-8
+[23:20:01] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute semi-open y=145.14950561523438 velocity=(-6.2444581772655265E-15, -8.993433952331543, -6.243866948268343E-15)
+[23:20:01] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT pilot mount uuid=e1dcf464-916a-498a-99ae-39abafaf2dc4 dim=minecraft:overworld id=11
+[23:20:04] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT pilot mount uuid=e1dcf464-916a-498a-99ae-39abafaf2dc4 dim=minecraft:overworld id=11
+[23:20:04] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute full-open y=115.8243637084961 velocity=(-1.4622057731283888E-10, -15.923911094665527, -1.4622120181329024E-10)
+[23:20:08] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot parachute Saved screenshot as parachute.png
+[23:20:18] [Server thread/INFO] [bs.FlightProbe/]: BSP478 landed position=(0.5000322461128235, 69.3600082397461, 0.49931782484054565) velocity=(-0.005093900021165609, -0.0014974686782807112, 0.010651723481714725) damaged=0 nodes=1
+[23:20:18] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END short OK
+critical_mixins=0 overwrite_conflicts=0
+
+=== ferrite-core-short-ded ===
+mode=dedicated scenario=short result=short OK
+server mods: sable, ferrite-core
+client mods: sable, ferrite-core
+
+[server/launch.log]
+[23:08:37] [Server thread/INFO] [bs.FlightProbe/]: BSP478 world server=dedicated gamemode=CREATIVE
+[23:08:40] [Server thread/INFO] [bs.FlightProbe/]: BSP478 blueprint launch uuid=75f7c348-e7a1-42ad-9e7a-09b01b75de22 nodes=2 blocks=15 stages=3 flying=true
+[23:08:41] [Server thread/INFO] [bs.FlightProbe/]: BSP478 pilot boarded initial position=(0.5, 73.17088607594937, 0.5) rotation=( 0.000E+0  0.000E+0  0.000E+0  1.000E+0) legs=RETRACTED
+[23:08:42] [Server thread/INFO] [bs.FlightProbe/]: BSP478 liftoff y=91.68484162505189 vy=40.75971984863281 engines={1}
+[23:08:42] [Server thread/INFO] [bs.FlightProbe/]: BSP478 separation stage=1 nodes=2 -> 1 upperThrust=14400.0 y=145.19567667018592
+[23:08:45] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute semi-open y=191.42225646972656 velocity=(-3.1262970878742635E-4, -2.0860414505004883, -3.26127337757498E-4)
+[23:08:47] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute full-open y=171.41761779785156 velocity=(-1.7913720512297004E-4, -14.561088562011719, -1.8687147530727088E-4)
+[23:09:16] [Server thread/INFO] [bs.FlightProbe/]: BSP478 landed position=(0.504491925239563, 69.3794937133789, 0.5017344355583191) velocity=(0.09929238259792328, 0.02231597900390625, 0.049082931131124496) damaged=0 nodes=1
+[23:09:16] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END short OK
+critical_mixins=0 overwrite_conflicts=0
+
+[client/launch.log]
+[23:08:40] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:08:48] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT pilot mount uuid=75f7c348-e7a1-42ad-9e7a-09b01b75de22 dim=minecraft:overworld id=2
+[23:08:50] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot parachute Saved screenshot as parachute.png
+[23:09:03] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot flight Saved screenshot as flight.png
+critical_mixins=0 overwrite_conflicts=0
+
+=== ferrite-core-short-int ===
+mode=singleplayer scenario=short result=short OK
+client mods: sable, ferrite-core
+
+[client/launch.log]
+[23:08:13] [Server thread/INFO] [bs.FlightProbe/]: BSP478 world server=integrated gamemode=CREATIVE
+[23:08:15] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:08:19] [Server thread/INFO] [bs.FlightProbe/]: BSP478 blueprint launch uuid=47c56ebc-c267-46e8-a9bd-abfea0c2c071 nodes=2 blocks=15 stages=3 flying=true
+[23:08:19] [Server thread/INFO] [bs.FlightProbe/]: BSP478 pilot boarded initial position=(0.5, 73.17088607594937, 0.5) rotation=( 0.000E+0  0.000E+0  0.000E+0  1.000E+0) legs=RETRACTED
+[23:08:21] [Server thread/INFO] [bs.FlightProbe/]: BSP478 liftoff y=91.68484162505189 vy=40.75971984863281 engines={1}
+[23:08:23] [Server thread/INFO] [bs.FlightProbe/]: BSP478 separation stage=1 nodes=2 -> 1 upperThrust=14400.0 y=145.19567667018592
+[23:08:24] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT pilot mount uuid=47c56ebc-c267-46e8-a9bd-abfea0c2c071 dim=minecraft:overworld id=3
+[23:08:24] [IO-Worker-5/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot stage-two Saved screenshot as stage-two.png
+[23:08:24] [Server thread/INFO] [bs.FlightProbe/]: BSP478 ascent setup y=6055 vy=45
+[23:08:30] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined blockspaceprogram:orbital_space camera=THIRD_PERSON_BACK grabbed=false
+[23:08:30] [Server thread/INFO] [bs.FlightProbe/]: BSP478 ascent handoff uuid=47c56ebc-c267-46e8-a9bd-abfea0c2c071 dimension=blockspaceprogram:orbital_space pilot=true y=4096.0
+[23:08:32] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT pilot mount uuid=47c56ebc-c267-46e8-a9bd-abfea0c2c071 dim=blockspaceprogram:orbital_space id=7
+[23:08:38] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot flight Saved screenshot as flight.png
+[23:08:41] [IO-Worker-5/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot orbit-90 Saved screenshot as orbit-90.png
+[23:08:47] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot orbit-180 Saved screenshot as orbit-180.png
+[23:08:51] [Server thread/INFO] [bs.FlightProbe/]: BSP478 descent handoff uuid=47c56ebc-c267-46e8-a9bd-abfea0c2c071 dimension=minecraft:overworld pilot=true altitude=4998.019470103558 velocity=(10.582568168640137, -121.089111328125, -3.992962883785367E-4)
+[23:08:51] [Server thread/INFO] [bs.FlightProbe/]: BSP478 approach setup y=146 vy=-8
+[23:08:51] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute semi-open y=145.14950561523438 velocity=(-6.2444581772655265E-15, -8.993433952331543, -6.243866948268343E-15)
+[23:08:52] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT pilot mount uuid=47c56ebc-c267-46e8-a9bd-abfea0c2c071 dim=minecraft:overworld id=11
+[23:08:53] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute full-open y=115.8243637084961 velocity=(-1.4622057731283888E-10, -15.923911094665527, -1.4622120181329024E-10)
+[23:08:56] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot parachute Saved screenshot as parachute.png
+[23:09:08] [Server thread/INFO] [bs.FlightProbe/]: BSP478 landed position=(0.5000322461128235, 69.3600082397461, 0.49931782484054565) velocity=(-0.005093900021165609, -0.0014974686782807112, 0.010651723481714725) damaged=0 nodes=1
+[23:09:08] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END short OK
+critical_mixins=0 overwrite_conflicts=0
+
+=== immediatelyfast-short-ded ===
+mode=dedicated scenario=short result=short OK
+server mods: sable
+client mods: sable, immediatelyfast
+
+[server/launch.log]
+[23:16:41] [Server thread/INFO] [bs.FlightProbe/]: BSP478 world server=dedicated gamemode=CREATIVE
+[23:16:44] [Server thread/INFO] [bs.FlightProbe/]: BSP478 blueprint launch uuid=7afa8915-e06e-4aeb-a737-001db4a9ca02 nodes=2 blocks=15 stages=3 flying=true
+[23:16:44] [Server thread/INFO] [bs.FlightProbe/]: BSP478 pilot boarded initial position=(0.5, 73.17088607594937, 0.5) rotation=( 0.000E+0  0.000E+0  0.000E+0  1.000E+0) legs=RETRACTED
+[23:16:44] [Server thread/INFO] [bs.FlightProbe/]: BSP478 liftoff y=91.68484162505189 vy=40.75971984863281 engines={1}
+[23:16:45] [Server thread/INFO] [bs.FlightProbe/]: BSP478 separation stage=1 nodes=2 -> 1 upperThrust=14400.0 y=145.19567667018592
+[23:16:49] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute semi-open y=191.42225646972656 velocity=(-3.1262970878742635E-4, -2.0860414505004883, -3.26127337757498E-4)
+[23:16:50] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute full-open y=171.41761779785156 velocity=(-1.7913720512297004E-4, -14.561088562011719, -1.8687147530727088E-4)
+[23:17:20] [Server thread/INFO] [bs.FlightProbe/]: BSP478 landed position=(0.504491925239563, 69.3794937133789, 0.5017344355583191) velocity=(0.09929238259792328, 0.02231597900390625, 0.049082931131124496) damaged=0 nodes=1
+[23:17:20] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END short OK
+critical_mixins=0 overwrite_conflicts=0
+
+[client/launch.log]
+[23:16:46] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:16:46] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT pilot mount uuid=7afa8915-e06e-4aeb-a737-001db4a9ca02 dim=minecraft:overworld id=2
+[23:16:53] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot parachute Saved screenshot as parachute.png
+[23:16:59] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot flight Saved screenshot as flight.png
+critical_mixins=0 overwrite_conflicts=0
+
+=== immediatelyfast-short-int ===
+mode=singleplayer scenario=short result=short OK
+client mods: sable, immediatelyfast
+
+[client/launch.log]
+[23:15:43] [Server thread/INFO] [bs.FlightProbe/]: BSP478 world server=integrated gamemode=CREATIVE
+[23:15:45] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:15:49] [Server thread/INFO] [bs.FlightProbe/]: BSP478 blueprint launch uuid=467d42f4-70a4-46be-8cb0-69dc0714e143 nodes=2 blocks=15 stages=3 flying=true
+[23:15:49] [Server thread/INFO] [bs.FlightProbe/]: BSP478 pilot boarded initial position=(0.5, 73.17088607594937, 0.5) rotation=( 0.000E+0  0.000E+0  0.000E+0  1.000E+0) legs=RETRACTED
+[23:15:52] [Server thread/INFO] [bs.FlightProbe/]: BSP478 liftoff y=91.68484162505189 vy=40.75971984863281 engines={1}
+[23:15:53] [Server thread/INFO] [bs.FlightProbe/]: BSP478 separation stage=1 nodes=2 -> 1 upperThrust=14400.0 y=145.19567667018592
+[23:15:53] [Server thread/INFO] [bs.FlightProbe/]: BSP478 ascent setup y=6055 vy=45
+[23:15:55] [Server thread/INFO] [bs.FlightProbe/]: BSP478 ascent handoff uuid=467d42f4-70a4-46be-8cb0-69dc0714e143 dimension=blockspaceprogram:orbital_space pilot=true y=4096.0
+[23:15:56] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined blockspaceprogram:orbital_space camera=FIRST_PERSON grabbed=false
+[23:16:00] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT pilot mount uuid=467d42f4-70a4-46be-8cb0-69dc0714e143 dim=blockspaceprogram:orbital_space id=5
+[23:16:05] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot flight Saved screenshot as flight.png
+[23:16:09] [IO-Worker-4/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot orbit-90 Saved screenshot as orbit-90.png
+[23:16:13] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot orbit-180 Saved screenshot as orbit-180.png
+[23:16:17] [Server thread/INFO] [bs.FlightProbe/]: BSP478 descent handoff uuid=467d42f4-70a4-46be-8cb0-69dc0714e143 dimension=minecraft:overworld pilot=true altitude=4998.019470103536 velocity=(10.582568168640137, -121.089111328125, -3.992962883785367E-4)
+[23:16:17] [Server thread/INFO] [bs.FlightProbe/]: BSP478 approach setup y=146 vy=-8
+[23:16:17] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute semi-open y=145.14950561523438 velocity=(-6.2444581772655265E-15, -8.993433952331543, -6.243866948268343E-15)
+[23:16:17] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT pilot mount uuid=467d42f4-70a4-46be-8cb0-69dc0714e143 dim=minecraft:overworld id=11
+[23:16:19] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute full-open y=115.8243637084961 velocity=(-1.4622057731283888E-10, -15.923911094665527, -1.4622120181329024E-10)
+[23:16:21] [IO-Worker-4/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot parachute Saved screenshot as parachute.png
+[23:16:31] [Server thread/INFO] [bs.FlightProbe/]: BSP478 landed position=(0.5000322461128235, 69.3600082397461, 0.49931782484054565) velocity=(-0.005093900021165609, -0.0014974686782807112, 0.010651723481714725) damaged=0 nodes=1
+[23:16:31] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END short OK
+critical_mixins=0 overwrite_conflicts=0
+
+=== lithium-short-ded ===
+mode=dedicated scenario=short result=short OK
+server mods: sable, lithium
+client mods: sable, lithium
+
+[server/launch.log]
+[23:05:05] [Server thread/INFO] [bs.FlightProbe/]: BSP478 world server=dedicated gamemode=CREATIVE
+[23:05:10] [Server thread/INFO] [bs.FlightProbe/]: BSP478 blueprint launch uuid=d03b36f2-7df0-4ed5-b244-50715e10be0d nodes=2 blocks=15 stages=3 flying=true
+[23:05:10] [Server thread/INFO] [bs.FlightProbe/]: BSP478 pilot boarded initial position=(0.5, 73.17088607594937, 0.5) rotation=( 0.000E+0  0.000E+0  0.000E+0  1.000E+0) legs=RETRACTED
+[23:05:12] [Server thread/INFO] [bs.FlightProbe/]: BSP478 liftoff y=91.68484162505189 vy=40.75971984863281 engines={1}
+[23:05:14] [Server thread/INFO] [bs.FlightProbe/]: BSP478 separation stage=1 nodes=2 -> 1 upperThrust=14400.0 y=145.19567667018592
+[23:05:15] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute semi-open y=191.42225646972656 velocity=(-3.1262970878742635E-4, -2.0860414505004883, -3.26127337757498E-4)
+[23:05:16] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute full-open y=171.41761779785156 velocity=(-1.7913720512297004E-4, -14.561088562011719, -1.8687147530727088E-4)
+[23:05:44] [Server thread/INFO] [bs.FlightProbe/]: BSP478 landed position=(0.504491925239563, 69.3794937133789, 0.5017344355583191) velocity=(0.09929238259792328, 0.02231597900390625, 0.049082931131124496) damaged=0 nodes=1
+[23:05:44] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END short OK
+critical_mixins=0 overwrite_conflicts=0
+
+[client/launch.log]
+[23:05:08] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:05:13] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT pilot mount uuid=d03b36f2-7df0-4ed5-b244-50715e10be0d dim=minecraft:overworld id=2
+[23:05:18] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot parachute Saved screenshot as parachute.png
+[23:05:21] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot flight Saved screenshot as flight.png
+critical_mixins=0 overwrite_conflicts=0
+
+=== lithium-short-int ===
+mode=singleplayer scenario=short result=short OK
+client mods: sable, lithium
+
+[client/launch.log]
+[23:04:25] [Server thread/INFO] [bs.FlightProbe/]: BSP478 world server=integrated gamemode=CREATIVE
+[23:04:26] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:04:28] [Server thread/INFO] [bs.FlightProbe/]: BSP478 blueprint launch uuid=f77422b0-0710-4ef4-825d-53be788c5cb1 nodes=2 blocks=15 stages=3 flying=true
+[23:04:28] [Server thread/INFO] [bs.FlightProbe/]: BSP478 pilot boarded initial position=(0.5, 73.17088607594937, 0.5) rotation=( 0.000E+0  0.000E+0  0.000E+0  1.000E+0) legs=RETRACTED
+[23:04:29] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT pilot mount uuid=f77422b0-0710-4ef4-825d-53be788c5cb1 dim=minecraft:overworld id=3
+[23:04:29] [Server thread/INFO] [bs.FlightProbe/]: BSP478 liftoff y=91.68484162505189 vy=40.75971984863281 engines={1}
+[23:04:31] [Server thread/INFO] [bs.FlightProbe/]: BSP478 separation stage=1 nodes=2 -> 1 upperThrust=14400.0 y=145.19567667018592
+[23:04:31] [Server thread/INFO] [bs.FlightProbe/]: BSP478 ascent setup y=6055 vy=45
+[23:04:32] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT pilot mount uuid=f77422b0-0710-4ef4-825d-53be788c5cb1 dim=minecraft:overworld id=3
+[23:04:33] [Server thread/INFO] [bs.FlightProbe/]: BSP478 ascent handoff uuid=f77422b0-0710-4ef4-825d-53be788c5cb1 dimension=blockspaceprogram:orbital_space pilot=true y=4096.0
+[23:04:34] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined blockspaceprogram:orbital_space camera=THIRD_PERSON_BACK grabbed=false
+[23:04:37] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT pilot mount uuid=f77422b0-0710-4ef4-825d-53be788c5cb1 dim=blockspaceprogram:orbital_space id=6
+[23:04:37] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot flight Saved screenshot as flight.png
+[23:04:41] [IO-Worker-4/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot orbit-90 Saved screenshot as orbit-90.png
+[23:04:45] [IO-Worker-5/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot orbit-180 Saved screenshot as orbit-180.png
+[23:04:50] [IO-Worker-5/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot orbit-270 Saved screenshot as orbit-270.png
+[23:04:54] [IO-Worker-5/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot orbit-360 Saved screenshot as orbit-360.png
+[23:04:56] [Server thread/INFO] [bs.FlightProbe/]: BSP478 descent handoff uuid=f77422b0-0710-4ef4-825d-53be788c5cb1 dimension=minecraft:overworld pilot=true altitude=4998.01947010358 velocity=(10.582568168640137, -121.089111328125, -3.992962883785367E-4)
+[23:04:56] [Server thread/INFO] [bs.FlightProbe/]: BSP478 approach setup y=146 vy=-8
+[23:04:57] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute semi-open y=145.14950561523438 velocity=(-6.2444581772655265E-15, -8.993433952331543, -6.243866948268343E-15)
+[23:04:57] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT pilot mount uuid=f77422b0-0710-4ef4-825d-53be788c5cb1 dim=minecraft:overworld id=11
+[23:04:58] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute full-open y=115.8243637084961 velocity=(-1.4622057731283888E-10, -15.923911094665527, -1.4622120181329024E-10)
+[23:05:00] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot parachute Saved screenshot as parachute.png
+[23:05:11] [Server thread/INFO] [bs.FlightProbe/]: BSP478 landed position=(0.5000322461128235, 69.3600082397461, 0.49931782484054565) velocity=(-0.005093900021165609, -0.0014974686782807112, 0.010651723481714725) damaged=0 nodes=1
+[23:05:11] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END short OK
+critical_mixins=0 overwrite_conflicts=0
+
+=== modernfix-short-ded ===
+mode=dedicated scenario=short result=short OK
+server mods: sable, modernfix
+client mods: sable, modernfix
+
+[server/launch.log]
+[23:13:08] [Server thread/INFO] [bs.FlightProbe/]: BSP478 world server=dedicated gamemode=CREATIVE
+[23:13:15] [Server thread/INFO] [bs.FlightProbe/]: BSP478 blueprint launch uuid=5490306a-f192-4501-bc79-7f7a72bf509a nodes=2 blocks=15 stages=3 flying=true
+[23:13:15] [Server thread/INFO] [bs.FlightProbe/]: BSP478 pilot boarded initial position=(0.5, 73.17088607594937, 0.5) rotation=( 0.000E+0  0.000E+0  0.000E+0  1.000E+0) legs=RETRACTED
+[23:13:17] [Server thread/INFO] [bs.FlightProbe/]: BSP478 liftoff y=91.68484162505189 vy=40.75971984863281 engines={1}
+[23:13:18] [Server thread/INFO] [bs.FlightProbe/]: BSP478 separation stage=1 nodes=2 -> 1 upperThrust=14400.0 y=145.19567667018592
+[23:13:21] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute semi-open y=191.42225646972656 velocity=(-3.1262970878742635E-4, -2.0860414505004883, -3.26127337757498E-4)
+[23:13:22] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute full-open y=171.41761779785156 velocity=(-1.7913720512297004E-4, -14.561088562011719, -1.8687147530727088E-4)
+[23:13:50] [Server thread/INFO] [bs.FlightProbe/]: BSP478 landed position=(0.504491925239563, 69.3794937133789, 0.5017344355583191) velocity=(0.09929238259792328, 0.02231597900390625, 0.049082931131124496) damaged=0 nodes=1
+[23:13:50] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END short OK
+critical_mixins=0 overwrite_conflicts=0
+
+[client/launch.log]
+[23:13:12] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:13:24] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT pilot mount uuid=5490306a-f192-4501-bc79-7f7a72bf509a dim=minecraft:overworld id=2
+[23:13:25] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot parachute Saved screenshot as parachute.png
+[23:13:43] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot flight Saved screenshot as flight.png
+critical_mixins=0 overwrite_conflicts=0
+
+=== modernfix-short-int ===
+mode=singleplayer scenario=short result=short OK
+client mods: sable, modernfix
+
+[client/launch.log]
+[23:12:22] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:12:22] [Server thread/INFO] [bs.FlightProbe/]: BSP478 world server=integrated gamemode=CREATIVE
+[23:12:27] [Server thread/INFO] [bs.FlightProbe/]: BSP478 blueprint launch uuid=3e7c8900-63ea-4e28-a4e9-d4f64a2704ab nodes=2 blocks=15 stages=3 flying=true
+[23:12:27] [Server thread/INFO] [bs.FlightProbe/]: BSP478 pilot boarded initial position=(0.5, 73.17088607594937, 0.5) rotation=( 0.000E+0  0.000E+0  0.000E+0  1.000E+0) legs=RETRACTED
+[23:12:29] [Server thread/INFO] [bs.FlightProbe/]: BSP478 liftoff y=91.68484162505189 vy=40.75971984863281 engines={1}
+[23:12:29] [Server thread/INFO] [bs.FlightProbe/]: BSP478 separation stage=1 nodes=2 -> 1 upperThrust=14400.0 y=145.19567667018592
+[23:12:30] [Server thread/INFO] [bs.FlightProbe/]: BSP478 ascent setup y=6055 vy=45
+[23:12:33] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined blockspaceprogram:orbital_space camera=FIRST_PERSON grabbed=false
+[23:12:34] [Server thread/INFO] [bs.FlightProbe/]: BSP478 ascent handoff uuid=3e7c8900-63ea-4e28-a4e9-d4f64a2704ab dimension=blockspaceprogram:orbital_space pilot=true y=4096.0
+[23:12:35] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT pilot mount uuid=3e7c8900-63ea-4e28-a4e9-d4f64a2704ab dim=blockspaceprogram:orbital_space id=5
+[23:12:45] [IO-Worker-4/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot flight Saved screenshot as flight.png
+[23:12:48] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot orbit-90 Saved screenshot as orbit-90.png
+[23:12:53] [IO-Worker-4/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot orbit-180 Saved screenshot as orbit-180.png
+[23:12:56] [Server thread/INFO] [bs.FlightProbe/]: BSP478 descent handoff uuid=3e7c8900-63ea-4e28-a4e9-d4f64a2704ab dimension=minecraft:overworld pilot=true altitude=4998.019470103587 velocity=(10.582568168640137, -121.089111328125, -3.992962883785367E-4)
+[23:12:56] [Server thread/INFO] [bs.FlightProbe/]: BSP478 approach setup y=146 vy=-8
+[23:12:57] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute semi-open y=145.14950561523438 velocity=(-6.2444581772655265E-15, -8.993433952331543, -6.243866948268343E-15)
+[23:12:58] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT pilot mount uuid=3e7c8900-63ea-4e28-a4e9-d4f64a2704ab dim=minecraft:overworld id=11
+[23:13:02] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute full-open y=115.8243637084961 velocity=(-1.4622057731283888E-10, -15.923911094665527, -1.4622120181329024E-10)
+[23:13:08] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot parachute Saved screenshot as parachute.png
+[23:13:14] [Server thread/INFO] [bs.FlightProbe/]: BSP478 landed position=(0.5000322461128235, 69.3600082397461, 0.49931782484054565) velocity=(-0.005093900021165609, -0.0014974686782807112, 0.010651723481714725) damaged=0 nodes=1
+[23:13:14] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END short OK
+critical_mixins=0 overwrite_conflicts=0
+
+=== noisium-short-ded ===
+mode=dedicated scenario=short result=short OK
+server mods: sable, noisium
+client mods: sable
+
+[server/launch.log]
+[23:23:08] [Server thread/INFO] [bs.FlightProbe/]: BSP478 world server=dedicated gamemode=CREATIVE
+[23:23:15] [Server thread/INFO] [bs.FlightProbe/]: BSP478 blueprint launch uuid=0c099a6e-b377-4b0c-a3bf-67bde544daff nodes=2 blocks=15 stages=3 flying=true
+[23:23:15] [Server thread/INFO] [bs.FlightProbe/]: BSP478 pilot boarded initial position=(0.5, 73.17088607594937, 0.5) rotation=( 0.000E+0  0.000E+0  0.000E+0  1.000E+0) legs=RETRACTED
+[23:23:17] [Server thread/INFO] [bs.FlightProbe/]: BSP478 liftoff y=91.68484162505189 vy=40.75971984863281 engines={1}
+[23:23:19] [Server thread/INFO] [bs.FlightProbe/]: BSP478 separation stage=1 nodes=2 -> 1 upperThrust=14400.0 y=145.19567667018592
+[23:23:25] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute semi-open y=191.42225646972656 velocity=(-3.1262970878742635E-4, -2.0860414505004883, -3.26127337757498E-4)
+[23:23:27] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute full-open y=171.41761779785156 velocity=(-1.7913720512297004E-4, -14.561088562011719, -1.8687147530727088E-4)
+[23:23:58] [Server thread/INFO] [bs.FlightProbe/]: BSP478 landed position=(0.504491925239563, 69.3794937133789, 0.5017344355583191) velocity=(0.09929238259792328, 0.02231597900390625, 0.049082931131124496) damaged=0 nodes=1
+[23:23:58] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END short OK
+critical_mixins=0 overwrite_conflicts=0
+
+[client/launch.log]
+[23:23:14] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:23:25] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT pilot mount uuid=0c099a6e-b377-4b0c-a3bf-67bde544daff dim=minecraft:overworld id=2
+[23:23:31] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot parachute Saved screenshot as parachute.png
+[23:23:40] [IO-Worker-1/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot flight Saved screenshot as flight.png
+critical_mixins=0 overwrite_conflicts=0
+
+=== noisium-short-int ===
+mode=singleplayer scenario=short result=short OK
+client mods: sable, noisium
+
+[client/launch.log]
+[23:22:49] [Server thread/INFO] [bs.FlightProbe/]: BSP478 world server=integrated gamemode=CREATIVE
+[23:22:50] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:22:55] [Server thread/INFO] [bs.FlightProbe/]: BSP478 blueprint launch uuid=60142f23-cfef-4729-84ad-5f269c32438a nodes=2 blocks=15 stages=3 flying=true
+[23:22:55] [Server thread/INFO] [bs.FlightProbe/]: BSP478 pilot boarded initial position=(0.5, 73.17088607594937, 0.5) rotation=( 0.000E+0  0.000E+0  0.000E+0  1.000E+0) legs=RETRACTED
+[23:22:56] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT pilot mount uuid=60142f23-cfef-4729-84ad-5f269c32438a dim=minecraft:overworld id=3
+[23:22:58] [Server thread/INFO] [bs.FlightProbe/]: BSP478 liftoff y=91.68484162505189 vy=40.75971984863281 engines={1}
+[23:22:59] [Server thread/INFO] [bs.FlightProbe/]: BSP478 separation stage=1 nodes=2 -> 1 upperThrust=14400.0 y=145.19567667018592
+[23:22:59] [Server thread/INFO] [bs.FlightProbe/]: BSP478 ascent setup y=6055 vy=45
+[23:23:01] [Server thread/INFO] [bs.FlightProbe/]: BSP478 ascent handoff uuid=60142f23-cfef-4729-84ad-5f269c32438a dimension=blockspaceprogram:orbital_space pilot=true y=4096.0
+[23:23:05] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined blockspaceprogram:orbital_space camera=SUB_LEVEL_VIEW_UNLOCKED grabbed=false
+[23:23:05] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT pilot mount uuid=60142f23-cfef-4729-84ad-5f269c32438a dim=blockspaceprogram:orbital_space id=6
+[23:23:12] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot flight Saved screenshot as flight.png
+[23:23:22] [IO-Worker-4/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot orbit-90 Saved screenshot as orbit-90.png
+[23:23:24] [Server thread/INFO] [bs.FlightProbe/]: BSP478 descent handoff uuid=60142f23-cfef-4729-84ad-5f269c32438a dimension=minecraft:overworld pilot=true altitude=4998.019470103587 velocity=(10.582568168640137, -121.089111328125, -3.992962883785367E-4)
+[23:23:24] [Server thread/INFO] [bs.FlightProbe/]: BSP478 approach setup y=146 vy=-8
+[23:23:24] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute semi-open y=145.14950561523438 velocity=(-6.2444581772655265E-15, -8.993433952331543, -6.243866948268343E-15)
+[23:23:25] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT pilot mount uuid=60142f23-cfef-4729-84ad-5f269c32438a dim=minecraft:overworld id=11
+[23:23:26] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute full-open y=115.8243637084961 velocity=(-1.4622057731283888E-10, -15.923911094665527, -1.4622120181329024E-10)
+[23:23:29] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT pilot mount uuid=60142f23-cfef-4729-84ad-5f269c32438a dim=minecraft:overworld id=11
+[23:23:29] [IO-Worker-4/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot parachute Saved screenshot as parachute.png
+[23:23:39] [Server thread/INFO] [bs.FlightProbe/]: BSP478 landed position=(0.5000322461128235, 69.3600082397461, 0.49931782484054565) velocity=(-0.005093900021165609, -0.0014974686782807112, 0.010651723481714725) damaged=0 nodes=1
+[23:23:39] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END short OK
+critical_mixins=0 overwrite_conflicts=0

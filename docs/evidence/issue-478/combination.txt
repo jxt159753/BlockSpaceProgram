@@ -1,0 +1,430 @@
+=== combo-full-ded-retry4 ===
+mode=dedicated scenario=full result=FAILED java.lang.IllegalStateException: remote session start refused
+server mods: sable, lithium, ferrite-core, modernfix, noisium
+client mods: sable, lithium, ferrite-core, modernfix, immediatelyfast, entityculling, noisium, sodium, iris, distanthorizons
+
+[server/launch.log]
+[23:20:50] [main/WARN] [mixin/]: Method overwrite conflict for getTemperature in modernfix-modernfix.mixins.json:perf.remove_biome_temperature_cache.BiomeMixin from mod modernfix, previously written by net.caffeinemc.mods.lithium.mixin.world.temperature_cache.BiomeMixin. Skipping method.
+[23:21:28] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:21:30] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:21:30] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:21:31] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:21:31] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:21:31] [Server thread/WARN] [mixin/]: Method overwrite conflict for removeIf in modernfix-modernfix.mixins.json:bugfix.paper_chunk_patches.SortedArraySetMixin from mod modernfix, previously written by net.caffeinemc.mods.lithium.mixin.collections.chunk_tickets.SortedArraySetMixin. Skipping method.
+[23:21:34] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for minecraft:overworld: biome source has only one biome
+[23:21:34] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for blockspaceprogram:moon: biome source has only one biome
+[23:23:50] [Server thread/INFO] [minecraft/MinecraftServer]: Probe478 joined the game
+[23:24:52] [Server thread/INFO] [bs.FlightProbe/]: BSP478 world server=dedicated gamemode=CREATIVE
+[23:24:54] [Server thread/INFO] [minecraft/MinecraftServer]: Player Probe478 · Assembly Table set to tier 2 (limit 36 parts).
+[23:24:54] [Server thread/INFO] [bs.FlightProbe/]: BSP478 baking table produced part=true
+[23:24:54] [Server thread/INFO] [bs.FlightProbe/]: BSP478 assembly table opened, attached 2 baked parts with symmetry and saved blueprint, stages=3 legs=4
+[23:24:55] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Ship assembled on the pad.
+[23:24:55] [Server thread/INFO] [bs.FlightProbe/]: BSP478 blueprint launch uuid=fcaaf505-dc2d-40de-b8d0-36063f4bc42f nodes=4 blocks=19 stages=3 flying=true
+[23:24:55] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Ship assembled in place.
+[23:24:55] [Server thread/INFO] [bs.FlightProbe/]: BSP478 block-built probe core assembled uuid=9014e918-2650-4f48-a24e-8a079985901f originalRemoved=true
+[23:24:55] [Server thread/INFO] [bs.FlightProbe/]: BSP478 pilot boarded initial position=(0.5000000037252903, 74.01104100946371, 0.5000000037252903) rotation=( 0.000E+0  0.000E+0  0.000E+0  1.000E+0) legs=RETRACTED
+[23:24:57] [Server thread/INFO] [bs.FlightProbe/]: BSP478 liftoff y=91.39736105038183 vy=32.33591842651367 engines={1}
+[23:24:58] [Server thread/INFO] [bs.FlightProbe/]: BSP478 separation stage=1 nodes=4 -> 3 upperThrust=14400.0 y=129.72816051889637
+[23:24:58] [Server thread/INFO] [bs.FlightProbe/]: BSP478 TPS checkpoint tick=4010 immediately after upper stage ignition
+[23:24:58] [Server thread/INFO] [minecraft/MinecraftServer]: Overworld: 20.000 TPS (15.441 ms/tick)
+[23:24:58] [Server thread/INFO] [minecraft/MinecraftServer]: blockspaceprogram:orbital_space: 20.000 TPS (4.186 ms/tick)
+[23:24:58] [Server thread/INFO] [minecraft/MinecraftServer]: The End: 20.000 TPS (2.707 ms/tick)
+[23:24:58] [Server thread/INFO] [minecraft/MinecraftServer]: blockspaceprogram:moon: 20.000 TPS (3.429 ms/tick)
+[23:24:58] [Server thread/INFO] [minecraft/MinecraftServer]: The Nether: 20.000 TPS (3.257 ms/tick)
+[23:24:58] [Server thread/INFO] [minecraft/MinecraftServer]: Overall: 20.000 TPS (29.919 ms/tick)
+[23:24:59] [Server thread/INFO] [bs.FlightProbe/]: BSP478 ascent setup y=6055 vy=45
+[23:24:59] [Server thread/INFO] [bs.FlightProbe/]: BSP478 milestone karman_line
+[23:24:59] [Server thread/INFO] [bs.FlightProbe/]: BSP478 milestone left_atmosphere
+[23:25:01] [Server thread/INFO] [bs.FlightProbe/]: BSP478 ascent handoff uuid=fcaaf505-dc2d-40de-b8d0-36063f4bc42f dimension=blockspaceprogram:orbital_space pilot=true y=4096.0
+[23:25:25] [Server thread/INFO] [bs.FlightProbe/]: BSP478 descent handoff uuid=fcaaf505-dc2d-40de-b8d0-36063f4bc42f dimension=minecraft:overworld pilot=true altitude=4998.020482326312 velocity=(10.582557678222656, -121.08907318115234, -3.992962883785367E-4)
+[23:25:35] [Server thread/INFO] [bs.FlightProbe/]: BSP478 milestone reentry
+[23:25:36] [Server thread/INFO] [bs.FlightProbe/]: BSP478 atmospheric reentry altitude=3979.486328125 speed=179.07395503330727 relativeDensity=0.0 heatRatio=0.65144444
+[23:25:36] [Server thread/INFO] [bs.FlightProbe/]: BSP478 approach setup y=146 vy=-8
+[23:25:37] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute semi-open y=145.15432739257812 velocity=(2.889403533058374E-14, -8.936836242675781, 4.088406452577506E-14)
+[23:25:38] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute full-open y=114.25743865966797 velocity=(2.5678686954577756E-10, -18.53466796875, 3.608470744431713E-10)
+[23:25:39] [Server thread/INFO] [bs.FlightProbe/]: BSP478 flight tick=4763 phase=9 dim=minecraft:overworld y=97.9819564819336 velocity=(-6.526026385955674E-10, -5.499518871307373, -9.076684404085711E-10) fuel=144.11111475097536 stage=2 thrust=0.0 legs=DEPLOYED damaged=0 landed=false
+[23:25:44] [Server thread/INFO] [bs.FlightProbe/]: BSP478 flight tick=4843 phase=9 dim=minecraft:overworld y=80.12126159667969 velocity=(5.790596409489812E-13, -4.507201194763184, 8.941965006989405E-13) fuel=144.11111475097536 stage=2 thrust=0.0 legs=DEPLOYED damaged=0 landed=false
+[23:25:47] [Server thread/INFO] [bs.FlightProbe/]: BSP478 milestone landed
+[23:25:47] [Server thread/INFO] [bs.FlightProbe/]: BSP478 landed position=(0.5001403093338013, 68.91618347167969, 0.4986918568611145) velocity=(0.013900553807616234, 0.0013541076332330704, 0.0026215841062366962) damaged=0 nodes=3
+[23:25:48] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Right-click the ship again within 3 seconds to dismantle it.
+[23:25:49] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Ship disassembled into blocks and placed parts.
+[23:25:49] [Server thread/INFO] [bs.FlightProbe/]: BSP478 wrench disassembly restored command seat at 0, 72, 0
+[23:25:49] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar This ship is unavailable for remote piloting.
+[23:25:49] [Server thread/ERROR] [bs.FlightProbe/]: BSP478 failed: full at phase 11
+[23:25:49] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END FAILED java.lang.IllegalStateException: remote session start refused
+[23:26:10] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+critical_mixins=0 overwrite_conflicts=2
+
+[client/launch.log]
+[23:22:24] [pool-5-thread-1/WARN] [mixin/]: Method overwrite conflict for getTemperature in modernfix-modernfix.mixins.json:perf.remove_biome_temperature_cache.BiomeMixin from mod modernfix, previously written by net.caffeinemc.mods.lithium.mixin.world.temperature_cache.BiomeMixin. Skipping method.
+[23:23:02] [Render thread/INFO] [minecraft/ReloadableResourceManager]: Reloading ResourceManager: vanilla, mod_resources, mod/sodium, mod/entityculling, mod/noisium, mod/iris, mod/fabric_api_base, mod/fabric_renderer_api_v1, mod/veil, mod/immediatelyfast, mod/ferritecore, mod/distanthorizons, mod/transition, mod/sable, mod/blockspaceprogram, mod/bspqa478, mod/fabric_rendering_data_attachment_v1, mod/lithium, mod/trender, mod/sablecompanion, mod/neoforge, mod/modernfix, mod/fabric_block_view_api_v2
+[23:23:29] [Render thread/INFO] [Iris/]: Using shaderpack: ComplementaryReimagined_r5.5.1.zip
+[23:23:52] [Render thread/WARN] [Iris/]: Failed to resolve uniform inPaleGarden, reason: Unknown variable: BIOME_PALE_GARDEN ( = FunctionCall{smooth {[Number{54}, FunctionCall{if {[FunctionCall{in {[Id{biome}, Id{BIOME_PALE_GARDEN}]} }, Number{1}, Number{0}]} }, Number{15}, Number{15}]} })
+java.lang.RuntimeException: Unknown variable: BIOME_PALE_GARDEN
+[23:24:22] [Render thread/INFO] [Di.se.di.co.ap.in.ClientApi/]: Client on ClientOnly mode connecting.
+java.lang.UnsupportedOperationException: Payload distant_horizons:msg may not be sent to the server!
+[23:24:23] [Render thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:24:23] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:24:52] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT real world frame ready
+[23:25:09] [Render thread/WARN] [Iris/]: Failed to resolve uniform inPaleGarden, reason: Unknown variable: BIOME_PALE_GARDEN ( = FunctionCall{smooth {[Number{54}, FunctionCall{if {[FunctionCall{in {[Id{biome}, Id{BIOME_PALE_GARDEN}]} }, Number{1}, Number{0}]} }, Number{15}, Number{15}]} })
+java.lang.RuntimeException: Unknown variable: BIOME_PALE_GARDEN
+[23:25:13] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined blockspaceprogram:orbital_space camera=FIRST_PERSON grabbed=false
+[23:25:45] [Render thread/WARN] [Iris/]: Failed to resolve uniform inPaleGarden, reason: Unknown variable: BIOME_PALE_GARDEN ( = FunctionCall{smooth {[Number{54}, FunctionCall{if {[FunctionCall{in {[Id{biome}, Id{BIOME_PALE_GARDEN}]} }, Number{1}, Number{0}]} }, Number{15}, Number{15}]} })
+java.lang.RuntimeException: Unknown variable: BIOME_PALE_GARDEN
+[23:26:01] [Render thread/INFO] [Di.se.di.co.ap.in.ClientApi/]: Client on ClientOnly mode disconnecting.
+critical_mixins=0 overwrite_conflicts=1
+
+[server/launch.log, additional staging MSPT sample]
+[23:17:16] [Server thread/INFO] [bs.FlightProbe/]: BSP478 TPS checkpoint tick=2611 immediately after upper stage ignition
+[23:17:16] [Server thread/INFO] [minecraft/MinecraftServer]: Overworld: 20.000 TPS (28.211 ms/tick)
+[23:17:16] [Server thread/INFO] [minecraft/MinecraftServer]: Overall: 16.120 TPS (62.034 ms/tick)
+
+=== combo-full-int-retry2 ===
+mode=singleplayer scenario=full result=FAILED java.lang.IllegalStateException: remote session start refused
+client mods: sable, lithium, ferrite-core, modernfix, immediatelyfast, entityculling, noisium, sodium, iris, distanthorizons
+
+[client/launch.log]
+[23:26:13] [pool-5-thread-1/WARN] [mixin/]: Method overwrite conflict for getTemperature in modernfix-modernfix.mixins.json:perf.remove_biome_temperature_cache.BiomeMixin from mod modernfix, previously written by net.caffeinemc.mods.lithium.mixin.world.temperature_cache.BiomeMixin. Skipping method.
+[23:26:55] [Render thread/INFO] [minecraft/ReloadableResourceManager]: Reloading ResourceManager: vanilla, mod_resources, mod/sodium, mod/entityculling, mod/noisium, mod/iris, mod/fabric_api_base, mod/fabric_renderer_api_v1, mod/veil, mod/immediatelyfast, mod/ferritecore, mod/distanthorizons, mod/transition, mod/sable, mod/blockspaceprogram, mod/bspqa478, mod/fabric_rendering_data_attachment_v1, mod/lithium, mod/trender, mod/sablecompanion, mod/neoforge, mod/modernfix, mod/fabric_block_view_api_v2
+[23:27:11] [Render thread/INFO] [Iris/]: Using shaderpack: ComplementaryReimagined_r5.5.1.zip
+[23:27:24] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT accepted experimental-world confirmation for disposable test copy
+[23:27:28] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:27:31] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:27:32] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:27:32] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:27:32] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:27:32] [Server thread/WARN] [mixin/]: Method overwrite conflict for removeIf in modernfix-modernfix.mixins.json:bugfix.paper_chunk_patches.SortedArraySetMixin from mod modernfix, previously written by net.caffeinemc.mods.lithium.mixin.collections.chunk_tickets.SortedArraySetMixin. Skipping method.
+[23:27:34] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for minecraft:overworld: biome source has only one biome
+[23:27:34] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for blockspaceprogram:moon: biome source has only one biome
+[23:27:43] [Server thread/INFO] [minecraft/MinecraftServer]: Probe478 joined the game
+[23:27:46] [Render thread/WARN] [Iris/]: Failed to resolve uniform inPaleGarden, reason: Unknown variable: BIOME_PALE_GARDEN ( = FunctionCall{smooth {[Number{54}, FunctionCall{if {[FunctionCall{in {[Id{biome}, Id{BIOME_PALE_GARDEN}]} }, Number{1}, Number{0}]} }, Number{15}, Number{15}]} })
+java.lang.RuntimeException: Unknown variable: BIOME_PALE_GARDEN
+[23:28:37] [Render thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:28:37] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:29:19] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT real world frame ready
+[23:29:19] [Server thread/INFO] [bs.FlightProbe/]: BSP478 world server=integrated gamemode=CREATIVE
+[23:29:22] [Server thread/INFO] [minecraft/MinecraftServer]: Player Probe478 · Assembly Table set to tier 2 (limit 36 parts).
+[23:29:22] [Server thread/INFO] [bs.FlightProbe/]: BSP478 baking table produced part=true
+[23:29:22] [Server thread/INFO] [bs.FlightProbe/]: BSP478 assembly table opened, attached 2 baked parts with symmetry and saved blueprint, stages=3 legs=4
+[23:29:23] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Ship assembled on the pad.
+[23:29:23] [Server thread/INFO] [bs.FlightProbe/]: BSP478 blueprint launch uuid=e5969c88-10e4-46d0-a8b7-dd7978bac9fb nodes=4 blocks=19 stages=3 flying=true
+[23:29:24] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Ship assembled in place.
+[23:29:24] [Server thread/INFO] [bs.FlightProbe/]: BSP478 block-built probe core assembled uuid=0d20a5d6-2170-434b-b7f0-f5c63568e414 originalRemoved=true
+[23:29:24] [Server thread/INFO] [bs.FlightProbe/]: BSP478 pilot boarded initial position=(0.5000000037252903, 74.01104100946371, 0.5000000037252903) rotation=( 0.000E+0  0.000E+0  0.000E+0  1.000E+0) legs=RETRACTED
+[23:29:26] [Server thread/INFO] [bs.FlightProbe/]: BSP478 liftoff y=91.39736105038183 vy=32.33591842651367 engines={1}
+[23:29:29] [Server thread/INFO] [bs.FlightProbe/]: BSP478 separation stage=1 nodes=4 -> 3 upperThrust=14400.0 y=129.72816051889637
+[23:29:29] [Server thread/INFO] [bs.FlightProbe/]: BSP478 TPS checkpoint tick=926 immediately after upper stage ignition
+[23:29:29] [Server thread/INFO] [minecraft/MinecraftServer]: Overworld: 20.000 TPS (31.734 ms/tick)
+[23:29:29] [Server thread/INFO] [minecraft/MinecraftServer]: blockspaceprogram:moon: 20.000 TPS (14.672 ms/tick)
+[23:29:29] [Server thread/INFO] [minecraft/MinecraftServer]: blockspaceprogram:orbital_space: 20.000 TPS (10.743 ms/tick)
+[23:29:29] [Server thread/INFO] [minecraft/MinecraftServer]: The End: 20.000 TPS (10.395 ms/tick)
+[23:29:29] [Server thread/INFO] [minecraft/MinecraftServer]: The Nether: 20.000 TPS (8.035 ms/tick)
+[23:29:29] [Server thread/INFO] [minecraft/MinecraftServer]: Overall: 13.048 TPS (76.639 ms/tick)
+[23:29:31] [Server thread/INFO] [bs.FlightProbe/]: BSP478 ascent setup y=6055 vy=45
+[23:29:31] [Server thread/INFO] [bs.FlightProbe/]: BSP478 milestone karman_line
+[23:29:31] [Server thread/INFO] [bs.FlightProbe/]: BSP478 milestone left_atmosphere
+[23:29:34] [Server thread/INFO] [bs.FlightProbe/]: BSP478 ascent handoff uuid=e5969c88-10e4-46d0-a8b7-dd7978bac9fb dimension=blockspaceprogram:orbital_space pilot=true y=4096.0
+[23:29:35] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Time warp 2×
+[23:29:35] [Server thread/INFO] [bs.FlightProbe/]: BSP478 warp requested=2 tickRate=40.0
+[23:29:36] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Time warp 3×
+[23:29:36] [Server thread/INFO] [bs.FlightProbe/]: BSP478 warp requested=3 tickRate=60.0
+[23:29:36] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Time warp 4×
+[23:29:36] [Server thread/INFO] [bs.FlightProbe/]: BSP478 warp requested=4 tickRate=80.0
+[23:29:37] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Time warp 5×
+[23:29:37] [Server thread/INFO] [bs.FlightProbe/]: BSP478 warp requested=5 tickRate=20.0
+[23:29:38] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Time warp 1×
+[23:29:38] [Server thread/INFO] [bs.FlightProbe/]: BSP478 warp restored=1 tickRate=20.0
+[23:29:53] [Server thread/INFO] [bs.FlightProbe/]: BSP478 descent handoff uuid=e5969c88-10e4-46d0-a8b7-dd7978bac9fb dimension=minecraft:overworld pilot=true altitude=4998.020482326261 velocity=(10.582557678222656, -121.08907318115234, -3.992962883785367E-4)
+[23:30:03] [Server thread/INFO] [bs.FlightProbe/]: BSP478 milestone reentry
+[23:30:03] [Server thread/INFO] [bs.FlightProbe/]: BSP478 atmospheric reentry altitude=3979.486328125 speed=179.07395503330727 relativeDensity=0.0 heatRatio=0.65144444
+[23:30:03] [Server thread/INFO] [bs.FlightProbe/]: BSP478 approach setup y=146 vy=-8
+[23:30:03] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute semi-open y=145.15432739257812 velocity=(2.889403533058374E-14, -8.936836242675781, 4.088406452577506E-14)
+[23:30:05] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute full-open y=114.25743865966797 velocity=(2.5678686954577756E-10, -18.53466796875, 3.608470744431713E-10)
+[23:30:07] [Server thread/INFO] [bs.FlightProbe/]: BSP478 flight tick=1599 phase=9 dim=minecraft:overworld y=93.30021667480469 velocity=(-4.0230935249851996E-10, -4.552628517150879, -5.593961960315141E-10) fuel=144.11111475097536 stage=2 thrust=0.0 legs=DEPLOYED damaged=0 landed=false
+[23:30:11] [Server thread/INFO] [bs.FlightProbe/]: BSP478 flight tick=1679 phase=9 dim=minecraft:overworld y=75.74888610839844 velocity=(2.4441841779687667E-13, -4.4974894523620605, 3.4590478268162195E-13) fuel=144.11111475097536 stage=2 thrust=0.0 legs=DEPLOYED damaged=0 landed=false
+[23:30:13] [Server thread/INFO] [bs.FlightProbe/]: BSP478 milestone landed
+[23:30:13] [Server thread/INFO] [bs.FlightProbe/]: BSP478 landed position=(0.5001403093338013, 68.91618347167969, 0.4986918568611145) velocity=(0.013900553807616234, 0.0013541076332330704, 0.0026215841062366962) damaged=0 nodes=3
+[23:30:14] [Render thread/WARN] [Iris/]: Failed to resolve uniform inPaleGarden, reason: Unknown variable: BIOME_PALE_GARDEN ( = FunctionCall{smooth {[Number{54}, FunctionCall{if {[FunctionCall{in {[Id{biome}, Id{BIOME_PALE_GARDEN}]} }, Number{1}, Number{0}]} }, Number{15}, Number{15}]} })
+java.lang.RuntimeException: Unknown variable: BIOME_PALE_GARDEN
+[23:30:14] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Right-click the ship again within 3 seconds to dismantle it.
+[23:30:14] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Ship disassembled into blocks and placed parts.
+[23:30:14] [Server thread/INFO] [bs.FlightProbe/]: BSP478 wrench disassembly restored command seat at 0, 72, 0
+[23:30:14] [Server thread/INFO] [bs.FlightProbe/]: BSP478 remote target prepared in stored orbit uuid=0d20a5d6-2170-434b-b7f0-f5c63568e414 semimajorAxis=70000 m
+[23:30:15] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar This ship is unavailable for remote piloting.
+[23:30:15] [Server thread/ERROR] [bs.FlightProbe/]: BSP478 failed: full at phase 11
+[23:30:15] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END FAILED java.lang.IllegalStateException: remote session start refused
+[23:30:54] [Render thread/WARN] [Iris/]: Failed to resolve uniform inPaleGarden, reason: Unknown variable: BIOME_PALE_GARDEN ( = FunctionCall{smooth {[Number{54}, FunctionCall{if {[FunctionCall{in {[Id{biome}, Id{BIOME_PALE_GARDEN}]} }, Number{1}, Number{0}]} }, Number{15}, Number{15}]} })
+java.lang.RuntimeException: Unknown variable: BIOME_PALE_GARDEN
+[23:31:32] [level shutdown/INFO] [Di.se.di.co.ge.qu.WorldGenerationQueue/]: Finished closing WorldGenerationQueue
+[23:31:32] [level shutdown/INFO] [Di.se.di.co.ge.qu.WorldGenerationQueue/]: Finished closing WorldGenerationQueue
+[23:31:32] [level shutdown/INFO] [Di.se.di.co.ge.qu.WorldGenerationQueue/]: Finished closing WorldGenerationQueue
+[23:31:32] [level shutdown/INFO] [Di.se.di.co.ge.qu.WorldGenerationQueue/]: Finished closing WorldGenerationQueue
+[23:31:32] [level shutdown/INFO] [Di.se.di.co.ge.qu.WorldGenerationQueue/]: Finished closing WorldGenerationQueue
+[23:31:37] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+critical_mixins=0 overwrite_conflicts=2
+
+=== combo-nolithium-full-ded-retry2 ===
+mode=dedicated scenario=full result=FAILED java.lang.IllegalStateException: dismantling ship failed
+server mods: sable, ferrite-core, modernfix, noisium
+client mods: sable, ferrite-core, modernfix, immediatelyfast, entityculling, noisium, sodium, iris, distanthorizons
+
+[server/launch.log]
+[23:20:39] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:20:40] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:20:40] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:20:40] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:20:41] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:20:42] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for minecraft:overworld: biome source has only one biome
+[23:20:42] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for blockspaceprogram:moon: biome source has only one biome
+[23:22:59] [Server thread/INFO] [minecraft/MinecraftServer]: Probe478 joined the game
+[23:22:59] [Server thread/INFO] [bs.FlightProbe/]: BSP478 world server=dedicated gamemode=CREATIVE
+[23:23:03] [Server thread/INFO] [minecraft/MinecraftServer]: Player Probe478 · Assembly Table set to tier 2 (limit 36 parts).
+[23:23:03] [Server thread/INFO] [bs.FlightProbe/]: BSP478 baking table produced part=true
+[23:23:04] [Server thread/INFO] [bs.FlightProbe/]: BSP478 assembly table opened, attached 2 baked parts with symmetry and saved blueprint, stages=3 legs=4
+[23:23:05] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Ship assembled on the pad.
+[23:23:05] [Server thread/INFO] [bs.FlightProbe/]: BSP478 blueprint launch uuid=0560d501-c54c-4cc6-a65b-32991595f254 nodes=4 blocks=19 stages=3 flying=true
+[23:23:06] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Ship assembled in place.
+[23:23:06] [Server thread/INFO] [bs.FlightProbe/]: BSP478 block-built probe core assembled uuid=eb1e48b2-ab7d-40c8-b2bb-d5749e9552ff originalRemoved=true
+[23:23:06] [Server thread/INFO] [bs.FlightProbe/]: BSP478 pilot boarded initial position=(0.5000000037252903, 74.01104100946371, 0.5000000037252903) rotation=( 0.000E+0  0.000E+0  0.000E+0  1.000E+0) legs=RETRACTED
+[23:23:09] [Server thread/INFO] [bs.FlightProbe/]: BSP478 liftoff y=91.39736105038183 vy=32.33591842651367 engines={1}
+[23:23:11] [Server thread/INFO] [bs.FlightProbe/]: BSP478 separation stage=1 nodes=4 -> 3 upperThrust=14400.0 y=129.72816051889637
+[23:23:11] [Server thread/INFO] [bs.FlightProbe/]: BSP478 TPS checkpoint tick=2784 immediately after upper stage ignition
+[23:23:11] [Server thread/INFO] [minecraft/MinecraftServer]: Overworld: 20.000 TPS (26.958 ms/tick)
+[23:23:11] [Server thread/INFO] [minecraft/MinecraftServer]: The Nether: 20.000 TPS (8.832 ms/tick)
+[23:23:11] [Server thread/INFO] [minecraft/MinecraftServer]: The End: 20.000 TPS (3.636 ms/tick)
+[23:23:11] [Server thread/INFO] [minecraft/MinecraftServer]: blockspaceprogram:moon: 20.000 TPS (5.280 ms/tick)
+[23:23:11] [Server thread/INFO] [minecraft/MinecraftServer]: blockspaceprogram:orbital_space: 20.000 TPS (2.429 ms/tick)
+[23:23:11] [Server thread/INFO] [minecraft/MinecraftServer]: Overall: 18.570 TPS (53.852 ms/tick)
+[23:23:13] [Server thread/INFO] [bs.FlightProbe/]: BSP478 ascent setup y=6055 vy=45
+[23:23:13] [Server thread/INFO] [bs.FlightProbe/]: BSP478 milestone karman_line
+[23:23:13] [Server thread/INFO] [bs.FlightProbe/]: BSP478 milestone left_atmosphere
+[23:23:16] [Server thread/INFO] [bs.FlightProbe/]: BSP478 ascent handoff uuid=0560d501-c54c-4cc6-a65b-32991595f254 dimension=blockspaceprogram:orbital_space pilot=true y=4096.0
+[23:23:46] [Server thread/INFO] [bs.FlightProbe/]: BSP478 descent handoff uuid=0560d501-c54c-4cc6-a65b-32991595f254 dimension=minecraft:overworld pilot=true altitude=4998.0204823262975 velocity=(10.582557678222656, -121.08907318115234, -3.992962883785367E-4)
+[23:23:55] [Server thread/INFO] [bs.FlightProbe/]: BSP478 milestone reentry
+[23:23:55] [Server thread/INFO] [bs.FlightProbe/]: BSP478 atmospheric reentry altitude=3979.486328125 speed=179.07395503330727 relativeDensity=1.3354603E-4 heatRatio=0.65144485
+[23:23:55] [Server thread/INFO] [bs.FlightProbe/]: BSP478 approach setup y=146 vy=-8
+[23:23:55] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute semi-open y=145.15432739257812 velocity=(2.889403533058374E-14, -8.936836242675781, 4.088406452577506E-14)
+[23:23:57] [Server thread/INFO] [bs.FlightProbe/]: BSP478 parachute full-open y=114.25743865966797 velocity=(2.5678686954577756E-10, -18.53466796875, 3.608470744431713E-10)
+[23:23:59] [Server thread/INFO] [bs.FlightProbe/]: BSP478 flight tick=3537 phase=9 dim=minecraft:overworld y=97.9819564819336 velocity=(-6.526026385955674E-10, -5.499518871307373, -9.076684404085711E-10) fuel=144.11111475097536 stage=2 thrust=0.0 legs=DEPLOYED damaged=0 landed=false
+[23:24:03] [Server thread/INFO] [bs.FlightProbe/]: BSP478 flight tick=3617 phase=9 dim=minecraft:overworld y=80.12126159667969 velocity=(5.790596409489812E-13, -4.507201194763184, 8.941965006989405E-13) fuel=144.11111475097536 stage=2 thrust=0.0 legs=DEPLOYED damaged=0 landed=false
+[23:24:06] [Server thread/INFO] [bs.FlightProbe/]: BSP478 milestone landed
+[23:24:06] [Server thread/INFO] [bs.FlightProbe/]: BSP478 landed position=(0.5001403093338013, 68.91618347167969, 0.4986918568611145) velocity=(0.013900553807616234, 0.0013541076332330704, 0.0026215841062366962) damaged=0 nodes=3
+[23:24:07] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Right-click the ship again within 3 seconds to dismantle it.
+[23:24:07] [Server thread/ERROR] [bs.FlightProbe/]: BSP478 failed: full at phase 10
+[23:24:07] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END FAILED java.lang.IllegalStateException: dismantling ship failed
+[23:25:25] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+critical_mixins=0 overwrite_conflicts=0
+
+[client/launch.log]
+[23:22:06] [Render thread/INFO] [minecraft/ReloadableResourceManager]: Reloading ResourceManager: vanilla, mod_resources, mod/sodium, mod/entityculling, mod/noisium, mod/iris, mod/fabric_api_base, mod/fabric_renderer_api_v1, mod/veil, mod/immediatelyfast, mod/ferritecore, mod/distanthorizons, mod/transition, mod/sable, mod/blockspaceprogram, mod/bspqa478, mod/fabric_rendering_data_attachment_v1, mod/trender, mod/sablecompanion, mod/neoforge, mod/modernfix, mod/fabric_block_view_api_v2
+[23:22:27] [Render thread/INFO] [Iris/]: Using shaderpack: ComplementaryReimagined_r5.5.1.zip
+[23:23:01] [Render thread/WARN] [Iris/]: Failed to resolve uniform inPaleGarden, reason: Unknown variable: BIOME_PALE_GARDEN ( = FunctionCall{smooth {[Number{54}, FunctionCall{if {[FunctionCall{in {[Id{biome}, Id{BIOME_PALE_GARDEN}]} }, Number{1}, Number{0}]} }, Number{15}, Number{15}]} })
+java.lang.RuntimeException: Unknown variable: BIOME_PALE_GARDEN
+[23:23:54] [Render thread/INFO] [Di.se.di.co.ap.in.ClientApi/]: Client on ClientOnly mode connecting.
+java.lang.UnsupportedOperationException: Payload distant_horizons:msg may not be sent to the server!
+[23:23:57] [Render thread/WARN] [Iris/]: Failed to resolve uniform inPaleGarden, reason: Unknown variable: BIOME_PALE_GARDEN ( = FunctionCall{smooth {[Number{54}, FunctionCall{if {[FunctionCall{in {[Id{biome}, Id{BIOME_PALE_GARDEN}]} }, Number{1}, Number{0}]} }, Number{15}, Number{15}]} })
+java.lang.RuntimeException: Unknown variable: BIOME_PALE_GARDEN
+[23:24:22] [Render thread/WARN] [Iris/]: Failed to resolve uniform inPaleGarden, reason: Unknown variable: BIOME_PALE_GARDEN ( = FunctionCall{smooth {[Number{54}, FunctionCall{if {[FunctionCall{in {[Id{biome}, Id{BIOME_PALE_GARDEN}]} }, Number{1}, Number{0}]} }, Number{15}, Number{15}]} })
+java.lang.RuntimeException: Unknown variable: BIOME_PALE_GARDEN
+[23:24:37] [Render thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:24:38] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:25:17] [Render thread/INFO] [Di.se.di.co.ap.in.ClientApi/]: Client on ClientOnly mode disconnecting.
+critical_mixins=0 overwrite_conflicts=0
+
+=== combo-nosable-static-ded-retry2 ===
+mode=dedicated scenario=static result=static OK
+server mods: lithium, ferrite-core, modernfix, noisium
+client mods: lithium, ferrite-core, modernfix, immediatelyfast, entityculling, noisium, sodium, iris, distanthorizons
+
+[server/launch.log]
+[23:32:08] [main/WARN] [mixin/]: Method overwrite conflict for getTemperature in modernfix-modernfix.mixins.json:perf.remove_biome_temperature_cache.BiomeMixin from mod modernfix, previously written by net.caffeinemc.mods.lithium.mixin.world.temperature_cache.BiomeMixin. Skipping method.
+[23:32:36] [Server thread/WARN] [mixin/]: Method overwrite conflict for removeIf in modernfix-modernfix.mixins.json:bugfix.paper_chunk_patches.SortedArraySetMixin from mod modernfix, previously written by net.caffeinemc.mods.lithium.mixin.collections.chunk_tickets.SortedArraySetMixin. Skipping method.
+[23:32:37] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for minecraft:overworld: biome source has only one biome
+[23:32:37] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for blockspaceprogram:moon: biome source has only one biome
+[23:34:48] [Server thread/INFO] [minecraft/MinecraftServer]: Probe478 joined the game
+[23:36:39] [Server thread/INFO] [bs.FlightProbe/]: BSP478 world server=dedicated gamemode=CREATIVE
+[23:36:41] [Server thread/INFO] [minecraft/MinecraftServer]: Player Probe478 · Assembly Table set to tier 2 (limit 36 parts).
+[23:36:42] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Ship assembled on the pad.
+[23:36:42] [Server thread/INFO] [bs.FlightProbe/]: BSP478 blueprint launch uuid=03360328-ff5c-4d4f-b9a1-efeab90c7fe6 nodes=2 blocks=15 stages=3 flying=false
+[23:36:42] [Server thread/INFO] [bs.FlightProbe/]: BSP478 requested screenshot static-blueprint
+[23:36:56] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END static OK
+[23:37:21] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+critical_mixins=0 overwrite_conflicts=2
+
+[client/launch.log]
+[23:33:23] [pool-5-thread-1/WARN] [mixin/]: Method overwrite conflict for getTemperature in modernfix-modernfix.mixins.json:perf.remove_biome_temperature_cache.BiomeMixin from mod modernfix, previously written by net.caffeinemc.mods.lithium.mixin.world.temperature_cache.BiomeMixin. Skipping method.
+[23:33:52] [Render thread/INFO] [minecraft/ReloadableResourceManager]: Reloading ResourceManager: vanilla, mod_resources, mod/sodium, mod/entityculling, mod/noisium, mod/iris, mod/blockspaceprogram, mod/fabric_api_base, mod/fabric_renderer_api_v1, mod/bspqa478, mod/immediatelyfast, mod/ferritecore, mod/distanthorizons, mod/transition, mod/fabric_rendering_data_attachment_v1, mod/lithium, mod/trender, mod/neoforge, mod/modernfix, mod/fabric_block_view_api_v2
+[23:34:16] [Render thread/INFO] [Iris/]: Using shaderpack: ComplementaryReimagined_r5.5.1.zip
+[23:34:52] [Render thread/WARN] [Iris/]: Failed to resolve uniform inPaleGarden, reason: Unknown variable: BIOME_PALE_GARDEN ( = FunctionCall{smooth {[Number{54}, FunctionCall{if {[FunctionCall{in {[Id{biome}, Id{BIOME_PALE_GARDEN}]} }, Number{1}, Number{0}]} }, Number{15}, Number{15}]} })
+java.lang.RuntimeException: Unknown variable: BIOME_PALE_GARDEN
+[23:35:57] [Render thread/INFO] [Di.se.di.co.ap.in.ClientApi/]: Client on ClientOnly mode connecting.
+java.lang.UnsupportedOperationException: Payload distant_horizons:msg may not be sent to the server!
+[23:35:58] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:36:39] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT real world frame ready
+[23:36:57] [IO-Worker-2/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot static-4 Saved screenshot as static-4.png
+[23:36:57] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot static-blueprint Saved screenshot as static-blueprint.png
+[23:37:09] [IO-Worker-3/INFO] [bs.ClientProbe/]: BSP478 CLIENT screenshot static-12 Saved screenshot as static-12.png
+[23:37:11] [Render thread/INFO] [Di.se.di.co.ap.in.ClientApi/]: Client on ClientOnly mode disconnecting.
+critical_mixins=0 overwrite_conflicts=1
+
+=== combo-recovery-ded-retry3 ===
+mode=dedicated scenario=recovery result=baseline OK
+server mods: sable, lithium, ferrite-core, modernfix, noisium
+client mods: sable, lithium, ferrite-core, modernfix, immediatelyfast, entityculling, noisium, sodium, iris, distanthorizons
+
+[server/launch-first.log]
+[23:39:41] [main/WARN] [mixin/]: Method overwrite conflict for getTemperature in modernfix-modernfix.mixins.json:perf.remove_biome_temperature_cache.BiomeMixin from mod modernfix, previously written by net.caffeinemc.mods.lithium.mixin.world.temperature_cache.BiomeMixin. Skipping method.
+[23:39:56] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:39:57] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:39:58] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:39:58] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:39:58] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:39:58] [Server thread/WARN] [mixin/]: Method overwrite conflict for removeIf in modernfix-modernfix.mixins.json:bugfix.paper_chunk_patches.SortedArraySetMixin from mod modernfix, previously written by net.caffeinemc.mods.lithium.mixin.collections.chunk_tickets.SortedArraySetMixin. Skipping method.
+[23:39:59] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for minecraft:overworld: biome source has only one biome
+[23:39:59] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for blockspaceprogram:moon: biome source has only one biome
+[23:42:00] [Server thread/INFO] [minecraft/MinecraftServer]: Probe478 joined the game
+[23:42:31] [Server thread/INFO] [bs.FlightProbe/]: BSP478 resumed copied landed save after confirming restored blocks at 0, 72, 0
+[23:42:33] [Server thread/INFO] [bs.FlightProbe/]: BSP478 remote original core working=false damage={0} position=(4.900843143463135, 66.14070892333984, 1.8047904968261719)
+[23:42:33] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Ship assembled in place.
+[23:42:33] [Server thread/INFO] [bs.FlightProbe/]: BSP478 remote fresh unloaded fixture uuid=b9811f64-6542-4cd0-a08c-0ecf93bd7145 coreWorking=true damaged={}
+[23:42:33] [Server thread/INFO] [bs.FlightProbe/]: BSP478 remote target prepared in stored orbit uuid=b9811f64-6542-4cd0-a08c-0ecf93bd7145 semimajorAxis=70000 m
+[23:42:34] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Remote piloting active. Press key.sneak to return.
+[23:42:34] [Server thread/INFO] [bs.FlightProbe/]: BSP478 remote start active=true pilot=true
+[23:42:36] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Remote piloting ended. Returned to your departure point.
+[23:42:36] [Server thread/INFO] [bs.FlightProbe/]: BSP478 remote end active=false originDeviation=0.0
+[23:42:45] [Server thread/INFO] [bs.FlightProbe/]: BSP478 drop earthDistance=11.139543518331891 moonDistance=1.103803620491334 earthVy=-0.777209129633362 moonVy=-0.1020055602432344
+[23:42:45] [Server thread/INFO] [bs.FlightProbe/]: BSP478 persistence prepared probeShip=b9811f64-6542-4cd0-a08c-0ecf93bd7145 seat=0, 72, 0 facility=2
+[23:42:45] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END baseline OK
+[23:43:07] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+critical_mixins=0 overwrite_conflicts=2
+
+[client/launch-first.log]
+[23:40:47] [pool-5-thread-1/WARN] [mixin/]: Method overwrite conflict for getTemperature in modernfix-modernfix.mixins.json:perf.remove_biome_temperature_cache.BiomeMixin from mod modernfix, previously written by net.caffeinemc.mods.lithium.mixin.world.temperature_cache.BiomeMixin. Skipping method.
+[23:41:16] [Render thread/INFO] [minecraft/ReloadableResourceManager]: Reloading ResourceManager: vanilla, mod_resources, mod/sodium, mod/entityculling, mod/noisium, mod/iris, mod/fabric_api_base, mod/fabric_renderer_api_v1, mod/veil, mod/immediatelyfast, mod/ferritecore, mod/distanthorizons, mod/transition, mod/sable, mod/blockspaceprogram, mod/bspqa478, mod/fabric_rendering_data_attachment_v1, mod/lithium, mod/trender, mod/sablecompanion, mod/neoforge, mod/modernfix, mod/fabric_block_view_api_v2
+[23:41:34] [Render thread/INFO] [Iris/]: Using shaderpack: ComplementaryReimagined_r5.5.1.zip
+[23:42:02] [Render thread/WARN] [Iris/]: Failed to resolve uniform inPaleGarden, reason: Unknown variable: BIOME_PALE_GARDEN ( = FunctionCall{smooth {[Number{54}, FunctionCall{if {[FunctionCall{in {[Id{biome}, Id{BIOME_PALE_GARDEN}]} }, Number{1}, Number{0}]} }, Number{15}, Number{15}]} })
+java.lang.RuntimeException: Unknown variable: BIOME_PALE_GARDEN
+[23:42:17] [Render thread/INFO] [Di.se.di.co.ap.in.ClientApi/]: Client on ClientOnly mode connecting.
+java.lang.UnsupportedOperationException: Payload distant_horizons:msg may not be sent to the server!
+[23:42:19] [Render thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:42:19] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:42:29] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT real world frame ready
+[23:42:35] [Render thread/WARN] [Iris/]: Failed to resolve uniform inPaleGarden, reason: Unknown variable: BIOME_PALE_GARDEN ( = FunctionCall{smooth {[Number{54}, FunctionCall{if {[FunctionCall{in {[Id{biome}, Id{BIOME_PALE_GARDEN}]} }, Number{1}, Number{0}]} }, Number{15}, Number{15}]} })
+java.lang.RuntimeException: Unknown variable: BIOME_PALE_GARDEN
+[23:42:41] [Render thread/WARN] [Iris/]: Failed to resolve uniform inPaleGarden, reason: Unknown variable: BIOME_PALE_GARDEN ( = FunctionCall{smooth {[Number{54}, FunctionCall{if {[FunctionCall{in {[Id{biome}, Id{BIOME_PALE_GARDEN}]} }, Number{1}, Number{0}]} }, Number{15}, Number{15}]} })
+java.lang.RuntimeException: Unknown variable: BIOME_PALE_GARDEN
+[23:42:47] [Render thread/WARN] [Iris/]: Failed to resolve uniform inPaleGarden, reason: Unknown variable: BIOME_PALE_GARDEN ( = FunctionCall{smooth {[Number{54}, FunctionCall{if {[FunctionCall{in {[Id{biome}, Id{BIOME_PALE_GARDEN}]} }, Number{1}, Number{0}]} }, Number{15}, Number{15}]} })
+java.lang.RuntimeException: Unknown variable: BIOME_PALE_GARDEN
+[23:42:51] [Render thread/WARN] [Iris/]: Failed to resolve uniform inPaleGarden, reason: Unknown variable: BIOME_PALE_GARDEN ( = FunctionCall{smooth {[Number{54}, FunctionCall{if {[FunctionCall{in {[Id{biome}, Id{BIOME_PALE_GARDEN}]} }, Number{1}, Number{0}]} }, Number{15}, Number{15}]} })
+java.lang.RuntimeException: Unknown variable: BIOME_PALE_GARDEN
+[23:42:59] [Render thread/INFO] [Di.se.di.co.ap.in.ClientApi/]: Client on ClientOnly mode disconnecting.
+critical_mixins=0 overwrite_conflicts=1
+
+[server/launch.log]
+[23:43:41] [main/WARN] [mixin/]: Method overwrite conflict for getTemperature in modernfix-modernfix.mixins.json:perf.remove_biome_temperature_cache.BiomeMixin from mod modernfix, previously written by net.caffeinemc.mods.lithium.mixin.world.temperature_cache.BiomeMixin. Skipping method.
+[23:44:05] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:44:07] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:44:07] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:44:07] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:44:07] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:44:07] [Server thread/WARN] [mixin/]: Method overwrite conflict for removeIf in modernfix-modernfix.mixins.json:bugfix.paper_chunk_patches.SortedArraySetMixin from mod modernfix, previously written by net.caffeinemc.mods.lithium.mixin.collections.chunk_tickets.SortedArraySetMixin. Skipping method.
+[23:44:10] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for minecraft:overworld: biome source has only one biome
+[23:44:10] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for blockspaceprogram:moon: biome source has only one biome
+[23:46:01] [Server thread/INFO] [minecraft/MinecraftServer]: Probe478 joined the game
+[23:46:03] [Server thread/INFO] [bs.FlightProbe/]: BSP478 restart checked ship=b9811f64-6542-4cd0-a08c-0ecf93bd7145 orbitStored=true seat=0, 72, 0 facilityTier=2
+[23:46:03] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END restart ship, facility and blocks OK
+[23:46:25] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+critical_mixins=0 overwrite_conflicts=2
+
+[client/launch.log]
+[23:44:59] [pool-5-thread-1/WARN] [mixin/]: Method overwrite conflict for getTemperature in modernfix-modernfix.mixins.json:perf.remove_biome_temperature_cache.BiomeMixin from mod modernfix, previously written by net.caffeinemc.mods.lithium.mixin.world.temperature_cache.BiomeMixin. Skipping method.
+[23:45:33] [Render thread/INFO] [minecraft/ReloadableResourceManager]: Reloading ResourceManager: vanilla, mod_resources, mod/sodium, mod/entityculling, mod/noisium, mod/iris, mod/fabric_api_base, mod/fabric_renderer_api_v1, mod/veil, mod/immediatelyfast, mod/ferritecore, mod/distanthorizons, mod/transition, mod/sable, mod/blockspaceprogram, mod/bspqa478, mod/fabric_rendering_data_attachment_v1, mod/lithium, mod/trender, mod/sablecompanion, mod/neoforge, mod/modernfix, mod/fabric_block_view_api_v2
+[23:45:48] [Render thread/INFO] [Iris/]: Using shaderpack: ComplementaryReimagined_r5.5.1.zip
+[23:46:02] [Render thread/WARN] [Iris/]: Failed to resolve uniform inPaleGarden, reason: Unknown variable: BIOME_PALE_GARDEN ( = FunctionCall{smooth {[Number{54}, FunctionCall{if {[FunctionCall{in {[Id{biome}, Id{BIOME_PALE_GARDEN}]} }, Number{1}, Number{0}]} }, Number{15}, Number{15}]} })
+java.lang.RuntimeException: Unknown variable: BIOME_PALE_GARDEN
+[23:46:18] [Render thread/INFO] [Di.se.di.co.ap.in.ClientApi/]: Client on ClientOnly mode connecting.
+java.lang.UnsupportedOperationException: Payload distant_horizons:msg may not be sent to the server!
+[23:46:19] [Render thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:46:19] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:46:22] [Render thread/INFO] [Di.se.di.co.ap.in.ClientApi/]: Client on ClientOnly mode disconnecting.
+critical_mixins=0 overwrite_conflicts=1
+restart={   "restart": "restart ship, facility and blocks OK",   "client_exit": 0,   "server_exit": 0 }
+
+=== combo-recovery-int-retry2 ===
+mode=singleplayer scenario=recovery result=baseline OK
+client mods: sable, lithium, ferrite-core, modernfix, immediatelyfast, entityculling, noisium, sodium, iris, distanthorizons
+
+[client/launch-first.log]
+[23:39:54] [pool-5-thread-1/WARN] [mixin/]: Method overwrite conflict for getTemperature in modernfix-modernfix.mixins.json:perf.remove_biome_temperature_cache.BiomeMixin from mod modernfix, previously written by net.caffeinemc.mods.lithium.mixin.world.temperature_cache.BiomeMixin. Skipping method.
+[23:40:18] [Render thread/INFO] [minecraft/ReloadableResourceManager]: Reloading ResourceManager: vanilla, mod_resources, mod/sodium, mod/entityculling, mod/noisium, mod/iris, mod/fabric_api_base, mod/fabric_renderer_api_v1, mod/veil, mod/immediatelyfast, mod/ferritecore, mod/distanthorizons, mod/transition, mod/sable, mod/blockspaceprogram, mod/bspqa478, mod/fabric_rendering_data_attachment_v1, mod/lithium, mod/trender, mod/sablecompanion, mod/neoforge, mod/modernfix, mod/fabric_block_view_api_v2
+[23:40:39] [Render thread/INFO] [Iris/]: Using shaderpack: ComplementaryReimagined_r5.5.1.zip
+[23:40:56] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:40:57] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:40:58] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:40:58] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:40:58] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:40:58] [Server thread/WARN] [mixin/]: Method overwrite conflict for removeIf in modernfix-modernfix.mixins.json:bugfix.paper_chunk_patches.SortedArraySetMixin from mod modernfix, previously written by net.caffeinemc.mods.lithium.mixin.collections.chunk_tickets.SortedArraySetMixin. Skipping method.
+[23:41:00] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for minecraft:overworld: biome source has only one biome
+[23:41:00] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for blockspaceprogram:moon: biome source has only one biome
+[23:41:05] [Server thread/INFO] [minecraft/MinecraftServer]: Probe478 joined the game
+[23:41:07] [Render thread/WARN] [Iris/]: Failed to resolve uniform inPaleGarden, reason: Unknown variable: BIOME_PALE_GARDEN ( = FunctionCall{smooth {[Number{54}, FunctionCall{if {[FunctionCall{in {[Id{biome}, Id{BIOME_PALE_GARDEN}]} }, Number{1}, Number{0}]} }, Number{15}, Number{15}]} })
+java.lang.RuntimeException: Unknown variable: BIOME_PALE_GARDEN
+[23:41:25] [Render thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:41:25] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:41:31] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT real world frame ready
+[23:41:33] [Server thread/INFO] [bs.FlightProbe/]: BSP478 resumed copied landed save after confirming restored blocks at 0, 72, 0
+[23:41:36] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Ship assembled in place.
+[23:41:36] [Server thread/INFO] [bs.FlightProbe/]: BSP478 remote fresh unloaded fixture uuid=3b4ee066-c22d-4bc1-8ee6-361e1d3528af coreWorking=true damaged={}
+[23:41:36] [Server thread/INFO] [bs.FlightProbe/]: BSP478 remote target prepared in stored orbit uuid=3b4ee066-c22d-4bc1-8ee6-361e1d3528af semimajorAxis=70000 m
+[23:41:37] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Remote piloting active. Press Left Shift to return.
+[23:41:37] [Server thread/INFO] [bs.FlightProbe/]: BSP478 remote start active=true pilot=true
+[23:41:39] [Render thread/WARN] [Iris/]: Failed to resolve uniform inPaleGarden, reason: Unknown variable: BIOME_PALE_GARDEN ( = FunctionCall{smooth {[Number{54}, FunctionCall{if {[FunctionCall{in {[Id{biome}, Id{BIOME_PALE_GARDEN}]} }, Number{1}, Number{0}]} }, Number{15}, Number{15}]} })
+java.lang.RuntimeException: Unknown variable: BIOME_PALE_GARDEN
+[23:41:39] [Server thread/INFO] [minecraft/ServerPlayer]: BSP478 action bar Remote piloting ended. Returned to your departure point.
+[23:41:39] [Server thread/INFO] [bs.FlightProbe/]: BSP478 remote end active=false originDeviation=0.0
+[23:41:45] [Render thread/WARN] [Iris/]: Failed to resolve uniform inPaleGarden, reason: Unknown variable: BIOME_PALE_GARDEN ( = FunctionCall{smooth {[Number{54}, FunctionCall{if {[FunctionCall{in {[Id{biome}, Id{BIOME_PALE_GARDEN}]} }, Number{1}, Number{0}]} }, Number{15}, Number{15}]} })
+java.lang.RuntimeException: Unknown variable: BIOME_PALE_GARDEN
+[23:41:47] [Server thread/INFO] [bs.FlightProbe/]: BSP478 drop earthDistance=11.139543518331891 moonDistance=0.4035383466905955 earthVy=-0.777209129633362 moonVy=-0.0637659677600653
+[23:41:47] [Server thread/INFO] [bs.FlightProbe/]: BSP478 persistence prepared probeShip=3b4ee066-c22d-4bc1-8ee6-361e1d3528af seat=0, 72, 0 facility=2
+[23:41:47] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END baseline OK
+[23:41:50] [Render thread/WARN] [Iris/]: Failed to resolve uniform inPaleGarden, reason: Unknown variable: BIOME_PALE_GARDEN ( = FunctionCall{smooth {[Number{54}, FunctionCall{if {[FunctionCall{in {[Id{biome}, Id{BIOME_PALE_GARDEN}]} }, Number{1}, Number{0}]} }, Number{15}, Number{15}]} })
+java.lang.RuntimeException: Unknown variable: BIOME_PALE_GARDEN
+[23:41:56] [Render thread/WARN] [Iris/]: Failed to resolve uniform inPaleGarden, reason: Unknown variable: BIOME_PALE_GARDEN ( = FunctionCall{smooth {[Number{54}, FunctionCall{if {[FunctionCall{in {[Id{biome}, Id{BIOME_PALE_GARDEN}]} }, Number{1}, Number{0}]} }, Number{15}, Number{15}]} })
+java.lang.RuntimeException: Unknown variable: BIOME_PALE_GARDEN
+[23:42:01] [Render thread/INFO] [Di.se.di.co.ap.in.ClientApi/]: Client on ClientOnly mode disconnecting.
+[23:42:01] [level shutdown/INFO] [Di.se.di.co.ge.qu.WorldGenerationQueue/]: Finished closing WorldGenerationQueue
+[23:42:02] [level shutdown/INFO] [Di.se.di.co.ge.qu.WorldGenerationQueue/]: Finished closing WorldGenerationQueue
+[23:42:02] [level shutdown/INFO] [Di.se.di.co.ge.qu.WorldGenerationQueue/]: Finished closing WorldGenerationQueue
+[23:42:02] [level shutdown/INFO] [Di.se.di.co.ge.qu.WorldGenerationQueue/]: Finished closing WorldGenerationQueue
+[23:42:02] [level shutdown/INFO] [Di.se.di.co.ge.qu.WorldGenerationQueue/]: Finished closing WorldGenerationQueue
+[23:42:02] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+critical_mixins=0 overwrite_conflicts=2
+
+[client/launch.log]
+[23:42:53] [pool-5-thread-1/WARN] [mixin/]: Method overwrite conflict for getTemperature in modernfix-modernfix.mixins.json:perf.remove_biome_temperature_cache.BiomeMixin from mod modernfix, previously written by net.caffeinemc.mods.lithium.mixin.world.temperature_cache.BiomeMixin. Skipping method.
+[23:43:19] [Render thread/INFO] [minecraft/ReloadableResourceManager]: Reloading ResourceManager: vanilla, mod_resources, mod/sodium, mod/entityculling, mod/noisium, mod/iris, mod/fabric_api_base, mod/fabric_renderer_api_v1, mod/veil, mod/immediatelyfast, mod/ferritecore, mod/distanthorizons, mod/transition, mod/sable, mod/blockspaceprogram, mod/bspqa478, mod/fabric_rendering_data_attachment_v1, mod/lithium, mod/trender, mod/sablecompanion, mod/neoforge, mod/modernfix, mod/fabric_block_view_api_v2
+[23:43:37] [Render thread/INFO] [Iris/]: Using shaderpack: ComplementaryReimagined_r5.5.1.zip
+[23:43:58] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:44:01] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:44:01] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:44:01] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:44:01] [Server thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:44:02] [Server thread/WARN] [mixin/]: Method overwrite conflict for removeIf in modernfix-modernfix.mixins.json:bugfix.paper_chunk_patches.SortedArraySetMixin from mod modernfix, previously written by net.caffeinemc.mods.lithium.mixin.collections.chunk_tickets.SortedArraySetMixin. Skipping method.
+[23:44:04] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for minecraft:overworld: biome source has only one biome
+[23:44:04] [Server thread/INFO] [io.gi.jx.bl.sk.su.SurfaceMapServer/]: Skipped surface map for blockspaceprogram:moon: biome source has only one biome
+[23:44:11] [Server thread/INFO] [minecraft/MinecraftServer]: Probe478 joined the game
+[23:44:12] [Render thread/WARN] [Iris/]: Failed to resolve uniform inPaleGarden, reason: Unknown variable: BIOME_PALE_GARDEN ( = FunctionCall{smooth {[Number{54}, FunctionCall{if {[FunctionCall{in {[Id{biome}, Id{BIOME_PALE_GARDEN}]} }, Number{1}, Number{0}]} }, Number{15}, Number{15}]} })
+java.lang.RuntimeException: Unknown variable: BIOME_PALE_GARDEN
+[23:44:29] [Render thread/ERROR] [de.ry.sa.Sable/]: Failed to apply tag physics properties. Unknown block: create:flywheel
+[23:44:30] [Render thread/INFO] [bs.ClientProbe/]: BSP478 CLIENT joined minecraft:overworld camera=FIRST_PERSON grabbed=false
+[23:44:33] [Server thread/INFO] [bs.FlightProbe/]: BSP478 restart checked ship=3b4ee066-c22d-4bc1-8ee6-361e1d3528af orbitStored=true seat=0, 72, 0 facilityTier=2
+[23:44:33] [Server thread/INFO] [bs.FlightProbe/]: BSP478 END restart ship, facility and blocks OK
+[23:44:41] [Render thread/INFO] [Di.se.di.co.ap.in.ClientApi/]: Client on ClientOnly mode disconnecting.
+[23:44:41] [level shutdown/INFO] [Di.se.di.co.ge.qu.WorldGenerationQueue/]: Finished closing WorldGenerationQueue
+[23:44:41] [level shutdown/INFO] [Di.se.di.co.ge.qu.WorldGenerationQueue/]: Finished closing WorldGenerationQueue
+[23:44:41] [level shutdown/INFO] [Di.se.di.co.ge.qu.WorldGenerationQueue/]: Finished closing WorldGenerationQueue
+[23:44:41] [level shutdown/INFO] [Di.se.di.co.ge.qu.WorldGenerationQueue/]: Finished closing WorldGenerationQueue
+[23:44:41] [level shutdown/INFO] [Di.se.di.co.ge.qu.WorldGenerationQueue/]: Finished closing WorldGenerationQueue
+[23:44:42] [Server thread/INFO] [minecraft/MinecraftServer]: ThreadedAnvilChunkStorage: All dimensions are saved
+critical_mixins=0 overwrite_conflicts=2
+restart={   "restart": "restart ship, facility and blocks OK",   "client_exit": 0 }
