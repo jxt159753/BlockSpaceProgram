@@ -1,59 +1,274 @@
 package io.github.jxt159753.blockspaceprogram.orbit;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.function.DoubleFunction;
+import java.util.function.DoubleUnaryOperator;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 public final class OrbitalPlanner {
     public static final double PREDICTION_SECONDS = 3600;
     public static final double NODE_LEAD_SECONDS = 3;
+    public static final double MIN_PLANE_CHANGE_INCLINATION = Math.toRadians(0.01);
     private static final double TAU = 2 * Math.PI;
+    private static final double MAX_TRANSFER_INCLINATION = Math.toRadians(1);
+    private static final double MAX_TRANSFER_ECCENTRICITY = 0.1;
+    private static final int WINDOW_SAMPLES = 96;
+    private static final double PHASE_TOLERANCE = 1e-10;
 
     private OrbitalPlanner() {}
 
-    /** The classical window for same-direction, coplanar circular orbits around a common primary. */
-    @Nullable
-    public static TransferWindow hohmann(OrbitalSystem system, Orbit from, Orbit target, double now) {
-        var phase = circularPhase(system, from, target, now);
-        if (phase == null) {
-            return null;
+    /** Angle between the directed orbit normals, or NaN for orbits around different bodies. */
+    public static double relativeInclination(Orbit from, Orbit target) {
+        if (!from.center().equals(target.center())) {
+            return Double.NaN;
         }
-        double r1 = from.elements().semiMajorAxis();
-        double r2 = target.elements().semiMajorAxis();
-        if (Math.abs(r1 - r2) < 1) {
-            return null;
-        }
+        var sourceNormal = normal(from.elements());
+        var targetNormal = normal(target.elements());
+        return Math.atan2(sourceNormal.cross(targetNormal).length(), sourceNormal.dot(targetNormal));
+    }
 
+    /** Match the target's direction of motion at the cheaper of the next two plane crossings. */
+    @Nullable
+    public static ManeuverNode matchPlane(OrbitalSystem system, Orbit from, Orbit target, double earliest) {
+        if (!(relativeInclination(from, target) >= MIN_PLANE_CHANGE_INCLINATION)) {
+            return null;
+        }
+        var sourceNormal = normal(from.elements());
+        var targetNormal = normal(target.elements());
+        var ascending = targetNormal.cross(sourceNormal);
+        if (ascending.lengthSqr() < 1e-24) {
+            return null;
+        }
         double mu = system.body(from.center()).gravitationalParameter();
-        double n1 = TAU / from.elements().period(mu);
-        double n2 = TAU / target.elements().period(mu);
-        double transferAxis = (r1 + r2) / 2;
-        double flightTime = hohmannTransferSeconds(transferAxis, mu);
-        double required = Math.IEEEremainder(Math.PI - n2 * flightTime, TAU);
-        double relativeMotion = n2 - n1;
-        double phaseAtLead = phase + relativeMotion * NODE_LEAD_SECONDS;
-        double remaining = (required - phaseAtLead) * Math.signum(relativeMotion);
-        double delay = (remaining - Math.floor(remaining / TAU) * TAU) / Math.abs(relativeMotion);
-        double prograde = Math.sqrt(mu / r1) * (Math.sqrt(r2 / transferAxis) - 1);
-        return new TransferWindow(phase, required, new ManeuverNode(now + NODE_LEAD_SECONDS + delay,
-                new Vec3(prograde, 0, 0)));
+        double anomaly = angle(from.elements().periapsisDirection(), ascending, sourceNormal);
+        var an = planeChange(from.elements(), targetNormal, mu, anomaly, earliest);
+        var dn = planeChange(from.elements(), targetNormal, mu, anomaly + Math.PI, earliest);
+        if (an == null || dn == null) {
+            return an == null ? dn : an;
+        }
+        double anCost = an.deltaV().length();
+        double dnCost = dn.deltaV().length();
+        if (Math.max(anCost, dnCost) < 1.01 * Math.min(anCost, dnCost)) {
+            return an.seconds() <= dn.seconds() ? an : dn;
+        }
+        return anCost < dnCost ? an : dn;
     }
 
     @Nullable
-    public static Double circularPhase(OrbitalSystem system, Orbit from, Orbit target, double now) {
-        if (!from.center().equals(target.center()) || from.elements().eccentricity() > 1e-6
-                || target.elements().eccentricity() > 1e-6) {
+    private static ManeuverNode planeChange(OrbitElements source, Vec3 targetNormal, double mu, double anomaly,
+                                            double earliest) {
+        double seconds = source.timeAtTrueAnomaly(mu, anomaly, earliest);
+        if (!Double.isFinite(seconds)) {
             return null;
         }
-        var departure = system.relativeState(from, now);
-        var destination = system.relativeState(target, now);
-        Vec3 normal = departure.position().cross(departure.velocity()).normalize();
-        Vec3 targetNormal = destination.position().cross(destination.velocity()).normalize();
-        if (normal.dot(targetNormal) < Math.cos(1e-3)) {
+        var state = source.stateAt(mu, seconds);
+        var radial = state.position().scale(1 / state.position().length());
+        var velocity = state.velocity();
+        double tangentialSpeed = radial.cross(velocity).length();
+        var delta = targetNormal.cross(radial).scale(tangentialSpeed)
+                .add(radial.scale(velocity.dot(radial))).subtract(velocity);
+        var frame = ManeuverFrame.from(OrbitalMapOrbits.vector(state.position()), OrbitalMapOrbits.vector(velocity));
+        var change = OrbitalMapOrbits.vector(delta);
+        return new ManeuverNode(seconds,
+                new Vec3(change.dot(frame.prograde()), change.dot(frame.normal()), change.dot(frame.radialOut())));
+    }
+
+    public static TransferEligibility transferEligibility(Orbit from, Orbit target) {
+        if (!from.center().equals(target.center())) {
+            return TransferEligibility.DIFFERENT_CENTER;
+        }
+        if (from.elements().eccentricity() > MAX_TRANSFER_ECCENTRICITY) {
+            return TransferEligibility.SHIP_ECCENTRICITY;
+        }
+        if (target.elements().eccentricity() > MAX_TRANSFER_ECCENTRICITY) {
+            return TransferEligibility.TARGET_ECCENTRICITY;
+        }
+        if (relativeInclination(from, target) > MAX_TRANSFER_INCLINATION) {
+            return TransferEligibility.INCLINATION;
+        }
+        return Math.abs(from.elements().semiMajorAxis() - target.elements().semiMajorAxis()) >= 1
+                ? TransferEligibility.AVAILABLE : TransferEligibility.AXIS_SEPARATION;
+    }
+
+    public enum TransferEligibility {
+        AVAILABLE, DIFFERENT_CENTER, SHIP_ECCENTRICITY, TARGET_ECCENTRICITY, INCLINATION, AXIS_SEPARATION
+    }
+
+    @Nullable
+    public static TransferWindow hohmann(OrbitalSystem system, Orbit from, Orbit target, double now) {
+        return hohmann(system, from, target, now, now + NODE_LEAD_SECONDS);
+    }
+
+    /** A prograde-only half-turn transfer from the first available departure time. */
+    @Nullable
+    public static TransferWindow hohmann(OrbitalSystem system, Orbit from, Orbit target, double now, double earliest) {
+        if (transferEligibility(from, target) != TransferEligibility.AVAILABLE) {
             return null;
         }
-        return Math.atan2(normal.dot(departure.position().cross(destination.position())),
-                departure.position().dot(destination.position()));
+        double mu = system.body(from.center()).gravitationalParameter();
+        double sourcePeriod = from.elements().period(mu);
+        double sourceRate = TAU / sourcePeriod;
+        double targetRate = TAU / target.elements().period(mu);
+        double drift = targetRate - sourceRate;
+        double synodicPeriod = TAU / Math.abs(drift);
+        if (!Double.isFinite(synodicPeriod)) {
+            return null;
+        }
+
+        double start = Math.max(earliest, from.elements().epochSeconds());
+        var geometry = new TransferGeometry(from.elements(), target.elements(), mu, normal(from.elements()),
+                normal(target.elements()), target.elements().periapsisDirection());
+        double initialAnomaly = geometry.targetAnomaly(from.elements().stateAt(mu, start).position());
+        double initialPhase = targetRate * (target.elements().timeAtTrueAnomaly(mu, initialAnomaly, start) - start);
+        DoubleUnaryOperator phaseError = offset -> {
+            var arc = geometry.arc(start + offset);
+            double arrivalPhase = targetRate * (target.elements().timeAtTrueAnomaly(mu, arc.targetAnomaly(), start) - start);
+            // The opposition direction advances with the source. Unwrap its small periodic correction around that motion.
+            double correction = Math.IEEEremainder(arrivalPhase - initialPhase - sourceRate * offset, TAU);
+            return drift * offset + targetRate * arc.flightSeconds() - initialPhase - correction;
+        };
+        double delay = firstWindow(phaseError, synodicPeriod, sourcePeriod, drift);
+        if (!Double.isFinite(delay)) {
+            return null;
+        }
+        double departure = start + delay;
+        return new TransferWindow(phase(system, from, target, now), phase(system, from, target, departure),
+                new ManeuverNode(departure, new Vec3(geometry.arc(departure).deltaV(), 0, 0)));
+    }
+
+    @Nullable
+    public static Double transferPhase(OrbitalSystem system, Orbit from, Orbit target, double now) {
+        return transferEligibility(from, target) == TransferEligibility.AVAILABLE ? phase(system, from, target, now) : null;
+    }
+
+    private static double phase(OrbitalSystem system, Orbit from, Orbit target, double seconds) {
+        return angle(system.relativeState(from, seconds).position(), system.relativeState(target, seconds).position(),
+                normal(from.elements()));
+    }
+
+    private static Vec3 normal(OrbitElements elements) {
+        double i = elements.inclination();
+        double node = elements.longitudeOfAscendingNode();
+        return new Vec3(Math.sin(i) * Math.sin(node), -Math.sin(i) * Math.cos(node), Math.cos(i));
+    }
+
+    private static double angle(Vec3 from, Vec3 to, Vec3 normal) {
+        return Math.atan2(normal.dot(from.cross(to)), from.dot(to));
+    }
+
+    private static double firstWindow(DoubleUnaryOperator phase, double synodic, double period, double drift) {
+        if (synodic <= 2 * period) {
+            return firstCrossing(phaseSamples(phase, synodic), phase, 0, synodic);
+        }
+
+        // Each source revolution repeats the same transfer geometry, with a constant drift in target phase.
+        // Skip revolutions whose entire phase range misses every multiple of 2π.
+        var samples = phaseSamples(phase, period);
+        double minimum = samples.stream().mapToDouble(PhaseSample::value).min().orElseThrow();
+        double maximum = samples.stream().mapToDouble(PhaseSample::value).max().orElseThrow();
+        double next = TAU * Math.ceil((minimum - PHASE_TOLERANCE) / TAU);
+        double gap = next <= maximum + PHASE_TOLERANCE ? 0 : drift > 0 ? next - maximum : minimum - (next - TAU);
+        double revolutions = Math.ceil(Math.max(0, gap - PHASE_TOLERANCE) / Math.abs(drift * period));
+        double offset = revolutions * period;
+        if (offset > synodic) {
+            return Double.NaN;
+        }
+        return offset + firstCrossing(samples, phase, revolutions * (drift * period), synodic - offset);
+    }
+
+    private static List<PhaseSample> phaseSamples(DoubleUnaryOperator phase, double duration) {
+        var samples = new ArrayList<PhaseSample>(WINDOW_SAMPLES + 1);
+        for (int step = 0; step <= WINDOW_SAMPLES; step++) {
+            double seconds = duration * step / WINDOW_SAMPLES;
+            samples.add(new PhaseSample(seconds, phase.applyAsDouble(seconds)));
+        }
+        // Refine sampled extrema so two crossings near a turning point are searched in time order.
+        int count = samples.size();
+        for (int index = 1; index < count - 1; index++) {
+            var before = samples.get(index - 1);
+            var middle = samples.get(index);
+            var after = samples.get(index + 1);
+            boolean minimum = middle.value() < before.value() && middle.value() < after.value();
+            boolean maximum = middle.value() > before.value() && middle.value() > after.value();
+            if (minimum || maximum) {
+                var objective = minimum ? phase : (DoubleUnaryOperator) seconds -> -phase.applyAsDouble(seconds);
+                double seconds = OrbitalApproach.closestTime(objective, before.seconds(), after.seconds(), 4);
+                samples.add(new PhaseSample(seconds, phase.applyAsDouble(seconds)));
+            }
+        }
+        samples.sort(Comparator.comparingDouble(PhaseSample::seconds));
+        return samples;
+    }
+
+    private static double firstCrossing(List<PhaseSample> samples, DoubleUnaryOperator phase, double shift, double limit) {
+        var before = samples.getFirst();
+        for (int index = 1; index < samples.size(); index++) {
+            var after = samples.get(index);
+            if (after.seconds() > limit) {
+                after = new PhaseSample(limit, phase.applyAsDouble(limit));
+            }
+            double start = before.value() + shift;
+            double end = after.value() + shift;
+            if (Double.isFinite(start) && Double.isFinite(end)) {
+                boolean rising = end >= start;
+                double crossing = TAU * (rising ? Math.ceil((start - PHASE_TOLERANCE) / TAU)
+                        : Math.floor((start + PHASE_TOLERANCE) / TAU));
+                if (Math.abs(start - crossing) <= PHASE_TOLERANCE) {
+                    return before.seconds();
+                }
+                if (crossing >= Math.min(start, end) - PHASE_TOLERANCE
+                        && crossing <= Math.max(start, end) + PHASE_TOLERANCE) {
+                    double lo = before.seconds();
+                    double hi = after.seconds();
+                    for (int step = 0; step < 48; step++) {
+                        double mid = (lo + hi) / 2;
+                        if ((phase.applyAsDouble(mid) + shift < crossing) == rising) {
+                            lo = mid;
+                        } else {
+                            hi = mid;
+                        }
+                    }
+                    return (lo + hi) / 2;
+                }
+            }
+            if (after.seconds() >= limit) {
+                break;
+            }
+            before = after;
+        }
+        return Double.NaN;
+    }
+
+    private record PhaseSample(double seconds, double value) {}
+
+    private record TransferArc(double targetAnomaly, double flightSeconds, double deltaV) {}
+
+    private record TransferGeometry(OrbitElements source, OrbitElements target, double mu, Vec3 sourceNormal,
+                                    Vec3 targetNormal, Vec3 targetPeriapsis) {
+        double targetAnomaly(Vec3 departurePosition) {
+            // Lift the opposite ray into the target plane while preserving its azimuth in the departure plane.
+            var opposite = departurePosition.scale(-1);
+            var arrival = opposite.subtract(sourceNormal.scale(opposite.dot(targetNormal) / sourceNormal.dot(targetNormal)));
+            return angle(targetPeriapsis, arrival, targetNormal);
+        }
+
+        TransferArc arc(double seconds) {
+            var before = source.stateAt(mu, seconds);
+            double targetAnomaly = targetAnomaly(before.position());
+            double departureRadius = before.position().length();
+            double arrivalRadius = target.semiLatusRectum() / (1 + target.eccentricity() * Math.cos(targetAnomaly));
+            // Opposite radii sum to 2/p in inverse radius. The burn scales the entire velocity and thus angular momentum.
+            double parameter = 2 * departureRadius / (1 + departureRadius / arrivalRadius);
+            double speedFactor = Math.sqrt(parameter / source.semiLatusRectum());
+            var transfer = OrbitElements.fromState(mu,
+                    new OrbitalState(before.position(), before.velocity().scale(speedFactor)), seconds);
+            double arrival = angle(transfer.periapsisDirection(), before.position().scale(-1), sourceNormal);
+            double flight = transfer.timeAtTrueAnomaly(mu, arrival, seconds) - seconds;
+            return new TransferArc(targetAnomaly, flight, (speedFactor - 1) * before.velocity().length());
+        }
     }
 
     static double hohmannTransferSeconds(double transferAxis, double mu) {

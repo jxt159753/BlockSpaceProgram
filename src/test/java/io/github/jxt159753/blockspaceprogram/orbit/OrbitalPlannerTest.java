@@ -2,13 +2,17 @@ package io.github.jxt159753.blockspaceprogram.orbit;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.util.SplittableRandom;
 import net.minecraft.world.phys.Vec3;
 import org.junit.Test;
 
 public class OrbitalPlannerTest {
     private static final OrbitalSystem SYSTEM = OrbitalSystem.legacy();
+    private static final double MU = SYSTEM.body(OrbitalSystem.MOTHER_PLANET).gravitationalParameter();
+    private static final double TAU = 2 * Math.PI;
     private static final Orbit LOW_ORBIT = new Orbit(OrbitalSystem.MOTHER_PLANET,
             OrbitElements.fromSemiMajorAxis(70_000, 0, 0, 0, 0, 0, 0));
 
@@ -48,6 +52,132 @@ public class OrbitalPlannerTest {
         var after = SYSTEM.relativeState(node.preview(SYSTEM, LOW_ORBIT, 0), 0);
         assertEquals(0, before.position().distanceTo(after.position()), 1e-8);
         assertEquals(0, new Vec3(10, 30, 20).distanceTo(after.velocity().subtract(before.velocity())), 1e-8);
+    }
+
+    @Test
+    public void matchesRandomOrbitPlanesWithoutChangingSpeedOrRadialVelocity() {
+        var random = new SplittableRandom(421);
+        for (int i = 0; i < 128; i++) {
+            double inclination = random.nextDouble(0, 2);
+            double difference = Math.toRadians(random.nextDouble(0.5, 30));
+            double ascendingNode = random.nextDouble(TAU);
+            var source = orbit(random.nextDouble(80_000, 240_000), i % 2 == 0 ? 0 : random.nextDouble(0.1),
+                    inclination + difference, ascendingNode, random.nextDouble(TAU), random.nextDouble(TAU));
+            var target = orbit(360_000, random.nextDouble(0.1), inclination, ascendingNode,
+                    random.nextDouble(TAU), random.nextDouble(TAU));
+            double earliest = random.nextDouble(3, 3_600);
+            var node = OrbitalPlanner.matchPlane(SYSTEM, source, target, earliest);
+            assertNotNull(node);
+            assertTrue(node.seconds() >= earliest);
+            var matched = node.apply(SYSTEM, source);
+            assertTrue(OrbitalPlanner.relativeInclination(matched, target) < Math.toRadians(0.01));
+
+            var before = SYSTEM.relativeState(source, node.seconds());
+            var after = SYSTEM.relativeState(matched, node.seconds());
+            var radial = before.position().normalize();
+            double speed = before.velocity().length();
+            assertEquals(speed, after.velocity().length(), 1e-8);
+            assertEquals(radial.dot(before.velocity()), radial.dot(after.velocity()), 1e-8);
+            assertEquals(0, before.position().distanceTo(after.position()), 1e-7);
+            if (source.elements().eccentricity() == 0) {
+                double expected = 2 * speed * Math.sin(difference / 2);
+                assertEquals(expected, node.deltaV().length(), expected * 1e-6);
+            }
+        }
+    }
+
+    @Test
+    public void choosesTheCheaperPlaneCrossingOrTheEarlierOneWithinOnePercent() {
+        var target = orbit(360_000, 0, 0, 0, 0, 0);
+        for (double eccentricity : new double[]{0, 0.003, 0.08}) {
+            var source = orbit(160_000, eccentricity, Math.toRadians(4), 0, 0, -0.2);
+            var node = OrbitalPlanner.matchPlane(SYSTEM, source, target, 3);
+            assertNotNull(node);
+            double anomaly = eccentricity == 0.08 ? Math.PI : 0;
+            assertEquals(source.elements().timeAtTrueAnomaly(MU, anomaly, 3), node.seconds(), 1e-8);
+        }
+        var aligned = orbit(160_000, 0, Math.toRadians(0.009), 0, 0, 0);
+        assertNull(OrbitalPlanner.matchPlane(SYSTEM, aligned, target, 3));
+    }
+
+    @Test
+    public void agreesWithTheClassicalWindowForCircularCoplanarOrbits() {
+        double sourceRadius = 160_000;
+        double now = 1_234;
+        double earliest = now + OrbitalPlanner.NODE_LEAD_SECONDS;
+        double sourceMean = 0.7;
+        double targetMean = -1.2;
+        var source = orbit(sourceRadius, 0, 0, 0, 0, sourceMean);
+        for (double targetRadius : new double[]{80_000, 159_999, 160_001, 360_000}) {
+            var target = orbit(targetRadius, 0, 0, 0, 0, targetMean);
+            var window = OrbitalPlanner.hohmann(SYSTEM, source, target, now);
+            assertNotNull(window);
+
+            double transferAxis = (sourceRadius + targetRadius) / 2;
+            double flight = Math.PI * Math.sqrt(transferAxis * transferAxis * transferAxis / MU);
+            double sourceRate = Math.sqrt(MU / sourceRadius) / sourceRadius;
+            double targetRate = Math.sqrt(MU / targetRadius) / targetRadius;
+            double drift = targetRate - sourceRate;
+            double phaseAtLead = targetMean - sourceMean + drift * earliest;
+            double required = Math.PI - targetRate * flight;
+            double remaining = (required - phaseAtLead) * Math.signum(drift);
+            double delay = (remaining - Math.floor(remaining / TAU) * TAU) / Math.abs(drift);
+            double deltaV = Math.sqrt(MU / sourceRadius) * (Math.sqrt(targetRadius / transferAxis) - 1);
+            assertEquals(earliest + delay, window.node().seconds(), 0.1);
+            assertEquals(deltaV, window.node().deltaV().x, 0.01);
+            assertEquals(0, window.node().deltaV().y, 0);
+            assertEquals(0, window.node().deltaV().z, 0);
+        }
+    }
+
+    @Test
+    public void reachesTheTargetRadiusAfterHalfATurnOnNearCircularInclinedOrbits() {
+        var source = orbit(160_000, 0.05, 0, 0, 0.9, 0.1);
+        var target = orbit(360_000, 0.05, Math.toRadians(0.8), 0.47, 1.8, 1.4);
+        double earliest = 3_623;
+        var window = OrbitalPlanner.hohmann(SYSTEM, source, target, 3_622, earliest);
+        assertNotNull(window);
+        var node = window.node();
+        assertTrue(node.seconds() >= earliest);
+        double synodic = 1 / Math.abs(1 / source.elements().period(MU) - 1 / target.elements().period(MU));
+        assertTrue(node.seconds() <= earliest + synodic);
+
+        var transfer = node.apply(SYSTEM, source);
+        Vec3 departure = SYSTEM.relativeState(source, node.seconds()).position();
+        Vec3 opposite = departure.scale(-1);
+        Vec3 periapsis = transfer.elements().periapsisDirection();
+        double arrivalAnomaly = Math.atan2(periapsis.cross(opposite).z, periapsis.dot(opposite));
+        double arrival = transfer.elements().timeAtTrueAnomaly(MU, arrivalAnomaly, node.seconds());
+        assertEquals(SYSTEM.relativeState(target, arrival).position().length(),
+                SYSTEM.relativeState(transfer, arrival).position().length(), 1e-4);
+        var closest = OrbitalPlanner.closestApproach(time -> SYSTEM.relativeState(transfer, time),
+                time -> SYSTEM.relativeState(target, time), node.seconds(), arrival);
+        double limit = target.elements().semiMajorAxis() * (Math.sin(Math.toRadians(0.8)) + 0.001);
+        assertTrue(closest.distance() <= limit);
+    }
+
+    @Test
+    public void identifiesWhichTransferLimitWasExceeded() {
+        var source = orbit(160_000, 0.1, 0, 0, 0, 0);
+        var target = orbit(360_000, 0.1, Math.toRadians(1), 0, 0, 0);
+        assertEquals(OrbitalPlanner.TransferEligibility.AVAILABLE, OrbitalPlanner.transferEligibility(source, target));
+        assertNotNull(OrbitalPlanner.transferPhase(SYSTEM, source, target, 0));
+        var highlyEccentric = orbit(170_000, 0.15, 0, 0, 0, 0);
+        assertEquals(OrbitalPlanner.TransferEligibility.SHIP_ECCENTRICITY,
+                OrbitalPlanner.transferEligibility(highlyEccentric, target));
+        assertEquals(OrbitalPlanner.TransferEligibility.TARGET_ECCENTRICITY,
+                OrbitalPlanner.transferEligibility(source, highlyEccentric));
+        assertEquals(OrbitalPlanner.TransferEligibility.INCLINATION,
+                OrbitalPlanner.transferEligibility(source, orbit(360_000, 0, Math.toRadians(4), 0, 0, 0)));
+        assertEquals(OrbitalPlanner.TransferEligibility.DIFFERENT_CENTER,
+                OrbitalPlanner.transferEligibility(source, new Orbit(OrbitalSystem.MOON, target.elements())));
+        assertNull(OrbitalPlanner.transferPhase(SYSTEM, source, highlyEccentric, 0));
+    }
+
+    private static Orbit orbit(double axis, double eccentricity, double inclination, double ascendingNode,
+                               double periapsisArgument, double meanAnomaly) {
+        return new Orbit(OrbitalSystem.MOTHER_PLANET, OrbitElements.fromSemiMajorAxis(axis, eccentricity, inclination,
+                ascendingNode, periapsisArgument, meanAnomaly, 0));
     }
 
     @Test
