@@ -8,6 +8,16 @@ import static org.junit.Assert.assertTrue;
 
 public class ShipServerConfigTest {
     @Test
+    public void refuelIsEnabledByDefaultAndCanBeDisabled() {
+        var config = CommentedConfig.inMemory();
+        ShipServerConfig.SPEC.correct(config);
+        assertEquals(true, config.get("wrench.allow_refuel"));
+
+        config.set("wrench.allow_refuel", false);
+        assertTrue(ShipServerConfig.SPEC.isCorrect(config));
+    }
+
+    @Test
     public void attitudeLimitsHaveDefaultsAndAcceptTheConfiguredRange() {
         var config = CommentedConfig.inMemory();
         ShipServerConfig.SPEC.correct(config);

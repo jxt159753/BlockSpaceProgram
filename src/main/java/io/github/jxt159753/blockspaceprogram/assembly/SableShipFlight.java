@@ -1115,28 +1115,15 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     private Component tryDisassemble(ServerPlayer player) {
-        if (!isActive() || disassembling) {
-            return ShipDisassembly.message("disassemble_changed");
+        var rejection = stationaryWrenchRejection(player);
+        if (rejection != null) {
+            return ShipDisassembly.message(rejection.disassemblyKey);
         }
-        if (!player.getAbilities().mayBuild || player.isSpectator()) {
-            return ShipDisassembly.message("world_permission");
-        }
-        var level = player.serverLevel();
-        if (isInSpace() || PlanetFlightProperties.in(level) == null) {
-            return ShipDisassembly.message("disassemble_dimension");
-        }
-        if (stagePending()) {
-            return ShipDisassembly.message("disassemble_staging");
-        }
-        Motion motion = motion();
-        if (isWrenchCarried() || settledSeconds < 1 - 1.0e-9
-                || !stationary(motion.velocity().lengthSqr(), motion.angularVelocity().lengthSqr())) {
-            return ShipDisassembly.message("disassemble_moving");
-        }
-        var rotation = PartPose.nearestRotation(motion.orientation(), DISASSEMBLY_ANGLE);
+        var rotation = PartPose.nearestRotation(shipOrientation(), DISASSEMBLY_ANGLE);
         if (rotation == null) {
             return ShipDisassembly.message("disassemble_angle");
         }
+        var level = player.serverLevel();
         long now = level.getGameTime();
         disassemblyConfirmations.values().removeIf(until -> until <= now);
         if (disassemblyConfirmations.remove(player.getUUID()) == null) {
@@ -1152,15 +1139,72 @@ public final class SableShipFlight implements ShipFlightControl {
         BitSet damaged = state.damagedParts();
         disassembling = true;
         try {
-            var rejection = ShipDisassembly.place(player, design, damaged, origin, rotation,
+            var placementRejection = ShipDisassembly.place(player, design, damaged, origin, rotation,
                     () -> isActive() && !stagePending() && design.equals(ship.design()) && damaged.equals(state.damagedParts()),
                     () -> {
                         ship.ejectPassengers();
                         removeForOrbit();
                     });
-            return rejection == null ? ShipDisassembly.message("disassemble_done") : rejection;
+            return placementRejection == null ? ShipDisassembly.message("disassemble_done") : placementRejection;
         } finally {
             disassembling = false;
+        }
+    }
+
+    Component refuel(ServerPlayer player) {
+        var rejection = stationaryWrenchRejection(player);
+        if (rejection != null) {
+            return Component.translatable(rejection.refuelKey);
+        }
+        var added = state.refillPropellant();
+        if (added.fuel() == 0 && added.electric() == 0) {
+            return Component.translatable("wrench.blockspaceprogram.refuel_full");
+        }
+        state.commitFuelMass(body);
+        syncStatus(false);
+        return Component.translatable("wrench.blockspaceprogram.refuel_done",
+                String.format(Locale.ROOT, "%.2f", added.fuel()), String.format(Locale.ROOT, "%.2f", added.electric()));
+    }
+
+    @Nullable
+    private StationaryWrenchRejection stationaryWrenchRejection(ServerPlayer player) {
+        if (!isActive() || disassembling) {
+            return StationaryWrenchRejection.UNAVAILABLE;
+        }
+        if (!player.getAbilities().mayBuild || player.isSpectator()) {
+            return StationaryWrenchRejection.PERMISSION;
+        }
+        if (isInSpace() || PlanetFlightProperties.in(player.serverLevel()) == null) {
+            return StationaryWrenchRejection.DIMENSION;
+        }
+        if (stagePending()) {
+            return StationaryWrenchRejection.STAGING;
+        }
+        if (isWrenchCarried()) {
+            return StationaryWrenchRejection.CARRIED;
+        }
+        if (settledSeconds < 1 - 1.0e-9) {
+            return StationaryWrenchRejection.MOVING;
+        }
+        Motion motion = motion();
+        return stationary(motion.velocity().lengthSqr(), motion.angularVelocity().lengthSqr())
+                ? null : StationaryWrenchRejection.MOVING;
+    }
+
+    private enum StationaryWrenchRejection {
+        UNAVAILABLE("disassemble_changed", "refuel_unavailable"),
+        PERMISSION("world_permission", "refuel_permission"),
+        DIMENSION("disassemble_dimension", "refuel_dimension"),
+        STAGING("disassemble_staging", "refuel_staging"),
+        CARRIED("disassemble_moving", "refuel_carried"),
+        MOVING("disassemble_moving", "refuel_moving");
+
+        final String disassemblyKey;
+        final String refuelKey;
+
+        StationaryWrenchRejection(String disassemblyKey, String refuelKey) {
+            this.disassemblyKey = disassemblyKey;
+            this.refuelKey = "wrench.blockspaceprogram." + refuelKey;
         }
     }
 

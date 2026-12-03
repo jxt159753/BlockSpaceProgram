@@ -870,6 +870,16 @@ public final class AssembledShipEntity extends Entity {
         return InteractionResult.sidedSuccess(level().isClientSide);
     }
 
+    private Component tryRefuel(ServerPlayer player) {
+        if (!ShipServerConfig.ALLOW_REFUEL.get()) {
+            return Component.translatable("wrench.blockspaceprogram.refuel_disabled");
+        }
+        if (!ModList.get().isLoaded("sable")) {
+            return Component.translatable("wrench.blockspaceprogram.requires_sable");
+        }
+        return flight == null ? Component.translatable("wrench.blockspaceprogram.refuel_unavailable") : flight.refuel(player);
+    }
+
     InteractionResult interact(Player player, InteractionHand hand, @Nullable BlockHitResult hullHit) {
         if (isBenchmark()) {
             return InteractionResult.PASS;
@@ -891,6 +901,12 @@ public final class AssembledShipEntity extends Entity {
                 if (player instanceof ServerPlayer operator) {
                     var result = ShipRemoval.removeEntity(this, operator, ShipRemoveEvent.Source.WRENCH);
                     operator.displayClientMessage(result.message(), true);
+                }
+                return InteractionResult.sidedSuccess(level().isClientSide);
+            }
+            if (mode == ShipWrenchSettings.Mode.REFUEL) {
+                if (player instanceof ServerPlayer operator) {
+                    operator.displayClientMessage(tryRefuel(operator), true);
                 }
                 return InteractionResult.sidedSuccess(level().isClientSide);
             }
