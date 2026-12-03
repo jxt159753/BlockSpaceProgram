@@ -122,6 +122,23 @@ public class ShipDockingTest {
     }
 
     @Test
+    public void fittedRelativeVelocityPreservesBothPortsTangentialMotion() {
+        var ownPort = port(new Vec3(0, 1, 0), Direction.WEST, 4);
+        var targetPort = port(new Vec3(0, 2, 0), Direction.EAST, 4);
+        var ownCenter = new Vec3(10, 0, 0);
+        var own = new Craft(UUID.randomUUID(), true, 100, false, ownCenter, ownCenter,
+                new Vec3(-4, 0, 0), new Vec3(0, 0, 0.25), new Quaterniond(), List.of(ownPort));
+        var target = new Craft(UUID.randomUUID(), false, 100, false, Vec3.ZERO, Vec3.ZERO,
+                new Vec3(2, 0, 0), new Vec3(0, 0, -0.25), new Quaterniond(), List.of(targetPort));
+
+        var result = ShipDocking.approach(own, target, new Vec3(-0.25, 0.5, 0), WorldWrapping.XAxis.NONE, null);
+
+        assertNotNull(result);
+        assertEquals(1, result.reading().closing(), 1e-10);
+        assertEquals(Math.hypot(1, 0.5), result.reading().speed(), 1e-10);
+    }
+
+    @Test
     public void onlyOffersFreeMatchingPortsAndBreaksMissTiesByAngle() {
         var position = new Vec3(0, 1, 0);
         var wrongSize = new Port(new Endpoint(0, 0, Direction.EAST, position), position, Direction.EAST, Direction.UP, 8);

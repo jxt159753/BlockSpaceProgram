@@ -35,11 +35,12 @@ import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniondc;
+import org.joml.Vector3d;
 
 /** Per-vessel map selections and the active flight's interpolated rendezvous readings. */
 public final class ClientRendezvous {
     private static final double DOCKING_RANGE_SQUARED = ShipDocking.READING_RANGE * ShipDocking.READING_RANGE;
-    private static final int VELOCITY_SAMPLES = 5;
+    private static final int LATENCY_SAMPLES = 5;
     private static final int PING_INTERVAL = 5;
     private static final double HALF_TICK_SECONDS = 0.5 / OrbitalSavedData.TICKS_PER_SECOND;
     private static final double MAX_POSE_LEAD_SECONDS = 0.25;
@@ -47,8 +48,8 @@ public final class ClientRendezvous {
     private static final int CONTACT_GRACE_TICKS = 6;
     private static final Map<UUID, Contact> TARGETS = new HashMap<>();
     private static final Map<UUID, AssembledShipEntity> LOCAL_SHIPS = new HashMap<>();
-    private static final ArrayDeque<Vec3> VELOCITIES = new ArrayDeque<>(VELOCITY_SAMPLES);
-    private static final ArrayDeque<Double> ROUND_TRIPS = new ArrayDeque<>(VELOCITY_SAMPLES);
+    private static final RendezvousVelocityFit VELOCITIES = new RendezvousVelocityFit();
+    private static final ArrayDeque<Double> ROUND_TRIPS = new ArrayDeque<>(LATENCY_SAMPLES);
     private static final AtomicReference<Pong> PENDING_PONG = new AtomicReference<>();
     @Nullable private static Pong pong;
     private static volatile long pingNanos;
@@ -173,8 +174,10 @@ public final class ClientRendezvous {
         }
         if (lastSample != stamp) {
             Vec3 velocity = raw.velocity();
+            double sampleTick = stamp;
             if (raw.source() == Source.LOCAL) {
                 double tick = SableShipCamera.rendezvousTick(level, 1);
+                sampleTick = tick;
                 if (previousLocalSeparation != null) {
                     double elapsed = tick - previousLocalTick;
                     if (elapsed >= 0 && elapsed < 0.25) {
@@ -183,6 +186,7 @@ public final class ClientRendezvous {
                     if (elapsed > 0 && elapsed <= 3) {
                         velocity = WorldWrapping.in(level).delta(raw.separation(), previousLocalSeparation)
                                 .scale(OrbitalSavedData.TICKS_PER_SECOND / elapsed);
+                        sampleTick -= elapsed * 0.5;
                     } else {
                         VELOCITIES.clear();
                     }
@@ -190,10 +194,7 @@ public final class ClientRendezvous {
                 previousLocalSeparation = raw.separation();
                 previousLocalTick = tick;
             }
-            if (VELOCITIES.size() == VELOCITY_SAMPLES) {
-                VELOCITIES.removeFirst();
-            }
-            VELOCITIES.addLast(velocity);
+            VELOCITIES.add(sampleTick, new Vector3d(velocity.x, velocity.y, velocity.z));
             lastSample = stamp;
         }
     }
@@ -203,7 +204,7 @@ public final class ClientRendezvous {
         if (sample != null && sample.payload().sentNanos() == pingNanos) {
             pong = sample;
             pingNanos = 0;
-            if (ROUND_TRIPS.size() == VELOCITY_SAMPLES) {
+            if (ROUND_TRIPS.size() == LATENCY_SAMPLES) {
                 ROUND_TRIPS.removeFirst();
             }
             ROUND_TRIPS.addLast(Math.max(0, sample.receivedNanos() - sample.payload().sentNanos()
@@ -286,18 +287,8 @@ public final class ClientRendezvous {
         if (raw == null) {
             return null;
         }
-        var velocity = raw.velocity();
-        double speed = velocity.length();
-        if (sampleSource == raw.source() && !VELOCITIES.isEmpty()) {
-            velocity = Vec3.ZERO;
-            speed = 0;
-            for (var sample : VELOCITIES) {
-                velocity = velocity.add(sample);
-                speed += sample.length();
-            }
-            velocity = velocity.scale(1.0 / VELOCITIES.size());
-            speed /= VELOCITIES.size();
-        }
+        var fit = sampleSource == raw.source() ? VELOCITIES.velocity() : null;
+        var velocity = fit == null ? raw.velocity() : new Vec3(fit.x(), fit.y(), fit.z());
         var separation = raw.separation();
         var own = raw.own();
         var peer = raw.peer();
@@ -309,8 +300,8 @@ public final class ClientRendezvous {
             separation = wrapping.delta(own.center(), peer.center());
         }
         var docking = measurePorts && peer != null && separation.lengthSqr() <= DOCKING_RANGE_SQUARED
-                ? ShipDocking.approach(own, peer, wrapping, ship.aligningPorts(contact.ship())) : null;
-        return new Reading(contact.label(), separation, velocity, speed, docking);
+                ? ShipDocking.approach(own, peer, velocity, wrapping, ship.aligningPorts(contact.ship())) : null;
+        return new Reading(contact.label(), separation, velocity, velocity.length(), docking);
     }
 
     @Nullable

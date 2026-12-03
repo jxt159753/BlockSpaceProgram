@@ -79,6 +79,13 @@ public final class ShipDocking {
 
     @Nullable
     public static Approach approach(Craft own, Craft target, WorldWrapping.XAxis wrapping, @Nullable PortPair selected) {
+        return approach(own, target, own.velocity.subtract(target.velocity), wrapping, selected);
+    }
+
+    @Nullable
+    public static Approach approach(Craft own, Craft target, Vec3 relativeVelocity, WorldWrapping.XAxis wrapping,
+            @Nullable PortPair selected) {
+        var velocityCorrection = relativeVelocity.subtract(own.velocity.subtract(target.velocity));
         boolean ownPrimary = isPrimary(own.id, own.piloted, own.mass, target.id, target.piloted, target.mass);
         var relative = (ownPrimary ? own.orientation : target.orientation).conjugate(new Quaterniond())
                 .mul(ownPrimary ? target.orientation : own.orientation);
@@ -101,7 +108,7 @@ public final class ShipDocking {
                     continue;
                 }
                 var offset = vector(wrapping.delta(positioned.position(), ownPort.position()));
-                var velocity = vector(ownPort.velocity().subtract(positioned.velocity()));
+                var velocity = vector(ownPort.velocity().subtract(positioned.velocity()).add(velocityCorrection));
                 double miss = DockingGeometry.projectedMissSquared(offset, velocity, normal);
                 if (miss > bestMiss) {
                     continue;
