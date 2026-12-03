@@ -99,7 +99,7 @@ public final class SmoothTankHulls {
         }
     }
 
-    private static SmoothTankLayout.Result find(Consumer<BiConsumer<BlockPos, BlockState>> blocks) {
+    static SmoothTankLayout.Result find(Consumer<BiConsumer<BlockPos, BlockState>> blocks) {
         var tanks = new HashMap<Cell, Tank>();
         blocks.accept((pos, state) -> {
             if (FuelTankBlock.isSmooth(state)) {

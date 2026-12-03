@@ -10,7 +10,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.jetbrains.annotations.Nullable;
 
-public final class PartConnectorBlock extends Block {
+public class PartConnectorBlock extends Block {
     private final PartConnector.Kind kind;
 
     public PartConnectorBlock(Properties properties, PartConnector.Kind kind) {

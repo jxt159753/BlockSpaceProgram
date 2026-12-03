@@ -4,6 +4,7 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings.Mode;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
+import io.github.jxt159753.blockspaceprogram.part.FairingBaseBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartTooltips;
 import java.util.List;
@@ -73,6 +74,12 @@ public final class ShipAssemblerItem extends Item {
         }
         if (settings.mode().usesScope()) {
             var state = level.getBlockState(pos);
+            if (settings.mode() == Mode.SHAPE && state.getBlock() instanceof FairingBaseBlock) {
+                if (context.getPlayer() instanceof ServerPlayer player && !isHullEditLocked(level, pos)) {
+                    cycleNoseStyle(player, pos, state);
+                }
+                return InteractionResult.sidedSuccess(level.isClientSide);
+            }
             if (NoseConeBlock.isVisible(state)) {
                 if (context.getPlayer() instanceof ServerPlayer player && !isHullEditLocked(level, pos)) {
                     useOnNose(player, pos, state, settings);
@@ -127,17 +134,18 @@ public final class ShipAssemblerItem extends Item {
 
     private static void useOnNose(ServerPlayer player, BlockPos pos, BlockState state, ShipWrenchSettings settings) {
         var level = player.serverLevel();
-        var block = Map.of(pos, state);
         switch (settings.mode()) {
             case VIEW -> player.displayClientMessage(NoseConeAssembly.inspect(level, pos, state), true);
-            case SHAPE -> {
-                var next = state.getValue(NoseConeBlock.STYLE).next();
-                if (ConnectedHullBlock.edit(level, player, block, NoseConeBlock.STYLE, next)) {
-                    player.displayClientMessage(Component.translatable("wrench.blockspaceprogram.shape_changed", next.label()), true);
-                }
-            }
-            case PAINT -> ConnectedHullBlock.edit(level, player, block, NoseConeBlock.COLOR, settings.color());
+            case SHAPE -> cycleNoseStyle(player, pos, state);
+            case PAINT -> ConnectedHullBlock.edit(level, player, Map.of(pos, state), NoseConeBlock.COLOR, settings.color());
             default -> {}
+        }
+    }
+
+    private static void cycleNoseStyle(ServerPlayer player, BlockPos pos, BlockState state) {
+        var next = state.getValue(NoseConeBlock.STYLE).next();
+        if (ConnectedHullBlock.edit(player.serverLevel(), player, Map.of(pos, state), NoseConeBlock.STYLE, next)) {
+            player.displayClientMessage(Component.translatable("wrench.blockspaceprogram.shape_changed", next.label()), true);
         }
     }
 

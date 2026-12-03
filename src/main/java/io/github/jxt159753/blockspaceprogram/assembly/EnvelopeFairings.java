@@ -6,7 +6,11 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Endpoint;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Link;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
+import io.github.jxt159753.blockspaceprogram.part.HullLayerRadius;
+import io.github.jxt159753.blockspaceprogram.part.HullLayerRadius.Cell;
 import io.github.jxt159753.blockspaceprogram.part.InterstageShroudBlock;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeStyles;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.PayloadExtent;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedShell;
@@ -40,20 +44,22 @@ final class EnvelopeFairings {
         var nodes = new ArrayList<>(design.nodes());
         var links = new ArrayList<>(design.links());
         var material = ShellMaterial.get(Kind.FAIRING);
+        var styles = NoseConeStyles.server();
         Problem problem = null;
         for (var base : bases) {
             var id = base.getKey().subtract(origin);
             var joint = joints.get(id);
-            String error;
+            Problem error;
             if (separationNormal(base.getValue()) != Direction.UP) {
-                error = "hull_envelope_up";
+                error = new Problem("hull_envelope_up", id);
             } else if (joint == null) {
-                error = "hull_envelope_empty";
+                error = new Problem("hull_envelope_empty", id);
             } else {
-                error = fit(design, joint, id, seams.get(id), nodes, links, material);
+                var style = base.getValue().getValue(NoseConeBlock.STYLE);
+                error = fit(design, joint, id, seams.get(id), nodes, links, material, style, styles.values(style));
             }
             if (error != null && problem == null) {
-                problem = new Problem(error, base.getKey());
+                problem = error;
             }
         }
         return new Result(new ShipDesign(nodes, links, design.stageCount()), problem);
@@ -96,12 +102,13 @@ final class EnvelopeFairings {
     }
 
     @Nullable
-    private static String fit(ShipDesign design, Joint joint, BlockPos base, @Nullable Axis seam,
-            List<Node> nodes, List<Link> links, ShellMaterial material) {
+    private static Problem fit(ShipDesign design, Joint joint, BlockPos base, @Nullable Axis seam,
+            List<Node> nodes, List<Link> links, ShellMaterial material, NoseConeBlock.Style style,
+            NoseConeStyles.Values values) {
         var payload = design.components(Set.of(joint.link())).stream().filter(group -> group.contains(joint.payload()))
                 .findFirst().orElseThrow();
         if (payload.contains(joint.support())) {
-            return "hull_envelope_bypass";
+            return new Problem("hull_envelope_bypass", base);
         }
         var axis = Vec3.atBottomCenterOf(base.above());
         var cargo = new ArrayList<PayloadExtent>();
@@ -119,17 +126,28 @@ final class EnvelopeFairings {
             }
         }
         if (cargo.isEmpty()) {
-            return "hull_envelope_empty";
+            return new Problem("hull_envelope_empty", base);
         }
         if (cargo.stream().anyMatch(extent -> extent.bottom() < 0)) {
-            return "hull_envelope_below";
+            return new Problem("hull_envelope_below", base);
         }
         if (nodes.size() + 2 > ShipDesign.MAX_ASSEMBLY_NODES) {
-            return "hull_envelope_node_limit";
+            return new Problem("hull_envelope_node_limit", base);
         }
         var support = design.nodes().get(joint.support());
-        var profile = RevolvedProfile.fairing(deckRadius(support, base, axis), cargo);
-        var shell = RevolvedShell.create(Kind.FAIRING, profile, material);
+        RevolvedProfile.FairingFit fit;
+        try {
+            fit = RevolvedProfile.fairing(deckRadius(support, base, axis), cargo, values.lengthRatio());
+        } catch (IllegalArgumentException ex) {
+            return new Problem("hull_envelope_dimensions", base);
+        }
+        if (fit.lift() > 0) {
+            return new Problem("hull_envelope_lift", base, fit.lift());
+        }
+        var shell = RevolvedShell.fairing(fit.profile(), material, style, values.dragCoefficient());
+        if (!Double.isFinite(shell.mass())) {
+            return new Problem("hull_envelope_dimensions", base);
+        }
         var radial = HullFairings.ejectionAxis(Direction.UP, seam) == Axis.X ? Direction.EAST : Direction.SOUTH;
         var parent = new Endpoint(joint.support(), -1, Direction.UP, support.pose().localPoint(axis));
         for (var side : List.of(radial, radial.getOpposite())) {
@@ -141,28 +159,29 @@ final class EnvelopeFairings {
     }
 
     private static double deckRadius(Node support, BlockPos base, Vec3 axis) {
-        var top = new ArrayList<BlockPos>();
-        var below = new ArrayList<BlockPos>();
+        var top = new ArrayList<Cell>();
+        var below = new ArrayList<Cell>();
         var origin = support.hullOrigin();
+        var anchor = base.subtract(origin);
         support.hull().forEachBlock((pos, state) -> {
-            var cell = origin.offset(pos);
             if (!HullFairings.isPanel(state) && InterstageShroudBlock.supportFace(state) == null) {
-                if (cell.getY() == base.getY()) {
-                    top.add(cell);
-                } else if (cell.getY() == base.getY() - 1) {
-                    below.add(cell);
+                if (pos.getY() == anchor.getY()) {
+                    top.add(new Cell(pos.getX(), pos.getZ()));
+                } else if (pos.getY() == anchor.getY() - 1) {
+                    below.add(new Cell(pos.getX(), pos.getZ()));
                 }
             }
         });
-        // A base placed on top of a deck can stand one block above its surrounding rim.
-        var deck = top.size() == 1 && !below.isEmpty() ? below : top;
-        return deck.stream().mapToDouble(pos -> extent(new AABB(pos), axis).radius()).max().orElseThrow();
+        // A base attached from the side can still use its own layer as the deck.
+        boolean underneath = below.contains(new Cell(anchor.getX(), anchor.getZ()));
+        var tanks = SmoothTankHulls.find(support.hull()::forEachBlock);
+        return HullLayerRadius.fit(underneath ? below : top, axis.x - origin.getX(), axis.z - origin.getZ(),
+                anchor.getY() - (underneath ? 1 : 0), tanks);
     }
 
     private static PayloadExtent extent(AABB box, Vec3 axis) {
-        double x = Math.max(Math.abs(box.minX - axis.x), Math.abs(box.maxX - axis.x));
-        double z = Math.max(Math.abs(box.minZ - axis.z), Math.abs(box.maxZ - axis.z));
-        return new PayloadExtent(box.minY - axis.y, box.maxY - axis.y, Math.hypot(x, z));
+        return new PayloadExtent(box.minY - axis.y, box.maxY - axis.y,
+                box.minX - axis.x, box.minZ - axis.z, box.maxX - axis.x, box.maxZ - axis.z);
     }
 
     static boolean isLobe(Node node) {
@@ -198,6 +217,10 @@ final class EnvelopeFairings {
     }
 
     record Result(ShipDesign design, @Nullable Problem problem) {}
-    record Problem(String key, BlockPos block) {}
+    record Problem(String key, BlockPos block, int lift) {
+        Problem(String key, BlockPos block) {
+            this(key, block, 0);
+        }
+    }
     private record Joint(int link, int support, int payload) {}
 }

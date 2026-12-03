@@ -135,7 +135,9 @@ public final class HullAssembly {
                 wrapping.fold(start.offset(fairingProblem.warnings().getFirst().block())).toShortString());
         if (fairingRejection == null && envelopes.problem() != null) {
             var problem = envelopes.problem();
-            fairingRejection = message(problem.key(), wrapping.fold(problem.block()).toShortString());
+            var position = wrapping.fold(start.offset(problem.block())).toShortString();
+            fairingRejection = problem.lift() > 0 ? message(problem.key(), position, problem.lift())
+                    : message(problem.key(), position);
         }
         Component layoutRejection = fairingRejection == null ? noses.error() : fairingRejection;
         int root = closestPod(raw.nodes(), click.subtract(origin));

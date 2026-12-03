@@ -30,16 +30,20 @@ public enum NoseConeProfile {
     }
 
     public RevolvedProfile tessellate(RevolvedProfile control) {
-        double radius = control.rings().getFirst().radius();
-        double height = control.height();
         var rings = new ArrayList<Ring>(SEGMENTS + 1);
         rings.add(control.rings().getFirst());
+        appendNose(rings, control.rings().getLast());
+        return new RevolvedProfile(rings);
+    }
+
+    void appendNose(List<Ring> rings, Ring tip) {
+        var shoulder = rings.getLast();
+        double height = tip.y() - shoulder.y();
         for (int i = 1; i < SEGMENTS; i++) {
             Ring unit = unitRing(i);
-            rings.add(new Ring(unit.y() * height, unit.radius() * radius));
+            rings.add(new Ring(shoulder.y() + unit.y() * height, unit.radius() * shoulder.radius()));
         }
-        rings.add(control.rings().getLast());
-        return new RevolvedProfile(rings);
+        rings.add(tip);
     }
 
     public static RevolvedProfile control(double diameter, double lengthRatio) {
