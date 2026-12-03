@@ -172,6 +172,10 @@ if (providers.gradleProperty('dockingCapacity').isPresent()) {
     apply from: 'experiments/docking-capacity/docking-capacity.gradle'
 }
 
+if (providers.gradleProperty('dockingAssist').isPresent()) {
+    apply from: 'experiments/docking-assist/docking-assist.gradle'
+}
+
 if (providers.gradleProperty('propellantElectric').isPresent()) {
     apply from: 'experiments/propellant-electric/propellant-electric.gradle'
 } else {
