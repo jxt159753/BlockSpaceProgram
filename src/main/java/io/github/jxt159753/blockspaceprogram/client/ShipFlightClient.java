@@ -310,7 +310,7 @@ public final class ShipFlightClient {
                 || !ShipClientConfig.FLIGHT_INSTRUMENTS.getAsBoolean() || !ModList.get().isLoaded("sable")) {
             return;
         }
-        var hud = LiveShipHandoff.hud();
+        var hud = LiveShipHandoff.hud(partialTick);
         if (hud == null && game.player.getVehicle() instanceof AssembledShipEntity ship && ship.isFlyingShip()) {
             hud = FlightInstrumentSnapshot.capture(ship, game.level, ship.isPilot(game.player), partialTick);
         }

@@ -286,12 +286,17 @@ public final class ClientManeuver {
             }
             return null;
         }
-        var nose = orientation == null ? null : orientation.transformPositiveY(new Vector3d());
-        var direction = guidance.direction();
-        double angle = nose == null ? Double.NaN : Math.toDegrees(Math.acos(Math.clamp(nose.dot(vector(direction)), -1, 1)));
         return new HudReading(guidance, report == null ? guidance.phase() : report.phase(),
-                report == null ? guidance.remaining() : report.remaining(), angle,
+                report == null ? guidance.remaining() : report.remaining(), alignmentAngle(orientation, guidance.direction()),
                 report == null ? guidance.automatic() : active.reportAutomatic);
+    }
+
+    private static double alignmentAngle(@Nullable Quaterniondc orientation, Vec3 direction) {
+        if (orientation == null) {
+            return Double.NaN;
+        }
+        var nose = orientation.transformPositiveY(new Vector3d());
+        return Math.toDegrees(Math.acos(Math.clamp(nose.dot(vector(direction)), -1, 1)));
     }
 
     private static @Nullable ManeuverStatus recentReport(AssembledShipEntity ship) {
@@ -310,5 +315,10 @@ public final class ClientManeuver {
 
     record Guidance(Vec3 direction, double remaining, double fraction, String countdown, Phase phase, boolean automatic) {}
 
-    record HudReading(@Nullable Guidance guidance, Phase phase, double remaining, double angle, boolean automatic) {}
+    record HudReading(@Nullable Guidance guidance, Phase phase, double remaining, double angle, boolean automatic) {
+        HudReading withOrientation(Quaterniondc orientation) {
+            return guidance == null ? this : new HudReading(guidance, phase, remaining,
+                    alignmentAngle(orientation, guidance.direction()), automatic);
+        }
+    }
 }

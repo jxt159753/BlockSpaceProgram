@@ -31,15 +31,32 @@ record FlightInstrumentSnapshot(ShipAttitudeHud.TrackingFrame tracking, boolean 
                 apsides(ship), resources, status, pilot, rendezvous);
     }
 
+    FlightInstrumentSnapshot withMotion(ShipAttitudeHud.TrackingFrame frame, boolean inOrbit, double altitude,
+            Quaterniondc orientation) {
+        var movingPilot = pilot == null ? null : new Pilot(pilot.mode(), orientation,
+                pilot.maneuver() == null ? null : pilot.maneuver().withOrientation(orientation));
+        return new FlightInstrumentSnapshot(frame, inOrbit, altitude, apsides, resources, status, movingPilot, rendezvous);
+    }
+
     private static Pilot pilot(AssembledShipEntity ship, float partialTick) {
         var orientation = SableShipCamera.pilotOrientation(ship, partialTick);
         return new Pilot(ship.attitudeMode(), orientation, ClientManeuver.hudReading(ship, partialTick, orientation));
     }
 
-    private static double altitude(AssembledShipEntity ship, ClientLevel level, boolean orbital, float partialTick) {
+    static double altitude(AssembledShipEntity ship, ClientLevel level, boolean orbital, float partialTick) {
         if (orbital) {
             var orbit = OrbitalRegionClient.flightOrbit(level, ship.getUUID());
             return orbit == null ? Double.NaN : orbit.altitude();
+        }
+        var live = ClientOrbitalState.liveShip();
+        var sample = live == null ? null : live.sample();
+        if (sample != null && sample.ship().equals(ship.getUUID())
+                && sample.center().equals(level.dimension().location())) {
+            // The trajectory was sampled at the center of mass, before camera interpolation.
+            var system = ClientOrbitalState.system();
+            double radius = system.body(sample.center()).radius();
+            var center = system.bodyState(sample.center(), sample.seconds()).position();
+            return sample.state().position().distanceTo(center) - radius;
         }
         var center = SableShipCamera.shipCenter(ship, partialTick);
         var planet = PlanetFlightProperties.clientIn(level.dimension().location());

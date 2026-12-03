@@ -182,7 +182,7 @@ RCS 可在 Sable 的近地和轨道局部物理区使用。工作的喷口会随
 
 蓝色圆表示机动方向，离船头低于 5° 时变绿。有机动引导时，姿态模式下方显示剩余 Δv 条、预计点火倒计时、夹角和状态。Δv 条以节点 Δv 为满刻度。乘员也能看到飞行读数，姿态盘、姿态模式和机动行只显示给驾驶员。
 
-仪表随船换维度时仍显示。原版声音字幕开启时，仪表移到字幕上方。游戏目录的 `config/blockspaceprogram-client.toml` 中，`[hud]` 下的 `flight_instruments` 默认开启。设为 `false` 会恢复画面中央的飞行文字。
+仪表随船换维度时仍显示，姿态和导航读数随替身更新。原版声音字幕开启时，仪表移到字幕上方。游戏目录的 `config/blockspaceprogram-client.toml` 中，`[hud]` 下的 `flight_instruments` 默认开启。设为 `false` 会恢复画面中央的飞行文字。
 
 ![飞行仪表中的速度、海拔、姿态盘和状态灯](../wiki/images/piloting/attitude-indicator.webp)
 

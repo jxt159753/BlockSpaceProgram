@@ -9,6 +9,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.FlightAttitudeDirections;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControls;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalRegion;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalState;
 import io.github.jxt159753.blockspaceprogram.orbit.PlanetFrame;
 import java.io.IOException;
 import net.minecraft.client.gui.GuiGraphics;
@@ -125,6 +126,15 @@ final class ShipAttitudeHud {
     }
 
     record TrackingFrame(Vec3 position, Vec3 velocity) {
+        static TrackingFrame onSurface(Vec3 velocity) {
+            return new TrackingFrame(SURFACE_UP, velocity);
+        }
+
+        static TrackingFrame inOrbit(OrbitalState reference, @Nullable Vec3 offset, Vec3 velocity) {
+            var position = offset == null ? Vec3.ZERO : OrbitalRegion.toLocal(reference.position()).add(offset);
+            return new TrackingFrame(position, velocity.add(OrbitalRegion.toLocal(reference.velocity())));
+        }
+
         double verticalSpeed() {
             return position.lengthSqr() == 0 ? Double.NaN : velocity.dot(position.normalize());
         }
@@ -152,9 +162,7 @@ final class ShipAttitudeHud {
             }
             var origin = system.relativeState(reference, ClientOrbitalState.orbitSeconds(partialTick));
             var center = SableShipCamera.shipCenter(ship, partialTick);
-            var position = center == null ? Vec3.ZERO
-                    : OrbitalRegion.toLocal(origin.position()).add(center.subtract(view.regionOrigin()));
-            return new TrackingFrame(position, velocity.add(OrbitalRegion.toLocal(origin.velocity())));
+            return TrackingFrame.inOrbit(origin, center == null ? null : center.subtract(view.regionOrigin()), velocity);
         }
         if (sample != null && sample.center().equals(level.dimension().location())) {
             var body = system.body(sample.center());
@@ -162,9 +170,9 @@ final class ShipAttitudeHud {
             var relative = sample.state().subtract(system.bodyState(body.id(), seconds));
             // Undo the same rotating-surface transform used to send the trajectory.
             var frame = PlanetFrame.atOrbit(system, body, 0, relative.position(), seconds);
-            return new TrackingFrame(SURFACE_UP, frame.toDimensionVelocity(relative.velocity()));
+            return TrackingFrame.onSurface(frame.toDimensionVelocity(relative.velocity()));
         }
         // Sable can also fly in dimensions outside the orbital system.
-        return new TrackingFrame(SURFACE_UP, SableShipCamera.linearVelocity(ship));
+        return TrackingFrame.onSurface(SableShipCamera.linearVelocity(ship));
     }
 }
