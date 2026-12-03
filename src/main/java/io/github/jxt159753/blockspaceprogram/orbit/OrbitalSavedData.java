@@ -303,8 +303,8 @@ public final class OrbitalSavedData extends SavedData {
                     sunlight = new OrbitalSunlight.Samples(system, from, to);
                 }
                 var previous = previousConics.get(ship.id());
-                solar = sunlight.averagePower(snapshot, ship,
-                        previous == null ? time -> system.absoluteState(ship.orbit(), time) : system.forecast(previous, from, to));
+                solar = previous == null ? sunlight.averagePower(snapshot, ship)
+                        : sunlight.averagePower(snapshot, ship, system.forecast(previous, from, to));
             }
             if (solar == 0 && snapshot.propulsion().generation() == 0) {
                 continue;

@@ -2,6 +2,7 @@ package io.github.jxt159753.blockspaceprogram.orbit;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.function.DoubleFunction;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -140,6 +141,23 @@ public record OrbitElements(double semiLatusRectum, double eccentricity, double 
         if (!(mu > 0) || !Double.isFinite(mu) || !Double.isFinite(seconds)) {
             throw new IllegalArgumentException("Expected a positive gravitational parameter and finite time");
         }
+        var point = planePosition(mu, seconds);
+        double radius = Math.hypot(point.x(), point.y());
+        double speed = Math.sqrt(mu / semiLatusRectum);
+        var axes = axes();
+        return new OrbitalState(axes.transform(point.x(), point.y()),
+                axes.transform(-speed * (point.y() / radius), speed * (eccentricity + point.x() / radius)));
+    }
+
+    DoubleFunction<Vec3> positionSampler(double mu) {
+        var axes = axes();
+        return seconds -> {
+            var point = planePosition(mu, seconds);
+            return axes.transform(point.x(), point.y());
+        };
+    }
+
+    private PlanePosition planePosition(double mu, double seconds) {
         double elapsed = seconds - epochSeconds;
         double e = eccentricity;
         double q = periapsis();
@@ -167,12 +185,7 @@ public record OrbitElements(double semiLatusRectum, double eccentricity, double 
             y = 2 * q * d;
         }
 
-        double radius = Math.hypot(x, y);
-        double speed = Math.sqrt(mu / semiLatusRectum);
-        var axes = axes();
-        return new OrbitalState(
-                axes.periapsis().scale(x).add(axes.transverse().scale(y)),
-                axes.periapsis().scale(-speed * (y / radius)).add(axes.transverse().scale(speed * (e + x / radius))));
+        return new PlanePosition(x, y);
     }
 
     Vec3 periapsisDirection() {
@@ -188,7 +201,14 @@ public record OrbitElements(double semiLatusRectum, double eccentricity, double 
         return new Axes(node.scale(cosW).add(across.scale(sinW)), across.scale(cosW).subtract(node.scale(sinW)));
     }
 
-    private record Axes(Vec3 periapsis, Vec3 transverse) {}
+    private record PlanePosition(double x, double y) {}
+
+    private record Axes(Vec3 periapsis, Vec3 transverse) {
+        private Vec3 transform(double x, double y) {
+            return new Vec3(periapsis.x * x + transverse.x * y, periapsis.y * x + transverse.y * y,
+                    periapsis.z * x + transverse.z * y);
+        }
+    }
 
     /** Fit the conic that has this position and velocity at the supplied epoch. */
     public static OrbitElements fromState(double mu, OrbitalState state, double epochSeconds) {

@@ -6,7 +6,11 @@ import io.github.jxt159753.blockspaceprogram.assembly.OrbitalShipPropulsion;
 import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
 import io.github.jxt159753.blockspaceprogram.assembly.SolarPanelDeployment;
 import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.DoubleFunction;
+import java.util.function.IntFunction;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -89,16 +93,21 @@ public final class OrbitalSunlight {
     static final class Samples {
         private final double[] times;
         private final double[] radii;
+        private final double[] gravity;
         private final Vec3[][] centers;
+        private final Map<ResourceLocation, Integer> bodyIndices = new HashMap<>();
 
         Samples(OrbitalSystem system, double from, double to) {
             var bodies = system.bodies().toArray(CelestialBody[]::new);
             int count = SolarPanelDeployment.sampleCount(from, to);
             times = new double[count];
             radii = new double[bodies.length];
+            gravity = new double[bodies.length];
             centers = new Vec3[count][bodies.length];
             for (int body = 0; body < bodies.length; body++) {
                 radii[body] = bodies[body].radius();
+                gravity[body] = bodies[body].gravitationalParameter();
+                bodyIndices.put(bodies[body].id(), body);
             }
             for (int i = 0; i < count; i++) {
                 times[i] = SolarPanelDeployment.sampleTime(from, to, i, count);
@@ -108,14 +117,25 @@ public final class OrbitalSunlight {
             }
         }
 
+        double averagePower(OrbitalShipPropulsion snapshot, OrbitingShip ship) {
+            var orbit = ship.orbit();
+            int center = bodyIndices.get(orbit.center());
+            var relative = orbit.elements().positionSampler(gravity[center]);
+            return averagePowerAtSamples(snapshot, ship, i -> centers[i][center].add(relative.apply(times[i])));
+        }
+
         double averagePower(OrbitalShipPropulsion snapshot, OrbitingShip ship, DoubleFunction<OrbitalState> path) {
+            return averagePowerAtSamples(snapshot, ship, i -> path.apply(times[i]).position());
+        }
+
+        private double averagePowerAtSamples(OrbitalShipPropulsion snapshot, OrbitingShip ship, IntFunction<Vec3> position) {
             double unshaded = snapshot.solarPower(SUN_DIRECTION, ship.orientation());
             if (unshaded == 0 || times.length == 0) {
                 return 0;
             }
             int lit = 0;
             for (int i = 0; i < times.length; i++) {
-                if (!eclipsed(path.apply(times[i]).position(), centers[i])) {
+                if (!eclipsed(position.apply(i), centers[i])) {
                     lit++;
                 }
             }
