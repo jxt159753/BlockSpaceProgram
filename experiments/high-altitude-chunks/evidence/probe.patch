@@ -1,0 +1,963 @@
+diff --git a/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/assembly/FlightProbe.java b/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/assembly/FlightProbe.java
+new file mode 100644
+index 0000000..be9f1e3
+--- /dev/null
++++ b/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/assembly/FlightProbe.java
+@@ -0,0 +1,280 @@
++package io.github.jxt159753.blockspaceprogram.assembly;
++
++import com.mojang.logging.LogUtils;
++import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
++import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode;
++import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.ThrottleMode;
++import io.github.jxt159753.blockspaceprogram.mixin.ChunkMapProbe;
++import io.github.jxt159753.blockspaceprogram.orbit.ProbeReentry;
++import java.util.UUID;
++import jdk.jfr.Event;
++import jdk.jfr.Name;
++import jdk.jfr.StackTrace;
++import net.minecraft.core.BlockPos;
++import net.minecraft.core.Direction;
++import net.minecraft.resources.ResourceLocation;
++import net.minecraft.server.MinecraftServer;
++import net.minecraft.server.level.ChunkLevel;
++import net.minecraft.server.level.FullChunkStatus;
++import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.world.level.GameType;
++import net.minecraft.world.InteractionHand;
++import net.minecraft.world.ItemInteractionResult;
++import net.minecraft.world.item.ItemStack;
++import net.minecraft.world.level.Level;
++import net.minecraft.world.level.block.Block;
++import net.minecraft.world.level.block.entity.ChestBlockEntity;
++import net.minecraft.world.level.chunk.status.ChunkStatus;
++import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
++import net.minecraft.world.phys.BlockHitResult;
++import net.minecraft.world.phys.Vec3;
++import net.neoforged.bus.api.SubscribeEvent;
++import net.neoforged.fml.common.EventBusSubscriber;
++import net.neoforged.neoforge.event.tick.ServerTickEvent;
++import org.slf4j.Logger;
++
++@EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID)
++public final class FlightProbe {
++    private static final Logger LOGGER = LogUtils.getLogger();
++    private static final String SCENARIO = System.getProperty("bsp450.scenario", "");
++    private static int readyTick = -1;
++    private static int launchTick = -1;
++    private static int orbitTick = -1;
++    private static int returnTick = -1;
++    private static int endTick = -1;
++    private static UUID shipId;
++    private static boolean stageSent;
++    private static boolean approach;
++    private static String failure;
++    private static boolean finished;
++
++    @SubscribeEvent
++    public static void tick(ServerTickEvent.Post event) {
++        if (SCENARIO.isEmpty() || finished) {
++            return;
++        }
++        var server = event.getServer();
++        var players = server.getPlayerList().getPlayers();
++        if (players.isEmpty()) {
++            if (shipId != null) finish("player disconnected");
++            return;
++        }
++        var player = players.getFirst();
++        int tick = server.getTickCount();
++        try {
++            if (readyTick < 0) {
++                player.setGameMode(GameType.CREATIVE);
++                player.teleportTo(24, 153, 24);
++                readyTick = tick + 30;
++                return;
++            }
++            if (launchTick < 0) {
++                if (tick >= readyTick) {
++                    launch(player);
++                    launchTick = tick;
++                }
++                return;
++            }
++            if (!(player.getVehicle() instanceof AssembledShipEntity ship) || !shipId.equals(ship.getUUID())
++                    || ship.activeFlight() == null) {
++                finish("pilot no longer aboard the test ship");
++                return;
++            }
++            var flight = ship.activeFlight();
++            var reading = flight.telemetry();
++            if (player.level().dimension().equals(BlockSpaceProgram.ORBITAL_SPACE)) {
++                if (orbitTick < 0) {
++                    orbitTick = tick;
++                    LOGGER.info("BSP450 orbit tick={} ship={} hull={}", tick, shipId, ship.design().hullBlockCount());
++                    if (!SCENARIO.equals("reentry")) {
++                        flight.setThrottle(ThrottleMode.DIRECT, 0);
++                        endTick = tick + 40;
++                    }
++                }
++            } else if (SCENARIO.equals("reentry") && orbitTick >= 0) {
++                if (returnTick < 0) {
++                    returnTick = tick;
++                    LOGGER.info("BSP450 reentry tick={} position={}", tick, reading.position());
++                }
++                if (reading.position().y < 450 && !approach) {
++                    approach = true;
++                    var motion = flight.motion();
++                    flight.setMotion(new SableShipFlight.Motion(motion.center(),
++                            new Vec3(motion.velocity().x, -9, motion.velocity().z), motion.orientation(), Vec3.ZERO));
++                    flight.setAttitudeMode(AttitudeMode.HOLD);
++                    flight.setThrottle(ThrottleMode.VERTICAL_SPEED, -9);
++                }
++                if (approach && reading.position().y <= 279 && !reading.landed()) {
++                    var motion = flight.motion();
++                    double target = reading.position().y <= 170 ? -2.0 : -6.0;
++                    flight.setThrottle(ThrottleMode.VERTICAL_SPEED, target);
++                    if (motion.velocity().horizontalDistance() > 1.2) {
++                        flight.setMotion(new SableShipFlight.Motion(motion.center(),
++                                new Vec3(motion.velocity().x * 0.86, motion.velocity().y, motion.velocity().z * 0.86),
++                                motion.orientation(), Vec3.ZERO));
++                    }
++                }
++                if (reading.landed() && endTick < 0) {
++                    LOGGER.info("BSP450 landed tick={} position={} nodes={}", tick, reading.position(), ship.design().nodes().size());
++                    flight.setThrottle(ThrottleMode.DIRECT, 0);
++                    endTick = tick + 30;
++                }
++            } else if (SCENARIO.equals("small") && reading.fuel() <= 455 && !stageSent) {
++                stageSent = flight.requestStage();
++            }
++            if (SCENARIO.equals("cruise") && tick - launchTick >= 1200) endTick = tick;
++            if (SCENARIO.equals("controls") && tick - launchTick >= 110) endTick = tick;
++            if (endTick >= 0 && tick >= endTick) {
++                finish(null);
++            } else if (tick - launchTick > 4400) {
++                finish("flight exceeded test tick limit");
++            }
++        } catch (Exception error) {
++            LOGGER.error("BSP450 probe failed", error);
++            finish(error.toString());
++        }
++    }
++
++    private static void launch(ServerPlayer player) {
++        var level = player.serverLevel();
++        String size = SCENARIO.equals("small") || SCENARIO.equals("controls") ? "small" : "large";
++        level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withPermission(4),
++                "bsp_facility set " + player.getGameProfile().getName() + " assembly_table 2");
++        var pad = new BlockPos(0, size.equals("large") ? 155 : 150, 0);
++        var origin = pad.offset(-2, 0, -2);
++        var id = ResourceLocation.fromNamespaceAndPath("bsp_ascent_hitches", size + "_powered_pad");
++        level.getStructureManager().get(id).orElseThrow().placeInWorld(level, origin, origin, new StructurePlaceSettings(),
++                level.random, Block.UPDATE_ALL);
++        var chest = (ChestBlockEntity) level.getBlockEntity(pad.north());
++        ItemStack blueprint = ItemStack.EMPTY;
++        for (int i = 0; i < chest.getContainerSize(); i++) {
++            if (chest.getItem(i).is(BlockSpaceProgram.SHIP_BLUEPRINT.get())) {
++                blueprint = chest.getItem(i).copy();
++                break;
++            }
++        }
++        var block = BlockSpaceProgram.LAUNCH_PAD.get();
++        var hit = new BlockHitResult(Vec3.atCenterOf(pad), Direction.UP, pad, false);
++        var existing = AssembledShipEntity.ownedFlights(level, player.getUUID());
++        if (block.useItemOn(blueprint, level.getBlockState(pad), level, pad, player, InteractionHand.MAIN_HAND, hit)
++                != ItemInteractionResult.CONSUME) {
++            throw new IllegalStateException("Launch pad rejected " + size);
++        }
++        var ship = AssembledShipEntity.ownedFlights(level, player.getUUID()).stream()
++                .filter(candidate -> !existing.contains(candidate)).findFirst().orElseThrow();
++        var flight = ship.activeFlight();
++        if (!flight.board(player)) throw new IllegalStateException("Pilot could not board");
++        shipId = ship.getUUID();
++        var before = flight.motion();
++        switch (SCENARIO) {
++            case "cold" -> flight.setMotion(new SableShipFlight.Motion(new Vec3(10, 5933, 0), new Vec3(125, 85, 4),
++                    before.orientation(), Vec3.ZERO));
++            case "cruise" -> {
++                flight.setMotion(new SableShipFlight.Motion(new Vec3(10, 5500, 0), new Vec3(145, 0, 4),
++                        before.orientation(), Vec3.ZERO));
++                flight.setAttitudeMode(AttitudeMode.HOLD);
++                flight.setThrottle(ThrottleMode.VERTICAL_SPEED, 0);
++            }
++            case "reentry" -> ProbeReentry.start(player.getServer(), ship);
++            case "controls" -> {
++                flight.setMotion(new SableShipFlight.Motion(new Vec3(146, 3002, 0), new Vec3(160, 38, 4),
++                        before.orientation(), Vec3.ZERO));
++                flight.setAttitudeMode(AttitudeMode.HOLD);
++            }
++            default -> {
++                flight.setAttitudeMode(AttitudeMode.HOLD);
++                flight.setThrottle(ThrottleMode.DIRECT, 1);
++            }
++        }
++        LOGGER.info("BSP450 launch scenario={} tick={} ship={} nodes={} hull={} chunk14={}", SCENARIO,
++                level.getServer().getTickCount(), shipId, ship.design().nodes().size(), ship.design().hullBlockCount(),
++                level.getChunkSource().getChunkNow(14, 0) != null);
++    }
++
++    @SubscribeEvent
++    public static void milestone(ShipMilestoneEvent event) {
++        if (event.shipId().equals(shipId)) LOGGER.info("BSP450 milestone={}", event.stage());
++    }
++
++    private static void finish(String problem) {
++        finished = true;
++        failure = problem;
++        LOGGER.info("BSP450 end result={}", problem == null ? "OK" : problem);
++    }
++
++    public static void finishTick(Tick event, MinecraftServer server) {
++        event.tick = server.getTickCount();
++        if (launchTick < 0 || event.tick < launchTick || finished && event.tick > endTick
++                || server.getPlayerList().getPlayers().isEmpty()) return;
++        event.scenario = SCENARIO;
++        event.phase = event.tick == launchTick ? "launch"
++                : event.tick == orbitTick ? "orbit" : event.tick == returnTick ? "reentry"
++                : orbitTick >= 0 && returnTick < 0 ? "space" : "flight";
++        var pilot = server.getPlayerList().getPlayers().getFirst();
++        if (pilot.getVehicle() instanceof AssembledShipEntity ship && shipId.equals(ship.getUUID())) {
++            var flight = ship.activeFlight();
++            if (flight != null) {
++                var reading = flight.telemetry();
++                event.y = reading.position().y;
++                event.minY = flight.worldBounds().minY;
++                event.x = reading.position().x;
++                event.horizontalSpeed = reading.velocity().horizontalDistance();
++                event.stage = reading.stage();
++                event.throttle = reading.throttle();
++                event.angularSpeed = reading.angularVelocity().length();
++                event.firing = ship.firingEngines().cardinality();
++                event.landed = reading.landed();
++                var bounds = flight.worldBounds().inflate(1);
++                var chunks = pilot.serverLevel().getChunkSource();
++                event.groundReady = true;
++                for (int x = (int) Math.floor(bounds.minX / 16); x <= (int) Math.floor(bounds.maxX / 16); x++) {
++                    for (int z = (int) Math.floor(bounds.minZ / 16); z <= (int) Math.floor(bounds.maxZ / 16); z++) {
++                        event.groundReady &= chunks.getChunkNow(x, z) != null;
++                    }
++                }
++                event.pending = -1;
++                if (SCENARIO.equals("cruise") && (event.tick - launchTick) % 20 == 0) {
++                    var map = (ChunkMapProbe) pilot.serverLevel().getChunkSource().chunkMap;
++                    int pending = 0;
++                    for (var holder : map.bsp450$chunks()) {
++                        if (holder.getTicketLevel() <= ChunkLevel.byStatus(FullChunkStatus.FULL)
++                                && holder.getLatestStatus() != ChunkStatus.FULL) pending++;
++                    }
++                    event.pending = pending;
++                    var runtime = Runtime.getRuntime();
++                    event.heapBytes = runtime.totalMemory() - runtime.freeMemory();
++                }
++            }
++        }
++        event.failure = failure;
++    }
++
++    @Name("bsp450.Tick")
++    @StackTrace(false)
++    public static final class Tick extends Event {
++        public int tick;
++        public String scenario;
++        public String phase;
++        public String failure;
++        public double x;
++        public double y;
++        public double minY;
++        public double horizontalSpeed;
++        public double angularSpeed;
++        public double throttle;
++        public int stage;
++        public int firing;
++        public boolean landed;
++        public boolean groundReady;
++        public int pending;
++        public long heapBytes;
++    }
++
++    @Name("bsp450.ChunkWait")
++    public static final class ChunkWait extends Event {
++        public int tick;
++        public String dimension;
++        public int x;
++        public int z;
++    }
++}
+diff --git a/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/client/ProbePilot.java b/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/client/ProbePilot.java
+new file mode 100644
+index 0000000..c7d248c
+--- /dev/null
++++ b/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/client/ProbePilot.java
+@@ -0,0 +1,98 @@
++package io.github.jxt159753.blockspaceprogram.client;
++
++import com.mojang.logging.LogUtils;
++import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
++import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
++import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightInput;
++import java.nio.file.Files;
++import java.nio.file.Path;
++import net.minecraft.client.Minecraft;
++import net.minecraft.client.gui.screens.ConnectScreen;
++import net.minecraft.client.gui.screens.TitleScreen;
++import net.minecraft.client.multiplayer.ServerData;
++import net.minecraft.client.multiplayer.resolver.ServerAddress;
++import net.neoforged.api.distmarker.Dist;
++import net.neoforged.bus.api.SubscribeEvent;
++import net.neoforged.fml.common.EventBusSubscriber;
++import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
++import net.neoforged.neoforge.client.event.ClientTickEvent;
++
++@EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID, value = Dist.CLIENT)
++public final class ProbePilot {
++    private static String target = "";
++    private static boolean controls;
++    private static int aboard;
++    private static boolean lastFiring;
++    private static boolean drewPlume;
++    private static String dimension;
++    private static boolean ready;
++    private static int idleTicks;
++
++    @SubscribeEvent
++    public static void tick(ClientTickEvent.Pre event) throws Exception {
++        var game = Minecraft.getInstance();
++        if (game.player != null || game.screen instanceof ConnectScreen) return;
++        if (!ready && game.screen instanceof TitleScreen) {
++            ready = true;
++            LogUtils.getLogger().info("BSP450 client ready");
++        }
++        if (!ready || ++idleTicks % 5 != 0) return;
++        var file = Path.of("probe-target.txt");
++        if (Files.exists(file)) {
++            var line = Files.readString(file).strip();
++            if (!line.isEmpty() && !line.equals(target)) {
++                target = line;
++                var values = line.split(" ");
++                var address = values[0];
++                controls = values[1].equals("controls");
++                aboard = 0;
++                dimension = null;
++                lastFiring = false;
++                drewPlume = false;
++                ConnectScreen.startConnecting(new TitleScreen(), game, ServerAddress.parseString(address),
++                        new ServerData("Issue 450", address, ServerData.Type.OTHER), false, null);
++            }
++        }
++    }
++
++    @SubscribeEvent
++    public static void login(ClientPlayerNetworkEvent.LoggingIn event) {
++        LogUtils.getLogger().info("BSP450 client logged in");
++    }
++
++    public static void plume(float throttle) {
++        if (controls && !drewPlume) {
++            drewPlume = true;
++            LogUtils.getLogger().info("BSP450 client engine plume rendered throttle={}", throttle);
++        }
++    }
++
++    public static ShipFlightInput input(ShipFlightInput input) {
++        var game = Minecraft.getInstance();
++        if (game.player != null && game.player.getVehicle() instanceof AssembledShipEntity ship) {
++            var currentDimension = game.level.dimension().location().toString();
++            if (!currentDimension.equals(dimension)) {
++                dimension = currentDimension;
++                var design = ship.design();
++                LogUtils.getLogger().info("BSP450 client aboard dimension={} hull={}", dimension,
++                        design == null ? -1 : design.hullBlockCount());
++            }
++            if (!ship.firingEngines().isEmpty() && !lastFiring) {
++                lastFiring = true;
++                LogUtils.getLogger().info("BSP450 client firing engines={}", ship.firingEngines().cardinality());
++            }
++            if (controls) {
++                aboard++;
++                int keys = aboard <= 70 ? ShipFlightInput.THROTTLE_UP : 0;
++                if (aboard == 1) {
++                    keys |= ShipFlightInput.THROTTLE_UP_PRESS;
++                    LogUtils.getLogger().info("BSP450 client sent throttle tap");
++                }
++                if (aboard >= 7 && aboard <= 14) keys |= ShipFlightInput.PITCH_UP;
++                if (aboard >= 28 && aboard <= 30) keys |= ShipFlightInput.STAGE;
++                return new ShipFlightInput(input.shipId(), keys);
++            }
++        }
++        return input;
++    }
++}
+diff --git a/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/mixin/CaptionProbe.java b/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/mixin/CaptionProbe.java
+new file mode 100644
+index 0000000..a0d77b8
+--- /dev/null
++++ b/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/mixin/CaptionProbe.java
+@@ -0,0 +1,17 @@
++package io.github.jxt159753.blockspaceprogram.mixin;
++
++import com.mojang.logging.LogUtils;
++import io.github.jxt159753.blockspaceprogram.client.FlightCaptionClient;
++import net.minecraft.network.chat.Component;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.injection.At;
++import org.spongepowered.asm.mixin.injection.Inject;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
++
++@Mixin(FlightCaptionClient.class)
++abstract class CaptionProbe {
++    @Inject(method = "receive", at = @At("HEAD"))
++    private static void bsp450$recordCaption(Component caption, CallbackInfo callback) {
++        LogUtils.getLogger().info("BSP450 client caption={}", caption.getString());
++    }
++}
+diff --git a/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/mixin/ChunkMapProbe.java b/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/mixin/ChunkMapProbe.java
+new file mode 100644
+index 0000000..92d17af
+--- /dev/null
++++ b/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/mixin/ChunkMapProbe.java
+@@ -0,0 +1,12 @@
++package io.github.jxt159753.blockspaceprogram.mixin;
++
++import net.minecraft.server.level.ChunkHolder;
++import net.minecraft.server.level.ChunkMap;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.gen.Invoker;
++
++@Mixin(ChunkMap.class)
++public interface ChunkMapProbe {
++    @Invoker("getChunks")
++    Iterable<ChunkHolder> bsp450$chunks();
++}
+diff --git a/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/mixin/ChunkWaitMixin.java b/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/mixin/ChunkWaitMixin.java
+new file mode 100644
+index 0000000..9f8961a
+--- /dev/null
++++ b/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/mixin/ChunkWaitMixin.java
+@@ -0,0 +1,41 @@
++package io.github.jxt159753.blockspaceprogram.mixin;
++
++import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
++import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
++import com.llamalad7.mixinextras.sugar.Local;
++import io.github.jxt159753.blockspaceprogram.assembly.FlightProbe;
++import java.util.function.BooleanSupplier;
++import net.minecraft.server.level.ServerChunkCache;
++import net.minecraft.server.level.ServerLevel;
++import org.spongepowered.asm.mixin.Final;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Shadow;
++import org.spongepowered.asm.mixin.injection.At;
++import org.spongepowered.asm.mixin.injection.Coerce;
++
++@Mixin(ServerChunkCache.class)
++abstract class ChunkWaitMixin {
++    @Shadow @Final ServerLevel level;
++
++    @WrapOperation(method = "getChunk", at = @At(value = "INVOKE", target =
++            "Lnet/minecraft/server/level/ServerChunkCache$MainThreadExecutor;managedBlock(Ljava/util/function/BooleanSupplier;)V"))
++    private void bsp450$measure(@Coerce Object executor, BooleanSupplier complete, Operation<Void> original,
++            @Local(argsOnly = true, ordinal = 0) int x, @Local(argsOnly = true, ordinal = 1) int z) {
++        if (complete.getAsBoolean()) {
++            original.call(executor, complete);
++            return;
++        }
++        var event = new FlightProbe.ChunkWait();
++        event.tick = level.getServer().getTickCount();
++        event.dimension = level.dimension().location().toString();
++        event.x = x;
++        event.z = z;
++        event.begin();
++        try {
++            original.call(executor, complete);
++        } finally {
++            event.commit();
++        }
++    }
++
++}
+diff --git a/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/mixin/PilotClientMixin.java b/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/mixin/PilotClientMixin.java
+new file mode 100644
+index 0000000..3268e24
+--- /dev/null
++++ b/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/mixin/PilotClientMixin.java
+@@ -0,0 +1,17 @@
++package io.github.jxt159753.blockspaceprogram.mixin;
++
++import net.minecraft.client.MouseHandler;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.injection.At;
++import org.spongepowered.asm.mixin.injection.Inject;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
++
++@Mixin(MouseHandler.class)
++abstract class PilotClientMixin {
++    @Inject(method = "grabMouse", at = @At("HEAD"), cancellable = true)
++    private void bsp450$skipMouseGrab(CallbackInfo callback) {
++        if (Boolean.getBoolean("bspqa.noMouseGrab")) {
++            callback.cancel();
++        }
++    }
++}
+diff --git a/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/mixin/PilotInputMixin.java b/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/mixin/PilotInputMixin.java
+new file mode 100644
+index 0000000..6eef0cd
+--- /dev/null
++++ b/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/mixin/PilotInputMixin.java
+@@ -0,0 +1,19 @@
++package io.github.jxt159753.blockspaceprogram.mixin;
++
++import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
++import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
++import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightInput;
++import io.github.jxt159753.blockspaceprogram.client.ProbePilot;
++import io.github.jxt159753.blockspaceprogram.client.ShipFlightClient;
++import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.injection.At;
++
++@Mixin(ShipFlightClient.class)
++abstract class PilotInputMixin {
++    @WrapOperation(method = "sendInput", at = @At(value = "INVOKE", target =
++            "Lnet/neoforged/neoforge/network/PacketDistributor;sendToServer(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;[Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;)V"))
++    private static void bsp450$sendInput(CustomPacketPayload payload, CustomPacketPayload[] extra, Operation<Void> original) {
++        original.call(ProbePilot.input((ShipFlightInput) payload), extra);
++    }
++}
+diff --git a/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/mixin/PlumeProbe.java b/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/mixin/PlumeProbe.java
+new file mode 100644
+index 0000000..c1b6ba1
+--- /dev/null
++++ b/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/mixin/PlumeProbe.java
+@@ -0,0 +1,17 @@
++package io.github.jxt159753.blockspaceprogram.mixin;
++
++import io.github.jxt159753.blockspaceprogram.client.ProbePilot;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.injection.At;
++import org.spongepowered.asm.mixin.injection.Coerce;
++import org.spongepowered.asm.mixin.injection.Inject;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
++
++@Mixin(targets = "io.github.jxt159753.blockspaceprogram.client.EnginePlumeRenderer")
++abstract class PlumeProbe {
++    @Inject(method = "drawEngine", at = @At("RETURN"))
++    private static void bsp450$record(@Coerce Object jet, float radius, float throttle, float density,
++            boolean electric, double tick, int seed, CallbackInfo callback) {
++        ProbePilot.plume(throttle);
++    }
++}
+diff --git a/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/mixin/TickMeasurementsMixin.java b/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/mixin/TickMeasurementsMixin.java
+new file mode 100644
+index 0000000..5767e66
+--- /dev/null
++++ b/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/mixin/TickMeasurementsMixin.java
+@@ -0,0 +1,24 @@
++package io.github.jxt159753.blockspaceprogram.mixin;
++
++import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
++import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
++import io.github.jxt159753.blockspaceprogram.assembly.FlightProbe;
++import java.util.function.BooleanSupplier;
++import net.minecraft.server.MinecraftServer;
++import org.spongepowered.asm.mixin.Mixin;
++
++@Mixin(MinecraftServer.class)
++abstract class TickMeasurementsMixin {
++    @WrapMethod(method = "tickServer")
++    private void bsp450$measure(BooleanSupplier timeLeft, Operation<Void> original) {
++        var event = new FlightProbe.Tick();
++        event.begin();
++        try {
++            original.call(timeLeft);
++        } finally {
++            event.end();
++            FlightProbe.finishTick(event, (MinecraftServer) (Object) this);
++            event.commit();
++        }
++    }
++}
+diff --git a/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/orbit/ProbeReentry.java b/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/orbit/ProbeReentry.java
+new file mode 100644
+index 0000000..0fb1d09
+--- /dev/null
++++ b/runs/issue-450-probe/java/io/github/jxt159753/blockspaceprogram/orbit/ProbeReentry.java
+@@ -0,0 +1,24 @@
++package io.github.jxt159753.blockspaceprogram.orbit;
++
++import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
++import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight.Motion;
++import net.minecraft.server.MinecraftServer;
++import net.minecraft.world.level.Level;
++import net.minecraft.world.phys.Vec3;
++
++public final class ProbeReentry {
++    public static void start(MinecraftServer server, AssembledShipEntity ship) {
++        var data = OrbitalSavedData.get(server);
++        var system = data.system();
++        var body = system.body(Level.OVERWORLD.location());
++        double now = data.orbitSeconds();
++        var position = new Vec3(2400, 5140, 192);
++        var velocity = new Vec3(145, -111, 4);
++        var frame = PlanetFrame.atDimension(system, body, 63, position, now);
++        var orbit = ShipOrbitHandoff.fit(body, frame.toOrbit(velocity), now);
++        var motion = new Motion(position, velocity, ship.activeFlight().motion().orientation(), Vec3.ZERO);
++        if (!OrbitalRegion.get(server).enter(data, ship, orbit, motion, frame.dimensionToInertialRotation())) {
++            throw new IllegalStateException("Could not place the ship on the approach orbit");
++        }
++    }
++}
+diff --git a/runs/issue-450-probe/pack.mcmeta b/runs/issue-450-probe/pack.mcmeta
+new file mode 100644
+index 0000000..38b62c5
+--- /dev/null
++++ b/runs/issue-450-probe/pack.mcmeta
+@@ -0,0 +1 @@
++{"pack":{"pack_format":48,"description":"Issue 450 fixture from PR 407"}}
+diff --git a/runs/issue-450-probe/probe.gradle b/runs/issue-450-probe/probe.gradle
+new file mode 100644
+index 0000000..2d1be67
+--- /dev/null
++++ b/runs/issue-450-probe/probe.gradle
+@@ -0,0 +1,15 @@
++gradle.afterProject { project ->
++    def probe = project.file('runs/issue-450-probe')
++    project.sourceSets.main.java.srcDir new File(probe, 'java')
++    project.sourceSets.main.resources.srcDir new File(probe, 'resources')
++    project.tasks.named('generateModMetadata', ProcessResources) {
++        inputs.property('issue450Probe', true)
++        doLast { task ->
++            new File(task.destinationDir, 'META-INF/neoforge.mods.toml')
++                    .append('\n[[mixins]]\nconfig="bsp_450_probe.mixins.json"\n', 'UTF-8')
++        }
++    }
++    project.tasks.named('jar', Jar) {
++        archiveClassifier = 'high-altitude-chunks-probe'
++    }
++}
+diff --git a/runs/issue-450-probe/resources/bsp_450_probe.mixins.json b/runs/issue-450-probe/resources/bsp_450_probe.mixins.json
+new file mode 100644
+index 0000000..4e00cf0
+--- /dev/null
++++ b/runs/issue-450-probe/resources/bsp_450_probe.mixins.json
+@@ -0,0 +1,9 @@
++{
++  "required": true,
++  "minVersion": "0.8",
++  "package": "io.github.jxt159753.blockspaceprogram.mixin",
++  "compatibilityLevel": "JAVA_21",
++  "mixins": ["TickMeasurementsMixin", "ChunkWaitMixin", "ChunkMapProbe"],
++  "client": ["PilotClientMixin", "CaptionProbe", "PilotInputMixin", "PlumeProbe"],
++  "injectors": { "defaultRequire": 1 }
++}
+diff --git a/runs/issue-450-probe/run.py b/runs/issue-450-probe/run.py
+new file mode 100644
+index 0000000..1d37cbd
+--- /dev/null
++++ b/runs/issue-450-probe/run.py
+@@ -0,0 +1,161 @@
++import argparse
++import contextlib
++import json
++import os
++from pathlib import Path
++import re
++import shutil
++import subprocess
++import sys
++import time
++
++ROOT = Path(__file__).resolve().parent
++REPO = ROOT.parents[1]
++JAVA = str(Path(os.environ['JAVA_HOME']) / 'bin/java') if 'JAVA_HOME' in os.environ else 'java'
++MODDEV = REPO / 'build/moddev'
++LIBS = REPO / 'build/libs'
++PROBE = LIBS / 'blockspaceprogram-0.3.0-high-altitude-chunks-probe.jar'
++CLIENT = ROOT / 'pilot'
++
++
++def command(kind, options, *game_args):
++    return [
++        JAVA, *options, '-cp', str(MODDEV / 'artifacts/neoforge-21.1.267.jar'),
++        f'@{MODDEV}/{kind}RunVmArgs.txt',
++        f'@{MODDEV}/{kind}RunProgramArgs.txt', *game_args,
++    ]
++
++
++def install_mods(root):
++    (root / 'mods').mkdir(parents=True, exist_ok=True)
++    for mod in (PROBE, SABLE):
++        shutil.copy2(mod, root / 'mods')
++
++
++def log_until(process, log, expected, timeout):
++    deadline = time.monotonic() + timeout
++    while time.monotonic() < deadline:
++        if log.is_file() and expected in log.read_text(errors='replace'):
++            return time.monotonic()
++        if process.poll() is not None:
++            break
++        time.sleep(0.25)
++    if log.is_file():
++        print(f'{log}:', '\n'.join(log.read_text(errors='replace').splitlines()[-12:]), flush=True)
++    raise RuntimeError(f'Waiting for {expected!r} timed out or process exited ({process.poll()})')
++
++
++@contextlib.contextmanager
++def start_client():
++    install_mods(CLIENT)
++    (CLIENT / 'probe-target.txt').write_text('')
++    (CLIENT / 'options.txt').write_text(
++        'version:3955\nmaxFps:24\nenableVsync:false\nrenderDistance:12\nsimulationDistance:5\n'
++        'onboardAccessibility:false\ntutorialStep:none\nparticles:1\nfullscreen:false\n'
++    )
++    env = os.environ | {'LP_NUM_THREADS': '1', 'ALSOFT_DRIVERS': 'null', 'LIBGL_ALWAYS_SOFTWARE': '1'}
++    log = CLIENT / 'launch.log'
++    if log.exists():
++        shutil.copy2(log, CLIENT / f'launch-{time.time_ns()}.log')
++    with log.open('w') as out, subprocess.Popen(
++        command('client', ['-Xmx3G', '-XX:ActiveProcessorCount=2', '-Dbspqa.noMouseGrab=true'],
++                '--username', 'Probe450', '--width', '854', '--height', '480'),
++        cwd=CLIENT, env=env, stdout=out, stderr=subprocess.STDOUT,
++    ) as proc:
++        try:
++            log_until(proc, log, 'BSP450 client ready', 150)
++            print('Client ready', flush=True)
++            yield proc
++        finally:
++            proc.terminate()
++
++
++def run_case(kind, mode, index, client):
++    root = ROOT / 'cases' / f'{kind}-{mode}-{index}'
++    for attempt in range(1, 20):
++        if not root.exists():
++            break
++        root = ROOT / 'cases' / f'{kind}-{mode}-{index}-retry{attempt}'
++    install_mods(root)
++    (root / 'eula.txt').write_text('eula=true\n')
++    (root / 'server.properties').write_text(
++        'server-ip=127.0.0.1\nserver-port=25455\nonline-mode=false\nview-distance=12\n'
++        'simulation-distance=5\nlevel-seed=67\nspawn-protection=0\n'
++    )
++    shutil.copytree(ROOT / 'fixture', root / 'world/datapacks/fixtures')
++    config = root / 'config'
++    config.mkdir()
++    setting = 'true' if mode == 'on' else 'false'
++    (config / 'blockspaceprogram-high-altitude-chunks.toml').write_text(
++        f'[flight]\ndefer_high_altitude_chunks = {setting}\n'
++    )
++    log = root / 'launch.log'
++    log_start = (CLIENT / 'launch.log').stat().st_size
++    print(f'Running {root.name}', flush=True)
++    jfr = ('-XX:StartFlightRecording=name=issue450,settings=profile,dumponexit=true,filename=profile.jfr,'
++           'jdk.ExecutionSample#period=5ms,jdk.NativeMethodSample#period=5ms')
++    with log.open('w') as out, subprocess.Popen(
++        command('server', ['-Xmx6G', '-XX:ActiveProcessorCount=4', f'-Dbsp450.scenario={kind}',
++                           '-XX:FlightRecorderOptions=stackdepth=96', jfr]),
++        cwd=root, stdin=subprocess.PIPE, stdout=out, stderr=subprocess.STDOUT, text=True,
++    ) as proc:
++        try:
++            log_until(proc, log, 'For help, type "help"', 180)
++            pending = CLIENT / 'probe-target.write'
++            pending.write_text(f'127.0.0.1:25455 {kind} {root.name}\n')
++            pending.replace(CLIENT / 'probe-target.txt')
++            log_until(proc, log, 'BSP450 end result=', 320 if kind == 'reentry' else 240)
++            line = re.search(r'BSP450 end result=(.*)', log.read_text(errors='replace'))[1]
++            print(f'{root.name}: {line}', flush=True)
++            if client.poll() is not None:
++                raise RuntimeError('Client exited during case')
++            start_save = time.monotonic()
++            proc.stdin.write('stop\n')
++            proc.stdin.flush()
++            save_ms = (log_until(proc, log, 'All dimensions are saved', 150) - start_save) * 1000
++            result = dict(case=kind, mode=mode, index=index, result=line, save_ms=round(save_ms, 2),
++                          exit=proc.wait(timeout=45))
++            (root / 'result.json').write_text(json.dumps(result) + '\n')
++            print(result, flush=True)
++        finally:
++            if proc.poll() is None:
++                proc.terminate()
++            with (CLIENT / 'launch.log').open('rb') as client_log:
++                client_log.seek(log_start)
++                (root / 'client.log').write_bytes(client_log.read())
++
++
++if __name__ == '__main__':
++    parser = argparse.ArgumentParser()
++    parser.add_argument('--sable', required=True, type=Path)
++    parser.add_argument('--queue', type=Path)
++    parser.add_argument('cases', nargs='*')
++    opts = parser.parse_args()
++    SABLE = opts.sable.resolve(strict=True)
++    if not (opts.cases or opts.queue):
++        parser.error('provide cases or a queue file')
++    with start_client() as client:
++        work = opts.cases
++        offset = 0
++        last_work = time.monotonic()
++        while time.monotonic() - last_work < 240:
++            if opts.queue:
++                new = opts.queue.read_text().splitlines()
++                work.extend(new[offset:])
++                offset = len(new)
++            if not work:
++                if not opts.queue:
++                    break
++                time.sleep(1)
++                continue
++            case = work.pop(0)
++            if case == 'stop':
++                break
++            kind, mode, seq = case.split('-')
++            try:
++                run_case(kind, mode, int(seq), client)
++            except Exception as error:
++                print(f'{case}: {error}', flush=True)
++                if client.poll() is not None:
++                    sys.exit(client.returncode or 1)
++            last_work = time.monotonic()
+diff --git a/runs/issue-450-probe/summarize.py b/runs/issue-450-probe/summarize.py
+new file mode 100644
+index 0000000..d7d0125
+--- /dev/null
++++ b/runs/issue-450-probe/summarize.py
+@@ -0,0 +1,138 @@
++import csv
++from datetime import datetime
++import json
++import os
++from pathlib import Path
++import re
++from statistics import median
++import subprocess
++import sys
++
++root = Path(__file__).resolve().parent
++jfr = str(Path(os.environ['JAVA_HOME']) / 'bin/jfr') if 'JAVA_HOME' in os.environ else 'jfr'
++
++
++def milliseconds(duration):
++    hours, minutes, seconds = re.fullmatch(r'PT(?:(\d+)H)?(?:(\d+)M)?([0-9.]+)S', duration).groups()
++    return 1000 * (int(hours or 0) * 3600 + int(minutes or 0) * 60 + float(seconds))
++
++
++def stack(values):
++    event = values.get('stackTrace')
++    return [(frame['method']['type']['name'], frame['method']['name']) for frame in event['frames']] if event else []
++
++
++def rows(run):
++    recording = run / 'profile.jfr'
++    events = json.loads(subprocess.check_output(
++        [jfr, 'print', '--json', '--stack-depth', '60', '--events', 'bsp450.Tick,bsp450.ChunkWait,jdk.GCHeapSummary', str(recording)],
++    ))['recording']['events']
++    ticks = {}
++    waits = []
++    heap = []
++    for event in events:
++        data = event['values']
++        if event['type'] == 'bsp450.Tick':
++            if data['phase'] in ('flight', 'orbit', 'reentry', 'space'):
++                ticks[data['tick']] = data | {'ms': milliseconds(data['duration'])}
++        elif event['type'] == 'jdk.GCHeapSummary':
++            if data['when'] == 'After GC':
++                heap.append(data)
++        else:
++            caller_stack = stack(data)
++            methods = [method for owner, method in caller_stack if owner.endswith('PhysicsChunkTicketManager')]
++            sable = next((method for method in methods if method in ('inhabitChunk', 'addTicket')), '')
++            cause = sable
++            if not cause:
++                if any(owner.endswith('SubLevelEntityCollision') and method == 'collide' for owner, method in caller_stack):
++                    cause = 'passenger_support'
++                elif any(owner.endswith('/Entity') and method == 'setPosRaw' for owner, method in caller_stack):
++                    cause = 'entity_position'
++                else:
++                    cause = 'other'
++            waits.append(data | {'ms': milliseconds(data['duration']), 'sable': sable, 'cause': cause})
++    waits = [wait for wait in waits if wait['tick'] in ticks and wait['dimension'] == 'minecraft:overworld']
++    return sorted(ticks.values(), key=lambda tick: tick['tick']), waits, heap
++
++
++def summarize(run):
++    metadata = json.loads((run / 'result.json').read_text())
++    scenario = metadata['case']
++    ticks, waits, heap = rows(run)
++    if not ticks:
++        return None
++    pilot = [tick for tick in ticks if tick['phase'] == 'flight']
++    if scenario == 'reentry':
++        crossing = next((tick for tick in ticks if tick['phase'] == 'reentry'), None)
++        if crossing:
++            pilot = [tick for tick in pilot if tick['tick'] >= crossing['tick']]
++            touchdown = next((tick for tick in pilot if tick['landed']), None)
++            if touchdown:
++                pilot = [tick for tick in pilot if tick['tick'] <= touchdown['tick']]
++    else:
++        crossing = next((tick for tick in ticks if tick['phase'] == 'orbit'), None)
++    windows = {tick['tick'] for tick in pilot}
++    if crossing:
++        windows.add(crossing['tick'])
++    waits = [wait for wait in waits if wait['tick'] in windows]
++    sable = lambda waits: sum(wait['ms'] for wait in waits if wait['sable'])
++    total = lambda waits: sum(wait['ms'] for wait in waits)
++    low = {tick['tick'] for tick in pilot if tick['minY'] < 320}
++    samples = [tick for tick in pilot if tick['pending'] >= 0]
++    flight_window = [tick for tick in ticks if tick['tick'] in windows]
++    start = datetime.fromisoformat(flight_window[0]['startTime']) if flight_window else None
++    end = datetime.fromisoformat(flight_window[-1]['startTime']) if flight_window else None
++    after_gc = [gc['heapUsed'] / 2**20 for gc in heap
++                if start and start <= datetime.fromisoformat(gc['startTime']) <= end]
++    fields = (
++        'tick', 'phase', 'ms', 'x', 'y', 'minY', 'horizontalSpeed', 'throttle',
++        'angularSpeed', 'stage', 'firing', 'groundReady', 'landed', 'pending', 'heapBytes',
++    )
++    with (run / 'ticks.csv').open('w') as f:
++        out = csv.DictWriter(f, fieldnames=fields, extrasaction='ignore')
++        out.writeheader()
++        out.writerows(ticks)
++    with (run / 'waits.csv').open('w') as f:
++        out = csv.DictWriter(f, fieldnames=('tick', 'dimension', 'x', 'z', 'ms', 'sable', 'cause'), extrasaction='ignore')
++        out.writeheader()
++        out.writerows(waits)
++    return {
++        'run': run.name, **metadata, 'flight_ticks': len(pilot),
++        'flight_wall_s': round((end - start).total_seconds() + flight_window[-1]['ms'] / 1000, 2) if start else '',
++        'max_flight_ms': round(max((tick['ms'] for tick in pilot), default=0), 2),
++        'handoff_ms': round(crossing['ms'], 2) if crossing else '',
++        'slow_flight_ticks': sum(tick['ms'] > 50 for tick in pilot) + bool(crossing and crossing['ms'] > 50),
++        'wait_ms': round(total(waits), 2), 'sable_wait_ms': round(sable(waits), 2),
++        'sable_inhabit_ms': round(sum(wait['ms'] for wait in waits if wait['cause'] == 'inhabitChunk'), 2),
++        'passenger_support_ms': round(sum(wait['ms'] for wait in waits if wait['cause'] == 'passenger_support'), 2),
++        'entity_position_ms': round(sum(wait['ms'] for wait in waits if wait['cause'] == 'entity_position'), 2),
++        'handoff_wait_ms': round(total(wait for wait in waits if wait['tick'] == crossing['tick']), 2) if crossing else '',
++        'below_build_wait_ms': round(total(wait for wait in waits if wait['tick'] in low), 2),
++        'below_build_sable_ms': round(sable(wait for wait in waits if wait['tick'] in low), 2),
++        'min_horizontal_speed': round(min((tick['horizontalSpeed'] for tick in pilot), default=0), 2),
++        'max_pending': max((tick['pending'] for tick in samples), default=''),
++        'end_pending': samples[-1]['pending'] if samples else '',
++        'early_pending_median': median(tick['pending'] for tick in samples[:10]) if samples else '',
++        'late_pending_median': median(tick['pending'] for tick in samples[-10:]) if samples else '',
++        'first_heap_mib': round(samples[0]['heapBytes'] / 2**20, 2) if samples else '',
++        'end_heap_mib': round(samples[-1]['heapBytes'] / 2**20, 2) if samples else '',
++        'max_heap_mib': round(max((tick['heapBytes'] for tick in samples), default=0) / 2**20, 2) if samples else '',
++        'min_gc_heap_mib': round(min(after_gc), 2) if after_gc else '',
++        'last_gc_heap_mib': round(after_gc[-1], 2) if after_gc else '',
++        'max_stage': max((tick['stage'] for tick in pilot), default=0),
++        'max_throttle': round(max((tick['throttle'] for tick in pilot), default=0), 3),
++        'max_angular_speed': round(max((tick['angularSpeed'] for tick in pilot), default=0), 5),
++        'max_firing': max((tick['firing'] for tick in pilot), default=0),
++        'unready_high_ticks': sum(tick['minY'] >= 341 and not tick['groundReady'] for tick in pilot),
++        'landed': any(tick['landed'] for tick in pilot),
++    }
++
++
++results = [
++    result for path in sorted((root / 'cases').glob('*/result.json'))
++    if (not sys.argv[1:] or path.parent.name in sys.argv[1:]) and (result := summarize(path.parent))
++]
++if results:
++    out = csv.DictWriter(sys.stdout, fieldnames=results[0])
++    out.writeheader()
++    out.writerows(results)
