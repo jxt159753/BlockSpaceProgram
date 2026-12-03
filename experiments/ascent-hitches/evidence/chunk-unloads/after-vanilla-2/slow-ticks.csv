@@ -1,0 +1,6 @@
+tick_start_ns,tick_ms,time_after_handoff_s,handoff,overworld_unload_ms,jfr_samples,unload_samples,unload_save_samples,overlapping_gc_ms,most_sampled_methods
+26592181592,114.219,0,true,0.004,3,0,0,23.215,net.minecraft.world.level.chunk.PalettedContainer.get (1) | com.mojang.brigadier.tree.ArgumentCommandNode.hashCode (1) | java.util.HashMap$TreeNode.find (1)
+28692148442,96.426,1.986,false,91.626,0,0,0,87.993,
+31792127940,51.694,5.086,false,43.023,0,0,0,41.576,
+39495734682,51.844,12.789,false,0.001,6,0,0,0.0,it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get (2) | net.minecraft.server.level.ServerChunkCache.tickChunks (2) | dev.ryanhcode.sable.physics.impl.rapier.Rapier3D.step (1) | it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap.get (1)
+53644838780,52.677,26.938,false,0.004,5,0,0,0.0,net.minecraft.server.level.ServerChunkCache.tickChunks (3) | it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get (2)
