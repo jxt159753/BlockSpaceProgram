@@ -13,7 +13,7 @@ Minecraft 1.21.1、NeoForge 21.1.267、Sable 2.0.6 专用服，Java 21.0.13。�
 | 5×5 圆角 | [平视](plain/before-5-side.webp) · [俯视](plain/before-5-above.webp) | [平视](iris/before-5-side.webp) · [俯视](iris/before-5-above.webp) |
 | 5×5 光滑 | [平视](plain/smooth-5-side.webp) · [俯视](plain/smooth-5-above.webp) | [平视](iris/smooth-5-side.webp) · [俯视](iris/smooth-5-above.webp) |
 
-从 5×5 罩内可以看到完整的金块载荷。中空层没有生成内壁或封口。 [罩内截图](plain/smooth-5-interior.webp)
+从 5×5 罩内可以看到完整的金块载荷。中空层没有生成内壁或封口。按原型的 2 m 宽、3 m 高的载荷也做了罩内复测。 [罩内截图](plain/smooth-5-interior.webp) · [2 m 载荷](plain/smooth-5-payload.webp)
 
 ## 组装与分级
 
@@ -24,7 +24,7 @@ Minecraft 1.21.1、NeoForge 21.1.267、Sable 2.0.6 专用服，Java 21.0.13。�
 | 3×3 | 2.132 ms | 1.683 ms | 3.748 ms | 2,016 | 1,632 |
 | 5×5 | 1.292 ms | 1.254 ms | 3.938 ms | 2,112 | 1,824 |
 
-3×3 沿南北抛离，5×5 切换为东西。服务端逐片比较抛离前后的剖面、切面、罩头和颜色。两瓣数据完全相同。客户端收到残骸子层级后仍按保存的局部网格绘制。 [南北抛离](plain/stage-north-south.mp4) · [东西抛离](plain/stage-east-west.mp4)
+3×3 的 0.5 m 宽载荷组沿南北抛离，5×5 的 2 m 宽载荷组切换为东西。服务端逐片比较抛离前后的剖面、切面、罩头和颜色。两瓣数据完全相同。客户端收到残骸子层级后仍按保存的局部网格绘制。 [南北抛离](plain/stage-north-south.mp4) · [东西抛离](plain/stage-east-west.mp4)
 
 ## 存档与拆回
 
