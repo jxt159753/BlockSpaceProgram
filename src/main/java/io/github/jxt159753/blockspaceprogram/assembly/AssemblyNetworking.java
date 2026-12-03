@@ -595,18 +595,14 @@ public final class AssemblyNetworking {
     record TableState(int baseRevision, @Nullable AssemblyDesignPatch patch, int overwriteSlot, int overwriteMillis,
                       State state) implements CustomPacketPayload {
         static final Type<TableState> TYPE = payloadType("assembly_table_state");
-        private static final StreamCodec<RegistryFriendlyByteBuf, TableState> CODEC = StreamCodec.of((buffer, payload) -> {
-            buffer.writeVarInt(payload.baseRevision());
-            buffer.writeBoolean(payload.patch() != null);
-            if (payload.patch() != null) {
-                AssemblyDesignPatch.CODEC.encode(buffer, payload.patch());
-            }
-            buffer.writeVarInt(payload.overwriteSlot());
-            buffer.writeVarInt(payload.overwriteMillis());
-            // State uses trailing optional fields and must be last.
-            State.CODEC.encode(buffer, payload.state());
-        }, buffer -> new TableState(buffer.readVarInt(), buffer.readBoolean() ? AssemblyDesignPatch.CODEC.decode(buffer) : null,
-                buffer.readVarInt(), buffer.readVarInt(), State.CODEC.decode(buffer)));
+        // State uses trailing optional fields and must be last.
+        private static final StreamCodec<RegistryFriendlyByteBuf, TableState> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, TableState::baseRevision,
+                ByteBufCodecs.optional(AssemblyDesignPatch.CODEC), payload -> Optional.ofNullable(payload.patch()),
+                ByteBufCodecs.VAR_INT, TableState::overwriteSlot,
+                ByteBufCodecs.VAR_INT, TableState::overwriteMillis,
+                State.CODEC, TableState::state,
+                (revision, patch, slot, millis, state) -> new TableState(revision, patch.orElse(null), slot, millis, state));
 
         @Override
         public Type<TableState> type() {

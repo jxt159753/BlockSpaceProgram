@@ -88,7 +88,7 @@ final class AssemblyViewport {
     }
 
     void showHull(ShipDesign design, boolean diagnoseFairings, List<BlockPos> noseObstructions) {
-        hull = design.hasHull() ? new HullPreview(design, diagnoseFairings, noseObstructions) : null;
+        hull = design.hasHull() ? new HullPreview(design, diagnoseFairings, noseObstructions, hull) : null;
     }
 
     @Nullable

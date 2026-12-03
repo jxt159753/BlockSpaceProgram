@@ -26,6 +26,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 final class HullPreview {
     static final int SEPARATION_COLOR = 0xFF52E1F2;
@@ -49,6 +50,10 @@ final class HullPreview {
     private final List<BlockPos> noseObstructions;
 
     HullPreview(ShipDesign design, boolean diagnoseFairings, List<BlockPos> noseObstructions) {
+        this(design, diagnoseFairings, noseObstructions, null);
+    }
+
+    HullPreview(ShipDesign design, boolean diagnoseFairings, List<BlockPos> noseObstructions, @Nullable HullPreview previous) {
         this.noseObstructions = noseObstructions;
         appearance = PartMeshRenderer.hullAppearance(design);
         fairingNodes = design.nodes().stream().filter(node -> !node.fairingSlices().isEmpty()).toList();
@@ -77,7 +82,7 @@ final class HullPreview {
             });
             nodeBounds.add(bounds);
         }
-        sections = sections(states);
+        sections = sections(states, previous == null ? List.of() : previous.sections);
         this.outlines = outlineEdges(owners);
         var staged = new ArrayList<ShipDesign.CutFace>();
         for (var link : design.links()) {
@@ -143,7 +148,9 @@ final class HullPreview {
     }
 
     /** Keep cached meshes for the sections outside the edit and its model-neighbor range. */
-    private static List<Section> sections(List<HullBlock> blocks) {
+    private static List<Section> sections(List<HullBlock> blocks, List<Section> previous) {
+        var cached = new HashMap<SectionKey, Section>();
+        previous.forEach(section -> cached.put(section.key(), section));
         var contents = new LinkedHashMap<BlockPos, List<HullBlock>>();
         var neighbors = new HashMap<BlockPos, List<HullBlock>>();
         blocks.sort(java.util.Comparator.comparing(HullBlock::pos));
@@ -169,6 +176,10 @@ final class HullPreview {
         }
         return contents.entrySet().stream().map(entry -> {
             var key = new SectionKey(List.copyOf(entry.getValue()), List.copyOf(neighbors.getOrDefault(entry.getKey(), List.of())));
+            var existing = cached.get(key);
+            if (existing != null) {
+                return existing;
+            }
             int y = entry.getKey().getY() * SECTION_SIZE - MODEL_NEIGHBOR_RANGE;
             return new Section(key, new PartBlockView(key.blocks, key.neighbors, y, SECTION_SIZE + 2 * MODEL_NEIGHBOR_RANGE));
         }).toList();
