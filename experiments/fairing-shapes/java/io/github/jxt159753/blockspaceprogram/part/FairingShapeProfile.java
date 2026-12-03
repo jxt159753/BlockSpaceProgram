@@ -67,6 +67,19 @@ public final class FairingShapeProfile {
         return new RevolvedProfile(rings);
     }
 
+    public static RevolvedProfile withOriginalNose(RevolvedProfile body) {
+        var rings = new ArrayList<>(body.rings());
+        var shoulder = rings.getLast();
+        double radius = shoulder.radius();
+        double length = 1.5 * radius;
+        for (int i = 1; i < 16; i++) {
+            double angle = i * (Math.PI / 2) / 16;
+            rings.add(new Ring(shoulder.y() + length * Math.sin(angle), radius * Math.cos(angle)));
+        }
+        rings.add(new Ring(shoulder.y() + length, 0));
+        return new RevolvedProfile(rings);
+    }
+
     /**
      * Accept a solid square or exactly its perimeter. Feed a filled outline to the tank
      * algorithm for shape recognition and taper placement, then draw the profile as a wall.
@@ -120,9 +133,7 @@ public final class FairingShapeProfile {
         }
 
         public RevolvedProfile originalNose() {
-            var rings = new ArrayList<>(body().rings());
-            rings.add(new Ring(shoulder + 1.5 * radius, 0));
-            return new RevolvedProfile(rings).tessellateFairingNose();
+            return withOriginalNose(body());
         }
 
         private RevolvedProfile body() {

@@ -75,6 +75,6 @@ final class SmoothFairingMesh {
         }
         var translated = new RevolvedProfile.Point(point.x() + origin.x, point.y() + origin.y, point.z() + origin.z);
         ShellMesh.putLit(vertices, new Vertex(translated, vertex.normal()), sprite.getU((float) Mth.clamp(u, 0, 1)),
-                sprite.getV((float) Mth.clamp(v, 0, 1)), 0xFF000000 | color);
+                sprite.getV((float) Mth.clamp(v, 0, 1)), 0xFF000000 | color, 1);
     }
 }

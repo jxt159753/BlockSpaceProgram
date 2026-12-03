@@ -86,7 +86,7 @@ public record ShellMaterial(double surfaceDensity, double volumeDensity, double 
 
     double mass(Kind kind, RevolvedProfile profile) {
         if (kind == Kind.FAIRING) {
-            return profile.tessellateFairingNose().area(false) * 0.5 * surfaceDensity;
+            return profile.area(false) * 0.5 * surfaceDensity;
         }
         boolean tank = kind == Kind.TANK;
         return profile.area(tank) * surfaceDensity + (tank ? profile.volume() * volumeDensity : 0);
