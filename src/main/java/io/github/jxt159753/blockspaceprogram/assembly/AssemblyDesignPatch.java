@@ -205,6 +205,17 @@ record AssemblyDesignPatch(List<NodeEdit> nodes, @Nullable List<Link> links, Lis
     }
 
     private static List<CellEdit> diffCells(ShipDesign before, ShipDesign after, int[] destinations) {
+        if (before.nodes().size() == 1 && after.nodes().size() == 1 && destinations[0] == 0) {
+            var previous = before.nodes().getFirst();
+            var target = after.nodes().getFirst();
+            if (previous.hull() != null && target.hull() != null && previous.pose().equals(target.pose())) {
+                var edits = new ArrayList<CellEdit>();
+                var origin = target.hullOrigin();
+                target.hull().changesSince(previous.hull(), (pos, material) ->
+                        edits.add(new CellEdit(origin.offset(pos), material == null ? -1 : 0, material)));
+                return List.copyOf(edits);
+            }
+        }
         var oldCells = owners(before);
         var edits = new ArrayList<CellEdit>();
         for (int i = 0; i < after.nodes().size(); i++) {

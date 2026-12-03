@@ -11,6 +11,9 @@ import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor.Operati
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor.Request;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor.Settings;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
+import io.github.jxt159753.blockspaceprogram.part.EnginePerformance;
+import io.github.jxt159753.blockspaceprogram.part.Part;
+import io.github.jxt159753.blockspaceprogram.part.PartEngine;
 import io.github.jxt159753.blockspaceprogram.part.PartFixtures;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import io.github.jxt159753.blockspaceprogram.part.SeparatorTankBlock;
@@ -19,6 +22,8 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -147,12 +152,19 @@ public class AssemblyHullEditorTest {
         int lower = design.links().getFirst().other(0);
         var request = new ShipPlacement.Request(lower, -1, -1, Direction.DOWN, Direction.UP,
                 Vec3.atCenterOf(below).relative(Direction.DOWN, 0.5), 0, 1);
-        var attached = ShipPlacement.place(design, PartFixtures.box(new BlockPos(1, 1, 1)), request);
+        var box = PartFixtures.box(new BlockPos(1, 1, 1));
+        var outlet = new PartEngine.Outlet(new Vec3(0.5, 0, 0.5), Direction.DOWN);
+        var engine = new PartEngine(outlet, new EnginePerformance(40000, 300, 280), 0);
+        var enginePart = new Part(box.size(), box.properties(), box.centerOfMass(), box.inertia(), Set.of(PartType.ENGINE),
+                List.of(), List.of(engine), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of());
+        var attached = ShipPlacement.place(design, enginePart, request);
         assertNull(attached.error());
-        design = new ShipDesign(attached.design().nodes(), attached.design().links(), 4).moveSeparator(0, 3);
+        design = new ShipDesign(attached.design().nodes(), attached.design().links(), 4).moveSeparator(0, 3)
+                .moveEngine(attached.design().nodes().size() - 1, 2);
 
         var edited = build(design, layout.settings(), Map.of(BlockPos.ZERO.above(), Blocks.STONE.defaultBlockState()));
         assertEquals(3, edited.design().links().stream().filter(ShipDesign.Link::separable).findFirst().orElseThrow().separationStage());
+        assertEquals(2, edited.design().nodes().stream().filter(node -> node.part() != null).findFirst().orElseThrow().engineStage());
         var removed = build(edited.design(), edited.settings(), Map.of(BlockPos.ZERO.below(), Blocks.AIR.defaultBlockState()));
         assertEquals(2, removed.design().hullBlockCount());
         assertEquals(0, removed.design().partCount());

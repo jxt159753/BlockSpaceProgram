@@ -258,6 +258,24 @@ public final class HullRegion {
         return index < 0 ? null : storage.palette().get(index);
     }
 
+    /** Reports only changed cells between two regions in the same frame. A null material removes the cell. */
+    void changesSince(HullRegion before, BiConsumer<BlockPos, Material> change) {
+        for (int i = 0; i < size(); i++) {
+            long position = storage.positions().getLong(i);
+            var material = storage.palette().get(storage.indices().getInt(i));
+            int previous = before.cells.get(position);
+            if (previous < 0 || !material.equals(before.storage.palette().get(previous))) {
+                change.accept(BlockPos.of(position), material);
+            }
+        }
+        for (int i = 0; i < before.size(); i++) {
+            long position = before.storage.positions().getLong(i);
+            if (!cells.containsKey(position)) {
+                change.accept(BlockPos.of(position), null);
+            }
+        }
+    }
+
     Header header() {
         if (header != null) {
             return header;

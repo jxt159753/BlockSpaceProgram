@@ -473,7 +473,8 @@ public final class HullAssembly {
 
     private static Partition split(Map<BlockPos, BlockState> structure, BlockPos origin, Map<BlockPos, Axis> seams,
             int maxNoseHeight) {
-        var fairings = HullFairings.panelGroups(structure);
+        boolean rigidHull = structure.values().stream().distinct().allMatch(state -> structural(state) && separationNormal(state) == null);
+        var fairings = rigidHull ? List.<HullFairings.PanelGroup>of() : HullFairings.panelGroups(structure);
         var fairingNoses = new HashSet<BlockPos>();
         fairings.forEach(group -> fairingNoses.addAll(group.attachments().keySet()));
         var hull = structure;
@@ -483,13 +484,13 @@ public final class HullAssembly {
             hull.keySet().removeAll(fairingNoses);
         }
         var cells = indexCells(hull);
-        var faces = planeFaces(hull, cells);
+        var faces = rigidHull ? List.<PlaneFace>of() : planeFaces(hull, cells);
         var regions = new ArrayList<Map<BlockPos, BlockState>>();
         var owners = HashMap.<BlockPos, Integer>newHashMap(structure.size());
         var pending = new ArrayDeque<Cell>();
         for (BlockPos pos : hull.keySet()) {
             var start = cells.get(pos.asLong());
-            if (start.owner >= 0 || HullFairings.isPanel(start.state)) {
+            if (start.owner >= 0 || !rigidHull && HullFairings.isPanel(start.state)) {
                 continue;
             }
             int index = regions.size();
@@ -500,14 +501,14 @@ public final class HullAssembly {
                 var cell = pending.remove();
                 region.put(cell.pos, cell.state);
                 owners.put(cell.pos, index);
-                Direction support = InterstageShroudBlock.supportFace(cell.state);
+                Direction support = rigidHull ? null : InterstageShroudBlock.supportFace(cell.state);
                 for (Direction direction : SIDES) {
                     if ((cell.cutSides & sideBit(direction)) != 0) {
                         continue;
                     }
                     var next = cells.get(BlockPos.offset(cell.key, direction));
-                    if (next != null && next.owner < 0 && !HullFairings.isPanel(next.state)
-                            && rigid(support, next.state, direction)) {
+                    if (next != null && next.owner < 0 && (rigidHull
+                            || !HullFairings.isPanel(next.state) && rigid(support, next.state, direction))) {
                         next.owner = index;
                         pending.add(next);
                     }
@@ -516,6 +517,9 @@ public final class HullAssembly {
             regions.add(region);
         }
 
+        if (rigidHull) {
+            return new Partition(regions, owners, Map.of(), null);
+        }
         var cuts = new LinkedHashMap<RegionPair, Set<CutFace>>();
         BlockPos bypass = null;
         for (var face : faces) {
