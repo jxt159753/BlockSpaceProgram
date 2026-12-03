@@ -66,7 +66,7 @@ final class ShipLandingGear {
     }
 
     boolean addImpulse(ShipCollisionBody body, ShipFlightState state, Vector3dc center, Vector3dc linearVelocity,
-            Vector3dc angularVelocity, Vector3dc gravity, boolean lifting, double loadFallSpeed,
+            Vector3dc angularVelocity, Vector3dc gravity, boolean lifting, boolean protectFromImpact, double loadFallSpeed,
             double seconds, Vector3d impulse, Vector3d moment) {
         grounded = false;
         double gravityStrength = gravity.length();
@@ -95,7 +95,8 @@ final class ShipLandingGear {
                 continue;
             }
             working++;
-            Contact contact = contact(leg, deployment, pose, level, wrapping, center, linearVelocity, angularVelocity, up, state);
+            Contact contact = contact(leg, deployment, pose, level, wrapping, center, linearVelocity, angularVelocity,
+                    up, state, protectFromImpact);
             if (contact != null) {
                 contacts.add(contact);
             }
@@ -158,7 +159,7 @@ final class ShipLandingGear {
     @Nullable
     private static Contact contact(Leg leg, LandingLegDeployment.Pose deployment, Pose3dc pose, ServerLevel level,
             WorldWrapping.XAxis wrapping, Vector3dc center, Vector3dc linear, Vector3dc angular, Vector3dc up,
-            ShipFlightState state) {
+            ShipFlightState state, boolean protectFromImpact) {
         var mount = leg.mount;
         var orientation = pose.orientation();
         var anchor = JOMLConversion.toMojang(orientation.transform(JOMLConversion.toJOML(mount.anchor()).sub(center))
@@ -175,7 +176,7 @@ final class ShipLandingGear {
         var arm = JOMLConversion.toJOML(wrapping.delta(JOMLConversion.toMojang(pose.position()), hit.getLocation()));
         var velocity = angular.cross(arm, new Vector3d()).add(linear);
         double excess = wasTouching ? 0 : LandingSuspension.touchdownExcess(velocity, normal, mount.maxTouchdownSpeed());
-        if (excess > 0) {
+        if (excess > 0 && !protectFromImpact) {
             state.recordImpact(mount.node(), JOMLConversion.toJOML(hit.getLocation()), excess);
             return null;
         }

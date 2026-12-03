@@ -730,7 +730,7 @@ final class ShipFlightState {
         return rcsOpenings;
     }
 
-    private void clearPropulsionEffects() {
+    void clearPropulsionEffects() {
         firingEngines.clear();
         Arrays.fill(rcsOpenings, 0);
     }

@@ -6,6 +6,9 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipRemoval;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipRemoveEvent.Source;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -21,6 +24,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import org.jetbrains.annotations.Nullable;
 
 final class ShipOrbitCommands {
     private static final DynamicCommandExceptionType INVALID =
@@ -33,7 +37,10 @@ final class ShipOrbitCommands {
                 .requires(source -> source.hasPermission(2) || source.getEntity() instanceof ServerPlayer player
                         && source.getServer().isSingleplayerOwner(player.getGameProfile()))
                 .executes(context -> showSystem(context.getSource())));
+        var ships = Commands.literal("bsp_ship").requires(source -> source.hasPermission(2))
+                .then(Commands.literal("remove").then(shipArgument(true).executes(ShipOrbitCommands::remove)));
         if (!ModList.get().isLoaded("sable")) {
+            event.getDispatcher().register(ships);
             return;
         }
         var position = Commands.argument("position", Vec3Argument.vec3(false))
@@ -52,9 +59,9 @@ final class ShipOrbitCommands {
                                 .map(CelestialBody::id), builder))
                 .then(Commands.argument("p", DoubleArgumentType.doubleArg(Double.MIN_VALUE))
                         .then(Commands.argument("e", DoubleArgumentType.doubleArg(0)).then(angles)));
-        event.getDispatcher().register(Commands.literal("bsp_ship").requires(source -> source.hasPermission(2))
-                .then(Commands.literal("position").then(shipArgument().then(position)))
-                .then(Commands.literal("orbit").then(shipArgument().then(body))));
+        event.getDispatcher().register(ships
+                .then(Commands.literal("position").then(shipArgument(false).then(position)))
+                .then(Commands.literal("orbit").then(shipArgument(false).then(body))));
     }
 
     private static int showSystem(CommandSourceStack source) {
@@ -72,15 +79,42 @@ final class ShipOrbitCommands {
         return 1;
     }
 
-    private static RequiredArgumentBuilder<CommandSourceStack, UUID> shipArgument() {
+    private static RequiredArgumentBuilder<CommandSourceStack, UUID> shipArgument(boolean removing) {
         return Commands.argument("ship", UuidArgument.uuid()).suggests((context, builder) -> {
             var source = context.getSource();
             var physical = source.getLevel().getEntities(BlockSpaceProgram.ASSEMBLED_SHIP.get(),
-                    ship -> ship.activeFlight() != null);
+                    ship -> removing ? !ship.isBenchmark() : ship.activeFlight() != null);
             var orbital = OrbitalSavedData.get(source.getServer()).ships();
             return SharedSuggestionProvider.suggest(Stream.concat(physical.stream().map(Entity::getUUID),
                     orbital.stream().map(OrbitingShip::id)).map(UUID::toString), builder);
         });
+    }
+
+    private static int remove(CommandContext<CommandSourceStack> context) {
+        var source = context.getSource();
+        var id = UuidArgument.getUuid(context, "ship");
+        var operator = source.getEntity() instanceof ServerPlayer player ? player : null;
+        for (var level : source.getServer().getAllLevels()) {
+            if (level.getEntity(id) instanceof AssembledShipEntity ship && !ship.isRemoved()) {
+                return reportRemoval(source, operator, ShipRemoval.removeEntity(ship, operator, Source.COMMAND));
+            }
+        }
+        var server = source.getServer();
+        return reportRemoval(source, operator,
+                OrbitalSavedData.get(server).requestRemoval(server.registryAccess(), id, operator, Source.COMMAND, true));
+    }
+
+    private static int reportRemoval(CommandSourceStack source, @Nullable ServerPlayer operator, ShipRemoval.Result result) {
+        if (result.removed()) {
+            source.sendSuccess(result::message, false);
+            return 1;
+        }
+        if (operator != null) {
+            operator.displayClientMessage(result.message(), true);
+        } else {
+            source.sendFailure(result.message());
+        }
+        return 0;
     }
 
     private static int orbit(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {

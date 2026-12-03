@@ -5,6 +5,8 @@ import com.mojang.serialization.Codec;
 import io.github.jxt159753.blockspaceprogram.assembly.OrbitalShipPropulsion;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.Propellant;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControls;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipRemoval;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipRemoveEvent.Source;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -21,6 +23,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.storage.DimensionDataStorage;
 import org.jetbrains.annotations.Nullable;
@@ -130,6 +133,17 @@ public final class OrbitalSavedData extends SavedData {
             setDirty();
         }
         return removed;
+    }
+
+    ShipRemoval.Result requestRemoval(HolderLookup.Provider registries, UUID id, @Nullable ServerPlayer operator,
+            Source source, boolean confirmPressed) {
+        var ship = ships.get(id);
+        if (ship == null) {
+            return ShipRemoval.missing();
+        }
+        var layout = source == Source.MAP ? OrbitalShipPropulsion.readSavedLayout(registries, ship.shipData()) : null;
+        return ShipRemoval.request(id, ship.ownerId(), layout == null ? 0 : layout.nodes().size(), operator, source,
+                confirmPressed, () -> ships.get(id) == ship ? null : ShipRemoval.message("missing"), () -> remove(id));
     }
 
     ManeuverResult commandManeuver(UUID id, Optional<ManeuverNode> command, HolderLookup.Provider registries) {
