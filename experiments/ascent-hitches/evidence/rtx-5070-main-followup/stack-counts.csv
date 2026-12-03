@@ -1,0 +1,192 @@
+﻿run,stream,phase,path,samples
+pr-small-vanilla-1,tick,handoff,全部样本,2
+pr-small-vanilla-1,frame,handoff,全部样本,1
+pr-small-vanilla-2,tick,before,垃圾回收,1
+pr-small-vanilla-2,tick,before,全部样本,3
+pr-small-vanilla-2,frame,handoff,全部样本,2
+pr-small-vanilla-2,tick,handoff,全部样本,2
+pr-small-vanilla-3,tick,before,垃圾回收,1
+pr-small-vanilla-3,tick,before,全部样本,4
+pr-small-vanilla-3,tick,before,Sable 物理步进,1
+pr-small-vanilla-3,tick,handoff,全部样本,1
+pr-small-vanilla-3,frame,handoff,原版区块视图,1
+pr-small-vanilla-3,frame,handoff,全部样本,1
+base-small-iris-1,tick,before,全部样本,1
+base-small-iris-1,frame,handoff,垃圾回收,2
+base-small-iris-1,frame,handoff,全部样本,20
+base-small-iris-1,frame,handoff,Iris 管线或 OpenGL 链接,15
+base-small-iris-1,tick,handoff,全部样本,5
+base-small-iris-1,tick,handoff,原版区块卸载或保存,1
+pr-small-iris-1,tick,handoff,全部样本,2
+pr-small-iris-1,frame,handoff,Iris 管线或 OpenGL 链接,13
+pr-small-iris-1,frame,handoff,全部样本,21
+pr-small-iris-1,frame,handoff,垃圾回收,1
+pr-small-iris-1,tick,after,全部样本,6
+pr-small-iris-1,tick,after,原版区块卸载或保存,5
+base-small-iris-2,tick,before,垃圾回收,1
+base-small-iris-2,tick,before,全部样本,3
+base-small-iris-2,tick,before,原版区块卸载或保存,1
+base-small-iris-2,tick,handoff,全部样本,4
+base-small-iris-2,tick,handoff,Sable 船体写入,1
+base-small-iris-2,frame,handoff,全部样本,20
+base-small-iris-2,frame,handoff,Iris 管线或 OpenGL 链接,13
+base-small-iris-2,frame,handoff,垃圾回收,2
+base-small-iris-2,tick,handoff,垃圾回收,1
+base-small-iris-2,tick,after,原版区块卸载或保存,6
+base-small-iris-2,tick,after,全部样本,6
+pr-small-iris-2,tick,before,全部样本,6
+pr-small-iris-2,tick,before,垃圾回收,2
+pr-small-iris-2,tick,before,Sable 物理步进,1
+pr-small-iris-2,tick,handoff,全部样本,3
+pr-small-iris-2,frame,handoff,全部样本,18
+pr-small-iris-2,frame,handoff,Iris 管线或 OpenGL 链接,13
+pr-small-iris-2,frame,after,全部样本,5
+pr-small-iris-2,tick,after,全部样本,7
+pr-small-iris-2,tick,after,原版区块卸载或保存,6
+base-small-iris-3,tick,handoff,垃圾回收,1
+base-small-iris-3,tick,handoff,全部样本,5
+base-small-iris-3,frame,handoff,Iris 管线或 OpenGL 链接,5
+base-small-iris-3,frame,handoff,全部样本,9
+base-small-iris-3,tick,after,全部样本,8
+base-small-iris-3,tick,after,原版区块卸载或保存,7
+pr-small-iris-3,tick,before,全部样本,22
+pr-small-iris-3,tick,before,原版区块卸载或保存,3
+pr-small-iris-3,tick,before,垃圾回收,6
+pr-small-iris-3,tick,before,Sable 物理步进,2
+pr-small-iris-3,frame,handoff,Iris 管线或 OpenGL 链接,8
+pr-small-iris-3,frame,handoff,全部样本,11
+pr-small-iris-3,tick,handoff,垃圾回收,1
+pr-small-iris-3,tick,handoff,全部样本,5
+pr-small-iris-3,tick,after,原版区块卸载或保存,9
+pr-small-iris-3,tick,after,全部样本,9
+base-small-iris-4,tick,before,全部样本,10
+base-small-iris-4,tick,before,垃圾回收,2
+base-small-iris-4,tick,before,原版区块卸载或保存,3
+base-small-iris-4,tick,handoff,全部样本,3
+base-small-iris-4,frame,handoff,Iris 管线或 OpenGL 链接,11
+base-small-iris-4,frame,handoff,全部样本,14
+base-small-iris-4,frame,handoff,垃圾回收,1
+pr-small-iris-4,tick,before,全部样本,1
+pr-small-iris-4,tick,handoff,全部样本,3
+pr-small-iris-4,frame,handoff,全部样本,19
+pr-small-iris-4,frame,handoff,Iris 管线或 OpenGL 链接,13
+pr-small-iris-4,frame,handoff,垃圾回收,1
+pr-small-iris-4,tick,after,原版区块卸载或保存,7
+pr-small-iris-4,tick,after,全部样本,8
+base-small-iris-5,tick,before,原版区块卸载或保存,1
+base-small-iris-5,tick,before,全部样本,6
+base-small-iris-5,tick,before,Sable 船体写入,2
+base-small-iris-5,tick,before,垃圾回收,1
+base-small-iris-5,tick,handoff,全部样本,4
+base-small-iris-5,tick,handoff,Sable 船体写入,1
+base-small-iris-5,frame,handoff,Iris 管线或 OpenGL 链接,13
+base-small-iris-5,frame,handoff,全部样本,16
+base-small-iris-5,tick,handoff,垃圾回收,1
+pr-small-iris-5,tick,handoff,全部样本,4
+pr-small-iris-5,tick,handoff,原版区块卸载或保存,1
+pr-small-iris-5,tick,handoff,Sable 船体写入,1
+pr-small-iris-5,frame,handoff,Iris 管线或 OpenGL 链接,14
+pr-small-iris-5,frame,handoff,全部样本,18
+pr-small-iris-5,frame,handoff,垃圾回收,1
+pr-small-iris-5,tick,after,原版区块卸载或保存,6
+pr-small-iris-5,tick,after,全部样本,6
+pr-large-iris-1,tick,before,全部样本,4
+pr-large-iris-1,frame,before,全部样本,3
+pr-large-iris-1,frame,before,垃圾回收,1
+pr-large-iris-1,tick,before,垃圾回收,1
+pr-large-iris-1,tick,handoff,全部样本,6
+pr-large-iris-1,frame,handoff,Iris 管线或 OpenGL 链接,8
+pr-large-iris-1,frame,handoff,全部样本,13
+base-large-iris-1,tick,before,全部样本,2
+base-large-iris-1,tick,before,原版区块卸载或保存,1
+base-large-iris-1,frame,before,全部样本,3
+base-large-iris-1,frame,before,垃圾回收,1
+base-large-iris-1,tick,handoff,全部样本,5
+base-large-iris-1,tick,handoff,原版区块卸载或保存,1
+base-large-iris-1,frame,handoff,Iris 管线或 OpenGL 链接,14
+base-large-iris-1,frame,handoff,全部样本,24
+base-large-iris-1,frame,handoff,垃圾回收,1
+pr-large-iris-2,tick,before,Sable 物理步进,3
+pr-large-iris-2,tick,before,全部样本,9
+pr-large-iris-2,tick,before,垃圾回收,3
+pr-large-iris-2,tick,handoff,全部样本,7
+pr-large-iris-2,frame,handoff,Iris 管线或 OpenGL 链接,17
+pr-large-iris-2,frame,handoff,全部样本,28
+pr-large-iris-2,frame,handoff,垃圾回收,2
+pr-large-iris-2,frame,handoff,维度交接模型,4
+pr-large-iris-2,tick,after,原版区块卸载或保存,6
+pr-large-iris-2,tick,after,全部样本,17
+pr-large-iris-2,tick,after,Sable 物理步进,7
+pr-large-iris-2,frame,after,全部样本,3
+base-large-iris-2,tick,before,全部样本,13
+base-large-iris-2,tick,before,垃圾回收,3
+base-large-iris-2,tick,before,原版区块卸载或保存,1
+base-large-iris-2,frame,before,全部样本,9
+base-large-iris-2,frame,before,垃圾回收,2
+base-large-iris-2,tick,before,Sable 物理步进,1
+base-large-iris-2,frame,handoff,Iris 管线或 OpenGL 链接,13
+base-large-iris-2,frame,handoff,全部样本,19
+base-large-iris-2,frame,handoff,维度交接模型,1
+base-large-iris-2,frame,after,全部样本,3
+base-large-iris-2,frame,after,Iris 管线或 OpenGL 链接,1
+base-large-iris-2,frame,handoff,垃圾回收,1
+base-large-iris-2,tick,handoff,全部样本,9
+base-large-iris-2,tick,handoff,原版区块卸载或保存,1
+base-large-iris-2,tick,after,全部样本,8
+base-large-iris-2,tick,after,原版区块卸载或保存,7
+pr-large-iris-3,frame,before,全部样本,7
+pr-large-iris-3,frame,before,垃圾回收,1
+pr-large-iris-3,tick,handoff,全部样本,8
+pr-large-iris-3,frame,handoff,全部样本,24
+pr-large-iris-3,frame,handoff,Iris 管线或 OpenGL 链接,16
+pr-large-iris-3,frame,handoff,垃圾回收,1
+pr-large-iris-3,tick,after,全部样本,6
+pr-large-iris-3,tick,after,原版区块卸载或保存,5
+base-large-iris-3,frame,before,垃圾回收,1
+base-large-iris-3,frame,before,全部样本,7
+base-large-iris-3,tick,before,全部样本,6
+base-large-iris-3,tick,before,垃圾回收,2
+base-large-iris-3,tick,before,原版区块卸载或保存,2
+base-large-iris-3,frame,handoff,Iris 管线或 OpenGL 链接,22
+base-large-iris-3,frame,handoff,全部样本,30
+base-large-iris-3,tick,handoff,全部样本,10
+base-large-iris-3,tick,handoff,原版区块卸载或保存,2
+base-large-iris-3,tick,handoff,Sable 物理步进,1
+base-large-iris-3,frame,handoff,原版区块视图,1
+pr-large-iris-4,tick,before,垃圾回收,2
+pr-large-iris-4,tick,before,全部样本,6
+pr-large-iris-4,tick,before,Sable 物理步进,1
+pr-large-iris-4,tick,handoff,全部样本,5
+pr-large-iris-4,frame,handoff,全部样本,19
+pr-large-iris-4,frame,handoff,Iris 管线或 OpenGL 链接,7
+pr-large-iris-4,frame,handoff,垃圾回收,1
+base-large-iris-4,tick,before,垃圾回收,2
+base-large-iris-4,tick,before,全部样本,7
+base-large-iris-4,tick,before,Sable 物理步进,2
+base-large-iris-4,frame,before,垃圾回收,1
+base-large-iris-4,frame,before,全部样本,4
+base-large-iris-4,frame,handoff,全部样本,23
+base-large-iris-4,frame,handoff,垃圾回收,1
+base-large-iris-4,tick,handoff,全部样本,6
+base-large-iris-4,frame,handoff,Iris 管线或 OpenGL 链接,11
+base-large-iris-4,frame,handoff,维度交接模型,1
+pr-large-iris-5,frame,before,垃圾回收,1
+pr-large-iris-5,frame,before,全部样本,3
+pr-large-iris-5,tick,handoff,原版区块卸载或保存,1
+pr-large-iris-5,tick,handoff,全部样本,7
+pr-large-iris-5,frame,handoff,Iris 管线或 OpenGL 链接,11
+pr-large-iris-5,frame,handoff,全部样本,15
+pr-large-iris-5,frame,handoff,原版区块视图,1
+pr-large-iris-5,tick,after,垃圾回收,1
+pr-large-iris-5,tick,after,全部样本,9
+pr-large-iris-5,tick,after,原版区块卸载或保存,7
+base-large-iris-5,tick,before,原版区块卸载或保存,2
+base-large-iris-5,tick,before,全部样本,9
+base-large-iris-5,tick,before,垃圾回收,2
+base-large-iris-5,tick,before,Sable 物理步进,2
+base-large-iris-5,tick,handoff,全部样本,8
+base-large-iris-5,frame,handoff,Iris 管线或 OpenGL 链接,12
+base-large-iris-5,frame,handoff,全部样本,18
+base-large-iris-5,tick,handoff,垃圾回收,1
+base-large-iris-5,tick,after,全部样本,5
+base-large-iris-5,tick,after,原版区块卸载或保存,4
