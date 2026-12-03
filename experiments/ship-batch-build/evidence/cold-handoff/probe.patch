@@ -1,0 +1,698 @@
+diff --git a/experiments/ship-batch-build/java/io/github/jxt159753/blockspaceprogram/assembly/BatchBuildCommands.java b/experiments/ship-batch-build/java/io/github/jxt159753/blockspaceprogram/assembly/BatchBuildCommands.java
+index a8ab9dd..77628c9 100644
+--- a/experiments/ship-batch-build/java/io/github/jxt159753/blockspaceprogram/assembly/BatchBuildCommands.java
++++ b/experiments/ship-batch-build/java/io/github/jxt159753/blockspaceprogram/assembly/BatchBuildCommands.java
+@@ -201 +201 @@ public final class BatchBuildCommands {
+-        while (!nodes.get(podIndex).isCommandPod()) {
++        while (!nodes.get(podIndex).isCommandNode()) {
+diff --git a/experiments/ship-batch-build/java/io/github/jxt159753/blockspaceprogram/assembly/ColdHandoffCommands.java b/experiments/ship-batch-build/java/io/github/jxt159753/blockspaceprogram/assembly/ColdHandoffCommands.java
+new file mode 100644
+index 0000000..c47e8ba
+--- /dev/null
++++ b/experiments/ship-batch-build/java/io/github/jxt159753/blockspaceprogram/assembly/ColdHandoffCommands.java
+@@ -0,0 +1,94 @@
++package io.github.jxt159753.blockspaceprogram.assembly;
++
++import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
++import java.util.List;
++import java.util.UUID;
++import net.minecraft.commands.Commands;
++import net.minecraft.core.BlockPos;
++import net.minecraft.core.Direction;
++import net.minecraft.network.chat.Component;
++import net.minecraft.resources.ResourceLocation;
++import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.world.InteractionHand;
++import net.minecraft.world.ItemInteractionResult;
++import net.minecraft.world.item.ItemStack;
++import net.minecraft.world.level.GameType;
++import net.minecraft.world.level.block.Block;
++import net.minecraft.world.level.block.entity.ChestBlockEntity;
++import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
++import net.minecraft.world.phys.BlockHitResult;
++import net.minecraft.world.phys.Vec3;
++import net.neoforged.neoforge.event.RegisterCommandsEvent;
++
++public final class ColdHandoffCommands {
++    private static UUID shipId;
++
++    private ColdHandoffCommands() {}
++
++    public static void register(RegisterCommandsEvent event) {
++        var root = Commands.literal("bsp_cold_handoff").requires(source -> source.hasPermission(2));
++        for (String size : List.of("small", "large")) {
++            root.then(Commands.literal(size).executes(context -> {
++                var source = context.getSource();
++                var player = source.getPlayer() == null
++                        ? source.getServer().getPlayerList().getPlayers().getFirst() : source.getPlayer();
++                spawn(player, size);
++                return 1;
++            }));
++        }
++        root.then(Commands.literal("clear").executes(context -> {
++            var source = context.getSource();
++            var player = source.getPlayer() == null
++                    ? source.getServer().getPlayerList().getPlayers().getFirst() : source.getPlayer();
++            if (!(player.getVehicle() instanceof AssembledShipEntity ship) || !ship.getUUID().equals(shipId)
++                    || !player.level().dimension().equals(BlockSpaceProgram.ORBITAL_SPACE)) {
++                source.sendFailure(Component.literal("BSP443 expected pilot seated in orbit"));
++                return 0;
++            }
++            player.stopRiding();
++            ship.activeFlight().removeForOrbit();
++            SableShipFlight.movePlayer(player, source.getServer().overworld(), new Vec3(24, 153, 24),
++                    Vec3.ZERO, 0, 0);
++            source.sendSuccess(() -> Component.literal("BSP443 cleared"), false);
++            return 1;
++        }));
++        event.getDispatcher().register(root);
++    }
++
++    private static void spawn(ServerPlayer player, String size) {
++        var level = player.serverLevel();
++        player.setGameMode(GameType.CREATIVE);
++        var pad = new BlockPos(0, size.equals("large") ? 155 : 150, 0);
++        var id = ResourceLocation.fromNamespaceAndPath("bsp_ascent_hitches", size + "_powered_pad");
++        var origin = pad.offset(-2, 0, -2);
++        level.getStructureManager().get(id).orElseThrow().placeInWorld(level, origin, origin,
++                new StructurePlaceSettings(), level.random, Block.UPDATE_ALL);
++        var chest = (ChestBlockEntity) level.getBlockEntity(pad.north());
++        ItemStack blueprint = ItemStack.EMPTY;
++        for (int i = 0; i < chest.getContainerSize(); i++) {
++            if (chest.getItem(i).is(BlockSpaceProgram.SHIP_BLUEPRINT.get())) {
++                blueprint = chest.getItem(i).copy();
++                break;
++            }
++        }
++        var block = BlockSpaceProgram.LAUNCH_PAD.get();
++        var hit = new BlockHitResult(Vec3.atCenterOf(pad), Direction.UP, pad, false);
++        var existing = AssembledShipEntity.ownedFlights(level, player.getUUID());
++        if (block.useItemOn(blueprint, level.getBlockState(pad), level, pad, player, InteractionHand.MAIN_HAND, hit)
++                != ItemInteractionResult.CONSUME) {
++            throw new IllegalStateException("BSP443 launch pad rejected " + size);
++        }
++        var ship = AssembledShipEntity.ownedFlights(level, player.getUUID()).stream()
++                .filter(candidate -> !existing.contains(candidate)).findFirst().orElseThrow();
++        var flight = ship.activeFlight();
++        if (!flight.board(player)) {
++            throw new IllegalStateException("BSP443 could not board " + size);
++        }
++        var before = flight.motion();
++        flight.setMotion(new SableShipFlight.Motion(new Vec3(10, 5933, 0), new Vec3(125, 85, 4),
++                before.orientation(), Vec3.ZERO));
++        shipId = ship.getUUID();
++        player.sendSystemMessage(Component.literal("BSP443 launched " + size + " ship=" + shipId
++                + " nodes=" + ship.design().nodes().size() + " hull=" + ship.design().hullBlockCount()));
++    }
++}
+diff --git a/experiments/ship-batch-build/java/io/github/jxt159753/blockspaceprogram/experiment/batch/BatchBuildExperiment.java b/experiments/ship-batch-build/java/io/github/jxt159753/blockspaceprogram/experiment/batch/BatchBuildExperiment.java
+index 2cb4540..15736b3 100644
+--- a/experiments/ship-batch-build/java/io/github/jxt159753/blockspaceprogram/experiment/batch/BatchBuildExperiment.java
++++ b/experiments/ship-batch-build/java/io/github/jxt159753/blockspaceprogram/experiment/batch/BatchBuildExperiment.java
+@@ -17,0 +18 @@ public final class BatchBuildExperiment {
++            io.github.jxt159753.blockspaceprogram.assembly.ColdHandoffCommands.register(event);
+diff --git a/experiments/ship-batch-build/java/io/github/jxt159753/blockspaceprogram/experiment/batch/ColdHandoffTrace.java b/experiments/ship-batch-build/java/io/github/jxt159753/blockspaceprogram/experiment/batch/ColdHandoffTrace.java
+new file mode 100644
+index 0000000..13b0736
+--- /dev/null
++++ b/experiments/ship-batch-build/java/io/github/jxt159753/blockspaceprogram/experiment/batch/ColdHandoffTrace.java
+@@ -0,0 +1,31 @@
++package io.github.jxt159753.blockspaceprogram.experiment.batch;
++
++import jdk.jfr.Event;
++import jdk.jfr.Name;
++import jdk.jfr.StackTrace;
++
++@Name("bsp.ColdHandoffPhase")
++@StackTrace(false)
++public final class ColdHandoffTrace extends Event implements AutoCloseable {
++    private static final ThreadLocal<Integer> TICK = ThreadLocal.withInitial(() -> 0);
++    public int tick;
++    public String phase;
++
++    public static void tick(int tick) {
++        TICK.set(tick);
++    }
++
++    public static ColdHandoffTrace start(String phase) {
++        var event = new ColdHandoffTrace();
++        event.phase = phase;
++        event.tick = TICK.get();
++        event.begin();
++        return event;
++    }
++
++    @Override
++    public void close() {
++        end();
++        commit();
++    }
++}
+diff --git a/experiments/ship-batch-build/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/ChunkWaitMixin.java b/experiments/ship-batch-build/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/ChunkWaitMixin.java
+new file mode 100644
+index 0000000..a0e5ce9
+--- /dev/null
++++ b/experiments/ship-batch-build/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/ChunkWaitMixin.java
+@@ -0,0 +1,33 @@
++package io.github.jxt159753.blockspaceprogram.experiment.batch.mixin;
++
++import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
++import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
++import com.llamalad7.mixinextras.sugar.Local;
++import io.github.jxt159753.blockspaceprogram.experiment.batch.ColdHandoffTrace;
++import java.util.function.BooleanSupplier;
++import net.minecraft.server.level.ServerChunkCache;
++import net.minecraft.server.level.ServerLevel;
++import org.spongepowered.asm.mixin.Final;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Shadow;
++import org.spongepowered.asm.mixin.injection.At;
++import org.spongepowered.asm.mixin.injection.Coerce;
++
++@Mixin(ServerChunkCache.class)
++abstract class ChunkWaitMixin {
++    @Shadow @Final ServerLevel level;
++
++    @WrapOperation(method = "getChunk", at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/server/level/ServerChunkCache$MainThreadExecutor;managedBlock(Ljava/util/function/BooleanSupplier;)V"))
++    private void bsp$measureChunkWait(@Coerce Object executor, BooleanSupplier complete, Operation<Void> original,
++            @Local(argsOnly = true, ordinal = 0) int x, @Local(argsOnly = true, ordinal = 1) int z) {
++        if (complete.getAsBoolean()) {
++            original.call(executor, complete);
++            return;
++        }
++        var trace = ColdHandoffTrace.start("ServerChunkCache.getChunk " + level.dimension().location() + " " + x + " " + z);
++        try (trace) {
++            original.call(executor, complete);
++        }
++    }
++}
+diff --git a/experiments/ship-batch-build/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/NoMouseGrabMixin.java b/experiments/ship-batch-build/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/NoMouseGrabMixin.java
+new file mode 100644
+index 0000000..0af0474
+--- /dev/null
++++ b/experiments/ship-batch-build/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/NoMouseGrabMixin.java
+@@ -0,0 +1,17 @@
++package io.github.jxt159753.blockspaceprogram.experiment.batch.mixin;
++
++import net.minecraft.client.MouseHandler;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.injection.At;
++import org.spongepowered.asm.mixin.injection.Inject;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
++
++@Mixin(MouseHandler.class)
++abstract class NoMouseGrabMixin {
++    @Inject(method = "grabMouse", at = @At("HEAD"), cancellable = true)
++    private void bsp$skipGrab(CallbackInfo callback) {
++        if (Boolean.getBoolean("bspqa.noMouseGrab")) {
++            callback.cancel();
++        }
++    }
++}
+diff --git a/experiments/ship-batch-build/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/ServerLevelTickMixin.java b/experiments/ship-batch-build/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/ServerLevelTickMixin.java
+new file mode 100644
+index 0000000..ce0851d
+--- /dev/null
++++ b/experiments/ship-batch-build/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/ServerLevelTickMixin.java
+@@ -0,0 +1,19 @@
++package io.github.jxt159753.blockspaceprogram.experiment.batch.mixin;
++
++import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
++import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
++import io.github.jxt159753.blockspaceprogram.experiment.batch.ColdHandoffTrace;
++import java.util.function.BooleanSupplier;
++import net.minecraft.server.level.ServerLevel;
++import org.spongepowered.asm.mixin.Mixin;
++
++@Mixin(ServerLevel.class)
++abstract class ServerLevelTickMixin {
++    @WrapMethod(method = "tick")
++    private void bsp$measureLevelTick(BooleanSupplier hasTimeLeft, Operation<Void> original) {
++        var level = (ServerLevel) (Object) this;
++        try (var trace = ColdHandoffTrace.start("ServerLevel.tick " + level.dimension().location())) {
++            original.call(hasTimeLeft);
++        }
++    }
++}
+diff --git a/experiments/ship-batch-build/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/ServerTickMixin.java b/experiments/ship-batch-build/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/ServerTickMixin.java
+index 03184ca..f3316b0 100644
+--- a/experiments/ship-batch-build/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/ServerTickMixin.java
++++ b/experiments/ship-batch-build/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/ServerTickMixin.java
+@@ -2,0 +3 @@ package io.github.jxt159753.blockspaceprogram.experiment.batch.mixin;
++import io.github.jxt159753.blockspaceprogram.experiment.batch.ColdHandoffTrace;
+@@ -14,6 +15,9 @@ abstract class ServerTickMixin {
+-        ShipBuildTrace.startTick();
+-        long start = System.nanoTime();
+-        try {
+-            original.call(hasTimeLeft);
+-        } finally {
+-            ShipBuildTrace.finishTick((MinecraftServer) (Object) this, start);
++        ColdHandoffTrace.tick(((MinecraftServer) (Object) this).getTickCount() + 1);
++        try (var trace = ColdHandoffTrace.start("MinecraftServer.tickServer")) {
++            ShipBuildTrace.startTick();
++            long start = System.nanoTime();
++            try {
++                original.call(hasTimeLeft);
++            } finally {
++                ShipBuildTrace.finishTick((MinecraftServer) (Object) this, start);
++            }
+diff --git a/experiments/ship-batch-build/resources/bsp_ship_batch_build.mixins.json b/experiments/ship-batch-build/resources/bsp_ship_batch_build.mixins.json
+index 4410dab..d8160be 100644
+--- a/experiments/ship-batch-build/resources/bsp_ship_batch_build.mixins.json
++++ b/experiments/ship-batch-build/resources/bsp_ship_batch_build.mixins.json
+@@ -10 +10 @@
+-    "ServerTickMixin"
++    "ServerTickMixin", "ServerLevelTickMixin", "ChunkWaitMixin"
+@@ -11,0 +12 @@
++  "client": ["NoMouseGrabMixin"],
+diff --git a/src/main/java/io/github/jxt159753/blockspaceprogram/assembly/AssembledShipEntity.java b/src/main/java/io/github/jxt159753/blockspaceprogram/assembly/AssembledShipEntity.java
+index 08a7636..585d7c5 100644
+--- a/src/main/java/io/github/jxt159753/blockspaceprogram/assembly/AssembledShipEntity.java
++++ b/src/main/java/io/github/jxt159753/blockspaceprogram/assembly/AssembledShipEntity.java
+@@ -2,0 +3 @@ package io.github.jxt159753.blockspaceprogram.assembly;
++import io.github.jxt159753.blockspaceprogram.experiment.batch.ColdHandoffTrace;
+@@ -299,25 +300,27 @@ public final class AssembledShipEntity extends Entity {
+-        // Both levels share registries. Transfer the blueprint separately from the entity tag.
+-        var blueprint = source.entityData.get(BLUEPRINT).copy();
+-        CompoundTag tag;
+-        source.transferringBlueprint = true;
+-        try {
+-            tag = source.orbitSnapshot();
+-        } finally {
+-            source.transferringBlueprint = false;
+-        }
+-        var ship = BlockSpaceProgram.ASSEMBLED_SHIP.get().create(level);
+-        if (ship == null) {
+-            return null;
+-        }
+-        ship.setBlueprint(blueprint);
+-        ship.transferringBlueprint = true;
+-        try {
+-            ship.load(tag);
+-        } finally {
+-            ship.transferringBlueprint = false;
+-        }
+-        var passengers = tag.getList("Passengers", Tag.TAG_COMPOUND);
+-        for (int index = 0; index < passengers.size(); index++) {
+-            var passenger = EntityType.loadEntityRecursive(passengers.getCompound(index), level, loaded -> loaded);
+-            if (passenger != null) {
+-                passenger.startRiding(ship, true);
++        try (var trace = ColdHandoffTrace.start("AssembledShipEntity.restoreHandoff")) {
++            // Both levels share registries. Transfer the blueprint separately from the entity tag.
++            var blueprint = source.entityData.get(BLUEPRINT).copy();
++            CompoundTag tag;
++            source.transferringBlueprint = true;
++            try {
++                tag = source.orbitSnapshot();
++            } finally {
++                source.transferringBlueprint = false;
++            }
++            var ship = BlockSpaceProgram.ASSEMBLED_SHIP.get().create(level);
++            if (ship == null) {
++                return null;
++            }
++            ship.setBlueprint(blueprint);
++            ship.transferringBlueprint = true;
++            try {
++                ship.load(tag);
++            } finally {
++                ship.transferringBlueprint = false;
++            }
++            var passengers = tag.getList("Passengers", Tag.TAG_COMPOUND);
++            for (int index = 0; index < passengers.size(); index++) {
++                var passenger = EntityType.loadEntityRecursive(passengers.getCompound(index), level, loaded -> loaded);
++                if (passenger != null) {
++                    passenger.startRiding(ship, true);
++                }
+@@ -324,0 +328 @@ public final class AssembledShipEntity extends Entity {
++            return restoreFlight(level, source.getUUID(), tag, ship, motion, reentry);
+@@ -326 +329,0 @@ public final class AssembledShipEntity extends Entity {
+-        return restoreFlight(level, source.getUUID(), tag, ship, motion, reentry);
+@@ -339,16 +342,2 @@ public final class AssembledShipEntity extends Entity {
+-        if (!id.equals(ship.getUUID()) || ship.bodyId == null) {
+-            return null;
+-        }
+-        ShipDesign design = ship.design();
+-        var members = ship.getSelfAndPassengers().toList();
+-        if (design == null || members.size() != snapshotSize(tag)
+-                || members.stream().anyMatch(member -> level.getEntity(member.getUUID()) != null)) {
+-            return null;
+-        }
+-
+-        boolean restored = false;
+-        try {
+-            ship.bindFlight(SableShipFlight.rebuild(ship, level, design, ship.savedPropellant, motion));
+-            ship.flight.setMotion(motion);
+-            AABB bounds = ship.flight.worldBounds();
+-            if (!level.getWorldBorder().isWithinBounds(bounds) || (reentry && bounds.minY < level.getMaxBuildHeight())) {
++        try (var trace = ColdHandoffTrace.start("AssembledShipEntity.restoreFlight")) {
++            if (!id.equals(ship.getUUID()) || ship.bodyId == null) {
+@@ -357,6 +346,13 @@ public final class AssembledShipEntity extends Entity {
+-            ship.setPos(ship.flight.plotPosition());
+-            for (Entity member : members) {
+-                if (member.isPassenger()) {
+-                    member.getVehicle().positionRider(member);
+-                }
+-                if (!level.addFreshEntity(member)) {
++            ShipDesign design = ship.design();
++            var members = ship.getSelfAndPassengers().toList();
++            if (design == null || members.size() != snapshotSize(tag)
++                    || members.stream().anyMatch(member -> level.getEntity(member.getUUID()) != null)) {
++                return null;
++            }
++
++            boolean restored = false;
++            try {
++                ship.bindFlight(SableShipFlight.rebuild(ship, level, design, ship.savedPropellant, motion));
++                ship.flight.setMotion(motion);
++                AABB bounds = ship.flight.worldBounds();
++                if (!level.getWorldBorder().isWithinBounds(bounds) || (reentry && bounds.minY < level.getMaxBuildHeight())) {
+@@ -365,8 +361,17 @@ public final class AssembledShipEntity extends Entity {
+-            }
+-            restored = true;
+-            return ship;
+-        } finally {
+-            if (!restored) {
+-                members.reversed().forEach(Entity::discard);
+-                if (ship.flight != null) {
+-                    ship.flight.removeBodyNow();
++                ship.setPos(ship.flight.plotPosition());
++                for (Entity member : members) {
++                    if (member.isPassenger()) {
++                        member.getVehicle().positionRider(member);
++                    }
++                    if (!level.addFreshEntity(member)) {
++                        return null;
++                    }
++                }
++                restored = true;
++                return ship;
++            } finally {
++                if (!restored) {
++                    members.reversed().forEach(Entity::discard);
++                    if (ship.flight != null) {
++                        ship.flight.removeBodyNow();
++                    }
+diff --git a/src/main/java/io/github/jxt159753/blockspaceprogram/assembly/SableShipFlight.java b/src/main/java/io/github/jxt159753/blockspaceprogram/assembly/SableShipFlight.java
+index 3a9af32..f43dcd9 100644
+--- a/src/main/java/io/github/jxt159753/blockspaceprogram/assembly/SableShipFlight.java
++++ b/src/main/java/io/github/jxt159753/blockspaceprogram/assembly/SableShipFlight.java
+@@ -2,0 +3 @@ package io.github.jxt159753.blockspaceprogram.assembly;
++import io.github.jxt159753.blockspaceprogram.experiment.batch.ColdHandoffTrace;
+@@ -442,4 +443,6 @@ public final class SableShipFlight implements ShipFlightControl {
+-        var state = savedState(ship, design, savedPropellant, ship.activeStage());
+-        var flight = spawn(ship, level, design, state, vector(motion.center()), motion.orientation());
+-        flight.setAttitudeMode(AttitudeMode.HOLD);
+-        return flight;
++        try (var trace = ColdHandoffTrace.start("SableShipFlight.rebuild")) {
++            var state = savedState(ship, design, savedPropellant, ship.activeStage());
++            var flight = spawn(ship, level, design, state, vector(motion.center()), motion.orientation());
++            flight.setAttitudeMode(AttitudeMode.HOLD);
++            return flight;
++        }
+@@ -721,6 +724,11 @@ public final class SableShipFlight implements ShipFlightControl {
+-        if (player.serverLevel() == level) {
+-            player.connection.teleport(position.x, position.y, position.z, yaw, pitch);
+-            player.connection.resetPosition();
+-        } else if (player.changeDimension(new DimensionTransition(level, position, velocity.scale(1.0 / 20),
+-                yaw, pitch, DimensionTransition.PLACE_PORTAL_TICKET)) == null) {
+-            return false;
++        try (var trace = ColdHandoffTrace.start("SableShipFlight.movePlayer")) {
++            if (player.serverLevel() == level) {
++                player.connection.teleport(position.x, position.y, position.z, yaw, pitch);
++                player.connection.resetPosition();
++            } else if (player.changeDimension(new DimensionTransition(level, position, velocity.scale(1.0 / 20),
++                    yaw, pitch, DimensionTransition.PLACE_PORTAL_TICKET)) == null) {
++                return false;
++            }
++            clearTracking(player);
++            setPlayerVelocity(player, velocity.scale(1.0 / 20));
++            return true;
+@@ -728,3 +735,0 @@ public final class SableShipFlight implements ShipFlightControl {
+-        clearTracking(player);
+-        setPlayerVelocity(player, velocity.scale(1.0 / 20));
+-        return true;
+@@ -754,5 +759,7 @@ public final class SableShipFlight implements ShipFlightControl {
+-        // changeDimension retains the old mount. Detach without searching its plot in the new level.
+-        if (player.isPassenger() && player.getVehicle() != ship) {
+-            player.removeVehicle();
+-            if (player.isPassenger()) {
+-                return false;
++        try (var trace = ColdHandoffTrace.start("SableShipFlight.mountAfterTravel")) {
++            // changeDimension retains the old mount. Detach without searching its plot in the new level.
++            if (player.isPassenger() && player.getVehicle() != ship) {
++                player.removeVehicle();
++                if (player.isPassenger()) {
++                    return false;
++                }
+@@ -759,0 +767 @@ public final class SableShipFlight implements ShipFlightControl {
++            return mount(player, seat);
+@@ -761 +768,0 @@ public final class SableShipFlight implements ShipFlightControl {
+-        return mount(player, seat);
+@@ -768,53 +775,55 @@ public final class SableShipFlight implements ShipFlightControl {
+-        var before = motion();
+-        var sourceAnchor = worldPoint(Vec3.ZERO);
+-        var source = body.subLevel().getLevel();
+-        boolean hasHull = ship.design().hasHull();
+-        List<Crew> crew = source.players().stream().filter(this::carries).map(player -> {
+-            Vec3 position = worldPosition(player);
+-            var seat = player.getVehicle() == ship ? ship.assignedSeat(player) : null;
+-            return new Crew(player, seat, position, velocityAt(position),
+-                    player.getYRot(), player.getXRot(), hasHull && !player.isPassenger());
+-        }).toList();
+-        var replacement = AssembledShipEntity.restoreHandoff(target, ship, after, reentry);
+-        if (replacement == null) {
+-            return null;
+-        }
+-        var next = replacement.activeFlight();
+-        next.keys = keys;
+-        next.pressedKeys = pressedKeys;
+-        next.throttleUpPresses = throttleUpPresses;
+-        next.throttleDownPresses = throttleDownPresses;
+-        next.stageRequested = stageRequested;
+-        try {
+-            next.inheritHandoffControls(controls, rotation, after.orientation());
+-        } catch (RuntimeException error) {
+-            next.removeForOrbit();
+-            throw error;
+-        }
+-        if (inputExpiresAt > source.getGameTime()) {
+-            next.inputExpiresAt = target.getGameTime() + inputExpiresAt - source.getGameTime();
+-        }
+-        Vec3 destinationGravity = orbitalAcceleration != null ? orbitalAcceleration
+-                : vec(next.gravityAt(PlanetFlightProperties.in(target), vector(after.center())));
+-        Vec3 acceleration = destinationGravity.add(vec(rotation.transform(nonGravityAcceleration, new Vector3d())));
+-        var preview = new AssemblyNetworking.HandoffState(orbitTicks, next.bodyId(), sourceAnchor,
+-                after.center(), next.worldPoint(Vec3.ZERO), new Quaternionf(after.orientation()), after.velocity(),
+-                acceleration, after.angularVelocity(), region);
+-        // Preserve the pilot's inputs while moving between seats, including a return to the source on failure.
+-        var pilot = seatedPilot();
+-        handoffPilot = pilot;
+-        next.handoffPilot = pilot;
+-        var moved = new ArrayList<Crew>();
+-        try {
+-            for (var member : crew) {
+-                var player = member.player();
+-                Vec3 position = member.seat() != null ? next.seatPosition(player, member.seat())
+-                        : after.center().add(vec(rotation.transform(vector(member.position().subtract(before.center())))));
+-                Vec3 velocity = member.standing() ? Vec3.ZERO : next.velocityAt(position);
+-                if (next.moveCrew(member, ship, position, velocity, rotation, preview)) {
+-                    moved.add(member);
+-                    if (member.standing()) {
+-                        SableHullInteractions.awaitPlot(player, next.body.subLevel(), position);
+-                    }
+-                    if (member.seat() == null || next.mountAfterTravel(player, member.seat())) {
+-                        continue;
++        try (var trace = ColdHandoffTrace.start("SableShipFlight.transfer")) {
++            var before = motion();
++            var sourceAnchor = worldPoint(Vec3.ZERO);
++            var source = body.subLevel().getLevel();
++            boolean hasHull = ship.design().hasHull();
++            List<Crew> crew = source.players().stream().filter(this::carries).map(player -> {
++                Vec3 position = worldPosition(player);
++                var seat = player.getVehicle() == ship ? ship.assignedSeat(player) : null;
++                return new Crew(player, seat, position, velocityAt(position),
++                        player.getYRot(), player.getXRot(), hasHull && !player.isPassenger());
++            }).toList();
++            var replacement = AssembledShipEntity.restoreHandoff(target, ship, after, reentry);
++            if (replacement == null) {
++                return null;
++            }
++            var next = replacement.activeFlight();
++            next.keys = keys;
++            next.pressedKeys = pressedKeys;
++            next.throttleUpPresses = throttleUpPresses;
++            next.throttleDownPresses = throttleDownPresses;
++            next.stageRequested = stageRequested;
++            try {
++                next.inheritHandoffControls(controls, rotation, after.orientation());
++            } catch (RuntimeException error) {
++                next.removeForOrbit();
++                throw error;
++            }
++            if (inputExpiresAt > source.getGameTime()) {
++                next.inputExpiresAt = target.getGameTime() + inputExpiresAt - source.getGameTime();
++            }
++            Vec3 destinationGravity = orbitalAcceleration != null ? orbitalAcceleration
++                    : vec(next.gravityAt(PlanetFlightProperties.in(target), vector(after.center())));
++            Vec3 acceleration = destinationGravity.add(vec(rotation.transform(nonGravityAcceleration, new Vector3d())));
++            var preview = new AssemblyNetworking.HandoffState(orbitTicks, next.bodyId(), sourceAnchor,
++                    after.center(), next.worldPoint(Vec3.ZERO), new Quaternionf(after.orientation()), after.velocity(),
++                    acceleration, after.angularVelocity(), region);
++            // Preserve the pilot's inputs while moving between seats, including a return to the source on failure.
++            var pilot = seatedPilot();
++            handoffPilot = pilot;
++            next.handoffPilot = pilot;
++            var moved = new ArrayList<Crew>();
++            try {
++                for (var member : crew) {
++                    var player = member.player();
++                    Vec3 position = member.seat() != null ? next.seatPosition(player, member.seat())
++                            : after.center().add(vec(rotation.transform(vector(member.position().subtract(before.center())))));
++                    Vec3 velocity = member.standing() ? Vec3.ZERO : next.velocityAt(position);
++                    if (next.moveCrew(member, ship, position, velocity, rotation, preview)) {
++                        moved.add(member);
++                        if (member.standing()) {
++                            SableHullInteractions.awaitPlot(player, next.body.subLevel(), position);
++                        }
++                        if (member.seat() == null || next.mountAfterTravel(player, member.seat())) {
++                            continue;
++                        }
+@@ -822,8 +831,8 @@ public final class SableShipFlight implements ShipFlightControl {
+-                }
+-                for (var previous : moved.reversed()) {
+-                    Vec3 savedVelocity = previous.standing() ? Vec3.ZERO : previous.velocity();
+-                    if (moveCrew(previous, replacement, previous.position(), savedVelocity, new Quaterniond(rotation).conjugate(), null)) {
+-                        if (previous.standing()) {
+-                            SableHullInteractions.awaitPlot(previous.player(), body.subLevel(), previous.position());
+-                        } else if (previous.seat() != null) {
+-                            mountAfterTravel(previous.player(), previous.seat());
++                    for (var previous : moved.reversed()) {
++                        Vec3 savedVelocity = previous.standing() ? Vec3.ZERO : previous.velocity();
++                        if (moveCrew(previous, replacement, previous.position(), savedVelocity, new Quaterniond(rotation).conjugate(), null)) {
++                            if (previous.standing()) {
++                                SableHullInteractions.awaitPlot(previous.player(), body.subLevel(), previous.position());
++                            } else if (previous.seat() != null) {
++                                mountAfterTravel(previous.player(), previous.seat());
++                            }
+@@ -831,0 +841,2 @@ public final class SableShipFlight implements ShipFlightControl {
++                    next.removeForOrbit();
++                    return null;
+@@ -833,2 +844,7 @@ public final class SableShipFlight implements ShipFlightControl {
+-                next.removeForOrbit();
+-                return null;
++                // A client that changed levels can reuse the source plot's network address in its new level.
++                moved.forEach(member -> body.subLevel().getTrackingPlayers().remove(member.player().getUUID()));
++                removeForOrbit();
++                return replacement;
++            } finally {
++                handoffPilot = null;
++                next.handoffPilot = null;
+@@ -836,7 +851,0 @@ public final class SableShipFlight implements ShipFlightControl {
+-            // A client that changed levels can reuse the source plot's network address in its new level.
+-            moved.forEach(member -> body.subLevel().getTrackingPlayers().remove(member.player().getUUID()));
+-            removeForOrbit();
+-            return replacement;
+-        } finally {
+-            handoffPilot = null;
+-            next.handoffPilot = null;
+@@ -848,4 +857,9 @@ public final class SableShipFlight implements ShipFlightControl {
+-        var player = member.player();
+-        AssemblyNetworking.sendHandoff(player, ship, rotation, member.seat() != null, preview);
+-        if (movePlayer(player, body.subLevel().getLevel(), position, velocity, member.yaw(), member.pitch())) {
+-            return true;
++        try (var trace = ColdHandoffTrace.start("SableShipFlight.moveCrew")) {
++            var player = member.player();
++            AssemblyNetworking.sendHandoff(player, ship, rotation, member.seat() != null, preview);
++            if (movePlayer(player, body.subLevel().getLevel(), position, velocity, member.yaw(), member.pitch())) {
++                return true;
++            }
++            // A veto leaves the player in the source dimension. Cancel the unused marker.
++            AssemblyNetworking.sendHandoff(player, source, new Quaterniond(), member.seat() != null, null);
++            return false;
+@@ -853,3 +866,0 @@ public final class SableShipFlight implements ShipFlightControl {
+-        // A veto leaves the player in the source dimension. Cancel the unused marker.
+-        AssemblyNetworking.sendHandoff(player, source, new Quaterniond(), member.seat() != null, null);
+-        return false;
+@@ -881,2 +892,4 @@ public final class SableShipFlight implements ShipFlightControl {
+-        ship.getSelfAndPassengers().filter(entity -> !(entity instanceof Player)).toList().reversed().forEach(Entity::discard);
+-        removeBodyNow();
++        try (var trace = ColdHandoffTrace.start("SableShipFlight.removeForOrbit")) {
++            ship.getSelfAndPassengers().filter(entity -> !(entity instanceof Player)).toList().reversed().forEach(Entity::discard);
++            removeBodyNow();
++        }
+diff --git a/src/main/java/io/github/jxt159753/blockspaceprogram/collision/ShipCollisionBody.java b/src/main/java/io/github/jxt159753/blockspaceprogram/collision/ShipCollisionBody.java
+index 9c720cc..557c398 100644
+--- a/src/main/java/io/github/jxt159753/blockspaceprogram/collision/ShipCollisionBody.java
++++ b/src/main/java/io/github/jxt159753/blockspaceprogram/collision/ShipCollisionBody.java
+@@ -12,0 +13 @@ import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout.PartB
++import io.github.jxt159753.blockspaceprogram.experiment.batch.ColdHandoffTrace;
+@@ -71 +72,4 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
+-        ServerSubLevel subLevel = (ServerSubLevel) container.allocateNewSubLevel(initial);
++        ServerSubLevel subLevel;
++        try (var trace = ColdHandoffTrace.start("SubLevelContainer.allocateNewSubLevel")) {
++            subLevel = (ServerSubLevel) container.allocateNewSubLevel(initial);
++        }
+diff --git a/src/main/java/io/github/jxt159753/blockspaceprogram/orbit/OrbitalRegion.java b/src/main/java/io/github/jxt159753/blockspaceprogram/orbit/OrbitalRegion.java
+index 4d50c5d..6ce701a 100644
+--- a/src/main/java/io/github/jxt159753/blockspaceprogram/orbit/OrbitalRegion.java
++++ b/src/main/java/io/github/jxt159753/blockspaceprogram/orbit/OrbitalRegion.java
+@@ -2,0 +3 @@ package io.github.jxt159753.blockspaceprogram.orbit;
++import io.github.jxt159753.blockspaceprogram.experiment.batch.ColdHandoffTrace;
+@@ -257,24 +258,28 @@ public final class OrbitalRegion {
+-        var space = ship.getServer().getLevel(BlockSpaceProgram.ORBITAL_SPACE);
+-        if (space == null) {
+-            return false;
+-        }
+-        BenchmarkCommands.interruptOrbital(space);
+-        var system = data.system();
+-        double now = data.orbitSeconds();
+-        var absolute = system.absoluteState(orbit, now);
+-        var region = entryRegion(space, data, absolute);
+-        if (region == null) {
+-            return false;
+-        }
+-        var frame = region.entryFrame(data, orbit);
+-        var transform = toInertialRotation().conjugate().mul(rotation);
+-        var angular = rotation.transform(new Vector3d(motion.angularVelocity().x, motion.angularVelocity().y,
+-                motion.angularVelocity().z));
+-        var local = frame.localMotion(absolute, new Quaterniond(rotation).mul(motion.orientation()),
+-                new Vec3(angular.x, angular.y, angular.z));
+-        var reference = region.reference == null ? orbit : region.reference;
+-        var view = new HandoffRegion(region.origin, Orbit.CODEC.encodeStart(NbtOps.INSTANCE, reference).getOrThrow());
+-        var restored = ship.activeFlight().transfer(space, local, transform, false, data.orbitTicks(), view,
+-                frame.gravity(local.center()));
+-        if (restored == null) {
+-            return false;
++        try (var trace = ColdHandoffTrace.start("OrbitalRegion.enter")) {
++            var space = ship.getServer().getLevel(BlockSpaceProgram.ORBITAL_SPACE);
++            if (space == null) {
++                return false;
++            }
++            BenchmarkCommands.interruptOrbital(space);
++            var system = data.system();
++            double now = data.orbitSeconds();
++            var absolute = system.absoluteState(orbit, now);
++            var region = entryRegion(space, data, absolute);
++            if (region == null) {
++                return false;
++            }
++            var frame = region.entryFrame(data, orbit);
++            var transform = toInertialRotation().conjugate().mul(rotation);
++            var angular = rotation.transform(new Vector3d(motion.angularVelocity().x, motion.angularVelocity().y,
++                    motion.angularVelocity().z));
++            var local = frame.localMotion(absolute, new Quaterniond(rotation).mul(motion.orientation()),
++                    new Vec3(angular.x, angular.y, angular.z));
++            var reference = region.reference == null ? orbit : region.reference;
++            var view = new HandoffRegion(region.origin, Orbit.CODEC.encodeStart(NbtOps.INSTANCE, reference).getOrThrow());
++            var restored = ship.activeFlight().transfer(space, local, transform, false, data.orbitTicks(), view,
++                    frame.gravity(local.center()));
++            if (restored == null) {
++                return false;
++            }
++            registerEntry(region, restored, orbit, frame);
++            return true;
+@@ -282,2 +286,0 @@ public final class OrbitalRegion {
+-        registerEntry(region, restored, orbit, frame);
+-        return true;

@@ -52,15 +52,7 @@ final class ShipAerodynamics {
                         width, index, BlockPartProperties.get(block.state()).dragCoefficient());
             }
         }
-        if (hull != null) {
-            // Hull blocks occupy whole blocks. Expand only the outermost hull faces before
-            // resolving occlusion against the quarter-grid parts and procedural shells.
-            for (Side side : Side.values()) {
-                hull.forEachFace(side, (u, v, face) ->
-                        grid.addFace(side, face.depth() * 4, u * 4, v * 4, 4, face.node(), face.coefficient()));
-            }
-        }
-        return grid.summarize(design.nodes().size());
+        return grid.summarize(design.nodes().size(), hull);
     }
 
     private static void addProfile(Grid grid, ShipDesign.Node node, int index, List<Quad> mesh, double axisOffset, double drag) {
