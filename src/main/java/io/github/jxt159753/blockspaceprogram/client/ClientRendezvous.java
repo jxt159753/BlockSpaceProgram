@@ -5,6 +5,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.DockingLimits;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.RendezvousInput;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.RendezvousPing;
+import io.github.jxt159753.blockspaceprogram.assembly.DockingGeometry;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking;
 import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.Contact;
@@ -402,31 +403,46 @@ public final class ClientRendezvous {
     }
 
     static void addHudLines(List<Component> lines, AssembledShipEntity ship, float partialTick) {
-        if (ship.isSoftCapturing()) {
+        var hud = hudReading(ship, partialTick);
+        if (hud == null) {
+            return;
+        }
+        if (hud.capturing()) {
             lines.add(text("soft_capture").withStyle(ChatFormatting.GREEN));
         }
-        var reading = reading(ship, partialTick, true);
+        var reading = hud.target();
         if (reading == null) {
             return;
         }
         lines.add(text("target", reading.label(), number(reading.separation().length()), number(reading.speed()),
                 number(reading.closingSpeed())));
-        if (reading.docking() == null) {
+        var dock = hud.docking();
+        if (dock == null) {
             return;
         }
-        var dock = reading.docking().reading();
+        var geometry = dock.geometry();
+        lines.add(text("docking_position", colored(geometry.lateralU(), dock.near(geometry.lateralU())),
+                colored(geometry.lateralV(), dock.near(geometry.lateralV())), colored(geometry.axial(), dock.near(geometry.axial()))));
+        lines.add(text("docking_alignment", colored(geometry.closing(), dock.slow()), colored(geometry.angleDegrees(), dock.aligned())));
+    }
+
+    static @Nullable HudReading hudReading(AssembledShipEntity ship, float partialTick) {
+        boolean capturing = ship.isSoftCapturing();
+        var target = reading(ship, partialTick, true);
+        if (!capturing && target == null) {
+            return null;
+        }
+        var approach = target == null ? null : target.docking();
+        if (approach == null) {
+            return new HudReading(target, capturing, null);
+        }
         var threshold = softCaptureLimits == null ? limits : softCaptureLimits;
         if (threshold == null) {
             threshold = DockingLimits.configured();
         }
-        double distance = threshold == null ? -1 : threshold.distance();
-        double speed = threshold == null ? -1 : threshold.speed();
-        double angle = threshold == null ? -1 : threshold.angle();
-        lines.add(text("docking_position", colored(dock.lateralU(), Math.abs(dock.lateralU()) <= distance),
-                colored(dock.lateralV(), Math.abs(dock.lateralV()) <= distance),
-                colored(dock.axial(), Math.abs(dock.axial()) <= distance)));
-        lines.add(text("docking_alignment", colored(dock.closing(), dock.speed() <= speed),
-                colored(dock.angleDegrees(), dock.angleDegrees() <= angle)));
+        var docking = new DockingReadout(approach.reading(), threshold == null ? -1 : threshold.distance(),
+                threshold == null ? -1 : threshold.speed(), threshold == null ? -1 : threshold.angle());
+        return new HudReading(target, capturing, docking);
     }
 
     private static MutableComponent text(String key, Object... args) {
@@ -437,8 +453,24 @@ public final class ClientRendezvous {
         return Component.literal(number(value)).withStyle(withinLimit ? ChatFormatting.GREEN : ChatFormatting.WHITE);
     }
 
-    private static String number(double value) {
+    static String number(double value) {
         return String.format(Locale.ROOT, "%.2f", Math.abs(value) < 0.005 ? 0 : value);
+    }
+
+    record HudReading(@Nullable Reading target, boolean capturing, @Nullable DockingReadout docking) {}
+
+    record DockingReadout(DockingGeometry.Reading geometry, double distance, double speed, double angle) {
+        boolean near(double offset) {
+            return Math.abs(offset) <= distance;
+        }
+
+        boolean slow() {
+            return geometry.speed() <= speed;
+        }
+
+        boolean aligned() {
+            return geometry.angleDegrees() <= angle;
+        }
     }
 
     record Reading(Component label, Vec3 separation, Vec3 velocity, double speed, @Nullable ShipDocking.Approach docking) {

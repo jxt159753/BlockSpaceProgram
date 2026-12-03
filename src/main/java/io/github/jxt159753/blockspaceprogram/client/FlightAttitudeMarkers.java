@@ -4,158 +4,144 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode;
 import org.joml.Matrix4f;
 
+/** Attitude symbols used at the projected direction and wherever the mode itself is shown. */
 final class FlightAttitudeMarkers {
-    private static final int VELOCITY_COLOR = 0xFFC8F040;
-    private static final int NORMAL_COLOR = OrbitalMapScene.axisColor(1);
-    private static final int RADIAL_COLOR = OrbitalMapScene.axisColor(2);
-    static final int MANEUVER_COLOR = 0xFF4FA8FF;
-    static final int RELATIVE_VELOCITY_COLOR = 0xFFFFAF59;
-    private static final int TARGET_COLOR = 0xFFF48FE2;
-    static final int ALIGNED_COLOR = 0xFF5BE38A;
+    static final int MANEUVER = 0xFF4FA8FF;
+    static final int ALIGNED = 0xFF5BE38A;
+    static final int RELATIVE = 0xFFFFAF59;
 
     private FlightAttitudeMarkers() {}
 
-    static void draw(VertexConsumer vertices, Matrix4f matrix, AttitudeMode mode, double x, double y,
-            boolean enabled, boolean aligned) {
-        int color = enabled ? switch (mode) {
-            case PROGRADE, RETROGRADE -> VELOCITY_COLOR;
-            case NORMAL, ANTI_NORMAL -> NORMAL_COLOR;
-            case RADIAL_OUT, RADIAL_IN -> RADIAL_COLOR;
-            case MANEUVER -> aligned ? ALIGNED_COLOR : MANEUVER_COLOR;
-            case TARGET_RETROGRADE -> RELATIVE_VELOCITY_COLOR;
-            case POINT_AT_TARGET, ALIGN_DOCKING_PORT -> TARGET_COLOR;
-            default -> 0xFFE1EDF4;
-        } : 0xFF989DA2;
+    static int color(AttitudeMode mode) {
+        return switch (mode) {
+            case PROGRADE, RETROGRADE -> 0xFFC8F040;
+            case NORMAL, ANTI_NORMAL -> OrbitalMapScene.axisColor(1);
+            case RADIAL_OUT, RADIAL_IN -> OrbitalMapScene.axisColor(2);
+            case MANEUVER -> MANEUVER;
+            case TARGET_RETROGRADE -> RELATIVE;
+            case POINT_AT_TARGET, ALIGN_DOCKING_PORT -> 0xFFF48FE2;
+            default -> FlightInstrumentReadouts.MAIN;
+        };
+    }
+
+    static void draw(VertexConsumer vertices, Matrix4f matrix, AttitudeMode mode, double x, double y, int color) {
         switch (mode) {
-            case PROGRADE -> drawPrograde(vertices, matrix, x, y, color);
-            case RETROGRADE, TARGET_RETROGRADE -> drawRetrograde(vertices, matrix, x, y, color);
-            case NORMAL, ANTI_NORMAL -> drawNormal(vertices, matrix, x, y, mode == AttitudeMode.ANTI_NORMAL, color);
-            case RADIAL_OUT, RADIAL_IN -> drawRadial(vertices, matrix, x, y, mode == AttitudeMode.RADIAL_IN, color);
-            case MANEUVER -> drawManeuver(vertices, matrix, x, y, color);
-            case POINT_AT_TARGET -> quad(vertices, matrix, x, y - 4, x - 4, y, x, y + 4, x + 4, y, color);
+            case PROGRADE -> {
+                ring(vertices, matrix, x, y, 4, color);
+                line(vertices, matrix, x, y - 7, x, y - 4, color);
+                line(vertices, matrix, x - 7, y, x - 4, y, color);
+                line(vertices, matrix, x + 4, y, x + 7, y, color);
+            }
+            case RETROGRADE, TARGET_RETROGRADE -> {
+                ring(vertices, matrix, x, y, 4, color);
+                line(vertices, matrix, x - 2, y - 2, x + 2, y + 2, color);
+                line(vertices, matrix, x + 2, y - 2, x - 2, y + 2, color);
+            }
+            case NORMAL, ANTI_NORMAL -> normal(vertices, matrix, x, y, mode == AttitudeMode.ANTI_NORMAL, color);
+            case RADIAL_OUT, RADIAL_IN -> radial(vertices, matrix, x, y, mode == AttitudeMode.RADIAL_IN, color);
+            case MANEUVER -> {
+                ring(vertices, matrix, x, y, 5, color);
+                for (int i = 0; i < 3; i++) {
+                    double angle = i * Math.TAU / 3 - Math.PI / 2;
+                    double dx = Math.cos(angle);
+                    double dy = Math.sin(angle);
+                    double tipX = x + dx;
+                    double tipY = y + dy;
+                    quad(vertices, matrix, tipX, tipY, x + 3.8 * dx - 1.1 * dy, y + 3.8 * dy + 1.1 * dx,
+                            x + 3.8 * dx + 1.1 * dy, y + 3.8 * dy - 1.1 * dx, tipX, tipY, color, color);
+                }
+            }
+            case POINT_AT_TARGET -> {
+                quad(vertices, matrix, x - 3.5, y, x, y + 3.5, x + 3.5, y, x, y - 3.5, color, color);
+                polygon(vertices, matrix, x, y, 3.5, 4, -Math.PI / 2, color, color & 0xFFFFFF);
+            }
             case ALIGN_DOCKING_PORT -> {
-                bracket(vertices, matrix, x - 3, y, 1, color);
-                bracket(vertices, matrix, x + 3, y, -1, color);
+                ring(vertices, matrix, x, y, 4, color);
+                cross(vertices, matrix, x, y, 2, color);
             }
             case MANUAL -> {
-                rect(vertices, matrix, x - 5, y - 0.5, x - 2, y + 0.5, color);
-                rect(vertices, matrix, x + 2, y - 0.5, x + 5, y + 0.5, color);
-                rect(vertices, matrix, x - 0.5, y - 5, x + 0.5, y - 2, color);
-                rect(vertices, matrix, x - 0.5, y + 2, x + 0.5, y + 5, color);
+                line(vertices, matrix, x - 3, y + 3, x + 3, y - 3, color);
+                line(vertices, matrix, x - 1, y - 3, x + 3, y - 3, color);
+                line(vertices, matrix, x + 3, y - 3, x + 3, y + 1, color);
             }
             case KILL_ROTATION -> {
-                ring(vertices, matrix, x, y, 3.5, 4.5, 24, color);
-                stroke(vertices, matrix, x - 3, y + 3, -Math.PI / 4, 6 * Math.sqrt(2), color);
+                ring(vertices, matrix, x, y, 4, color);
+                line(vertices, matrix, x - 2, y, x + 2, y, color);
             }
-            case HOLD -> {
-                bracket(vertices, matrix, x - 4, y, 1, color);
-                bracket(vertices, matrix, x + 4, y, -1, color);
-                rect(vertices, matrix, x - 1, y - 1, x + 1, y + 1, color);
-            }
+            case HOLD -> cross(vertices, matrix, x, y, 4, color);
         }
     }
 
-    private static void bracket(VertexConsumer vertices, Matrix4f matrix, double x, double y, int inward, int color) {
-        rect(vertices, matrix, x - 0.5, y - 4, x + 0.5, y + 4, color);
-        double left = x + (inward < 0 ? -2.5 : 0.5);
-        rect(vertices, matrix, left, y - 4, left + 2, y - 3, color);
-        rect(vertices, matrix, left, y + 3, left + 2, y + 4, color);
-    }
-
-    private static void drawNormal(VertexConsumer vertices, Matrix4f matrix, double x, double y, boolean opposite, int color) {
+    private static void normal(VertexConsumer vertices, Matrix4f matrix, double x, double y, boolean opposite, int color) {
         double radius = 9 / Math.sqrt(3);
-        double top = -Math.PI / 2;
-        ring(vertices, matrix, x, y, radius - 1, radius + 1, 3, top, color);
-        if (!opposite) {
-            rect(vertices, matrix, x - 1, y - 1, x + 1, y + 1, color);
-            return;
-        }
         for (int i = 0; i < 3; i++) {
-            double angle = top + i * Math.TAU / 3;
-            // Angle the 3 px strokes outward to keep their tips within 7.5 px of the center.
-            stroke(vertices, matrix, x + radius * Math.cos(angle), y + radius * Math.sin(angle),
-                    angle + Math.toRadians(65), 3, color);
+            double angle = -Math.PI / 2 + i * Math.TAU / 3;
+            double next = angle + Math.TAU / 3;
+            double ax = x + radius * Math.cos(angle);
+            double ay = y + radius * Math.sin(angle);
+            line(vertices, matrix, ax, ay, x + radius * Math.cos(next), y + radius * Math.sin(next), color);
+            if (opposite) {
+                double stroke = angle + Math.toRadians(65);
+                line(vertices, matrix, ax, ay, ax + 3 * Math.cos(stroke), ay + 3 * Math.sin(stroke), color);
+            }
+        }
+        if (!opposite) {
+            quad(vertices, matrix, x - 1, y - 1, x - 1, y + 1, x + 1, y + 1, x + 1, y - 1, color, color);
         }
     }
 
-    private static void drawRadial(VertexConsumer vertices, Matrix4f matrix, double x, double y, boolean inward, int color) {
-        ring(vertices, matrix, x, y, 3.5, 4.5, 24, color);
+    private static void radial(VertexConsumer vertices, Matrix4f matrix, double x, double y, boolean inward, int color) {
+        ring(vertices, matrix, x, y, 4, color);
         double start = inward ? 1 : 4;
         for (int i = 0; i < 4; i++) {
             double angle = Math.PI / 4 + i * Math.PI / 2;
-            stroke(vertices, matrix, x + start * Math.cos(angle), y + start * Math.sin(angle), angle, 3, color);
-        }
-    }
-
-    private static void stroke(VertexConsumer vertices, Matrix4f matrix, double x, double y, double angle,
-            double length, int color) {
-        double dx = Math.cos(angle);
-        double dy = Math.sin(angle);
-        double endX = x + length * dx;
-        double endY = y + length * dy;
-        double halfX = dy / 2;
-        double halfY = dx / 2;
-        quad(vertices, matrix, x + halfX, y - halfY, x - halfX, y + halfY,
-                endX - halfX, endY + halfY, endX + halfX, endY - halfY, color);
-    }
-
-    static void drawPrograde(VertexConsumer vertices, Matrix4f matrix, double x, double y, int color) {
-        ring(vertices, matrix, x, y, 3.5, 4.5, 24, color);
-        rect(vertices, matrix, x - 0.5, y - 7.5, x + 0.5, y - 4.4, color);
-        rect(vertices, matrix, x - 7.5, y - 0.5, x - 4.4, y + 0.5, color);
-        rect(vertices, matrix, x + 4.4, y - 0.5, x + 7.5, y + 0.5, color);
-    }
-
-    private static void drawRetrograde(VertexConsumer vertices, Matrix4f matrix, double x, double y, int color) {
-        ring(vertices, matrix, x, y, 3.5, 4.5, 24, color);
-        // Two 1 px diagonals inside the ring.
-        quad(vertices, matrix, x - 2.4, y - 1.7, x + 1.7, y + 2.4, x + 2.4, y + 1.7, x - 1.7, y - 2.4, color);
-        quad(vertices, matrix, x - 2.4, y + 1.7, x - 1.7, y + 2.4, x + 2.4, y - 1.7, x + 1.7, y - 2.4, color);
-    }
-
-    private static void drawManeuver(VertexConsumer vertices, Matrix4f matrix, double x, double y, int color) {
-        ring(vertices, matrix, x, y, 4.5, 5.5, 24, color);
-        for (int i = 0; i < 3; i++) {
-            double angle = i * Math.TAU / 3 - Math.PI / 2;
             double dx = Math.cos(angle);
             double dy = Math.sin(angle);
-            double tipX = x + dx;
-            double tipY = y + dy;
-            quad(vertices, matrix, tipX, tipY, x + 3.8 * dx - 1.1 * dy, y + 3.8 * dy + 1.1 * dx,
-                    x + 3.8 * dx + 1.1 * dy, y + 3.8 * dy - 1.1 * dx, tipX, tipY, color);
+            line(vertices, matrix, x + start * dx, y + start * dy, x + (start + 3) * dx, y + (start + 3) * dy, color);
         }
     }
 
-    static void ring(VertexConsumer vertices, Matrix4f matrix, double x, double y, double inner, double outer,
-            int sides, int color) {
-        ring(vertices, matrix, x, y, inner, outer, sides, 0, color);
+    static void cross(VertexConsumer vertices, Matrix4f matrix, double x, double y, double radius, int color) {
+        line(vertices, matrix, x - radius, y, x + radius, y, color);
+        line(vertices, matrix, x, y - radius, x, y + radius, color);
     }
 
-    private static void ring(VertexConsumer vertices, Matrix4f matrix, double x, double y, double inner, double outer,
-            int sides, double start, int color) {
-        double cos = Math.cos(start);
-        double sin = Math.sin(start);
-        for (int i = 1; i <= sides; i++) {
+    private static void ring(VertexConsumer vertices, Matrix4f matrix, double x, double y, double radius, int color) {
+        int clear = color & 0xFFFFFF;
+        polygon(vertices, matrix, x, y, radius - 0.5, 32, 0, clear, color);
+        polygon(vertices, matrix, x, y, radius + 0.5, 32, 0, color, clear);
+    }
+
+    private static void polygon(VertexConsumer vertices, Matrix4f matrix, double x, double y, double radius,
+            int sides, double start, int inner, int outer) {
+        for (int i = 0; i < sides; i++) {
             double angle = start + i * Math.TAU / sides;
-            double nextCos = Math.cos(angle);
-            double nextSin = Math.sin(angle);
-            quad(vertices, matrix, x + inner * cos, y + inner * sin, x + inner * nextCos, y + inner * nextSin,
-                    x + outer * nextCos, y + outer * nextSin, x + outer * cos, y + outer * sin, color);
-            cos = nextCos;
-            sin = nextSin;
+            double next = angle + Math.TAU / sides;
+            double ax = Math.cos(angle);
+            double ay = Math.sin(angle);
+            double bx = Math.cos(next);
+            double by = Math.sin(next);
+            double in = radius - 0.5;
+            double out = radius + 0.5;
+            quad(vertices, matrix, x + in * ax, y + in * ay, x + in * bx, y + in * by,
+                    x + out * bx, y + out * by, x + out * ax, y + out * ay, inner, outer);
         }
     }
 
-    static void rect(VertexConsumer vertices, Matrix4f matrix, double left, double top, double right,
-            double bottom, int color) {
-        quad(vertices, matrix, left, top, left, bottom, right, bottom, right, top, color);
+    static void line(VertexConsumer vertices, Matrix4f matrix, double ax, double ay, double bx, double by, int color) {
+        double length = Math.hypot(bx - ax, by - ay);
+        double nx = (by - ay) / length;
+        double ny = (ax - bx) / length;
+        int clear = color & 0xFFFFFF;
+        quad(vertices, matrix, ax, ay, bx, by, bx + nx, by + ny, ax + nx, ay + ny, color, clear);
+        quad(vertices, matrix, ax - nx, ay - ny, bx - nx, by - ny, bx, by, ax, ay, clear, color);
     }
 
     private static void quad(VertexConsumer vertices, Matrix4f matrix, double ax, double ay, double bx, double by,
-            double cx, double cy, double dx, double dy, int color) {
-        vertices.addVertex(matrix, (float) ax, (float) ay, 0).setColor(color);
-        vertices.addVertex(matrix, (float) bx, (float) by, 0).setColor(color);
-        vertices.addVertex(matrix, (float) cx, (float) cy, 0).setColor(color);
-        vertices.addVertex(matrix, (float) dx, (float) dy, 0).setColor(color);
+            double cx, double cy, double dx, double dy, int near, int far) {
+        vertices.addVertex(matrix, (float) ax, (float) ay, 0).setColor(near);
+        vertices.addVertex(matrix, (float) bx, (float) by, 0).setColor(near);
+        vertices.addVertex(matrix, (float) cx, (float) cy, 0).setColor(far);
+        vertices.addVertex(matrix, (float) dx, (float) dy, 0).setColor(far);
     }
 }

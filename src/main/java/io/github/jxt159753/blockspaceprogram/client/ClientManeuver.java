@@ -32,6 +32,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Quaterniondc;
 import org.joml.Vector3d;
 
 /** Guidance for the current pilot's local plan, independent of whether the map is open. */
@@ -251,9 +252,10 @@ public final class ClientManeuver {
     @Nullable
     static Component status(AssembledShipEntity ship, float partialTick) {
         var pilot = active;
-        if (pilot != null && pilot.ship == ship && pilot.report != null && pilot.ticks - pilot.reportAt < REPORT_TICKS) {
-            var phase = phaseText(pilot.report.phase(), pilot.reportAutomatic);
-            return pilot.report.phase() == Phase.COMPLETE ? phase.append(" · ").append(remainingText(pilot.report.remaining())) : phase;
+        var report = recentReport(ship);
+        if (report != null) {
+            var phase = phaseText(report.phase(), pilot.reportAutomatic);
+            return report.phase() == Phase.COMPLETE ? phase.append(" · ").append(remainingText(report.remaining())) : phase;
         }
         var guidance = guidance(ship, partialTick);
         if (guidance == null) {
@@ -272,6 +274,36 @@ public final class ClientManeuver {
         return guidance.phase() == Phase.NONE ? detail : phaseText(guidance.phase(), guidance.automatic()).append(" · ").append(detail);
     }
 
+    static @Nullable HudReading hudReading(AssembledShipEntity ship, float partialTick, @Nullable Quaterniondc orientation) {
+        var guidance = guidance(ship, partialTick);
+        var report = recentReport(ship);
+        if (guidance == null) {
+            if (report != null) {
+                return new HudReading(null, report.phase(), report.remaining(), Double.NaN, active.reportAutomatic);
+            }
+            if (active != null && active.ship == ship && active.status != null && active.status.phase() == Phase.INTERRUPTED) {
+                return new HudReading(null, Phase.INTERRUPTED, Double.NaN, Double.NaN, active.automatic);
+            }
+            return null;
+        }
+        return new HudReading(guidance, report == null ? guidance.phase() : report.phase(),
+                report == null ? guidance.remaining() : report.remaining(), alignmentAngle(orientation, guidance.direction()),
+                report == null ? guidance.automatic() : active.reportAutomatic);
+    }
+
+    private static double alignmentAngle(@Nullable Quaterniondc orientation, Vec3 direction) {
+        if (orientation == null) {
+            return Double.NaN;
+        }
+        var nose = orientation.transformPositiveY(new Vector3d());
+        return Math.toDegrees(Math.acos(Math.clamp(nose.dot(vector(direction)), -1, 1)));
+    }
+
+    private static @Nullable ManeuverStatus recentReport(AssembledShipEntity ship) {
+        var pilot = active;
+        return pilot != null && pilot.ship == ship && pilot.ticks - pilot.reportAt < REPORT_TICKS ? pilot.report : null;
+    }
+
     private static MutableComponent phaseText(Phase phase, boolean automatic) {
         var state = Component.translatable(TEXT + phase.id());
         return automatic ? Component.translatable(TEXT + "automatic").append(" · ").append(state) : state;
@@ -281,9 +313,12 @@ public final class ClientManeuver {
         return Component.translatable(TEXT + "delta_v", String.format(Locale.ROOT, "%.2f", remaining));
     }
 
-    record Guidance(Vec3 direction, double remaining, double fraction, String countdown, Phase phase, boolean automatic) {
-        boolean complete() {
-            return phase == Phase.COMPLETE;
+    record Guidance(Vec3 direction, double remaining, double fraction, String countdown, Phase phase, boolean automatic) {}
+
+    record HudReading(@Nullable Guidance guidance, Phase phase, double remaining, double angle, boolean automatic) {
+        HudReading withOrientation(Quaterniondc orientation) {
+            return guidance == null ? this : new HudReading(guidance, phase, remaining,
+                    alignmentAngle(orientation, guidance.direction()), automatic);
         }
     }
 }

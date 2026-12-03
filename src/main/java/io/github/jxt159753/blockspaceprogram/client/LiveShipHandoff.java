@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.LiveHandoff;
+import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
 import io.github.jxt159753.blockspaceprogram.orbit.Orbit;
@@ -70,7 +71,9 @@ public final class LiveShipHandoff {
     private final int[] lights;
     private @Nullable PartMeshRenderer.HandoffHull hull;
     private final EnginePlumeRenderer.Visuals plumes;
-    private final @Nullable ShipFlightClient.Hud hud;
+    private final @Nullable FlightInstrumentSnapshot hud;
+    private final @Nullable ShipFlightClient.Hud legacyHud;
+    private final Quaterniondc pilotToShip;
     private final boolean pilot;
     private final long started = Util.getMillis();
     private HandoffMotion.Pose pose;
@@ -100,6 +103,7 @@ public final class LiveShipHandoff {
         view = source.view();
         initialPitch = game.player.getXRot();
         pilot = ship.getFirstPassenger() == game.player;
+        pilotToShip = ship.pilotToShipRotation();
         sampleTicks = state.orbitTicks();
         sampleAt = System.nanoTime();
         Vec3 oldAnchor = position(source.pose().anchor());
@@ -122,7 +126,9 @@ public final class LiveShipHandoff {
         focus = new Vector3d(eyeOffset).fma(Math.max(0, zoom), forward);
         lights = new int[design.nodes().size()];
         plumes = EnginePlumeRenderer.Visuals.capture(ship);
-        hud = !payload.marker().seated() ? null : ShipFlightClient.Hud.capture(ship, game.level, source.partialTick());
+        hud = payload.marker().seated()
+                ? FlightInstrumentSnapshot.capture(ship, game.level, ship.isPilot(game.player), source.partialTick()) : null;
+        legacyHud = payload.marker().seated() ? ShipFlightClient.Hud.capture(ship, game.level, source.partialTick()) : null;
         loops = ShipSoundClient.takeLoops(ship);
         FlightCaptionClient.pauseForHandoff();
     }
@@ -438,13 +444,63 @@ public final class LiveShipHandoff {
         return frame != null && frame.ship() == ship ? frame.pose() : null;
     }
 
-    static @Nullable ShipFlightClient.Hud hud(float partialTick) {
+    static @Nullable FlightInstrumentSnapshot hud(float partialTick) {
         var t = proxy();
-        if (t == null || t.hud == null) {
+        return t == null || t.hud == null ? null : t.instrumentSnapshot(t.hud, partialTick);
+    }
+
+    private FlightInstrumentSnapshot instrumentSnapshot(FlightInstrumentSnapshot source, float partialTick) {
+        var state = payload.state();
+        Vec3 center = state.center().add(state.velocity().scale(presented))
+                .add(state.acceleration().scale(0.5 * presented * presented));
+        Vec3 velocity = state.velocity().add(state.acceleration().scale(presented));
+        boolean orbital = target.dimension().equals(BlockSpaceProgram.ORBITAL_SPACE);
+        ShipAttitudeHud.TrackingFrame tracking;
+        double altitude;
+        if (orbital) {
+            var view = PlanetSkyClient.orbitalViewIn(target);
+            var reference = view == null ? null : view.reference().orElse(null);
+            if (reference == null) {
+                return source;
+            }
+            var system = ClientOrbitalState.system();
+            double seconds = state.orbitTicks() / (double) OrbitalSavedData.TICKS_PER_SECOND + presented;
+            tracking = ShipAttitudeHud.TrackingFrame.inOrbit(system.relativeState(reference, seconds),
+                    center.subtract(view.regionOrigin()), velocity);
+            altitude = tracking.position().length() - system.body(reference.center()).radius();
+        } else {
+            var planet = PlanetFlightProperties.clientIn(target.dimension().location());
+            tracking = ShipAttitudeHud.TrackingFrame.onSurface(velocity);
+            altitude = center.y - (planet == null ? 0 : planet.seaLevel());
+        }
+
+        var ship = destination();
+        if (matchWeight > 0 && ship != null && ship.isFlyingShip()) {
+            // The real HUD and the proxy converge on the same trajectory sample before the swap.
+            var measured = ShipAttitudeHud.trackingFrame(target, ship, partialTick);
+            tracking = new ShipAttitudeHud.TrackingFrame(tracking.position().lerp(measured.position(), matchWeight),
+                    tracking.velocity().lerp(measured.velocity(), matchWeight));
+            double measuredAltitude = FlightInstrumentSnapshot.altitude(ship, target, orbital, partialTick);
+            if (Double.isFinite(measuredAltitude)) {
+                altitude = Mth.lerp(matchWeight, altitude, measuredAltitude);
+            }
+        }
+
+        // Guidance and rendezvous directions in the snapshot still use the source world's axes.
+        var toSource = new Quaterniond(payload.marker().rotation()).conjugate();
+        var motion = new ShipAttitudeHud.TrackingFrame(position(toSource.transform(vector(tracking.position()))),
+                position(toSource.transform(vector(tracking.velocity()))));
+        var orientation = toSource.mul(pose.orientation()).mul(pilotToShip);
+        return source.withMotion(motion, orbital, altitude, orientation);
+    }
+
+    static @Nullable ShipFlightClient.Hud legacyHud(float partialTick) {
+        var t = proxy();
+        if (t == null || t.legacyHud == null) {
             return null;
         }
         var ship = t.destination();
-        return ship != null && ship.isFlyingShip() ? ShipFlightClient.Hud.capture(ship, t.target, partialTick) : t.hud;
+        return ship != null && ship.isFlyingShip() ? ShipFlightClient.Hud.capture(ship, t.target, partialTick) : t.legacyHud;
     }
 
     static boolean canBufferStage() {

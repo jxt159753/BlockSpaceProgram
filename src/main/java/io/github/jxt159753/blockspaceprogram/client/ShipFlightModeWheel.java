@@ -33,6 +33,7 @@ final class ShipFlightModeWheel extends Screen {
     private static final int DIM_OUTLINE = 0xFF8B949A;
     private static final int LABEL = 0xD8E1E6;
     private static final int DIM_LABEL = 0xA2A6AA;
+    private static final int DIM_ICON = 0xFF989DA2;
 
     private static final List<Choice> INNER_ATTITUDE = attitudeChoices(MANUAL, KILL_ROTATION, HOLD);
     private static final List<Choice> OUTER_ATTITUDE = attitudeChoices(PROGRADE, NORMAL, RADIAL_OUT, POINT_AT_TARGET,
@@ -199,9 +200,11 @@ final class ShipFlightModeWheel extends Screen {
         int color = enabled ? (choice.current(ship) ? 0xFFFFFF : LABEL) : DIM_LABEL;
         var lines = font.split(choice.label(), 57);
         int top = y - lines.size() * font.lineHeight / 2;
-        if (choice.attitude() != null) {
+        var mode = choice.attitude();
+        if (mode != null) {
             var vertices = graphics.bufferSource().getBuffer(RenderType.gui());
-            FlightAttitudeMarkers.draw(vertices, matrix, choice.attitude(), x, top - 2, enabled, false);
+            int iconColor = enabled ? FlightAttitudeMarkers.color(mode) : DIM_ICON;
+            FlightAttitudeMarkers.draw(vertices, matrix, mode, x, top - 2, iconColor);
             graphics.flush();
             top += 8;
         }

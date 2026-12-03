@@ -58,13 +58,15 @@ public final class OrbitalRegionClient {
             if (contact.id().equals(ship.getUUID())) {
                 var body = system.centerAt(contact.state().position(), seconds);
                 var relative = contact.state().subtract(system.bodyState(body.id(), seconds));
+                double altitude = relative.position().length() - body.radius();
+                double periapsis = Double.NaN;
                 try {
                     var elements = OrbitElements.fromState(body.gravitationalParameter(), relative, seconds);
-                    flightOrbit = new FlightOrbit(contact.id(), Math.round(relative.position().length() - body.radius()),
-                            Math.round(elements.periapsis() - body.radius()));
+                    periapsis = elements.periapsis() - body.radius();
                 } catch (IllegalArgumentException error) {
                     // A purely radial path has no representable conic to display.
                 }
+                flightOrbit = new FlightOrbit(contact.id(), altitude, periapsis);
                 break;
             }
         }
@@ -92,15 +94,12 @@ public final class OrbitalRegionClient {
         if (live != null && level != null && level.dimension().equals(BlockSpaceProgram.ORBITAL_SPACE)
                 && live.sample().ship().equals(id)) {
             var orbit = live.orbit();
-            if (orbit == null) {
-                return null;
-            }
             var system = ClientOrbitalState.system();
             double radius = system.body(live.center()).radius();
             double seconds = live.sample().seconds();
             double altitude = live.sample().state().position().distanceTo(system.bodyState(live.center(), seconds).position())
                     - radius;
-            return new FlightOrbit(id, Math.round(altitude), Math.round(orbit.elements().periapsis() - radius));
+            return new FlightOrbit(id, altitude, orbit == null ? Double.NaN : orbit.elements().periapsis() - radius);
         }
         return level == contactsLevel && flightOrbit != null && flightOrbit.id().equals(id) ? flightOrbit : null;
     }
@@ -119,7 +118,7 @@ public final class OrbitalRegionClient {
         RENDERED_SHIPS.clear();
     }
 
-    record FlightOrbit(UUID id, long altitude, long periapsis) {}
+    record FlightOrbit(UUID id, double altitude, double periapsis) {}
 
     @SubscribeEvent
     public static void renderContacts(RenderLevelStageEvent event) {
