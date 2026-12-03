@@ -21,15 +21,18 @@ final class ShipFlightInstruments {
     private static final int RIGHT = WIDTH - PAD;
     private static final int DIAL_SIZE = 2 * ShipAttitudeHud.RADIUS;
     private static final int DIAL_X = 88;
+    private static final int DIAL_Y = 58;
+    private static final int BAR_TOP = 53;
+    private static final int BAR_HEIGHT = 36;
+    private static final int LEFT_VALUE = 39;
     private static final int BACKGROUND = 0xBF142033;
     private static final int TRACK = 0xFF1B2B42;
     private static final int RCS = 0xFF69DFF7;
     private static final int DISABLED_THROTTLE = 0xFF78899E;
     private static final int ROW = 10;
     private static final int PANEL_GAP = 4;
-    private static final int MANEUVER_HEIGHT = 20;
-    private static final int BODY_HEIGHT = DIAL_SIZE + 16;
-    private static final int BASE_HEIGHT = PAD + 2 * ROW + BODY_HEIGHT + 2 * ROW + PAD;
+    private static final int MANEUVER_HEIGHT = 18;
+    private static final int BASE_HEIGHT = 125;
     private static final String[] ENGINE_ICON = {
             "  xxxxx", "  xxxxx", "   xxx", "   xxx", "  xxxxx", " xxxxxxx", " xxxxxxx", "   x x", "    x"
     };
@@ -66,8 +69,7 @@ final class ShipFlightInstruments {
         var pilot = data.pilot();
         var maneuver = pilot == null ? null : pilot.maneuver();
         var rendezvous = data.rendezvous();
-        boolean alerts = status.heat() > 0 || status.damaged() > 0;
-        int mainHeight = BASE_HEIGHT + (alerts ? ROW : 0) + (maneuver == null ? 0 : MANEUVER_HEIGHT);
+        int mainHeight = BASE_HEIGHT + (maneuver == null ? 0 : MANEUVER_HEIGHT);
         int targetHeight = rendezvous == null ? 0
                 : PAD * 2 + ROW * (1 + (rendezvous.target() == null ? 0 : 1) + (rendezvous.docking() == null ? 0 : 2));
         int mainTop = targetHeight == 0 ? 0 : targetHeight + PANEL_GAP;
@@ -86,50 +88,43 @@ final class ShipFlightInstruments {
         stack.translate(0, mainTop, 0);
         panel(mainHeight);
         long now = Util.getMillis();
-        int y = PAD;
-        if (alerts) {
-            drawAlerts(status, y, now);
-            y += ROW;
-        }
-        drawNavigation(data, y);
-        int bodyY = y + 2 * ROW + 8;
-        drawBars(data, bodyY);
+        drawNavigation(data);
+        drawAlerts(status, 36, now);
+        drawBars(data);
+        drawStatus(status, 101, now);
         if (pilot != null) {
             var target = rendezvous == null ? null : rendezvous.target();
             var guidance = maneuver == null ? null : maneuver.guidance();
-            ShipAttitudeHud.render(g, DIAL_X, bodyY + ShipAttitudeHud.RADIUS, data.tracking(), pilot.orientation(),
+            ShipAttitudeHud.render(g, DIAL_X, DIAL_Y, data.tracking(), pilot.orientation(),
                     target, guidance == null ? null : guidance.direction());
-            drawPilotMode(pilot, bodyY + DIAL_SIZE + 8);
+            drawPilotMode(pilot, 106);
         }
-        y += 2 * ROW + BODY_HEIGHT + ROW;
         if (maneuver != null) {
-            drawManeuver(maneuver, y);
-            y += MANEUVER_HEIGHT;
+            drawManeuver(maneuver, BASE_HEIGHT - 2);
         }
-        drawStatus(status, y, now);
         g.flush();
         stack.popPose();
     }
 
-    private void drawNavigation(FlightInstrumentSnapshot data, int y) {
-        left(text("speed"), PAD, y + 1, 15, 0.72F, MUTED);
-        right(scalar(speed(data.tracking().velocity().length())), 47, y, 29, 1, MAIN);
-        left(text("meters_per_second"), 49, y + 2, 12, 0.68F, MUTED);
-        left(text(data.orbital() ? "orbital" : "surface"), 62, y + 2, 25, 0.68F, MUTED);
+    private void drawNavigation(FlightInstrumentSnapshot data) {
+        left(text("speed"), PAD, 6, 13, 0.72F, MUTED);
+        right(scalar(speed(data.tracking().velocity().length())), LEFT_VALUE, 5, 21, 1, MAIN);
+        left(text("meters_per_second"), LEFT_VALUE + 2, 7, 11, 0.68F, MUTED);
+        left(text(data.orbital() ? "orbital" : "surface"), PAD, 14, 45, 0.68F, MUTED);
 
-        drawDistance(text("altitude"), data.altitude(), PAD, 47, y + ROW, 29);
+        drawDistance(text("altitude"), data.altitude(), PAD, LEFT_VALUE, 22, 21);
         double verticalSpeed = data.tracking().verticalSpeed();
-        right(scalar(verticalSpeed(verticalSpeed)), 74, y + ROW + 2, 22, 0.76F, MAIN);
+        right(scalar(verticalSpeed(verticalSpeed)), LEFT_VALUE, 30, 34, 0.76F, MAIN);
         if (Double.isFinite(verticalSpeed)) {
-            left(text("meters_per_second"), 76, y + ROW + 2, 11, 0.68F, MUTED);
+            left(text("meters_per_second"), LEFT_VALUE + 2, 31, 11, 0.68F, MUTED);
         }
         var apsides = data.apsides();
         if (apsides != null) {
             if (Double.isFinite(apsides.apoapsis())) {
-                drawDistance(Component.translatable("map.blockspaceprogram.marker_short.ap"), apsides.apoapsis(), 89, 119, y, 21);
+                drawDistance(Component.translatable("map.blockspaceprogram.marker_short.ap"), apsides.apoapsis(), 54, 80, 4, 16);
             }
             if (Double.isFinite(apsides.periapsis())) {
-                drawDistance(Component.translatable("map.blockspaceprogram.marker_short.pe"), apsides.periapsis(), 89, 119, y + ROW, 21);
+                drawDistance(Component.translatable("map.blockspaceprogram.marker_short.pe"), apsides.periapsis(), 96, 121, 4, 16);
             }
         }
     }
@@ -144,37 +139,39 @@ final class ShipFlightInstruments {
     }
 
     private void drawAlerts(Status status, int y, long now) {
-        if (status.heat() > 0) {
+        boolean hot = status.heat() > 0;
+        if (hot) {
             int color = heatColor(status.heat(), now);
             icon(HEAT_ICON, PAD, y, color);
-            right(text("percent", Math.round(status.heat() * 100)), 47, y, 29, 0.9F, color);
+            right(text("percent", Math.round(status.heat() * 100)), 31, y + 1, 17, 0.82F, color);
         }
         if (status.damaged() > 0) {
-            int color = WARNING;
-            icon(DAMAGE_ICON, 74, y, color);
-            right(scalar(Integer.toString(status.damaged())), RIGHT, y, 44, 0.9F, color);
+            int x = hot ? 34 : PAD;
+            icon(DAMAGE_ICON, x, y, WARNING);
+            right(scalar(Integer.toString(status.damaged())), x + 17, y + 1, 8, 0.82F, WARNING);
         }
     }
 
-    private void drawBars(FlightInstrumentSnapshot data, int y) {
+    private void drawBars(FlightInstrumentSnapshot data) {
         var values = data.resources();
         boolean engines = data.status().engines();
-        bar("throttle", 10, y, values.throttle(), engines ? MAIN : DISABLED_THROTTLE, !engines);
-        bar("fuel", 25, y, values.fuel(), resourceColor(values.fuel(), AMBER), false);
-        bar("electric", 40, y, values.electric(), resourceColor(values.electric(), ELECTRIC), false);
+        bar("throttle", 10, values.throttle(), engines ? MAIN : DISABLED_THROTTLE, !engines);
+        bar("fuel", 25, values.fuel(), resourceColor(values.fuel(), AMBER), false);
+        bar("electric", 40, values.electric(), resourceColor(values.electric(), ELECTRIC), false);
     }
 
-    private void bar(String label, int x, int y, double value, int color, boolean off) {
-        centered(text(label), x, y - 7, 14, 0.68F, MUTED);
-        g.fill(x - 3, y, x + 3, y + DIAL_SIZE, TRACK);
+    private void bar(String label, int x, double value, int color, boolean off) {
+        centered(text(label), x, BAR_TOP - 7, 14, 0.68F, MUTED);
+        int bottom = BAR_TOP + BAR_HEIGHT;
+        g.fill(x - 3, BAR_TOP, x + 3, bottom, TRACK);
         if (Double.isFinite(value)) {
-            int fill = (int) Math.round(DIAL_SIZE * Math.clamp(value, 0, 1));
+            int fill = (int) Math.round(BAR_HEIGHT * Math.clamp(value, 0, 1));
             if (fill > 0) {
-                g.fill(x - 3, y + DIAL_SIZE - fill, x + 3, y + DIAL_SIZE, color);
+                g.fill(x - 3, bottom - fill, x + 3, bottom, color);
             }
         }
         Component percentage = off ? text("off") : Double.isFinite(value) ? text("percent", Math.round(value * 100)) : scalar("—");
-        right(percentage, x + 7, y + DIAL_SIZE + 8, 15, 0.73F, off ? WARNING : color);
+        right(percentage, x + 7, bottom + 3, 13, 0.73F, off ? WARNING : color);
     }
 
     private void drawPilotMode(FlightInstrumentSnapshot.Pilot pilot, int y) {
@@ -222,13 +219,13 @@ final class ShipFlightInstruments {
     }
 
     private void drawStatus(Status status, int y, long now) {
-        left(text("throttle_mode." + status.throttleMode().id()), PAD, y + 1, 43, 0.78F, MUTED);
-        icon(ENGINE_ICON, 49, y, status.engines() ? MAIN : WARNING);
-        icon(RCS_ICON, 60, y, status.rcs() ? RCS : INACTIVE);
+        left(text("throttle_mode." + status.throttleMode().id()), PAD, y + 13, 44, 0.78F, MUTED);
+        icon(ENGINE_ICON, PAD, y, status.engines() ? MAIN : WARNING);
+        icon(RCS_ICON, 16, y, status.rcs() ? RCS : INACTIVE);
         if (status.legs() != null) {
             boolean green = status.legs() == LandingLegStatus.DEPLOYED
                     || status.legs() == LandingLegStatus.MOVING && pulse(now);
-            icon(LEG_ICON, 71, y, green ? GREEN : INACTIVE);
+            icon(LEG_ICON, 27, y, green ? GREEN : INACTIVE);
         }
         if (status.parachutes() != null) {
             int color = switch (status.parachutes().fastest()) {
@@ -237,14 +234,14 @@ final class ShipFlightInstruments {
                 case SEMI_OPEN -> ORANGE;
                 case FULL_OPEN -> GREEN;
             };
-            icon(CHUTE_ICON, 82, y, color);
+            icon(CHUTE_ICON, 38, y, color);
             if (status.parachutes().mixed()) {
-                g.fill(89, y + 7, 91, y + 9, MAIN);
+                g.fill(45, y + 7, 47, y + 9, MAIN);
             }
         }
         var stage = status.stage() < 0 ? text("stage_waiting")
                 : Component.translatable("flight.blockspaceprogram.stage", status.stage() + 1);
-        right(stage, RIGHT, y + 1, 38, 0.8F, status.stage() < 0 ? MUTED : MAIN);
+        right(stage, RIGHT, y + 13, 38, 0.8F, status.stage() < 0 ? MUTED : MAIN);
     }
 
     private void drawRendezvous(ClientRendezvous.HudReading data, int height) {
