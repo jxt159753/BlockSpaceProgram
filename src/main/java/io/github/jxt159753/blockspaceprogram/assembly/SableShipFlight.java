@@ -332,7 +332,7 @@ public final class SableShipFlight implements ShipFlightControl {
             throw new IllegalArgumentException("A flying ship needs positive dry mass");
         }
         var state = new ShipFlightState(design, ShipPropellantData.EMPTY, new BitSet(), ShipFlightState.initialStage(design),
-                ShipLandingLegs.nodes(design));
+                ship.dockingState(), ShipLandingLegs.nodes(design));
         var origin = new Vector3d(ship.getX(), ship.getY(), ship.getZ());
         var rotation = new Quaterniond(PartPose.orientation(ship.launchRotation())).normalize();
         var flight = spawn(ship, level, design, state, origin, rotation);
@@ -479,8 +479,9 @@ public final class SableShipFlight implements ShipFlightControl {
 
     private static ShipFlightState savedState(AssembledShipEntity ship, ShipDesign design, ShipPropellantData savedPropellant,
             int savedStage) {
-        int stage = savedStage < -1 ? ShipFlightState.initialStage(design) : Math.min(savedStage, design.stageCount() - 1);
-        return new ShipFlightState(design, savedPropellant, ship.damagedParts(), stage, ship.retractedLandingLegs());
+        int stage = ShipFlightState.restoredStage(design, savedStage);
+        return new ShipFlightState(design, savedPropellant, ship.damagedParts(), stage, ship.dockingState(),
+                ship.retractedLandingLegs());
     }
 
     void attach() {
@@ -1476,7 +1477,8 @@ public final class SableShipFlight implements ShipFlightControl {
         if (source != null) {
             damage = source.remap(damage);
         }
-        var ports = ShipDocking.openPorts(design, damage, AssembledShipEntity.readReleasedPorts(registries, shipData, source));
+        var docking = AssembledShipEntity.readSavedDockingState(registries, shipData, source);
+        var ports = ShipDocking.openPorts(design, damage, docking.released());
         if (ports.isEmpty()) {
             return null;
         }
@@ -1640,7 +1642,7 @@ public final class SableShipFlight implements ShipFlightControl {
 
     @Override
     public FuelTransfer.Reading fuelStatus() {
-        return state.fuelTransfer().reading(state.remainingDeltaV(ship.design(), mass()));
+        return state.fuelTransfer().reading(state.remainingDeltaV(mass()));
     }
 
     @Override
@@ -2016,6 +2018,9 @@ public final class SableShipFlight implements ShipFlightControl {
         boolean damp = dampsUnattended(state.wheelTorque());
         var mode = controls.effectiveAttitudeMode(damp);
         var power = state.power();
+        if (newFlightState || ship.activeStage() != state.stage()) {
+            ship.setIgnitedNodes(state.ignitedNodes());
+        }
         ship.setFlightStatus((float) state.remainingFuel(), power.stored(), state.stage(),
                 controls.rcsEnabled() && !damp, mode);
         ship.setNetPower(power.net());
@@ -2519,8 +2524,8 @@ public final class SableShipFlight implements ShipFlightControl {
         var level = body.subLevel().getLevel();
         int offset = primary.layout.nodes().size();
         var layout = plan.layout;
-        var next = spawn(ship, level, layout, state.docked(layout, other.state, plan.damage), vector(worldPoint(Vec3.ZERO)),
-                primary.motion.orientation());
+        var next = spawn(ship, level, layout, state.docked(layout, other.state, plan.damage, plan.docking),
+                vector(worldPoint(Vec3.ZERO)), primary.motion.orientation());
         try {
             var subLevel = next.body.subLevel();
             var center = subLevel.logicalPose().position();
@@ -2624,7 +2629,7 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     private void updateGraph(ShipDesign updated, int stage, ShipDockingState docking) {
-        state = state.withGraph(updated, stage);
+        state = state.withGraph(updated, stage, docking);
         ship.setFlightDesign(updated);
         ship.setDockingState(docking);
         syncStatus(true);
@@ -2648,7 +2653,7 @@ public final class SableShipFlight implements ShipFlightControl {
         }
         List<UUID> separatedShipIds = List.of();
         if (cuts.isEmpty()) {
-            state.setStage(stage);
+            state.setStage(stage, ship.dockingState());
             syncStatus(false);
         } else {
             var level = body.subLevel().getLevel();
@@ -2714,8 +2719,8 @@ public final class SableShipFlight implements ShipFlightControl {
                 var layout = design.subset(members, cuts, frame, projection.stageCount(), projection::mapStage);
                 var orientation = new Quaterniond(previous.orientation())
                         .mul(new Quaterniond(PartPose.orientation(frame.rotation()))).normalize();
-                var next = spawn(owner, level, layout, state.fragment(layout, members, indices, projection.stage()),
-                        vector(worldPoint(frame.position())), orientation);
+                var fragmentState = state.fragment(layout, members, indices, projection.stage(), projection.state());
+                var next = spawn(owner, level, layout, fragmentState, vector(worldPoint(frame.position())), orientation);
                 next.airborne = airborne;
                 next.wrenchProtectionUntil = wrenchProtectionUntil;
                 fragments.add(new Fragment(next, layout, indices, projection.state(), frame));

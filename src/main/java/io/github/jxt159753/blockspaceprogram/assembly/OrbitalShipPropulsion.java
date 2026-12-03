@@ -24,7 +24,8 @@ public final class OrbitalShipPropulsion {
     private final int stage;
     private final ShipFlightControl.LandingLegStatus landingLegs;
 
-    private OrbitalShipPropulsion(CompoundTag shipData, ShipDesign design, int stage, ShipPropellantData saved, BitSet damage) {
+    private OrbitalShipPropulsion(CompoundTag shipData, ShipDesign design, int stage, ShipPropellantData saved,
+            BitSet damage, ShipDockingState docking) {
         this.shipData = shipData;
         sourceNodes = design.sourceNodes();
         this.stage = stage;
@@ -52,7 +53,7 @@ public final class OrbitalShipPropulsion {
             dryMass += node.dryMass();
             if (!damaged) {
                 generation += node.generatorPower();
-                if (hasCommand && ShipFlightState.hasIgnited(node.engineStage(), stage)) {
+                if (hasCommand && ShipEngineIgnition.hasIgnited(index, node.engineStage(), stage, docking)) {
                     StagePerformance.addVacuumEngines(engines, group, node);
                 }
             }
@@ -85,14 +86,12 @@ public final class OrbitalShipPropulsion {
         if (design == null) {
             return null;
         }
-        int stage = shipData.contains("FlightStage") ? Math.min(shipData.getInt("FlightStage"), design.stageCount() - 1) : -2;
-        if (stage < -1) {
-            stage = ShipFlightState.initialStage(design);
-        }
+        int stage = ShipFlightState.restoredStage(design, AssembledShipEntity.readFlightStage(shipData));
         var source = design.sourceNodes();
         var damage = AssembledShipEntity.readDamagedParts(shipData);
+        var docking = AssembledShipEntity.readSavedDockingState(registries, shipData, source);
         return new OrbitalShipPropulsion(shipData, design, stage, ShipPropellantData.read(shipData, source),
-                source == null ? damage : source.remap(damage));
+                source == null ? damage : source.remap(damage), docking);
     }
 
     public VacuumPropulsion propulsion() {
@@ -108,7 +107,7 @@ public final class OrbitalShipPropulsion {
         }
         var groups = StagePerformance.tankGroups(design);
         var damage = ship.damagedParts();
-        int stage = ship.activeStage();
+        var ignited = ship.ignitedNodes();
         var engineGroups = new VacuumPropulsion.Builder(groups.length);
         double[] groupFuel = new double[groups.length];
         double dryMass = 0;
@@ -122,7 +121,7 @@ public final class OrbitalShipPropulsion {
                 double tank = StagePerformance.fuelCapacity(node);
                 groupFuel[groups[index]] += tank;
                 capacity += tank;
-                if (ShipFlightState.hasIgnited(node.engineStage(), stage)) {
+                if (ignited.get(index)) {
                     StagePerformance.addVacuumEngines(engineGroups, groups[index], node);
                 }
             }
