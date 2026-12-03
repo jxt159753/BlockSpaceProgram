@@ -15,6 +15,7 @@ import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.Handle;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.ManeuverHit;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.MarkerKey;
 import io.github.jxt159753.blockspaceprogram.orbit.CelestialBody;
+import io.github.jxt159753.blockspaceprogram.orbit.FlightTrajectory;
 import io.github.jxt159753.blockspaceprogram.orbit.ManeuverBudget;
 import io.github.jxt159753.blockspaceprogram.orbit.ManeuverNode;
 import io.github.jxt159753.blockspaceprogram.orbit.Orbit;
@@ -27,11 +28,15 @@ import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Kind;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Track;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapOrbits;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalNetworking;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalNetworking.RegionContacts;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalPlanner;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSavedData;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSavedData.ManeuverResult;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalShipView;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSystem;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalTimeWarp;
+import io.github.jxt159753.blockspaceprogram.orbit.RemoteControlNetworking;
+import io.github.jxt159753.blockspaceprogram.orbit.RemoteControlSession.Status;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -90,6 +95,7 @@ final class OrbitalMapScreen extends Screen {
     private final EditBox[] fields = new EditBox[AXES.length];
     private Map<UUID, OrbitalShipView> lastShips = Map.of();
     @Nullable private OrbitalMapShip lastLiveShip;
+    @Nullable private RegionContacts lastContacts;
     @Nullable private OrbitalSystem lastSystem;
     private double lastForecast = Double.NEGATIVE_INFINITY;
     private Rect mapBounds;
@@ -109,6 +115,9 @@ final class OrbitalMapScreen extends Screen {
     private Button executeButton;
     private Button cancelButton;
     private Button removeShipButton;
+    private Button remoteControlButton;
+    private Status remoteControlStatus = Status.HIDDEN;
+    private int remoteQueryDelay;
     private Button automaticButton;
     private Button jumpNodeButton;
     private Button jumpApoapsisButton;
@@ -209,6 +218,9 @@ final class OrbitalMapScreen extends Screen {
         cancelButton = addPanelButton("cancel_button", 0, () -> send(Optional.empty()));
         removeShipButton = addWidget(Button.builder(text("remove_ship"), button -> requestShipRemoval())
                 .bounds(panelLeft + PANEL_PADDING, 0, panelWidth - 2 * PANEL_PADDING, BUTTON_HEIGHT).build());
+        remoteControlButton = addWidget(Button.builder(Component.translatable("remote.blockspaceprogram.start"),
+                button -> beginRemoteControl())
+                .bounds(panelLeft + PANEL_PADDING, 0, panelWidth - 2 * PANEL_PADDING, BUTTON_HEIGHT).build());
         addMapButton("overview", 0, BUTTON_Y, () -> scene.focus(null));
         focusShipButton = addMapButton("focus_ship", 1, BUTTON_Y, () -> scene.focus(new Contact(null, selectedShip)));
         addMapButton("focus_body", 2, BUTTON_Y, this::focusBody);
@@ -281,6 +293,9 @@ final class OrbitalMapScreen extends Screen {
         if (fuelRequestDelay > 0) {
             fuelRequestDelay--;
         }
+        if (remoteQueryDelay > 0) {
+            remoteQueryDelay--;
+        }
         refresh(false);
     }
 
@@ -288,11 +303,21 @@ final class OrbitalMapScreen extends Screen {
         var system = ClientOrbitalState.system();
         var stored = ClientOrbitalState.ships();
         var live = ClientOrbitalState.liveShip();
-        boolean shipsChanged = !lastShips.equals(stored) || lastLiveShip != live;
+        var contacts = RemoteControlClient.supported() ? OrbitalRegionClient.mapContacts(minecraft.level) : null;
+        boolean shipsChanged = !lastShips.equals(stored) || lastLiveShip != live || lastContacts != contacts;
         if (shipsChanged) {
             ships.clear();
             lastShips = Map.copyOf(stored);
             lastShips.forEach((id, view) -> ships.put(id, OrbitalMapShip.stored(view)));
+            lastContacts = contacts;
+            if (contacts != null) {
+                double seconds = contacts.orbitTicks() / (double) OrbitalSavedData.TICKS_PER_SECOND;
+                for (var contact : contacts.ships()) {
+                    var body = system.centerAt(contact.state().position(), seconds);
+                    var sample = new FlightTrajectory(contact.id(), body.id(), contacts.orbitTicks(), contact.state());
+                    ships.putIfAbsent(contact.id(), OrbitalMapShip.live(system, body, sample));
+                }
+            }
             if (live != null) {
                 UUID id = live.sample().ship();
                 ships.put(id, live);
@@ -312,7 +337,7 @@ final class OrbitalMapScreen extends Screen {
             draft = null;
         }
         double now = ClientOrbitalState.orbitSeconds(0);
-        livePlan = selected != null && selected.isLive() ? ClientOrbitalState.maneuverPlan(selectedShip) : null;
+        livePlan = selected != null && selected == live ? ClientOrbitalState.maneuverPlan(selectedShip) : null;
         var single = selected == null ? null : armed == null ? draft : armed;
         burns = livePlan != null ? livePlan.burns() : single == null ? List.of() : List.of(single);
         if (selectedBurn == null || !burns.contains(selectedBurn)) {
@@ -335,7 +360,7 @@ final class OrbitalMapScreen extends Screen {
         int index = selectedBurn == null ? -1 : burns.indexOf(selectedBurn);
         previousNode.active = index > 0;
         nextNode.active = index >= 0 && index < burns.size() - 1;
-        executeButton.visible = selected != null && livePlan == null && armed == null;
+        executeButton.visible = selected != null && !selected.isLive() && armed == null;
         executeButton.active = executeButton.visible && !awaitingServer && draft != null && draft.seconds() > now
                 && forecast != null && forecast.preview() != null && !forecast.preview().legs().isEmpty()
                 && budget != null && budget.supplied() && budget.seconds() > 0 && !propulsion.thrustCancels();
@@ -352,6 +377,7 @@ final class OrbitalMapScreen extends Screen {
         }
         removeShipButton.setMessage(text(confirmingRemoval ? "confirm_remove_ship" : "remove_ship"));
         removeShipButton.setTooltip(Tooltip.create(text("remove_ship_tip")));
+        refreshRemoteControlButton(selected);
         refreshJumpButtons(selected, now);
         refreshFields(now);
     }
@@ -372,7 +398,7 @@ final class OrbitalMapScreen extends Screen {
             case MULTIPLAYER -> "warp_multiplayer";
             case NOT_COASTING -> "warp_coast";
             case BUSY -> "warp_busy";
-            case STARTED -> selected != null && selected.isLive() ? null : "warp_select_live";
+            case STARTED -> selected != null && selected == lastLiveShip ? null : "warp_select_live";
             default -> "warp_in_orbit";
         };
         updateJumpButton(jumpNodeButton, nodeJumpSeconds(), now, blocked, "warp_node_tip", "warp_no_node");
@@ -575,6 +601,9 @@ final class OrbitalMapScreen extends Screen {
         var system = ClientOrbitalState.system();
         var selected = selectedView();
         drawShip(layout, system, selected, now);
+        if (remoteControlButton.visible) {
+            layout.controls(BUTTON_HEIGHT, remoteControlButton);
+        }
         if (removeShipButton.visible) {
             layout.controls(BUTTON_HEIGHT, removeShipButton);
         }
@@ -674,7 +703,7 @@ final class OrbitalMapScreen extends Screen {
     }
 
     private void drawNodeEditor(PanelLayout layout, double now, @Nullable OrbitalMapShip selected) {
-        if (selected == null) {
+        if (selected == null || selected.isLive() && livePlan == null) {
             return;
         }
         boolean live = selected.isLive();
@@ -1127,6 +1156,8 @@ final class OrbitalMapScreen extends Screen {
         removalFeedback = null;
         removalConfirmationUntil = Long.MIN_VALUE;
         awaitingRemoval = false;
+        remoteControlStatus = Status.HIDDEN;
+        remoteQueryDelay = 0;
         selectedMarker = null;
         awaitingServer = false;
         lastForecast = Double.NEGATIVE_INFINITY;
@@ -1137,6 +1168,10 @@ final class OrbitalMapScreen extends Screen {
     }
 
     private boolean canAdd(double seconds) {
+        var selected = selectedView();
+        if (selected != null && selected.isLive() && livePlan == null) {
+            return false;
+        }
         return livePlan == null || burns.size() < MAX_NODES
                 && burns.stream().noneMatch(burn -> Math.abs(burn.seconds() - seconds) < MIN_NODE_GAP);
     }
@@ -1311,6 +1346,31 @@ final class OrbitalMapScreen extends Screen {
         removalConfirmationUntil = confirming ? minecraft.level.getGameTime() + 60 : Long.MIN_VALUE;
         removalFeedback = message;
         refresh(false);
+    }
+
+    private void refreshRemoteControlButton(@Nullable OrbitalMapShip selected) {
+        boolean canQuery = selected != null && RemoteControlClient.supported();
+        if (canQuery && remoteQueryDelay == 0) {
+            RemoteControlNetworking.request(selectedShip, false);
+            remoteQueryDelay = 20;
+        }
+        remoteControlButton.visible = canQuery && remoteControlStatus != Status.HIDDEN;
+        remoteControlButton.active = remoteControlStatus == Status.READY;
+        remoteControlButton.setTooltip(Tooltip.create(remoteControlStatus.message()));
+    }
+
+    void receiveRemoteControlStatus(UUID id, Status status) {
+        if (selectedShipEquals(id)) {
+            remoteControlStatus = status;
+            refreshRemoteControlButton(selectedView());
+        }
+    }
+
+    private void beginRemoteControl() {
+        if (remoteControlButton.visible && remoteControlButton.active && selectedShip != null) {
+            RemoteControlNetworking.request(selectedShip, true);
+            onClose();
+        }
     }
 
     void receiveFuel(FuelTransferNetworking.Snapshot snapshot) {

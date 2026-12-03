@@ -98,6 +98,10 @@ public final class ShipFlightControls {
 
     void disconnect(Quaterniondc orientation) {
         remote = null;
+        holdAtZeroThrottle(orientation);
+    }
+
+    void holdAtZeroThrottle(Quaterniondc orientation) {
         cutThrottle();
         setAttitudeMode(AttitudeMode.HOLD, orientation);
         directTranslation.zero();
