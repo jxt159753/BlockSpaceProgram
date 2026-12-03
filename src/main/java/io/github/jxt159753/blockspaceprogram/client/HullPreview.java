@@ -33,7 +33,9 @@ final class HullPreview {
     private static final Direction[] SIDES = Direction.values();
     private static final int[] FAIRING_COLORS = {0xFFFF71A8, 0xFF85EC74};
 
-    private final PartBlockView blocks;
+    private static final int SECTION_SIZE = 8;
+    private static final int MODEL_NEIGHBOR_RANGE = 2;
+    private final List<Section> sections;
     private final PartMeshRenderer.HullAppearance appearance;
     private final List<ShipDesign.Node> fairingNodes;
     private final List<List<AABB>> nodeBounds = new ArrayList<>();
@@ -75,9 +77,7 @@ final class HullPreview {
             });
             nodeBounds.add(bounds);
         }
-        var bounds = design.bounds();
-        int minY = Mth.floor(bounds.minY);
-        this.blocks = new PartBlockView(states, minY, Mth.ceil(bounds.maxY) - minY);
+        sections = sections(states);
         this.outlines = outlineEdges(owners);
         var staged = new ArrayList<ShipDesign.CutFace>();
         for (var link : design.links()) {
@@ -139,6 +139,68 @@ final class HullPreview {
         }
         if (fairingError) {
             separations.removeIf(bypasses::contains);
+        }
+    }
+
+    /** Keep cached meshes for the sections outside the edit and its model-neighbor range. */
+    private static List<Section> sections(List<HullBlock> blocks) {
+        var contents = new LinkedHashMap<BlockPos, List<HullBlock>>();
+        var neighbors = new HashMap<BlockPos, List<HullBlock>>();
+        blocks.sort(java.util.Comparator.comparing(HullBlock::pos));
+        for (var block : blocks) {
+            var section = sectionAt(block.pos());
+            contents.computeIfAbsent(section, key -> new ArrayList<>()).add(block);
+        }
+        for (var block : blocks) {
+            var pos = block.pos();
+            var own = sectionAt(pos);
+            var min = sectionAt(pos.offset(-MODEL_NEIGHBOR_RANGE, -MODEL_NEIGHBOR_RANGE, -MODEL_NEIGHBOR_RANGE));
+            var max = sectionAt(pos.offset(MODEL_NEIGHBOR_RANGE, MODEL_NEIGHBOR_RANGE, MODEL_NEIGHBOR_RANGE));
+            for (int y = min.getY(); y <= max.getY(); y++) {
+                for (int z = min.getZ(); z <= max.getZ(); z++) {
+                    for (int x = min.getX(); x <= max.getX(); x++) {
+                        var section = new BlockPos(x, y, z);
+                        if (!section.equals(own) && contents.containsKey(section)) {
+                            neighbors.computeIfAbsent(section, key -> new ArrayList<>()).add(block);
+                        }
+                    }
+                }
+            }
+        }
+        return contents.entrySet().stream().map(entry -> {
+            var key = new SectionKey(List.copyOf(entry.getValue()), List.copyOf(neighbors.getOrDefault(entry.getKey(), List.of())));
+            int y = entry.getKey().getY() * SECTION_SIZE - MODEL_NEIGHBOR_RANGE;
+            return new Section(key, new PartBlockView(key.blocks, key.neighbors, y, SECTION_SIZE + 2 * MODEL_NEIGHBOR_RANGE));
+        }).toList();
+    }
+
+    private static BlockPos sectionAt(BlockPos pos) {
+        return new BlockPos(Math.floorDiv(pos.getX(), SECTION_SIZE), Math.floorDiv(pos.getY(), SECTION_SIZE),
+                Math.floorDiv(pos.getZ(), SECTION_SIZE));
+    }
+
+    private record Section(SectionKey key, PartBlockView view) {}
+
+    private static final class SectionKey {
+        private final List<HullBlock> blocks;
+        private final List<HullBlock> neighbors;
+        private final int hash;
+
+        private SectionKey(List<HullBlock> blocks, List<HullBlock> neighbors) {
+            this.blocks = blocks;
+            this.neighbors = neighbors;
+            this.hash = 31 * blocks.hashCode() + neighbors.hashCode();
+        }
+
+        @Override
+        public int hashCode() {
+            return hash;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof SectionKey key && hash == key.hash
+                    && blocks.equals(key.blocks) && neighbors.equals(key.neighbors);
         }
     }
 
@@ -208,7 +270,11 @@ final class HullPreview {
     }
 
     void renderBlocks(PoseStack pose, MultiBufferSource buffers) {
-        PartMeshRenderer.renderBlocks(blocks, pose, buffers, LightTexture.FULL_BRIGHT);
+        for (var section : sections) {
+            var key = section.key();
+            PartMeshRenderer.renderBlocks(section.view(), key, key.blocks.size() + key.neighbors.size(), pose,
+                    buffers, LightTexture.FULL_BRIGHT);
+        }
         PartMeshRenderer.renderSmoothTanks(appearance.tanks(), pose, buffers, node -> LightTexture.FULL_BRIGHT);
         for (var node : fairingNodes) {
             PartMeshRenderer.renderFairing(node, pose, buffers, LightTexture.FULL_BRIGHT);

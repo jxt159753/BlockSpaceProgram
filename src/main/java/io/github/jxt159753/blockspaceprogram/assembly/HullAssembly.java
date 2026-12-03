@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction.Axis;
@@ -74,24 +75,10 @@ public final class HullAssembly {
             return new Inspection(null, rejection);
         }
 
-        var partition = split(structure, start, seams, level.getHeight());
-        if (partition.regions().size() > ShipDesign.MAX_HULL_NODES) {
-            return Inspection.rejected("hull_node_limit", ShipDesign.MAX_HULL_NODES);
-        }
-        List<HullRegion> regions;
-        try {
-            regions = partition.regions().stream().map(region -> HullRegion.capture(region, start, click)).toList();
-        } catch (ModularEngines.SharedNozzle error) {
-            return new Inspection(null, Component.translatable("assembly.blockspaceprogram.hull_shared_nozzle"));
-        } catch (ModularEngines.InvalidChamberSquare error) {
-            return new Inspection(null, error.message());
-        } catch (IllegalStateException error) {
-            return Inspection.rejected("hull_mass");
-        }
         Vec3 origin = Vec3.atLowerCornerOf(start);
-        AABB bounds = regions.stream().map(HullRegion::bounds).reduce(AABB::minmax).orElseThrow().move(origin);
+        AABB bounds = structure.keySet().stream().map(AABB::new).reduce(AABB::minmax).orElseThrow();
         var data = WorldAssembly.get(level);
-        var contacts = new LinkedHashMap<PlacedPartEntity, Contact>();
+        var contacts = new LinkedHashMap<PlacedPartEntity, HullContact>();
         var groups = new LinkedHashMap<WorldAssembly.Group, List<PlacedPartEntity>>();
         // The query must include the origins of parts whose bounds reach the hull.
         var nearbyParts = level.getEntitiesOfClass(PlacedPartEntity.class, bounds.inflate(Part.MAX_EXTENT),
@@ -129,69 +116,122 @@ public final class HullAssembly {
             }
         }
         var parts = groups.values().stream().flatMap(List::stream).toList();
-        var structureDesign = design(regions, partition, start, origin, contacts, groups, parts, wrapping);
-        var envelopes = EnvelopeFairings.attach(structureDesign, structure, start, seams);
+        var attached = worldParts(parts, contacts, groups, origin, wrapping);
+        var layout = build(structure, start, click, attached, seams, level.getHeight(), ShipDesign.MAX_HULL_NODES, true,
+                wrapping::fold, (marker, shell, cells, blocked) ->
+                        NoseConeAssembly.findWorldObstructions(level, start, wrapping, marker, shell, cells, blocked));
+        var design = layout.design();
+        if (design == null) {
+            return new Inspection(null, layout.error());
+        }
+        if (design.flightLayoutBytes(level.registryAccess()) > ShipDesign.MAX_FLIGHT_LAYOUT_BYTES) {
+            return Inspection.rejected("hull_layout_limit");
+        }
+        return new Inspection(new Snapshot(design, structure, groups, parts, attached.design().nodes(),
+                layout.partition().bypass(), layout.seams(), layout.interstages(), layout.noseObstructions(),
+                layout.noseWarning()), layout.error());
+    }
+
+    /** Builds the same hull graph for a surveyed world and for an assembly table. */
+    static Layout build(Map<BlockPos, BlockState> structure, BlockPos origin, Vec3 selection,
+            AttachedParts parts, Map<BlockPos, Axis> seams, int maxHeight, int maxHullNodes, boolean requireCommand,
+            UnaryOperator<BlockPos> displayPosition, NoseConeAssembly.Obstructions obstructions) {
+        var partition = split(structure, origin, seams, maxHeight);
+        if (partition.regions().size() > maxHullNodes
+                || parts.design().nodes().size() + partition.regions().size() > ShipDesign.MAX_ASSEMBLY_NODES) {
+            return Layout.rejected(message("hull_node_limit", maxHullNodes));
+        }
+        List<HullRegion> regions;
+        try {
+            regions = partition.regions().stream().map(region -> HullRegion.capture(region, origin, selection)).toList();
+        } catch (ModularEngines.SharedNozzle error) {
+            return Layout.rejected(message("hull_shared_nozzle"));
+        } catch (ModularEngines.InvalidChamberSquare error) {
+            return Layout.rejected(error.message());
+        } catch (IllegalStateException error) {
+            return Layout.rejected(message("hull_mass"));
+        }
+        var envelopes = EnvelopeFairings.attach(design(regions, partition, origin, parts), structure, origin, seams);
         var noses = NoseConeAssembly.attach(envelopes.design(), structure, partition.owners(), partition.absorbedNoses(),
-                parts.size(), level, start);
+                parts.design().nodes().size(), origin, maxHeight, displayPosition, obstructions);
         var raw = noses.design();
         var fairings = HullFairings.groups(raw);
         var fairingProblem = fairings.stream().filter(group -> !group.valid()).findFirst().orElse(null);
-        Component fairingRejection = fairingProblem == null ? null : message(fairingProblem.error(),
-                wrapping.fold(start.offset(fairingProblem.warnings().getFirst().block())).toShortString());
-        if (fairingRejection == null && envelopes.problem() != null) {
+        Component warning = fairingProblem == null ? null : message(fairingProblem.error(),
+                displayPosition.apply(origin.offset(fairingProblem.warnings().getFirst().block())).toShortString());
+        if (warning == null && envelopes.problem() != null) {
             var problem = envelopes.problem();
-            var position = wrapping.fold(start.offset(problem.block())).toShortString();
-            fairingRejection = problem.lift() > 0 ? message(problem.key(), position, problem.lift())
-                    : message(problem.key(), position);
+            var position = displayPosition.apply(origin.offset(problem.block())).toShortString();
+            warning = problem.lift() > 0 ? message(problem.key(), position, problem.lift()) : message(problem.key(), position);
         }
-        Component layoutRejection = fairingRejection == null ? noses.error() : fairingRejection;
-        int root = closestCommandNode(raw.nodes(), click.subtract(origin));
-        if (root < 0 && layoutRejection == null) {
-            return Inspection.rejected("hull_root");
+        Component layoutRejection = warning == null ? noses.error() : warning;
+        int root = closestCommandNode(raw.nodes(), selection.subtract(Vec3.atLowerCornerOf(origin)));
+        if (root < 0) {
+            if (requireCommand && layoutRejection == null) {
+                return Layout.rejected(message("hull_root"));
+            }
+            var anchorRegion = partition.owners().get(BlockPos.containing(selection));
+            if (!requireCommand && anchorRegion != null) {
+                root = parts.design().nodes().size() + anchorRegion;
+            }
         }
         var order = new ArrayList<>(IntStream.range(0, raw.nodes().size()).boxed().toList());
         if (root > 0) {
             order.remove(root);
             order.addFirst(root);
         }
+        if (order.isEmpty()) {
+            return Layout.rejected(layoutRejection == null ? message("hull_start") : layoutRejection);
+        }
         var design = defaultStages(raw.subset(order, Set.of(), BlockPos.ZERO));
         if (design.stageCount() > ShipDesign.MAX_STAGES) {
-            return Inspection.rejected("hull_invalid_stages");
+            return Layout.rejected(message("hull_invalid_stages"));
         }
-        if (layoutRejection != null && !design.isValidLayout()) {
-            return new Inspection(null, layoutRejection);
-        }
-        if (layoutRejection == null && !design.isValid()) {
+        if (!design.isValidLayout()) {
+            if (layoutRejection != null) {
+                return Layout.rejected(layoutRejection);
+            }
             var reachable = new BitSet(order.size());
             design.tree(Set.of()).forEach(branch -> reachable.set(branch.node()));
             for (int node = reachable.nextClearBit(0); node < order.size(); node = reachable.nextClearBit(node + 1)) {
-                int region = order.get(node) - parts.size();
-                if (region >= 0) {
+                int region = order.get(node) - parts.design().nodes().size();
+                if (region >= 0 && region < partition.regions().size()) {
                     var block = partition.regions().get(region).keySet().iterator().next();
-                    return Inspection.rejected("hull_disconnected", wrapping.fold(block).toShortString());
+                    return Layout.rejected(message("hull_disconnected", displayPosition.apply(block).toShortString()));
                 }
             }
-            return Inspection.rejected("world_group");
-        }
-        if (design.flightLayoutBytes(level.registryAccess()) > ShipDesign.MAX_FLIGHT_LAYOUT_BYTES) {
-            return Inspection.rejected("hull_layout_limit");
+            return Layout.rejected(message("world_group"));
         }
         var appliedSeams = new HashMap<BlockPos, Axis>();
-        if (!seams.isEmpty()) {
-            for (var fairing : fairings) {
-                if (fairing.axis() != null) {
-                    var id = fairing.id(raw);
-                    var alternative = HullFairings.ejectionAxis(fairing.axis(), null);
-                    if (seams.get(id) == alternative) {
-                        appliedSeams.put(id, alternative);
-                    }
+        for (var fairing : fairings) {
+            if (fairing.axis() != null) {
+                var id = fairing.id(raw);
+                Axis alternate = HullFairings.ejectionAxis(fairing.axis(), null);
+                if (seams.get(id) == alternate) {
+                    appliedSeams.put(id, alternate);
                 }
             }
         }
-        var interstages = Interstage.find(design, structure, start);
-        return new Inspection(new Snapshot(design, structure, groups, parts, structureDesign.nodes().subList(0, parts.size()),
-                partition.bypass(), Map.copyOf(appliedSeams), interstages, noses.blocked(), noses.warning()),
-                layoutRejection);
+        return new Layout(design, partition, Interstage.find(design, structure, origin), noses.blocked(),
+                noses.warning(), layoutRejection, Map.copyOf(appliedSeams));
+    }
+
+    record HullContact(BlockPos block, Vec3 point, Direction normal, int marker) {}
+
+    record AttachedParts(ShipDesign design, Map<Integer, HullContact> contacts) {
+        static final AttachedParts EMPTY = new AttachedParts(ShipDesign.EMPTY, Map.of());
+    }
+
+    record Layout(@Nullable ShipDesign design, @Nullable Partition partition, List<Interstage.Option> interstages,
+                  List<BlockPos> noseObstructions, @Nullable Component noseWarning, @Nullable Component error,
+                  Map<BlockPos, Axis> seams) {
+        static Layout rejected(Component error) {
+            return new Layout(null, null, List.of(), List.of(), null, error, Map.of());
+        }
+
+        Interstage.Preview withInterstages(ShipDesign staged, Set<BlockPos> disabled) {
+            return Interstage.preview(staged, interstages, disabled);
+        }
     }
 
     @Nullable
@@ -319,10 +359,10 @@ public final class HullAssembly {
     }
 
     @Nullable
-    private static Contact contact(ServerLevel level, AABB box, Map<BlockPos, BlockState> structure, BlockPos origin,
+    private static HullContact contact(ServerLevel level, AABB box, Map<BlockPos, BlockState> structure, BlockPos origin,
             Node part, List<Link> groupLinks, int member, boolean hasFairing) {
-        Contact rigid = null;
-        Contact separable = null;
+        HullContact rigid = null;
+        HullContact separable = null;
         for (BlockPos cell : WorldPartPlacement.coveredBlocks(box)) {
             for (Direction normal : Direction.values()) {
                 BlockPos block = cell.relative(normal.getOpposite());
@@ -337,7 +377,7 @@ public final class HullAssembly {
                         int index = marker;
                         Vec3 face = ShipPlacement.hullSeparatorContact(part, marker, local, normal);
                         if (face != null && groupLinks.stream().noneMatch(link -> link.uses(member, index))) {
-                            separable = new Contact(block, face, normal, marker);
+                            separable = new HullContact(block, face, normal, marker);
                             if (panel || !hasFairing) {
                                 return separable;
                             }
@@ -346,7 +386,7 @@ public final class HullAssembly {
                     }
                 }
                 if ((panel || rigid == null) && ShipPlacement.fitsHullFace(part, local, normal)) {
-                    rigid = new Contact(block, Vec3.atCenterOf(local).relative(normal, 0.5), normal, -1);
+                    rigid = new HullContact(block, Vec3.atCenterOf(local).relative(normal, 0.5), normal, -1);
                     if (panel) {
                         return rigid;
                     }
@@ -356,9 +396,8 @@ public final class HullAssembly {
         return separable == null ? rigid : separable;
     }
 
-    private static ShipDesign design(List<HullRegion> regions, Partition partition, BlockPos start, Vec3 origin,
-            Map<PlacedPartEntity, Contact> contacts,
-            Map<WorldAssembly.Group, List<PlacedPartEntity>> groups, List<PlacedPartEntity> parts, WorldWrapping.XAxis wrapping) {
+    private static AttachedParts worldParts(List<PlacedPartEntity> parts, Map<PlacedPartEntity, HullContact> contacts,
+            Map<WorldAssembly.Group, List<PlacedPartEntity>> groups, Vec3 origin, WorldWrapping.XAxis wrapping) {
         // The hull uses the world's whole-block grid. The root pod can sit on the quarter-block grid.
         var nodes = new ArrayList<Node>(java.util.Collections.nCopies(parts.size(), null));
         var links = new ArrayList<Link>();
@@ -375,6 +414,14 @@ public final class HullAssembly {
             links.addAll(ShipDesign.remapLinks(group.getKey().links(), indices, Set.of()));
             stages = Math.max(stages, group.getKey().stageCount());
         }
+        var attachments = new LinkedHashMap<Integer, HullContact>();
+        contacts.forEach((part, contact) -> attachments.put(parts.indexOf(part), contact));
+        return new AttachedParts(new ShipDesign(nodes, links, stages), attachments);
+    }
+
+    private static ShipDesign design(List<HullRegion> regions, Partition partition, BlockPos start, AttachedParts parts) {
+        var nodes = new ArrayList<>(parts.design().nodes());
+        var links = new ArrayList<>(parts.design().links());
         int hullOffset = nodes.size();
         for (int index = 0; index < regions.size(); index++) {
             nodes.add(Node.hull(regions.get(index), BlockPos.ZERO)
@@ -387,8 +434,8 @@ public final class HullAssembly {
             var second = new Endpoint(hullOffset + pair.second(), -1, anchor.normal().getOpposite(), anchor.center());
             links.add(new Link(first, second, true, true, 0, local));
         });
-        for (var contact : contacts.entrySet()) {
-            int index = parts.indexOf(contact.getKey());
+        for (var contact : parts.contacts().entrySet()) {
+            int index = contact.getKey();
             var node = nodes.get(index);
             var face = contact.getValue();
             Direction normal = face.normal();
@@ -399,7 +446,7 @@ public final class HullAssembly {
             boolean separable = face.marker() >= 0;
             links.add(new Link(hull, attached, true, separable, separable ? 0 : -1));
         }
-        return new ShipDesign(nodes, links, stages);
+        return new ShipDesign(nodes, links, parts.design().stageCount());
     }
 
     private static PartPose pose(PlacedPartEntity part, Vec3 origin, WorldWrapping.XAxis wrapping) {
@@ -712,7 +759,7 @@ public final class HullAssembly {
         return true;
     }
 
-    private static int closestCommandNode(List<Node> nodes, Vec3 click) {
+    static int closestCommandNode(List<Node> nodes, Vec3 click) {
         int closest = -1;
         double nearest = Double.POSITIVE_INFINITY;
         for (int i = 0; i < nodes.size(); i++) {
@@ -844,8 +891,6 @@ public final class HullAssembly {
                     Map<WorldAssembly.Group, List<PlacedPartEntity>> groups, List<PlacedPartEntity> parts,
                     List<Node> partNodes, @Nullable BlockPos bypass, Map<BlockPos, Axis> fairingSeams,
                     List<Interstage.Option> interstages, List<BlockPos> noseObstructions, @Nullable Component noseWarning) {}
-
-    private record Contact(BlockPos block, Vec3 point, Direction normal, int marker) {}
 
     private static final class Cell {
         private final BlockPos pos;

@@ -8,6 +8,7 @@ import com.mojang.serialization.Decoder;
 import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout.PartBox;
+import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
 import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import io.github.jxt159753.blockspaceprogram.part.Part;
@@ -485,7 +486,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
 
     public record Link(Endpoint first, Endpoint second, boolean surface, boolean separable, int separationStage,
                        List<CutFace> cutFaces) {
-        private static final Codec<Link> FLIGHT_CODEC = RecordCodecBuilder.create(instance -> instance.group(
+        static final Codec<Link> FLIGHT_CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Endpoint.CODEC.fieldOf("first").forGetter(Link::first),
                 Endpoint.CODEC.fieldOf("second").forGetter(Link::second),
                 Codec.BOOL.optionalFieldOf("surface", false).forGetter(Link::surface),
@@ -587,7 +588,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
 
     boolean withinAssemblyLimits() {
         boolean hasHull = hasHull();
-        return nodes.size() <= MAX_ASSEMBLY_NODES && partCount() <= MAX_PARTS && hullNodeCount() <= MAX_HULL_NODES
+        return nodes.size() <= MAX_ASSEMBLY_NODES && partCount() <= MAX_PARTS
                 && stageCount <= MAX_STAGES && links.size() <= (hasHull ? MAX_ASSEMBLY_NODE_LINKS : MAX_LINKS)
                 && (hasHull || nodes.stream().allMatch(node -> node.pose().valid()));
     }
@@ -644,7 +645,10 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
                 continue;
             }
             if (hulls != 0) {
-                for (BlockPos pos : PartBox.fromPart(node.part(), node.pose().origin(), node.pose().rotation()).coveredCells()) {
+                var occupied = node.part().proceduralTank().isPresent()
+                        ? ShipCollisionLayout.rasterize(node.part(), node.pose().origin(), node.pose().rotation()).keySet()
+                        : PartBox.fromPart(node.part(), node.pose().origin(), node.pose().rotation()).coveredCells();
+                for (BlockPos pos : occupied) {
                     if (hullCells.containsKey(pos)) {
                         return false;
                     }

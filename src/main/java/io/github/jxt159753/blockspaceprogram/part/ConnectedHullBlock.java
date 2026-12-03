@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiPredicate;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
@@ -33,6 +34,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -195,19 +197,41 @@ public abstract class ConnectedHullBlock extends Block {
 
     public static <T extends Comparable<T>> boolean edit(ServerLevel level, Player player,
             Map<BlockPos, BlockState> blocks, Property<T> property, T value) {
-        return edit(level, player, blocks, state -> state.setValue(property, value));
+        return apply(level, player, blocks, changedStates(blocks, state -> state.setValue(property, value)));
     }
 
     public static void editShape(ServerLevel level, Player player, Map<BlockPos, BlockState> blocks, BlockState target) {
+        if (apply(level, player, blocks, shaped(blocks, target))) {
+            player.displayClientMessage(Component.translatable("wrench.blockspaceprogram.shape_changed", nextShape(target).label()), true);
+        }
+    }
+
+    public static Map<BlockPos, BlockState> shaped(Map<BlockPos, BlockState> blocks, BlockState target) {
+        if (target.hasProperty(NoseConeBlock.STYLE)) {
+            return changedStates(blocks, state -> state.setValue(NoseConeBlock.STYLE, state.getValue(NoseConeBlock.STYLE).next()));
+        }
         var targetShape = ((ConnectedHullBlock) target.getBlock()).shapeProperty();
         var next = nextShape(target);
-        boolean changed = edit(level, player, blocks, state -> {
+        return changedStates(blocks, state -> {
             var property = ((ConnectedHullBlock) state.getBlock()).shapeProperty();
             return state.setValue(property, property == targetShape ? next : nextShape(state));
         });
-        if (changed) {
-            player.displayClientMessage(Component.translatable("wrench.blockspaceprogram.shape_changed", next.label()), true);
-        }
+    }
+
+    public static Map<BlockPos, BlockState> painted(Map<BlockPos, BlockState> blocks, DyeColor color) {
+        return changedStates(blocks, state -> state.setValue(COLOR, color));
+    }
+
+    private static Map<BlockPos, BlockState> changedStates(Map<BlockPos, BlockState> blocks,
+            UnaryOperator<BlockState> operation) {
+        var result = new HashMap<BlockPos, BlockState>();
+        blocks.forEach((pos, state) -> {
+            var changed = operation.apply(state);
+            if (changed != state) {
+                result.put(pos, changed);
+            }
+        });
+        return result;
     }
 
     private static Shape nextShape(BlockState state) {
@@ -218,23 +242,23 @@ public abstract class ConnectedHullBlock extends Block {
         };
     }
 
-    private static boolean edit(ServerLevel level, Player player, Map<BlockPos, BlockState> blocks,
-            UnaryOperator<BlockState> operation) {
+    public static boolean apply(ServerLevel level, Player player, Map<BlockPos, BlockState> blocks,
+            Map<BlockPos, BlockState> changes) {
         if (!canEdit(level, player, blocks.keySet())) {
             return false;
         }
         boolean changed = false;
-        for (var entry : blocks.entrySet()) {
-            var state = entry.getValue();
-            var updated = operation.apply(state);
-            if (updated != state) {
-                changed |= level.setBlock(entry.getKey(), updated, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE);
-            }
+        for (var entry : changes.entrySet()) {
+            changed |= level.setBlock(entry.getKey(), entry.getValue(), UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE);
         }
         return changed;
     }
 
     public Selection collect(Level level, BlockPos start, BlockState state, Scope scope, int groupLimit) {
+        return collect(loadedBlocks(level), start, state, scope, groupLimit);
+    }
+
+    public Selection collect(Function<BlockPos, BlockState> lookup, BlockPos start, BlockState state, Scope scope, int groupLimit) {
         if (scope == Scope.SINGLE) {
             return new Selection(Map.of(start, state), null);
         }
@@ -242,16 +266,21 @@ public abstract class ConnectedHullBlock extends Block {
         if (layer && !supportsLayer(state)) {
             return Selection.rejected(Component.translatable("wrench.blockspaceprogram.layer_vertical"));
         }
-        return collect(level, start, state, layer ? HORIZONTAL : DIRECTIONS, layer ? -1 : groupLimit, messagePrefix,
+        return collect(lookup, start, state, layer ? HORIZONTAL : DIRECTIONS, layer ? -1 : groupLimit, messagePrefix,
                 (current, neighbor, side) -> connectsTo(current, neighbor, side) && (!layer || canSelectLayer(neighbor)));
     }
 
     public static Selection collectLayer(Level level, BlockPos start, BlockState state, int limit,
             Predicate<BlockState> allowed, String messagePrefix) {
+        return collectLayer(loadedBlocks(level), start, state, limit, allowed, messagePrefix);
+    }
+
+    public static Selection collectLayer(Function<BlockPos, BlockState> lookup, BlockPos start, BlockState state, int limit,
+            Predicate<BlockState> allowed, String messagePrefix) {
         if (!canSelectLayer(state)) {
             return Selection.rejected(Component.translatable("wrench.blockspaceprogram.layer_vertical"));
         }
-        return collect(level, start, state, HORIZONTAL, limit, messagePrefix,
+        return collect(lookup, start, state, HORIZONTAL, limit, messagePrefix,
                 (current, neighbor, side) -> allowed.test(neighbor) && canSelectLayer(neighbor)
                         && connectsInLayer(current, neighbor, side));
     }
@@ -267,11 +296,23 @@ public abstract class ConnectedHullBlock extends Block {
         return neighbor.is(state.getBlock()) || state.is(TankWallProperties.WALLS) && neighbor.is(TankWallProperties.WALLS);
     }
 
-    private static Selection collect(Level level, BlockPos start, BlockState state, Direction[] directions,
-            int limit, String messagePrefix, Connection connection) {
-        var blocks = new HashMap<BlockPos, BlockState>();
+    private static Function<BlockPos, BlockState> loadedBlocks(Level level) {
         // Use loaded chunks on both sides so previewing or editing never loads terrain.
         var chunks = new Long2ObjectOpenHashMap<LevelChunk>();
+        return pos -> {
+            if (level.isOutsideBuildHeight(pos)) {
+                return Blocks.AIR.defaultBlockState();
+            }
+            int x = SectionPos.blockToSectionCoord(pos.getX());
+            int z = SectionPos.blockToSectionCoord(pos.getZ());
+            var chunk = chunks.computeIfAbsent(ChunkPos.asLong(x, z), key -> level.getChunkSource().getChunkNow(x, z));
+            return chunk == null ? null : chunk.getBlockState(pos);
+        };
+    }
+
+    private static Selection collect(Function<BlockPos, BlockState> lookup, BlockPos start, BlockState state,
+            Direction[] directions, int limit, String messagePrefix, Connection connection) {
+        var blocks = new HashMap<BlockPos, BlockState>();
         var pending = new ArrayDeque<BlockPos>();
         blocks.put(start, state);
         pending.add(start);
@@ -281,21 +322,13 @@ public abstract class ConnectedHullBlock extends Block {
             var current = blocks.get(pos);
             for (var side : directions) {
                 next.setWithOffset(pos, side);
-                if (level.isOutsideBuildHeight(next) || blocks.containsKey(next)) {
+                if (blocks.containsKey(next)) {
                     continue;
                 }
-                int chunkX = SectionPos.blockToSectionCoord(next.getX());
-                int chunkZ = SectionPos.blockToSectionCoord(next.getZ());
-                long chunkKey = ChunkPos.asLong(chunkX, chunkZ);
-                var chunk = chunks.get(chunkKey);
-                if (chunk == null) {
-                    chunk = level.getChunkSource().getChunkNow(chunkX, chunkZ);
-                    if (chunk == null) {
-                        return Selection.rejected(Component.translatable(messagePrefix + ".unloaded"));
-                    }
-                    chunks.put(chunkKey, chunk);
+                var neighbor = lookup.apply(next);
+                if (neighbor == null) {
+                    return Selection.rejected(Component.translatable(messagePrefix + ".unloaded"));
                 }
-                var neighbor = chunk.getBlockState(next);
                 if (!connection.connects(current, neighbor, side)) {
                     continue;
                 }

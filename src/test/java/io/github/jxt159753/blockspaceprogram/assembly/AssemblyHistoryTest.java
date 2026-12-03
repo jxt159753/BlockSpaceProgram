@@ -1,9 +1,9 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertTrue;
 
 import java.util.List;
 import java.util.Map;
@@ -22,23 +22,23 @@ public class AssemblyHistoryTest {
     }
 
     @Test
-    public void restoresSnapshotsAndReportsNextOperationsInOrder() {
+    public void restoresEditsAndReportsNextOperationsInOrder() {
         var history = new AssemblyHistory();
         var first = ShipDesign.EMPTY;
         var second = stages(2);
-        history.record(first, second, "add_stage");
-        history.record(second, first, "remove_stage");
+        record(history, first, second, "add_stage");
+        record(history, second, first, "remove_stage");
 
         assertEquals("remove_stage", history.nextUndo());
         assertEquals("", history.nextRedo());
-        assertSame(second, history.undo(first));
+        assertEquals(second, apply(history.undo(), first));
         assertEquals("add_stage", history.nextUndo());
         assertEquals("remove_stage", history.nextRedo());
-        assertSame(first, history.undo(second));
+        assertEquals(first, apply(history.undo(), second));
         assertEquals("", history.nextUndo());
         assertEquals("add_stage", history.nextRedo());
-        assertSame(second, history.redo(first));
-        assertSame(first, history.redo(second));
+        assertEquals(second, apply(history.redo(), first));
+        assertEquals(first, apply(history.redo(), second));
         assertEquals("", history.nextRedo());
     }
 
@@ -48,22 +48,22 @@ public class AssemblyHistoryTest {
         ShipDesign design = ShipDesign.EMPTY;
         for (int edit = 1; edit <= 70; edit++) {
             ShipDesign next = stages(edit + 1);
-            history.record(design, next, "add_stage");
+            record(history, design, next, "add_stage");
             design = next;
         }
 
         for (int stage = 70; stage >= 7; stage--) {
-            design = history.undo(design);
+            design = apply(history.undo(), design);
             assertEquals(stage, design.stageCount());
         }
         assertEquals("", history.nextUndo());
-        assertSame(design, history.undo(design));
+        assertSame(design, apply(history.undo(), design));
         for (int stage = 8; stage <= 71; stage++) {
-            design = history.redo(design);
+            design = apply(history.redo(), design);
             assertEquals(stage, design.stageCount());
         }
         assertEquals("", history.nextRedo());
-        assertSame(design, history.redo(design));
+        assertSame(design, apply(history.redo(), design));
     }
 
     @Test
@@ -72,19 +72,27 @@ public class AssemblyHistoryTest {
         var first = ShipDesign.EMPTY;
         var second = stages(2);
         var third = stages(3);
-        history.record(first, second, "add_stage");
-        history.record(second, first, "remove_stage");
-        assertSame(second, history.undo(first));
+        record(history, first, second, "add_stage");
+        record(history, second, first, "remove_stage");
+        assertEquals(second, apply(history.undo(), first));
 
-        assertFalse(history.record(second, stages(2), "load"));
+        assertNull(record(history, second, stages(2), "load"));
         assertEquals("remove_stage", history.nextRedo());
-        assertTrue(history.record(second, third, "add_stage"));
+        assertNotNull(record(history, second, third, "add_stage"));
         assertEquals("", history.nextRedo());
 
-        assertSame(second, history.undo(third));
+        assertEquals(second, apply(history.undo(), third));
         history.clear();
         assertEquals("", history.nextUndo());
         assertEquals("", history.nextRedo());
+    }
+
+    private static AssemblyDesignPatch record(AssemblyHistory history, ShipDesign before, ShipDesign after, String operation) {
+        return history.record(before, after, AssemblyDraft.Editor.EMPTY, AssemblyDraft.Editor.EMPTY, operation);
+    }
+
+    private static ShipDesign apply(AssemblyHistory.Change change, ShipDesign design) {
+        return change == null ? design : change.patch().apply(design);
     }
 
     private static ShipDesign stages(int count) {

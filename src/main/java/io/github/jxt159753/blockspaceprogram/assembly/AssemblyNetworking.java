@@ -11,6 +11,7 @@ import io.github.jxt159753.blockspaceprogram.client.SeatedPlayerRotation;
 import io.github.jxt159753.blockspaceprogram.client.ShipExplosionEffects;
 import io.github.jxt159753.blockspaceprogram.client.ShipFlightClient;
 import io.github.jxt159753.blockspaceprogram.client.ShipWrenchClient;
+import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import io.netty.buffer.ByteBuf;
 import java.util.ArrayList;
@@ -38,6 +39,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.extensions.ICommonPacketListener;
@@ -167,6 +169,20 @@ public final class AssemblyNetworking {
                 if (menu != null) {
                     menu.edit(player, payload);
                 }
+            }
+        });
+        registrar.optional().playToServer(HullEdit.TYPE, HullEdit.CODEC, (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player) {
+                var menu = activeMenu(player, payload.container(), payload.revision());
+                if (menu != null) {
+                    menu.editHull(player, payload.slot(), payload.request());
+                }
+            }
+        });
+        registrar.optional().playToClient(TableState.TYPE, TableState.CODEC, (payload, context) -> {
+            if (context.player().containerMenu instanceof AssemblyMenu menu
+                    && menu.containerId == payload.state().container() && !menu.isWorldAssembly()) {
+                menu.receive(payload);
             }
         });
         registrar.optional().playToServer(Clear.TYPE, Clear.CODEC, (payload, context) -> {
@@ -503,7 +519,7 @@ public final class AssemblyNetworking {
     }
 
     public enum Action {
-        REMOVE, ADD_STAGE, REMOVE_STAGE, MOVE_ENGINE, MOVE_SEPARATOR, SAVE, LOAD, ASSEMBLE, MOVE_PARACHUTE, UNDO, REDO
+        REMOVE, ADD_STAGE, REMOVE_STAGE, MOVE_ENGINE, MOVE_SEPARATOR, SAVE, LOAD, ASSEMBLE, MOVE_PARACHUTE, UNDO, REDO, OVERWRITE
     }
 
     public record Place(int container, int revision, int slot, ShipPlacement.Request request) implements CustomPacketPayload {
@@ -545,6 +561,55 @@ public final class AssemblyNetworking {
 
         @Override
         public Type<Edit> type() {
+            return TYPE;
+        }
+    }
+
+    public record HullEdit(int container, int revision, int slot, AssemblyHullEditor.Request request)
+            implements CustomPacketPayload {
+        public static final Type<HullEdit> TYPE = payloadType("assembly_hull_edit");
+        private static final StreamCodec<FriendlyByteBuf, HullEdit> CODEC = StreamCodec.of((buffer, payload) -> {
+            buffer.writeVarInt(payload.container());
+            buffer.writeVarInt(payload.revision());
+            buffer.writeVarInt(payload.slot());
+            var request = payload.request();
+            buffer.writeEnum(request.operation());
+            buffer.writeBlockPos(request.target());
+            buffer.writeEnum(request.face());
+            buffer.writeEnum(request.direction());
+            buffer.writeEnum(request.scope());
+            buffer.writeEnum(request.color());
+            buffer.writeByte(request.symmetry());
+        }, buffer -> new HullEdit(buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(),
+                new AssemblyHullEditor.Request(buffer.readEnum(AssemblyHullEditor.Operation.class), buffer.readBlockPos(),
+                        buffer.readEnum(Direction.class), buffer.readEnum(Direction.class),
+                        buffer.readEnum(Scope.class),
+                        buffer.readEnum(DyeColor.class), buffer.readUnsignedByte())));
+
+        @Override
+        public Type<HullEdit> type() {
+            return TYPE;
+        }
+    }
+
+    record TableState(int baseRevision, @Nullable AssemblyDesignPatch patch, int overwriteSlot, int overwriteMillis,
+                      State state) implements CustomPacketPayload {
+        static final Type<TableState> TYPE = payloadType("assembly_table_state");
+        private static final StreamCodec<RegistryFriendlyByteBuf, TableState> CODEC = StreamCodec.of((buffer, payload) -> {
+            buffer.writeVarInt(payload.baseRevision());
+            buffer.writeBoolean(payload.patch() != null);
+            if (payload.patch() != null) {
+                AssemblyDesignPatch.CODEC.encode(buffer, payload.patch());
+            }
+            buffer.writeVarInt(payload.overwriteSlot());
+            buffer.writeVarInt(payload.overwriteMillis());
+            // State uses trailing optional fields and must be last.
+            State.CODEC.encode(buffer, payload.state());
+        }, buffer -> new TableState(buffer.readVarInt(), buffer.readBoolean() ? AssemblyDesignPatch.CODEC.decode(buffer) : null,
+                buffer.readVarInt(), buffer.readVarInt(), State.CODEC.decode(buffer)));
+
+        @Override
+        public Type<TableState> type() {
             return TYPE;
         }
     }

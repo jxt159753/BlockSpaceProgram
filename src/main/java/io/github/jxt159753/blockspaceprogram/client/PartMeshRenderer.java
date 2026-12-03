@@ -90,9 +90,22 @@ public final class PartMeshRenderer {
         renderMesh(getMesh(part), poses, buffers, light);
     }
 
-    static void renderBlocks(PartBlockView blocks, PoseStack poses, MultiBufferSource buffers, int light) {
-        var mesh = getMesh(blocks, blocks.blocks().size(), (cutout, translucent) -> bakeBlocks(blocks, blocks.blocks(), cutout, translucent));
+    static void renderBlocks(PartBlockView blocks, Object meshKey, int blockCount, PoseStack poses,
+            MultiBufferSource buffers, int light) {
+        var mesh = getMesh(meshKey, blockCount, (cutout, translucent) -> bakeBlocks(blocks, blocks.blocks(), cutout, translucent));
         renderMesh(mesh, poses, buffers, light);
+    }
+
+    static boolean renderBlockPreview(BlockState state, PoseStack poses, MultiBufferSource buffers, int tint) {
+        var mesh = getMesh(state, 1, (cutout, translucent) -> {
+            var blocks = List.of(new HullBlock(BlockPos.ZERO, state));
+            bakeBlocks(new PartBlockView(blocks, 0, 1), blocks, cutout, translucent);
+        });
+        drawBuffered(mesh.cutout(), PLACEMENT_PREVIEW, poses.last(), buffers, LightTexture.FULL_BRIGHT,
+                OverlayTexture.NO_OVERLAY, tint);
+        drawBuffered(mesh.translucent(), PLACEMENT_PREVIEW, poses.last(), buffers, LightTexture.FULL_BRIGHT,
+                OverlayTexture.NO_OVERLAY, tint);
+        return mesh.cutout().length != 0 || mesh.translucent().length != 0;
     }
 
     static void renderHull(ShipDesign design, PoseStack poses, MultiBufferSource buffers, int light) {

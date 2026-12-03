@@ -13,8 +13,7 @@ import io.github.jxt159753.blockspaceprogram.part.PartType;
 import io.github.jxt159753.blockspaceprogram.part.TankCavity;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.longs.LongList;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
-import it.unimi.dsi.fastutil.longs.LongSet;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -43,13 +42,13 @@ public final class HullRegion {
     static final Codec<HullRegion> CODEC = STORAGE.comapFlatMap(HullRegion::decode, region -> region.storage);
 
     private final Storage storage;
-    private final LongSet cells;
+    private final Long2IntOpenHashMap cells;
     private final AABB bounds;
     private final double mass;
     private final List<HullBlock> commandSeats;
     @Nullable private final HullBlock probeCore;
 
-    private HullRegion(Storage storage, LongSet cells, AABB bounds, double mass, List<HullBlock> commandSeats,
+    private HullRegion(Storage storage, Long2IntOpenHashMap cells, AABB bounds, double mass, List<HullBlock> commandSeats,
             @Nullable HullBlock probeCore) {
         this.storage = storage;
         this.cells = cells;
@@ -111,7 +110,8 @@ public final class HullRegion {
                 || palette.stream().anyMatch(material -> material.state().isAir())) {
             return DataResult.error(() -> "Invalid hull block palette or region length");
         }
-        var seen = new LongOpenHashSet(positions.size());
+        var seen = new Long2IntOpenHashMap(positions.size());
+        seen.defaultReturnValue(-1);
         AABB box = null;
         double total = 0;
         double fuel = 0;
@@ -120,7 +120,7 @@ public final class HullRegion {
         for (int i = 0; i < positions.size(); i++) {
             int material = indices.getInt(i);
             long position = positions.getLong(i);
-            if (material < 0 || material >= palette.size() || !seen.add(position)) {
+            if (material < 0 || material >= palette.size() || seen.putIfAbsent(position, material) >= 0) {
                 return DataResult.error(() -> "Invalid hull block index or duplicate position");
             }
             var block = palette.get(material);
@@ -191,7 +191,7 @@ public final class HullRegion {
     }
 
     boolean contains(BlockPos position) {
-        return cells.contains(position.asLong());
+        return cells.containsKey(position.asLong());
     }
 
     HullRegion rotate(OctahedralGroup axes) {
@@ -210,8 +210,10 @@ public final class HullRegion {
                 seat.pos().rotate(rotation).offset(shift), seat.state().rotate(rotation))).toList();
         var core = probeCore == null ? null : new HullBlock(
                 probeCore.pos().rotate(rotation).offset(shift), probeCore.state().rotate(rotation));
+        var rotated = new Long2IntOpenHashMap(positions, storage.indices().toIntArray());
+        rotated.defaultReturnValue(-1);
         return new HullRegion(new Storage(palette, LongList.of(positions), storage.indices(),
-                storage.summary().map(summary -> summary.rotateYaw(axes))), new LongOpenHashSet(positions),
+                storage.summary().map(summary -> summary.rotateYaw(axes))), rotated,
                 PartPose.rotateBounds(axes, bounds), mass, seats, core);
     }
 
@@ -239,6 +241,62 @@ public final class HullRegion {
 
     public void forEachBlock(BiConsumer<BlockPos, BlockState> consumer) {
         forEach((pos, material) -> consumer.accept(pos, material.state()));
+    }
+
+    @Nullable
+    Material at(BlockPos pos) {
+        int index = cells.get(pos.asLong());
+        return index < 0 ? null : storage.palette().get(index);
+    }
+
+    Header header() {
+        var positions = storage.positions();
+        var first = firstBlock();
+        // Capture sorts cells, then swaps the selected seat with the first cell.
+        // An older or rotated layout can have a different order.
+        var minimum = minimumBlock();
+        var previous = minimum;
+        for (int i = 1; i < positions.size(); i++) {
+            var next = BlockPos.of(positions.getLong(i));
+            if (next.equals(minimum)) {
+                next = first;
+            }
+            if (previous.compareTo(next) >= 0) {
+                return new Header(first, storage.summary(), Optional.of(positions));
+            }
+            previous = next;
+        }
+        return new Header(first, storage.summary(), Optional.empty());
+    }
+
+    static HullRegion restore(Map<BlockPos, Material> cells, Header header) {
+        var sorted = cells.keySet().stream().sorted().toList();
+        var indicesByMaterial = new HashMap<Material, Integer>();
+        var palette = new ArrayList<Material>();
+        for (var position : sorted) {
+            var material = cells.get(position);
+            if (!indicesByMaterial.containsKey(material)) {
+                indicesByMaterial.put(material, palette.size());
+                palette.add(material);
+            }
+        }
+        var positions = header.order().orElseGet(() -> {
+            var order = sorted.stream().mapToLong(BlockPos::asLong).toArray();
+            int first = java.util.Collections.binarySearch(sorted, header.first());
+            order[first] = order[0];
+            order[0] = header.first().asLong();
+            return LongList.of(order);
+        });
+        var indices = positions.longStream().mapToInt(pos -> indicesByMaterial.get(cells.get(BlockPos.of(pos)))).toArray();
+        return decode(new Storage(palette, positions, IntList.of(indices), header.summary())).getOrThrow();
+    }
+
+    record Header(BlockPos first, Optional<PartSummary> summary, Optional<LongList> order) {
+        static final Codec<Header> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                BlockPos.CODEC.fieldOf("first").forGetter(Header::first),
+                PartSummary.CODEC.optionalFieldOf("summary").forGetter(Header::summary),
+                POSITIONS.optionalFieldOf("order").forGetter(Header::order)
+        ).apply(instance, Header::new));
     }
 
     @Override
