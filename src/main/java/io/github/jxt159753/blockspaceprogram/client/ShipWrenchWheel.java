@@ -15,6 +15,9 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix4f;
 
+import static io.github.jxt159753.blockspaceprogram.client.RadialWheel.ACTIVE;
+import static io.github.jxt159753.blockspaceprogram.client.RadialWheel.INACTIVE;
+
 final class ShipWrenchWheel extends Screen {
     private static final Mode[] MODES = Mode.values();
     private static final Scope[] SCOPES = Scope.values();
@@ -28,9 +31,6 @@ final class ShipWrenchWheel extends Screen {
     private static final int DIRECTION_WIDTH = 32;
     private static final int DIRECTION_HEIGHT = 14;
     private static final int DIRECTION_HALF_HEIGHT = 3 * DIRECTION_HEIGHT / 2;
-    private static final double TOP = -Math.PI / 2;
-    private static final int ACTIVE = 0xF0326379;
-    private static final int INACTIVE = 0xD51C262F;
 
     private final InteractionHand hand;
     private final ItemStack stack;
@@ -88,9 +88,9 @@ final class ShipWrenchWheel extends Screen {
         double dy = (y - height / 2.0) / scale();
         double radius = Math.hypot(dx, dy);
         if (radius >= SPLIT && radius <= OUTER) {
-            mode = MODES[sector(dx, dy, MODES.length)];
+            mode = MODES[RadialWheel.sector(dx, dy, MODES.length)];
         } else if (mode.usesScope() && radius >= scopeInnerRadius() && radius < SPLIT) {
-            scope = SCOPES[sector(dx, dy, SCOPES.length)];
+            scope = SCOPES[RadialWheel.sector(dx, dy, SCOPES.length)];
         } else if (mode == Mode.PAINT && dx >= -PALETTE_HALF && dx < PALETTE_HALF && dy >= -PALETTE_HALF && dy < PALETTE_HALF) {
             int xInPalette = (int) (dx + PALETTE_HALF);
             int yInPalette = (int) (dy + PALETTE_HALF);
@@ -114,13 +114,8 @@ final class ShipWrenchWheel extends Screen {
         return offset > 0 && offset < SWATCH - 1;
     }
 
-    private static int sector(double x, double y, int count) {
-        double step = Math.TAU / count;
-        return Math.floorMod((int) Math.floor((Math.atan2(y, x) - TOP) / step + 0.5), count);
-    }
-
     private float scale() {
-        return Math.min(1.0F, Math.min(width, height) / 264.0F);
+        return RadialWheel.scale(width, height);
     }
 
     @Override
@@ -156,28 +151,13 @@ final class ShipWrenchWheel extends Screen {
     }
 
     private static void drawBand(VertexConsumer vertices, Matrix4f matrix, int inner, int outer, int count, int selected) {
-        double step = Math.TAU / count;
         for (int sector = 0; sector < count; sector++) {
-            double start = TOP + step * (sector - 0.5) + 0.022;
-            double segment = (step - 0.044) / 16;
-            int tint = sector == selected ? ACTIVE : INACTIVE;
-            for (int i = 0; i < 16; i++) {
-                double a = start + i * segment;
-                double b = a + segment;
-                vertex(vertices, matrix, inner, a, tint);
-                vertex(vertices, matrix, inner, b, tint);
-                vertex(vertices, matrix, outer, b, tint);
-                vertex(vertices, matrix, outer, a, tint);
-            }
+            RadialWheel.fillSector(vertices, matrix, inner, outer, sector, count, sector == selected ? ACTIVE : INACTIVE);
         }
     }
 
-    private static void vertex(VertexConsumer vertices, Matrix4f matrix, int radius, double angle, int color) {
-        vertices.addVertex(matrix, (float) (Math.cos(angle) * radius), (float) (Math.sin(angle) * radius), 0).setColor(color);
-    }
-
     private void drawLabel(GuiGraphics graphics, Component label, int index, int count, int radius, boolean active) {
-        double angle = TOP + Math.TAU * index / count;
+        double angle = RadialWheel.angle(index, count);
         int x = (int) Math.round(radius * Math.cos(angle));
         int y = (int) Math.round(radius * Math.sin(angle)) - font.lineHeight / 2;
         graphics.drawCenteredString(font, label, x, y, active ? 0xFFFFFF : 0xD8E1E6);

@@ -24,7 +24,7 @@
 | `setAxes(pitch, yaw, roll)` | 切换为手动姿态模式，直接设置驾驶座 X、Y、Z 轴的角加速度输入。各值在 −1 到 1 之间。输入 1 请求该轴当前可用的最大角加速度，多轴输入共用整船的可用扭矩 |
 | `setRcs(enabled)` | 用布尔值开关 RCS。关闭时清除平移指令 |
 | `setTranslation(x, y, z)` | 设置驾驶员坐标系中的平移输入。各分量须为 −1 到 1 之间的有限数值。RCS 开启时接收指令 |
-| `setAttitudeMode(mode)` | 接受 `manual`、`kill_rotation`、`hold`、`prograde`、`retrograde`、`normal`、`anti_normal`、`radial_out`、`radial_in`。选择 `hold` 时记录当前姿态。传入 `maneuver` 会抛出 Lua 错误。乘员在地图中规划节点，用 `J` 选择该模式 |
+| `setAttitudeMode(mode)` | 接受 `manual`、`kill_rotation`、`hold`、`prograde`、`retrograde`、`normal`、`anti_normal`、`radial_out`、`radial_in`。选择 `hold` 时记录当前姿态。传入 `maneuver` 会抛出 Lua 错误。驾驶员在地图中规划节点后，可在 `J` 的轮盘中选择该模式 |
 | `holdAttitude(pitch, yaw, roll)` | 保持指定姿态，角度单位为度，按 Y、X、Z 顺序表示旋转 |
 | `stage()` | 请求进入下一级。有后续级时返回 `true`。用分级事件确认已执行 |
 | `setLandingLegs(deployed)` | 对已加载的实体飞船发送收放指令。`true` 展开，`false` 收起。指令被接受时返回 `true`。任一支腿接地时拒绝收起并返回 `false` |

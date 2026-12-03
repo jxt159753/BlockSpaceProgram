@@ -1673,22 +1673,74 @@ public final class SableShipFlight implements ShipFlightControl {
         if (!isActive() || isWrenchCarried() || pilot == null || probePowerLost && ship.isProbePilot(pilot)) {
             return;
         }
-        if (!input.cycle()) {
-            if (!Objects.equals(id, rendezvousTarget)) {
-                clearRendezvous();
-            }
+        if (!Objects.equals(id, rendezvousTarget)) {
+            clearRendezvous();
+        }
+    }
+
+    void selectFlightMode(ServerPlayer pilot, ShipFlightModeSelect selection) {
+        if (!isActive() || isWrenchCarried()) {
             return;
         }
-        var target = resolveTarget(id);
-        var pair = input.ports().orElse(null);
-        var approach = dockingApproach(target, pair);
-        var next = controls.nextAttitudeMode(target != null, approach != null);
-        selectAttitudeMode(next);
-        if (next.needsTarget()) {
-            rendezvousTarget = id;
-            aligningPorts = next == AttitudeMode.ALIGN_DOCKING_PORT ? pair : null;
-            guideToTarget(next, target, approach);
+        String unavailable = switch (selection.category()) {
+            case ATTITUDE -> selectPilotAttitude(selection);
+            case THROTTLE -> selectPilotThrottle(selection.throttleMode());
+        };
+        if (unavailable != null) {
+            pilot.displayClientMessage(Component.translatable(unavailable), true);
         }
+    }
+
+    @Nullable
+    private String selectPilotAttitude(ShipFlightModeSelect selection) {
+        var mode = selection.attitudeMode();
+        if (mode == null) {
+            return "flight.blockspaceprogram.mode_unknown";
+        }
+        var target = mode.needsTarget() ? resolveTarget(selection.target()) : null;
+        var pair = selection.ports();
+        var approach = mode == AttitudeMode.ALIGN_DOCKING_PORT ? dockingApproach(target, pair) : null;
+        String unavailable = ShipFlightControls.attitudeModeUnavailable(mode, controls.hasManeuverDirection(),
+                target != null, approach != null);
+        if (unavailable != null) {
+            return unavailable;
+        }
+        selectAttitudeMode(mode);
+        if (target != null) {
+            rendezvousTarget = selection.target();
+            aligningPorts = approach == null ? null : pair;
+            guideToTarget(mode, target, approach);
+        }
+        return null;
+    }
+
+    @Nullable
+    private String selectPilotThrottle(@Nullable ThrottleMode mode) {
+        if (mode == null) {
+            return "flight.blockspaceprogram.mode_unknown";
+        }
+        String unavailable = ShipFlightControls.throttleModeUnavailable(mode, controls.hasManeuverDirection());
+        if (unavailable != null) {
+            return unavailable;
+        }
+        switch (mode) {
+            case VERTICAL_SPEED -> setThrottle(mode, motion().velocity().y);
+            case THRUST_TO_WEIGHT -> {
+                var reading = telemetry();
+                double target = reading.thrustToWeight();
+                if (!reading.enginesOn() && reading.gravity() > 0) {
+                    target = reading.throttle() * reading.availableThrust() / (reading.mass() * reading.gravity());
+                }
+                setThrottle(mode, target);
+            }
+            case MANEUVER -> {
+                if (controls.throttleMode() != mode) {
+                    controls.engageManeuverThrottle(0);
+                }
+            }
+            default -> setThrottle(mode, 0);
+        }
+        return null;
     }
 
     private void updateRendezvous() {
@@ -1874,29 +1926,6 @@ public final class SableShipFlight implements ShipFlightControl {
                 seated.displayClientMessage(Component.translatable("flight.blockspaceprogram.maneuver_missing"), true);
             } else {
                 selectAttitudeMode(mode);
-            }
-        } else if ((pressedKeys & CYCLE_ATTITUDE) != 0) {
-            selectAttitudeMode(controls.nextAttitudeMode());
-        }
-        if ((pressedKeys & CYCLE_THROTTLE) != 0) {
-            switch (controls.throttleMode()) {
-                case MANUAL, DIRECT -> setThrottle(ThrottleMode.VERTICAL_SPEED, motion().velocity().y);
-                case VERTICAL_SPEED -> {
-                    var reading = telemetry();
-                    double target = reading.thrustToWeight();
-                    if (!reading.enginesOn() && reading.gravity() > 0) {
-                        target = reading.throttle() * reading.availableThrust() / (reading.mass() * reading.gravity());
-                    }
-                    setThrottle(ThrottleMode.THRUST_TO_WEIGHT, target);
-                }
-                case THRUST_TO_WEIGHT -> {
-                    if (controls.hasManeuverDirection()) {
-                        controls.engageManeuverThrottle(0);
-                    } else {
-                        setThrottle(ThrottleMode.MANUAL, 0);
-                    }
-                }
-                case MANEUVER -> setThrottle(ThrottleMode.MANUAL, 0);
             }
         }
         if ((pressedKeys & TOGGLE_RCS) != 0) {

@@ -333,24 +333,26 @@ public final class ShipFlightControls {
         return maneuverDirection != null;
     }
 
-    AttitudeMode nextAttitudeMode() {
-        return nextAttitudeMode(false, false);
+    @Nullable
+    public static String attitudeModeUnavailable(AttitudeMode mode, boolean hasGuidance, boolean hasTarget,
+            boolean hasPorts) {
+        if (mode.needsTarget() && !hasTarget) {
+            return "flight.blockspaceprogram.rendezvous.target_missing";
+        }
+        return switch (mode) {
+            case MANEUVER -> hasGuidance ? null : "flight.blockspaceprogram.maneuver_missing";
+            case ALIGN_DOCKING_PORT -> hasPorts ? null : "flight.blockspaceprogram.rendezvous.ports_missing";
+            default -> null;
+        };
     }
 
-    AttitudeMode nextAttitudeMode(boolean hasTarget, boolean canAlignPort) {
-        var modes = AttitudeMode.values();
-        for (int index = attitudeMode.ordinal() + 1; index < modes.length; index++) {
-            var mode = modes[index];
-            if (switch (mode) {
-                case MANEUVER -> hasManeuverDirection();
-                case TARGET_RETROGRADE, POINT_AT_TARGET -> hasTarget;
-                case ALIGN_DOCKING_PORT -> canAlignPort;
-                default -> true;
-            }) {
-                return mode;
-            }
-        }
-        return AttitudeMode.MANUAL;
+    @Nullable
+    public static String throttleModeUnavailable(ThrottleMode mode, boolean hasGuidance) {
+        return switch (mode) {
+            case DIRECT -> "flight.blockspaceprogram.throttle.direct_computer_only";
+            case MANEUVER -> hasGuidance ? null : "flight.blockspaceprogram.maneuver_missing";
+            default -> null;
+        };
     }
 
     void setTargetGuidance(@Nullable Vector3dc direction, @Nullable Quaterniondc heading) {

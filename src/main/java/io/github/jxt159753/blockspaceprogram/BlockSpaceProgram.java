@@ -18,6 +18,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipAssemblerItem;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipBlueprintItem;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightInput;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightModeSelect;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipServerConfig;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings;
 import io.github.jxt159753.blockspaceprogram.assembly.TankWallInteraction;
@@ -367,6 +368,7 @@ public final class BlockSpaceProgram {
         modBus.addListener((RegisterDataMapTypesEvent event) -> event.register(SURFACE_COLOR));
         modBus.addListener(AssemblyNetworking::register);
         modBus.addListener(ShipFlightInput::register);
+        modBus.addListener(ShipFlightModeSelect::register);
         modBus.addListener(BenchmarkNetworking::register);
         OrbitalNetworking.register(modBus);
         AssembledShipEntity.registerFlight();
