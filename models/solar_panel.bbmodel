@@ -6,6 +6,7 @@
   },
   "name": "solar_panel",
   "parent": "minecraft:block/block",
+  "java_block_version": "1.21.1",
   "resolution": {
     "width": 16,
     "height": 16

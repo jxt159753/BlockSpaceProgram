@@ -8,7 +8,7 @@
   "tooltip.blockspaceprogram.stat.solar_panel_length": "Wing length: %s",
   "tooltip.blockspaceprogram.stat.solar_panel_pressure": "Dynamic pressure limit: %s",
   "assembly.blockspaceprogram.solar_panel_power": "Solar array: %s W",
-  "assembly.blockspaceprogram.solar_panel_best": "Best sun-facing output: %s W",
+  "assembly.blockspaceprogram.solar_panel_best": "Peak solar: %s W",
   "assembly.blockspaceprogram.solar_panel_obstructed": "A solar panel may hit the ship or another wing as it moves.",
   "subtitles.blockspaceprogram.solar_panel_deploy": "Solar panel deploys",
   "subtitles.blockspaceprogram.solar_panel_retract": "Solar panel retracts",
