@@ -6,8 +6,8 @@ import java.util.List;
 public final class HullLayerRadius {
     private HullLayerRadius() {}
 
-    public static double fit(List<Cell> layer, double axisX, double axisZ, int y, SmoothTankLayout.Result tanks) {
-        for (var shell : tanks.shells()) {
+    public static double fit(List<Cell> layer, double axisX, double axisZ, int y, List<SmoothTankLayout.Shell> tanks) {
+        for (var shell : tanks) {
             if (shell.axis().x() == axisX && shell.axis().z() == axisZ) {
                 for (var tank : shell.layers()) {
                     if (tank.y() == y) {
@@ -24,10 +24,9 @@ public final class HullLayerRadius {
         int maxX = layer.stream().mapToInt(Cell::x).max().orElseThrow();
         int minZ = layer.stream().mapToInt(Cell::z).min().orElseThrow();
         int maxZ = layer.stream().mapToInt(Cell::z).max().orElseThrow();
-        int width = maxX - minX + 1;
-        if (width == maxZ - minZ + 1 && layer.size() == (long) width * width
-                && minX + width / 2.0 == axisX && minZ + width / 2.0 == axisZ) {
-            return width / 2.0;
+        double square = RevolvedProfile.centeredSquareRadius(minX, maxX, minZ, maxZ, layer.size(), axisX, axisZ);
+        if (square > 0) {
+            return square;
         }
         double radius = 0;
         for (var cell : layer) {

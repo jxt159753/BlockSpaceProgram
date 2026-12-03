@@ -5,22 +5,33 @@ import static io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock.sepa
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Endpoint;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Link;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
+import io.github.jxt159753.blockspaceprogram.part.ChamberSquare;
+import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.InterstageShroudBlock;
+import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
+import io.github.jxt159753.blockspaceprogram.part.NozzleSegmentBlock;
+import io.github.jxt159753.blockspaceprogram.part.NozzleSquare;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Ring;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedShell;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial.Kind;
+import io.github.jxt159753.blockspaceprogram.part.SmoothTankLayout.Layer;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -33,6 +44,7 @@ public final class Interstage {
         var sections = new HashMap<Integer, Sections>();
         var fairings = HullFairings.groups(design);
         var material = ShellMaterial.get(Kind.INTERSTAGE);
+        Function<BlockPos, BlockState> states = cell -> blocks.getOrDefault(origin.offset(cell), Blocks.AIR.defaultBlockState());
         for (int i = 0; i < design.links().size(); i++) {
             var link = design.links().get(i);
             if (!link.separable() || link.cutFaces().isEmpty()) {
@@ -47,7 +59,7 @@ public final class Interstage {
             int plane = cut.block().getY() + 1;
             int bottom = plane;
             var deck = lower.layers().get(plane - 1);
-            if (deck.size() == 1 && separationNormal(blocks.get(origin.offset(deck.getFirst()))) != null
+            if (deck.size() == 1 && separationNormal(states.apply(deck.getFirst())) != null
                     && lower.layers().containsKey(plane - 2)) {
                 deck = lower.layers().get(plane - 2);
                 bottom--;
@@ -64,23 +76,32 @@ public final class Interstage {
                     fairing.valid() && (fairing.support() == cut.lower() || fairing.support() == cut.upper())
                             && fairing.axis().getAxis() == Direction.Axis.Y
                             && fairing.base().y >= base && fairing.base().y <= plane)) {
-                result.add(new Option(i, cut.block(), cut.lower(), Status.OCCUPIED, null));
+                result.add(new Option(i, cut.block(), cut.lower(), Status.OCCUPIED, null, null));
                 continue;
             }
-            var axis = center(deck, bottom);
-            var top = targetLayer(upper.layers(), outlet, deck.size());
+            var deckBounds = Bounds.of(deck);
+            var axis = new Vec3(deckBounds.centerX(), bottom, deckBounds.centerZ());
+            var top = targetLayer(upper.layers(), outlet, deck.size(), states);
             if (top == null) {
-                result.add(new Option(i, cut.block(), cut.lower(), Status.NO_DECK, null));
+                result.add(new Option(i, cut.block(), cut.lower(), Status.NO_DECK, null, null));
                 continue;
             }
-            var profile = new RevolvedProfile(List.of(new Ring(0, radius(deck, axis)),
-                    new Ring(top.getKey() - bottom, radius(top.getValue(), axis))));
-            if (!fits(lower, axis, top.getKey(), profile) || !fits(upper, axis, top.getKey(), profile)) {
-                result.add(new Option(i, cut.block(), cut.lower(), Status.NO_FIT, null));
-                continue;
+            int topY = top.getKey();
+            double height = topY - bottom;
+            var upperDeck = top.getValue();
+            var profile = profile(height, deckBounds.radius(deck, axis), Bounds.of(upperDeck).radius(upperDeck, axis));
+            var overflow = firstOverflow(lower, upper, axis, topY, profile, states);
+            if (overflow != null) {
+                var wide = profile(height, cornerRadius(deck, axis), cornerRadius(upperDeck, axis));
+                if (profile.equals(wide) || firstOverflow(lower, upper, axis, topY, wide, states) != null) {
+                    result.add(new Option(i, cut.block(), cut.lower(), Status.NO_FIT, null, null));
+                    continue;
+                }
+                profile = wide;
             }
-            var shell = Node.shell(RevolvedShell.create(Kind.INTERSTAGE, profile, material), axis);
-            result.add(new Option(i, cut.block(), cut.lower(), Status.ON, shell));
+            var shell = Node.shell(RevolvedShell.interstage(profile, material, deckColor(deck, states)), axis);
+            result.add(new Option(i, cut.block(), cut.lower(), Status.ON, shell,
+                    overflow == null ? null : origin.offset(overflow)));
         }
         return List.copyOf(result);
     }
@@ -104,9 +125,14 @@ public final class Interstage {
 
     @Nullable
     private static Map.Entry<Integer, List<BlockPos>> targetLayer(TreeMap<Integer, List<BlockPos>> layers,
-            double outlet, int deckSize) {
+            double outlet, int deckSize, Function<BlockPos, BlockState> states) {
         Map.Entry<Integer, List<BlockPos>> largest = null;
         for (var layer : layers.tailMap((int) Math.floor(outlet), false).entrySet()) {
+            // A wide chamber layer still belongs inside the bay, below the upper deck.
+            if (layer.getValue().stream().map(states).anyMatch(state ->
+                    ModularEngines.isAlignedChamber(state, Direction.DOWN) || isNozzle(state, Direction.DOWN))) {
+                continue;
+            }
             int size = layer.getValue().size();
             if (size * 2 >= deckSize) {
                 return layer;
@@ -118,29 +144,81 @@ public final class Interstage {
         return largest;
     }
 
-    private static boolean fits(Sections sections, Vec3 axis, int top, RevolvedProfile profile) {
-        for (var layer : sections.layers().subMap((int) axis.y, true, top, false).entrySet()) {
-            double low = layer.getKey() - axis.y;
-            double clearance = Math.min(profile.radiusAt(low), profile.radiusAt(low + 1));
-            if (radius(layer.getValue(), axis) > clearance + 1e-9) {
-                return false;
+    private static RevolvedProfile profile(double height, double base, double top) {
+        return new RevolvedProfile(List.of(new Ring(0, base), new Ring(height, top)));
+    }
+
+    @Nullable
+    private static BlockPos firstOverflow(Sections lower, Sections upper, Vec3 axis, int top,
+            RevolvedProfile profile, Function<BlockPos, BlockState> states) {
+        var a = lower.firstOverflow(axis, top, profile, states);
+        var b = upper.firstOverflow(axis, top, profile, states);
+        return a == null || b != null && b.compareTo(a) < 0 ? b : a;
+    }
+
+    private static double cornerRadius(List<BlockPos> layer, Vec3 axis) {
+        return layer.stream().mapToDouble(pos -> cornerRadius(pos, axis)).max().orElseThrow();
+    }
+
+    private static double cornerRadius(BlockPos pos, Vec3 axis) {
+        return Math.hypot(
+                Math.max(Math.abs(pos.getX() - axis.x), Math.abs(pos.getX() + 1 - axis.x)),
+                Math.max(Math.abs(pos.getZ() - axis.z), Math.abs(pos.getZ() + 1 - axis.z)));
+    }
+
+    private static boolean isNozzle(BlockState state, Direction facing) {
+        return state.getBlock() instanceof NozzleSegmentBlock && state.getValue(BlockStateProperties.FACING) == facing;
+    }
+
+    private static double nozzleRadius(BlockPos pos, Vec3 axis, Function<BlockPos, BlockState> states) {
+        var nozzle = states.apply(pos);
+        if (!(nozzle.getBlock() instanceof NozzleSegmentBlock)) {
+            return 0;
+        }
+        var facing = nozzle.getValue(BlockStateProperties.FACING);
+        if (!facing.getAxis().isVertical()) {
+            return 0;
+        }
+        var square = NozzleSquare.find((x, z, side) -> {
+            var neighbor = states.apply(pos.offset(x + side.dx, 0, z + side.dz));
+            return neighbor.is(nozzle.getBlock()) && neighbor.getValue(BlockStateProperties.FACING) == facing;
+        });
+        if (square == null) {
+            return 0;
+        }
+        int side = square.size();
+        var corner = pos.offset(-square.column(), 0, -square.row());
+        var back = corner.relative(facing.getOpposite());
+        int chambers = ChamberSquare.sideLength(side, index -> {
+            var state = states.apply(back.offset(index % side, 0, index / side));
+            return ModularEngines.isAlignedChamber(state, facing) ? state.getBlock() : null;
+        });
+        return chambers > 0 ? circleRadius(corner.getX(), corner.getZ(), side, axis) : 0;
+    }
+
+    private static double circleRadius(int minX, int minZ, int side, Vec3 axis) {
+        double radius = side / 2.0;
+        return radius + Math.hypot(minX + radius - axis.x, minZ + radius - axis.z);
+    }
+
+    private static DyeColor deckColor(List<BlockPos> deck, Function<BlockPos, BlockState> states) {
+        var colors = DyeColor.values();
+        var counts = new int[colors.length];
+        for (var pos : deck) {
+            var state = states.apply(pos);
+            if (state.hasProperty(ConnectedHullBlock.COLOR)) {
+                counts[state.getValue(ConnectedHullBlock.COLOR).getId()]++;
             }
         }
-        return true;
-    }
-
-    private static Vec3 center(List<BlockPos> deck, int y) {
-        int minX = deck.stream().mapToInt(BlockPos::getX).min().orElseThrow();
-        int maxX = deck.stream().mapToInt(BlockPos::getX).max().orElseThrow();
-        int minZ = deck.stream().mapToInt(BlockPos::getZ).min().orElseThrow();
-        int maxZ = deck.stream().mapToInt(BlockPos::getZ).max().orElseThrow();
-        return new Vec3((minX + maxX + 1) * 0.5, y, (minZ + maxZ + 1) * 0.5);
-    }
-
-    private static double radius(List<BlockPos> layer, Vec3 axis) {
-        return layer.stream().mapToDouble(pos -> Math.hypot(
-                Math.max(Math.abs(pos.getX() - axis.x), Math.abs(pos.getX() + 1 - axis.x)),
-                Math.max(Math.abs(pos.getZ() - axis.z), Math.abs(pos.getZ() + 1 - axis.z)))).max().orElseThrow();
+        var chosen = DyeColor.WHITE;
+        for (var color : colors) {
+            int count = counts[color.getId()];
+            int best = counts[chosen.getId()];
+            if (count > best || count == best && color.getId() < chosen.getId()) {
+                chosen = color;
+            }
+        }
+        return chosen;
     }
 
     private static boolean isCover(@Nullable BlockState state) {
@@ -180,13 +258,42 @@ public final class Interstage {
         }
     }
 
-    record Option(int link, BlockPos id, int support, Status status, @Nullable Node shell) {}
+    record Option(int link, BlockPos id, int support, Status status, @Nullable Node shell,
+                  @Nullable BlockPos fallbackBlock) {}
 
     record Preview(ShipDesign design, Map<Integer, Status> statuses) {}
 
     private record Cut(BlockPos block, int lower, int upper) {}
 
-    private record Sections(TreeMap<Integer, List<BlockPos>> layers, Set<Integer> covers) {
+    private record Bounds(int minX, int maxX, int minZ, int maxZ) {
+        static Bounds of(List<BlockPos> cells) {
+            var first = cells.getFirst();
+            int minX = first.getX(), maxX = minX, minZ = first.getZ(), maxZ = minZ;
+            for (var cell : cells) {
+                minX = Math.min(minX, cell.getX());
+                maxX = Math.max(maxX, cell.getX());
+                minZ = Math.min(minZ, cell.getZ());
+                maxZ = Math.max(maxZ, cell.getZ());
+            }
+            return new Bounds(minX, maxX, minZ, maxZ);
+        }
+
+        double centerX() {
+            return (minX + (double) maxX + 1) / 2;
+        }
+
+        double centerZ() {
+            return (minZ + (double) maxZ + 1) / 2;
+        }
+
+        double radius(List<BlockPos> cells, Vec3 axis) {
+            double radius = RevolvedProfile.centeredSquareRadius(minX, maxX, minZ, maxZ, cells.size(), axis.x, axis.z);
+            return radius > 0 ? radius : cornerRadius(cells, axis);
+        }
+    }
+
+    private record Sections(TreeMap<Integer, List<BlockPos>> layers, Set<Integer> covers,
+                            Map<BlockPos, Layer> smoothTanks) {
         static Sections of(Node node) {
             var layers = new TreeMap<Integer, List<BlockPos>>();
             var covers = new HashSet<Integer>();
@@ -199,11 +306,33 @@ public final class Interstage {
                     layers.computeIfAbsent(cell.getY(), y -> new ArrayList<>()).add(cell);
                 }
             });
-            return new Sections(layers, covers);
+            layers.values().forEach(layer -> layer.sort(Comparator.naturalOrder()));
+            var smoothTanks = new HashMap<BlockPos, Layer>();
+            for (var shell : SmoothTankHulls.nodeShells(node)) {
+                SmoothTankHulls.forEachCovered(shell, pos -> smoothTanks.put(pos, shell.layers().get(pos.getY() - shell.baseY())));
+            }
+            return new Sections(layers, covers, smoothTanks);
         }
 
         boolean coverAt(int plane) {
             return covers.contains(plane) || covers.contains(plane - 1);
+        }
+
+        @Nullable
+        BlockPos firstOverflow(Vec3 axis, int top, RevolvedProfile profile, Function<BlockPos, BlockState> states) {
+            for (var layer : layers.subMap((int) axis.y, true, top, false).entrySet()) {
+                double low = layer.getKey() - axis.y;
+                double clearance = Math.min(profile.radiusAt(low), profile.radiusAt(low + 1));
+                for (var pos : layer.getValue()) {
+                    var tank = smoothTanks.get(pos);
+                    double round = tank == null ? nozzleRadius(pos, axis, states)
+                            : circleRadius(tank.minX(), tank.minZ(), tank.size(), axis);
+                    if ((round > 0 ? round : cornerRadius(pos, axis)) > clearance + 1e-9) {
+                        return pos;
+                    }
+                }
+            }
+            return null;
         }
     }
 }

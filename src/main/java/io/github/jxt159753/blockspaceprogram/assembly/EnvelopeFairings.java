@@ -162,21 +162,20 @@ final class EnvelopeFairings {
         var top = new ArrayList<Cell>();
         var below = new ArrayList<Cell>();
         var origin = support.hullOrigin();
-        var anchor = base.subtract(origin);
         support.hull().forEachBlock((pos, state) -> {
             if (!HullFairings.isPanel(state) && InterstageShroudBlock.supportFace(state) == null) {
-                if (pos.getY() == anchor.getY()) {
-                    top.add(new Cell(pos.getX(), pos.getZ()));
-                } else if (pos.getY() == anchor.getY() - 1) {
-                    below.add(new Cell(pos.getX(), pos.getZ()));
+                var cell = origin.offset(pos);
+                if (cell.getY() == base.getY()) {
+                    top.add(new Cell(cell.getX(), cell.getZ()));
+                } else if (cell.getY() == base.getY() - 1) {
+                    below.add(new Cell(cell.getX(), cell.getZ()));
                 }
             }
         });
         // A base attached from the side can still use its own layer as the deck.
-        boolean underneath = below.contains(new Cell(anchor.getX(), anchor.getZ()));
-        var tanks = SmoothTankHulls.find(support.hull()::forEachBlock);
-        return HullLayerRadius.fit(underneath ? below : top, axis.x - origin.getX(), axis.z - origin.getZ(),
-                anchor.getY() - (underneath ? 1 : 0), tanks);
+        boolean underneath = below.contains(new Cell(base.getX(), base.getZ()));
+        return HullLayerRadius.fit(underneath ? below : top, axis.x, axis.z, base.getY() - (underneath ? 1 : 0),
+                SmoothTankHulls.nodeShells(support));
     }
 
     private static PayloadExtent extent(AABB box, Vec3 axis) {

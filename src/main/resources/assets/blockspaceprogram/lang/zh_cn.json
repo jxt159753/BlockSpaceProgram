@@ -275,6 +275,7 @@
   "assembly.blockspaceprogram.interstage_occupied_tip": "这处分离面已有方块级间遮罩或整流罩。",
   "assembly.blockspaceprogram.interstage_no_deck_tip": "最低喷口出口上方没有可用的上级截面。",
   "assembly.blockspaceprogram.interstage_no_fit_tip": "发动机舱有方块超出拟合的级间段。",
+  "assembly.blockspaceprogram.interstage_wide_tip": "发动机舱有方块比箭体宽，级间段改用角点半径。第一个超出的位置为 %s。",
   "assembly.blockspaceprogram.interstage_node_limit_tip": "组装已达到 63 个节点的上限。",
   "assembly.blockspaceprogram.interstage_layout_limit_tip": "加入外壳会超过整船布局大小上限。",
   "assembly.blockspaceprogram.fairing_action": "整流罩",

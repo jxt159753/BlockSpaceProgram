@@ -549,7 +549,12 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             var interstage = action == null ? null : interstage(action);
             int wrapWidth = Math.min(240, width - 2 * LEFT);
             if (interstage != null) {
-                var lines = font.split(text("interstage_" + interstage.name().toLowerCase(Locale.ROOT) + "_tip"), wrapWidth);
+                var lines = new ArrayList<>(font.split(
+                        text("interstage_" + interstage.name().toLowerCase(Locale.ROOT) + "_tip"), wrapWidth));
+                var fallback = menu.interstageFallback(action.index());
+                if (fallback != null) {
+                    lines.addAll(font.split(text("interstage_wide_tip", fallback.toShortString()), wrapWidth));
+                }
                 graphics.renderTooltip(font, lines, mouseX, mouseY);
                 return;
             }

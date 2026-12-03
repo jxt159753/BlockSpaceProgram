@@ -69,7 +69,7 @@ public class RevolvedProfileTest {
             }
         }
         deck.add(new Cell(2, 0));
-        var layout = SmoothTankLayout.find(tanks);
+        var layout = SmoothTankLayout.find(tanks).shells();
         assertEquals(1.5, HullLayerRadius.fit(deck, 0.5, 0.5, 3, layout), 0);
         assertEquals(Math.hypot(2.5, 1.5), HullLayerRadius.fit(deck, 1.5, 0.5, 3, layout), 1e-9);
     }

@@ -28,16 +28,15 @@ final class ShellMesh {
     private ShellMesh() {}
 
     static void bake(RevolvedShell shell, VertexConsumer vertices) {
-        var sprite = sprite(switch (shell.kind()) {
-            case INTERSTAGE -> "interstage_shell";
-            case FAIRING -> "fairing_shell";
-            case TANK -> "fuel_tank_paint";
-            case NOSE_CONE -> "nose_cone_skin";
-        });
-        if (shell.kind() == Kind.NOSE_CONE) {
-            NoseConeMesh.bake(shell, sprite, vertices);
-            return;
+        switch (shell.kind()) {
+            case INTERSTAGE -> SmoothTankMesh.bakeInterstage(shell, vertices);
+            case FAIRING -> bakeShell(shell, sprite("fairing_shell"), vertices);
+            case TANK -> bakeShell(shell, sprite("fuel_tank_paint"), vertices);
+            case NOSE_CONE -> NoseConeMesh.bake(shell, sprite("nose_cone_skin"), vertices);
         }
+    }
+
+    private static void bakeShell(RevolvedShell shell, TextureAtlasSprite sprite, VertexConsumer vertices) {
         var mesh = shell.mesh();
         boolean open = shell.kind() != Kind.TANK;
         double bottom = shell.profile().rings().getFirst().y();
@@ -157,8 +156,8 @@ final class ShellMesh {
         put(buffer, vertex, u, v, side, 0, -1, LightTexture.FULL_BRIGHT);
     }
 
-    static void putLit(VertexConsumer buffer, Vertex vertex, float u, float v, int color) {
-        put(buffer, vertex, u, v, 1, 0, color, 0);
+    static void putLit(VertexConsumer buffer, Vertex vertex, float u, float v, int color, int side) {
+        put(buffer, vertex, u, v, side, 0, color, 0);
     }
 
     private static void put(VertexConsumer buffer, Vertex vertex, float u, float v, int side, double axis, int color,

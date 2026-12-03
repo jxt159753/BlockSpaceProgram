@@ -16,6 +16,7 @@
     { "name": "SkyDensity", "type": "float", "count": 1, "values": [0] },
     { "name": "BodyOpacity", "type": "float", "count": 2, "values": [1, 1] },
     { "name": "Weather", "type": "float", "count": 1, "values": [0] },
+    { "name": "LightningFlash", "type": "float", "count": 1, "values": [0] },
     { "name": "StarBrightness", "type": "float", "count": 1, "values": [0] },
     { "name": "HaloRadius", "type": "float", "count": 1, "values": [4] },
     { "name": "SolarHaloRadius", "type": "float", "count": 1, "values": [9] },
