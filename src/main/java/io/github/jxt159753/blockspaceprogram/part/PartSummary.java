@@ -53,8 +53,9 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
 
     static Optional<PartSummary> calculateHull(List<HullBlock> blocks,
             Function<BlockState, PartRcsThruster.Performance> rcsProfiles, Function<BlockState, TankWallProperties> tankWalls) {
+        var materialProperties = new HashMap<BlockState, BlockPartProperties>();
         List<BlockPartProperties> contributions = blocks.stream()
-                .map(block -> BlockPartProperties.get(block.state())).toList();
+                .map(block -> materialProperties.computeIfAbsent(block.state(), BlockPartProperties::get)).toList();
         boolean hasChamber = blocks.stream().anyMatch(block -> ModularEngines.isChamber(block.state()));
 
         double mass = 0;

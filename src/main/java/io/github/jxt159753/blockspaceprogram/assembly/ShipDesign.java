@@ -617,7 +617,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
                 || links.size() > maxFlightLinks() || stageCount < 1 || stageCount > MAX_MERGED_STAGES) {
             return false;
         }
-        Map<BlockPos, Node> hullCells = new HashMap<>();
+        Map<BlockPos, Node> hullCells = hulls == 1 && parts == 0 && links.isEmpty() ? null : new HashMap<>();
         for (Node node : nodes) {
             if (!node.hasGeometry() || !validStage(node.engineStage(), node.hasType(PartType.ENGINE))
                     || !validStage(node.parachuteStage(), node.hasType(PartType.PARACHUTE))) {
@@ -627,6 +627,9 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
                 if (node.pose().rotation() != PartPose.ROOT.rotation()
                         || !node.pose().position().equals(Vec3.atLowerCornerOf(node.hullOrigin()))) {
                     return false;
+                }
+                if (hullCells == null) {
+                    continue;
                 }
                 int before = hullCells.size();
                 BlockPos origin = node.hullOrigin();

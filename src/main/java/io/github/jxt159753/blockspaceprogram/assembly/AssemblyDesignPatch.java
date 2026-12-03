@@ -135,6 +135,9 @@ record AssemblyDesignPatch(List<NodeEdit> nodes, @Nullable List<Link> links, Lis
     }
 
     private static int[] matchNodes(ShipDesign before, ShipDesign after) {
+        if (before.nodes().size() == 1 && after.nodes().size() == 1 && before.hasHull() && after.hasHull()) {
+            return new int[]{0};
+        }
         var sources = new int[after.nodes().size()];
         Arrays.fill(sources, -1);
         var used = new boolean[before.nodes().size()];
@@ -159,8 +162,9 @@ record AssemblyDesignPatch(List<NodeEdit> nodes, @Nullable List<Link> links, Lis
                 }
                 int[] row = overlaps[i];
                 var node = after.nodes().get(i);
+                var origin = node.hullOrigin();
                 node.hull().forEach((pos, material) -> {
-                    int owner = oldCells.get(absolute(node, pos));
+                    int owner = oldCells.get(BlockPos.offset(pos.asLong(), origin.getX(), origin.getY(), origin.getZ()));
                     if (owner >= 0) {
                         row[owner]++;
                     }
@@ -209,8 +213,9 @@ record AssemblyDesignPatch(List<NodeEdit> nodes, @Nullable List<Link> links, Lis
                 continue;
             }
             int owner = i;
+            var origin = node.hullOrigin();
             node.hull().forEach((pos, material) -> {
-                var cell = node.hullOrigin().offset(pos);
+                var cell = origin.offset(pos);
                 int old = oldCells.remove(cell.asLong());
                 HullRegion.Material prior = old < 0 ? null : material(before.nodes().get(old), cell);
                 boolean changed = !material.equals(prior);
@@ -314,11 +319,6 @@ record AssemblyDesignPatch(List<NodeEdit> nodes, @Nullable List<Link> links, Lis
             }
         }
         return owner;
-    }
-
-    private static long absolute(Node node, BlockPos local) {
-        var origin = node.hullOrigin();
-        return BlockPos.offset(local.asLong(), origin.getX(), origin.getY(), origin.getZ());
     }
 
     private static @Nullable HullRegion.Material material(Node node, BlockPos absolute) {

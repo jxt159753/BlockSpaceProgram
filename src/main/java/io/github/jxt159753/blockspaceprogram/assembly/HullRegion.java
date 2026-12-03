@@ -47,6 +47,7 @@ public final class HullRegion {
     private final double mass;
     private final List<HullBlock> commandSeats;
     @Nullable private final HullBlock probeCore;
+    @Nullable private Header header;
 
     private HullRegion(Storage storage, Long2IntOpenHashMap cells, AABB bounds, double mass, List<HullBlock> commandSeats,
             @Nullable HullBlock probeCore) {
@@ -99,7 +100,9 @@ public final class HullRegion {
             positions[closestSeat] = firstPos;
             indices[closestSeat] = firstMaterial;
         }
-        return decode(new Storage(palette, LongList.of(positions), IntList.of(indices), Optional.of(summary))).getOrThrow();
+        var region = decode(new Storage(palette, LongList.of(positions), IntList.of(indices), Optional.of(summary))).getOrThrow();
+        region.header = new Header(region.firstBlock(), Optional.of(summary), Optional.empty());
+        return region;
     }
 
     private static DataResult<HullRegion> decode(Storage storage) {
@@ -112,7 +115,8 @@ public final class HullRegion {
         }
         var seen = new Long2IntOpenHashMap(positions.size());
         seen.defaultReturnValue(-1);
-        AABB box = null;
+        int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
         double total = 0;
         double fuel = 0;
         var seats = new ArrayList<HullBlock>();
@@ -126,19 +130,24 @@ public final class HullRegion {
             var block = palette.get(material);
             total += block.mass();
             fuel += block.fuelCapacity();
-            var pos = BlockPos.of(position);
             if (block.commandSeat()) {
-                seats.add(new HullBlock(pos, block.state()));
+                seats.add(new HullBlock(BlockPos.of(position), block.state()));
             }
             if (core == null && PartType.isProbeCore(block.state())) {
-                core = new HullBlock(pos, block.state());
+                core = new HullBlock(BlockPos.of(position), block.state());
             }
-            var cell = new AABB(pos);
-            box = box == null ? cell : box.minmax(cell);
+            int x = BlockPos.getX(position), y = BlockPos.getY(position), z = BlockPos.getZ(position);
+            minX = Math.min(minX, x);
+            minY = Math.min(minY, y);
+            minZ = Math.min(minZ, z);
+            maxX = Math.max(maxX, x);
+            maxY = Math.max(maxY, y);
+            maxZ = Math.max(maxZ, z);
         }
         if (!Double.isFinite(total + fuel)) {
             return DataResult.error(() -> "A hull needs finite mass and fuel capacity");
         }
+        var box = new AABB(minX, minY, minZ, maxX + 1.0, maxY + 1.0, maxZ + 1.0);
         var summary = storage.summary().orElse(null);
         if (summary == null) {
             return DataResult.success(new HullRegion(storage, seen, box, total, List.of(), null));
@@ -250,6 +259,9 @@ public final class HullRegion {
     }
 
     Header header() {
+        if (header != null) {
+            return header;
+        }
         var positions = storage.positions();
         var first = firstBlock();
         // Capture sorts cells, then swaps the selected seat with the first cell.
@@ -262,11 +274,13 @@ public final class HullRegion {
                 next = first;
             }
             if (previous.compareTo(next) >= 0) {
-                return new Header(first, storage.summary(), Optional.of(positions));
+                header = new Header(first, storage.summary(), Optional.of(positions));
+                return header;
             }
             previous = next;
         }
-        return new Header(first, storage.summary(), Optional.empty());
+        header = new Header(first, storage.summary(), Optional.empty());
+        return header;
     }
 
     static HullRegion restore(Map<BlockPos, Material> cells, Header header) {
@@ -288,7 +302,9 @@ public final class HullRegion {
             return LongList.of(order);
         });
         var indices = positions.longStream().mapToInt(pos -> indicesByMaterial.get(cells.get(BlockPos.of(pos)))).toArray();
-        return decode(new Storage(palette, positions, IntList.of(indices), header.summary())).getOrThrow();
+        var region = decode(new Storage(palette, positions, IntList.of(indices), header.summary())).getOrThrow();
+        region.header = header;
+        return region;
     }
 
     record Header(BlockPos first, Optional<PartSummary> summary, Optional<LongList> order) {

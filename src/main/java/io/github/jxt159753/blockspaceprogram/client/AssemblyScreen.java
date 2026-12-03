@@ -229,10 +229,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         ShipDesign design = menu.design();
-        if (hullRevision != menu.revision()) {
-            viewport.showHull(design, menu.isHullPreview(), menu.noseObstructions());
-            hullRevision = menu.revision();
-        }
+        refreshHull(design);
         if (design != shownDesign) {
             updateStages(design);
         }
@@ -332,6 +329,13 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             } else {
                 drawStageTooltip(graphics, mouseX, mouseY);
             }
+        }
+    }
+
+    private void refreshHull(ShipDesign design) {
+        if (hullRevision != menu.revision()) {
+            viewport.showHull(design, menu.isHullPreview(), menu.noseObstructions());
+            hullRevision = menu.revision();
         }
     }
 
@@ -890,6 +894,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             }
             if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && !menu.isWorldAssembly()) {
                 ShipDesign design = menu.design();
+                refreshHull(design);
                 var frame = viewport.frame(design);
                 var hit = viewport.pick(frame, design, x, y);
                 if (hasShiftDown()) {
