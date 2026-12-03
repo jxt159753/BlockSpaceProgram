@@ -99,7 +99,10 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 
 - 驾驶坐标系由指令节点的旋转和驾驶座的水平朝向得出（#391）。按键、RCS 分配、自动姿态和 CC 外设共用它。无人驾驶时，CC 外设用第一个可入座的驾驶位。保持航向保存船体的目标姿态，换驾驶员时按接手者的座椅计算误差。
 - 驾驶输入超时后，服务端只松开持续按键，清除还没处理的按下事件。手动节流和节流模式保持不变（#396）。
-- 「对准机动节点」是 `ShipFlightInput` 的按键位 `ALIGN_MANEUVER`（#392），服务端按已有的机动方向切换姿态。姿态盘和 Δv 条只在客户端计算，开关是客户端配置 `[hud] attitude_indicator`。
+- 「对准机动节点」是 `ShipFlightInput` 的按键位 `ALIGN_MANEUVER`（#392），服务端按已有的机动方向切换姿态。
+- 法向和径向姿态模式（#461）的轴与 `ManeuverFrame` 相同。方向由 `assembly` 包中的纯函数计算，输入是飞船相对中心天体中心的位置 r 和顺向所用的速度 v，飞控和姿态盘共用。轨道局部物理区中，r 由 `orbit` 经 `setOrbitalFrame` 传入，不从局部重力推算，因为那里的重力是潮汐差。近地物理中 r 取 +Y。
+- 姿态模式和节流模式由客户端的轮盘直接选择（#462），用 `flight_mode_select` 载荷发送，目标类模式在同一个载荷中带上目标和接口对。服务端按驾驶员身份和各模式的可用条件校验。`ShipFlightInput` 和 `rendezvous_input` 都没有循环切换的标志。
+- 飞行仪表（#463）只在客户端计算和绘制，读数取自已同步的数据，不新增同步字段。开关是客户端配置 `[hud] flight_instruments`，关闭时退回画面中央的文字。
 - 节流键点按时按 `[flight] throttle_tap_step` 变化，按住超过 `throttle_hold_delay_seconds` 后按 `throttle_hold_rate` 连续变化（#419）。计算放在 `ShipFlightControls`，按住的时长只在运行时记录。
 - 发动机开关是 `ShipFlightInput` 的边沿触发位 `TOGGLE_ENGINES`（#419），在所有节流模式下控制主发动机，不控制 RCS，也不影响按轨道数据执行的机动。开关只在运行时保存，组装、发射和读档后为打开，维度交接时继承，用 `SynchedEntityData` 同步给客户端。
 - 交会目标（#426、#440）只存在客户端，按飞船记录，地图和 HUD 共用。HUD 和对接读数的相对速度对最近 5 个样本做线性拟合，取最新样本时刻的值，匀加速时不滞后。目标相关的姿态模式由客户端发送目标飞船的 UUID 和所选的接口对，方向由服务端按服务端位姿计算。目标在轨道数据中时，由 `orbit` 包计算后经 `assembly` 的姿态方向接口写入。
