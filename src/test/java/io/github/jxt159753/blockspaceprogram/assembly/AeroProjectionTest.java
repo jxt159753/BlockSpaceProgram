@@ -75,6 +75,36 @@ public class AeroProjectionTest {
         assertEquals(0.25, projection.dragArea(up), EPS);
     }
 
+    @Test
+    public void wholeBlockFacesMatchAQuarterGridWithPartialOcclusionAndTies() {
+        var blocks = new Grid();
+        var fine = new Grid();
+        var expanded = new Grid();
+        for (var grid : new Grid[]{fine, expanded}) {
+            grid.addBlock(-5, 2, -5, 2, 0, 0.2);
+            grid.addBlock(-2, 2, -2, 2, 2, 0);
+            grid.addBlock(0, -4, -4, 4, 2, 1.1);
+            grid.addBlock(-8, 2, -4, 2, 1, 0.9);
+        }
+        for (int x = -2; x <= 0; x++) {
+            blocks.addBlock(x, 0, -1, 1, 1, 0.6);
+            expanded.addBlock(4 * x, 0, -4, 4, 1, 0.6);
+        }
+
+        var expected = expanded.summarize(3);
+        var actual = fine.summarize(3, blocks);
+        for (Side side : Side.values()) {
+            var windward = new Vector3d().setComponent(side.axis, side.sign);
+            assertEquals(expected.area(side), actual.area(side), EPS);
+            assertEquals(expected.dragArea(windward), actual.dragArea(windward), EPS);
+            assertEquals(0, expected.centerOfPressure(windward, new Vector3d())
+                    .distance(actual.centerOfPressure(windward, new Vector3d())), EPS);
+            for (int node = 0; node < 3; node++) {
+                assertEquals(expected.exposedArea(side, node), actual.exposedArea(side, node), EPS);
+            }
+        }
+    }
+
     private static AeroProjection stack(double topCoefficient) {
         var grid = new Grid();
         for (int x = 0; x < 3; x++) {

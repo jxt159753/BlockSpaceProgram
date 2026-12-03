@@ -1,13 +1,16 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.EnumMap;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
 /** Six orthographic silhouettes in ship coordinates. The windward side faces the ship's air velocity. */
 final class AeroProjection {
-    private static final double CELL_WIDTH = 0.25;
+    private static final int CELLS_PER_BLOCK = 4;
+    private static final double CELL_WIDTH = 1.0 / CELLS_PER_BLOCK;
     private static final double CELL_AREA = CELL_WIDTH * CELL_WIDTH;
     private static final Side[] SIDES = Side.values();
 
@@ -142,20 +145,30 @@ final class AeroProjection {
 
         void addFace(Side side, int depth, int u, int v, int width, int node, double coefficient) {
             var plane = faces.get(side);
-            var face = new Face(depth, node, coefficient);
+            Face face = null;
             for (int i = u; i < u + width; i++) {
                 for (int j = v; j < v + width; j++) {
-                    long key = ((long) i << 32) | (j & 0xffffffffL);
+                    long key = columnKey(i, j);
                     var current = plane.get(key);
-                    if (current == null || depth * side.sign > current.depth() * side.sign
-                            || depth == current.depth() && node < current.node()) {
+                    if (current == null || inFront(side, depth, node, current.depth(), current.node())) {
+                        if (face == null) {
+                            face = new Face(depth, node, coefficient);
+                        }
                         plane.put(key, face);
                     }
                 }
             }
         }
 
-        void forEachFace(Side side, FaceVisitor visitor) {
+        private static boolean inFront(Side side, int depth, int node, int otherDepth, int otherNode) {
+            return depth * side.sign > otherDepth * side.sign || depth == otherDepth && node < otherNode;
+        }
+
+        private static long columnKey(int u, int v) {
+            return ((long) u << 32) | (v & 0xffffffffL);
+        }
+
+        private void forEachFace(Side side, FaceVisitor visitor) {
             var iterator = faces.get(side).long2ObjectEntrySet().fastIterator();
             while (iterator.hasNext()) {
                 var entry = iterator.next();
@@ -164,32 +177,47 @@ final class AeroProjection {
             }
         }
 
-        int faceCount(Side side) {
-            return faces.get(side).size();
+        AeroProjection summarize(int nodeCount) {
+            return summarize(nodeCount, null);
         }
 
-        AeroProjection summarize(int nodeCount) {
+        /** Summarizes quarter-block faces with an optional silhouette in whole-block coordinates. */
+        AeroProjection summarize(int nodeCount, @Nullable Grid fullBlocks) {
             var projection = new AeroProjection(nodeCount);
             for (Side side : SIDES) {
                 var surface = projection.surfaces[side.ordinal()];
-                surface.area = faceCount(side) * CELL_AREA;
-                forEachFace(side, (u, v, face) -> {
-                    surface.dragArea += face.coefficient() * CELL_AREA;
-                    surface.nodeAreas[face.node()] += CELL_AREA;
-                    surface.firstMoment.setComponent(side.axis, surface.firstMoment.get(side.axis)
-                            + face.depth() * CELL_WIDTH * CELL_AREA);
-                    surface.firstMoment.setComponent(side.uAxis, surface.firstMoment.get(side.uAxis)
-                            + (u + 0.5) * CELL_WIDTH * CELL_AREA);
-                    surface.firstMoment.setComponent(side.vAxis, surface.firstMoment.get(side.vAxis)
-                            + (v + 0.5) * CELL_WIDTH * CELL_AREA);
-                });
+                if (fullBlocks == null || fullBlocks.faces.get(side).isEmpty()) {
+                    forEachFace(side, (u, v, face) -> surface.addCell(side, u, v, face));
+                    continue;
+                }
+                summarizeWithBlocks(side, surface, fullBlocks);
             }
             return projection;
+        }
+
+        private void summarizeWithBlocks(Side side, Surface surface, Grid fullBlocks) {
+            var blockPlane = fullBlocks.faces.get(side);
+            var covered = new Long2IntOpenHashMap();
+            forEachFace(side, (u, v, face) -> {
+                long key = columnKey(Math.floorDiv(u, CELLS_PER_BLOCK), Math.floorDiv(v, CELLS_PER_BLOCK));
+                var block = blockPlane.get(key);
+                if (block != null) {
+                    if (inFront(side, block.depth() * CELLS_PER_BLOCK, block.node(), face.depth(), face.node())) {
+                        return;
+                    }
+                    int bit = Math.floorMod(u, CELLS_PER_BLOCK) * CELLS_PER_BLOCK + Math.floorMod(v, CELLS_PER_BLOCK);
+                    covered.put(key, covered.get(key) | (1 << bit));
+                }
+                surface.addCell(side, u, v, face);
+            });
+            // Count a whole-block face in one step unless finer geometry covers part of it.
+            fullBlocks.forEachFace(side, (u, v, face) ->
+                    surface.addBlock(side, u, v, face, covered.get(columnKey(u, v))));
         }
     }
 
     @FunctionalInterface
-    interface FaceVisitor {
+    private interface FaceVisitor {
         void accept(int u, int v, Face face);
     }
 
@@ -203,6 +231,35 @@ final class AeroProjection {
 
         Surface(int nodeCount) {
             nodeAreas = new double[nodeCount];
+        }
+
+        void addCell(Side side, int u, int v, Face face) {
+            add(side, face, CELL_AREA, face.depth() * CELL_WIDTH, (u + 0.5) * CELL_WIDTH, (v + 0.5) * CELL_WIDTH);
+        }
+
+        void addBlock(Side side, int u, int v, Face face, int covered) {
+            if (covered == 0) {
+                add(side, face, 1, face.depth(), u + 0.5, v + 0.5);
+                return;
+            }
+            for (int i = 0; i < CELLS_PER_BLOCK; i++) {
+                for (int j = 0; j < CELLS_PER_BLOCK; j++) {
+                    if ((covered & (1 << (i * CELLS_PER_BLOCK + j))) == 0) {
+                        double localU = u + (i + 0.5) * CELL_WIDTH;
+                        double localV = v + (j + 0.5) * CELL_WIDTH;
+                        add(side, face, CELL_AREA, face.depth(), localU, localV);
+                    }
+                }
+            }
+        }
+
+        private void add(Side side, Face face, double area, double depth, double u, double v) {
+            this.area += area;
+            dragArea += face.coefficient() * area;
+            nodeAreas[face.node()] += area;
+            firstMoment.setComponent(side.axis, firstMoment.get(side.axis) + depth * area);
+            firstMoment.setComponent(side.uAxis, firstMoment.get(side.uAxis) + u * area);
+            firstMoment.setComponent(side.vAxis, firstMoment.get(side.vAxis) + v * area);
         }
     }
 }
