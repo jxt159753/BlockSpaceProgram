@@ -27,6 +27,15 @@ public record RevolvedProfile(List<Ring> rings) {
         }
     }
 
+    /** Returns the inscribed radius of a filled, coaxial square of cells, or zero for other sections. */
+    public static double centeredSquareRadius(int minX, int maxX, int minZ, int maxZ, int cells,
+            double axisX, double axisZ) {
+        long side = (long) maxX - minX + 1;
+        double radius = side / 2.0;
+        return side > 0 && side <= cells && side == (long) maxZ - minZ + 1 && side * side == cells
+                && minX + radius == axisX && minZ + radius == axisZ ? radius : 0;
+    }
+
     /** Control rings for a fairing grown around the radial extent of each piece of payload. */
     public static RevolvedProfile fairing(double baseRadius, List<PayloadExtent> payload) {
         double radius = baseRadius;

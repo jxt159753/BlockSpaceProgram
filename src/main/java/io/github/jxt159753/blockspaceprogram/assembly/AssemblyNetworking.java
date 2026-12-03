@@ -50,6 +50,8 @@ public final class AssemblyNetworking {
             HashMap::new, ByteBufCodecs.VAR_INT, StreamCodec.of(
                     (FriendlyByteBuf buffer, Interstage.Status status) -> buffer.writeEnum(status),
                     buffer -> buffer.readEnum(Interstage.Status.class)), ShipDesign.MAX_ASSEMBLY_NODE_LINKS);
+    private static final StreamCodec<FriendlyByteBuf, Map<Integer, BlockPos>> INTERSTAGE_FALLBACKS_CODEC = ByteBufCodecs.map(
+            HashMap::new, ByteBufCodecs.VAR_INT, BlockPos.STREAM_CODEC, ShipDesign.MAX_ASSEMBLY_NODE_LINKS);
 
     private AssemblyNetworking() {}
 
@@ -583,7 +585,8 @@ public final class AssemblyNetworking {
 
     public record State(int container, int revision, ShipDesign design, String message, int count,
             @Nullable Component notice, double seaLevelDensity, double surfaceGravity, Map<BlockPos, Axis> fairingSeams,
-            Map<Integer, Interstage.Status> interstages, List<BlockPos> noseObstructions)
+            Map<Integer, Interstage.Status> interstages, List<BlockPos> noseObstructions,
+            Map<Integer, BlockPos> interstageFallbacks)
             implements CustomPacketPayload {
         private static final StreamCodec<ByteBuf, List<BlockPos>> NOSE_OBSTRUCTIONS_CODEC =
                 BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list(NoseConeAssembly.MAX_HIGHLIGHTS));
@@ -591,7 +594,7 @@ public final class AssemblyNetworking {
                 @Nullable Component notice, double seaLevelDensity, double surfaceGravity, Map<BlockPos, Axis> fairingSeams,
                 Map<Integer, Interstage.Status> interstages) {
             this(container, revision, design, message, count, notice, seaLevelDensity, surfaceGravity, fairingSeams,
-                    interstages, List.of());
+                    interstages, List.of(), Map.of());
         }
 
         private static final Type<State> TYPE = payloadType("assembly_state");
@@ -601,7 +604,8 @@ public final class AssemblyNetworking {
             ShipDesign.FLIGHT_STREAM_CODEC.encode(buffer, payload.design());
             buffer.writeUtf(payload.message(), 64);
             buffer.writeVarInt(payload.count());
-            boolean hasObstructions = !payload.noseObstructions().isEmpty();
+            boolean hasFallbacks = !payload.interstageFallbacks().isEmpty();
+            boolean hasObstructions = !payload.noseObstructions().isEmpty() || hasFallbacks;
             boolean hasInterstages = !payload.interstages().isEmpty() || hasObstructions;
             boolean hasSeams = !payload.fairingSeams().isEmpty() || hasInterstages;
             if (payload.notice() != null || payload.seaLevelDensity() > 0 || hasSeams) {
@@ -620,6 +624,9 @@ public final class AssemblyNetworking {
             if (hasObstructions) {
                 NOSE_OBSTRUCTIONS_CODEC.encode(buffer, payload.noseObstructions());
             }
+            if (hasFallbacks) {
+                INTERSTAGE_FALLBACKS_CODEC.encode(buffer, payload.interstageFallbacks());
+            }
         }, buffer -> {
             int container = buffer.readVarInt();
             int revision = buffer.readVarInt();
@@ -632,7 +639,8 @@ public final class AssemblyNetworking {
             return new State(container, revision, design, message, count, Component.empty().equals(notice) ? null : notice,
                     density, gravity, buffer.isReadable() ? Map.copyOf(FAIRING_SEAMS_CODEC.decode(buffer)) : Map.of(),
                     buffer.isReadable() ? Map.copyOf(INTERSTAGES_CODEC.decode(buffer)) : Map.of(),
-                    buffer.isReadable() ? List.copyOf(NOSE_OBSTRUCTIONS_CODEC.decode(buffer)) : List.of());
+                    buffer.isReadable() ? List.copyOf(NOSE_OBSTRUCTIONS_CODEC.decode(buffer)) : List.of(),
+                    buffer.isReadable() ? Map.copyOf(INTERSTAGE_FALLBACKS_CODEC.decode(buffer)) : Map.of());
         });
 
         @Override

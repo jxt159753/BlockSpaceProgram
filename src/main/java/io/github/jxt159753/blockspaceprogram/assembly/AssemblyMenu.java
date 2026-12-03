@@ -60,6 +60,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     private boolean hullUpdatePending;
     private final Set<BlockPos> disabledInterstages = new HashSet<>();
     private Map<Integer, Interstage.Status> interstages = Map.of();
+    private Map<Integer, BlockPos> interstageFallbacks = Map.of();
     private List<BlockPos> noseObstructions = List.of();
     private ShipDesign design = ShipDesign.EMPTY;
     private int revision;
@@ -331,6 +332,11 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         return interstages.get(link);
     }
 
+    @Nullable
+    public BlockPos interstageFallback(int link) {
+        return interstageFallbacks.get(link);
+    }
+
     public void requestInterstageToggle(int link) {
         if (!hullUpdatePending) {
             hullUpdatePending = true;
@@ -383,6 +389,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         revision = state.revision();
         clientFairingSeams = state.fairingSeams();
         interstages = state.interstages();
+        interstageFallbacks = state.interstageFallbacks();
         noseObstructions = state.noseObstructions();
         hullUpdatePending = false;
         seaLevelDensity = state.seaLevelDensity();
@@ -751,9 +758,19 @@ public final class AssemblyMenu extends AbstractContainerMenu {
                 gravity = SableShipFlight.referenceGravity(level);
             }
         }
+        var fallbacks = new HashMap<Integer, BlockPos>();
+        if (hullSnapshot != null) {
+            var wrapping = WorldWrapping.in(player.serverLevel());
+            for (var option : hullSnapshot.interstages()) {
+                var status = interstages.get(option.link());
+                if (option.fallbackBlock() != null && status != null && status.canToggle()) {
+                    fallbacks.put(option.link(), wrapping.fold(option.fallbackBlock()));
+                }
+            }
+        }
         PacketDistributor.sendToPlayer(player, new AssemblyNetworking.State(containerId, revision, design, feedback, count,
                 notice, density, gravity, fairingSeams(), interstages,
-                hullSnapshot == null ? List.of() : hullSnapshot.noseObstructions()));
+                hullSnapshot == null ? List.of() : hullSnapshot.noseObstructions(), fallbacks));
         if (history != null) {
             AssemblyNetworking.sendHistory(player, containerId, history.nextUndo(), history.nextRedo());
         }

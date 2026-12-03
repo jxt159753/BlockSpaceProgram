@@ -37,14 +37,17 @@ public final class SmoothTankHulls {
             if (node.hull() == null) {
                 continue;
             }
-            var origin = node.hullOrigin();
-            var result = find(visitor -> node.hull().forEachBlock((pos, state) -> visitor.accept(origin.offset(pos), state)));
-            for (var shell : result.shells()) {
+            for (var shell : nodeShells(node)) {
                 shells.add(new HullShell(index, shell));
                 forEachCovered(shell, covered::add);
             }
         }
         return new Layout(List.copyOf(shells), Set.copyOf(covered));
+    }
+
+    static List<Shell> nodeShells(ShipDesign.Node node) {
+        var origin = node.hullOrigin();
+        return find(visitor -> node.hull().forEachBlock((pos, state) -> visitor.accept(origin.offset(pos), state))).shells();
     }
 
     static Map<BlockPos, SolidBlock> plotBlocks(ShipDesign design, Map<BlockPos, SolidBlock> hull) {
@@ -102,7 +105,7 @@ public final class SmoothTankHulls {
     private static SmoothTankLayout.Result find(Consumer<BiConsumer<BlockPos, BlockState>> blocks) {
         var tanks = new HashMap<Cell, Tank>();
         blocks.accept((pos, state) -> {
-            if (FuelTankBlock.isSmooth(state)) {
+            if (FuelTankBlock.isSmooth(FuelTankBlock.visibleState(state))) {
                 var cell = new Cell(pos.getX(), pos.getY(), pos.getZ());
                 tanks.put(cell, new Tank(state.getValue(FuelTankBlock.COLOR).getTextureDiffuseColor(),
                         FuelTankBlock.isVertical(state)));

@@ -267,6 +267,7 @@
   "assembly.blockspaceprogram.interstage_occupied_tip": "A block shroud or fairing already covers this separation plane.",
   "assembly.blockspaceprogram.interstage_no_deck_tip": "There is no upper-stage deck above the lowest nozzle outlet.",
   "assembly.blockspaceprogram.interstage_no_fit_tip": "Blocks in the engine bay extend outside the fitted interstage.",
+  "assembly.blockspaceprogram.interstage_wide_tip": "The engine bay is wider than the rocket body. The interstage uses corner radii. First block outside: %s.",
   "assembly.blockspaceprogram.interstage_node_limit_tip": "There is no room for another node within the 63-node assembly limit.",
   "assembly.blockspaceprogram.interstage_layout_limit_tip": "The shell would exceed the ship layout size limit.",
   "assembly.blockspaceprogram.fairing_action": "Fairing",
