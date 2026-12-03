@@ -113,6 +113,9 @@ public final class ShipFlightControls {
         throttleHeldSeconds = source.throttleHeldSeconds;
         pilotThrottleOverride = source.pilotThrottleOverride;
         enginesOn = source.enginesOn;
+        if (throttleMode == ThrottleMode.MANEUVER) {
+            cutThrottle();
+        }
         maneuverDirection = null;
         if (source.attitudeMode == AttitudeMode.MANEUVER) {
             setAttitudeMode(AttitudeMode.HOLD, orientation);
@@ -150,7 +153,7 @@ public final class ShipFlightControls {
             throttleHeldSeconds = Math.min(elapsed, holdDelay);
         }
         throttleDirection = direction;
-        double previous = throttleMode == ThrottleMode.MANUAL || pilotThrottleOverride ? pilotThrottle : throttle;
+        double previous = pilotSetsThrottle() || pilotThrottleOverride ? pilotThrottle : throttle;
         pilotThrottle = Math.clamp(previous + change, 0, 1);
         pilotThrottleOverride = true;
     }
@@ -158,7 +161,7 @@ public final class ShipFlightControls {
     void clearPilot() {
         releaseThrottle();
         pilotThrottle = 0;
-        if (throttleMode == ThrottleMode.MANUAL) {
+        if (pilotSetsThrottle()) {
             throttle = 0;
         }
     }
@@ -178,7 +181,7 @@ public final class ShipFlightControls {
     }
 
     void setThrottle(ThrottleMode mode, double target) {
-        if (!Double.isFinite(target) || (mode == ThrottleMode.DIRECT && (target < 0 || target > 1))
+        if (mode == ThrottleMode.MANEUVER || !Double.isFinite(target) || (mode == ThrottleMode.DIRECT && (target < 0 || target > 1))
                 || (mode == ThrottleMode.THRUST_TO_WEIGHT && target < 0)) {
             throw new IllegalArgumentException("Invalid throttle target");
         }
@@ -187,6 +190,33 @@ public final class ShipFlightControls {
         }
         throttleMode = mode;
         throttleTarget = target;
+    }
+
+    private boolean pilotSetsThrottle() {
+        return throttleMode == ThrottleMode.MANUAL || throttleMode == ThrottleMode.MANEUVER;
+    }
+
+    double pilotThrottle() {
+        return pilotThrottle;
+    }
+
+    void engageManeuverThrottle(double requested) {
+        throttleMode = ThrottleMode.MANEUVER;
+        pilotThrottle = requested;
+        throttle = requested;
+        releaseThrottle();
+    }
+
+    void applyManeuverThrottle(ManeuverThrottle.Decision decision) {
+        if (decision.ignite()) {
+            engageManeuverThrottle(1);
+        }
+        if (throttleMode == ThrottleMode.MANEUVER) {
+            if (decision.clearThrottle()) {
+                pilotThrottle = 0;
+            }
+            throttle = decision.throttle();
+        }
     }
 
     boolean needsThrustEstimate() {
@@ -201,7 +231,7 @@ public final class ShipFlightControls {
             return (keys & THROTTLE_UP) != 0 || pilotThrottle > 0;
         }
         return switch (throttleMode) {
-            case MANUAL -> pilotThrottle > 0;
+            case MANUAL, MANEUVER -> pilotThrottle > 0;
             case DIRECT, THRUST_TO_WEIGHT -> throttleTarget > 0;
             // The feedback controller can request thrust as the frame changes.
             case VERTICAL_SPEED -> true;
@@ -212,7 +242,7 @@ public final class ShipFlightControls {
             double maxUpAcceleration, double maxThrustToWeight) {
         if ((keys & CUTOFF) != 0) {
             cutThrottle();
-        } else if (pilotThrottleOverride) {
+        } else if (pilotThrottleOverride && throttleMode != ThrottleMode.MANEUVER) {
             throttle = pilotThrottle;
         } else {
             throttle = switch (throttleMode) {
@@ -222,6 +252,7 @@ public final class ShipFlightControls {
                         ? Math.clamp((accelerationToHover + VERTICAL_SPEED_GAIN * (throttleTarget - verticalSpeed))
                                 / maxUpAcceleration, 0, 1) : 0;
                 case THRUST_TO_WEIGHT -> maxThrustToWeight > 0 ? Math.clamp(throttleTarget / maxThrustToWeight, 0, 1) : 0;
+                case MANEUVER -> throttle;
             };
         }
         return throttle;
@@ -276,15 +307,19 @@ public final class ShipFlightControls {
         maneuverDirection = direction;
     }
 
+    boolean hasManeuverDirection() {
+        return maneuverDirection != null;
+    }
+
     AttitudeMode nextAttitudeMode() {
         var modes = AttitudeMode.values();
         var next = modes[(attitudeMode.ordinal() + 1) % modes.length];
-        return next == AttitudeMode.MANEUVER && maneuverDirection == null ? AttitudeMode.MANUAL : next;
+        return next == AttitudeMode.MANEUVER && !hasManeuverDirection() ? AttitudeMode.MANUAL : next;
     }
 
     @Nullable
     AttitudeMode toggledManeuverMode() {
-        if (maneuverDirection == null) {
+        if (!hasManeuverDirection()) {
             return null;
         }
         return attitudeMode == AttitudeMode.MANEUVER ? AttitudeMode.HOLD : AttitudeMode.MANEUVER;

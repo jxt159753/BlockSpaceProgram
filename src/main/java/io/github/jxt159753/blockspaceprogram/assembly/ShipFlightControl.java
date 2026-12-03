@@ -51,7 +51,7 @@ public interface ShipFlightControl {
     }
 
     enum ThrottleMode {
-        MANUAL, DIRECT, VERTICAL_SPEED, THRUST_TO_WEIGHT;
+        MANUAL, DIRECT, VERTICAL_SPEED, THRUST_TO_WEIGHT, MANEUVER;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);

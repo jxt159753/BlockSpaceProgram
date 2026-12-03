@@ -1,0 +1,163 @@
+package io.github.jxt159753.blockspaceprogram.assembly;
+
+import io.github.jxt159753.blockspaceprogram.assembly.ManeuverThrottle.Guidance;
+import io.github.jxt159753.blockspaceprogram.assembly.ManeuverThrottle.Phase;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
+import org.junit.Test;
+
+import static org.junit.Assert.*;
+
+public class ManeuverThrottleTest {
+    private static final Vector3dc UP = new Vector3d(0, 1, 0);
+    private static final double IGNITION_ANGLE = Math.toRadians(2);
+    private static final double BURN_ANGLE = Math.toRadians(5);
+    private static final double ACCELERATION = 20;
+
+    @Test
+    public void cutsOffWithOneTickOfMeasurementDelay() {
+        for (double deltaV : new double[] { 3, 60, 500 }) {
+            for (double requested : new double[] { 1, 0.3 }) {
+                var controller = new ManeuverThrottle();
+                double measured = deltaV;
+                double residual = deltaV;
+                boolean tapered = false;
+                for (int tick = 1; tick <= 2_000; tick++) {
+                    controller.accept(sample(tick - 1, deltaV, measured, false), tick);
+                    var control = controller.update(tick, tick, false, true, true, requested, true, false,
+                            UP, ACCELERATION, IGNITION_ANGLE, BURN_ANGLE);
+                    assertTrue(control.throttle() <= requested);
+                    if (control.phase() == Phase.COMPLETE) {
+                        assertTrue(control.clearThrottle());
+                        assertEquals(0, control.throttle(), 0);
+                        assertTrue(Math.abs(residual) <= ManeuverThrottle.tolerance(deltaV));
+                        assertEquals(Math.abs(residual), controller.remaining(), 1e-9);
+                        assertTrue(tapered);
+                        break;
+                    }
+                    tapered |= control.phase() == Phase.TAPERING;
+                    measured = residual;
+                    // Sable delivers the engine impulse over several physics substeps in one game tick.
+                    double impulse = control.throttle() * ACCELERATION / 20;
+                    controller.record(tick + 1, new Vector3d(UP).mul(0.4 * impulse));
+                    controller.record(tick + 1, new Vector3d(UP).mul(0.6 * impulse));
+                    residual -= impulse;
+                    assertTrue("Burn failed to finish for " + deltaV + " m/s at " + requested, tick < 2_000);
+                }
+            }
+        }
+    }
+
+    @Test
+    public void ignitionChecksTheWindowAlignmentEnginesAndFreshness() {
+        var sample = sample(1_200, 60, 60, true);
+        assertEquals(Phase.WAITING, ignition(sample, 59.95, false, true, true, 0));
+        assertEquals(Phase.ALIGNING, ignition(sample, 60, false, true, true, Math.toRadians(30)));
+        assertEquals(Phase.ENGINES_OFF, ignition(sample, 60, false, true, false, 0));
+        assertEquals(Phase.WAITING, ignition(sample, 60, false, false, true, 0));
+        assertEquals(Phase.BURNING, ignition(sample, 60, false, true, true, IGNITION_ANGLE));
+        assertEquals(Phase.MISSED, ignition(sample, 60, true, true, true, 0));
+        assertEquals(Phase.MISSED, ignition(sample, sample.nodeSeconds(), false, true, true, 0));
+    }
+
+    @Test
+    public void manualThrustCanStartWhileOffAxisAndTimesOutAfterOneSecond() {
+        var controller = new ManeuverThrottle();
+        controller.accept(sample(1_200, 60, 60, false), 1_200);
+        var offAxis = new Vector3d(0.5, Math.sqrt(0.75), 0);
+        var burning = controller.update(1_200, 1_200, false, true, true, 0.3, true, false,
+                offAxis, ACCELERATION, IGNITION_ANGLE, BURN_ANGLE);
+        assertEquals(Phase.BURNING, burning.phase());
+        assertEquals(0.3, burning.throttle(), 0);
+        var expired = controller.update(1_220, 1_220, false, true, true, 0.3, true, false,
+                offAxis, ACCELERATION, IGNITION_ANGLE, BURN_ANGLE);
+        assertEquals(Phase.INTERRUPTED, expired.phase());
+        assertTrue(expired.clearThrottle());
+    }
+
+    @Test
+    public void automaticBurnAlignsOncePausesWithHysteresisAndCanBeCancelled() {
+        var controller = new ManeuverThrottle();
+        var sample = sample(1, 60, 60, true);
+        controller.accept(sample, 1);
+        assertTrue(update(controller, 1, false, 0, 30).align());
+        assertFalse(update(controller, 2, false, 0, 30).align());
+
+        update(controller, 1_199, false, 0, 30);
+        controller.accept(sample(1_200, 60, 60, true), 1_200);
+        var ignition = update(controller, 1_200, false, 0, 2);
+        assertTrue(ignition.ignite());
+        assertEquals(1, ignition.throttle(), 0);
+        assertEquals(Phase.BURNING, update(controller, 1_201, true, 1, 4).phase());
+        assertEquals(Phase.ALIGNING, update(controller, 1_202, true, 1, 100).phase());
+        assertEquals(Phase.ALIGNING, update(controller, 1_203, true, 1, 4).phase());
+        assertEquals(0.5, update(controller, 1_204, true, 0.5, 2).throttle(), 0);
+
+        controller.cancel();
+        var cancelled = update(controller, 1_205, false, 0, 0);
+        assertEquals(Phase.CANCELLED, cancelled.phase());
+        assertFalse(cancelled.ignite());
+    }
+
+    @Test
+    public void crossingIgnitionDuringWarpMissesOnlyThatNode() {
+        var controller = new ManeuverThrottle();
+        controller.accept(sample(1_199, 60, 60, true), 1_199);
+        assertEquals(Phase.WAITING, update(controller, 1_199, false, 0, 0).phase());
+        controller.accept(sample(1_201, 60, 60, true), 1_201);
+        var missed = update(controller, 1_201, false, 0, 0);
+        assertEquals(Phase.MISSED, missed.phase());
+        assertFalse(missed.ignite());
+
+        controller.accept(new Guidance(UP, new Vector3d(UP).mul(60), 13_399, 670, 675, 60, true), 13_399);
+        var waiting = update(controller, 13_399, false, 0, 0);
+        assertTrue(waiting.align());
+        assertEquals(Phase.WAITING, waiting.phase());
+        assertTrue(update(controller, 13_400, false, 0, 0).ignite());
+    }
+
+    @Test
+    public void directionFollowsResidualThenLocksNearCompletion() {
+        var controller = new ManeuverThrottle();
+        controller.accept(sample(1_200, 60, 60, false), 1_200);
+        update(controller, 1_200, true, 1, 0);
+        var residual = new Vector3d(2, 20, 0);
+        controller.accept(new Guidance(UP, residual, 1_201, 60, 65, 60, false), 1_201);
+        update(controller, 1_201, true, 1, 0);
+        var direction = residual.normalize(new Vector3d());
+        assertEquals(direction, controller.direction());
+
+        controller.accept(sample(1_202, 60, 5, false), 1_202);
+        update(controller, 1_202, true, 1, 0);
+        controller.accept(sample(1_203, 60, 9, false), 1_203);
+        update(controller, 1_203, true, 1, 0);
+        assertEquals(direction, controller.direction());
+    }
+
+    @Test
+    public void historySubtractsWorldImpulseOnlyAfterTheSampleAndKeepsTwoSeconds() {
+        var history = new ManeuverThrottle.ImpulseHistory();
+        history.record(1, new Vector3d(4, 0, 0));
+        history.record(2, new Vector3d(0, 4, 0));
+        history.record(41, new Vector3d(0, 0, 4));
+        var measured = new Vector3d(10, 10, 10);
+        assertEquals(new Vector3d(10, 6, 6), history.correct(0, measured));
+        assertEquals(new Vector3d(10, 10, 6), history.correct(2, measured));
+        assertEquals(measured, history.correct(41, measured));
+    }
+
+    private static Phase ignition(Guidance sample, double now, boolean warp, boolean fresh, boolean engines, double angle) {
+        return ManeuverThrottle.ignitionPhase(sample, now, warp, fresh, engines, angle, IGNITION_ANGLE, ACCELERATION);
+    }
+
+    private static Guidance sample(long tick, double deltaV, double residual, boolean automatic) {
+        return new Guidance(UP, new Vector3d(UP).mul(residual), tick, 60, 65, deltaV, automatic);
+    }
+
+    private static ManeuverThrottle.Decision update(ManeuverThrottle controller, int tick, boolean selected,
+            double requested, double degrees) {
+        double angle = Math.toRadians(degrees);
+        return controller.update(tick, tick, false, true, selected, requested, true, false,
+                new Vector3d(Math.sin(angle), Math.cos(angle), 0), ACCELERATION, IGNITION_ANGLE, BURN_ANGLE);
+    }
+}

@@ -6,7 +6,7 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart.StructureBlock;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
-import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
+import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartSummary;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
@@ -137,7 +137,7 @@ public final class HullRegion {
         if (summary == null) {
             return DataResult.success(new HullRegion(storage, seen, box, total, List.of()));
         }
-        if (summary.types().contains(PartType.COMMAND_POD) != !seats.isEmpty()) {
+        if (summary.types().contains(PartType.COMMAND_POD) && seats.isEmpty()) {
             return DataResult.error(() -> "Hull command seats do not match its summary");
         }
         return DataResult.success(new HullRegion(storage, seen, box, total, seats));
@@ -166,6 +166,18 @@ public final class HullRegion {
 
     List<StructureBlock> commandSeats() {
         return commandSeats;
+    }
+
+    double commandDistanceSquared(Vec3 localClick) {
+        double nearest = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < size(); i++) {
+            var material = storage.palette().get(storage.indices().getInt(i));
+            if (material.state().is(PartType.CONTROL_CORES)) {
+                var center = Vec3.atCenterOf(BlockPos.of(storage.positions().getLong(i)));
+                nearest = Math.min(nearest, center.distanceToSqr(localClick));
+            }
+        }
+        return nearest;
     }
 
     boolean contains(BlockPos position) {
@@ -228,7 +240,7 @@ public final class HullRegion {
     }
 
     private static BlockState visibleState(BlockState state) {
-        return NoseConeBlock.visibleState(FuelTankBlock.visibleState(state));
+        return NoseConeBlock.visibleState(ConnectedHullBlock.visibleState(state));
     }
 
     private record Storage(List<Material> palette, LongList positions, IntList indices, Optional<PartSummary> summary) {

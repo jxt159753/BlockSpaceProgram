@@ -71,7 +71,7 @@ public final class ShipWrenchExtrusion {
     }
 
     private static BlockState copyState(BlockState state) {
-        state = FuelTankBlock.visibleState(state);
+        state = ConnectedHullBlock.visibleState(state);
         if (state.getBlock() instanceof SeparatorTankBlock) {
             return BlockSpaceProgram.FUEL_TANK.get().defaultBlockState()
                     .setValue(FuelTankBlock.TANK_SHAPE, state.getValue(FuelTankBlock.TANK_SHAPE))

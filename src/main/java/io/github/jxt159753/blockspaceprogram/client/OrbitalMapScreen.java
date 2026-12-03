@@ -86,6 +86,7 @@ final class OrbitalMapScreen extends Screen {
     private final OrbitalMapScene scene = new OrbitalMapScene();
     private final Map<UUID, OrbitalMapShip> ships = new HashMap<>();
     private final NodeRow[] nodeRows = new NodeRow[MAX_NODES];
+    private final Button[] nodeAutomatic = new Button[MAX_NODES];
     private final EditBox[] fields = new EditBox[AXES.length];
     private Map<UUID, OrbitalShipView> lastShips = Map.of();
     @Nullable private OrbitalMapShip lastLiveShip;
@@ -108,6 +109,7 @@ final class OrbitalMapScreen extends Screen {
     private Button executeButton;
     private Button cancelButton;
     private Button removeShipButton;
+    private Button automaticButton;
     private Button jumpNodeButton;
     private Button jumpApoapsisButton;
     private Button jumpPeriapsisButton;
@@ -185,7 +187,10 @@ final class OrbitalMapScreen extends Screen {
                 .bounds(panelLeft + clearLeft, 0, clearWidth, BUTTON_HEIGHT).build());
         for (int index = 0; index < nodeRows.length; index++) {
             nodeRows[index] = addWidget(new NodeRow(index));
+            int row = index;
+            nodeAutomatic[index] = addAutomaticButton(() -> toggleAutomatic(burns.get(row)));
         }
+        automaticButton = addAutomaticButton(() -> toggleAutomatic(selectedBurn));
         for (int axis = 0; axis < fields.length; axis++) {
             int left = panelLeft + panelWidth / 2;
             int unitWidth = font.width(text("delta_v_unit"));
@@ -229,6 +234,27 @@ final class OrbitalMapScreen extends Screen {
         int buttonWidth = (panelWidth - 2 * PANEL_PADDING - 3) / 2;
         return addWidget(Button.builder(text(label), button -> action.run())
                 .bounds(panelLeft + PANEL_PADDING + column * (buttonWidth + 3), 0, buttonWidth, BUTTON_HEIGHT).build());
+    }
+
+    private Button addAutomaticButton(Runnable toggle) {
+        int buttonWidth = Math.max(font.width(text("automatic_on")), font.width(text("automatic_off"))) + 10;
+        return addWidget(Button.builder(text("automatic_off"), button -> toggle.run())
+                .tooltip(Tooltip.create(text("automatic_tip")))
+                .bounds(panelLeft + panelWidth - PANEL_PADDING - buttonWidth, 0, buttonWidth, BUTTON_HEIGHT).build());
+    }
+
+    private void updateAutomaticButton(Button button, @Nullable Burn burn, double now) {
+        button.visible = livePlan != null && burn != null;
+        if (button.visible) {
+            button.setMessage(text(livePlan.automatic(burn) ? "automatic_on" : "automatic_off"));
+            button.active = !isExpired(burn, now);
+        }
+    }
+
+    private void toggleAutomatic(@Nullable Burn burn) {
+        if (livePlan != null && burn != null && !isExpired(burn, ClientOrbitalState.orbitSeconds(0))) {
+            livePlan.toggleAutomatic(burn);
+        }
     }
 
     private Button addMapButton(String label, int column, int y, Runnable action) {
@@ -290,7 +316,7 @@ final class OrbitalMapScreen extends Screen {
         var single = selected == null ? null : armed == null ? draft : armed;
         burns = livePlan != null ? livePlan.burns() : single == null ? List.of() : List.of(single);
         if (selectedBurn == null || !burns.contains(selectedBurn)) {
-            selectedBurn = burns.stream().filter(burn -> burn.seconds() >= now).findFirst()
+            selectedBurn = burns.stream().filter(burn -> !isExpired(burn, now)).findFirst()
                     .orElse(burns.isEmpty() ? null : burns.getFirst());
         }
         boolean expiredSinceForecast = burns.stream().anyMatch(burn -> burn.seconds() >= lastForecast && burn.seconds() < now);
@@ -402,7 +428,7 @@ final class OrbitalMapScreen extends Screen {
             }
         }
         if (propulsion != null) {
-            budget = ManeuverBudget.estimate(propulsion, burns, selectedBurn, now);
+            budget = ManeuverBudget.estimate(propulsion, pendingBurns(), selectedBurn, now);
         }
     }
 
@@ -414,7 +440,7 @@ final class OrbitalMapScreen extends Screen {
         var current = selectedOrbit == null ? null : new OrbitalMapOrbits(system, selectedOrbit);
         var destination = targetOrbit == null ? null : new OrbitalMapOrbits(system, targetOrbit);
         var reference = destination == null ? OrbitVector.NORTH : destination.normal();
-        forecast = current == null ? null : OrbitalMapForecast.calculatePlan(current, selected.isLive(), burns, reference, now);
+        forecast = current == null ? null : OrbitalMapForecast.calculatePlan(current, selected.isLive(), pendingBurns(), reference, now);
         if (livePlan != null && forecast != null) {
             livePlan.rememberPositions(forecast);
         }
@@ -448,7 +474,8 @@ final class OrbitalMapScreen extends Screen {
 
         double planningTime = Math.max(now, from.elements().epochSeconds());
         double earliest = now + OrbitalPlanner.NODE_LEAD_SECONDS;
-        var last = burns.isEmpty() ? null : burns.getLast();
+        var pending = pendingBurns();
+        var last = pending.isEmpty() ? null : pending.getLast();
         if (last != null && last.seconds() >= planningTime) {
             var nodes = forecast.nodes();
             var predicted = nodes.isEmpty() ? null : nodes.getLast();
@@ -565,13 +592,17 @@ final class OrbitalMapScreen extends Screen {
         layout.section("node_section", previousNode, nextNode, clearButton);
         for (int index = 0; index < nodeRows.length; index++) {
             var row = nodeRows[index];
-            row.visible = index < burns.size();
+            var burn = index < burns.size() ? burns.get(index) : null;
+            var toggle = nodeAutomatic[index];
+            updateAutomaticButton(toggle, burn, now);
+            row.visible = burn != null;
             if (row.visible) {
-                var burn = burns.get(index);
+                row.setWidth(layout.contentWidth() - (toggle.visible ? toggle.getWidth() + PANEL_GAP : 0));
                 row.update(burn, now);
-                layout.controls(row.getHeight(), row);
+                layout.controls(toggle.visible ? Math.max(row.getHeight(), toggle.getHeight()) : row.getHeight(), row, toggle);
             }
         }
+        updateAutomaticButton(automaticButton, selectedBurn, now);
         drawNodeEditor(layout, now, selected);
         if (executeButton.visible || cancelButton.visible) {
             layout.controls(BUTTON_HEIGHT, executeButton, cancelButton);
@@ -661,6 +692,9 @@ final class OrbitalMapScreen extends Screen {
         var node = selectedBurn;
         boolean expired = isExpired(node, now);
         layout.y += 3;
+        if (automaticButton.visible) {
+            layout.controls(BUTTON_HEIGHT + 2, automaticButton);
+        }
         var unit = text("delta_v_unit");
         for (int axis = 0; axis < AXES.length; axis++) {
             var field = fields[axis];
@@ -1144,7 +1178,7 @@ final class OrbitalMapScreen extends Screen {
             } else if (!updated.isEmpty()) {
                 selectedBurn = updated.get(Math.min(index, updated.size() - 1));
             }
-            livePlan.setBurns(updated);
+            livePlan.setBurns(updated, old, next);
             if (old != null && next == null) {
                 ClientManeuver.nodeDeleted(selectedShip, old);
             }
@@ -1157,7 +1191,8 @@ final class OrbitalMapScreen extends Screen {
     private void startMovingNode() {
         var ship = selectedView();
         var conic = new OrbitalMapOrbits(ClientOrbitalState.system(), ship.orbit());
-        var earlier = burns.subList(0, burns.indexOf(selectedBurn));
+        var pending = pendingBurns();
+        var earlier = pending.subList(0, pending.indexOf(selectedBurn));
         var before = OrbitalMapForecast.calculatePlan(conic, ship.isLive(), earlier, null, ClientOrbitalState.orbitSeconds(0));
         dragPath = before.planned();
     }
@@ -1186,7 +1221,11 @@ final class OrbitalMapScreen extends Screen {
     }
 
     private boolean isExpired(Burn burn, double now) {
-        return armed == null && burn.seconds() < now;
+        return armed == null && burn.seconds() < now || livePlan != null && livePlan.completed(burn);
+    }
+
+    private List<Burn> pendingBurns() {
+        return livePlan == null ? burns : burns.stream().filter(burn -> !livePlan.completed(burn)).toList();
     }
 
     private void refreshFields(double now) {

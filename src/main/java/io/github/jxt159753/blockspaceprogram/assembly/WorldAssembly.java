@@ -206,7 +206,7 @@ public final class WorldAssembly extends SavedData {
             if (!(level.getEntity(member.id()) instanceof PlacedPartEntity part) || !part.isPickable()) {
                 return new Inspection(null, "world_group");
             }
-            if (rootIndex < 0 && part.isCommandPod()) {
+            if (rootIndex < 0 && part.isCommandNode()) {
                 rootIndex = parts.size();
             }
             parts.add(part);

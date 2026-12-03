@@ -2,6 +2,7 @@
   "values": [
     "blockspaceprogram:baking_table",
     "blockspaceprogram:command_seat",
+    "blockspaceprogram:probe_core",
     "blockspaceprogram:assembly_table",
     "blockspaceprogram:launch_pad",
     "blockspaceprogram:stack_interface",

@@ -63,9 +63,9 @@ public final class PlacedPartEntity extends Entity {
         return PartPose.rotationById(entityData.get(ROTATION));
     }
 
-    public boolean isCommandPod() {
+    public boolean isCommandNode() {
         var part = part();
-        return part != null && part.types().contains(PartType.COMMAND_POD);
+        return part != null && PartType.hasCommandNode(part.types());
     }
 
     public void setGroupInfo(int size, int[] markers) {
@@ -146,7 +146,7 @@ public final class PlacedPartEntity extends Entity {
             return InteractionResult.PASS;
         }
         if (player instanceof ServerPlayer serverPlayer) {
-            if (!player.isSecondaryUseActive() && isCommandPod()) {
+            if (!player.isSecondaryUseActive() && isCommandNode()) {
                 WorldAssembly.open(serverPlayer, this);
             } else {
                 player.getInventory().placeItemBackInInventory(getPickResult());

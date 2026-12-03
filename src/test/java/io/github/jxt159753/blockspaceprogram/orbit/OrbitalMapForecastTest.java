@@ -45,6 +45,22 @@ public class OrbitalMapForecastTest {
     }
 
     @Test
+    public void remainingVelocityAccountsForTheActualRadiusDuringAFiniteBurn() {
+        var system = OrbitalSystem.legacy();
+        double mu = system.body(OrbitalSystem.MOTHER_PLANET).gravitationalParameter();
+        var conic = new OrbitalMapOrbits(system, homeOrbit(160_000, 0, 0, 0));
+        var execution = OrbitalMapForecast.execution(conic, new Burn(50, new OrbitVector(60, 0, 0)), 2);
+        assertNotNull(execution);
+        var expected = execution.planned().relative(92);
+        var actual = new Motion(expected.position().normalize().scale(expected.position().length() - 140), expected.velocity());
+        var correction = execution.remainingVelocity(92, actual, mu);
+        assertTrue(correction.dot(expected.velocity()) > 0);
+        double expectedEnergy = 0.5 * expected.velocity().lengthSquared() - mu / expected.position().length();
+        double actualEnergy = 0.5 * actual.velocity().add(correction).lengthSquared() - mu / actual.position().length();
+        assertEquals(expectedEnergy, actualEnergy, 1e-8);
+    }
+
+    @Test
     public void coversARevolutionAndMarksItsApsidesAndPlaneCrossings() {
         var system = OrbitalSystem.legacy();
         var orbit = homeOrbit(92_000, 0.16, 0.56, -1.1);

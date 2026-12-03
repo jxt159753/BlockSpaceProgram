@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.orbit;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipRemoval;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipRemoveEvent.Source;
 import io.github.jxt159753.blockspaceprogram.client.ClientOrbitalState;
@@ -60,6 +61,7 @@ public final class OrbitalNetworking {
         NeoForge.EVENT_BUS.addListener(ShipOrbitCommands::register);
         ShipRemoval.setOrbitalCleanup((server, ship) -> OrbitalSavedData.get(server).remove(ship));
         if (ModList.get().isLoaded("sable")) {
+            SableShipFlight.setOrbitClock(server -> OrbitalSavedData.get(server).orbitTicks());
             NeoForge.EVENT_BUS.addListener(OrbitalTimeWarp::register);
             NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onDimensionChange);
             NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onStopping);

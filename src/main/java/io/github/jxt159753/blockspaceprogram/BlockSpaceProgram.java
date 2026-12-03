@@ -41,6 +41,7 @@ import io.github.jxt159753.blockspaceprogram.part.BakingTableBlock;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
 import io.github.jxt159753.blockspaceprogram.part.CommandSeatBlock;
 import io.github.jxt159753.blockspaceprogram.part.CombustionChamberBlock;
+import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.FairingPanelBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.InterstageShroudBlock;
@@ -169,6 +170,8 @@ public final class BlockSpaceProgram {
             "baking_table", BakingTableBlock::new, BlockBehaviour.Properties.of().strength(2.5F));
     public static final DeferredBlock<CommandSeatBlock> COMMAND_SEAT = BLOCKS.registerBlock(
             "command_seat", CommandSeatBlock::new, BlockBehaviour.Properties.of().strength(2.0F).sound(SoundType.METAL));
+    public static final DeferredBlock<Block> PROBE_CORE = BLOCKS.registerSimpleBlock(
+            "probe_core", BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
     public static final DeferredBlock<AssemblyTableBlock> ASSEMBLY_TABLE = BLOCKS.registerBlock(
             "assembly_table", AssemblyTableBlock::new, BlockBehaviour.Properties.of().strength(2.5F));
     public static final DeferredBlock<LaunchPadBlock> LAUNCH_PAD = BLOCKS.registerBlock(
@@ -266,6 +269,7 @@ public final class BlockSpaceProgram {
     static {
         registerPartBlockItem(BAKING_TABLE, 2);
         registerPartBlockItem(COMMAND_SEAT, 2);
+        registerPartBlockItem(PROBE_CORE, 2);
         registerPartBlockItem(ASSEMBLY_TABLE, 2);
         registerPartBlockItem(LAUNCH_PAD, 2);
         registerPartBlockItem(FLIGHT_TERMINAL, 2);
@@ -288,6 +292,7 @@ public final class BlockSpaceProgram {
                 .displayItems((parameters, output) -> {
                     output.accept(BAKING_TABLE);
                     output.accept(COMMAND_SEAT);
+                    output.accept(PROBE_CORE);
                     output.accept(STACK_INTERFACE);
                     output.accept(SEPARATION_INTERFACE);
                     output.accept(DOCKING_INTERFACE);
@@ -329,6 +334,7 @@ public final class BlockSpaceProgram {
         NeoForge.EVENT_BUS.addListener(NoseConeStyles::register);
         NeoForge.EVENT_BUS.addListener(NoseConeStyleNetworking::sync);
         NeoForge.EVENT_BUS.addListener(NoseConeBlock::chunkLoaded);
+        NeoForge.EVENT_BUS.addListener(ConnectedHullBlock::chunkLoaded);
         modBus.addListener(NoseConeStyleNetworking::register);
         NeoForge.EVENT_BUS.addListener(AssemblyNetworking::syncTankMaterial);
         NeoForge.EVENT_BUS.addListener(TankWallInteraction::inspect);

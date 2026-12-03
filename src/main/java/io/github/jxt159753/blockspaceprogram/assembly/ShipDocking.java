@@ -104,7 +104,8 @@ final class ShipDocking {
             } else {
                 var hull = Node.hull(node.hull().rotate(rotation), BlockPos.containing(pose.position()));
                 nodes.add(new Node(null, hull.pose(), shiftStage(node.engineStage(), stageOffset),
-                        shiftStage(node.parachuteStage(), stageOffset), hull.hull()));
+                        shiftStage(node.parachuteStage(), stageOffset), hull.hull(), null,
+                        node.fairingSlices().stream().map(slice -> slice.rotate(rotation)).toList()));
             }
         }
         var links = new ArrayList<>(primary.links());
