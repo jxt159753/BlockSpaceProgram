@@ -163,7 +163,7 @@ public final class ClientRendezvous {
         missingTicks = 0;
         long stamp = switch (raw.source()) {
             case LOCAL -> level.getGameTime();
-            case CONTACT -> contacts.orbitTicks();
+            case LOCAL_CONTACT, CONTACT -> contacts.orbitTicks();
             case ORBIT -> level.getGameTime() / 5;
         };
         if (sampleSource != raw.source()) {
@@ -293,7 +293,7 @@ public final class ClientRendezvous {
         var own = raw.own();
         var peer = raw.peer();
         var wrapping = WorldWrapping.in(level);
-        if (raw.source() == Source.LOCAL && peer != null) {
+        if ((raw.source() == Source.LOCAL || raw.source() == Source.LOCAL_CONTACT) && peer != null) {
             double lead = poseLead(level, partialTick);
             own = own.extrapolate(lead);
             peer = peer.extrapolate(lead);
@@ -313,8 +313,14 @@ public final class ClientRendezvous {
         var entity = LOCAL_SHIPS.get(id);
         var peer = entity == null ? null : SableShipCamera.dockingCraft(entity, partialTick);
         if (peer != null) {
-            return new Relative(WorldWrapping.in(ship.level()).delta(own.center(), peer.center()),
-                    own.velocity().subtract(peer.velocity()), own, peer, Source.LOCAL);
+            var separation = WorldWrapping.in(ship.level()).delta(own.center(), peer.center());
+            if (ship.level().dimension().equals(BlockSpaceProgram.ORBITAL_SPACE)) {
+                var velocity = pairedContactVelocity(ship.getUUID(), id, contacts, ClientOrbitalState.orbitSeconds(partialTick));
+                if (velocity != null) {
+                    return new Relative(separation, velocity, own, peer, Source.LOCAL_CONTACT);
+                }
+            }
+            return new Relative(separation, own.velocity().subtract(peer.velocity()), own, peer, Source.LOCAL);
         }
         var system = ClientOrbitalState.system();
         double now = ClientOrbitalState.orbitSeconds(partialTick);
@@ -360,6 +366,27 @@ public final class ClientRendezvous {
         return remoteRelative(level, id, own, frame.toDimensionDirection(target.position().subtract(position)),
                 frame.toDimensionDirection(sample.state().velocity().subtract(target.velocity())), source,
                 frame.dimensionToInertialRotation().conjugate(), elapsed);
+    }
+
+    @Nullable
+    private static Vec3 pairedContactVelocity(UUID own, UUID peer, @Nullable RegionContacts contacts, double seconds) {
+        if (contacts == null || seconds - contacts.orbitTicks() / (double) OrbitalSavedData.TICKS_PER_SECOND > 0.5) {
+            return null;
+        }
+        Vec3 ownVelocity = null;
+        Vec3 peerVelocity = null;
+        for (var contact : contacts.ships()) {
+            if (contact.id().equals(own)) {
+                ownVelocity = contact.state().velocity();
+            } else if (contact.id().equals(peer)) {
+                peerVelocity = contact.state().velocity();
+            }
+            if (ownVelocity != null && peerVelocity != null) {
+                // The two inertial velocities share a timestamp and the region's translational velocity cancels.
+                return OrbitalRegion.toLocal(ownVelocity.subtract(peerVelocity));
+            }
+        }
+        return null;
     }
 
     private static Relative remoteRelative(ClientLevel level, UUID id, ShipDocking.Craft own, Vec3 separation, Vec3 velocity,
@@ -418,5 +445,5 @@ public final class ClientRendezvous {
 
     private record Pong(RendezvousPing payload, long receivedNanos) {}
 
-    private enum Source { LOCAL, CONTACT, ORBIT }
+    private enum Source { LOCAL, LOCAL_CONTACT, CONTACT, ORBIT }
 }
