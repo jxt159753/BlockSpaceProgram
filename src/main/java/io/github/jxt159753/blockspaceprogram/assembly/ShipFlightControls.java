@@ -12,9 +12,9 @@ import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightInput.*;
 
 /** Arbitrates pilot and automation inputs for thrust, translation and attitude. */
 public final class ShipFlightControls {
+    public static final double MIN_TRACKING_SPEED_SQUARED = 0.01;
     private static final double THROTTLE_STEP = 0.05;
     private static final double VERTICAL_SPEED_GAIN = 1.5;
-    private static final double MIN_TRACKING_SPEED_SQUARED = 0.01;
     private static final double RATE_RESPONSE_SECONDS = 0.05;
     private static final double CAPTURE_RATE = 0.001;
     private static final double BRAKING_PROGRESS = 1e-5;
@@ -238,6 +238,14 @@ public final class ShipFlightControls {
         var modes = AttitudeMode.values();
         var next = modes[(attitudeMode.ordinal() + 1) % modes.length];
         return next == AttitudeMode.MANEUVER && maneuverDirection == null ? AttitudeMode.MANUAL : next;
+    }
+
+    @Nullable
+    AttitudeMode toggledManeuverMode() {
+        if (maneuverDirection == null) {
+            return null;
+        }
+        return attitudeMode == AttitudeMode.MANEUVER ? AttitudeMode.HOLD : AttitudeMode.MANEUVER;
     }
 
     static Quaterniond heading(double pitch, double yaw, double roll) {

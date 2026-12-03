@@ -27,6 +27,7 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3d;
+import org.joml.Quaterniond;
 import org.joml.Quaternionf;
 import org.lwjgl.glfw.GLFW;
 
@@ -197,12 +198,28 @@ public final class SableShipCamera {
 
     @Nullable
     static Vec3 pilotUp(AssembledShipEntity ship, float partialTick) {
+        var orientation = pilotOrientation(ship, partialTick);
+        if (orientation == null) {
+            return null;
+        }
+        var nose = orientation.transformPositiveY(new Vector3d());
+        return new Vec3(nose.x, nose.y, nose.z);
+    }
+
+    @Nullable
+    static Quaterniond pilotOrientation(AssembledShipEntity ship, float partialTick) {
         if (Sable.HELPER.getContaining(ship) instanceof ClientSubLevel plot) {
-            var nose = ship.pilotToShipRotation().transformPositiveY(new Vector3d());
-            plot.renderPose(partialTick).orientation().transform(nose);
-            return new Vec3(nose.x, nose.y, nose.z);
+            return plot.renderPose(partialTick).orientation().mul(ship.pilotToShipRotation(), new Quaterniond());
         }
         return null;
+    }
+
+    static Vec3 linearVelocity(AssembledShipEntity ship) {
+        if (Sable.HELPER.getContaining(ship) instanceof ClientSubLevel plot) {
+            var velocity = Sable.HELPER.getVelocity(ship.level(), plot, plot.logicalPose().rotationPoint(), new Vector3d());
+            return new Vec3(velocity.x, velocity.y, velocity.z);
+        }
+        return Vec3.ZERO;
     }
 
     static Vec3 worldEyePosition(Entity entity) {

@@ -1330,7 +1330,7 @@ public final class SableShipFlight implements ShipFlightControl {
             if (seated == null) {
                 clearInput();
             } else {
-                tickPilotInput(now);
+                tickPilotInput(seated, now);
             }
         }
         updateFlightEvents();
@@ -1356,13 +1356,20 @@ public final class SableShipFlight implements ShipFlightControl {
         }
     }
 
-    private void tickPilotInput(long now) {
+    private void tickPilotInput(ServerPlayer seated, long now) {
         if (now >= inputExpiresAt) {
             keys = releaseHeldKeys(keys);
             pressedKeys = 0;
             return;
         }
-        if ((pressedKeys & CYCLE_ATTITUDE) != 0) {
+        if ((pressedKeys & ALIGN_MANEUVER) != 0) {
+            var mode = controls.toggledManeuverMode();
+            if (mode == null) {
+                seated.displayClientMessage(Component.translatable("flight.blockspaceprogram.maneuver_missing"), true);
+            } else {
+                setAttitudeMode(mode);
+            }
+        } else if ((pressedKeys & CYCLE_ATTITUDE) != 0) {
             setAttitudeMode(controls.nextAttitudeMode());
         }
         if ((pressedKeys & CYCLE_THROTTLE) != 0) {

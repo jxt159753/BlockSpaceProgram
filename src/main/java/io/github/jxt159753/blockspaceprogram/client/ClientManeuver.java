@@ -39,7 +39,8 @@ final class ClientManeuver {
     @Nullable private Vec3 direction;
     @Nullable private Burn sent;
     private double ignition = Double.NaN;
-    private double remaining;
+    private double remaining = Double.NaN;
+    private double initialDeltaV = Double.NaN;
     private boolean startedBurn;
     private boolean deleted;
     private int ticks;
@@ -90,6 +91,8 @@ final class ClientManeuver {
             execution = null;
             plannedFrom = null;
             ignition = Double.NaN;
+            remaining = Double.NaN;
+            initialDeltaV = Double.NaN;
             startedBurn = false;
         }
         if (node != null && live != null) {
@@ -105,7 +108,12 @@ final class ClientManeuver {
         if (direction != null) {
             var sample = live.sample();
             // Compare both velocities at the server sample's time, including during rapid warp.
-            remaining = execution.remainingDeltaV(sample.seconds(), OrbitalMapOrbits.vector(sample.state().velocity()));
+            double measured = execution.remainingDeltaV(sample.seconds(), OrbitalMapOrbits.vector(sample.state().velocity()));
+            if (firing && Double.isNaN(initialDeltaV)) {
+                // The preceding sample still includes the velocity the first thrust tick has yet to deliver.
+                initialDeltaV = Double.isNaN(remaining) ? measured : remaining;
+            }
+            remaining = measured;
         }
         sync(game);
         ticks++;
@@ -159,21 +167,39 @@ final class ClientManeuver {
     }
 
     @Nullable
-    static Component status(AssembledShipEntity ship, float partialTick) {
+    static Guidance guidance(AssembledShipEntity ship, float partialTick) {
         var guidance = active;
         if (guidance == null || guidance.ship != ship || guidance.direction == null) {
+            return null;
+        }
+        double until = guidance.ignition - ClientOrbitalState.orbitSeconds(partialTick);
+        String countdown = Double.isNaN(until) ? "—" : until > 0 ? "T−" + OrbitalMapScreen.duration(until)
+                : "T+" + OrbitalMapScreen.duration(Math.floor(-until));
+        // Before ignition, show the planned impulse. A propagated post-burn orbit can differ slightly even while coasting.
+        double remaining = Double.isNaN(guidance.initialDeltaV) ? guidance.node.deltaV().length() : guidance.remaining;
+        double fraction = guidance.initialDeltaV > 0 ? Math.clamp(guidance.remaining / guidance.initialDeltaV, 0, 1) : 1;
+        return new Guidance(guidance.direction, remaining, fraction, countdown);
+    }
+
+    @Nullable
+    static Component status(AssembledShipEntity ship, float partialTick) {
+        var guidance = guidance(ship, partialTick);
+        if (guidance == null) {
             return null;
         }
         var nose = SableShipCamera.pilotUp(ship, partialTick);
         if (nose == null) {
             return null;
         }
-        double until = guidance.ignition - ClientOrbitalState.orbitSeconds(partialTick);
-        String countdown = Double.isNaN(until) ? "—" : until > 0 ? "T−" + OrbitalMapScreen.duration(until)
-                : "T+" + OrbitalMapScreen.duration(Math.floor(-until));
-        var remaining = guidance.remaining < 0.5 ? Component.translatable(TEXT + "complete")
-                : Component.translatable(TEXT + "delta_v", String.format(Locale.ROOT, "%.2f", guidance.remaining));
-        double angle = Math.toDegrees(Math.acos(Math.clamp(nose.dot(guidance.direction), -1, 1)));
-        return Component.translatable(TEXT + "status", countdown, remaining, String.format(Locale.ROOT, "%.1f", angle));
+        var remaining = guidance.complete() ? Component.translatable(TEXT + "complete")
+                : Component.translatable(TEXT + "delta_v", String.format(Locale.ROOT, "%.2f", guidance.remaining()));
+        double angle = Math.toDegrees(Math.acos(Math.clamp(nose.dot(guidance.direction()), -1, 1)));
+        return Component.translatable(TEXT + "status", guidance.countdown(), remaining, String.format(Locale.ROOT, "%.1f", angle));
+    }
+
+    record Guidance(Vec3 direction, double remaining, double fraction, String countdown) {
+        boolean complete() {
+            return remaining < 0.5;
+        }
     }
 }
