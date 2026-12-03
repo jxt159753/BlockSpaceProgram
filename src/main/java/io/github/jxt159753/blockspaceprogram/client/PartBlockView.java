@@ -37,10 +37,15 @@ final class PartBlockView implements BlockAndTintGetter, LightChunkGetter {
     private final int height;
 
     PartBlockView(List<HullBlock> blocks, int minY, int height) {
+        this(blocks, List.of(), minY, height);
+    }
+
+    PartBlockView(List<HullBlock> blocks, List<HullBlock> neighbors, int minY, int height) {
         this.blocks = blocks;
         this.minY = minY;
         this.height = height;
         blocks.forEach(block -> states.put(block.pos(), block.state()));
+        neighbors.forEach(block -> states.put(block.pos(), block.state()));
     }
 
     List<HullBlock> blocks() {

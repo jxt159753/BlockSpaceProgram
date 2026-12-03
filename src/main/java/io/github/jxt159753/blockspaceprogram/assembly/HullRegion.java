@@ -13,8 +13,7 @@ import io.github.jxt159753.blockspaceprogram.part.PartType;
 import io.github.jxt159753.blockspaceprogram.part.TankCavity;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.longs.LongList;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
-import it.unimi.dsi.fastutil.longs.LongSet;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -43,13 +42,14 @@ public final class HullRegion {
     static final Codec<HullRegion> CODEC = STORAGE.comapFlatMap(HullRegion::decode, region -> region.storage);
 
     private final Storage storage;
-    private final LongSet cells;
+    private final Long2IntOpenHashMap cells;
     private final AABB bounds;
     private final double mass;
     private final List<HullBlock> commandSeats;
     @Nullable private final HullBlock probeCore;
+    @Nullable private Header header;
 
-    private HullRegion(Storage storage, LongSet cells, AABB bounds, double mass, List<HullBlock> commandSeats,
+    private HullRegion(Storage storage, Long2IntOpenHashMap cells, AABB bounds, double mass, List<HullBlock> commandSeats,
             @Nullable HullBlock probeCore) {
         this.storage = storage;
         this.cells = cells;
@@ -100,7 +100,9 @@ public final class HullRegion {
             positions[closestSeat] = firstPos;
             indices[closestSeat] = firstMaterial;
         }
-        return decode(new Storage(palette, LongList.of(positions), IntList.of(indices), Optional.of(summary))).getOrThrow();
+        var region = decode(new Storage(palette, LongList.of(positions), IntList.of(indices), Optional.of(summary))).getOrThrow();
+        region.header = new Header(region.firstBlock(), Optional.of(summary), Optional.empty());
+        return region;
     }
 
     private static DataResult<HullRegion> decode(Storage storage) {
@@ -111,8 +113,10 @@ public final class HullRegion {
                 || palette.stream().anyMatch(material -> material.state().isAir())) {
             return DataResult.error(() -> "Invalid hull block palette or region length");
         }
-        var seen = new LongOpenHashSet(positions.size());
-        AABB box = null;
+        var seen = new Long2IntOpenHashMap(positions.size());
+        seen.defaultReturnValue(-1);
+        int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
         double total = 0;
         double fuel = 0;
         var seats = new ArrayList<HullBlock>();
@@ -120,25 +124,30 @@ public final class HullRegion {
         for (int i = 0; i < positions.size(); i++) {
             int material = indices.getInt(i);
             long position = positions.getLong(i);
-            if (material < 0 || material >= palette.size() || !seen.add(position)) {
+            if (material < 0 || material >= palette.size() || seen.putIfAbsent(position, material) >= 0) {
                 return DataResult.error(() -> "Invalid hull block index or duplicate position");
             }
             var block = palette.get(material);
             total += block.mass();
             fuel += block.fuelCapacity();
-            var pos = BlockPos.of(position);
             if (block.commandSeat()) {
-                seats.add(new HullBlock(pos, block.state()));
+                seats.add(new HullBlock(BlockPos.of(position), block.state()));
             }
             if (core == null && PartType.isProbeCore(block.state())) {
-                core = new HullBlock(pos, block.state());
+                core = new HullBlock(BlockPos.of(position), block.state());
             }
-            var cell = new AABB(pos);
-            box = box == null ? cell : box.minmax(cell);
+            int x = BlockPos.getX(position), y = BlockPos.getY(position), z = BlockPos.getZ(position);
+            minX = Math.min(minX, x);
+            minY = Math.min(minY, y);
+            minZ = Math.min(minZ, z);
+            maxX = Math.max(maxX, x);
+            maxY = Math.max(maxY, y);
+            maxZ = Math.max(maxZ, z);
         }
         if (!Double.isFinite(total + fuel)) {
             return DataResult.error(() -> "A hull needs finite mass and fuel capacity");
         }
+        var box = new AABB(minX, minY, minZ, maxX + 1.0, maxY + 1.0, maxZ + 1.0);
         var summary = storage.summary().orElse(null);
         if (summary == null) {
             return DataResult.success(new HullRegion(storage, seen, box, total, List.of(), null));
@@ -191,7 +200,7 @@ public final class HullRegion {
     }
 
     boolean contains(BlockPos position) {
-        return cells.contains(position.asLong());
+        return cells.containsKey(position.asLong());
     }
 
     HullRegion rotate(OctahedralGroup axes) {
@@ -210,8 +219,10 @@ public final class HullRegion {
                 seat.pos().rotate(rotation).offset(shift), seat.state().rotate(rotation))).toList();
         var core = probeCore == null ? null : new HullBlock(
                 probeCore.pos().rotate(rotation).offset(shift), probeCore.state().rotate(rotation));
+        var rotated = new Long2IntOpenHashMap(positions, storage.indices().toIntArray());
+        rotated.defaultReturnValue(-1);
         return new HullRegion(new Storage(palette, LongList.of(positions), storage.indices(),
-                storage.summary().map(summary -> summary.rotateYaw(axes))), new LongOpenHashSet(positions),
+                storage.summary().map(summary -> summary.rotateYaw(axes))), rotated,
                 PartPose.rotateBounds(axes, bounds), mass, seats, core);
     }
 
@@ -239,6 +250,87 @@ public final class HullRegion {
 
     public void forEachBlock(BiConsumer<BlockPos, BlockState> consumer) {
         forEach((pos, material) -> consumer.accept(pos, material.state()));
+    }
+
+    @Nullable
+    Material at(BlockPos pos) {
+        int index = cells.get(pos.asLong());
+        return index < 0 ? null : storage.palette().get(index);
+    }
+
+    /** Reports only changed cells between two regions in the same frame. A null material removes the cell. */
+    void changesSince(HullRegion before, BiConsumer<BlockPos, Material> change) {
+        for (int i = 0; i < size(); i++) {
+            long position = storage.positions().getLong(i);
+            var material = storage.palette().get(storage.indices().getInt(i));
+            int previous = before.cells.get(position);
+            if (previous < 0 || !material.equals(before.storage.palette().get(previous))) {
+                change.accept(BlockPos.of(position), material);
+            }
+        }
+        for (int i = 0; i < before.size(); i++) {
+            long position = before.storage.positions().getLong(i);
+            if (!cells.containsKey(position)) {
+                change.accept(BlockPos.of(position), null);
+            }
+        }
+    }
+
+    Header header() {
+        if (header != null) {
+            return header;
+        }
+        var positions = storage.positions();
+        var first = firstBlock();
+        // Capture sorts cells, then swaps the selected seat with the first cell.
+        // An older or rotated layout can have a different order.
+        var minimum = minimumBlock();
+        var previous = minimum;
+        for (int i = 1; i < positions.size(); i++) {
+            var next = BlockPos.of(positions.getLong(i));
+            if (next.equals(minimum)) {
+                next = first;
+            }
+            if (previous.compareTo(next) >= 0) {
+                header = new Header(first, storage.summary(), Optional.of(positions));
+                return header;
+            }
+            previous = next;
+        }
+        header = new Header(first, storage.summary(), Optional.empty());
+        return header;
+    }
+
+    static HullRegion restore(Map<BlockPos, Material> cells, Header header) {
+        var sorted = cells.keySet().stream().sorted().toList();
+        var indicesByMaterial = new HashMap<Material, Integer>();
+        var palette = new ArrayList<Material>();
+        for (var position : sorted) {
+            var material = cells.get(position);
+            if (!indicesByMaterial.containsKey(material)) {
+                indicesByMaterial.put(material, palette.size());
+                palette.add(material);
+            }
+        }
+        var positions = header.order().orElseGet(() -> {
+            var order = sorted.stream().mapToLong(BlockPos::asLong).toArray();
+            int first = java.util.Collections.binarySearch(sorted, header.first());
+            order[first] = order[0];
+            order[0] = header.first().asLong();
+            return LongList.of(order);
+        });
+        var indices = positions.longStream().mapToInt(pos -> indicesByMaterial.get(cells.get(BlockPos.of(pos)))).toArray();
+        var region = decode(new Storage(palette, positions, IntList.of(indices), header.summary())).getOrThrow();
+        region.header = header;
+        return region;
+    }
+
+    record Header(BlockPos first, Optional<PartSummary> summary, Optional<LongList> order) {
+        static final Codec<Header> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                BlockPos.CODEC.fieldOf("first").forGetter(Header::first),
+                PartSummary.CODEC.optionalFieldOf("summary").forGetter(Header::summary),
+                POSITIONS.optionalFieldOf("order").forGetter(Header::order)
+        ).apply(instance, Header::new));
     }
 
     @Override

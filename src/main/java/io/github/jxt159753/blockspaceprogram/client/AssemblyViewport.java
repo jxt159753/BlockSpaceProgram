@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor;
 import io.github.jxt159753.blockspaceprogram.assembly.PartPose;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
@@ -47,6 +48,15 @@ final class AssemblyViewport {
                     .setCullState(RenderStateShard.NO_CULL)
                     .createCompositeState(false));
 
+    private static final RenderType PREVIEW_FILL = RenderType.create("bsp_assembly_block_preview_fill",
+            DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1536, false, true,
+            RenderType.CompositeState.builder()
+                    .setShaderState(RenderStateShard.POSITION_COLOR_SHADER)
+                    .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
+                    .setWriteMaskState(RenderStateShard.COLOR_WRITE)
+                    .setCullState(RenderStateShard.NO_CULL)
+                    .createCompositeState(false));
+
     private final int x;
     private final int y;
     private final int width;
@@ -78,7 +88,7 @@ final class AssemblyViewport {
     }
 
     void showHull(ShipDesign design, boolean diagnoseFairings, List<BlockPos> noseObstructions) {
-        hull = design.hasHull() ? new HullPreview(design, diagnoseFairings, noseObstructions) : null;
+        hull = design.hasHull() ? new HullPreview(design, diagnoseFairings, noseObstructions, hull) : null;
     }
 
     @Nullable
@@ -152,7 +162,8 @@ final class AssemblyViewport {
     }
 
     void render(GuiGraphics graphics, Frame frame, ShipDesign design, List<ShipDesign.Node> incoming, boolean valid,
-            @Nullable Hit hover, boolean showPorts, int targetMarker, boolean showSurface) {
+            @Nullable Hit hover, boolean showPorts, int targetMarker, boolean showSurface,
+            @Nullable AssemblyHullEditor.Plan blockPreview) {
         graphics.fill(x, y, x + width, y + height, 0xFF131D2B);
         graphics.renderOutline(x, y, width, height, 0xFF3B4A60);
         graphics.enableScissor(x + 1, y + 1, x + width - 1, y + height - 1);
@@ -161,6 +172,11 @@ final class AssemblyViewport {
         AABB bounds = frame.bounds();
         for (ShipDesign.Node node : incoming) {
             bounds = bounds.minmax(node.bounds());
+        }
+        if (blockPreview != null) {
+            for (var pos : blockPreview.blocks().keySet()) {
+                bounds = bounds.minmax(new AABB(pos));
+            }
         }
         double depthRadius = new Vec3(
                 Math.max(center.x - bounds.minX, bounds.maxX - center.x),
@@ -230,8 +246,24 @@ final class AssemblyViewport {
             PartMeshRenderer.renderPreview(node.part(), pose, buffers, FastColor.ARGB32.color(144, previewColor));
             pose.popPose();
         }
+        int blockColor = blockPreview == null || blockPreview.error() == null ? VALID_PREVIEW : INVALID_PREVIEW;
+        if (blockPreview != null) {
+            int tint = FastColor.ARGB32.color(144, blockColor);
+            blockPreview.blocks().forEach((pos, state) -> {
+                pose.pushPose();
+                pose.translate(pos.getX() - 0.008, pos.getY() - 0.008, pos.getZ() - 0.008);
+                pose.scale(1.016F, 1.016F, 1.016F);
+                if (!PartMeshRenderer.renderBlockPreview(state, pose, buffers, tint)) {
+                    fillPreviewCell(pose, buffers.getBuffer(PREVIEW_FILL), tint);
+                }
+                pose.popPose();
+            });
+        }
         buffers.endBatch();
         var overlay = buffers.getBuffer(PREVIEW_LINES);
+        if (blockPreview != null) {
+            blockPreview.blocks().keySet().forEach(pos -> renderBox(pose, overlay, new AABB(pos).inflate(0.009), blockColor));
+        }
         if (hull != null) {
             hull.renderCuts(pose, overlay);
             hull.renderArrows(pose, overlay);
@@ -255,6 +287,21 @@ final class AssemblyViewport {
         Lighting.setupFor3DItems();
         pose.popPose();
         graphics.disableScissor();
+    }
+
+    private static void fillPreviewCell(PoseStack pose, VertexConsumer vertices, int tint) {
+        for (var direction : Direction.values()) {
+            var side = direction.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1f : 0f;
+            for (int corner = 0; corner < 4; corner++) {
+                float u = corner == 1 || corner == 2 ? 1 : 0;
+                float v = corner >= 2 ? 1 : 0;
+                switch (direction.getAxis()) {
+                    case X -> vertices.addVertex(pose.last(), side, u, v).setColor(tint);
+                    case Y -> vertices.addVertex(pose.last(), u, side, v).setColor(tint);
+                    case Z -> vertices.addVertex(pose.last(), u, v, side).setColor(tint);
+                }
+            }
+        }
     }
 
     static AABB surfaceFace(AABB box, Direction normal) {

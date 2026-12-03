@@ -151,7 +151,8 @@ public final class ShipAssemblerItem extends Item {
 
     private static void cycleNoseStyle(ServerPlayer player, BlockPos pos, BlockState state) {
         var next = state.getValue(NoseConeBlock.STYLE).next();
-        if (ConnectedHullBlock.edit(player.serverLevel(), player, Map.of(pos, state), NoseConeBlock.STYLE, next)) {
+        var selection = Map.of(pos, state);
+        if (ConnectedHullBlock.apply(player.serverLevel(), player, selection, ConnectedHullBlock.shaped(selection, state))) {
             player.displayClientMessage(Component.translatable("wrench.blockspaceprogram.shape_changed", next.label()), true);
         }
     }
@@ -168,7 +169,7 @@ public final class ShipAssemblerItem extends Item {
         switch (settings.mode()) {
             case VIEW -> player.displayClientMessage(hull.selectionStatus(blocks.values()), true);
             case SHAPE -> ConnectedHullBlock.editShape(level, player, blocks, state);
-            case PAINT -> ConnectedHullBlock.edit(level, player, blocks, ConnectedHullBlock.COLOR, settings.color());
+            case PAINT -> ConnectedHullBlock.apply(level, player, blocks, ConnectedHullBlock.painted(blocks, settings.color()));
             default -> {}
         }
     }

@@ -8,6 +8,8 @@ import io.github.jxt159753.blockspaceprogram.part.SeparatorTankBlock;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiFunction;
+import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -17,6 +19,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 import org.jetbrains.annotations.Nullable;
@@ -29,15 +32,32 @@ public final class ShipWrenchRotation {
 
     public static Plan plan(Level level, Player player, BlockPos pos, BlockState state, Scope scope, int limit,
             Direction direction) {
-        var selection = select(level, pos, state, scope, limit);
+        return plan(select(pos, state, hull -> hull.collect(level, pos, state, scope, limit)), direction, player, level);
+    }
+
+    static Plan plan(Map<BlockPos, BlockState> blocks, BlockPos pos, BlockState state, Scope scope, int limit,
+            Direction direction) {
+        var selection = select(pos, state, hull -> hull.collect(cell -> blocks.getOrDefault(cell, Blocks.AIR.defaultBlockState()), pos, state, scope, limit));
+        return plan(selection, direction, (target, requested) -> requested);
+    }
+
+    private static Plan plan(ConnectedHullBlock.Selection selection, Direction direction, Player player, Level level) {
+        if (selection.error() == null && !ConnectedHullBlock.canEdit(level, player, selection.blocks().keySet())) {
+            return new Plan(selection.blocks().keySet(), Map.of(), Component.translatable("assembly.blockspaceprogram.world_permission"));
+        }
+        return plan(selection, direction, (target, requested) -> {
+            var updated = Block.updateFromNeighbourShapes(requested, level, target);
+            return updated.is(requested.getBlock()) && orient(updated, direction) == updated && updated.canSurvive(level, target)
+                    ? updated : null;
+        });
+    }
+
+    private static Plan plan(ConnectedHullBlock.Selection selection, Direction direction,
+            BiFunction<BlockPos, BlockState, BlockState> prepare) {
         if (selection.error() != null) {
             return new Plan(Set.of(), Map.of(), selection.error());
         }
         var positions = selection.blocks().keySet();
-        if (!ConnectedHullBlock.canEdit(level, player, positions)) {
-            return new Plan(positions, Map.of(), Component.translatable("assembly.blockspaceprogram.world_permission"));
-        }
-
         var changes = new HashMap<BlockPos, BlockState>();
         var failure = Failure.NOT_ROTATABLE;
         for (var entry : selection.blocks().entrySet()) {
@@ -53,8 +73,8 @@ public final class ShipWrenchRotation {
                 reason = Failure.ALREADY_ALIGNED;
             } else {
                 var target = entry.getKey();
-                var updated = Block.updateFromNeighbourShapes(requested, level, target);
-                if (updated.is(original.getBlock()) && orient(updated, direction) == updated && updated.canSurvive(level, target)) {
+                var updated = prepare.apply(target, requested);
+                if (updated != null) {
                     changes.put(target, updated);
                     continue;
                 }
@@ -68,10 +88,11 @@ public final class ShipWrenchRotation {
         return new Plan(positions, changes, changes.isEmpty() ? Component.translatable(failure.message) : null);
     }
 
-    private static ConnectedHullBlock.Selection select(Level level, BlockPos pos, BlockState state, Scope scope, int limit) {
+    private static ConnectedHullBlock.Selection select(BlockPos pos, BlockState state,
+            Function<ConnectedHullBlock, ConnectedHullBlock.Selection> collect) {
         var block = state.getBlock();
         if (block instanceof SeparatorTankBlock || block instanceof InterstageShroudBlock) {
-            return ((ConnectedHullBlock) block).collect(level, pos, state, scope, limit);
+            return collect.apply((ConnectedHullBlock) block);
         }
         return new ConnectedHullBlock.Selection(Map.of(pos, state), null);
     }
