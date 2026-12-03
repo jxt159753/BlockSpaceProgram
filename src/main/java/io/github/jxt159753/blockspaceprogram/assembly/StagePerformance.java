@@ -43,7 +43,7 @@ public record StagePerformance(double deltaV, double thrustToWeight, double burn
                     parachuteArea += parachute.performance().dragArea();
                 }
                 charge += electric[index];
-                if (ShipFlightState.hasIgnited(node.engineStage(), stage)) {
+                if (ShipEngineIgnition.hasIgnited(index, node.engineStage(), stage, ShipDockingState.EMPTY)) {
                     addVacuumEngines(engines, tankGroup, node);
                 }
             }

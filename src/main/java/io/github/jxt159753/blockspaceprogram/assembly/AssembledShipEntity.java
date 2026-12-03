@@ -58,6 +58,7 @@ public final class AssembledShipEntity extends Entity {
     private static final String AIR_DENSITY = "density";
     private static final String DYNAMIC_PRESSURE = "dynamic_pressure";
     private static final String NET_POWER = "net_power";
+    private static final String IGNITION = "nodes";
     public static final String SAVED_OWNER_TAG = "ShipOwner";
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int NO_SAVED_STAGE = -2;
@@ -102,6 +103,8 @@ public final class AssembledShipEntity extends Entity {
             AssembledShipEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> ENGINES_ON = SynchedEntityData.defineId(
             AssembledShipEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<CompoundTag> IGNITED_NODES = SynchedEntityData.defineId(
+            AssembledShipEntity.class, EntityDataSerializers.COMPOUND_TAG);
     private static final String MANEUVER_THROTTLE = "maneuver_throttle";
 
     private final ShipFlightControls flightControls = new ShipFlightControls();
@@ -145,6 +148,7 @@ public final class AssembledShipEntity extends Entity {
         builder.define(FLIGHT_EFFECTS, new CompoundTag());
         builder.define(RCS_ENABLED, false);
         builder.define(ENGINES_ON, true);
+        builder.define(IGNITED_NODES, new CompoundTag());
     }
 
     @Nullable
@@ -290,16 +294,16 @@ public final class AssembledShipEntity extends Entity {
         }
     }
 
-    static Set<ShipDocking.PortKey> readReleasedPorts(HolderLookup.Provider registries, CompoundTag shipData,
+    static ShipDockingState readSavedDockingState(HolderLookup.Provider registries, CompoundTag shipData,
             @Nullable ShipDesign.SourceNodes source) {
         var saved = shipData.getCompound("NeoForgeData").get(DOCKING);
         if (saved == null) {
-            return Set.of();
+            return ShipDockingState.EMPTY;
         }
         var ops = registries.createSerializationContext(NbtOps.INSTANCE);
         var state = ShipDockingState.Serialization.CODEC.parse(ops, saved).resultOrPartial(error ->
                 LOGGER.warn("Ignoring invalid docking state in orbit: {}", error)).orElse(ShipDockingState.EMPTY);
-        return (source == null ? state : state.remap(source)).released();
+        return source == null ? state : state.remap(source);
     }
 
     public List<ShipDocking.Port> dockingPorts() {
@@ -501,6 +505,23 @@ public final class AssembledShipEntity extends Entity {
 
     public int activeStage() {
         return entityData.get(ACTIVE_STAGE);
+    }
+
+    static int readFlightStage(CompoundTag shipData) {
+        return shipData.contains("FlightStage") ? shipData.getInt("FlightStage") : NO_SAVED_STAGE;
+    }
+
+    /** Returns the synced stage-based ignition bits in design node order. */
+    BitSet ignitedNodes() {
+        return BitSet.valueOf(entityData.get(IGNITED_NODES).getByteArray(IGNITION));
+    }
+
+    void setIgnitedNodes(BitSet ignited) {
+        var status = new CompoundTag();
+        if (!ignited.isEmpty()) {
+            status.putByteArray(IGNITION, ignited.toByteArray());
+        }
+        entityData.set(IGNITED_NODES, status);
     }
 
     public boolean isDebris() {
@@ -1337,7 +1358,12 @@ public final class AssembledShipEntity extends Entity {
             savedPropellant = ShipPropellantData.read(tag, source);
             milestones = ShipMilestoneProgress.read(tag);
             entityData.set(FLYING, true);
-            entityData.set(ACTIVE_STAGE, tag.contains("FlightStage") ? tag.getInt("FlightStage") : NO_SAVED_STAGE);
+            int savedStage = readFlightStage(tag);
+            entityData.set(ACTIVE_STAGE, savedStage);
+            if (layout != null) {
+                int stage = ShipFlightState.restoredStage(layout, savedStage);
+                setIgnitedNodes(ShipEngineIgnition.ignitedNodes(layout, stage, docking));
+            }
             var damage = readDamagedParts(tag);
             setDamagedParts(source == null ? damage : source.remap(damage));
             setRetractedLandingLegs(readRetractedLandingLegs(tag, source));

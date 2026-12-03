@@ -71,6 +71,7 @@ final class ShipFlightState {
     private boolean fuelMassDirty;
     private double weakestHullImpact;
     private int stage;
+    private BitSet ignitedNodes;
     private long rcsTick = Long.MIN_VALUE;
     private ShipRcs.Command rcsCommand;
     private long rcsSupplyTick = Long.MIN_VALUE;
@@ -79,10 +80,11 @@ final class ShipFlightState {
     private double demand;
 
     ShipFlightState(ShipDesign design, ShipPropellantData saved, BitSet savedDamage, int stage) {
-        this(design, saved, savedDamage, stage, new BitSet());
+        this(design, saved, savedDamage, stage, ShipDockingState.EMPTY, new BitSet());
     }
 
-    ShipFlightState(ShipDesign design, ShipPropellantData saved, BitSet savedDamage, int stage, BitSet retractedLegs) {
+    ShipFlightState(ShipDesign design, ShipPropellantData saved, BitSet savedDamage, int stage,
+            ShipDockingState docking, BitSet retractedLegs) {
         this.design = design;
         int count = design.nodes().size();
         parachutes = new ShipParachutes(design);
@@ -99,7 +101,7 @@ final class ShipFlightState {
         pendingImpacts = new ImpactHit[count];
         hullResistance = new double[count];
         Arrays.fill(hullResistance, Double.POSITIVE_INFINITY);
-        this.stage = stage;
+        setStage(stage, docking);
         damagedParts = savedDamage.get(0, count);
         int[] groups = StagePerformance.tankGroups(design);
         double[] capacities = new double[count];
@@ -174,8 +176,7 @@ final class ShipFlightState {
             for (PartEngine engine : node.engines()) {
                 Vec3 direction = node.thrustDirection(engine);
                 Vec3 point = node.point(engine.outlet().point());
-                engines.add(new Engine(index, group, node.engineStage(), engine,
-                        direction.toVector3f(), point.cross(direction).toVector3f()));
+                engines.add(new Engine(index, group, engine, direction.toVector3f(), point.cross(direction).toVector3f()));
             }
             if (ShipSeat.count(node) > 0) {
                 seatedNodes.set(index);
@@ -282,16 +283,16 @@ final class ShipFlightState {
         return Math.min(engineStage, Math.min(firstCut, firstParachute) - 1);
     }
 
+    static int restoredStage(ShipDesign design, int savedStage) {
+        return savedStage < -1 ? initialStage(design) : Math.min(savedStage, design.stageCount() - 1);
+    }
+
     static double flightDryMass(double dryMass) {
         return dryMass == 0 ? MASSLESS_FRAGMENT_DRY_MASS : dryMass;
     }
 
     static boolean hasEngine(ShipDesign.Node node) {
         return node.engineStage() >= 0 && !node.engines().isEmpty();
-    }
-
-    static boolean hasIgnited(int engineStage, int stage) {
-        return engineStage >= 0 && engineStage <= stage;
     }
 
     static Vec3 seat(ShipDesign design, ShipSeat seat) {
@@ -427,8 +428,13 @@ final class ShipFlightState {
         return stage;
     }
 
-    void setStage(int stage) {
+    void setStage(int stage, ShipDockingState docking) {
         this.stage = stage;
+        ignitedNodes = ShipEngineIgnition.ignitedNodes(design, stage, docking);
+    }
+
+    BitSet ignitedNodes() {
+        return ignitedNodes;
     }
 
     ShipParachutes parachutes() {
@@ -439,8 +445,8 @@ final class ShipFlightState {
         return landingLegs;
     }
 
-    ShipFlightState withGraph(ShipDesign design, int stage) {
-        var updated = new ShipFlightState(design, savePropellant(), damagedParts, stage, landingLegs.retracted());
+    ShipFlightState withGraph(ShipDesign design, int stage, ShipDockingState docking) {
+        var updated = new ShipFlightState(design, savePropellant(), damagedParts, stage, docking, landingLegs.retracted());
         updated.fuelTransfer.inherit(fuelTransfer.order());
         for (int index = 0; index < fuel.length; index++) {
             updated.parachutes.copyNode(parachutes, index, index);
@@ -450,7 +456,7 @@ final class ShipFlightState {
         return updated;
     }
 
-    ShipFlightState fragment(ShipDesign design, List<Integer> members, int[] indices, int stage) {
+    ShipFlightState fragment(ShipDesign design, List<Integer> members, int[] indices, int stage, ShipDockingState docking) {
         var remainingFuel = new ListTag();
         var remainingElectric = new ListTag();
         for (int part : members) {
@@ -458,7 +464,7 @@ final class ShipFlightState {
             remainingElectric.add(DoubleTag.valueOf(electric[part]));
         }
         var fragment = new ShipFlightState(design, new ShipPropellantData(remainingFuel, remainingElectric),
-                ShipNodeBits.remap(damagedParts, indices), stage, ShipNodeBits.remap(landingLegs.retracted(), indices));
+                ShipNodeBits.remap(damagedParts, indices), stage, docking, ShipNodeBits.remap(landingLegs.retracted(), indices));
         fragment.fuelTransfer.inherit(fuelTransfer.order(), indices);
         for (int index = 0; index < members.size(); index++) {
             fragment.parachutes.copyNode(parachutes, members.get(index), index);
@@ -474,14 +480,14 @@ final class ShipFlightState {
         return combined;
     }
 
-    ShipFlightState docked(ShipDesign design, ShipFlightState incoming, BitSet damage) {
+    ShipFlightState docked(ShipDesign design, ShipFlightState incoming, BitSet damage, ShipDockingState docking) {
         var combined = savePropellant();
         var added = incoming.savePropellant();
         combined.fuel().addAll(added.fuel());
         combined.electric().addAll(added.electric());
         var retracted = ShipNodeBits.shifted(incoming.landingLegs.retracted(), fuel.length);
         retracted.or(landingLegs.retracted());
-        var docked = new ShipFlightState(design, combined, damage, stage, retracted);
+        var docked = new ShipFlightState(design, combined, damage, stage, docking, retracted);
         for (int index = 0; index < fuel.length; index++) {
             docked.parachutes.copyNode(parachutes, index, index);
             docked.reentry.copyNode(reentry, index, index);
@@ -654,13 +660,12 @@ final class ShipFlightState {
         return new ShipFlightControl.Propellant(addedFuel, addedElectric);
     }
 
-    double remainingDeltaV(ShipDesign design, double mass) {
+    double remainingDeltaV(double mass) {
         collectGroupFuel();
         var propulsion = new VacuumPropulsion.Builder(fuel.length);
-        for (int index = 0; index < fuel.length; index++) {
-            var node = design.nodes().get(index);
-            if (!isDamaged(index) && hasIgnited(node.engineStage(), stage)) {
-                StagePerformance.addVacuumEngines(propulsion, fuelTransfer.group(index), node);
+        for (int index = ignitedNodes.nextSetBit(0); index >= 0; index = ignitedNodes.nextSetBit(index + 1)) {
+            if (!isDamaged(index)) {
+                StagePerformance.addVacuumEngines(propulsion, fuelTransfer.group(index), design.nodes().get(index));
             }
         }
         return propulsion.build(mass, groupFuel, remainingElectric()).estimate(Double.POSITIVE_INFINITY).deltaV();
@@ -704,7 +709,7 @@ final class ShipFlightState {
     }
 
     private boolean ignited(Engine engine) {
-        return hasIgnited(engine.stage, stage) && !isDamaged(engine.part);
+        return ignitedNodes.get(engine.part) && !isDamaged(engine.part);
     }
 
     private void updateRcsSupply(long tick, Vector3dc center, double control) {
@@ -899,7 +904,7 @@ final class ShipFlightState {
     private record Tank(int part, int group, Map<BlockPos, Cell> cells, Map<BlockPos, Double> hullFuelFractions,
                         List<AirMass> airMassFractions) {}
 
-    private record Engine(int part, int group, int stage, PartEngine spec, Vector3fc direction, Vector3fc moment) {}
+    private record Engine(int part, int group, PartEngine spec, Vector3fc direction, Vector3fc moment) {}
 
     record Depletion(boolean fuel, boolean electric) {
         private static final Depletion NONE = new Depletion(false, false);
