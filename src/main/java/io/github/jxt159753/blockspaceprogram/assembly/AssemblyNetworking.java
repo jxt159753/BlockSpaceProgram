@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.client.ClientManeuver;
 import io.github.jxt159753.blockspaceprogram.client.FlightCaptionClient;
 import io.github.jxt159753.blockspaceprogram.client.HandoffTransition;
 import io.github.jxt159753.blockspaceprogram.client.LiveShipHandoff;
@@ -40,6 +41,8 @@ import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniondc;
 import org.joml.Quaternionf;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
 
 public final class AssemblyNetworking {
     private static final StreamCodec<FriendlyByteBuf, Map<BlockPos, Axis>> FAIRING_SEAMS_CODEC = ByteBufCodecs.map(
@@ -55,15 +58,17 @@ public final class AssemblyNetworking {
 
     public static void register(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("2");
-        registrar.optional().playToServer(ManeuverAttitude.TYPE, ManeuverAttitude.CODEC, (payload, context) -> {
+        registrar.optional().playToServer(ManeuverGuidance.TYPE, ManeuverGuidance.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player
                     && player.getVehicle() instanceof AssembledShipEntity ship && ship.getId() == payload.shipId()) {
-                var direction = payload.direction().orElse(null);
-                if (direction == null || Math.abs(direction.lengthSqr() - 1) <= 1e-6) {
-                    ship.acceptManeuverAttitude(player, direction);
+                var guidance = payload.guidance().orElse(null);
+                if (guidance == null || guidance.valid()) {
+                    ship.acceptManeuverGuidance(player, guidance);
                 }
             }
         });
+        registrar.optional().playToClient(ManeuverStatus.TYPE, ManeuverStatus.CODEC,
+                (payload, context) -> ClientManeuver.receiveStatus(payload));
         registrar.optional().playToClient(Handoff.TYPE, Handoff.CODEC, (payload, context) -> {
             SeatedPlayerRotation.captureHandoff(payload);
             HandoffTransition.receive(payload);
@@ -659,19 +664,63 @@ public final class AssemblyNetworking {
         return new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, path));
     }
 
-    public record ManeuverAttitude(int shipId, Optional<Vec3> direction) implements CustomPacketPayload {
-        private static final Type<ManeuverAttitude> TYPE = payloadType("maneuver_attitude");
-        private static final StreamCodec<FriendlyByteBuf, ManeuverAttitude> CODEC = StreamCodec.of((buf, payload) -> {
+    public record ManeuverGuidance(int shipId, Optional<ManeuverThrottle.Guidance> guidance) implements CustomPacketPayload {
+        private static final Type<ManeuverGuidance> TYPE = payloadType("maneuver_guidance");
+        private static final StreamCodec<FriendlyByteBuf, ManeuverGuidance> CODEC = StreamCodec.of((buf, payload) -> {
             buf.writeVarInt(payload.shipId());
-            buf.writeNullable(payload.direction().orElse(null), FriendlyByteBuf::writeVec3);
-        }, buf -> new ManeuverAttitude(buf.readVarInt(), Optional.ofNullable(buf.readNullable(FriendlyByteBuf::readVec3))));
+            buf.writeNullable(payload.guidance().orElse(null), (out, sample) -> {
+                writeVector(out, sample.direction());
+                writeVector(out, sample.remaining());
+                out.writeVarLong(sample.sampleTick());
+                out.writeDouble(sample.ignitionSeconds());
+                out.writeDouble(sample.nodeSeconds());
+                out.writeDouble(sample.nodeDeltaV());
+                out.writeBoolean(sample.automatic());
+            });
+        }, buf -> new ManeuverGuidance(buf.readVarInt(), Optional.ofNullable(buf.readNullable(in ->
+                new ManeuverThrottle.Guidance(readVector(in), readVector(in), in.readVarLong(), in.readDouble(),
+                        in.readDouble(), in.readDouble(), in.readBoolean())))));
+
+        private static void writeVector(FriendlyByteBuf buf, Vector3dc vector) {
+            buf.writeDouble(vector.x());
+            buf.writeDouble(vector.y());
+            buf.writeDouble(vector.z());
+        }
+
+        private static Vector3d readVector(FriendlyByteBuf buf) {
+            return new Vector3d(buf.readDouble(), buf.readDouble(), buf.readDouble());
+        }
 
         public static boolean available(ICommonPacketListener connection) {
             return NetworkRegistry.hasChannel(connection, TYPE.id());
         }
 
         @Override
-        public Type<ManeuverAttitude> type() {
+        public Type<ManeuverGuidance> type() {
+            return TYPE;
+        }
+    }
+
+    public record ManeuverStatus(int shipId, double nodeSeconds, ManeuverThrottle.Phase phase, Vec3 direction,
+                                 double remaining) implements CustomPacketPayload {
+        private static final Type<ManeuverStatus> TYPE = payloadType("maneuver_status");
+        private static final StreamCodec<FriendlyByteBuf, ManeuverStatus> CODEC = StreamCodec.of((buf, payload) -> {
+            buf.writeVarInt(payload.shipId());
+            buf.writeDouble(payload.nodeSeconds());
+            buf.writeEnum(payload.phase());
+            buf.writeVec3(payload.direction());
+            buf.writeDouble(payload.remaining());
+        }, buf -> new ManeuverStatus(buf.readVarInt(), buf.readDouble(), buf.readEnum(ManeuverThrottle.Phase.class),
+                buf.readVec3(), buf.readDouble()));
+
+        void send(ServerPlayer pilot) {
+            if (NetworkRegistry.hasChannel(pilot.connection, TYPE.id())) {
+                PacketDistributor.sendToPlayer(pilot, this);
+            }
+        }
+
+        @Override
+        public Type<ManeuverStatus> type() {
             return TYPE;
         }
     }

@@ -30,7 +30,7 @@ record ShipSeat(int node, int slot) {
         if (node.hull() != null) {
             return node.hull().commandSeats().size();
         }
-        return node.isCommandPod() ? 1 : 0;
+        return node.part() != null && (node.hasType(PartType.COMMAND_POD) || bakedSeat(node) != null) ? 1 : 0;
     }
 
     boolean existsIn(ShipDesign design) {

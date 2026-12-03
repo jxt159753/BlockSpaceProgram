@@ -2,6 +2,7 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.SolidBlock;
 import io.github.jxt159753.blockspaceprogram.part.BakingTableBlock;
+import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock.Shape;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
@@ -48,13 +49,14 @@ public final class SmoothTankHulls {
     }
 
     static Map<BlockPos, SolidBlock> plotBlocks(ShipDesign design, Map<BlockPos, SolidBlock> hull) {
-        var covered = layout(design).covered();
+        var covered = new HashSet<>(layout(design).covered());
+        SmoothFairingHulls.forEachCovered(design, covered::add);
         if (covered.isEmpty() && hull.values().stream().noneMatch(block -> NoseConeBlock.isMarker(block.state()))) {
             return hull;
         }
         var blocks = new LinkedHashMap<>(hull);
         covered.forEach(pos -> blocks.computeIfPresent(pos,
-                (cell, block) -> new SolidBlock(block.state().setValue(FuelTankBlock.TANK_SHAPE, Shape.HIDDEN), block.mass())));
+                (cell, block) -> new SolidBlock(block.state().setValue(ConnectedHullBlock.SMOOTH_SHAPE, Shape.HIDDEN), block.mass())));
         blocks.replaceAll((pos, block) -> NoseConeBlock.isVisible(block.state())
                 ? new SolidBlock(block.state().setValue(NoseConeBlock.HIDDEN, true), block.mass()) : block);
         return blocks;

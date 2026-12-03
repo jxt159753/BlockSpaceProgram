@@ -87,6 +87,7 @@ public final class AssembledShipEntity extends Entity {
             AssembledShipEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> ENGINES_ON = SynchedEntityData.defineId(
             AssembledShipEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final String MANEUVER_THROTTLE = "maneuver_throttle";
 
     private final ShipFlightControls flightControls = new ShipFlightControls();
     @Nullable
@@ -429,7 +430,7 @@ public final class AssembledShipEntity extends Entity {
 
     public boolean isDebris() {
         ShipDesign design = design();
-        return design != null && design.nodes().stream().noneMatch(ShipDesign.Node::isCommandPod);
+        return design != null && !design.hasCommandNode();
     }
 
     long debrisSince() {
@@ -577,6 +578,9 @@ public final class AssembledShipEntity extends Entity {
     }
 
     public ShipFlightControl.ThrottleMode throttleMode() {
+        if (entityData.get(FLIGHT_EFFECTS).getBoolean(MANEUVER_THROTTLE)) {
+            return ShipFlightControl.ThrottleMode.MANEUVER;
+        }
         return ShipFlightControl.ThrottleMode.values()[entityData.get(THROTTLE_MODE)];
     }
 
@@ -594,7 +598,20 @@ public final class AssembledShipEntity extends Entity {
         entityData.set(ELECTRIC, Double.doubleToLongBits(electric));
         entityData.set(ACTIVE_STAGE, stage);
         entityData.set(ATTITUDE_MODE, flightControls.attitudeMode().ordinal());
-        entityData.set(THROTTLE_MODE, flightControls.throttleMode().ordinal());
+        var throttleMode = flightControls.throttleMode();
+        boolean maneuver = throttleMode == ShipFlightControl.ThrottleMode.MANEUVER;
+        // The optional guidance channel can be absent on a client that knows the original throttle modes.
+        entityData.set(THROTTLE_MODE, (maneuver ? ShipFlightControl.ThrottleMode.MANUAL : throttleMode).ordinal());
+        var effects = entityData.get(FLIGHT_EFFECTS);
+        if (effects.getBoolean(MANEUVER_THROTTLE) != maneuver) {
+            var tag = effects.copy();
+            if (maneuver) {
+                tag.putBoolean(MANEUVER_THROTTLE, true);
+            } else {
+                tag.remove(MANEUVER_THROTTLE);
+            }
+            entityData.set(FLIGHT_EFFECTS, tag);
+        }
         entityData.set(RCS_ENABLED, rcsEnabled);
         entityData.set(ENGINES_ON, flightControls.enginesOn());
     }
@@ -605,9 +622,9 @@ public final class AssembledShipEntity extends Entity {
         }
     }
 
-    void acceptManeuverAttitude(ServerPlayer pilot, @Nullable Vec3 direction) {
+    void acceptManeuverGuidance(ServerPlayer pilot, @Nullable ManeuverThrottle.Guidance guidance) {
         if (flight != null && isPilot(pilot)) {
-            flight.updateManeuverAttitude(pilot, direction);
+            flight.updateManeuverGuidance(pilot, guidance);
         }
     }
 
@@ -617,11 +634,11 @@ public final class AssembledShipEntity extends Entity {
         if (design == null) {
             return super.makeBoundingBox();
         }
-        // Real hull seats handle block interactions. Only a baked pod needs an entity target.
+        // Hull blocks handle their own interactions. Baked parts need an entity target.
         boolean hasHull = design.hasHull();
-        var bakedPod = hasHull ? bakedPod(design) : null;
+        var bakedControl = hasHull ? bakedInteractionNode(design) : null;
         AABB bounds = !hasHull ? design.bounds()
-                : bakedPod == null ? new AABB(BlockPos.ZERO) : bakedPod.bounds();
+                : bakedControl == null ? new AABB(BlockPos.ZERO) : bakedControl.bounds();
         return (isFlyingShip() ? bounds : PartPose.rotateBounds(launchRotation(), bounds)).move(position());
     }
 
@@ -650,8 +667,10 @@ public final class AssembledShipEntity extends Entity {
     }
 
     @Nullable
-    private static ShipDesign.Node bakedPod(ShipDesign design) {
-        return design.nodes().stream().filter(node -> node.part() != null && node.isCommandPod()).findFirst().orElse(null);
+    private static ShipDesign.Node bakedInteractionNode(ShipDesign design) {
+        return design.nodes().stream().filter(node -> node.part() != null && ShipSeat.count(node) > 0).findFirst()
+                .or(() -> design.nodes().stream().filter(node -> node.part() != null && node.isCommandNode()).findFirst())
+                .orElse(null);
     }
 
     @Override
@@ -682,7 +701,7 @@ public final class AssembledShipEntity extends Entity {
     @Override
     public boolean isPickable() {
         var design = design();
-        return isAlive() && design != null && (!design.hasHull() || bakedPod(design) != null);
+        return isAlive() && design != null && (!design.hasHull() || bakedInteractionNode(design) != null);
     }
 
     @Override
@@ -704,7 +723,7 @@ public final class AssembledShipEntity extends Entity {
                 return InteractionResult.PASS;
             }
             if (ShipWrenchSettings.get(stack).mode() == ShipWrenchSettings.Mode.DISASSEMBLE
-                    && isFlyingShip() && design != null && (hullHit != null || bakedPod(design) != null)) {
+                    && isFlyingShip() && design != null && (hullHit != null || bakedInteractionNode(design) != null)) {
                 if (player instanceof ServerPlayer serverPlayer && flight != null) {
                     flight.disassemble(serverPlayer);
                 }

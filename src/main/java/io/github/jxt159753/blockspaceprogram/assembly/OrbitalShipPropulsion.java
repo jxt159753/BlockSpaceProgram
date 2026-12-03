@@ -65,7 +65,7 @@ public final class OrbitalShipPropulsion {
     @Nullable
     public static OrbitalShipPropulsion read(HolderLookup.Provider registries, CompoundTag shipData) {
         ShipDesign design = readSavedLayout(registries, shipData);
-        if (design == null || design.nodes().stream().noneMatch(ShipDesign.Node::isCommandPod)) {
+        if (design == null || !design.hasCommandNode()) {
             return null;
         }
         int stage = shipData.contains("FlightStage") ? Math.min(shipData.getInt("FlightStage"), design.stageCount() - 1) : -2;

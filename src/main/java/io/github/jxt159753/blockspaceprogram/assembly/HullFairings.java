@@ -5,6 +5,8 @@ import io.github.jxt159753.blockspaceprogram.assembly.HullAssembly.Partition;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.CutFace;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Link;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
+import io.github.jxt159753.blockspaceprogram.part.SmoothTankLayout.Shell;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -41,16 +43,47 @@ public final class HullFairings {
         return state != null && state.is(PANELS);
     }
 
-    static Partition split(Map<BlockPos, BlockState> structure, Partition hull, BlockPos origin,
-            Map<BlockPos, Axis> seams) {
+    static List<PanelGroup> panelGroups(Map<BlockPos, BlockState> structure) {
         var unseen = new LinkedHashSet<BlockPos>();
         structure.forEach((pos, state) -> {
             if (isPanel(state)) {
                 unseen.add(pos);
             }
         });
+        var groups = new ArrayList<PanelGroup>();
+        var claimed = new HashSet<BlockPos>();
+        for (var panel : unseen) {
+            var above = panel.above();
+            if (NoseConeBlock.isMarker(structure.get(above))) {
+                claimed.add(above);
+            }
+        }
         while (!unseen.isEmpty()) {
             var panels = flood(unseen, null);
+            var columns = SmoothFairingHulls.columns(panels, structure);
+            var noses = SmoothFairingHulls.noses(panels, columns, structure);
+            var attachments = new HashMap<BlockPos, BlockPos>();
+            for (var panel : panels) {
+                var above = panel.above();
+                if (NoseConeBlock.isMarker(structure.get(above))) {
+                    attachments.put(above, panel);
+                }
+            }
+            noses.forEach((shell, marker) -> {
+                if (claimed.add(marker)) {
+                    var top = shell.layers().getLast();
+                    attachments.put(marker, new BlockPos(top.minX(), top.y(), top.minZ()));
+                }
+            });
+            groups.add(new PanelGroup(panels, columns, noses, attachments));
+        }
+        return groups;
+    }
+
+    static Partition split(Map<BlockPos, BlockState> structure, Partition hull, BlockPos origin,
+            Map<BlockPos, Axis> seams, List<PanelGroup> groups, int maxNoseHeight) {
+        for (var group : groups) {
+            var panels = group.panels();
             var contacts = new ArrayList<CutFace>();
             var supports = new HashSet<Integer>();
             for (var panel : panels) {
@@ -65,7 +98,8 @@ public final class HullFairings {
             }
             var axis = dominantNormal(contacts);
             var id = panels.stream().min(BlockPos::compareTo).orElseThrow().subtract(origin);
-            var lobes = supports.size() == 1 && axis != null ? divide(panels, axis, seams.get(id)) : List.of(panels);
+            var plane = supports.size() == 1 && axis != null ? splitPlane(panels, axis, seams.get(id)) : null;
+            var lobes = plane == null ? List.of(panels) : divide(panels, plane);
             // Keep the real contacts in the preview graph even when assembly will be rejected.
             for (var lobe : lobes) {
                 int owner = hull.regions().size();
@@ -75,6 +109,10 @@ public final class HullFairings {
                     hull.owners().put(panel, owner);
                 }
                 hull.regions().add(region);
+            }
+            if (plane != null && lobes.size() >= 2) {
+                SmoothFairingHulls.addSlices(group, plane, origin, structure, hull.owners(), hull.fairingSlices(),
+                        hull.absorbedNoses(), maxNoseHeight);
             }
             for (var contact : contacts) {
                 HullAssembly.addCut(hull, contact);
@@ -90,13 +128,23 @@ public final class HullFairings {
                 }
             }
         }
+        for (var group : groups) {
+            group.attachments().forEach((marker, anchor) -> {
+                int owner = hull.owners().get(anchor);
+                hull.owners().put(marker, owner);
+                hull.regions().get(owner).put(marker, structure.get(marker));
+            });
+        }
         return hull;
     }
 
-    private static List<List<BlockPos>> divide(List<BlockPos> panels, Direction axis, @Nullable Axis seam) {
+    private static SplitPlane splitPlane(List<BlockPos> panels, Direction axis, @Nullable Axis seam) {
         var bounds = panels.stream().map(AABB::new).reduce(AABB::minmax).orElseThrow();
         seam = seam(axis, seam);
-        var plane = new SplitPlane(seam, ejectionAxis(axis, seam), bounds.getCenter());
+        return new SplitPlane(seam, ejectionAxis(axis, seam), bounds.getCenter());
+    }
+
+    private static List<List<BlockPos>> divide(List<BlockPos> panels, SplitPlane plane) {
         var unseen = new LinkedHashSet<>(panels);
         var lobes = new ArrayList<List<BlockPos>>();
         while (!unseen.isEmpty()) {
@@ -153,7 +201,8 @@ public final class HullFairings {
         var panels = new BitSet(design.nodes().size());
         for (int i = 0; i < design.nodes().size(); i++) {
             var hull = design.nodes().get(i).hull();
-            if (hull != null && hull.blocksMatch(HullFairings::isPanel)) {
+            if (hull != null && hull.blocksMatch(state -> isPanel(state) || NoseConeBlock.isMarker(state))
+                    && !hull.blocksMatch(NoseConeBlock::isMarker)) {
                 panels.set(i);
             }
         }
@@ -419,7 +468,10 @@ public final class HullFairings {
 
     public record Ejection(int node, Vec3 center, Vec3 direction) {}
 
-    private record SplitPlane(Axis seam, Axis side, Vec3 center) {
+    record PanelGroup(List<BlockPos> panels, List<Shell> columns, Map<Shell, BlockPos> noses,
+                      Map<BlockPos, BlockPos> attachments) {}
+
+    record SplitPlane(Axis seam, Axis side, Vec3 center) {
         boolean firstLobe(BlockPos block) {
             double across = side.choose(block.getX(), block.getY(), block.getZ()) + 0.5 - side.choose(center.x, center.y, center.z);
             // The positive seam ray and the axis itself belong to the first semicircle.

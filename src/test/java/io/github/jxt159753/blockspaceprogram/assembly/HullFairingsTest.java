@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -11,10 +12,14 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Endpoint;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Link;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart;
+import io.github.jxt159753.blockspaceprogram.part.FairingPanelBlock;
+import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock.Shape;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import io.github.jxt159753.blockspaceprogram.part.SeparatorTankBlock;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +37,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -49,6 +55,8 @@ public class HullFairingsTest {
     private static BlockState core;
     private static BlockState panel;
     private static BlockState separator;
+    private static BlockState smoothPanel;
+    private static BlockState noseCone;
 
     @BeforeClass
     public static void bootstrap() {
@@ -62,6 +70,11 @@ public class HullFairingsTest {
         try {
             separator = Registry.register(registry, "bsp_test:fairing_fixture_separator",
                     new SeparatorTankBlock(BlockBehaviour.Properties.of())).defaultBlockState();
+            smoothPanel = Registry.register(registry, "bsp_test:smooth_fairing_fixture",
+                    new FairingPanelBlock(BlockBehaviour.Properties.of())).defaultBlockState()
+                    .setValue(FairingPanelBlock.SHAPE, Shape.SMOOTH);
+            noseCone = Registry.register(registry, "bsp_test:fairing_fixture_nose",
+                    new NoseConeBlock(BlockBehaviour.Properties.of())).defaultBlockState();
         } finally {
             registry.freeze();
         }
@@ -69,7 +82,8 @@ public class HullFairingsTest {
         registry.getTagNames().forEach(tag -> originalTags.put(tag, registry.getTag(tag).orElseThrow().stream().toList()));
         originalTags.putIfAbsent(HullFairings.PANELS, List.of());
         var tags = new HashMap<>(originalTags);
-        tags.put(HullFairings.PANELS, List.of(panel.getBlock().builtInRegistryHolder()));
+        tags.put(HullFairings.PANELS, List.of(panel.getBlock().builtInRegistryHolder(),
+                smoothPanel.getBlock().builtInRegistryHolder()));
         registry.bindTags(tags);
     }
 
@@ -239,6 +253,54 @@ public class HullFairingsTest {
     }
 
     @Test
+    public void smoothPanelSkinsAndNosesTravelWithBothLobesThroughStorageAndSeparation() {
+        var rocket = new LinkedHashMap<BlockPos, BlockState>();
+        layer(rocket, 0, 0, 5, 0, core, false);
+        layer(rocket, 0, 1, 5, 0, smoothPanel, true);
+        layer(rocket, 0, 2, 5, 0, smoothPanel, false);
+        layer(rocket, 1, 3, 3, 1, smoothPanel, false);
+        var corner = new BlockPos(0, 1, 0);
+        var marker = new BlockPos(2, 4, 2);
+        rocket.put(corner, smoothPanel.setValue(FairingPanelBlock.COLOR, DyeColor.BLUE));
+        rocket.put(marker, noseCone.setValue(NoseConeBlock.COLOR, DyeColor.RED));
+        for (var seam : List.of(Axis.X, Axis.Z)) {
+            var partition = HullAssembly.split(rocket, BlockPos.ZERO, Map.of(corner, seam));
+            var design = design(partition);
+            var group = HullFairings.groups(design).getFirst();
+            assertTrue(group.valid());
+            assertEquals(2, group.nodes().size());
+            assertEquals(Set.of(marker), partition.absorbedNoses());
+            assertTrue(group.nodes().contains(partition.owners().get(marker)));
+            var saved = ShipDesign.FLIGHT_CODEC.encodeStart(NbtOps.INSTANCE, design).getOrThrow();
+            var restored = ShipDesign.FLIGHT_CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+            assertEquals(design.nodes(), restored.nodes());
+            var covered = new HashSet<BlockPos>();
+            SmoothFairingHulls.forEachCovered(restored, covered::add);
+            assertEquals(50, covered.size());
+            assertFalse(covered.contains(new BlockPos(2, 1, 2)));
+            assertFalse(covered.contains(marker));
+            var cut = Set.copyOf(group.links());
+            for (int index : group.nodes()) {
+                var lobe = restored.nodes().get(index);
+                var wall = lobe.fairingSlices().getFirst();
+                var taper = lobe.fairingSlices().get(1);
+                var nose = lobe.fairingSlices().getLast().nose().orElseThrow();
+                assertFalse(wall.bottomCap());
+                assertFalse(wall.topCap());
+                assertEquals(DyeColor.BLUE.getTextureDiffuseColor(), wall.color());
+                assertEquals(2.5, taper.lowerRadius(), 0);
+                assertEquals(1.5, taper.upperRadius(), 0);
+                assertEquals(4.5, nose.height(), 0);
+                assertEquals(DyeColor.RED, nose.appearance().color());
+                assertEquals(HullFairings.ejectionAxis(Direction.UP, seam), wall.side().getAxis());
+                assertEquals(0, wall.split(), 0);
+                var fragment = restored.subset(List.of(index), cut, new BlockPos(0, 1, 0));
+                assertEquals(lobe.fairingSlices(), fragment.nodes().getFirst().fairingSlices());
+            }
+        }
+    }
+
+    @Test
     public void bakedAttachmentIsRejectedAtTheFairingFace() {
         var partition = HullAssembly.split(rocket(6, 2));
         var block = new BlockPos(0, 2, 0);
@@ -310,8 +372,9 @@ public class HullFairingsTest {
     }
 
     private static ShipDesign design(HullAssembly.Partition partition) {
-        var nodes = partition.regions().stream().map(region -> Node.hull(HullRegion.capture(region, BlockPos.ZERO),
-                BlockPos.ZERO)).toList();
+        var nodes = IntStream.range(0, partition.regions().size()).mapToObj(index ->
+                Node.hull(HullRegion.capture(partition.regions().get(index), BlockPos.ZERO), BlockPos.ZERO)
+                        .withFairingSlices(partition.fairingSlices().getOrDefault(index, List.of()))).toList();
         var links = new ArrayList<Link>();
         partition.cuts().forEach((pair, cut) -> {
             var face = cut.iterator().next();

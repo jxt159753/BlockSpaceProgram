@@ -7,15 +7,22 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 public final class FairingPanelBlock extends ConnectedHullBlock {
+    public static final EnumProperty<FuelTankBlock.Shape> SHAPE = SMOOTH_SHAPE;
     private static final Direction[] HORIZONTAL = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
 
     public FairingPanelBlock(Properties properties) {
         // Shape and occlusion are distinct: vanilla caches face occlusion by block state.
         super(properties.noOcclusion(), "fairing.blockspaceprogram");
+    }
+
+    @Override
+    protected EnumProperty<FuelTankBlock.Shape> shapeProperty() {
+        return SHAPE;
     }
 
     @Override
@@ -31,6 +38,10 @@ public final class FairingPanelBlock extends ConnectedHullBlock {
 
     public static boolean isPanel(BlockState state) {
         return state.getBlock() instanceof FairingPanelBlock;
+    }
+
+    public static boolean isSmooth(BlockState state) {
+        return state != null && isPanel(state) && state.getValue(SHAPE) == FuelTankBlock.Shape.SMOOTH;
     }
 
     @Override

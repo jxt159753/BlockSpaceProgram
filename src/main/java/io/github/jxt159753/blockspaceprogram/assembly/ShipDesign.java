@@ -43,7 +43,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.connection.ConnectionType;
 import org.jetbrains.annotations.Nullable;
 
-/** Blueprints start at their root command pod. Flight layouts may also describe detached parts. */
+/** Blueprints start at their root command node. Flight layouts may also describe detached parts. */
 public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nullable SourceNodes sourceNodes) {
     // Keep the original blueprint part limit. Hull nodes have their own limit.
     public static final int MAX_PARTS = 36;
@@ -212,7 +212,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
     }
 
     public record Node(@Nullable BakedPart part, PartPose pose, int engineStage, int parachuteStage, @Nullable HullRegion hull,
-                       @Nullable RevolvedShell shell) {
+                       @Nullable RevolvedShell shell, List<SmoothFairingHulls.Slice> fairingSlices) {
         private static final Node INVALID_SHELL = new Node(null, PartPose.ROOT, -1, -1, null, null);
         private static final Codec<Node> STORAGE = RecordCodecBuilder.<Node>create(instance -> instance.group(
                 BakedPart.CODEC.optionalFieldOf("part").forGetter(node -> Optional.ofNullable(node.part())),
@@ -220,15 +220,25 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
                 StageCodecs.FLIGHT.optionalFieldOf("engine_stage", -1).forGetter(Node::engineStage),
                 StageCodecs.FLIGHT.optionalFieldOf("parachute_stage", -1).forGetter(Node::parachuteStage),
                 HullRegion.CODEC.optionalFieldOf("hull").forGetter(node -> Optional.ofNullable(node.hull())),
-                RevolvedShell.CODEC.optionalFieldOf("shell").forGetter(node -> Optional.ofNullable(node.shell()))
-        ).apply(instance, (part, pose, engine, parachute, hull, shell) ->
-                new Node(part.orElse(null), pose, engine, parachute, hull.orElse(null), shell.orElse(null))))
+                RevolvedShell.CODEC.optionalFieldOf("shell").forGetter(node -> Optional.ofNullable(node.shell())),
+                SmoothFairingHulls.Slice.CODEC.listOf().optionalFieldOf("fairing_slices", List.of())
+                        .forGetter(Node::fairingSlices)
+        ).apply(instance, (part, pose, engine, parachute, hull, shell, fairingSlices) ->
+                new Node(part.orElse(null), pose, engine, parachute, hull.orElse(null), shell.orElse(null), fairingSlices)))
                 .validate(node -> node.hasGeometry() ? DataResult.success(node)
-                        : DataResult.error(() -> "A ship node needs exactly one of part, hull or shell"));
+                        : DataResult.error(() -> "A ship node needs one geometry type and only hulls can carry fairing skins"));
         private static final Codec<Node> CODEC = new Codec<>() {
             @Override
             public <T> DataResult<Pair<Node, T>> decode(DynamicOps<T> ops, T input) {
                 var decoded = STORAGE.decode(ops, input);
+                if (decoded.error().isPresent() && ops.get(input, "fairing_slices").result().isPresent()) {
+                    var restored = STORAGE.decode(ops, ops.remove(input, "fairing_slices"));
+                    if (restored.isSuccess()) {
+                        LogUtils.getLogger().warn("Discarding invalid smooth fairing skin: {}",
+                                decoded.error().orElseThrow().message());
+                        return restored;
+                    }
+                }
                 if (decoded.error().isPresent() && ops.get(input, "shell").result().isPresent()
                         && ops.get(input, "part").result().isEmpty() && ops.get(input, "hull").result().isEmpty()) {
                     LogUtils.getLogger().warn("Discarding invalid ship shell: {}", decoded.error().orElseThrow().message());
@@ -257,6 +267,15 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
             return new Node(part, pose, engine, parachute);
         });
 
+        public Node {
+            fairingSlices = List.copyOf(fairingSlices);
+        }
+
+        public Node(@Nullable BakedPart part, PartPose pose, int engineStage, int parachuteStage,
+                @Nullable HullRegion hull, @Nullable RevolvedShell shell) {
+            this(part, pose, engineStage, parachuteStage, hull, shell, List.of());
+        }
+
         public Node(BakedPart part, PartPose pose, int engineStage) {
             this(part, pose, engineStage, -1);
         }
@@ -284,19 +303,26 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
 
         Node reframe(PartPose pose, IntUnaryOperator stageMap) {
             return new Node(part, pose, engineStage < 0 ? -1 : stageMap.applyAsInt(engineStage),
-                    parachuteStage < 0 ? -1 : stageMap.applyAsInt(parachuteStage), hull, shell);
+                    parachuteStage < 0 ? -1 : stageMap.applyAsInt(parachuteStage), hull, shell, fairingSlices);
         }
 
         Node withStages(int engine, int parachute) {
-            return new Node(part, pose, engine, parachute, hull, shell);
+            return new Node(part, pose, engine, parachute, hull, shell, fairingSlices);
+        }
+
+        Node withFairingSlices(List<SmoothFairingHulls.Slice> slices) {
+            return new Node(part, pose, engineStage, parachuteStage, hull, shell, slices);
         }
 
         private boolean hasGeometry() {
-            return (part != null ? 1 : 0) + (hull != null ? 1 : 0) + (shell != null ? 1 : 0) == 1;
+            return (part != null ? 1 : 0) + (hull != null ? 1 : 0) + (shell != null ? 1 : 0) == 1
+                    && (fairingSlices.isEmpty() || hull != null);
         }
 
-        boolean isCommandPod() {
-            return hasType(PartType.COMMAND_POD);
+        boolean isCommandNode() {
+            var summary = hull == null ? null : hull.summary();
+            return part != null ? PartType.hasCommandNode(part.types())
+                    : summary != null && PartType.hasCommandNode(summary.types());
         }
 
         boolean hasType(PartType type) {
@@ -308,6 +334,11 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
         BlockPartProperties properties() {
             PartSummary summary = hull == null ? null : hull.summary();
             return part != null ? part.properties() : summary == null ? null : summary.properties();
+        }
+
+        public double wheelTorque(double seatWheelTorque) {
+            var properties = properties();
+            return (properties == null ? 0 : properties.wheelTorque()) + (ShipSeat.count(this) > 0 ? seatWheelTorque : 0);
         }
 
         public List<PartEngine> engines() {
@@ -511,12 +542,16 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
         return hasHull() ? MAX_MERGED_NODE_LINKS : MAX_MERGED_PART_LINKS;
     }
 
+    boolean hasCommandNode() {
+        return nodes.stream().anyMatch(Node::isCommandNode);
+    }
+
     private boolean hasBlueprintRoot() {
         if (hasHull()) {
             // Hull layouts retain their whole-block origin and may include docking links.
-            return nodes.stream().anyMatch(Node::isCommandPod);
+            return hasCommandNode();
         }
-        return !nodes.isEmpty() && nodes.getFirst().pose().equals(PartPose.ROOT) && nodes.getFirst().isCommandPod()
+        return !nodes.isEmpty() && nodes.getFirst().pose().equals(PartPose.ROOT) && nodes.getFirst().isCommandNode()
                 && links.stream().noneMatch(Link::docking);
     }
 
