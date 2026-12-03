@@ -57,6 +57,7 @@ public final class OrbitalNetworking {
 
     public static void register(IEventBus modBus) {
         modBus.addListener(OrbitalNetworking::registerPayloads);
+        modBus.addListener(RemoteControlNetworking::register);
         NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onLevelLoad);
         NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onLogin);
         NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onLogout);
@@ -141,6 +142,11 @@ public final class OrbitalNetworking {
         PacketDistributor.sendToServer(ReturnHomeRequest.INSTANCE);
     }
 
+    static boolean seesStoredShip(ServerPlayer player, UUID id) {
+        var tracker = SHIP_TRACKERS.get(player.connection);
+        return tracker != null && tracker.contains(id);
+    }
+
     public static boolean requestWarpShift(ICommonPacketListener connection, boolean faster) {
         if (!NetworkRegistry.hasChannel(connection, WarpShift.TYPE.id())) {
             return false;
@@ -201,7 +207,7 @@ public final class OrbitalNetworking {
                 return;
             }
             PacketDistributor.sendToPlayer(player, new Clock(data.orbitTicks()));
-            if (ModList.get().isLoaded("sable")) {
+            if (!RemoteControlSession.recoverOnLogin(player) && ModList.get().isLoaded("sable")) {
                 OrbitalRegion.get(player.serverLevel().getServer()).onLogin(player, data);
             }
         }
@@ -215,7 +221,9 @@ public final class OrbitalNetworking {
             if (server.isSingleplayerOwner(player.getGameProfile())) {
                 OrbitalSavedData.get(server).timeWarp().closeSession(server);
             }
-            if (ModList.get().isLoaded("sable") && OrbitalRegion.inSpace(player)) {
+            if (RemoteControlSession.active(player)) {
+                RemoteControlSession.detach(player);
+            } else if (ModList.get().isLoaded("sable") && OrbitalRegion.inSpace(player)) {
                 OrbitalRegion.get(server).onLogout(player, OrbitalSavedData.get(server));
             }
         }
