@@ -12,6 +12,7 @@ import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 public class ShipWrenchSettingsTest {
     @Test
@@ -60,6 +61,18 @@ public class ShipWrenchSettingsTest {
     }
 
     @Test
+    public void roundTripsRefuelWithTheNextModeId() {
+        var settings = new ShipWrenchSettings(Mode.REFUEL, Scope.SINGLE, DyeColor.WHITE, RotationDirection.UP);
+        var data = ShipWrenchSettings.CODEC.encodeStart(JsonOps.INSTANCE, settings).getOrThrow();
+
+        assertEquals("refuel", data.getAsJsonObject().get("mode").getAsString());
+        assertEquals(settings, ShipWrenchSettings.CODEC.parse(JsonOps.INSTANCE, data).getOrThrow());
+        assertEquals(settings, ShipWrenchSettings.fromIds(9, 0, 0, 0));
+        assertFalse(Mode.REFUEL.usesScope());
+        assertTrue(Mode.REFUEL.targetsCollisionCells());
+    }
+
+    @Test
     public void defaultsMissingOrUnreadableDirection() {
         var data = JsonParser.parseString("""
                 {"mode":"paint","scope":"layer","color":"red"}
@@ -88,7 +101,7 @@ public class ShipWrenchSettingsTest {
         assertEquals(new ShipWrenchSettings(Mode.PAINT, Scope.GROUP, DyeColor.BLACK, RotationDirection.UP),
                 ShipWrenchSettings.fromIds(4, 2, 15, 0));
         assertNull(ShipWrenchSettings.fromIds(-1, 0, 0, 0));
-        assertNull(ShipWrenchSettings.fromIds(9, 0, 0, 0));
+        assertNull(ShipWrenchSettings.fromIds(10, 0, 0, 0));
         assertNull(ShipWrenchSettings.fromIds(0, -1, 0, 0));
         assertNull(ShipWrenchSettings.fromIds(0, 3, 0, 0));
         assertNull(ShipWrenchSettings.fromIds(0, 0, -1, 0));

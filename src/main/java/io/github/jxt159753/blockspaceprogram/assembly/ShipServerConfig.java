@@ -30,6 +30,7 @@ public final class ShipServerConfig {
     static final ModConfigSpec.DoubleValue CARRY_MAX_ACCELERATION;
     static final ModConfigSpec.DoubleValue CARRY_MAX_SPEED;
     static final ModConfigSpec.DoubleValue CARRY_MAX_HEIGHT;
+    static final ModConfigSpec.BooleanValue ALLOW_REFUEL;
     public static final ModConfigSpec.BooleanValue ALLOW_RETURN_HOME;
     public static final ModConfigSpec.BooleanValue ALLOW_REMOTE_CONTROL;
     public static final ModConfigSpec.IntValue MAX_HULL_BLOCKS;
@@ -104,6 +105,8 @@ public final class ShipServerConfig {
                 .defineInRange("carry_max_speed", 5.0, 0.1, 32.0);
         CARRY_MAX_HEIGHT = builder.comment("Maximum target height above the initial grab point, in metres.")
                 .defineInRange("carry_max_height", 16.0, 0.0, 32.0);
+        ALLOW_REFUEL = builder.comment("Allow the ship wrench to refill fuel and electricity on stationary ships. Removed in 0.5.0.")
+                .define("allow_refuel", true);
         builder.pop();
         builder.push("hull");
         MAX_HULL_BLOCKS = builder.comment("Maximum blocks in a connected hull or fuel tank group.")

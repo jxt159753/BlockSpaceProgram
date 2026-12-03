@@ -612,6 +612,21 @@ final class ShipFlightState {
         fuelTransfer.tick(limit, this::setFuel);
     }
 
+    ShipFlightControl.Propellant refillPropellant() {
+        double addedFuel = 0;
+        double addedElectric = 0;
+        for (int index = damagedParts.nextClearBit(0); index < fuel.length; index = damagedParts.nextClearBit(index + 1)) {
+            var node = design.nodes().get(index);
+            double fuelCapacity = StagePerformance.fuelCapacity(node);
+            double electricCapacity = StagePerformance.electricCapacity(node);
+            addedFuel += fuelCapacity - fuel[index];
+            addedElectric += electricCapacity - electric[index];
+            setFuel(index, fuelCapacity);
+            electric[index] = electricCapacity;
+        }
+        return new ShipFlightControl.Propellant(addedFuel, addedElectric);
+    }
+
     double remainingDeltaV(ShipDesign design, double mass) {
         collectGroupFuel();
         var propulsion = new VacuumPropulsion.Builder(fuel.length);

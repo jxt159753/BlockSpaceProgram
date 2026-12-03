@@ -262,7 +262,7 @@ public final class ShipWrenchClient {
             boolean target = game.hitResult instanceof EntityHitResult entity && entity.getEntity() instanceof AssembledShipEntity
                     || game.hitResult instanceof BlockHitResult block && block.getType() == HitResult.Type.BLOCK
                     && ShipAssemblerItem.isHullEditLocked(game.level, block.getBlockPos());
-            if (mode == Mode.CARRY || (mode == Mode.DISASSEMBLE || mode == Mode.DELETE) && target) {
+            if (mode == Mode.CARRY || (mode == Mode.DISASSEMBLE || mode == Mode.DELETE || mode == Mode.REFUEL) && target) {
                 // Vanilla repeats use while the button stays down. Require separate presses.
                 singleUsePressed = event.getKeyMapping().isDown();
             }

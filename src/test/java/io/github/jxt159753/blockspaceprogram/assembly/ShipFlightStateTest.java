@@ -39,6 +39,23 @@ public class ShipFlightStateTest {
     }
 
     @Test
+    public void refillsOnlyIntactNodesAcrossStagesAndReportsAddedPropellant() {
+        var design = new ShipDesign(List.of(
+                node(0, -1, List.of(), List.of()),
+                node(1, -1, List.of(), List.of()),
+                node(2, -1, List.of(), List.of())), List.of(link(1, true), link(2, false)), 2);
+        var fuel = ShipPropellantData.encode(new double[]{60, 0, 80});
+        var charge = ShipPropellantData.encode(new double[]{0, 50, 75});
+        var state = new ShipFlightState(design, new ShipPropellantData(fuel, charge), bits(2), 0);
+
+        assertEquals(new ShipFlightControl.Propellant(140, 150), state.refillPropellant());
+        var saved = state.savePropellant();
+        assertEquals(ShipPropellantData.encode(new double[]{100, 100, 0}), saved.fuel());
+        assertEquals(ShipPropellantData.encode(new double[]{100, 100, 0}), saved.electric());
+        assertEquals(new ShipFlightControl.Propellant(0, 0), state.refillPropellant());
+    }
+
+    @Test
     public void recordsEngineImpulsesInNodeAndOutletOrder() {
         var chemical = engine(Direction.EAST, 0);
         var electric = engine(Direction.DOWN, 100);

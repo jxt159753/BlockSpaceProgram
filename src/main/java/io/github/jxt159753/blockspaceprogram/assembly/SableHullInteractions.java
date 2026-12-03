@@ -58,13 +58,13 @@ final class SableHullInteractions {
             var level = player.serverLevel();
             var pos = event.getPos();
             var stack = event.getItemStack();
-            if (SableShipFlight.releaseWrenchCarry(player, event.getHand())) {
+            var mode = stack.is(BlockSpaceProgram.SHIP_ASSEMBLER.get()) ? ShipWrenchSettings.get(stack).mode() : null;
+            if (mode != Mode.REFUEL && SableShipFlight.releaseWrenchCarry(player, event.getHand())) {
                 event.setCancellationResult(InteractionResult.CONSUME);
                 event.setCanceled(true);
                 return;
             }
             boolean emptyHands = player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty();
-            var mode = stack.is(BlockSpaceProgram.SHIP_ASSEMBLER.get()) ? ShipWrenchSettings.get(stack).mode() : null;
             boolean appearanceEdit = stack.getItem() instanceof DyeItem || mode != null && mode.editsHull();
             boolean lockedHull = (mode == Mode.ROTATE
                     || (emptyHands || appearanceEdit) && level.getBlockState(pos).getBlock() instanceof ConnectedHullBlock)
