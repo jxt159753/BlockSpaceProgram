@@ -7,6 +7,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
 import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight;
 import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight.Motion;
 import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
+import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.BuildMode;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.UUID;
@@ -405,7 +406,7 @@ final class ShipOrbitHandoff {
             var motion = toDimension(frame, WorldWrapping.in(level).fold(frame.dimensionPosition()), velocity,
                     new Quaterniond(localToInertial).mul(before.orientation()), OrbitalRegion.toInertial(before.angularVelocity()));
             return flight.transfer(level, motion, frame.dimensionToInertialRotation().conjugate().mul(localToInertial),
-                    true, orbitTicks, null, null) != null;
+                    true, orbitTicks, null, null, BuildMode.PER_BLOCK) != null;
         }
     }
 

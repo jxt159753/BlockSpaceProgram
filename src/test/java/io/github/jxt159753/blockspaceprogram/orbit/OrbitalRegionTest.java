@@ -4,13 +4,24 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.BuildMode;
 import java.util.HashSet;
 import java.util.List;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
 import org.junit.Test;
 
 public class OrbitalRegionTest {
+    @Test
+    public void batchesOnlyOverworldEntryAtOrAboveAnEnabledThreshold() {
+        assertEquals(BuildMode.PER_BLOCK, OrbitalRegion.entryBuildMode(Level.OVERWORLD, 8192, 0));
+        assertEquals(BuildMode.PER_BLOCK, OrbitalRegion.entryBuildMode(Level.OVERWORLD, 2999, 3000));
+        assertEquals(BuildMode.BATCHED, OrbitalRegion.entryBuildMode(Level.OVERWORLD, 3000, 3000));
+        assertEquals(BuildMode.BATCHED, OrbitalRegion.entryBuildMode(Level.OVERWORLD, 8192, 3000));
+        assertEquals(BuildMode.PER_BLOCK, OrbitalRegion.entryBuildMode(Level.NETHER, 8192, 3000));
+    }
+
     @Test
     public void attitudeAndSkyUseTheSameOrbitalAxes() {
         var rotation = OrbitalRegion.toInertialRotation();

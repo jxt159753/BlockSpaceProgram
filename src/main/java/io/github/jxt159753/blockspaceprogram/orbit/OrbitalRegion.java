@@ -7,6 +7,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.Handoff
 import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight;
 import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight.Motion;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipServerConfig;
+import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.BuildMode;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -21,6 +22,7 @@ import java.util.function.DoubleFunction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -273,13 +275,20 @@ public final class OrbitalRegion {
                 new Vec3(angular.x, angular.y, angular.z));
         var reference = region.reference == null ? orbit : region.reference;
         var view = new HandoffRegion(region.origin, Orbit.CODEC.encodeStart(NbtOps.INSTANCE, reference).getOrThrow());
+        var buildMode = entryBuildMode(ship.level().dimension(), ship.design().hullBlockCount(),
+                ShipServerConfig.batchBuildMinHullBlocks());
         var restored = ship.activeFlight().transfer(space, local, transform, false, data.orbitTicks(), view,
-                frame.gravity(local.center()));
+                frame.gravity(local.center()), buildMode);
         if (restored == null) {
             return false;
         }
         registerEntry(region, restored, orbit, frame);
         return true;
+    }
+
+    static BuildMode entryBuildMode(ResourceKey<Level> source, int hullBlocks, int minHullBlocks) {
+        return source.equals(Level.OVERWORLD) && minHullBlocks > 0 && hullBlocks >= minHullBlocks
+                ? BuildMode.BATCHED : BuildMode.PER_BLOCK;
     }
 
     @Nullable

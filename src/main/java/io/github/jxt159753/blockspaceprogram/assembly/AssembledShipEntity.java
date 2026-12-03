@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 import com.mojang.logging.LogUtils;
 import com.mojang.math.OctahedralGroup;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.BuildMode;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.List;
@@ -295,7 +296,7 @@ public final class AssembledShipEntity extends Entity {
 
     @Nullable
     static AssembledShipEntity restoreHandoff(ServerLevel level, AssembledShipEntity source,
-            SableShipFlight.Motion motion, boolean reentry) {
+            SableShipFlight.Motion motion, boolean reentry, BuildMode buildMode) {
         // Both levels share registries. Transfer the blueprint separately from the entity tag.
         var blueprint = source.entityData.get(BLUEPRINT).copy();
         CompoundTag tag;
@@ -323,19 +324,20 @@ public final class AssembledShipEntity extends Entity {
                 passenger.startRiding(ship, true);
             }
         }
-        return restoreFlight(level, source.getUUID(), tag, ship, motion, reentry);
+        return restoreFlight(level, source.getUUID(), tag, ship, motion, reentry, buildMode);
     }
 
     @Nullable
     public static AssembledShipEntity restoreFromOrbit(ServerLevel level, UUID id, CompoundTag tag,
             SableShipFlight.Motion motion, boolean reentry) {
         var entity = EntityType.loadEntityRecursive(tag, level, loaded -> loaded);
-        return entity instanceof AssembledShipEntity ship ? restoreFlight(level, id, tag, ship, motion, reentry) : null;
+        return entity instanceof AssembledShipEntity ship
+                ? restoreFlight(level, id, tag, ship, motion, reentry, BuildMode.PER_BLOCK) : null;
     }
 
     @Nullable
     private static AssembledShipEntity restoreFlight(ServerLevel level, UUID id, CompoundTag tag, AssembledShipEntity ship,
-            SableShipFlight.Motion motion, boolean reentry) {
+            SableShipFlight.Motion motion, boolean reentry, BuildMode buildMode) {
         if (!id.equals(ship.getUUID()) || ship.bodyId == null) {
             return null;
         }
@@ -348,7 +350,7 @@ public final class AssembledShipEntity extends Entity {
 
         boolean restored = false;
         try {
-            ship.bindFlight(SableShipFlight.rebuild(ship, level, design, ship.savedPropellant, motion));
+            ship.bindFlight(SableShipFlight.rebuild(ship, level, design, ship.savedPropellant, motion, buildMode));
             ship.flight.setMotion(motion);
             AABB bounds = ship.flight.worldBounds();
             if (!level.getWorldBorder().isWithinBounds(bounds) || (reentry && bounds.minY < level.getMaxBuildHeight())) {
