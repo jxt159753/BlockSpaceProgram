@@ -54,4 +54,25 @@ public class AscentSkyTest {
         assertEquals(0, AscentSky.cloudOpacity(95, 128, 512, 100), 0);
         assertEquals(0, AscentSky.cloudOpacity(0, Double.NaN, 512, 4000), 0);
     }
+
+    @Test public void precipitationEndsAtTheCloudBaseAndSkyClearsThroughTheLayer() {
+        assertEquals(1, AscentSky.precipitationWeight(-100), 0);
+        assertEquals(1, AscentSky.precipitationWeight(-4), 0);
+        assertEquals(0.5, AscentSky.precipitationWeight(-2), 0);
+        assertEquals(0, AscentSky.precipitationWeight(0), 0);
+        assertEquals(0, AscentSky.precipitationWeight(2), 0);
+        assertEquals(1, AscentSky.weatherWeight(0), 0);
+        assertEquals(0.5, AscentSky.weatherWeight(2), 0);
+        assertEquals(0, AscentSky.weatherWeight(4), 0);
+        assertEquals(0, AscentSky.weatherWeight(Double.POSITIVE_INFINITY), 0);
+        assertEquals(0, AscentSky.precipitationWeight(Double.POSITIVE_INFINITY), 0);
+    }
+
+    @Test public void precipitationKeepsVanillaOpacityAtLowSpeedAndFadesAtHighSpeed() {
+        assertEquals(1, AscentSky.precipitationSpeedWeight(0), 0);
+        assertEquals(1, AscentSky.precipitationSpeedWeight(10), 0);
+        assertEquals(0.5, AscentSky.precipitationSpeedWeight(20), 0);
+        assertEquals(0, AscentSky.precipitationSpeedWeight(30), 0);
+        assertEquals(0, AscentSky.precipitationSpeedWeight(100), 0);
+    }
 }
