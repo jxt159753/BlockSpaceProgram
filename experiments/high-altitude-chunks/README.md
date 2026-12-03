@@ -1,5 +1,7 @@
 # 验证高空飞船的地面区块等待
 
+开启原型后，载人飞船的同步等待合计未能稳定下降，维护者决定不采用方案 A。 [#450 决定](https://github.com/jxt159753/BlockSpaceProgram/issues/450)
+
 Sable 2.0.6 给子层级所在的区块列添加票据后，会在服务端刻内等待区块达到 `FULL`。原型保留票据，让距离地形足够远的子层级跳过这次等待。 [Issue #450](https://github.com/jxt159753/BlockSpaceProgram/issues/450) · [Sable 2.0.6 调用点](https://github.com/ryanhcode/sable/blob/ad8b4d377741fbd923f4d863b2cf9e462daff9a6/common/src/main/java/dev/ryanhcode/sable/sublevel/system/ticket/PhysicsChunkTicketManager.java)
 
 `inhabitChunk` 中的混入只跳过返回值被丢弃的 `getChunk`。高度判断为 Sable 的向下预测留出 20 m，再为包围盒外扩留出 1 m。最低点达到建造高度上界加 21 m 才跳过等待。在主世界这个阈值是 Y=341。子层级接近建造上界时，Sable 照常加载碰撞区段。
