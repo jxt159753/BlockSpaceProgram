@@ -207,6 +207,10 @@ public final class BatchBuildCommands {
         var tugPod = new ShipDesign.Node(port(pod.part(), Direction.DOWN, 0), PartPose.ROOT, -1);
         var tug = new ShipDesign(List.of(tugPod), List.of(), 1);
         Vec3 start = new Vec3(10, 200, 0);
+        if (level.dimension().equals(BlockSpaceProgram.ORBITAL_SPACE)
+                && player.getVehicle() instanceof AssembledShipEntity crewed && crewed.activeFlight() != null) {
+            start = crewed.activeFlight().motion().center().add(40, 0, 0);
+        }
         Vec3 offset = pod.pose().position().add(0, 1.125, 0);
         var ship = AssembledShipEntity.spawn(level, blueprint(primary), start, OctahedralGroup.IDENTITY, player.getUUID());
         var incoming = AssembledShipEntity.spawn(level, blueprint(tug), start.add(offset), OctahedralGroup.IDENTITY,
