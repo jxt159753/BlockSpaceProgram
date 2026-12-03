@@ -19,6 +19,8 @@ public final class ShipServerConfig {
     public static final ModConfigSpec.DoubleValue COMMAND_POD_WHEEL_TORQUE;
     static final ModConfigSpec.DoubleValue ATTITUDE_STOP_DEGREES;
     static final ModConfigSpec.DoubleValue ATTITUDE_RATE_CAP_DEGREES_PER_SECOND;
+    static final ModConfigSpec.DoubleValue MANEUVER_IGNITION_DEGREES;
+    static final ModConfigSpec.DoubleValue MANEUVER_BURN_DEGREES;
     static final ModConfigSpec.DoubleValue THROTTLE_TAP_STEP;
     static final ModConfigSpec.DoubleValue THROTTLE_HOLD_DELAY_SECONDS;
     static final ModConfigSpec.DoubleValue THROTTLE_HOLD_RATE;
@@ -64,6 +66,11 @@ public final class ShipServerConfig {
                 .defineInRange("attitude_stop_degrees", 10.0, 0.1, 180.0);
         ATTITUDE_RATE_CAP_DEGREES_PER_SECOND = builder.comment("Maximum assisted angular speed, in degrees per second.")
                 .defineInRange("attitude_rate_cap_degrees_per_second", 30.0, 0.1, 180.0);
+        MANEUVER_IGNITION_DEGREES = builder.comment("Maximum nose error to ignite or resume an automatic maneuver, in degrees (0 to 180).")
+                .defineInRange("maneuver_ignition_degrees", 2.0, 0.0, 180.0);
+        MANEUVER_BURN_DEGREES = builder.comment("Nose error above which an automatic maneuver pauses, in degrees (0 to 180).",
+                        "The effective value is at least maneuver_ignition_degrees.")
+                .defineInRange("maneuver_burn_degrees", 5.0, 0.0, 180.0);
         THROTTLE_TAP_STEP = builder.comment("Throttle fraction added or removed with each press, from 0 to 1.")
                 .defineInRange("throttle_tap_step", 0.01, 0.0, 1.0);
         THROTTLE_HOLD_DELAY_SECONDS = builder.comment("Game seconds before a held throttle key repeats, from 0 to 5.")

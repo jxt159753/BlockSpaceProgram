@@ -38,6 +38,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
+import java.util.function.ToLongFunction;
 import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -47,6 +48,7 @@ import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.ClientboundSetPassengersPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -104,6 +106,7 @@ public final class SableShipFlight implements ShipFlightControl {
     private static final SubLevelLoadingTicketType<Unit> REMOTE_TICKET = SubLevelLoadingTicketType.create(
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "remote_flight"), Unit.CODEC);
     private static final Map<ServerLevel, Flights> LEVELS = new IdentityHashMap<>();
+    private static ToLongFunction<MinecraftServer> orbitClock = MinecraftServer::getTickCount;
 
     private final AssembledShipEntity ship;
     private final ShipCollisionBody body;
@@ -115,8 +118,11 @@ public final class SableShipFlight implements ShipFlightControl {
     private final List<BakedImpact> bakedImpacts = new ArrayList<>();
     @Nullable private UnaryOperator<Vec3> orbitalGravity;
     private Vec3 orbitalVelocity = Vec3.ZERO;
+    private ManeuverThrottle maneuver = new ManeuverThrottle();
     @Nullable private UUID maneuverPilot;
     private long maneuverExpiresAt;
+    private long lastManeuverTick = Long.MIN_VALUE;
+    @Nullable private AssemblyNetworking.ManeuverStatus lastManeuverStatus;
     private double previousHandoffY;
     private int keys;
     private int pressedKeys;
@@ -210,6 +216,10 @@ public final class SableShipFlight implements ShipFlightControl {
                 }
             }
         });
+    }
+
+    public static void setOrbitClock(ToLongFunction<MinecraftServer> clock) {
+        orbitClock = clock;
     }
 
     private void applyDamage() {
@@ -1299,19 +1309,31 @@ public final class SableShipFlight implements ShipFlightControl {
         return ship.getFirstPassenger() instanceof ServerPlayer player && ship.isPilot(player) ? player : null;
     }
 
-    void updateManeuverAttitude(ServerPlayer pilot, @Nullable Vec3 direction) {
-        if (direction == null || maneuverPilot != null && !maneuverPilot.equals(pilot.getUUID())) {
-            clearManeuverAttitude();
-        }
-        if (direction == null) {
+    void updateManeuverGuidance(ServerPlayer pilot, @Nullable ManeuverThrottle.Guidance guidance) {
+        if (guidance == null) {
+            clearManeuverGuidance();
             return;
         }
+        if (guidance.sampleTick() > orbitClock.applyAsLong(pilot.getServer())) {
+            return;
+        }
+        if (maneuverPilot != null && !maneuverPilot.equals(pilot.getUUID())) {
+            clearManeuverGuidance();
+            maneuver = new ManeuverThrottle();
+            lastManeuverStatus = null;
+        }
+        long now = ship.level().getGameTime();
+        if (maneuver.accept(guidance, now) && controls.throttleMode() == ThrottleMode.MANEUVER) {
+            // The new node must be ignited independently of the preceding one.
+            controls.engageManeuverThrottle(0);
+        }
         maneuverPilot = pilot.getUUID();
-        maneuverExpiresAt = ship.level().getGameTime() + MANEUVER_TIMEOUT;
-        controls.setManeuverDirection(vector(direction).normalize());
+        maneuverExpiresAt = now + MANEUVER_TIMEOUT;
+        controls.setManeuverDirection(maneuver.direction());
     }
 
-    private void clearManeuverAttitude() {
+    private void clearManeuverGuidance() {
+        maneuver.clearGuidance();
         controls.setManeuverDirection(null);
         if (controls.attitudeMode() == AttitudeMode.MANEUVER) {
             setAttitudeMode(AttitudeMode.HOLD);
@@ -1322,7 +1344,6 @@ public final class SableShipFlight implements ShipFlightControl {
                 }
             }
         }
-        maneuverPilot = null;
     }
 
     void tickControls() {
@@ -1332,8 +1353,9 @@ public final class SableShipFlight implements ShipFlightControl {
         checkRemoteControl();
         long now = ship.level().getGameTime();
         var seated = seatedPilot();
-        if (maneuverPilot != null && (now >= maneuverExpiresAt || seated != null && !maneuverPilot.equals(seated.getUUID()))) {
-            clearManeuverAttitude();
+        if (controls.hasManeuverDirection() && (now >= maneuverExpiresAt
+                || seated != null && !seated.getUUID().equals(maneuverPilot))) {
+            clearManeuverGuidance();
         }
         if (handoffPilot == null || seated == handoffPilot) {
             if (seated == null) {
@@ -1341,6 +1363,9 @@ public final class SableShipFlight implements ShipFlightControl {
             } else {
                 tickPilotInput(seated, now);
             }
+        }
+        if (flights.frozenForWarp) {
+            tickManeuver(seated, now);
         }
         updateFlightEvents();
         syncStatus(false);
@@ -1393,7 +1418,14 @@ public final class SableShipFlight implements ShipFlightControl {
                     }
                     setThrottle(ThrottleMode.THRUST_TO_WEIGHT, target);
                 }
-                case THRUST_TO_WEIGHT -> setThrottle(ThrottleMode.MANUAL, 0);
+                case THRUST_TO_WEIGHT -> {
+                    if (controls.hasManeuverDirection()) {
+                        controls.engageManeuverThrottle(0);
+                    } else {
+                        setThrottle(ThrottleMode.MANUAL, 0);
+                    }
+                }
+                case MANEUVER -> setThrottle(ThrottleMode.MANUAL, 0);
             }
         }
         if ((pressedKeys & TOGGLE_RCS) != 0) {
@@ -1405,6 +1437,9 @@ public final class SableShipFlight implements ShipFlightControl {
         if ((pressedKeys & TOGGLE_LANDING_LEGS) != 0) {
             setLandingLegs(!state.landingLegs().deploying(state.damagedParts()));
         }
+        if (((keys | pressedKeys) & CUTOFF) != 0) {
+            maneuver.cancel();
+        }
         controls.tickPilot(keys | (pressedKeys & CUTOFF), throttleUpPresses, throttleDownPresses, GAME_TICK_SECONDS,
                 ShipServerConfig.THROTTLE_TAP_STEP.get(), ShipServerConfig.THROTTLE_HOLD_DELAY_SECONDS.get(),
                 ShipServerConfig.THROTTLE_HOLD_RATE.get());
@@ -1412,6 +1447,48 @@ public final class SableShipFlight implements ShipFlightControl {
         pressedKeys = 0;
         throttleUpPresses = 0;
         throttleDownPresses = 0;
+    }
+
+    private void tickManeuver(@Nullable ServerPlayer pilot, long gameTick) {
+        if (lastManeuverTick == gameTick) {
+            return;
+        }
+        lastManeuverTick = gameTick;
+        boolean selected = controls.throttleMode() == ThrottleMode.MANEUVER;
+        if (!selected && !controls.hasManeuverDirection()) {
+            return;
+        }
+        var subLevel = body.subLevel();
+        var orientation = subLevel.logicalPose().orientation();
+        var thrustAxis = new Quaterniond(orientation).mul(ship.pilotToShipRotation()).transformPositiveY(new Vector3d());
+        double requested = controls.pilotThrottle();
+        double maxAcceleration = maneuver.needsThrustEstimate(selected, requested)
+                ? state.availableThrust().length() / subLevel.getMassTracker().getMass() : 0;
+        double ignitionAngle = Math.toRadians(ShipServerConfig.MANEUVER_IGNITION_DEGREES.get());
+        double burnAngle = Math.max(ignitionAngle, Math.toRadians(ShipServerConfig.MANEUVER_BURN_DEGREES.get()));
+        boolean guidedPilot = pilot != null && pilot.getUUID().equals(maneuverPilot);
+        boolean trackingThrust = controls.attitudeMode() == AttitudeMode.MANEUVER && thrust > 0;
+        var decision = maneuver.update(gameTick, orbitClock.applyAsLong(subLevel.getLevel().getServer()),
+                flights.frozenForWarp, guidedPilot, selected, requested, controls.enginesOn(), trackingThrust,
+                thrustAxis, maxAcceleration, ignitionAngle, burnAngle);
+        controls.setManeuverDirection(maneuver.direction());
+        controls.applyManeuverThrottle(decision);
+        if (!guidedPilot) {
+            return;
+        }
+        if (decision.align()) {
+            setAttitudeMode(AttitudeMode.MANEUVER);
+            pilot.displayClientMessage(Component.translatable("flight.blockspaceprogram.maneuver.auto_align"), true);
+        }
+        if (Double.isFinite(maneuver.nodeSeconds())) {
+            var direction = maneuver.direction();
+            var status = new AssemblyNetworking.ManeuverStatus(ship.getId(), maneuver.nodeSeconds(), decision.phase(),
+                    direction == null ? Vec3.ZERO : vec(direction), maneuver.remaining());
+            if (!status.equals(lastManeuverStatus)) {
+                status.send(pilot);
+                lastManeuverStatus = status;
+            }
+        }
     }
 
     void syncStatus(boolean newFlightState) {
@@ -2236,6 +2313,12 @@ public final class SableShipFlight implements ShipFlightControl {
         var pose = subLevel.logicalPose();
         var orientation = pose.orientation();
         checkRemoteControl();
+        int throttleKeys = keys | (pressedKeys & CUTOFF);
+        long gameTick = subLevel.getLevel().getGameTime();
+        if (lastManeuverTick != gameTick && !isDebris() && (throttleKeys & CUTOFF) == 0) {
+            // Resolve the maneuver before the first impulse of this tick.
+            tickManeuver(seatedPilot(), gameTick);
+        }
         var profile = PlanetFlightProperties.profile(subLevel.getLevel().dimension().location());
         var planet = profile == null ? null : profile.flight();
         double pressure = relativeDensity(subLevel.getLevel(), planet, pose.position());
@@ -2290,7 +2373,7 @@ public final class SableShipFlight implements ShipFlightControl {
         }
         var impulse = new Vector3d();
         var moment = new Vector3d();
-        double throttle = controls.resolveThrottle(keys, linearVelocity.y, hoverAcceleration, maxUpAcceleration, maxThrustToWeight);
+        double throttle = controls.resolveThrottle(throttleKeys, linearVelocity.y, hoverAcceleration, maxUpAcceleration, maxThrustToWeight);
         var pilotToShip = ship.pilotToShipRotation();
         // The local physics velocity omits the orbital frame's translation around the planet.
         var attitudeVelocity = orbitalGravity == null ? linearVelocity : vector(orbitalVelocity).add(linearVelocity);
@@ -2318,6 +2401,11 @@ public final class SableShipFlight implements ShipFlightControl {
         fuelDepleted |= depletion.fuel();
         electricDepleted |= depletion.electric();
         thrust = impulse.length() / seconds;
+        if (thrust > 0 && !isDebris()) {
+            // Trajectory samples are stamped after the orbital clock advances at the end of the server tick.
+            long endTick = orbitClock.applyAsLong(subLevel.getLevel().getServer()) + 1;
+            maneuver.record(endTick, orientation.transform(impulse, new Vector3d()).div(mass));
+        }
 
         boolean lifting = orientation.transform(impulse, new Vector3d()).dot(gravityVector)
                 < -massData.getMass() * gravity * gravity * seconds;

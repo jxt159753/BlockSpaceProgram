@@ -481,6 +481,28 @@ public class ShipFlightControlsTest {
         assertEquals(ShipFlightControl.AttitudeMode.MANUAL, restored.nextAttitudeMode());
     }
 
+    @Test
+    public void maneuverThrottleKeepsPilotSettingUntilCutoffAndClearsOnHandoff() {
+        var source = new ShipFlightControls();
+        source.engageManeuverThrottle(0.5);
+        source.applyManeuverThrottle(new ManeuverThrottle.Decision(ManeuverThrottle.Phase.TAPERING, 0.1, false, false, false));
+        tickPilot(source, 0, 0, 1);
+        tickPilot(source, 0, 0, 0);
+        assertEquals(0.49, source.pilotThrottle(), 1e-9);
+        assertEquals(0.1, source.resolveThrottle(0, 0, 0, 0, 0), 1e-9);
+
+        var target = new ShipFlightControls();
+        target.inheritForHandoff(source, new Quaterniond(), new Quaterniond());
+        assertEquals(MANUAL, target.throttleMode());
+        assertEquals(0, target.throttle(), 0);
+        assertEquals(0, target.pilotThrottle(), 0);
+
+        source.applyManeuverThrottle(ManeuverThrottle.Decision.stop(ManeuverThrottle.Phase.COMPLETE));
+        assertEquals(ShipFlightControl.ThrottleMode.MANEUVER, source.throttleMode());
+        assertEquals(0, source.pilotThrottle(), 0);
+        assertEquals(0, source.throttle(), 0);
+    }
+
     private static Vector3d resolve(ShipFlightControls controls, int keys, Quaterniondc orientation, Vector3dc velocity,
             Vector3dc angularVelocity) {
         return controls.resolveAttitudeAcceleration(keys, orientation, velocity, angularVelocity, 0.05, LIMITS, AUTHORITY);

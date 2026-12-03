@@ -87,6 +87,7 @@ public final class AssembledShipEntity extends Entity {
             AssembledShipEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> ENGINES_ON = SynchedEntityData.defineId(
             AssembledShipEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final String MANEUVER_THROTTLE = "maneuver_throttle";
 
     private final ShipFlightControls flightControls = new ShipFlightControls();
     @Nullable
@@ -577,6 +578,9 @@ public final class AssembledShipEntity extends Entity {
     }
 
     public ShipFlightControl.ThrottleMode throttleMode() {
+        if (entityData.get(FLIGHT_EFFECTS).getBoolean(MANEUVER_THROTTLE)) {
+            return ShipFlightControl.ThrottleMode.MANEUVER;
+        }
         return ShipFlightControl.ThrottleMode.values()[entityData.get(THROTTLE_MODE)];
     }
 
@@ -594,7 +598,20 @@ public final class AssembledShipEntity extends Entity {
         entityData.set(ELECTRIC, Double.doubleToLongBits(electric));
         entityData.set(ACTIVE_STAGE, stage);
         entityData.set(ATTITUDE_MODE, flightControls.attitudeMode().ordinal());
-        entityData.set(THROTTLE_MODE, flightControls.throttleMode().ordinal());
+        var throttleMode = flightControls.throttleMode();
+        boolean maneuver = throttleMode == ShipFlightControl.ThrottleMode.MANEUVER;
+        // The optional guidance channel can be absent on a client that knows the original throttle modes.
+        entityData.set(THROTTLE_MODE, (maneuver ? ShipFlightControl.ThrottleMode.MANUAL : throttleMode).ordinal());
+        var effects = entityData.get(FLIGHT_EFFECTS);
+        if (effects.getBoolean(MANEUVER_THROTTLE) != maneuver) {
+            var tag = effects.copy();
+            if (maneuver) {
+                tag.putBoolean(MANEUVER_THROTTLE, true);
+            } else {
+                tag.remove(MANEUVER_THROTTLE);
+            }
+            entityData.set(FLIGHT_EFFECTS, tag);
+        }
         entityData.set(RCS_ENABLED, rcsEnabled);
         entityData.set(ENGINES_ON, flightControls.enginesOn());
     }
@@ -605,9 +622,9 @@ public final class AssembledShipEntity extends Entity {
         }
     }
 
-    void acceptManeuverAttitude(ServerPlayer pilot, @Nullable Vec3 direction) {
+    void acceptManeuverGuidance(ServerPlayer pilot, @Nullable ManeuverThrottle.Guidance guidance) {
         if (flight != null && isPilot(pilot)) {
-            flight.updateManeuverAttitude(pilot, direction);
+            flight.updateManeuverGuidance(pilot, guidance);
         }
     }
 
