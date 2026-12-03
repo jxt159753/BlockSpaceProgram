@@ -16,6 +16,14 @@ public final class SmoothTankLayout {
     private SmoothTankLayout() {}
 
     public static Result find(Map<Cell, Tank> tanks) {
+        return find(tanks, false);
+    }
+
+    public static Result findFairing(Map<Cell, Tank> panels) {
+        return find(panels, true);
+    }
+
+    private static Result find(Map<Cell, Tank> tanks, boolean allowHollow) {
         var remaining = new HashSet<Cell>();
         var problems = new HashMap<Cell, Problem>();
         tanks.forEach((cell, tank) -> {
@@ -51,9 +59,12 @@ public final class SmoothTankLayout {
                 }
             }
             int size = maxX - minX + 1;
-            if (size == maxZ - minZ + 1 && component.size() == (long) size * size) {
+            boolean square = size == maxZ - minZ + 1;
+            boolean hollow = square && allowHollow && size > 2 && component.size() == 4L * (size - 1)
+                    && isOutline(component, minX, maxX, minZ, maxZ);
+            if (square && (hollow || component.size() == (long) size * size)) {
                 int color = tanks.get(new Cell(minX, start.y(), minZ)).color();
-                var layer = new Layer(minX, start.y(), minZ, size, color);
+                var layer = new Layer(minX, start.y(), minZ, size, color, hollow);
                 layers.add(layer);
                 component.forEach(cell -> layerAt.put(cell, layer));
             } else {
@@ -63,9 +74,17 @@ public final class SmoothTankLayout {
         }
 
         var offAxis = new HashMap<Layer, Problem>();
+        var touchingBelow = new HashMap<Layer, HashSet<Layer>>();
         layerAt.forEach((cell, lower) -> {
             var upper = layerAt.get(new Cell(cell.x(), cell.y() + 1, cell.z()));
-            if (upper != null && !lower.axis().equals(upper.axis())) {
+            if (upper == null) {
+                return;
+            }
+            if (lower.axis().equals(upper.axis())) {
+                if (allowHollow) {
+                    touchingBelow.computeIfAbsent(upper, layer -> new HashSet<>()).add(lower);
+                }
+            } else {
                 offAxis.put(lower, Problem.OFF_AXIS_ABOVE);
                 offAxis.putIfAbsent(upper, Problem.OFF_AXIS_BELOW);
             }
@@ -77,7 +96,7 @@ public final class SmoothTankLayout {
             }
         });
 
-        layers.sort(Comparator.comparingInt(Layer::y));
+        layers.sort(Comparator.comparingInt(Layer::y).thenComparingInt(Layer::size));
         var columns = new HashMap<Axis, List<Layer>>();
         var shells = new ArrayList<Shell>();
         for (var layer : layers) {
@@ -85,9 +104,13 @@ public final class SmoothTankLayout {
                 continue;
             }
             var stack = columns.computeIfAbsent(layer.axis(), axis -> new ArrayList<>());
-            if (!stack.isEmpty() && stack.getLast().y() + 1 != layer.y()) {
-                addColumn(shells, stack);
-                stack.clear();
+            if (!stack.isEmpty()) {
+                var lower = stack.getLast();
+                var contacts = touchingBelow.get(layer);
+                if (lower.y() + 1 != layer.y() || allowHollow && (contacts == null || !contacts.contains(lower))) {
+                    addColumn(shells, stack);
+                    stack.clear();
+                }
             }
             stack.add(layer);
         }
@@ -95,6 +118,11 @@ public final class SmoothTankLayout {
         shells.sort(Comparator.comparingInt(Shell::baseY).thenComparingInt(shell -> shell.axis().x2())
                 .thenComparingInt(shell -> shell.axis().z2()));
         return new Result(List.copyOf(shells), Map.copyOf(problems));
+    }
+
+    private static boolean isOutline(List<Cell> cells, int minX, int maxX, int minZ, int maxZ) {
+        return cells.stream().allMatch(cell -> cell.x() == minX || cell.x() == maxX
+                || cell.z() == minZ || cell.z() == maxZ);
     }
 
     private static void addColumn(List<Shell> shells, List<Layer> layers) {
@@ -188,7 +216,7 @@ public final class SmoothTankLayout {
         }
     }
 
-    public record Layer(int minX, int y, int minZ, int size, int color) {
+    public record Layer(int minX, int y, int minZ, int size, int color, boolean hollow) {
         public Axis axis() {
             return new Axis(2 * minX + size, 2 * minZ + size);
         }

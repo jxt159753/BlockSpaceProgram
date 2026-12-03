@@ -43,6 +43,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -70,7 +71,7 @@ public final class HullAssembly {
             return new Inspection(null, rejection);
         }
 
-        var partition = split(structure, start, seams);
+        var partition = split(structure, start, seams, level.getHeight());
         if (partition.regions().size() > ShipDesign.MAX_HULL_NODES) {
             return Inspection.rejected("hull_node_limit", ShipDesign.MAX_HULL_NODES);
         }
@@ -127,7 +128,8 @@ public final class HullAssembly {
         var parts = groups.values().stream().flatMap(List::stream).toList();
         var structureDesign = design(regions, partition, start, origin, contacts, groups, parts, wrapping);
         var envelopes = EnvelopeFairings.attach(structureDesign, structure, start, seams);
-        var noses = NoseConeAssembly.attach(envelopes.design(), structure, partition.owners(), parts.size(), level, start);
+        var noses = NoseConeAssembly.attach(envelopes.design(), structure, partition.owners(), partition.absorbedNoses(),
+                parts.size(), level, start);
         var raw = noses.design();
         var fairings = HullFairings.groups(raw);
         var fairingProblem = fairings.stream().filter(group -> !group.valid()).findFirst().orElse(null);
@@ -369,7 +371,10 @@ public final class HullAssembly {
             stages = Math.max(stages, group.getKey().stageCount());
         }
         int hullOffset = nodes.size();
-        regions.forEach(region -> nodes.add(Node.hull(region, BlockPos.ZERO)));
+        for (int index = 0; index < regions.size(); index++) {
+            nodes.add(Node.hull(regions.get(index), BlockPos.ZERO)
+                    .withFairingSlices(partition.fairingSlices().getOrDefault(index, List.of())));
+        }
         partition.cuts().forEach((pair, faces) -> {
             var local = faces.stream().map(face -> new CutFace(face.block().subtract(start), face.normal())).toList();
             var anchor = local.getFirst();
@@ -411,12 +416,26 @@ public final class HullAssembly {
     }
 
     static Partition split(Map<BlockPos, BlockState> structure, BlockPos origin, Map<BlockPos, Axis> seams) {
-        var cells = indexCells(structure);
-        var faces = planeFaces(structure, cells);
+        return split(structure, origin, seams, DimensionType.Y_SIZE);
+    }
+
+    private static Partition split(Map<BlockPos, BlockState> structure, BlockPos origin, Map<BlockPos, Axis> seams,
+            int maxNoseHeight) {
+        var fairings = HullFairings.panelGroups(structure);
+        var fairingNoses = new HashSet<BlockPos>();
+        fairings.forEach(group -> fairingNoses.addAll(group.attachments().keySet()));
+        var hull = structure;
+        if (!fairingNoses.isEmpty()) {
+            // Nose markers carried by a lobe must not create an extra hull support or cut.
+            hull = new LinkedHashMap<>(structure);
+            hull.keySet().removeAll(fairingNoses);
+        }
+        var cells = indexCells(hull);
+        var faces = planeFaces(hull, cells);
         var regions = new ArrayList<Map<BlockPos, BlockState>>();
         var owners = HashMap.<BlockPos, Integer>newHashMap(structure.size());
         var pending = new ArrayDeque<Cell>();
-        for (BlockPos pos : structure.keySet()) {
+        for (BlockPos pos : hull.keySet()) {
             var start = cells.get(pos.asLong());
             if (start.owner >= 0 || HullFairings.isPanel(start.state)) {
                 continue;
@@ -461,7 +480,7 @@ public final class HullAssembly {
                     : new CutFace(face.to().pos, face.normal().getOpposite());
             cuts.computeIfAbsent(pair, key -> new LinkedHashSet<>()).add(cut);
         }
-        var shrouds = shroudContacts(structure);
+        var shrouds = shroudContacts(hull);
         for (var contacts : shrouds) {
             for (var face : contacts) {
                 var pair = regionPair(owners, face);
@@ -477,7 +496,8 @@ public final class HullAssembly {
                 bypass = warnings.getFirst().block();
             }
         }
-        return HullFairings.split(structure, new Partition(regions, owners, cuts, bypass), origin, seams);
+        return HullFairings.split(structure, new Partition(regions, owners, cuts, bypass), origin, seams, fairings,
+                maxNoseHeight);
     }
 
     private static Long2ObjectOpenHashMap<Cell> indexCells(Map<BlockPos, BlockState> structure) {
@@ -824,5 +844,11 @@ public final class HullAssembly {
     record RegionPair(int first, int second) {}
 
     record Partition(List<Map<BlockPos, BlockState>> regions, Map<BlockPos, Integer> owners,
-                     Map<RegionPair, Set<CutFace>> cuts, @Nullable BlockPos bypass) {}
+                     Map<RegionPair, Set<CutFace>> cuts, @Nullable BlockPos bypass,
+                     Map<Integer, List<SmoothFairingHulls.Slice>> fairingSlices, Set<BlockPos> absorbedNoses) {
+        Partition(List<Map<BlockPos, BlockState>> regions, Map<BlockPos, Integer> owners,
+                Map<RegionPair, Set<CutFace>> cuts, @Nullable BlockPos bypass) {
+            this(regions, owners, cuts, bypass, new HashMap<>(), new HashSet<>());
+        }
+    }
 }

@@ -6,7 +6,7 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart.StructureBlock;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
-import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
+import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartSummary;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
@@ -240,7 +240,7 @@ public final class HullRegion {
     }
 
     private static BlockState visibleState(BlockState state) {
-        return NoseConeBlock.visibleState(FuelTankBlock.visibleState(state));
+        return NoseConeBlock.visibleState(ConnectedHullBlock.visibleState(state));
     }
 
     private record Storage(List<Material> palette, LongList positions, IntList indices, Optional<PartSummary> summary) {

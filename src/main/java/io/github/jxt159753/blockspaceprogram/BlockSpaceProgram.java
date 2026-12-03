@@ -41,6 +41,7 @@ import io.github.jxt159753.blockspaceprogram.part.BakingTableBlock;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
 import io.github.jxt159753.blockspaceprogram.part.CommandSeatBlock;
 import io.github.jxt159753.blockspaceprogram.part.CombustionChamberBlock;
+import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.FairingPanelBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.InterstageShroudBlock;
@@ -333,6 +334,7 @@ public final class BlockSpaceProgram {
         NeoForge.EVENT_BUS.addListener(NoseConeStyles::register);
         NeoForge.EVENT_BUS.addListener(NoseConeStyleNetworking::sync);
         NeoForge.EVENT_BUS.addListener(NoseConeBlock::chunkLoaded);
+        NeoForge.EVENT_BUS.addListener(ConnectedHullBlock::chunkLoaded);
         modBus.addListener(NoseConeStyleNetworking::register);
         NeoForge.EVENT_BUS.addListener(AssemblyNetworking::syncTankMaterial);
         NeoForge.EVENT_BUS.addListener(TankWallInteraction::inspect);

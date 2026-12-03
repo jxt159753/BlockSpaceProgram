@@ -113,6 +113,7 @@
   "tooltip.blockspaceprogram.fairing_panel": "在载荷外搭整流罩，分级时分两瓣抛离。",
   "tooltip.blockspaceprogram.fairing_panel.usage.1": "把罩板搭在同一个船体段上。",
   "tooltip.blockspaceprogram.fairing_panel.usage.2": "罩板与载荷和其他船体段之间留出空隙。",
+  "tooltip.blockspaceprogram.fairing_panel.usage.3": "用造船扳手的「外形」模式将正方形层设为光滑，组装后形成曲面。",
   "tooltip.blockspaceprogram.fairing_base": "组装时自动为上方载荷生成两瓣光滑整流罩。",
   "tooltip.blockspaceprogram.fairing_base.usage.1": "在所贴段顶面的轴线上放一块底座，标示面朝上。",
   "tooltip.blockspaceprogram.fairing_base.usage.2": "在底座上方搭载荷。在组装预览中选择抛离方向。",

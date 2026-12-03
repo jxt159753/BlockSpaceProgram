@@ -6,7 +6,6 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.HullAssembly;
 import io.github.jxt159753.blockspaceprogram.assembly.HullFairings;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
-import io.github.jxt159753.blockspaceprogram.assembly.SmoothTankHulls;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart.StructureBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
 import java.util.ArrayList;
@@ -35,7 +34,8 @@ final class HullPreview {
     private static final int[] FAIRING_COLORS = {0xFFFF71A8, 0xFF85EC74};
 
     private final PartBlockView blocks;
-    private final SmoothTankHulls.Layout smoothTanks;
+    private final PartMeshRenderer.HullAppearance appearance;
+    private final List<ShipDesign.Node> fairingNodes;
     private final List<List<AABB>> nodeBounds = new ArrayList<>();
     private final List<Edge> outlines;
     private final List<AABB> separations = new ArrayList<>();
@@ -48,7 +48,8 @@ final class HullPreview {
 
     HullPreview(ShipDesign design, boolean diagnoseFairings, List<BlockPos> noseObstructions) {
         this.noseObstructions = noseObstructions;
-        smoothTanks = PartMeshRenderer.smoothTanks(design);
+        appearance = PartMeshRenderer.hullAppearance(design);
+        fairingNodes = design.nodes().stream().filter(node -> !node.fairingSlices().isEmpty()).toList();
         var states = new ArrayList<StructureBlock>();
         var structure = new LinkedHashMap<BlockPos, BlockState>();
         var owners = new HashMap<BlockPos, Integer>();
@@ -67,7 +68,7 @@ final class HullPreview {
                 BlockPos cell = origin.offset(pos);
                 owners.put(cell, owner);
                 structure.put(cell, state);
-                if (!smoothTanks.covered().contains(cell)) {
+                if (!appearance.covered().contains(cell)) {
                     states.add(new StructureBlock(cell, state));
                 }
                 bounds.add(new AABB(cell));
@@ -208,7 +209,10 @@ final class HullPreview {
 
     void renderBlocks(PoseStack pose, MultiBufferSource buffers) {
         PartMeshRenderer.renderBlocks(blocks, pose, buffers, LightTexture.FULL_BRIGHT);
-        PartMeshRenderer.renderSmoothTanks(smoothTanks, pose, buffers, node -> LightTexture.FULL_BRIGHT);
+        PartMeshRenderer.renderSmoothTanks(appearance.tanks(), pose, buffers, node -> LightTexture.FULL_BRIGHT);
+        for (var node : fairingNodes) {
+            PartMeshRenderer.renderFairing(node, pose, buffers, LightTexture.FULL_BRIGHT);
+        }
     }
 
     void renderOutlines(PoseStack pose, VertexConsumer lines) {
