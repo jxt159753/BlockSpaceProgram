@@ -1,0 +1,1744 @@
+{
+  "meta": {
+    "format_version": "5.0",
+    "model_format": "java_block",
+    "box_uv": false
+  },
+  "name": "radioisotope_generator",
+  "parent": "minecraft:block/block",
+  "java_block_version": "1.9.0",
+  "ambientocclusion": true,
+  "resolution": {
+    "width": 16,
+    "height": 16
+  },
+  "elements": [
+    {
+      "name": "Lower mounting plate",
+      "from": [
+        2,
+        0,
+        2
+      ],
+      "to": [
+        14,
+        2,
+        14
+      ],
+      "type": "cube",
+      "box_uv": false,
+      "autouv": 0,
+      "color": 0,
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        }
+      },
+      "uuid": "7c8837dd-5ba4-5164-a4bb-0f735d4bcdc8",
+      "visibility": true,
+      "export": true,
+      "rescale": false
+    },
+    {
+      "name": "Upper mounting plate",
+      "from": [
+        2,
+        14,
+        2
+      ],
+      "to": [
+        14,
+        16,
+        14
+      ],
+      "type": "cube",
+      "box_uv": false,
+      "autouv": 0,
+      "color": 1,
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        }
+      },
+      "uuid": "3220d6e9-3319-5057-b425-5aa543ed3111",
+      "visibility": true,
+      "export": true,
+      "rescale": false
+    },
+    {
+      "name": "Lower barrel mount",
+      "from": [
+        3.5,
+        2,
+        3.5
+      ],
+      "to": [
+        12.5,
+        3,
+        12.5
+      ],
+      "type": "cube",
+      "box_uv": false,
+      "autouv": 0,
+      "color": 2,
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        }
+      },
+      "uuid": "0260a821-663e-5856-aad8-a4559461b35a",
+      "visibility": true,
+      "export": true,
+      "rescale": false
+    },
+    {
+      "name": "Upper barrel mount",
+      "from": [
+        3.5,
+        13,
+        3.5
+      ],
+      "to": [
+        12.5,
+        14,
+        12.5
+      ],
+      "type": "cube",
+      "box_uv": false,
+      "autouv": 0,
+      "color": 3,
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        }
+      },
+      "uuid": "131aacbb-3d93-5e18-b116-f8f05850714b",
+      "visibility": true,
+      "export": true,
+      "rescale": false
+    },
+    {
+      "name": "Barrel north",
+      "from": [
+        6.24,
+        3,
+        3.75
+      ],
+      "to": [
+        9.76,
+        13,
+        4
+      ],
+      "type": "cube",
+      "box_uv": false,
+      "autouv": 0,
+      "color": 4,
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      },
+      "uuid": "cb45a1ed-2408-5d58-987e-3c3d4bdc90bc",
+      "visibility": true,
+      "export": true,
+      "rescale": false
+    },
+    {
+      "name": "Barrel diagonal north",
+      "from": [
+        6.24,
+        3,
+        3.75
+      ],
+      "to": [
+        9.76,
+        13,
+        4
+      ],
+      "type": "cube",
+      "box_uv": false,
+      "autouv": 0,
+      "color": 5,
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      },
+      "uuid": "4465c377-9651-5b46-8ef9-0ce6a99b609e",
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "visibility": true,
+      "export": true,
+      "rescale": false
+    },
+    {
+      "name": "Barrel east",
+      "from": [
+        12,
+        3,
+        6.24
+      ],
+      "to": [
+        12.25,
+        13,
+        9.76
+      ],
+      "type": "cube",
+      "box_uv": false,
+      "autouv": 0,
+      "color": 6,
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0
+        },
+        "north": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      },
+      "uuid": "9f5e1932-8b7c-535d-9e67-7f9ebed81485",
+      "visibility": true,
+      "export": true,
+      "rescale": false
+    },
+    {
+      "name": "Barrel diagonal east",
+      "from": [
+        12,
+        3,
+        6.24
+      ],
+      "to": [
+        12.25,
+        13,
+        9.76
+      ],
+      "type": "cube",
+      "box_uv": false,
+      "autouv": 0,
+      "color": 7,
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0
+        },
+        "north": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      },
+      "uuid": "c815748a-50d0-5faa-a230-c65a84d2b73e",
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "visibility": true,
+      "export": true,
+      "rescale": false
+    },
+    {
+      "name": "Barrel south",
+      "from": [
+        6.24,
+        3,
+        12
+      ],
+      "to": [
+        9.76,
+        13,
+        12.25
+      ],
+      "type": "cube",
+      "box_uv": false,
+      "autouv": 0,
+      "color": 0,
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0
+        },
+        "north": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      },
+      "uuid": "214ae5be-6acd-517d-8600-0a355e695a53",
+      "visibility": true,
+      "export": true,
+      "rescale": false
+    },
+    {
+      "name": "Barrel diagonal south",
+      "from": [
+        6.24,
+        3,
+        12
+      ],
+      "to": [
+        9.76,
+        13,
+        12.25
+      ],
+      "type": "cube",
+      "box_uv": false,
+      "autouv": 0,
+      "color": 1,
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0
+        },
+        "north": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      },
+      "uuid": "8cb0e7a8-3ddb-59c3-b6e0-c080d48d79a0",
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "visibility": true,
+      "export": true,
+      "rescale": false
+    },
+    {
+      "name": "Barrel west",
+      "from": [
+        3.75,
+        3,
+        6.24
+      ],
+      "to": [
+        4,
+        13,
+        9.76
+      ],
+      "type": "cube",
+      "box_uv": false,
+      "autouv": 0,
+      "color": 2,
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0
+        },
+        "north": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      },
+      "uuid": "f99de5a0-e284-50fe-8b5c-12c6acfa36b9",
+      "visibility": true,
+      "export": true,
+      "rescale": false
+    },
+    {
+      "name": "Barrel diagonal west",
+      "from": [
+        3.75,
+        3,
+        6.24
+      ],
+      "to": [
+        4,
+        13,
+        9.76
+      ],
+      "type": "cube",
+      "box_uv": false,
+      "autouv": 0,
+      "color": 3,
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0
+        },
+        "north": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      },
+      "uuid": "18992514-8bd1-5549-b16a-75145d5111a7",
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "visibility": true,
+      "export": true,
+      "rescale": false
+    },
+    {
+      "name": "Cooling fin north left",
+      "from": [
+        6,
+        3,
+        1
+      ],
+      "to": [
+        7,
+        13,
+        4.25
+      ],
+      "type": "cube",
+      "box_uv": false,
+      "autouv": 0,
+      "color": 4,
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        }
+      },
+      "uuid": "4696f511-815f-5844-9e3f-3153e3a1b47d",
+      "visibility": true,
+      "export": true,
+      "rescale": false
+    },
+    {
+      "name": "Cooling fin north right",
+      "from": [
+        9,
+        3,
+        1
+      ],
+      "to": [
+        10,
+        13,
+        4.25
+      ],
+      "type": "cube",
+      "box_uv": false,
+      "autouv": 0,
+      "color": 5,
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        }
+      },
+      "uuid": "ec8e3871-e50e-59a7-b31a-fe398bacf9ae",
+      "visibility": true,
+      "export": true,
+      "rescale": false
+    },
+    {
+      "name": "Cooling fin south left",
+      "from": [
+        6,
+        3,
+        11.75
+      ],
+      "to": [
+        7,
+        13,
+        15
+      ],
+      "type": "cube",
+      "box_uv": false,
+      "autouv": 0,
+      "color": 6,
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        }
+      },
+      "uuid": "6a6e2568-a33b-5c81-828d-38e57b7e01eb",
+      "visibility": true,
+      "export": true,
+      "rescale": false
+    },
+    {
+      "name": "Cooling fin south right",
+      "from": [
+        9,
+        3,
+        11.75
+      ],
+      "to": [
+        10,
+        13,
+        15
+      ],
+      "type": "cube",
+      "box_uv": false,
+      "autouv": 0,
+      "color": 7,
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        }
+      },
+      "uuid": "d816dc01-ee7c-5540-8615-1829ff9c3fc0",
+      "visibility": true,
+      "export": true,
+      "rescale": false
+    },
+    {
+      "name": "Cooling fin east left",
+      "from": [
+        11.75,
+        3,
+        6
+      ],
+      "to": [
+        15,
+        13,
+        7
+      ],
+      "type": "cube",
+      "box_uv": false,
+      "autouv": 0,
+      "color": 0,
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        }
+      },
+      "uuid": "298d6f2b-a11f-5d6c-8380-431f881e0769",
+      "visibility": true,
+      "export": true,
+      "rescale": false
+    },
+    {
+      "name": "Cooling fin east right",
+      "from": [
+        11.75,
+        3,
+        9
+      ],
+      "to": [
+        15,
+        13,
+        10
+      ],
+      "type": "cube",
+      "box_uv": false,
+      "autouv": 0,
+      "color": 1,
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        }
+      },
+      "uuid": "1cde7c9c-dd09-53d0-9757-57b360034ad4",
+      "visibility": true,
+      "export": true,
+      "rescale": false
+    },
+    {
+      "name": "Cooling fin west left",
+      "from": [
+        1,
+        3,
+        6
+      ],
+      "to": [
+        4.25,
+        13,
+        7
+      ],
+      "type": "cube",
+      "box_uv": false,
+      "autouv": 0,
+      "color": 2,
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        }
+      },
+      "uuid": "1fc1663c-ced9-555a-ae5c-9130ab13f54e",
+      "visibility": true,
+      "export": true,
+      "rescale": false
+    },
+    {
+      "name": "Cooling fin west right",
+      "from": [
+        1,
+        3,
+        9
+      ],
+      "to": [
+        4.25,
+        13,
+        10
+      ],
+      "type": "cube",
+      "box_uv": false,
+      "autouv": 0,
+      "color": 3,
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        }
+      },
+      "uuid": "5489f39e-6c6d-5001-90bd-5bdbc8a6fad8",
+      "visibility": true,
+      "export": true,
+      "rescale": false
+    }
+  ],
+  "groups": [],
+  "outliner": [
+    "7c8837dd-5ba4-5164-a4bb-0f735d4bcdc8",
+    "3220d6e9-3319-5057-b425-5aa543ed3111",
+    "0260a821-663e-5856-aad8-a4559461b35a",
+    "131aacbb-3d93-5e18-b116-f8f05850714b",
+    "cb45a1ed-2408-5d58-987e-3c3d4bdc90bc",
+    "4465c377-9651-5b46-8ef9-0ce6a99b609e",
+    "9f5e1932-8b7c-535d-9e67-7f9ebed81485",
+    "c815748a-50d0-5faa-a230-c65a84d2b73e",
+    "214ae5be-6acd-517d-8600-0a355e695a53",
+    "8cb0e7a8-3ddb-59c3-b6e0-c080d48d79a0",
+    "f99de5a0-e284-50fe-8b5c-12c6acfa36b9",
+    "18992514-8bd1-5549-b16a-75145d5111a7",
+    "4696f511-815f-5844-9e3f-3153e3a1b47d",
+    "ec8e3871-e50e-59a7-b31a-fe398bacf9ae",
+    "6a6e2568-a33b-5c81-828d-38e57b7e01eb",
+    "d816dc01-ee7c-5540-8615-1829ff9c3fc0",
+    "298d6f2b-a11f-5d6c-8380-431f881e0769",
+    "1cde7c9c-dd09-53d0-9757-57b360034ad4",
+    "1fc1663c-ced9-555a-ae5c-9130ab13f54e",
+    "5489f39e-6c6d-5001-90bd-5bdbc8a6fad8"
+  ],
+  "textures": [
+    {
+      "name": "radioisotope_generator_barrel.png",
+      "folder": "block",
+      "namespace": "blockspaceprogram",
+      "id": "barrel",
+      "width": 16,
+      "height": 16,
+      "uv_width": 16,
+      "uv_height": 16,
+      "particle": true,
+      "internal": true,
+      "uuid": "43bab889-0a40-5578-bb09-c973c25ddc85",
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAeklEQVR42mP0MTFhIAUwMZAIWPJdlK087e5dPv3iyXf8Snccu+NhpUKyDaQ7Cc4qW38Fj7quQB10DQwMDAfbTbGqtq88jcUGiMThtdm2wVMJOwk5iA6vzUZWgaafBc0ANGk0zYRDCdN5CBsW5ZoSjDty4oFkDYw0T60ASXAj3ZugW8cAAAAASUVORK5CYII="
+    },
+    {
+      "name": "radioisotope_generator_fins.png",
+      "folder": "block",
+      "namespace": "blockspaceprogram",
+      "id": "fins",
+      "width": 16,
+      "height": 16,
+      "uv_width": 16,
+      "uv_height": 16,
+      "particle": false,
+      "internal": true,
+      "uuid": "86dfd158-b6cc-542b-a7ad-eaa3b1c0f165",
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAASElEQVR42mNc1lI5ed0hBuJAkosuCwMDg7u5AQOx4C8LAwPDhat3iFQubaHIwsDAcPPFCyI1eDMosjAwMIQ724w6adRJFDsJACJ5K+Dq3E5kAAAAAElFTkSuQmCC"
+    },
+    {
+      "name": "radioisotope_generator_cap.png",
+      "folder": "block",
+      "namespace": "blockspaceprogram",
+      "id": "cap",
+      "width": 16,
+      "height": 16,
+      "uv_width": 16,
+      "uv_height": 16,
+      "particle": false,
+      "internal": true,
+      "uuid": "1d930531-395e-56e6-8f66-f903df30b020",
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAArUlEQVR42mMMMLNiIAWwMDAwzK8JIlJ1Yss6FgYGhl3LN7m2tz9aNRePUrmw5N2VlQwMDEwQPn7VyApYkEWn77mPVXWmiyKKH5DBhVc/0EQMxDjQPY0G0j3M4eyZO06iyTJhdYN/hKl/hClWKSYGEgELVtGNK06ToAHT3fg0oIUJAQ3I4Y0LMMFjHr86uALGADOrSGWW9Xd+EhNEPxiZWRgYGJbf/cPAyExksAIA0EopXI3swhsAAAAASUVORK5CYII="
+    }
+  ]
+}

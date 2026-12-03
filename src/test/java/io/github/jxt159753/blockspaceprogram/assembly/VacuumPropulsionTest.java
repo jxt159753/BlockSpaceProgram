@@ -92,4 +92,25 @@ public class VacuumPropulsionTest {
         assertEquals(0.96, burn.fuelFraction(0), 1e-12);
         assertEquals(0.96, burn.fuelFraction(1), 1e-12);
     }
+
+    @Test
+    public void orbitalBurnUsesGenerationAndIdleTimeWhileEstimatesUseOnlyBatteries() {
+        var electric = new Drive(200, 0, 0, 2);
+        var propulsion = new VacuumPropulsion(100, 10, 0, List.of(new Group(0, 10, Drive.OFF, electric, 200)), 100);
+        assertEquals(0, propulsion.estimate(1).deltaV(), 0);
+        var burn = propulsion.startBurn(100, propulsion.generation(), change -> {});
+        burn.coast(0.5);
+        var powered = burn.nextSegment(10, 1);
+        assertEquals(0.5, powered.seconds(), 0);
+        burn.consume(powered);
+        var reduced = burn.nextSegment(10, 1);
+        burn.consume(reduced);
+        assertEquals(8, burn.remainingFuel(), 1e-12);
+        assertEquals(100 * Math.log(100.0 / 98), burn.result().deltaV(), 1e-12);
+        assertEquals(0, burn.remainingElectric(), 0);
+        assertEquals(100, burn.demand(), 0);
+        burn.coast(200);
+        assertEquals(100, burn.remainingElectric(), 0);
+        assertEquals(0, burn.demand(), 0);
+    }
 }

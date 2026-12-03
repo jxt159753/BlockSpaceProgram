@@ -26,7 +26,9 @@ final class ManeuverBurn {
         double requested = node.deltaV().length();
         double delivered = progress.deltaV();
         ManeuverResult failure = burn == null ? ManeuverResult.INSUFFICIENT_FUEL : null;
+        double powerTime = cursor;
         if (burn != null) {
+            burn.coast(cursor - from);
             burnTicks:
             for (long tick = Math.max(fromTick, (long) (cursor * ticksPerSecond)); tick < toTick; tick++) {
                 double end = (tick + 1) / (double) ticksPerSecond;
@@ -57,6 +59,7 @@ final class ManeuverBurn {
                     burn.consume(segment);
                     delivered = segment.deltaV() >= remaining ? requested : delivered + segment.deltaV();
                     start += segment.seconds();
+                    powerTime = start;
                 }
                 orbit = coast.advance(orbit, cursor, end);
                 if (orbit == null) {
@@ -77,6 +80,9 @@ final class ManeuverBurn {
         }
         if (cursor < to) {
             orbit = coast.advance(orbit, cursor, to);
+        }
+        if (burn != null) {
+            burn.coast(to - powerTime);
         }
         return orbit == null ? null : new Outcome(orbit, new Progress(progress.startedAt(), delivered), finished, failure);
     }

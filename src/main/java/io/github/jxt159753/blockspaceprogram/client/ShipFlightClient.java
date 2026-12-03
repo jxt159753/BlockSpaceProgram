@@ -360,6 +360,9 @@ public final class ShipFlightClient {
                     : Component.translatable("flight.blockspaceprogram.engines_off").withStyle(ChatFormatting.RED);
             var status = Component.translatable("flight.blockspaceprogram.status", ship.throttle(), engines,
                     String.format(Locale.ROOT, "%.1f", ship.fuel()), String.format(Locale.ROOT, "%.0f", ship.electric()));
+            var power = Component.translatable("flight.blockspaceprogram.instruments.net_power",
+                    FlightInstrumentReadouts.signedWatts(ship.netPower()));
+            status.append("   ").append(ship.netPower() < -1 ? power.withStyle(ChatFormatting.RED) : power);
             int stage = ship.activeStage();
             status.append("   ").append(stage < 0 ? Component.translatable("flight.blockspaceprogram.stage_waiting")
                     : Component.translatable("flight.blockspaceprogram.stage", stage + 1));

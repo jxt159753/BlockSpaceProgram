@@ -26,7 +26,7 @@ public final class ShipRcs {
 
     record Firing(Thruster thruster, double opening) {}
 
-    record Command(List<Firing> firings, Vector3dc netTorque) {}
+    record Command(List<Firing> firings, Vector3dc wheelTorque, Vector3dc netTorque) {}
 
     static List<Thruster> mounts(ShipDesign design, int[] groups) {
         var mounts = new ArrayList<Thruster>();

@@ -32,7 +32,7 @@ final class ShipFlightInstruments {
     private static final int ROW = 10;
     private static final int PANEL_GAP = 4;
     private static final int MANEUVER_HEIGHT = 18;
-    private static final int BASE_HEIGHT = 125;
+    private static final int BASE_HEIGHT = 135;
     private static final String[] ENGINE_ICON = {
             "  xxxxx", "  xxxxx", "   xxx", "   xxx", "  xxxxx", " xxxxxxx", " xxxxxxx", "   x x", "    x"
     };
@@ -91,13 +91,13 @@ final class ShipFlightInstruments {
         drawNavigation(data);
         drawAlerts(status, 36, now);
         drawBars(data);
-        drawStatus(status, 101, now);
+        drawStatus(status, 111, now);
         if (pilot != null) {
             var target = rendezvous == null ? null : rendezvous.target();
             var guidance = maneuver == null ? null : maneuver.guidance();
             ShipAttitudeHud.render(g, DIAL_X, DIAL_Y, data.tracking(), pilot.orientation(),
                     target, guidance == null ? null : guidance.direction());
-            drawPilotMode(pilot, 106);
+            drawPilotMode(pilot, 116);
         }
         if (maneuver != null) {
             drawManeuver(maneuver, BASE_HEIGHT - 2);
@@ -158,6 +158,9 @@ final class ShipFlightInstruments {
         bar("throttle", 10, values.throttle(), engines ? MAIN : DISABLED_THROTTLE, !engines);
         bar("fuel", 25, values.fuel(), resourceColor(values.fuel(), AMBER), false);
         bar("electric", 40, values.electric(), resourceColor(values.electric(), ELECTRIC), false);
+        double watts = values.netPower();
+        right(text("net_power", signedWatts(watts)), 47, BAR_TOP + BAR_HEIGHT + 12, 42, 0.75F,
+                watts < -1 ? WARNING : watts > 0 ? ELECTRIC : MUTED);
     }
 
     private void bar(String label, int x, double value, int color, boolean off) {

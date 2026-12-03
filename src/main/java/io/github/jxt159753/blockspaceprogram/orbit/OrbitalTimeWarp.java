@@ -379,6 +379,11 @@ public final class OrbitalTimeWarp {
         }
     }
 
+    @Nullable
+    ServerLevel frozenLevel() {
+        return warpLocation == null ? null : warpLocation.level();
+    }
+
     private void stopOrbitalWarp(MinecraftServer server, ServerPlayer player, String reason) {
         target = null;
         setGear(server, fallbackGear(canSetTickRate(server)));
@@ -472,7 +477,7 @@ public final class OrbitalTimeWarp {
             if (node != null && node.seconds() < until) {
                 // The thrust path can bring the ship into the descent shell or the local physics region.
                 var propulsion = OrbitalShipPropulsion.read(server.registryAccess(), ship.shipData());
-                var burn = propulsion == null ? null : propulsion.propulsion().startBurn();
+                var burn = propulsion == null ? null : propulsion.startBurn();
                 long lastTick = Math.min(toTick, (long) Math.ceil(until * OrbitalSavedData.TICKS_PER_SECOND));
                 ManeuverBurn.advance(system, ship, node, burn, data.orbitTicks(), lastTick, forecast::advance);
             } else {

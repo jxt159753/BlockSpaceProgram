@@ -14,6 +14,8 @@ import org.joml.Vector3d;
 public interface ShipFlightControl {
     Telemetry telemetry();
 
+    Power power();
+
     void setThrottle(ThrottleMode mode, double target);
 
     void setEngines(boolean enabled);
@@ -100,6 +102,12 @@ public interface ShipFlightControl {
     }
 
     record Propellant(double fuel, double electric) {}
+
+    record Power(double stored, double capacity, double generation, double demand) {
+        public double net() {
+            return generation - demand;
+        }
+    }
 
     record Telemetry(UUID shipId, ResourceLocation dimension, Vec3 position, Vec3 velocity, double altitude,
                      Attitude attitude, Vec3 angularVelocity, double mass, double fuel, double electric, double thrust,

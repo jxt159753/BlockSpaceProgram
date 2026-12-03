@@ -69,6 +69,12 @@ public final class BakedPartItem extends Item {
         if (part.properties().wheelTorque() > 0) {
             tooltip.add(PartTooltips.wheelTorque(part.properties().wheelTorque()));
         }
+        if (part.properties().generatorPower() > 0) {
+            tooltip.add(PartTooltips.generatorPower(part.properties().generatorPower()));
+        }
+        if (part.properties().wheelPower() > 0) {
+            tooltip.add(PartTooltips.wheelPower(part.properties().wheelPower()));
+        }
         part.types().stream().sorted().forEach(type -> tooltip.add(Component.translatable("part_type.blockspaceprogram." + type.getSerializedName())));
         if (!part.engines().isEmpty()) {
             var properties = part.properties();

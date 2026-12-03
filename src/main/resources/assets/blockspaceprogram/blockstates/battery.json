@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "blockspaceprogram:block/battery"
+    },
+    "facing=east": {
+      "model": "blockspaceprogram:block/battery",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "blockspaceprogram:block/battery",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "blockspaceprogram:block/battery",
+      "y": 270
+    }
+  }
+}

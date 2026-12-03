@@ -62,6 +62,8 @@ public final class PartTooltips {
         addStat(tooltip, "impact_resistance", properties.impactResistance(), defaults.impactResistance(), "m/s");
         addStat(tooltip, "drag_coefficient", properties.dragCoefficient(), defaults.dragCoefficient(), "");
         addStat(tooltip, "wheel_torque", properties.wheelTorque(), defaults.wheelTorque(), "N·m");
+        addStat(tooltip, "generator_power", properties.generatorPower(), 0, "W");
+        addStat(tooltip, "wheel_power", properties.wheelPower(), 0, "W");
 
         if (chamber != null) {
             addStat(tooltip, "thrust", TooltipNumbers.toKilo(chamber.thrust()), 0, "kN");
@@ -98,6 +100,14 @@ public final class PartTooltips {
 
     public static Component wheelTorque(double value) {
         return stat("wheel_torque", number(value, "N·m"));
+    }
+
+    public static Component generatorPower(double value) {
+        return stat("generator_power", number(value, "W"));
+    }
+
+    public static Component wheelPower(double value) {
+        return stat("wheel_power", number(value, "W"));
     }
 
     private static void addStat(List<Component> tooltip, String key, double value, double defaultValue, String unit) {

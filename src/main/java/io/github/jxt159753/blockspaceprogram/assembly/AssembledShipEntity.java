@@ -57,6 +57,7 @@ public final class AssembledShipEntity extends Entity {
     private static final String RCS_OPENINGS = "rcs";
     private static final String AIR_DENSITY = "density";
     private static final String DYNAMIC_PRESSURE = "dynamic_pressure";
+    private static final String NET_POWER = "net_power";
     public static final String SAVED_OWNER_TAG = "ShipOwner";
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int NO_SAVED_STAGE = -2;
@@ -480,6 +481,18 @@ public final class AssembledShipEntity extends Entity {
 
     public double electric() {
         return Double.longBitsToDouble(entityData.get(ELECTRIC));
+    }
+
+    public double netPower() {
+        return entityData.get(FLIGHT_EFFECTS).getDouble(NET_POWER);
+    }
+
+    void setNetPower(double watts) {
+        if (watts != netPower()) {
+            var effects = entityData.get(FLIGHT_EFFECTS).copy();
+            effects.putDouble(NET_POWER, watts);
+            entityData.set(FLIGHT_EFFECTS, effects);
+        }
     }
 
     public ShipFlightControl.Propellant propellant() {

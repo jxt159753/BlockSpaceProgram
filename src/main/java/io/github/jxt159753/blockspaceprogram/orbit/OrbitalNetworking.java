@@ -284,10 +284,14 @@ public final class OrbitalNetworking {
         var space = sable ? server.getLevel(BlockSpaceProgram.ORBITAL_SPACE) : null;
         var region = space == null ? null : OrbitalRegion.get(server);
         double previousSeconds = data.orbitSeconds();
+        var frozenLevel = warp.frozenLevel();
         int step = warp.nextStep(server, data);
         boolean warped = step > 1;
         // Run listeners after committing the orbital updates and leaving the active-ship iterator.
         var advance = data.advanceTicks(server.registryAccess(), step);
+        if (sable && frozenLevel != null && step > 0) {
+            SableShipFlight.chargePausedPhysics(frozenLevel, step / (double) OrbitalSavedData.TICKS_PER_SECOND);
+        }
         for (var crossing : advance.crossings()) {
             NeoForge.EVENT_BUS.post(crossing);
             OrbitalMilestones.soiChanged(data, crossing);

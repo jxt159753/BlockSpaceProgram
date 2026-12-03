@@ -14,6 +14,7 @@
 | 方法 | 行为 |
 | --- | --- |
 | `getTelemetry()` | 返回当前飞行数据和可用的轨道遥测 |
+| `getPower()` | 返回完好设备的剩余电量、总容量、发电和当刻耗电 |
 | `getFuelTransfer()` | 返回已加载实体飞船的燃料段、输送状态与当前级剩余真空 Δv |
 | `startFuelTransfer(layout, source, target)` | 启动段间输送。服务端接受时返回 `true` |
 | `stopFuelTransfer(layout)` | 停止当前输送。服务端接受时返回 `true` |
@@ -49,7 +50,9 @@
 | `landing_legs` | 有完好的支腿正在收放时为 `moving`。收放完成后，至少一条完好的支腿展开时为 `deployed`，其余情况为 `retracted` |
 | `planet` | 当前天体的 `seaLevel`、`radius`、`surfaceGravity`、`seaLevelDensity`、`atmosphereTop`、`scaleHeight`。维度没有配置时为 `nil` |
 
-电脑可用 `os.pullEvent()` 读取 `bsp_ship_fuel_depleted`、`bsp_ship_electric_depleted`、`bsp_ship_landed` 或 `bsp_ship_stage`。参数依次为事件名、外设连接名、飞船 UUID 和当前级。燃料事件表示正在供油的组耗尽。电量事件对应 `ShipFlightEvent.Kind.ELECTRIC_DEPLETED`，每次电推进烧完全船电量时发出一次。
+`getPower()` 返回表。`stored` 和 `capacity` 分别是剩余电量和容量，单位为 J。`generation` 和 `demand` 分别是发电功率和实际耗电功率，单位为 W。按轨道数据传播时仍可查询。 [电力结算](flight.md#电力)
+
+电脑可用 `os.pullEvent()` 读取 `bsp_ship_fuel_depleted`、`bsp_ship_electric_depleted`、`bsp_ship_landed` 或 `bsp_ship_stage`。参数依次为事件名、外设连接名、飞船 UUID 和当前级。燃料事件表示正在供油的组耗尽。电量事件对应 `ShipFlightEvent.Kind.ELECTRIC_DEPLETED`，在实体飞船的储电降到零时发出。
 
 驾驶员按住某一姿态轴或平移轴的键时，该轴由驾驶员控制。按 `X` 把节流归零并切回手动，保留发动机开关。驾驶员可用左 `Alt` 切换与 `setEngines(on)` 相同的开关。已绑定的飞船跨维度或进入轨道层时，终端仍可查询遥测。发动机开关、节流和姿态设定值随船交接。机动节点节流在交接后回到手动 0%，机动节点姿态回到保持航向。飞船按轨道数据传播时，物理飞控暂停，已排队的无人机动由轨道层执行。恢复实体后，RCS 为关闭状态。节流、发动机开关、姿态、分级和 RCS 指令需要已加载的实体飞船。
 

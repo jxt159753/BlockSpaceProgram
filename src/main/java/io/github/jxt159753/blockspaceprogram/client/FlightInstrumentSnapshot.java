@@ -20,7 +20,8 @@ record FlightInstrumentSnapshot(ShipAttitudeHud.TrackingFrame tracking, boolean 
         var design = ship.design();
         var resources = new Resources(ship.throttle() / 100.0,
                 design == null ? Double.NaN : FlightInstrumentReadouts.fraction(ship.fuel(), design.fuelCapacity()),
-                design == null ? Double.NaN : FlightInstrumentReadouts.fraction(ship.electric(), design.electricCapacity()));
+                design == null ? Double.NaN : FlightInstrumentReadouts.fraction(ship.electric(), design.electricCapacity(ship.damagedParts())),
+                ship.netPower());
         var status = new Status(ship.throttleMode(), ship.enginesOn(), ship.rcsEnabled(), ship.activeStage(),
                 ship.reentryHeatRatio(), ship.damagedPartCount(), SableLandingLegRenderer.status(ship, design),
                 Parachutes.from(ship.parachuteStates()));
@@ -69,7 +70,7 @@ record FlightInstrumentSnapshot(ShipAttitudeHud.TrackingFrame tracking, boolean 
                 : live.apsides(ClientOrbitalState.system().body(live.center()).radius());
     }
 
-    record Resources(double throttle, double fuel, double electric) {}
+    record Resources(double throttle, double fuel, double electric, double netPower) {}
 
     record Status(ThrottleMode throttleMode, boolean engines, boolean rcs, int stage, float heat, int damaged,
                   @Nullable LandingLegStatus legs, @Nullable Parachutes parachutes) {}

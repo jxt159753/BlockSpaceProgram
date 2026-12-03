@@ -18,6 +18,7 @@ public final class ShipServerConfig {
     static final ModConfigSpec.IntValue LIFETIME;
     static final ModConfigSpec.IntValue MAX_REMOTE_SHIPS;
     public static final ModConfigSpec.DoubleValue COMMAND_POD_WHEEL_TORQUE;
+    public static final ModConfigSpec.DoubleValue COMMAND_POD_WHEEL_POWER;
     static final ModConfigSpec.DoubleValue ATTITUDE_STOP_DEGREES;
     static final ModConfigSpec.DoubleValue ATTITUDE_RATE_CAP_DEGREES_PER_SECOND;
     static final ModConfigSpec.DoubleValue MANEUVER_IGNITION_DEGREES;
@@ -73,6 +74,8 @@ public final class ShipServerConfig {
                 .defineInRange("maxRemoteShips", 8, 0, Integer.MAX_VALUE);
         COMMAND_POD_WHEEL_TORQUE = builder.comment("Reaction wheel torque per intact node with a command seat, in newton-metres.")
                 .defineInRange("command_pod_wheel_torque", 4_000.0, 0.0, Double.MAX_VALUE);
+        COMMAND_POD_WHEEL_POWER = builder.comment("Reaction wheel power at full output per intact node with a command seat, in watts.")
+                .defineInRange("command_pod_wheel_power", 200.0, 0.0, Double.MAX_VALUE);
         ATTITUDE_STOP_DEGREES = builder.comment("Braking angle budget for assisted attitude input, in degrees.")
                 .defineInRange("attitude_stop_degrees", 10.0, 0.1, 180.0);
         ATTITUDE_RATE_CAP_DEGREES_PER_SECOND = builder.comment("Maximum assisted angular speed, in degrees per second.")

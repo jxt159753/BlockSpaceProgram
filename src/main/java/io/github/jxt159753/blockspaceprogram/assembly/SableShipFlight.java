@@ -638,6 +638,19 @@ public final class SableShipFlight implements ShipFlightControl {
         flights.frozenForWarp = freeze;
     }
 
+    /** Account for orbital time that passed while the Sable solver was paused. */
+    public static void chargePausedPhysics(ServerLevel level, double seconds) {
+        var flights = LEVELS.get(level);
+        if (flights != null) {
+            for (var flight : flights.active.values()) {
+                if (flight.isActive()) {
+                    flight.state.charge(flight.state.generation(), seconds);
+                    flight.syncStatus(false);
+                }
+            }
+        }
+    }
+
     /** Change the local frame while keeping the existing Sable bodies, plots and mounts. */
     public static void shiftOrbitalFrame(ServerLevel level, Collection<Entity> members, @Nullable Predicate<Vec3> loose,
             Vec3 displacement, Vec3 velocityChange) {
@@ -1971,7 +1984,7 @@ public final class SableShipFlight implements ShipFlightControl {
         var thrustAxis = new Quaterniond(orientation).mul(ship.pilotToShipRotation()).transformPositiveY(new Vector3d());
         double requested = controls.pilotThrottle();
         double maxAcceleration = maneuver.needsThrustEstimate(selected, requested)
-                ? state.availableThrust().length() / subLevel.getMassTracker().getMass() : 0;
+                ? state.availableThrust(probePower()).length() / subLevel.getMassTracker().getMass() : 0;
         double ignitionAngle = Math.toRadians(ShipServerConfig.MANEUVER_IGNITION_DEGREES.get());
         double burnAngle = Math.max(ignitionAngle, Math.toRadians(ShipServerConfig.MANEUVER_BURN_DEGREES.get()));
         boolean guidedPilot = pilot != null && pilot.getUUID().equals(maneuverPilot);
@@ -2002,8 +2015,10 @@ public final class SableShipFlight implements ShipFlightControl {
     void syncStatus(boolean newFlightState) {
         boolean damp = dampsUnattended(state.wheelTorque());
         var mode = controls.effectiveAttitudeMode(damp);
-        ship.setFlightStatus((float) state.remainingFuel(), state.remainingElectric(), state.stage(),
+        var power = state.power();
+        ship.setFlightStatus((float) state.remainingFuel(), power.stored(), state.stage(),
                 controls.rcsEnabled() && !damp, mode);
+        ship.setNetPower(power.net());
         ship.setParachuteStates(state.parachutes().snapshot());
         if (newFlightState) {
             ship.setRetractedLandingLegs(state.landingLegs().retracted());
@@ -2019,6 +2034,11 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     @Override
+    public Power power() {
+        return state.power();
+    }
+
+    @Override
     public Telemetry telemetry() {
         var subLevel = body.subLevel();
         var level = subLevel.getLevel();
@@ -2031,7 +2051,7 @@ public final class SableShipFlight implements ShipFlightControl {
         boolean damp = dampsUnattended(state.wheelTorque());
         return new Telemetry(ship.getUUID(), level.dimension().location(), WorldWrapping.in(level).fold(motion.center()), motion.velocity(),
                 y - (planet == null ? 0 : planet.seaLevel()), attitude, motion.angularVelocity(),
-                mass, state.remainingFuel(), state.remainingElectric(), thrust, state.availableThrust().length(), gravity,
+                mass, state.remainingFuel(), state.remainingElectric(), thrust, state.availableThrust(probePower()).length(), gravity,
                 gravity > 0 ? thrust / (mass * gravity) : 0, controls.throttle(), controls.enginesOn(), state.stage(),
                 controls.effectiveAttitudeMode(damp), controls.throttleMode(), vec(controls.axes()), landed, planet, motion.velocity().y,
                 !damp && controls.rcsEnabled(), damp ? Vec3.ZERO : vec(controls.resolveTranslation(keys)),
@@ -2913,7 +2933,14 @@ public final class SableShipFlight implements ShipFlightControl {
         return DimensionPhysicsData.getGravity(level).length();
     }
 
-    private void drawProbePower(double seconds) {
+    private double probePower() {
+        if (ship.getFirstPassenger() instanceof ServerPlayer pilot && ship.isProbePilot(pilot) && ship.isPilot(pilot)) {
+            return ship.design().nodes().get(ship.assignedSeat(pilot).node()).controlPower();
+        }
+        return 0;
+    }
+
+    private void updateProbePower(double generation, double watts) {
         if (!(ship.getFirstPassenger() instanceof ServerPlayer pilot) || !ship.isProbePilot(pilot)) {
             probePowerLost = false;
             return;
@@ -2925,8 +2952,7 @@ public final class SableShipFlight implements ShipFlightControl {
             probePowerLost = true;
             return;
         }
-        double watts = ship.design().nodes().get(ship.assignedSeat(pilot).node()).controlPower();
-        boolean powered = watts == 0 || state.supplyControlPower(watts * seconds);
+        boolean powered = generation >= watts || state.remainingElectric() > 0;
         if (!powered && !probePowerLost) {
             stopProbeControls();
             pilot.displayClientMessage(Component.translatable("remote.blockspaceprogram.power_lost"), true);
@@ -2940,7 +2966,9 @@ public final class SableShipFlight implements ShipFlightControl {
         var pose = subLevel.logicalPose();
         var orientation = pose.orientation();
         checkRemoteControl();
-        drawProbePower(seconds);
+        double generation = state.generation();
+        double controlPower = probePower();
+        updateProbePower(generation, controlPower);
         int throttleKeys = keys | (pressedKeys & CUTOFF);
         long gameTick = subLevel.getLevel().getGameTime();
         if ((rendezvousTarget != null || controls.attitudeMode().needsTarget()) && lastRendezvousTick != gameTick) {
@@ -2964,6 +2992,7 @@ public final class SableShipFlight implements ShipFlightControl {
         settledSeconds = stationary(linearVelocity.lengthSquared(), angularVelocity.lengthSquared())
                 ? Math.min(1, settledSeconds + seconds) : 0;
         if (wrenchCarry != null) {
+            state.charge(generation, seconds);
             dynamicPressure = (float) (0.5 * density * linearVelocity.lengthSquared());
             stepWrenchCarry(wrenchCarry, linearVelocity, angularVelocity, gravityVector, seconds);
             return;
@@ -3002,7 +3031,7 @@ public final class SableShipFlight implements ShipFlightControl {
         double maxUpAcceleration = 0;
         double maxThrustToWeight = 0;
         if (controls.needsThrustEstimate()) {
-            var available = orientation.transform(state.availableThrust());
+            var available = orientation.transform(state.availableThrust(controlPower));
             var totalDrag = drag.add(parachuteForce, new Vector3d());
             hoverAcceleration = -gravityVector.y() - orientation.transform(totalDrag).y / mass;
             maxUpAcceleration = available.y / mass;
@@ -3024,22 +3053,40 @@ public final class SableShipFlight implements ShipFlightControl {
         var origin = body.plotOrigin();
         var center = new Vector3d(massData.getCenterOfMass()).sub(origin.getX(), origin.getY(), origin.getZ());
         long tick = subLevel.getLevel().getServer().getTickCount();
-        var rcsTorque = rcsEnabled ? state.attitudeRcs(tick, center) : AttitudeRateController.JetTorque.NONE;
+        var rcsTorque = rcsEnabled ? state.attitudeRcs(tick, center, controlPower) : AttitudeRateController.JetTorque.NONE;
         var authority = new AttitudeRateController.Authority(massData.getInertiaTensor(), pilotToShip, wheelTorque, rcsTorque);
         var limits = new AttitudeRateController.Limits(Math.toRadians(ShipServerConfig.ATTITUDE_STOP_DEGREES.get()),
                 Math.toRadians(ShipServerConfig.ATTITUDE_RATE_CAP_DEGREES_PER_SECOND.get()));
-        var acceleration = controls.resolveAttitudeAcceleration(keys, orientation, attitudePosition,
-                attitudeVelocity, angularVelocity, seconds, limits, authority, attitudeMode);
-        var wheel = massData.getInertiaTensor().transform(acceleration);
-        ShipRcs.Command rcs = null;
-        if (rcsEnabled) {
-            var translation = pilotToShip.transform(controls.resolveTranslation(keys));
-            rcs = state.rcsCommand(tick, center, translation, wheel, wheelTorque);
-        }
+        var attitude = controls.prepareAttitude(keys, orientation, attitudePosition, attitudeVelocity, angularVelocity,
+                seconds, limits, pilotToShip, attitudeMode);
+        var requestedTorque = massData.getInertiaTensor().transform(attitude.apply(authority));
+        var rcs = rcsEnabled ? state.rcsCommand(tick, center, pilotToShip.transform(controls.resolveTranslation(keys)),
+                requestedTorque, wheelTorque) : null;
+        var wheel = rcs == null ? limitTorque(requestedTorque, wheelTorque) : rcs.wheelTorque();
+        double ratedPower = wheelTorque > 0 ? state.wheelPower() : 0;
+        var usage = new AttitudeRateController.WheelUsage(ratedPower, massData.getInverseInertiaTensor(), authority);
+        double wheelDemand = usage.demand(wheel);
+        var wheelImpulse = new Vector3d();
+        var power = new ShipFlightState.PowerStep(generation, controlPower, wheelDemand, (scale, duration, force, torque) -> {
+            double wheelScale = ratedPower > 0 ? scale : 1;
+            var applied = wheelScale < 1 ? massData.getInertiaTensor().transform(attitude.apply(authority.withWheelScale(wheelScale)))
+                    : new Vector3d(rcs == null ? wheel : rcs.netTorque());
+            applied.sub(torque).add(center.cross(force, new Vector3d()));
+            limitTorque(applied, wheelTorque * wheelScale);
+            double draw = usage.demand(applied);
+            double budget = wheelDemand * scale;
+            if (draw > budget) {
+                applied.mul(budget / draw);
+                draw = budget;
+            }
+            wheelImpulse.fma(duration, applied);
+            return draw;
+        });
         var rcsImpulse = new Vector3d();
         var rcsMoment = new Vector3d();
         var depletion = state.burn(controls.enginesOn() ? throttle : 0, Math.min(1, pressure), seconds, impulse, moment,
-                rcs == null ? List.of() : rcs.firings(), rcsImpulse, rcsMoment);
+                rcs == null ? List.of() : rcs.firings(), rcsImpulse, rcsMoment, power);
+        updateProbePower(generation, controlPower);
         fuelDepleted |= depletion.fuel();
         electricDepleted |= depletion.electric();
         thrust = impulse.length() / seconds;
@@ -3058,16 +3105,8 @@ public final class SableShipFlight implements ShipFlightControl {
             impulse.add(rcsImpulse);
             rcsMoment.sub(center.cross(rcsImpulse, new Vector3d()));
             moment.add(rcsMoment);
-            // Keep the tick's allocation while compensating for changed mass or supply within a substep.
-            rcs.netTorque().mul(seconds, wheel).sub(rcsMoment).div(seconds);
         }
-        if (wheelTorque > 0 && wheel.lengthSquared() > 0) {
-            double magnitude = wheel.length();
-            if (magnitude > wheelTorque) {
-                wheel.mul(wheelTorque / magnitude);
-            }
-            moment.fma(seconds, wheel);
-        }
+        moment.add(wheelImpulse);
         boolean powered = impulse.lengthSquared() > 0 || moment.lengthSquared() > 0;
         if (orbitalGravity != null || planet != null) {
             // Apply only the difference from Sable's gravity, in the body's axes.
@@ -3100,6 +3139,11 @@ public final class SableShipFlight implements ShipFlightControl {
             }
         }
         restoring = false;
+    }
+
+    private static Vector3d limitTorque(Vector3d torque, double limit) {
+        double magnitude = torque.length();
+        return magnitude > limit ? torque.mul(limit / magnitude) : torque;
     }
 
     private void stepWrenchCarry(ShipWrenchCarry carry, Vector3dc velocity, Vector3dc spin,
