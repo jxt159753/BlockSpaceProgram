@@ -244,7 +244,7 @@ public final class HullFairings {
     private static Group group(ShipDesign design, BitSet panels, List<Integer> nodes, List<Integer> links) {
         var supports = new HashSet<Integer>();
         var contacts = new ArrayList<CutFace>();
-        var bakedContacts = new ArrayList<CutFace>();
+        var partContacts = new ArrayList<CutFace>();
         for (int index : links) {
             var link = design.links().get(index);
             boolean firstIsPanel = panels.get(link.first().node());
@@ -263,11 +263,11 @@ public final class HullFairings {
                 }
             } else if (design.nodes().get(other.node()).part() != null) {
                 var point = design.nodes().get(panel.node()).point(panel.anchor());
-                bakedContacts.add(new CutFace(BlockPos.containing(point.relative(panel.normal(), -0.5)), panel.normal()));
+                partContacts.add(new CutFace(BlockPos.containing(point.relative(panel.normal(), -0.5)), panel.normal()));
             }
         }
-        if (!bakedContacts.isEmpty()) {
-            return new Group(nodes, links, -1, null, Vec3.ZERO, "hull_fairing_baked_part", bakedContacts);
+        if (!partContacts.isEmpty()) {
+            return new Group(nodes, links, -1, null, Vec3.ZERO, "hull_fairing_part", partContacts);
         }
         if (supports.isEmpty()) {
             return new Group(nodes, links, -1, null, Vec3.ZERO, "hull_fairing_no_support",

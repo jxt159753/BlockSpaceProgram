@@ -8,11 +8,11 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.CutFace;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Endpoint;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Link;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
-import io.github.jxt159753.blockspaceprogram.part.BakingTableBlock;
+import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import io.github.jxt159753.blockspaceprogram.part.InterstageShroudBlock;
 import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
+import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.ArrayDeque;
@@ -30,8 +30,8 @@ import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -42,16 +42,19 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.CommonHooks;
 import org.jetbrains.annotations.Nullable;
 
 public final class HullAssembly {
     public static final TagKey<Block> HULL_BOUNDARY = BlockSpaceProgram.HULL_BOUNDARY;
     public static final TagKey<Block> HULL_INTERACTIVE = TagKey.create(Registries.BLOCK,
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "hull_interactive"));
+    private static final int BATCH_UPDATE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
     private static final Direction[] SIDES = Direction.values();
 
     private HullAssembly() {}
@@ -79,7 +82,7 @@ public final class HullAssembly {
         try {
             regions = partition.regions().stream().map(region -> HullRegion.capture(region, start, click)).toList();
         } catch (ModularEngines.SharedNozzle error) {
-            return new Inspection(null, Component.translatable("block.blockspaceprogram.baking_table.shared_nozzle"));
+            return new Inspection(null, Component.translatable("assembly.blockspaceprogram.hull_shared_nozzle"));
         } catch (ModularEngines.InvalidChamberSquare error) {
             return new Inspection(null, error.message());
         } catch (IllegalStateException error) {
@@ -91,7 +94,7 @@ public final class HullAssembly {
         var contacts = new LinkedHashMap<PlacedPartEntity, Contact>();
         var groups = new LinkedHashMap<WorldAssembly.Group, List<PlacedPartEntity>>();
         // The query must include the origins of parts whose bounds reach the hull.
-        var nearbyParts = level.getEntitiesOfClass(PlacedPartEntity.class, bounds.inflate(BakedPart.MAX_EXTENT),
+        var nearbyParts = level.getEntitiesOfClass(PlacedPartEntity.class, bounds.inflate(Part.MAX_EXTENT),
                 PlacedPartEntity::isPickable);
         nearbyParts.sort(Comparator.comparing(PlacedPartEntity::getUUID));
         boolean hasFairing = structure.values().stream().anyMatch(HullFairings::isPanel);
@@ -215,7 +218,7 @@ public final class HullAssembly {
             }
         }
         for (var block : snapshot.blocks().entrySet()) {
-            if (!BakingTableBlock.canRemoveBlock(level, player, block.getKey(), block.getValue())) {
+            if (!canRemoveBlock(level, player, block.getKey(), block.getValue())) {
                 return message("world_permission");
             }
         }
@@ -240,7 +243,7 @@ public final class HullAssembly {
                 }
             }
         }
-        if (!BakingTableBlock.removeStructure(level, snapshot.blocks())) {
+        if (!removeStructure(level, snapshot.blocks())) {
             ship.discard();
             return message("hull_changed");
         }
@@ -261,7 +264,7 @@ public final class HullAssembly {
         if (isBoundary(first)) {
             return message("hull_start");
         }
-        if (!BakingTableBlock.canCopyBlock(level, start, first)) {
+        if (!HullBlock.canCapture(level, start, first)) {
             return unsupported(first);
         }
         int limit = ShipServerConfig.MAX_HULL_BLOCKS.get();
@@ -285,7 +288,7 @@ public final class HullAssembly {
                 if (isBoundary(state)) {
                     continue;
                 }
-                if (!BakingTableBlock.canCopyBlock(level, next, state)) {
+                if (!HullBlock.canCapture(level, next, state)) {
                     if (unsupported == null) {
                         unsupported = state;
                     }
@@ -392,7 +395,7 @@ public final class HullAssembly {
             Vec3 anchor = face.point();
             var hull = new Endpoint(hullOffset + partition.owners().get(face.block()), -1, normal, anchor);
             var attached = new Endpoint(index, face.marker(), node.pose().localDirection(normal.getOpposite()),
-                    node.pose().localPoint(anchor).scale(1 / node.part().scale()));
+                    node.pose().localPoint(anchor));
             boolean separable = face.marker() >= 0;
             links.add(new Link(hull, attached, true, separable, separable ? 0 : -1));
         }
@@ -686,6 +689,29 @@ public final class HullAssembly {
         return new CutFace(face.block().relative(face.normal()), face.normal().getOpposite());
     }
 
+    private static boolean canRemoveBlock(ServerLevel level, ServerPlayer player, BlockPos pos, BlockState state) {
+        return level.mayInteract(player, pos)
+                && !CommonHooks.fireBlockBreak(level, player.gameMode.getGameModeForPlayer(), player, pos, state).isCanceled();
+    }
+
+    private static boolean removeStructure(ServerLevel level, Map<BlockPos, BlockState> structure) {
+        // Removing a support must not drop other members of the same batch as loot.
+        List<Map.Entry<BlockPos, BlockState>> removed = new ArrayList<>(structure.size());
+        for (var entry : structure.entrySet()) {
+            BlockPos pos = entry.getKey();
+            if (level.getBlockState(pos) != entry.getValue()
+                    || !level.setBlock(pos, Blocks.AIR.defaultBlockState(), BATCH_UPDATE_FLAGS)) {
+                for (var restore : removed) {
+                    level.setBlock(restore.getKey(), restore.getValue(), BATCH_UPDATE_FLAGS);
+                }
+                return false;
+            }
+            removed.add(entry);
+        }
+        structure.forEach((pos, state) -> level.blockUpdated(pos, state.getBlock()));
+        return true;
+    }
+
     private static int closestCommandNode(List<Node> nodes, Vec3 click) {
         int closest = -1;
         double nearest = Double.POSITIVE_INFINITY;
@@ -694,14 +720,8 @@ public final class HullAssembly {
             if (!node.isCommandNode()) {
                 continue;
             }
-            double distance;
-            if (node.hull() != null) {
-                distance = node.hull().commandDistanceSquared(click.subtract(Vec3.atLowerCornerOf(node.hullOrigin())));
-            } else {
-                distance = node.part().blocks().stream().filter(block -> block.state().is(PartType.CONTROL_CORES))
-                        .mapToDouble(block -> node.point(Vec3.atCenterOf(block.pos())).distanceToSqr(click))
-                        .min().orElseGet(() -> node.bounds().getCenter().distanceToSqr(click));
-            }
+            double distance = node.hull() == null ? node.bounds().getCenter().distanceToSqr(click)
+                    : node.hull().commandDistanceSquared(click.subtract(Vec3.atLowerCornerOf(node.hullOrigin())));
             if (distance < nearest) {
                 closest = i;
                 nearest = distance;

@@ -210,7 +210,7 @@ public final class AssemblyNetworking {
                 WorldPartPlacement.placeAttached(player, part, payload.hand(), payload.hit(), payload.options());
             }
         });
-        registrar.playToClient(State.TYPE, State.CODEC, (payload, context) -> {
+        registrar.versioned("3").playToClient(State.TYPE, State.CODEC, (payload, context) -> {
             if (context.player().containerMenu instanceof AssemblyMenu menu && menu.containerId == payload.container()) {
                 menu.receive(payload);
             }

@@ -21,9 +21,8 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 
-public class BakedPartSummaryTest {
+public class HullSummaryTest {
     @BeforeClass
     public static void bootstrap() {
         SharedConstants.tryDetectVersion();
@@ -35,14 +34,22 @@ public class BakedPartSummaryTest {
     public void matchesSummariesCapturedBeforeExtraction() throws Exception {
         var actual = new JsonArray();
         for (var structure : structures()) {
-            var part = BakedPart.bake(structure, state -> state.is(Blocks.DISPENSER)
-                    ? new PartRcsThruster.Performance(350, 220, 30) : null).orElseThrow();
-            var summary = BakedPart.CODEC.encodeStart(JsonOps.INSTANCE, part).getOrThrow().getAsJsonObject();
-            summary.remove("blocks");
-            actual.add(summary);
+            var origin = new BlockPos(
+                    structure.keySet().stream().mapToInt(BlockPos::getX).min().orElseThrow(),
+                    structure.keySet().stream().mapToInt(BlockPos::getY).min().orElseThrow(),
+                    structure.keySet().stream().mapToInt(BlockPos::getZ).min().orElseThrow());
+            var blocks = structure.entrySet().stream().sorted(Map.Entry.comparingByKey())
+                    .map(entry -> new HullBlock(entry.getKey().subtract(origin), entry.getValue())).toList();
+            var summary = PartSummary.calculateHull(blocks, state -> state.is(Blocks.DISPENSER)
+                    ? new PartRcsThruster.Performance(350, 220, 30) : null, state -> null).orElseThrow();
+            var encoded = PartSummary.CODEC.encodeStart(JsonOps.INSTANCE, summary).getOrThrow().getAsJsonObject();
+            if (!encoded.has("engines")) {
+                encoded.add("engines", new JsonArray());
+            }
+            actual.add(encoded);
         }
-        // Recorded with BakedPart.bake from the parent revision, before extracting PartSummary.
-        try (var input = getClass().getResourceAsStream("/baked-part-summaries.json");
+        // Reference summaries use the same block states and local coordinates.
+        try (var input = getClass().getResourceAsStream("/hull-summaries.json");
                 var reader = new InputStreamReader(input, StandardCharsets.UTF_8)) {
             var expected = JsonParser.parseReader(reader).getAsJsonArray();
             assertEquals(expected.size(), actual.size());
@@ -50,20 +57,6 @@ public class BakedPartSummaryTest {
                 assertEquals("Structure " + i, expected.get(i), actual.get(i));
             }
         }
-    }
-
-    @Test
-    public void rejectsPartWithAMissingBlock() {
-        var part = BakedPart.bake(Map.of(BlockPos.ZERO, Blocks.STONE.defaultBlockState(),
-                BlockPos.ZERO.east(), Blocks.IRON_BLOCK.defaultBlockState()), state -> null).orElseThrow();
-        var saved = BakedPart.CODEC.encodeStart(JsonOps.INSTANCE, part).getOrThrow().getAsJsonObject();
-        saved.getAsJsonArray("blocks").get(1).getAsJsonObject().getAsJsonObject("state")
-                .addProperty("Name", "blockspaceprogram:missing_test_block");
-
-        var decoded = BakedPart.CODEC.parse(JsonOps.INSTANCE, saved);
-
-        assertTrue(decoded.resultOrPartial().isEmpty());
-        assertTrue(decoded.error().orElseThrow().message().contains("blockspaceprogram:missing_test_block"));
     }
 
     private static List<Map<BlockPos, BlockState>> structures() {

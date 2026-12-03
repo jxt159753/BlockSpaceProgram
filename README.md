@@ -2,7 +2,7 @@
 
 第一次造船可以从安装和第一枚火箭读起。 [玩家 Wiki](https://github.com/jxt159753/BlockSpaceProgram/wiki)
 
-BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753/BlockSpaceProgram-Modpack)的自制模组。整合包受《坎巴拉太空计划》启发，让玩家把方块结构制成零件，组装飞船，并在天体附近的飞行模拟与轨道传播之间切换。工业、物理、任务和地形交给整合包里的现有模组，本模组补齐它们覆盖不到的部分：零件烘焙、飞船装配与飞行、轨道层、再入和天空渲染。 [项目路线图](https://github.com/jxt159753/BlockSpaceProgram/issues/24) · [整合包仓库](https://github.com/jxt159753/BlockSpaceProgram-Modpack)
+BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753/BlockSpaceProgram-Modpack)的自制模组。整合包受《坎巴拉太空计划》启发，让玩家用方块和成品零件组装飞船，并在天体附近的飞行模拟与轨道传播之间切换。工业、物理、任务和地形交给整合包里的现有模组，本模组提供飞船装配与飞行、轨道层、再入和天空渲染。 [项目路线图](https://github.com/jxt159753/BlockSpaceProgram/issues/24) · [整合包仓库](https://github.com/jxt159753/BlockSpaceProgram-Modpack)
 
 近地飞行使用 Sable 解算整船刚体。玩家可从发射台登船，手动驾驶或切换内置飞控。安装 CC:Tweaked 后，地面电脑可以通过飞控终端驾驶无人飞船。飞船与机械动力（Create）机构共用 Sable 的碰撞层，原型中的活塞平台曾将测试刚体托高 8 格。 [飞船驾驶](docs/flight.md) · [CC:Tweaked 飞控外设](docs/flight-computercraft.md) · [飞行物理决策记录](experiments/physics-drop/README.md) · [维度交接复测](docs/evidence/issue-326/README.md)
 
@@ -10,7 +10,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 
 整合包可以用 KubeJS 订阅入轨、着陆、分级分离和影响球变更事件。 [KubeJS 飞行事件](docs/flight-kubejs.md)
 
-用装配台在 3D 界面接合零件、编排分级并查看每级 Δv。保存蓝图后，把完整的零件套件带到发射台生成飞船。服务器可以按玩家或 FTB Teams 队伍设置设施等级和制造上限。 [装配与发射](docs/vab.md) · [设施等级与上限](docs/facility.md)
+在世界中用方块搭船体，再在装配台载入蓝图、接合零件并查看每级 Δv。发射台可按蓝图和备好的船体方块、零件生成飞船。服务器可以按玩家或 FTB Teams 队伍设置设施等级和制造上限。 [装配与发射](docs/vab.md) · [零件数据与碰撞格](docs/engines.md#零件数据与碰撞格) · [设施等级与上限](docs/facility.md)
 
 新存档可以选择卫星间距和轨道形状。天空和轨道地图随该存档的卫星位置推进。 [天体与新存档](docs/orbit.md#天体与新存档) · [生成原型复测](experiments/star-system/README.md)
 
@@ -76,4 +76,4 @@ Mod ID 为 `blockspaceprogram`，Java 包名为 `io.github.jxt159753.blockspacep
 
 0.2.0 及更早的版本，以及改用新许可证之前的提交，仍可按 MIT 许可证使用。已经按 MIT 取得的权利不受影响。 [0.2.0 的许可证](https://github.com/jxt159753/BlockSpaceProgram/blob/v0.2.0/LICENSE)
 
-NeoForge MDK 的模板文件保留其 MIT 许可证声明。烘焙、缩放和静态放置需要 Minecraft 和 NeoForge。驾驶飞船需要在服务端和客户端安装可选依赖 Sable 2.0.6。整合包内其他模组的许可证在整合包仓库记录。复制其他模组的代码前，需确认其许可证允许以 PolyForm Perimeter 1.0.1 再授权。 [MDK 许可证](TEMPLATE_LICENSE.txt) · [Sable 2.0.6](https://modrinth.com/mod/sable/version/fg9dTRz9)
+NeoForge MDK 的模板文件保留其 MIT 许可证声明。模板合成、蓝图编辑和静态放置需要 Minecraft 和 NeoForge。驾驶飞船需要在服务端和客户端安装可选依赖 Sable 2.0.6。整合包内其他模组的许可证在整合包仓库记录。复制其他模组的代码前，需确认其许可证允许以 PolyForm Perimeter 1.0.1 再授权。 [MDK 许可证](TEMPLATE_LICENSE.txt) · [Sable 2.0.6](https://modrinth.com/mod/sable/version/fg9dTRz9)

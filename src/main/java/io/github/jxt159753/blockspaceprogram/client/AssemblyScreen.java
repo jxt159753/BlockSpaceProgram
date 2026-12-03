@@ -2,8 +2,8 @@ package io.github.jxt159753.blockspaceprogram.client;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyMenu;
-import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.Action;
+import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking;
 import io.github.jxt159753.blockspaceprogram.assembly.HullFairings;
 import io.github.jxt159753.blockspaceprogram.assembly.Interstage;
 import io.github.jxt159753.blockspaceprogram.assembly.PartPose;
@@ -13,8 +13,8 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipRcs;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipServerConfig;
 import io.github.jxt159753.blockspaceprogram.assembly.StagePerformance;
 import io.github.jxt159753.blockspaceprogram.facility.Facility;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import io.github.jxt159753.blockspaceprogram.part.ParachutePerformance;
+import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartTooltips;
 import java.util.ArrayList;
 import java.util.BitSet;
@@ -26,8 +26,8 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.MenuAccess;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.util.FormattedCharSequence;
@@ -197,7 +197,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         if (design != shownDesign) {
             updateStages(design);
         }
-        BakedPart part = selectedPart();
+        Part part = selectedPart();
         var source = source(part);
         boolean world = menu.isWorldAssembly();
         var frame = viewport.frame(design);
@@ -304,7 +304,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {}
 
-    private static List<ShipDesign.Node> previewNodes(ShipDesign design, @Nullable BakedPart part,
+    private static List<ShipDesign.Node> previewNodes(ShipDesign design, @Nullable Part part,
             @Nullable ShipPlacement.Result preview) {
         if (preview == null) {
             return List.of();
@@ -316,7 +316,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     }
 
     private void drawViewportHints(GuiGraphics graphics, ShipDesign design, @Nullable AssemblyViewport.Hit hit,
-            @Nullable BakedPart incoming, @Nullable ShipPlacement.Request request, boolean hasPreview) {
+            @Nullable Part incoming, @Nullable ShipPlacement.Request request, boolean hasPreview) {
         int right = stageLeft - 6;
         int maxWidth = right - LEFT - 10;
         if (design.nodes().isEmpty() && !menu.isWorldAssembly() && !hasPreview) {
@@ -335,8 +335,8 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         if (node.hull() != null) {
             labels.addAll(font.split(text("hull_node_label", hit.node() + 1, node.hull().size()), maxWidth));
         } else {
-            BakedPart part = node.part();
-            Component name = part.name().orElseGet(() -> Component.translatable(BlockSpaceProgram.BAKED_PART.get().getDescriptionId()));
+            Part part = node.part();
+            Component name = part.name().orElseGet(() -> Component.translatable(BlockSpaceProgram.PART.get().getDescriptionId()));
             labels.addAll(font.split(text("part_label", text("part_number", hit.node() + 1), name), maxWidth));
             var types = ComponentUtils.formatList(part.types().stream().sorted().toList(),
                     type -> Component.translatable("part_type.blockspaceprogram." + type.getSerializedName()));
@@ -344,8 +344,8 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         }
         if (incoming != null && request != null && request.partMarker() >= 0) {
             var connector = incoming.connectors().get(request.partMarker());
-            labels.addAll(font.split(text("preview_size", connector.scaledWidth(incoming.scale()),
-                    connector.scaledHeight(incoming.scale())), maxWidth));
+            labels.addAll(font.split(text("preview_size", connector.faceWidth(),
+                    connector.faceHeight()), maxWidth));
         }
         double torque = node.wheelTorque(ShipServerConfig.COMMAND_POD_WHEEL_TORQUE.get());
         if (torque > 0) {
@@ -629,7 +629,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             int x = LEFT + i % INVENTORY_COLUMNS * SLOT;
             int y = inventoryTop + i / INVENTORY_COLUMNS * SLOT;
             ItemStack stack = menu.getSlot(i).getItem();
-            boolean usable = stack.is(BlockSpaceProgram.BAKED_PART.get()) || stack.is(BlockSpaceProgram.SHIP_BLUEPRINT.get());
+            boolean usable = stack.is(BlockSpaceProgram.PART.get()) || stack.is(BlockSpaceProgram.SHIP_BLUEPRINT.get());
             graphics.fill(x, y, x + SLOT - 1, y + SLOT - 1, usable ? 0xFF39516C : 0xFF243140);
             if (i == selectedSlot || i == hovered) {
                 graphics.renderOutline(x, y, SLOT - 1, SLOT - 1, i == selectedSlot ? 0xFFF4CB79 : MUTED);
@@ -679,12 +679,12 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     }
 
     @Nullable
-    private BakedPart selectedPart() {
+    private Part selectedPart() {
         return selectedStack().get(BlockSpaceProgram.PART_DATA);
     }
 
     @Nullable
-    private ShipPlacement.Source source(@Nullable BakedPart part) {
+    private ShipPlacement.Source source(@Nullable Part part) {
         if (part == null) {
             return null;
         }
@@ -735,7 +735,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                 selectedSlot = slot;
                 sourceIndex = 0;
                 turns = 0;
-                BakedPart part = selectedPart();
+                Part part = selectedPart();
                 if (part != null) {
                     stackMode = part.connectors().stream().anyMatch(connector -> connector.kind().isStack());
                 }
@@ -779,7 +779,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                         edit(Action.REMOVE, hit.node(), -1);
                     }
                 } else {
-                    BakedPart part = selectedPart();
+                    Part part = selectedPart();
                     int marker = stackMode && hit != null ? viewport.stackMarker(design, hit, frame) : -1;
                     var request = request(design, hit, source(part), marker);
                     // Hull previews already explain invalid placements without a round trip.

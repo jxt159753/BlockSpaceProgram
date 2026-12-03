@@ -10,8 +10,9 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.PortKey;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.PortPair;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDockingState.Identity;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDockingState.StageBlock;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
+import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
+import io.github.jxt159753.blockspaceprogram.part.PartFixtures;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.EncoderException;
@@ -404,9 +405,10 @@ public class ShipDockingTest {
     }
 
     private static ShipDesign chain(int count, int stages) {
-        var sample = BakedPart.bake(Map.of(BlockPos.ZERO, Blocks.STONE.defaultBlockState())).orElseThrow();
-        var pod = new BakedPart(sample.geometry(), sample.properties(), sample.centerOfMass(), sample.inertia(),
-                Set.of(PartType.COMMAND_POD), 1, List.of());
+        var sample = PartFixtures.box(new BlockPos(1, 1, 1));
+        var pod = new Part(sample.size(), sample.properties(), sample.centerOfMass(), sample.inertia(),
+                Set.of(PartType.COMMAND_POD), List.of(), List.of(), Optional.empty(), Optional.empty(),
+                List.of(), List.of(), List.of());
         var nodes = new ArrayList<ShipDesign.Node>();
         var links = new ArrayList<ShipDesign.Link>();
         for (int index = 0; index < count; index++) {
@@ -431,12 +433,12 @@ public class ShipDockingTest {
     }
 
     private static ShipDesign hullShip(Direction normal) {
-        var sample = BakedPart.bake(Map.of(BlockPos.ZERO, Blocks.IRON_BLOCK.defaultBlockState(),
-                new BlockPos(1, 1, 1), Blocks.IRON_BLOCK.defaultBlockState())).orElseThrow();
+        var sample = PartFixtures.box(new BlockPos(2, 2, 2));
         var center = new Vec3(1, 1, 1).relative(normal, 1);
         var connector = new PartConnector(PartConnector.Kind.DOCKING, center, normal, 2, 2);
-        var part = new BakedPart(sample.geometry(), sample.properties(), sample.centerOfMass(), sample.inertia(),
-                Set.of(PartType.COMMAND_POD), 1, List.of(connector));
+        var part = new Part(sample.size(), sample.properties(), sample.centerOfMass(), sample.inertia(),
+                Set.of(PartType.COMMAND_POD), List.of(connector), List.of(), Optional.empty(), Optional.empty(),
+                List.of(), List.of(), List.of());
         var anchor = new Vec3(0.5, 0.5, 0.5).with(normal.getAxis(),
                 normal.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 0 : 2);
         var origin = BlockPos.containing(anchor.relative(normal.getOpposite(), 0.5));

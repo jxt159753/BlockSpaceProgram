@@ -167,7 +167,7 @@ public final class ShipDocking {
             var connectors = node.part().connectors();
             for (int marker = 0; marker < connectors.size(); marker++) {
                 var connector = connectors.get(marker);
-                if (connector.kind().dockable() && connector.allowsScale(node.part().scale())
+                if (connector.kind().dockable()
                         && !released.contains(new PortKey(index, marker)) && !design.isMarkerUsed(index, marker)) {
                     var rotation = node.pose().rotation();
                     ports.add(new Port(new Endpoint(index, marker, connector.normal(), connector.center()),

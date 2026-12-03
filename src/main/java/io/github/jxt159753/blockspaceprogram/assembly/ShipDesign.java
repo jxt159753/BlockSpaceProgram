@@ -4,11 +4,13 @@ import com.mojang.datafixers.util.Pair;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import com.mojang.serialization.Decoder;
 import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout.PartBox;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
+import io.github.jxt159753.blockspaceprogram.part.HullBlock;
+import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartEngine;
 import io.github.jxt159753.blockspaceprogram.part.PartLandingLeg;
 import io.github.jxt159753.blockspaceprogram.part.PartParachute;
@@ -37,7 +39,6 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.connection.ConnectionType;
@@ -68,11 +69,20 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
         static final Codec<Integer> FLIGHT = Codec.intRange(-1, MAX_MERGED_STAGES - 1);
     }
 
-    public static final Codec<ShipDesign> FLIGHT_CODEC = RecordCodecBuilder.<ShipDesign>create(instance -> instance.group(
+    private static final Codec<ShipDesign> FLIGHT_STORAGE = RecordCodecBuilder.<ShipDesign>create(instance -> instance.group(
             Node.CODEC.listOf(1, MAX_MERGED_NODES).fieldOf("nodes").forGetter(ShipDesign::nodes),
             Link.FLIGHT_CODEC.listOf(0, MAX_MERGED_NODE_LINKS).fieldOf("links").forGetter(ShipDesign::links),
             Codec.intRange(1, MAX_MERGED_STAGES).fieldOf("stages").forGetter(ShipDesign::stageCount)
     ).apply(instance, ShipDesign::new)).flatXmap(ShipDesign::decodeLayout, ShipDesign::validateLayout);
+
+    public static final Codec<ShipDesign> FLIGHT_CODEC =
+            Codec.of(FLIGHT_STORAGE, Decoder.ofTerminal(ShipDesign::decodeCompleteLayout));
+
+    private static <T> DataResult<ShipDesign> decodeCompleteLayout(DynamicOps<T> ops, T input) {
+        var decoded = FLIGHT_STORAGE.parse(ops, input);
+        // The remaining nodes in a partial list would invalidate saved link and flight-state indices.
+        return decoded.isSuccess() ? decoded : DataResult.error(decoded.error().orElseThrow().messageSupplier());
+    }
 
     public static final Codec<ShipDesign> CODEC = FLIGHT_CODEC.validate(design ->
             design.withinAssemblyLimits() && design.hasBlueprintRoot() ? DataResult.success(design)
@@ -236,11 +246,11 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
         return -1;
     }
 
-    public record Node(@Nullable BakedPart part, PartPose pose, int engineStage, int parachuteStage, @Nullable HullRegion hull,
+    public record Node(@Nullable Part part, PartPose pose, int engineStage, int parachuteStage, @Nullable HullRegion hull,
                        @Nullable RevolvedShell shell, List<SmoothFairingHulls.Slice> fairingSlices) {
         private static final Node INVALID_SHELL = new Node(null, PartPose.ROOT, -1, -1, null, null);
         private static final Codec<Node> STORAGE = RecordCodecBuilder.<Node>create(instance -> instance.group(
-                BakedPart.CODEC.optionalFieldOf("part").forGetter(node -> Optional.ofNullable(node.part())),
+                Part.CODEC.optionalFieldOf("part").forGetter(node -> Optional.ofNullable(node.part())),
                 PartPose.CODEC.fieldOf("pose").forGetter(Node::pose),
                 StageCodecs.FLIGHT.optionalFieldOf("engine_stage", -1).forGetter(Node::engineStage),
                 StageCodecs.FLIGHT.optionalFieldOf("parachute_stage", -1).forGetter(Node::parachuteStage),
@@ -278,14 +288,14 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
             }
         };
         private static final StreamCodec<RegistryFriendlyByteBuf, Node> STREAM_CODEC = StreamCodec.of((buffer, node) -> {
-            BakedPart.STREAM_CODEC.encode(buffer, node.part());
+            Part.STREAM_CODEC.encode(buffer, node.part());
             PartPose.STREAM_CODEC.encode(buffer, node.pose());
             buffer.writeVarInt(node.engineStage());
             if (!node.part().parachutes().isEmpty()) {
                 buffer.writeVarInt(node.parachuteStage());
             }
         }, buffer -> {
-            var part = BakedPart.STREAM_CODEC.decode(buffer);
+            var part = Part.STREAM_CODEC.decode(buffer);
             var pose = PartPose.STREAM_CODEC.decode(buffer);
             int engine = buffer.readVarInt();
             int parachute = part.parachutes().isEmpty() ? -1 : buffer.readVarInt();
@@ -296,20 +306,20 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
             fairingSlices = List.copyOf(fairingSlices);
         }
 
-        public Node(@Nullable BakedPart part, PartPose pose, int engineStage, int parachuteStage,
+        public Node(@Nullable Part part, PartPose pose, int engineStage, int parachuteStage,
                 @Nullable HullRegion hull, @Nullable RevolvedShell shell) {
             this(part, pose, engineStage, parachuteStage, hull, shell, List.of());
         }
 
-        public Node(BakedPart part, PartPose pose, int engineStage) {
+        public Node(Part part, PartPose pose, int engineStage) {
             this(part, pose, engineStage, -1);
         }
 
-        public Node(BakedPart part, PartPose pose, int engineStage, int parachuteStage) {
+        public Node(Part part, PartPose pose, int engineStage, int parachuteStage) {
             this(part, pose, engineStage, parachuteStage, null);
         }
 
-        public Node(@Nullable BakedPart part, PartPose pose, int engineStage, int parachuteStage, @Nullable HullRegion hull) {
+        public Node(@Nullable Part part, PartPose pose, int engineStage, int parachuteStage, @Nullable HullRegion hull) {
             this(part, pose, engineStage, parachuteStage, hull, null);
         }
 
@@ -321,7 +331,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
             return new Node(null, new PartPose(PartPose.snap(axis), PartPose.ROOT.rotation()), -1, -1, null, shell);
         }
 
-        static Node placed(BakedPart part, PartPose pose) {
+        static Node placed(Part part, PartPose pose) {
             return new Node(part, pose, part.types().contains(PartType.ENGINE) ? 0 : -1,
                     part.types().contains(PartType.PARACHUTE) ? 0 : -1);
         }
@@ -350,14 +360,8 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
                     : summary != null && PartType.hasCommandNode(summary.types());
         }
 
-        @Nullable BakedPart.StructureBlock probeCore() {
-            if (!hasType(PartType.PROBE_CORE)) {
-                return null;
-            }
-            if (hull != null) {
-                return hull.probeCore();
-            }
-            return part.blocks().stream().filter(block -> PartType.isProbeCore(block.state())).findFirst().orElse(null);
+        @Nullable HullBlock probeCore() {
+            return hull == null || !hasType(PartType.PROBE_CORE) ? null : hull.probeCore();
         }
 
         double controlPower() {
@@ -434,7 +438,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
         }
 
         public Vec3 point(Vec3 modelPoint) {
-            return pose.point(part == null ? modelPoint : part.modelToLocal(modelPoint));
+            return pose.point(modelPoint);
         }
 
         BlockPos hullOrigin() {
@@ -447,7 +451,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
         }
     }
 
-    /** Marker -1 denotes a collider or hull face. Anchors are in unscaled node coordinates. */
+    /** Marker -1 denotes a collider or hull face. Anchors are in node-local coordinates. */
     public record Endpoint(int node, int marker, Direction normal, Vec3 anchor) {
         private static final Codec<Endpoint> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.intRange(0, MAX_MERGED_NODES - 1).fieldOf("node").forGetter(Endpoint::node),

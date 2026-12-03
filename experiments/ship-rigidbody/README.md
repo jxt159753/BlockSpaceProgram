@@ -55,7 +55,7 @@ bspship verify
 
 ## 零件碰撞通道
 
-使用同一运行配置，在无重力测试维度中造两道石墙。内侧平面分别位于 X=8 和 X=9，通道宽 1 格，沿 Z=24 至 Z=28 延伸。`bsppartcollision` 依次取同一件烘焙零件的原尺寸和 1/4 尺寸，从 Z=20 居中向正 Z 方向释放。
+使用同一运行配置，在无重力测试维度中造两道石墙。内侧平面分别位于 X=8 和 X=9，通道宽 1 格，沿 Z=24 至 Z=28 延伸。`bsppartcollision` 依次释放两件同质量试件，尺寸分别为 4×1×1 和 1×1×1。试件从 Z=20 居中向正 Z 方向移动。
 
 ```mcfunction
 execute in blockspaceprogram:ship_test_void run forceload add 8 24
@@ -64,7 +64,9 @@ execute in blockspaceprogram:ship_test_void run fill 9 79 24 9 82 27 minecraft:s
 bsppartcollision
 ```
 
-| 比例 | 模型和碰撞体宽度（格） | 碰撞格数 | 烘焙质量与 Sable 读数（kg） | 60 tick 后的零件原点 Z |
+下表为旧版试件的实测记录。新版试件的复测使用同一通道。
+
+| 比例 | 模型和碰撞体宽度（格） | 碰撞格数 | 设计质量与 Sable 读数（kg） | 60 tick 后的零件原点 Z |
 | --- | ---: | ---: | ---: | ---: |
 | 原尺寸 | 4 | 4 | 800 | 23.000，停在入口 |
 | 1/4 | 1 | 1 | 800 | 32.001，通过开口 |

@@ -1,5 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.facility;
 
+import com.mojang.logging.LogUtils;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
@@ -9,8 +10,10 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
+import org.slf4j.Logger;
 
 final class FacilitySavedData extends SavedData {
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static final Factory<FacilitySavedData> FACTORY = new Factory<>(FacilitySavedData::new, FacilitySavedData::load);
     private final Map<UUID, EnumMap<Facility, Integer>> byOwner = new HashMap<>();
 
@@ -23,6 +26,10 @@ final class FacilitySavedData extends SavedData {
         var owners = tag.getCompound("owners");
         for (String key : owners.getAllKeys()) {
             var entry = owners.getCompound(key);
+            if (entry.contains("baking_table")) {
+                LOGGER.warn("Discarding legacy baking_table facility tier for {}", key);
+                data.setDirty();
+            }
             var tiers = new EnumMap<Facility, Integer>(Facility.class);
             for (Facility facility : Facility.values()) {
                 int tier = entry.getInt(facility.id());

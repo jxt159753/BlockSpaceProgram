@@ -114,9 +114,8 @@ public final class ShipExhaustEffects {
                     }
                 }
                 if (leaveTrail) {
-                    float partScale = node.part() == null ? 1 : node.part().scale();
-                    float engineSize = partScale * Mth.clamp((float) Math.pow(thrust / 66_667, 0.25), 0.2F, 4);
-                    float radius = EnginePlumeRenderer.outletRadius(partScale, engine.exitArea());
+                    float engineSize = Mth.clamp((float) Math.pow(thrust / 66_667, 0.25), 0.2F, 4);
+                    float radius = EnginePlumeRenderer.outletRadius(engine.exitArea());
                     float length = EnginePlumeRenderer.engineLength(radius, throttle, density, false,
                             EnginePlumeRenderer.animationTick(), shipSeed + index);
                     var tip = world.apply(nozzle.relative(exhaust, length));

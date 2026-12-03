@@ -118,11 +118,10 @@ final class EnginePlumeRenderer {
         int engineIndex = 0;
         int rcsIndex = 0;
         for (var node : design.nodes()) {
-            float scale = node.part() == null ? 1 : node.part().scale();
             for (var engine : node.engines()) {
                 if (firing.get(engineIndex++) && throttle > 0) {
                     boolean electric = engine.electricPower() > 0;
-                    float radius = outletRadius(scale, engine.exitArea());
+                    float radius = outletRadius(engine.exitArea());
                     float length = engineLength(radius, throttle, density, electric, 1 + JITTER);
                     float width = electric ? HALO_CORNER
                             : Math.max(HALO_CORNER, Mth.lerp(density, CHEMICAL_VACUUM_RADIUS, CHEMICAL_AIR_RADIUS));
@@ -133,8 +132,8 @@ final class EnginePlumeRenderer {
                 int index = rcsIndex++;
                 if (index < rcs.length && rcs[index] != 0) {
                     float opening = (float) rcs[index] / AssembledShipEntity.RCS_MAX_OPENING;
-                    float length = RCS_LENGTH * scale * Mth.sqrt(opening) * (1 + JITTER);
-                    bounds = bounds.minmax(plumeBounds(node, thruster.outlet(), length, RCS_MAX_RADIUS * scale * HALO_CORNER));
+                    float length = RCS_LENGTH * Mth.sqrt(opening) * (1 + JITTER);
+                    bounds = bounds.minmax(plumeBounds(node, thruster.outlet(), length, RCS_MAX_RADIUS * HALO_CORNER));
                 }
             }
         }
@@ -166,13 +165,12 @@ final class EnginePlumeRenderer {
         int engineIndex = 0;
         int rcsIndex = 0;
         for (var node : design.nodes()) {
-            float scale = node.part() == null ? 1 : node.part().scale();
             for (var engine : node.engines()) {
                 int index = engineIndex++;
                 if (throttle <= 0 || !firing.get(index)) {
                     continue;
                 }
-                float radius = outletRadius(scale, engine.exitArea());
+                float radius = outletRadius(engine.exitArea());
                 var jet = Jet.at(buffer, pose, node, engine.outlet());
                 drawEngine(jet, radius, throttle, density, engine.electricPower() > 0, tick, shipSeed + index);
             }
@@ -183,8 +181,8 @@ final class EnginePlumeRenderer {
                 }
                 float opening = (float) rcs[index] / AssembledShipEntity.RCS_MAX_OPENING;
                 int seed = ~shipSeed - index;
-                float radius = scale * Mth.lerp(opening, 0.07F, RCS_MAX_RADIUS);
-                float length = RCS_LENGTH * scale * Mth.sqrt(opening) * jitter(seconds, seed);
+                float radius = Mth.lerp(opening, 0.07F, RCS_MAX_RADIUS);
+                float length = RCS_LENGTH * Mth.sqrt(opening) * jitter(seconds, seed);
                 float brightness = opening * jitter(seconds, ~seed);
                 var jet = Jet.at(buffer, pose, node, thruster.outlet());
                 jet.layer(RCS, radius, length, density, brightness, flow(seconds, seed));
@@ -214,8 +212,8 @@ final class EnginePlumeRenderer {
         jet.halo(radius, 0xCDFFDAA3, brightness);
     }
 
-    static float outletRadius(float scale, double exitArea) {
-        return scale * (float) Math.sqrt(exitArea / Math.PI);
+    static float outletRadius(double exitArea) {
+        return (float) Math.sqrt(exitArea / Math.PI);
     }
 
     static int animationSeed(UUID ship) {

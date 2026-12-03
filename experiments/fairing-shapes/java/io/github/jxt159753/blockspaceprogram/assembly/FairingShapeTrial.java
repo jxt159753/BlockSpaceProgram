@@ -7,7 +7,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.CutFace;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Endpoint;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Link;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
+import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.FairingPanelBlock;
 import io.github.jxt159753.blockspaceprogram.part.FairingShapeProfile;
 import io.github.jxt159753.blockspaceprogram.part.FairingShapeProfile.Envelope;
@@ -34,6 +34,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Objects;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -148,7 +149,10 @@ public final class FairingShapeTrial {
         for (int y = 0; y < 3; y++) {
             layer(blocks, width, y, false, Blocks.SMOOTH_STONE.defaultBlockState());
         }
-        var part = BakedPart.bake(blocks).orElseThrow();
+        var size = new BlockPos(width, 3, width);
+        var summary = HullRegion.capture(blocks, BlockPos.ZERO).summary();
+        var part = new Part(size, summary.properties(), Vec3.atLowerCornerOf(size).scale(0.5), summary.inertia(),
+                summary.types(), List.of(), List.of(), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of());
         var tank = tanks(3, BASE.getY());
         tank.put(BASE, BlockSpaceProgram.FAIRING_BASE.get().defaultBlockState());
         return new Payload(width, part, tank);
@@ -217,7 +221,7 @@ public final class FairingShapeTrial {
                 .map(pos -> new Cell(pos.getX(), pos.getY(), pos.getZ())).toList(), AXIS.x, AXIS.z);
     }
 
-    private static ShipDesign payloadDesign(Node support, BakedPart part, AABB bounds) {
+    private static ShipDesign payloadDesign(Node support, Part part, AABB bounds) {
         var lower = new Vec3(bounds.minX + AXIS.x, bounds.minY, bounds.minZ + AXIS.z);
         var pose = new PartPose(PartPose.snap(lower), PartPose.ROOT.rotation());
         var payload = Node.placed(part, pose);
@@ -352,7 +356,7 @@ public final class FairingShapeTrial {
 
     public record Projected(String direction, double area, double fairingArea, double effectiveDrag) {}
 
-    private record Payload(int width, BakedPart part, Map<BlockPos, BlockState> structure) {}
+    private record Payload(int width, Part part, Map<BlockPos, BlockState> structure) {}
 
     private record StyleValues(NoseConeProfile style, double ratio, double drag) {}
 }

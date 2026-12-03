@@ -1,7 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.facility.FacilityConfig;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.jetbrains.annotations.Nullable;
 
@@ -144,7 +143,7 @@ public final class ShipServerConfig {
                 .defineInRange("softCaptureSpeed", 1.0, 0.01, 5.0);
         SOFT_CAPTURE_SECONDS = builder.comment("Maximum time to pull a pair of docking ports together in physics seconds.")
                 .defineInRange("softCaptureSeconds", 2.0, 0.5, 10.0);
-        MAX_MERGED_PARTS = builder.comment("Maximum number of baked parts after docking.")
+        MAX_MERGED_PARTS = builder.comment("Maximum number of parts after docking.")
                 .defineInRange("maxMergedParts", 72, ShipDesign.MAX_PARTS, ShipDesign.MAX_MERGED_PARTS);
         MAX_MERGED_HULL_NODES = builder.comment("Maximum number of hull nodes after docking.")
                 .defineInRange("maxMergedHullNodes", 54, ShipDesign.MAX_HULL_NODES, ShipDesign.MAX_MERGED_HULL_NODES);
@@ -163,7 +162,7 @@ public final class ShipServerConfig {
                         "0 always uses per-block construction.")
                 .defineInRange("batchBuildMinHullBlocks", 3_000, 0, Integer.MAX_VALUE);
         builder.pop();
-        FACILITY = new FacilityConfig(builder, BakedPart.MAX_BLOCKS);
+        FACILITY = new FacilityConfig(builder);
         builder.comment("Star system settings only apply when creating a world.").push("star_system");
         STAR_SYSTEM_SPACING = builder.comment("The Moon's orbital spacing: near, medium, or far.")
                 .define("orbit_spacing", "medium", value -> "near".equals(value) || "medium".equals(value) || "far".equals(value));

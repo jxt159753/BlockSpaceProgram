@@ -5,7 +5,7 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking;
 import io.github.jxt159753.blockspaceprogram.assembly.PlacedPartEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.WorldPartPlacement;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
+import io.github.jxt159753.blockspaceprogram.part.Part;
 import java.util.Objects;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -41,7 +41,7 @@ public final class WorldPartPlacementClient {
     private static final KeyMapping TURN = key("placement_turn", GLFW.GLFW_KEY_B);
     private static final KeyMapping SYMMETRY = key("placement_symmetry", GLFW.GLFW_KEY_N);
     @Nullable
-    private static BakedPart lastPart;
+    private static Part lastPart;
     @Nullable
     private static String previewError;
     private static boolean surface;
@@ -65,7 +65,7 @@ public final class WorldPartPlacementClient {
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
         Minecraft game = Minecraft.getInstance();
-        BakedPart part = game.player == null ? null : heldPart(game.player.getItemInHand(placementHand(game.player)));
+        Part part = game.player == null ? null : heldPart(game.player.getItemInHand(placementHand(game.player)));
         if (!Objects.equals(part, lastPart)) {
             lastPart = part;
             surface = false;
@@ -107,7 +107,7 @@ public final class WorldPartPlacementClient {
             return;
         }
         InteractionHand hand = placementHand(game.player);
-        BakedPart part = heldPart(game.player.getItemInHand(hand));
+        Part part = heldPart(game.player.getItemInHand(hand));
         if (part == null) {
             return;
         }
@@ -136,7 +136,7 @@ public final class WorldPartPlacementClient {
             return;
         }
         ItemStack stack = game.player.getItemInHand(placementHand(game.player));
-        BakedPart part = heldPart(stack);
+        Part part = heldPart(stack);
         if (part == null) {
             return;
         }
@@ -181,8 +181,8 @@ public final class WorldPartPlacementClient {
     }
 
     @Nullable
-    private static BakedPart heldPart(ItemStack stack) {
-        return stack.is(BlockSpaceProgram.BAKED_PART.get()) ? stack.get(BlockSpaceProgram.PART_DATA) : null;
+    private static Part heldPart(ItemStack stack) {
+        return stack.is(BlockSpaceProgram.PART.get()) ? stack.get(BlockSpaceProgram.PART_DATA) : null;
     }
 
     private static WorldPartPlacement.Options options() {

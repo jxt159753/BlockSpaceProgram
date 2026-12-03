@@ -1,6 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
+import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import io.github.jxt159753.blockspaceprogram.part.NozzleSquare;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -45,12 +45,12 @@ public class ModularNozzleModelTest {
             var state = nozzleBlock.defaultBlockState().setValue(BlockStateProperties.FACING, facing);
             var chamber = chamberBlock.defaultBlockState().setValue(BlockStateProperties.FACING, facing);
             var pieces = new HashMap<NozzleSquare, List<BakedQuad>>();
-            var blocks = new ArrayList<BakedPart.StructureBlock>();
+            var blocks = new ArrayList<HullBlock>();
             for (int column = 0; column < 2; column++) {
                 for (int row = 0; row < 2; row++) {
                     var pos = BlockPos.ZERO.relative(across, column).below(row);
-                    blocks.add(new BakedPart.StructureBlock(pos, state));
-                    blocks.add(new BakedPart.StructureBlock(pos.relative(facing.getOpposite()), chamber));
+                    blocks.add(new HullBlock(pos, state));
+                    blocks.add(new HullBlock(pos.relative(facing.getOpposite()), chamber));
                     pieces.put(new NozzleSquare(2, column, row),
                             List.of(new BakedQuad(new int[0], -1, facing, null, false)));
                 }

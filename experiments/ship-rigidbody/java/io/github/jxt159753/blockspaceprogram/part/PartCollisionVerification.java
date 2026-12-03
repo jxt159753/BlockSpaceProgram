@@ -10,7 +10,8 @@ import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout.Cell;
 import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.List;
+import java.util.Optional;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -40,18 +41,16 @@ public final class PartCollisionVerification {
     private static PartCollisionVerification active;
 
     private final ServerLevel level;
-    private final BakedPart part;
+    private final BlockPartProperties properties;
     private ShipCollisionBody body;
     private PlacedPartEntity model;
-    private double originalMass;
     private int ticks;
-    private boolean scaledTrial;
+    private boolean narrowTrial;
 
     private PartCollisionVerification(ServerLevel level) {
         this.level = level;
-        var iron = Blocks.IRON_BLOCK.defaultBlockState();
-        part = BakedPart.bake(Map.of(BlockPos.ZERO, iron, new BlockPos(1, 0, 0), iron,
-                new BlockPos(2, 0, 0), iron, new BlockPos(3, 0, 0), iron)).orElseThrow();
+        properties = new BlockPartProperties(4 * BlockPartProperties.get(Blocks.IRON_BLOCK.defaultBlockState()).mass(),
+                java.util.Map.of(), 0, 0, 0, 1, 0, 0, 0, BlockPartProperties.DEFAULT.impactResistance());
     }
 
     @SubscribeEvent
@@ -69,7 +68,7 @@ public final class PartCollisionVerification {
                     }
                     active = new PartCollisionVerification(level);
                     try {
-                        active.startTrial(active.part);
+                        active.startTrial(4);
                         return 1;
                     } catch (RuntimeException error) {
                         LOG.error("PART COLLISION FAIL during setup", error);
@@ -89,40 +88,29 @@ public final class PartCollisionVerification {
         return true;
     }
 
-    private void startTrial(BakedPart sample) {
+    private void startTrial(int width) {
+        var sample = new PartTemplate(Component.literal("Collision test part"), new BlockPos(width, 1, 1),
+                List.of(), List.of(), properties, Optional.empty(), List.of(), List.of()).createPart().getOrThrow();
         var cells = new LinkedHashMap<BlockPos, Cell>();
         ShipCollisionLayout.addPart(cells, ShipCollisionLayout.rasterize(sample, BlockPos.ZERO, OctahedralGroup.IDENTITY),
                 sample.properties().mass());
-        double expectedWidth = scaledTrial ? 1 : 4;
-        check(cells.size() == expectedWidth && sample.modelToLocal(sample.geometry().size()).x == expectedWidth,
-                "Model width or cell count differs from " + expectedWidth);
-        if (scaledTrial) {
-            var connector = sample.modelToLocal(new Vec3(4, 0.5, 0.5));
-            check(connector.equals(new Vec3(1, 0.125, 0.125)), "Connector point differs from the scaled east face");
-        }
+        check(cells.size() == width && sample.modelSize().x == width, "Unexpected model width or cell count");
 
-        var origin = new Vector3d(8.5 - expectedWidth / 2, 80, 20);
-        body = ShipCollisionBody.spawn(level, "part-collision-" + sample.scale(), cells, origin, new Quaterniond());
+        var origin = new Vector3d(8.5 - width / 2, 80, 20);
+        body = ShipCollisionBody.spawn(level, "part-collision-" + width, cells, origin, new Quaterniond());
         body.container().addForceLoadTicket(body.subLevel(), SubLevelLoadingTicketType.COMMAND_FORCED, Unit.INSTANCE);
         var plot = body.subLevel().getPlot().getEmbeddedLevelAccessor();
-        double height = scaledTrial ? 0.25 : 1;
         for (var pos : cells.keySet()) {
             var state = plot.getBlockState(pos);
             check(state.is(BlockSpaceProgram.SHIP_COLLISION_CELL.get())
                             && state.getCollisionShape(level, body.plotOrigin().offset(pos)).bounds()
-                                    .equals(new AABB(0, 0, 0, 1, height, height)), "Unexpected Sable block shape");
+                                    .equals(new AABB(0, 0, 0, 1, 1, 1)), "Unexpected Sable block shape");
         }
         double mass = body.subLevel().getMassTracker().getMass();
-        check(Math.abs(mass - part.properties().mass()) < 1e-6, "Sable mass differs from baked mass");
-        if (scaledTrial) {
-            check(Math.abs(mass - originalMass) < 1e-6, "Scaling changed Sable mass");
-        } else {
-            originalMass = mass;
-        }
-        LOG.info("PART COLLISION width={} cells={} bakedMass={} sableMass={}",
-                expectedWidth, cells.size(), part.properties().mass(), mass);
+        check(Math.abs(mass - properties.mass()) < 1e-6, "Sable mass differs from the part's rated mass");
+        LOG.info("PART COLLISION width={} cells={} ratedMass={} sableMass={}", width, cells.size(), properties.mass(), mass);
 
-        var stack = new ItemStack(BlockSpaceProgram.BAKED_PART.get());
+        var stack = new ItemStack(BlockSpaceProgram.PART.get());
         stack.set(BlockSpaceProgram.PART_DATA, sample);
         model = PlacedPartEntity.create(level, stack, Vec3.atLowerCornerOf(body.plotOrigin()), OctahedralGroup.IDENTITY);
         model.blocksBuilding = false;
@@ -147,20 +135,20 @@ public final class PartCollisionVerification {
     private void checkPassage() {
         var pose = body.pipeline().readPose(body.subLevel(), new Pose3d(body.subLevel().logicalPose()));
         Vec3 anchor = pose.transformPosition(Vec3.atLowerCornerOf(body.plotOrigin()));
-        if (scaledTrial) {
-            check(anchor.z > 28 && Math.abs(anchor.x - 8) < 0.01, "Quarter-scale part did not pass the one-block opening");
+        if (narrowTrial) {
+            check(anchor.z > 28 && Math.abs(anchor.x - 8) < 0.01, "One-block part did not pass the one-block opening");
             LOG.info("PART COLLISION PASS one-block opening finalOrigin={}", anchor);
             finish();
         } else {
-            check(anchor.z > 22 && anchor.z < 24, "Full-size control did not stop at the opening");
+            check(anchor.z > 22 && anchor.z < 24, "Four-block control did not stop at the opening");
             LOG.info("PART COLLISION PASS full-size control stopped at {}", anchor);
             var previousBody = body;
             var previousModel = model;
             body = null;
             model = null;
-            scaledTrial = true;
+            narrowTrial = true;
             try {
-                startTrial(part.withScale(0.25F));
+                startTrial(1);
             } finally {
                 // Keep the old plot occupied until the replacement has been initialized.
                 previousModel.discard();

@@ -1,11 +1,11 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
+import com.mojang.logging.LogUtils;
 import com.mojang.math.OctahedralGroup;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
+import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -21,8 +21,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
 
 public final class PlacedPartEntity extends Entity {
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static final EntityDataAccessor<ItemStack> PART_STACK =
             SynchedEntityData.defineId(PlacedPartEntity.class, EntityDataSerializers.ITEM_STACK);
     private static final EntityDataAccessor<Byte> ROTATION =
@@ -51,12 +53,12 @@ public final class PlacedPartEntity extends Entity {
     }
 
     @Nullable
-    public BakedPart part() {
+    public Part part() {
         return entityData.get(PART_STACK).get(BlockSpaceProgram.PART_DATA);
     }
 
     void setPartStack(ItemStack stack) {
-        entityData.set(PART_STACK, stack.is(BlockSpaceProgram.BAKED_PART.get()) ? stack.copyWithCount(1) : ItemStack.EMPTY);
+        entityData.set(PART_STACK, stack.is(BlockSpaceProgram.PART.get()) ? stack.copyWithCount(1) : ItemStack.EMPTY);
     }
 
     public OctahedralGroup rotation() {
@@ -90,7 +92,7 @@ public final class PlacedPartEntity extends Entity {
 
     @Override
     protected AABB makeBoundingBox() {
-        BakedPart part = part();
+        Part part = part();
         return part == null ? super.makeBoundingBox() : PartPose.rotateBounds(rotation(), part.localBounds()).move(position());
     }
 
@@ -142,7 +144,7 @@ public final class PlacedPartEntity extends Entity {
         if (stack.isEmpty() && hand == InteractionHand.MAIN_HAND) {
             stack = player.getOffhandItem();
         }
-        if (stack.is(BlockSpaceProgram.BAKED_PART.get()) || stack.is(BlockSpaceProgram.SHIP_ASSEMBLER.get())) {
+        if (stack.is(BlockSpaceProgram.PART.get()) || stack.is(BlockSpaceProgram.SHIP_ASSEMBLER.get())) {
             return InteractionResult.PASS;
         }
         if (player instanceof ServerPlayer serverPlayer) {
@@ -189,7 +191,11 @@ public final class PlacedPartEntity extends Entity {
 
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
-        setPartStack(ItemStack.parseOptional(registryAccess(), tag.getCompound("Part")));
+        var savedPart = tag.getCompound("Part");
+        setPartStack(ItemStack.parseOptional(registryAccess(), savedPart));
+        if (part() == null && !savedPart.isEmpty()) {
+            LOGGER.warn("Discarding placed part {} with invalid saved data", getUUID());
+        }
         entityData.set(ROTATION, tag.getByte("Rotation"));
     }
 

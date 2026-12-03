@@ -7,14 +7,11 @@ import java.util.List;
 import java.util.Map;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.Bootstrap;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.loading.LoadingModList;
 import org.junit.BeforeClass;
@@ -49,10 +46,10 @@ public class PartTemplateTest {
                   "properties": {"mass": 220, "electric_capacity": 4000},
                   "display_model": "test:part/twin_engine"
                 }
-                """).bake().getOrThrow().withScale(0.25F);
-        assertEquals(18, part.blocks().size());
-        assertEquals(new Vec3(0.75, 0.5, 0.75), part.modelToLocal(part.geometry().size()));
-        assertEquals(3, part.connectors().getFirst().sizeQuarters());
+                """).createPart().getOrThrow();
+        assertEquals(new BlockPos(3, 2, 3), part.size());
+        assertEquals(new Vec3(3, 2, 3), part.modelSize());
+        assertEquals(12, part.connectors().getFirst().sizeQuarters());
         assertEquals(2, part.engines().size());
         assertEquals(1, part.engines().getFirst().exitArea(), 0);
         assertEquals(2.25, part.engines().getLast().exitArea(), 0);
@@ -61,14 +58,14 @@ public class PartTemplateTest {
         assertEquals(4_000, part.properties().electricCapacity(), 0);
         assertEquals(ResourceLocation.parse("test:part/twin_engine"), part.displayModel().orElseThrow());
 
-        var nbt = BakedPart.CODEC.encodeStart(NbtOps.INSTANCE, part).getOrThrow();
-        assertEquals(part, BakedPart.CODEC.parse(NbtOps.INSTANCE, nbt).getOrThrow());
+        var nbt = Part.CODEC.encodeStart(NbtOps.INSTANCE, part).getOrThrow();
+        assertEquals(part, Part.CODEC.parse(NbtOps.INSTANCE, nbt).getOrThrow());
         var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
         try {
-            BakedPart.STREAM_CODEC.encode(buffer, part);
+            Part.STREAM_CODEC.encode(buffer, part);
             buffer.writeInt(123);
-            var synced = BakedPart.STREAM_CODEC.decode(buffer);
-            assertEquals(part.geometry().size(), synced.geometry().size());
+            var synced = Part.STREAM_CODEC.decode(buffer);
+            assertEquals(part.size(), synced.size());
             assertEquals(part.connectors(), synced.connectors());
             assertEquals(part.engines(), synced.engines());
             assertEquals(part.displayModel(), synced.displayModel());
@@ -80,7 +77,7 @@ public class PartTemplateTest {
     }
 
     @Test
-    public void readsAnOldBakedEngineWithoutExitArea() {
+    public void defaultsAnOmittedExitArea() {
         var part = decode("""
                 {
                   "name": "Old Engine", "size": [1, 1, 1], "connectors": [],
@@ -90,15 +87,15 @@ public class PartTemplateTest {
                   }],
                   "properties": {"mass": 50}
                 }
-                """).bake().getOrThrow();
-        var nbt = BakedPart.CODEC.encodeStart(NbtOps.INSTANCE, part).getOrThrow();
+                """).createPart().getOrThrow();
+        var nbt = Part.CODEC.encodeStart(NbtOps.INSTANCE, part).getOrThrow();
         assertFalse(nbt.toString().contains("exit_area"));
-        assertEquals(1, BakedPart.CODEC.parse(NbtOps.INSTANCE, nbt).getOrThrow().engines().getFirst().exitArea(), 0);
+        assertEquals(1, Part.CODEC.parse(NbtOps.INSTANCE, nbt).getOrThrow().engines().getFirst().exitArea(), 0);
         var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
         try {
-            BakedPart.STREAM_CODEC.encode(buffer, part);
+            Part.STREAM_CODEC.encode(buffer, part);
             buffer.writeInt(123);
-            assertEquals(1, BakedPart.STREAM_CODEC.decode(buffer).engines().getFirst().exitArea(), 0);
+            assertEquals(1, Part.STREAM_CODEC.decode(buffer).engines().getFirst().exitArea(), 0);
             assertEquals(123, buffer.readInt());
         } finally {
             buffer.release();
@@ -110,23 +107,17 @@ public class PartTemplateTest {
         String template = """
                 {"name": "Panel", "size": [%d, 1, 1], "connectors": [], "engines": [], "properties": {}}
                 """;
-        var part = decode(template.formatted(BakedPart.MAX_SIDE)).bake().getOrThrow();
-        assertTrue(part.isTemplatePart());
+        var part = decode(template.formatted(Part.MAX_SIDE)).createPart().getOrThrow();
+        assertEquals("Panel", part.name().orElseThrow().getString());
         assertTrue(part.displayModel().isEmpty());
         assertTrue(part.rcs().isEmpty());
         assertEquals(0, part.properties().wheelTorque(), 0);
-        assertEquals(BakedPart.MAX_SIDE, part.blocks().size());
-        assertFalse(decode(template.formatted(BakedPart.MAX_SIDE + 1)).bake().isSuccess());
+        assertEquals(new BlockPos(Part.MAX_SIDE, 1, 1), part.size());
+        assertFalse(decode(template.formatted(Part.MAX_SIDE + 1)).createPart().isSuccess());
     }
 
     @Test
-    public void copiesTheSameRcsOutletsFromBlocksAndTemplates() {
-        var block = Blocks.DISPENSER.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.EAST);
-        var west = block.setValue(BlockStateProperties.FACING, Direction.WEST);
-        var structure = Map.of(new BlockPos(8, 16, 24), block, new BlockPos(9, 16, 24), west);
-        var profile = new PartRcsThruster.Performance(350, 220, 0);
-        var baked = BakedPart.bake(structure, state -> profile).orElseThrow();
-        assertTrue(baked.engines().isEmpty());
+    public void storesTemplateRcsAndWheelTorque() {
         var template = decode("""
                 {
                   "name": "RCS pair", "size": [2, 1, 1], "connectors": [], "engines": [],
@@ -138,24 +129,46 @@ public class PartTemplateTest {
                      "performance": {"thrust": 350, "isp": 220}}
                   ]
                 }
-                """).bake().getOrThrow().withScale(0.25F);
-        assertEquals(baked.rcs(), template.rcs());
+                """).createPart().getOrThrow();
+        assertTrue(template.engines().isEmpty());
+        assertEquals(2, template.rcs().size());
         assertEquals(23, template.properties().wheelTorque(), 0);
-        var nbt = BakedPart.CODEC.encodeStart(NbtOps.INSTANCE, baked).getOrThrow();
-        assertEquals(baked.rcs(), BakedPart.CODEC.parse(NbtOps.INSTANCE, nbt).getOrThrow().rcs());
-        assertFalse(baked.rcs().equals(BakedPart.bake(structure,
-                state -> new PartRcsThruster.Performance(500, 220, 30)).orElseThrow().rcs()));
+        var nbt = Part.CODEC.encodeStart(NbtOps.INSTANCE, template).getOrThrow();
+        assertEquals(template, Part.CODEC.parse(NbtOps.INSTANCE, nbt).getOrThrow());
         var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
         try {
-            BakedPart.STREAM_CODEC.encode(buffer, template);
+            Part.STREAM_CODEC.encode(buffer, template);
             buffer.writeInt(123);
-            var synced = BakedPart.STREAM_CODEC.decode(buffer);
+            var synced = Part.STREAM_CODEC.decode(buffer);
             assertEquals(template.rcs(), synced.rcs());
             assertEquals(23, synced.properties().wheelTorque(), 0);
             assertEquals(123, buffer.readInt());
         } finally {
             buffer.release();
         }
+    }
+
+    @Test
+    public void rejectsOldBlockGeometryAndScaleWithoutPartialParts() {
+        var part = decode("""
+                {"name": "Panel", "size": [2, 1, 2], "connectors": [], "engines": [], "properties": {}}
+                """).createPart().getOrThrow();
+        var saved = Part.CODEC.encodeStart(JsonOps.INSTANCE, part).getOrThrow().getAsJsonObject();
+        assertTrue(saved.has("size"));
+        assertFalse(saved.has("scale"));
+        assertFalse(saved.has("blocks"));
+
+        var oldTemplate = saved.deepCopy();
+        oldTemplate.remove("size");
+        oldTemplate.add("blocks", JsonParser.parseString("""
+                [{"pos": [0, 0, 0], "state": {"Name": "minecraft:iron_block"}}]
+                """));
+        assertTrue(Part.CODEC.parse(JsonOps.INSTANCE, oldTemplate).resultOrPartial().isEmpty());
+        oldTemplate.remove("name");
+        assertTrue(Part.CODEC.parse(JsonOps.INSTANCE, oldTemplate).resultOrPartial().isEmpty());
+
+        saved.addProperty("scale", 0.5);
+        assertTrue(Part.CODEC.parse(JsonOps.INSTANCE, saved).resultOrPartial().isEmpty());
     }
 
     private static PartTemplate decode(String json) {

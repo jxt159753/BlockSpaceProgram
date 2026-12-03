@@ -1,7 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.part;
 
 import com.mojang.serialization.JsonOps;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart.StructureBlock;
+import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -81,7 +81,7 @@ public class TankCavitiesTest {
     }
 
     private static PartSummary summarize(Map<BlockPos, BlockState> blocks) {
-        return PartSummary.calculate(blocks.entrySet().stream().map(entry -> new StructureBlock(entry.getKey(), entry.getValue())).toList(),
+        return PartSummary.calculateHull(blocks.entrySet().stream().map(entry -> new HullBlock(entry.getKey(), entry.getValue())).toList(),
                 state -> null, state -> {
                     if (state.is(Blocks.IRON_BLOCK)) {
                         return new TankWallProperties(FUEL, 100);

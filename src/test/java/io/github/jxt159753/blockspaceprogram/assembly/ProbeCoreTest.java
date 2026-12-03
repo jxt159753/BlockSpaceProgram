@@ -1,7 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import com.mojang.serialization.JsonOps;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import java.util.BitSet;
@@ -79,42 +78,18 @@ public class ProbeCoreTest {
     }
 
     @Test
-    public void bakedCoreCanBeBlueprintRootAndHasNoSeat() {
-        var core = BakedPart.bake(block(Blocks.IRON_BLOCK)).orElseThrow();
-        var placement = ShipPlacement.place(new ShipDesign(List.of(), List.of(), 1), core, null);
-        assertNull(placement.error());
-        var blueprint = placement.design();
-        var saved = ShipDesign.CODEC.encodeStart(JsonOps.INSTANCE, blueprint).getOrThrow();
-        var loaded = ShipDesign.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow();
-        var root = loaded.nodes().getFirst();
-        assertEquals(Set.of(PartType.PROBE_CORE), root.part().types());
-        assertTrue(root.isCommandNode());
-        assertEquals(0, ShipSeat.count(root));
-        assertEquals(500, root.wheelTorque(4_000), 0);
-        assertEquals(50, root.properties().controlPower(), 0);
-
-        var legacy = BakedPart.CODEC.encodeStart(JsonOps.INSTANCE, core).getOrThrow().getAsJsonObject();
-        legacy.getAsJsonObject("properties").remove("control_power");
-        assertEquals(0, BakedPart.CODEC.parse(JsonOps.INSTANCE, legacy).getOrThrow().properties().controlPower(), 0);
-    }
-
-    @Test
-    public void storesOnlyNonSeatCorePowerInBothSummaries() {
+    public void storesOnlyNonSeatCorePowerInHullSummary() {
         var structure = Map.of(BlockPos.ZERO, Blocks.IRON_BLOCK.defaultBlockState(),
                 BlockPos.ZERO.east(), Blocks.COPPER_BLOCK.defaultBlockState(),
                 BlockPos.ZERO.west(), Blocks.OAK_STAIRS.defaultBlockState(),
                 BlockPos.ZERO.below(), Blocks.STONE.defaultBlockState());
-        var baked = BakedPart.bake(structure).orElseThrow();
         var hull = HullRegion.capture(structure, BlockPos.ZERO);
-        assertEquals(Set.of(PartType.PROBE_CORE, PartType.COMMAND_POD), baked.types());
-        assertEquals(baked.types(), hull.summary().types());
-        assertEquals(65, baked.properties().controlPower(), 0);
+        assertEquals(Set.of(PartType.PROBE_CORE, PartType.COMMAND_POD), hull.summary().types());
         assertEquals(65, hull.summary().properties().controlPower(), 0);
         assertEquals(1, ShipSeat.count(ShipDesign.Node.hull(hull, BlockPos.ZERO)));
 
         var previous = dataMaps.put(propertiesMap, properties(100));
         try {
-            assertEquals(115, BakedPart.bake(structure).orElseThrow().properties().controlPower(), 0);
             assertEquals(115, HullRegion.capture(structure, BlockPos.ZERO).summary().properties().controlPower(), 0);
             var saved = HullRegion.CODEC.encodeStart(JsonOps.INSTANCE, hull).getOrThrow().getAsJsonObject();
             assertEquals(65, HullRegion.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow()

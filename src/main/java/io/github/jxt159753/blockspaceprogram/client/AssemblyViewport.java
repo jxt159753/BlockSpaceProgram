@@ -141,7 +141,7 @@ final class AssemblyViewport {
                     || design.isMarkerUsed(hit.node(), i)) {
                 continue;
             }
-            AABB face = node.transform(connector.modelFace(node.part().scale()));
+            AABB face = node.transform(connector.modelFace());
             double distance = Math.sqrt(face.distanceToSqr(hit.position()));
             if (distance < nearest) {
                 nearest = distance;
@@ -269,7 +269,7 @@ final class AssemblyViewport {
 
     private static void renderConnector(PoseStack pose, VertexConsumer lines, ShipDesign.Node node, PartConnector connector, int color) {
         Direction normal = node.pose().rotation().rotate(connector.normal());
-        AABB face = node.transform(connector.modelFace(node.part().scale()))
+        AABB face = node.transform(connector.modelFace())
                 .move(Vec3.atLowerCornerOf(normal.getNormal()).scale(0.012));
         renderBox(pose, lines, face.inflate(0.002), color);
     }
@@ -280,16 +280,12 @@ final class AssemblyViewport {
     }
 
     static void renderPart(ShipDesign.Node node, PoseStack pose, MultiBufferSource buffers, int light) {
-        renderPart(node, pose, buffers, light, false);
-    }
-
-    static void renderPart(ShipDesign.Node node, PoseStack pose, MultiBufferSource buffers, int light, boolean animatedLegs) {
         pose.pushPose();
         applyPartPose(node, pose);
         if (node.shell() != null) {
             PartMeshRenderer.renderShell(node.shell(), pose, buffers, light);
         } else {
-            PartMeshRenderer.render(node.part(), pose, buffers, light, animatedLegs);
+            PartMeshRenderer.render(node.part(), pose, buffers, light);
         }
         pose.popPose();
     }

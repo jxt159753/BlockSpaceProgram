@@ -51,12 +51,12 @@ public final class ModularEngines {
         return state.getBlockHolder().getData(PROFILES);
     }
 
-    static List<PartEngine> bake(List<BakedPart.StructureBlock> blocks) {
+    static List<PartEngine> bake(List<HullBlock> blocks) {
         return bake(blocks, state -> state.getBlock() instanceof NozzleSegmentBlock
                 ? state.getValue(BlockStateProperties.FACING) : null, ModularEngines::profile);
     }
 
-    static List<PartEngine> bake(List<BakedPart.StructureBlock> blocks, Function<BlockState, Direction> nozzleFacing,
+    static List<PartEngine> bake(List<HullBlock> blocks, Function<BlockState, Direction> nozzleFacing,
             Function<BlockState, Chamber> profiles) {
         var segments = new HashMap<BlockPos, Direction>();
         var chambers = new HashMap<BlockPos, BlockState>();
@@ -152,7 +152,7 @@ public final class ModularEngines {
         }
 
         public Component message() {
-            return Component.translatable("block.blockspaceprogram.baking_table.chamber_square_" + nozzleSide);
+            return Component.translatable("assembly.blockspaceprogram.hull_chamber_square_" + nozzleSide);
         }
     }
 

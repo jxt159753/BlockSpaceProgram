@@ -2,7 +2,7 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 
 import com.mojang.math.OctahedralGroup;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
+import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -38,7 +38,7 @@ public final class WorldPartPlacement {
 
     public record Preview(List<Placement> placements, @Nullable String error) {}
 
-    public static Preview onBlock(Player player, ItemStack stack, BakedPart part, BlockPos clicked, Direction face) {
+    public static Preview onBlock(Player player, ItemStack stack, Part part, BlockPos clicked, Direction face) {
         AABB local = part.localBounds();
         Vec3 centered = new Vec3(
                 clicked.getX() + (1 - local.getXsize()) / 2 + face.getStepX() * (1 + local.getXsize()) / 2,
@@ -54,7 +54,7 @@ public final class WorldPartPlacement {
         return new Preview(List.of(placement), obstruction(player.level(), bounds, Set.of()));
     }
 
-    static InteractionResult placeOnBlock(UseOnContext context, Player player, BakedPart part) {
+    static InteractionResult placeOnBlock(UseOnContext context, Player player, Part part) {
         Preview preview = onBlock(player, context.getItemInHand(), part, context.getClickedPos(), context.getClickedFace());
         if (preview.error() != null) {
             if (!context.getLevel().isClientSide) {
@@ -75,8 +75,8 @@ public final class WorldPartPlacement {
         return InteractionResult.sidedSuccess(context.getLevel().isClientSide);
     }
 
-    public static Preview attached(Player player, PlacedPartEntity target, BakedPart part, Vec3 hit, Options options) {
-        BakedPart targetPart = target.part();
+    public static Preview attached(Player player, PlacedPartEntity target, Part part, Vec3 hit, Options options) {
+        Part targetPart = target.part();
         if (targetPart == null || options.turns() < 0 || options.turns() > 3) {
             return new Preview(List.of(), "target");
         }
@@ -170,7 +170,7 @@ public final class WorldPartPlacement {
             double time = target.point(connector.center()).subtract(start).dot(outward) / speed;
             if (time >= 0 && time < distance) {
                 Vec3 point = start.add(ray.scale(time));
-                if (target.transform(connector.modelFace(target.part().scale())).distanceToSqr(point) < 1.0E-8) {
+                if (target.transform(connector.modelFace()).distanceToSqr(point) < 1.0E-8) {
                     distance = time;
                     nearest = new MarkerHit(i, point);
                 }
@@ -181,7 +181,7 @@ public final class WorldPartPlacement {
 
     static void placeAttached(ServerPlayer player, PlacedPartEntity target, InteractionHand hand, Vec3 hit, Options options) {
         ItemStack stack = player.getItemInHand(hand);
-        BakedPart part = stack.is(BlockSpaceProgram.BAKED_PART.get()) ? stack.get(BlockSpaceProgram.PART_DATA) : null;
+        Part part = stack.is(BlockSpaceProgram.PART.get()) ? stack.get(BlockSpaceProgram.PART_DATA) : null;
         if (part == null || player.isSecondaryUseActive() || !WorldAssembly.canUse(player, target)) {
             return;
         }
@@ -264,7 +264,7 @@ public final class WorldPartPlacement {
 
     @Nullable
     private static PlacedPartEntity spawnPart(ServerLevel level, Player player, InteractionHand hand,
-            BakedPart part, Placement placement) {
+            Part part, Placement placement) {
         var entity = PlacedPartEntity.create(level, player.getItemInHand(hand), placement.origin(), placement.rotation());
         if (!level.addFreshEntity(entity)) {
             report(player, "world_part_spawn");
@@ -308,7 +308,7 @@ public final class WorldPartPlacement {
         // Entities are indexed by their position at the corner of the part.
         var wrapping = WorldWrapping.in(level);
         Vec3 center = box.getCenter();
-        for (Entity entity : level.getEntitiesOfClass(Entity.class, box.inflate(BakedPart.MAX_EXTENT), other ->
+        for (Entity entity : level.getEntitiesOfClass(Entity.class, box.inflate(Part.MAX_EXTENT), other ->
                 !other.isRemoved() && !other.isSpectator() && !excluded.contains(other)
                         && wrapping.nearestCopy(center, other.getBoundingBox()).intersects(box))) {
             if (entity instanceof PlacedPartEntity part && part.isPickable()) {

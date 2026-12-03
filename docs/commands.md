@@ -34,4 +34,4 @@
 
 `/bsp_ship remove` 可以查找各维度内已加载的飞船，也能删除没有实体的轨道记录。座位上有玩家时会拒绝删除。命令直接执行，服务端脚本可以取消。未安装 Sable 时也可以删除静态飞船。 [删除飞船](vab.md#删除飞船) · [删除事件](flight-kubejs.md#飞船删除事件)
 
-设施 ID 为 `baking_table`、`assembly_table` 和 `launch_pad`，等级从 1 开始。基准场景为 `empty`、`armor_stands`、`parts` 和 `all`。飞船状态为 `landed` 或 `drifting`，后者需要 Sable。 [设施等级与上限](facility.md) · [性能基准命令](benchmark.md) · [地表颜色图](sky.md)
+设施 ID 为 `assembly_table` 和 `launch_pad`，等级从 1 开始。基准场景为 `empty`、`armor_stands`、`parts` 和 `all`。飞船状态为 `landed` 或 `drifting`，后者需要 Sable。 [设施等级与上限](facility.md) · [性能基准命令](benchmark.md) · [地表颜色图](sky.md)

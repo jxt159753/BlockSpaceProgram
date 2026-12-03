@@ -2,7 +2,7 @@ package io.github.jxt159753.blockspaceprogram.collision;
 
 import com.mojang.math.OctahedralGroup;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout.Cell;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
+import io.github.jxt159753.blockspaceprogram.part.PartFixtures;
 import io.github.jxt159753.blockspaceprogram.part.ProceduralTank;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import java.util.Arrays;
@@ -14,8 +14,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.DyeColor;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.fml.loading.LoadingModList;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -32,42 +30,29 @@ public class ShipCollisionLayoutTest {
     }
 
     @Test
-    public void leavesHollowCabinAndDoorEmptyWithoutLosingMass() {
-        Map<BlockPos, BlockState> structure = new HashMap<>();
-        var door = new BlockPos(3, 1, 0);
-        for (BlockPos pos : BlockPos.betweenClosed(0, 0, 0, 6, 6, 6)) {
-            if (pos.getX() == 0 || pos.getX() == 6 || pos.getY() == 0 || pos.getY() == 6
-                    || pos.getZ() == 0 || pos.getZ() == 6) {
-                structure.put(pos.immutable(), Blocks.SMOOTH_STONE.defaultBlockState());
-            }
-        }
-        structure.remove(door);
-        structure.remove(door.above());
-        var part = BakedPart.bake(structure).orElseThrow();
-        var layout = ShipCollisionLayout.rasterize(part, BlockPos.ZERO, OctahedralGroup.IDENTITY);
-        assertEquals(216, layout.size());
-        assertEquals(structure.keySet(), layout.keySet());
-        assertFalse(layout.containsKey(new BlockPos(3, 3, 3)));
-        assertFalse(layout.containsKey(door));
-        var cells = new HashMap<BlockPos, Cell>();
-        double mass = part.properties().mass();
-        ShipCollisionLayout.addPart(cells, layout, mass);
-        assertEquals(mass, cells.values().stream().mapToDouble(Cell::mass).sum(), 1e-9);
+    public void fillsEveryCellOfATemplateBoxAndPreservesItsMass() {
+        var part = PartFixtures.box(new BlockPos(2, 1, 2));
+        var cells = ShipCollisionLayout.rasterize(part, BlockPos.ZERO, OctahedralGroup.IDENTITY);
+        var full = new Cell(BlockPos.ZERO, new BlockPos(4, 4, 4), 0.25);
+        assertEquals(Map.of(BlockPos.ZERO, full, BlockPos.ZERO.east(), full,
+                BlockPos.ZERO.south(), full, BlockPos.ZERO.east().south(), full), cells);
+        var ship = new HashMap<BlockPos, Cell>();
+        ShipCollisionLayout.addPart(ship, cells, part.properties().mass());
+        assertEquals(part.properties().mass(), ship.values().stream().mapToDouble(Cell::mass).sum(), 1e-9);
     }
 
     @Test
-    public void clipsRotatedCubesAndCountsVolumeBeforeEnclosingDisjointPieces() {
+    public void clipsRotatedTemplateBoxAtQuarterBlockOffsets() {
         var halfTurn = Arrays.stream(OctahedralGroup.values()).filter(rotation -> ShipCollisionLayout.isRotation(rotation)
                 && rotation.rotate(Direction.EAST) == Direction.WEST && rotation.rotate(Direction.UP) == Direction.UP)
                 .findFirst().orElseThrow();
-        var slab = Blocks.SMOOTH_STONE_SLAB.defaultBlockState();
-        var part = BakedPart.bake(Map.of(BlockPos.ZERO, slab, new BlockPos(2, 0, 0), slab))
-                .orElseThrow().withScale(0.5F);
-        var layout = ShipCollisionLayout.rasterize(part, new BlockPos(1, 0, 2), halfTurn);
+        var part = PartFixtures.box(new BlockPos(1, 1, 1));
+        var cells = ShipCollisionLayout.rasterize(part, new BlockPos(1, 0, 2), halfTurn);
         assertEquals(Map.of(
-                new BlockPos(-2, 0, 0), new Cell(new BlockPos(3, 0, 0), new BlockPos(4, 2, 2), 0.25),
-                new BlockPos(-1, 0, 0), new Cell(BlockPos.ZERO, new BlockPos(4, 2, 2), 0.5),
-                BlockPos.ZERO, new Cell(BlockPos.ZERO, new BlockPos(1, 2, 2), 0.25)), layout);
+                new BlockPos(-1, 0, -1), new Cell(new BlockPos(1, 0, 2), new BlockPos(4, 4, 4), 0.375),
+                new BlockPos(-1, 0, 0), new Cell(new BlockPos(1, 0, 0), new BlockPos(4, 4, 2), 0.375),
+                new BlockPos(0, 0, -1), new Cell(new BlockPos(0, 0, 2), new BlockPos(1, 4, 4), 0.125),
+                BlockPos.ZERO, new Cell(BlockPos.ZERO, new BlockPos(1, 4, 2), 0.125)), cells);
     }
 
     @Test

@@ -91,7 +91,7 @@ public final class NoseConeBlock extends Block {
         return context.getClickedFace() == Direction.UP && !state.canBeReplaced() && !state.is(BlockSpaceProgram.HULL_BOUNDARY)
                 && !isMarker(state) && !(state.getBlock() instanceof InterstageShroudBlock)
                 && (!FairingPanelBlock.isPanel(state) || FairingPanelBlock.isSmooth(state))
-                && BakingTableBlock.canCopyBlock(level, below, state)
+                && HullBlock.canCapture(level, below, state)
                 ? defaultBlockState() : null;
     }
 

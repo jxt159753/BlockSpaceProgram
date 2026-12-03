@@ -4,9 +4,9 @@ import com.mojang.math.OctahedralGroup;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart.StructureBlock;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
+import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartSummary;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
@@ -23,7 +23,6 @@ import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -47,11 +46,11 @@ public final class HullRegion {
     private final LongSet cells;
     private final AABB bounds;
     private final double mass;
-    private final List<StructureBlock> commandSeats;
-    @Nullable private final StructureBlock probeCore;
+    private final List<HullBlock> commandSeats;
+    @Nullable private final HullBlock probeCore;
 
-    private HullRegion(Storage storage, LongSet cells, AABB bounds, double mass, List<StructureBlock> commandSeats,
-            @Nullable StructureBlock probeCore) {
+    private HullRegion(Storage storage, LongSet cells, AABB bounds, double mass, List<HullBlock> commandSeats,
+            @Nullable HullBlock probeCore) {
         this.storage = storage;
         this.cells = cells;
         this.bounds = bounds;
@@ -66,7 +65,7 @@ public final class HullRegion {
 
     static HullRegion capture(Map<BlockPos, BlockState> structure, BlockPos origin, Vec3 selection) {
         var blocks = structure.keySet().stream().sorted()
-                .map(pos -> new StructureBlock(pos.subtract(origin), visibleState(structure.get(pos)))).toList();
+                .map(pos -> new HullBlock(pos.subtract(origin), visibleState(structure.get(pos)))).toList();
         var summary = PartSummary.calculateHull(blocks).orElseThrow(() -> new IllegalStateException("Invalid hull properties"));
         var palette = new ArrayList<Material>();
         var lookup = new HashMap<BlockState, Integer>();
@@ -116,8 +115,8 @@ public final class HullRegion {
         AABB box = null;
         double total = 0;
         double fuel = 0;
-        var seats = new ArrayList<StructureBlock>();
-        StructureBlock core = null;
+        var seats = new ArrayList<HullBlock>();
+        HullBlock core = null;
         for (int i = 0; i < positions.size(); i++) {
             int material = indices.getInt(i);
             long position = positions.getLong(i);
@@ -129,10 +128,10 @@ public final class HullRegion {
             fuel += block.fuelCapacity();
             var pos = BlockPos.of(position);
             if (block.commandSeat()) {
-                seats.add(new StructureBlock(pos, block.state()));
+                seats.add(new HullBlock(pos, block.state()));
             }
             if (core == null && PartType.isProbeCore(block.state())) {
-                core = new StructureBlock(pos, block.state());
+                core = new HullBlock(pos, block.state());
             }
             var cell = new AABB(pos);
             box = box == null ? cell : box.minmax(cell);
@@ -171,11 +170,11 @@ public final class HullRegion {
         return storage.summary().orElse(null);
     }
 
-    List<StructureBlock> commandSeats() {
+    List<HullBlock> commandSeats() {
         return commandSeats;
     }
 
-    @Nullable StructureBlock probeCore() {
+    @Nullable HullBlock probeCore() {
         return probeCore;
     }
 
@@ -207,9 +206,9 @@ public final class HullRegion {
         var palette = storage.palette().stream()
                 .map(material -> new Material(material.state().rotate(rotation), material.mass(), material.fuelCapacity(),
                         material.commandSeat())).toList();
-        var seats = commandSeats.stream().map(seat -> new StructureBlock(
+        var seats = commandSeats.stream().map(seat -> new HullBlock(
                 seat.pos().rotate(rotation).offset(shift), seat.state().rotate(rotation))).toList();
-        var core = probeCore == null ? null : new StructureBlock(
+        var core = probeCore == null ? null : new HullBlock(
                 probeCore.pos().rotate(rotation).offset(shift), probeCore.state().rotate(rotation));
         return new HullRegion(new Storage(palette, LongList.of(positions), storage.indices(),
                 storage.summary().map(summary -> summary.rotateYaw(axes))), new LongOpenHashSet(positions),
