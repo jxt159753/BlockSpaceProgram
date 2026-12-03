@@ -15,6 +15,8 @@ public interface ShipFlightControl {
 
     void setThrottle(ThrottleMode mode, double target);
 
+    void setEngines(boolean enabled);
+
     void setAxes(double pitch, double yaw, double roll);
 
     void setRcs(boolean enabled);
@@ -79,7 +81,7 @@ public interface ShipFlightControl {
 
     record Telemetry(UUID shipId, ResourceLocation dimension, Vec3 position, Vec3 velocity, double altitude,
                      Attitude attitude, Vec3 angularVelocity, double mass, double fuel, double electric, double thrust,
-                     double availableThrust, double gravity, double thrustToWeight, double throttle, int stage,
+                     double availableThrust, double gravity, double thrustToWeight, double throttle, boolean enginesOn, int stage,
                      AttitudeMode attitudeMode, ThrottleMode throttleMode, Vec3 axes, boolean landed,
                      @Nullable PlanetFlightProperties planet, double verticalSpeed, boolean rcs, Vec3 translation,
                      LandingLegStatus landingLegs) {}

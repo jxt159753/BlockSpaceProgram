@@ -19,6 +19,9 @@ public final class ShipServerConfig {
     public static final ModConfigSpec.DoubleValue COMMAND_POD_WHEEL_TORQUE;
     static final ModConfigSpec.DoubleValue ATTITUDE_STOP_DEGREES;
     static final ModConfigSpec.DoubleValue ATTITUDE_RATE_CAP_DEGREES_PER_SECOND;
+    static final ModConfigSpec.DoubleValue THROTTLE_TAP_STEP;
+    static final ModConfigSpec.DoubleValue THROTTLE_HOLD_DELAY_SECONDS;
+    static final ModConfigSpec.DoubleValue THROTTLE_HOLD_RATE;
     static final ModConfigSpec.DoubleValue FUEL_TRANSFER_RATE;
     static final ModConfigSpec.DoubleValue IMPACT_PENETRATION_SECONDS;
     public static final ModConfigSpec.BooleanValue ALLOW_RETURN_HOME;
@@ -61,6 +64,12 @@ public final class ShipServerConfig {
                 .defineInRange("attitude_stop_degrees", 10.0, 0.1, 180.0);
         ATTITUDE_RATE_CAP_DEGREES_PER_SECOND = builder.comment("Maximum assisted angular speed, in degrees per second.")
                 .defineInRange("attitude_rate_cap_degrees_per_second", 30.0, 0.1, 180.0);
+        THROTTLE_TAP_STEP = builder.comment("Throttle fraction added or removed with each press, from 0 to 1.")
+                .defineInRange("throttle_tap_step", 0.01, 0.0, 1.0);
+        THROTTLE_HOLD_DELAY_SECONDS = builder.comment("Game seconds before a held throttle key repeats, from 0 to 5.")
+                .defineInRange("throttle_hold_delay_seconds", 0.25, 0.0, 5.0);
+        THROTTLE_HOLD_RATE = builder.comment("Throttle fraction added or removed per game second after the hold delay, from 0 to 10.")
+                .defineInRange("throttle_hold_rate", 0.5, 0.0, 10.0);
         FUEL_TRANSFER_RATE = builder.comment("Manual fuel transfer rate in kilograms per game second.")
                 .defineInRange("fuel_transfer_rate", 100.0, 0.01, Double.MAX_VALUE);
         IMPACT_PENETRATION_SECONDS = builder.comment("Multiply excess normal impact speed by this many seconds to get penetration depth in metres.",

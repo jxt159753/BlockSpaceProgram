@@ -85,6 +85,8 @@ public final class AssembledShipEntity extends Entity {
             AssembledShipEntity.class, EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<Boolean> RCS_ENABLED = SynchedEntityData.defineId(
             AssembledShipEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> ENGINES_ON = SynchedEntityData.defineId(
+            AssembledShipEntity.class, EntityDataSerializers.BOOLEAN);
 
     private final ShipFlightControls flightControls = new ShipFlightControls();
     @Nullable
@@ -123,6 +125,7 @@ public final class AssembledShipEntity extends Entity {
         builder.define(THROTTLE_MODE, ShipFlightControl.ThrottleMode.MANUAL.ordinal());
         builder.define(FLIGHT_EFFECTS, new CompoundTag());
         builder.define(RCS_ENABLED, false);
+        builder.define(ENGINES_ON, true);
     }
 
     @Nullable
@@ -500,7 +503,7 @@ public final class AssembledShipEntity extends Entity {
     }
 
     public BitSet firingEngines() {
-        return BitSet.valueOf(entityData.get(FLIGHT_EFFECTS).getByteArray(FIRING_ENGINES));
+        return enginesOn() ? BitSet.valueOf(entityData.get(FLIGHT_EFFECTS).getByteArray(FIRING_ENGINES)) : new BitSet();
     }
 
     /** Quantized openings by nozzle index. Missing entries are closed. */
@@ -581,6 +584,10 @@ public final class AssembledShipEntity extends Entity {
         return entityData.get(RCS_ENABLED);
     }
 
+    public boolean enginesOn() {
+        return entityData.get(ENGINES_ON);
+    }
+
     void setFlightStatus(float fuel, double electric, int stage, boolean rcsEnabled) {
         entityData.set(THROTTLE, (int) Math.round(100 * flightControls.throttle()));
         entityData.set(FUEL, fuel);
@@ -589,6 +596,7 @@ public final class AssembledShipEntity extends Entity {
         entityData.set(ATTITUDE_MODE, flightControls.attitudeMode().ordinal());
         entityData.set(THROTTLE_MODE, flightControls.throttleMode().ordinal());
         entityData.set(RCS_ENABLED, rcsEnabled);
+        entityData.set(ENGINES_ON, flightControls.enginesOn());
     }
 
     void acceptFlightInput(ServerPlayer pilot, int keys) {
@@ -745,7 +753,8 @@ public final class AssembledShipEntity extends Entity {
                 && (fromHull ? flight.mount(pilot, seat) : pilot.startRiding(this))) {
             player.displayClientMessage(Component.translatable("flight.blockspaceprogram.controls",
                     Component.keybind("key.blockspaceprogram.throttle_up"), Component.keybind("key.blockspaceprogram.throttle_down"),
-                    Component.keybind("key.blockspaceprogram.cutoff"), Component.keybind("key.jump")), true);
+                    Component.keybind("key.blockspaceprogram.cutoff"), Component.keybind("key.blockspaceprogram.toggle_engines"),
+                    Component.keybind("key.jump")), true);
             return InteractionResult.CONSUME;
         }
         return InteractionResult.PASS;

@@ -120,6 +120,8 @@ public final class SableShipFlight implements ShipFlightControl {
     private double previousHandoffY;
     private int keys;
     private int pressedKeys;
+    private int throttleUpPresses;
+    private int throttleDownPresses;
     private boolean stageRequested;
     private final Vector3d nonGravityAcceleration = new Vector3d();
     private boolean staging;
@@ -742,6 +744,8 @@ public final class SableShipFlight implements ShipFlightControl {
         var next = replacement.activeFlight();
         next.keys = keys;
         next.pressedKeys = pressedKeys;
+        next.throttleUpPresses = throttleUpPresses;
+        next.throttleDownPresses = throttleDownPresses;
         next.stageRequested = stageRequested;
         try {
             next.inheritHandoffControls(controls, rotation, after.orientation());
@@ -1267,8 +1271,11 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     void updateInput(int keys, long gameTime) {
-        pressedKeys |= keys & ~this.keys;
-        this.keys = keys;
+        int held = keys & ~THROTTLE_PRESSES;
+        pressedKeys |= held & ~this.keys;
+        this.keys = held;
+        throttleUpPresses += Integer.bitCount(keys & THROTTLE_UP_PRESS);
+        throttleDownPresses += Integer.bitCount(keys & THROTTLE_DOWN_PRESS);
         inputExpiresAt = gameTime + INPUT_TIMEOUT;
     }
 
@@ -1281,6 +1288,8 @@ public final class SableShipFlight implements ShipFlightControl {
     private void clearInput() {
         keys = 0;
         pressedKeys = 0;
+        throttleUpPresses = 0;
+        throttleDownPresses = 0;
         controls.clearPilot();
         inputExpiresAt = Long.MIN_VALUE;
     }
@@ -1360,7 +1369,8 @@ public final class SableShipFlight implements ShipFlightControl {
         if (now >= inputExpiresAt) {
             keys = releaseHeldKeys(keys);
             pressedKeys = 0;
-            return;
+            throttleUpPresses = 0;
+            throttleDownPresses = 0;
         }
         if ((pressedKeys & ALIGN_MANEUVER) != 0) {
             var mode = controls.toggledManeuverMode();
@@ -1375,19 +1385,33 @@ public final class SableShipFlight implements ShipFlightControl {
         if ((pressedKeys & CYCLE_THROTTLE) != 0) {
             switch (controls.throttleMode()) {
                 case MANUAL, DIRECT -> setThrottle(ThrottleMode.VERTICAL_SPEED, motion().velocity().y);
-                case VERTICAL_SPEED -> setThrottle(ThrottleMode.THRUST_TO_WEIGHT, telemetry().thrustToWeight());
+                case VERTICAL_SPEED -> {
+                    var reading = telemetry();
+                    double target = reading.thrustToWeight();
+                    if (!reading.enginesOn() && reading.gravity() > 0) {
+                        target = reading.throttle() * reading.availableThrust() / (reading.mass() * reading.gravity());
+                    }
+                    setThrottle(ThrottleMode.THRUST_TO_WEIGHT, target);
+                }
                 case THRUST_TO_WEIGHT -> setThrottle(ThrottleMode.MANUAL, 0);
             }
         }
         if ((pressedKeys & TOGGLE_RCS) != 0) {
             controls.setRcs(!controls.rcsEnabled());
         }
+        if ((pressedKeys & TOGGLE_ENGINES) != 0) {
+            setEngines(!controls.enginesOn());
+        }
         if ((pressedKeys & TOGGLE_LANDING_LEGS) != 0) {
             setLandingLegs(!state.landingLegs().deploying(state.damagedParts()));
         }
-        controls.tickPilot(keys | (pressedKeys & CUTOFF));
+        controls.tickPilot(keys | (pressedKeys & CUTOFF), throttleUpPresses, throttleDownPresses, GAME_TICK_SECONDS,
+                ShipServerConfig.THROTTLE_TAP_STEP.get(), ShipServerConfig.THROTTLE_HOLD_DELAY_SECONDS.get(),
+                ShipServerConfig.THROTTLE_HOLD_RATE.get());
         stageRequested |= (pressedKeys & STAGE) != 0;
         pressedKeys = 0;
+        throttleUpPresses = 0;
+        throttleDownPresses = 0;
     }
 
     void syncStatus(boolean newFlightState) {
@@ -1417,7 +1441,7 @@ public final class SableShipFlight implements ShipFlightControl {
         return new Telemetry(ship.getUUID(), level.dimension().location(), WorldWrapping.in(level).fold(motion.center()), motion.velocity(),
                 y - (planet == null ? 0 : planet.seaLevel()), attitude, motion.angularVelocity(),
                 mass, state.remainingFuel(), state.remainingElectric(), thrust, state.availableThrust().length(), gravity,
-                gravity > 0 ? thrust / (mass * gravity) : 0, controls.throttle(), state.stage(),
+                gravity > 0 ? thrust / (mass * gravity) : 0, controls.throttle(), controls.enginesOn(), state.stage(),
                 controls.attitudeMode(), controls.throttleMode(), vec(controls.axes()), landed, planet, motion.velocity().y,
                 controls.rcsEnabled(), vec(controls.resolveTranslation(keys)), state.landingLegs().status(state.damagedParts()));
     }
@@ -1425,6 +1449,14 @@ public final class SableShipFlight implements ShipFlightControl {
     @Override
     public void setThrottle(ThrottleMode mode, double target) {
         controls.setThrottle(mode, target);
+    }
+
+    @Override
+    public void setEngines(boolean enabled) {
+        controls.setEngines(enabled);
+        if (!enabled) {
+            thrust = 0;
+        }
     }
 
     @Override
@@ -1816,6 +1848,8 @@ public final class SableShipFlight implements ShipFlightControl {
 
         next.keys = keys;
         next.pressedKeys = pressedKeys;
+        next.throttleUpPresses = throttleUpPresses;
+        next.throttleDownPresses = throttleDownPresses;
         next.stageRequested = stageRequested;
         next.inputExpiresAt = inputExpiresAt;
         next.airborne = airborne;
@@ -2279,7 +2313,7 @@ public final class SableShipFlight implements ShipFlightControl {
         }
         var rcsImpulse = new Vector3d();
         var rcsMoment = new Vector3d();
-        var depletion = state.burn(throttle, Math.min(1, pressure), seconds, impulse, moment,
+        var depletion = state.burn(controls.enginesOn() ? throttle : 0, Math.min(1, pressure), seconds, impulse, moment,
                 rcs == null ? List.of() : rcs.firings(), rcsImpulse, rcsMoment);
         fuelDepleted |= depletion.fuel();
         electricDepleted |= depletion.electric();

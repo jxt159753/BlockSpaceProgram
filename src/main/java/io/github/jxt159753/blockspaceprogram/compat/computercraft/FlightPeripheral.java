@@ -103,6 +103,7 @@ public final class FlightPeripheral implements IPeripheral {
         result.put("gravity", data.gravity());
         result.put("thrustToWeight", data.thrustToWeight());
         result.put("throttle", data.throttle());
+        result.put("engines", data.enginesOn());
         result.put("stage", data.stage() + 1);
         result.put("attitudeMode", data.attitudeMode().id());
         result.put("throttleMode", data.throttleMode().id());
@@ -160,6 +161,11 @@ public final class FlightPeripheral implements IPeripheral {
             throw new LuaException("Throttle must be between 0 and 1");
         }
         commandFlight(computer).setThrottle(ThrottleMode.DIRECT, throttle);
+    }
+
+    @LuaFunction(mainThread = true)
+    public final void setEngines(IComputerAccess computer, boolean on) throws LuaException {
+        commandFlight(computer).setEngines(on);
     }
 
     @LuaFunction(mainThread = true)

@@ -142,13 +142,63 @@ public class ShipFlightControlsTest {
     }
 
     @Test
+    public void throttleCountsConsecutiveAndMultipleShortTaps() {
+        var controls = new ShipFlightControls();
+        for (int i = 0; i < 10; i++) {
+            tickPilot(controls, 0, 1, 0);
+        }
+        assertEquals(0.10, controls.resolveThrottle(0, 0, 0, 0, 0), 1e-9);
+        tickPilot(controls, 0, 0, 3);
+        assertEquals(0.07, controls.resolveThrottle(0, 0, 0, 0, 0), 1e-9);
+        tickPilot(controls, 0, 0, 8);
+        assertEquals(0, controls.resolveThrottle(0, 0, 0, 0, 0), 0);
+    }
+
+    @Test
+    public void heldThrottleWaitsThenRampsAtTheConfiguredRate() {
+        var controls = new ShipFlightControls();
+        tickPilot(controls, THROTTLE_UP, 1, 0);
+        for (int tick = 1; tick <= 5; tick++) {
+            tickPilot(controls, THROTTLE_UP, 0, 0);
+            assertEquals(0.01, controls.resolveThrottle(THROTTLE_UP, 0, 0, 0, 0), 1e-9);
+        }
+        for (int tick = 6; tick < 45; tick++) {
+            tickPilot(controls, THROTTLE_UP, 0, 0);
+            assertEquals(0.01 + (tick - 5) * 0.025, controls.resolveThrottle(THROTTLE_UP, 0, 0, 0, 0), 1e-9);
+        }
+        tickPilot(controls, THROTTLE_UP, 0, 0);
+        assertEquals(1, controls.resolveThrottle(THROTTLE_UP, 0, 0, 0, 0), 0);
+        tickPilot(controls, THROTTLE_DOWN, 0, 1);
+        assertEquals(0.99, controls.resolveThrottle(THROTTLE_DOWN, 0, 0, 0, 0), 1e-9);
+        tickPilot(controls, THROTTLE_DOWN, 0, 0);
+        assertEquals(0.99, controls.resolveThrottle(THROTTLE_DOWN, 0, 0, 0, 0), 1e-9);
+    }
+
+    @Test
+    public void holdCountsOnlyTheFractionOfATickAfterTheDelay() {
+        var controls = new ShipFlightControls();
+        controls.tickPilot(THROTTLE_UP, 1, 0, 0.05, 0.02, 0.12, 0.8);
+        for (int i = 0; i < 3; i++) {
+            controls.tickPilot(THROTTLE_UP, 0, 0, 0.05, 0.02, 0.12, 0.8);
+        }
+        assertEquals(0.044, controls.resolveThrottle(THROTTLE_UP, 0, 0, 0, 0), 1e-9);
+        controls.tickPilot(THROTTLE_UP, 1, 0, 0.05, 0.02, 0.12, 0.8);
+        controls.tickPilot(THROTTLE_UP, 0, 0, 0.05, 0.02, 0.12, 0.8);
+        assertEquals(0.064, controls.resolveThrottle(THROTTLE_UP, 0, 0, 0, 0), 1e-9);
+    }
+
+    @Test
     public void pilotThrottleOverrideResumesAutomationAndCutoffCancelsIt() {
         var controls = new ShipFlightControls();
         controls.setThrottle(DIRECT, 0.6);
         assertEquals(0.6, controls.resolveThrottle(0, 0, 0, 0, 0), 0);
-        controls.tickPilot(THROTTLE_DOWN);
-        assertEquals(0.55, controls.resolveThrottle(THROTTLE_DOWN, 0, 0, 0, 0), 1e-9);
-        controls.clearPilot();
+        tickPilot(controls, THROTTLE_DOWN, 0, 1);
+        assertEquals(0.59, controls.resolveThrottle(THROTTLE_DOWN, 0, 0, 0, 0), 1e-9);
+        tickPilot(controls, 0, 0, 0);
+        assertEquals(0.6, controls.resolveThrottle(0, 0, 0, 0, 0), 0);
+        tickPilot(controls, 0, 0, 1);
+        assertEquals(0.59, controls.resolveThrottle(0, 0, 0, 0, 0), 1e-9);
+        tickPilot(controls, 0, 0, 0);
         assertEquals(0.6, controls.resolveThrottle(0, 0, 0, 0, 0), 0);
         assertEquals(0, controls.resolveThrottle(CUTOFF, 0, 0, 0, 0), 0);
         assertEquals(MANUAL, controls.throttleMode());
@@ -159,29 +209,57 @@ public class ShipFlightControlsTest {
     public void expiredPilotInputReleasesHeldKeysAndKeepsManualThrottle() {
         var controls = new ShipFlightControls();
         for (int i = 0; i < 8; i++) {
-            controls.tickPilot(THROTTLE_UP);
+            tickPilot(controls, 0, 1, 0);
         }
-        int latched = STAGE | CYCLE_ATTITUDE | CYCLE_THROTTLE | TOGGLE_RCS | TOGGLE_LANDING_LEGS | ALIGN_MANEUVER;
+        int latched = STAGE | CYCLE_ATTITUDE | CYCLE_THROTTLE | TOGGLE_RCS | TOGGLE_LANDING_LEGS
+                | ALIGN_MANEUVER | TOGGLE_ENGINES;
         int keys = releaseHeldKeys(latched | PITCH_UP | YAW_LEFT | ROLL_RIGHT | TRANSLATE_FORWARD
-                | THROTTLE_UP | THROTTLE_DOWN | CUTOFF);
+                | THROTTLE_UP | THROTTLE_DOWN | CUTOFF | THROTTLE_UP_PRESS | THROTTLE_DOWN_PRESS);
         assertEquals(latched, keys);
-        assertEquals(0.4, controls.resolveThrottle(keys, 0, 0, 0, 0), 1e-9);
+        tickPilot(controls, keys, 0, 0);
+        assertEquals(0.08, controls.resolveThrottle(keys, 0, 0, 0, 0), 1e-9);
         assertEquals(MANUAL, controls.throttleMode());
 
-        controls.tickPilot(THROTTLE_DOWN);
-        assertEquals(0.35, controls.resolveThrottle(THROTTLE_DOWN, 0, 0, 0, 0), 1e-9);
+        tickPilot(controls, THROTTLE_DOWN, 0, 1);
+        assertEquals(0.07, controls.resolveThrottle(THROTTLE_DOWN, 0, 0, 0, 0), 1e-9);
     }
 
     @Test
     public void clearingPilotAfterDismountCutsManualThrottle() {
         var controls = new ShipFlightControls();
-        controls.tickPilot(THROTTLE_UP);
-        assertEquals(0.05, controls.resolveThrottle(0, 0, 0, 0, 0), 1e-9);
+        tickPilot(controls, 0, 1, 0);
+        assertEquals(0.01, controls.resolveThrottle(0, 0, 0, 0, 0), 1e-9);
 
         controls.clearPilot();
         assertEquals(0, controls.throttle(), 0);
         assertEquals(0, controls.resolveThrottle(0, 0, 0, 0, 0), 0);
         assertEquals(MANUAL, controls.throttleMode());
+    }
+
+    @Test
+    public void enginesOffKeepsAutoThrottleAndRcsIndependent() {
+        var controls = new ShipFlightControls();
+        assertTrue(controls.enginesOn());
+        assertEquals(0, controls.throttle(), 0);
+        controls.setEngines(false);
+        controls.setRcs(true);
+        controls.setThrottle(THRUST_TO_WEIGHT, 1.5);
+        assertEquals(0.75, controls.resolveThrottle(0, 0, 0, 0, 2), 1e-9);
+        assertFalse(controls.requestsThrust(0));
+        assertEquals(1, controls.resolveTranslation(TRANSLATE_RIGHT).x, 0);
+        controls.setEngines(true);
+        assertTrue(controls.requestsThrust(0));
+
+        controls.setEngines(false);
+        tickPilot(controls, CUTOFF, 0, 0);
+        assertEquals(MANUAL, controls.throttleMode());
+        assertEquals(0, controls.throttle(), 0);
+        assertFalse(controls.enginesOn());
+        assertTrue(controls.rcsEnabled());
+    }
+
+    private static void tickPilot(ShipFlightControls controls, int keys, int upPresses, int downPresses) {
+        controls.tickPilot(keys, upPresses, downPresses, 0.05, 0.01, 0.25, 0.5);
     }
 
     @Test
@@ -209,14 +287,20 @@ public class ShipFlightControlsTest {
         var source = new ShipFlightControls();
         var heading = ShipFlightControls.heading(15, 5, -8);
         source.setAttitudeMode(HOLD, heading);
-        source.tickPilot(THROTTLE_UP);
+        tickPilot(source, THROTTLE_UP, 1, 0);
+        source.resolveThrottle(THROTTLE_UP, 0, 0, 0, 0);
+        source.setEngines(false);
         var rotation = new Quaterniond().rotationY(1.2);
         var targetHeading = new Quaterniond(rotation).mul(heading);
         var target = new ShipFlightControls();
         target.inheritForHandoff(source, rotation, targetHeading);
 
         assertEquals(HOLD, target.attitudeMode());
-        assertEquals(0.05, target.resolveThrottle(0, 0, 0, 0, 0), 1e-9);
+        assertEquals(0.01, target.throttle(), 1e-9);
+        assertFalse(target.enginesOn());
+        assertFalse(target.requestsThrust(0));
+        tickPilot(target, 0, 0, 0);
+        assertEquals(0.01, target.resolveThrottle(0, 0, 0, 0, 0), 1e-9);
         var still = new Vector3d();
         assertEquals(0, resolve(target, 0, targetHeading, still, still).lengthSquared(), 1e-12);
         var disturbed = new Quaterniond(targetHeading).rotateX(0.1);
