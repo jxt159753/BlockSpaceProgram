@@ -49,7 +49,7 @@ public final class BatchBuildClientTrace {
             for (var candidate : container.getAllSubLevels()) {
                 if (candidate instanceof ClientSubLevel subLevel && subLevel.isFinalized()
                         && REPORTED.add(subLevel.getUniqueId())) {
-                    LogUtils.getLogger().info("BSP342 client player={} body={} {}", minecraft.player.getGameProfile().getName(),
+                    LogUtils.getLogger().info("BSP411 client dimension={} body={} {}", level.dimension().location(),
                             subLevel.getUniqueId(), ShipBuildTrace.contents(subLevel.getPlot()));
                 }
             }

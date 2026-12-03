@@ -41,25 +41,25 @@ abstract class ShipCollisionBodyMixin {
     private static ShipCollisionBody bsp$traceSpawn(ServerLevel level, String name, Map<BlockPos, Cell> cells,
             Map<BlockPos, SolidBlock> hull, List<AirMass> airMass, Vector3dc origin, Quaterniondc orientation,
             Operation<ShipCollisionBody> original) {
-        var sample = ShipBuildTrace.begin("spawn", cells.size(), hull.size());
+        var sample = ShipBuildTrace.beginSpawn(cells.size(), hull.size());
         try {
             var body = original.call(level, name, cells, hull, airMass, origin, orientation);
             sample.log(body);
             return body;
         } finally {
-            ShipBuildTrace.end();
+            ShipBuildTrace.end(sample);
         }
     }
 
     @WrapMethod(method = "restoreBlocks")
     private void bsp$traceRestore(Map<BlockPos, Cell> cells, Map<BlockPos, SolidBlock> hull, List<AirMass> airMass,
             Operation<Void> original) {
-        var sample = ShipBuildTrace.begin("restore", cells.size(), hull.size());
+        var sample = ShipBuildTrace.beginRestore(cells.size(), hull.size());
         try {
             original.call(cells, hull, airMass);
             sample.log(bsp$body());
         } finally {
-            ShipBuildTrace.end();
+            ShipBuildTrace.end(sample);
         }
     }
 
@@ -68,7 +68,7 @@ abstract class ShipCollisionBodyMixin {
             Operation<Void> original) {
         long start = System.nanoTime();
         var sample = ShipBuildTrace.current();
-        if (ShipBuildTrace.BATCH) {
+        if (sample.batch) {
             bsp$fillChunks(positions, cells, hull, sample);
         } else {
             original.call(positions, cells, hull);
@@ -80,14 +80,14 @@ abstract class ShipCollisionBodyMixin {
     private void bsp$assignMass(Map<BlockPos, Cell> cells, Map<BlockPos, SolidBlock> hull, List<AirMass> airMass,
             Operation<Void> original) {
         var sample = ShipBuildTrace.current();
-        if (ShipBuildTrace.BATCH && sample.kind.equals("spawn")) {
+        if (sample.batch) {
             long start = System.nanoTime();
             bsp$body().subLevel().buildMassTracker();
             sample.rebuildMass = System.nanoTime() - start;
         }
         long start = System.nanoTime();
         original.call(cells, hull, airMass);
-        if (ShipBuildTrace.BATCH) {
+        if (sample.batch) {
             var body = bsp$body();
             var subLevel = body.subLevel();
             subLevel.logicalPose().rotationPoint().set(subLevel.getMassTracker().getCenterOfMass());
@@ -152,7 +152,6 @@ abstract class ShipCollisionBodyMixin {
                 tickets.addTicketForSection(level, SectionPos.of(pos, y));
                 pipeline.handleChunkSectionAddition(section, pos.x, y, pos.z, true);
                 sample.sections++;
-                ShipBuildTrace.afterSection(body);
             }
         }
         // Existing sections and blocks with lifecycle callbacks still take the normal write path.
