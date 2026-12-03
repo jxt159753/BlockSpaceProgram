@@ -36,16 +36,20 @@ public final class ShipAssemblerItem extends Item {
             case ROTATE -> Component.translatable("wrench.blockspaceprogram.rotation_settings", settings.mode().label(),
                     settings.scope().label(), settings.direction().label());
             case EXTRUDE -> Component.translatable("wrench.blockspaceprogram.settings", settings.mode().label(), Scope.LAYER.label());
+            case CARRY, DELETE -> settings.mode().label();
             default -> Component.translatable("wrench.blockspaceprogram.settings", settings.mode().label(), settings.scope().label());
         };
-        tooltip.add(summary.withStyle(ChatFormatting.GRAY));
+        tooltip.add(summary.copy().withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("tooltip.blockspaceprogram.ship_assembler.usage.1", Component.keybind(WHEEL_KEY))
                 .withStyle(ChatFormatting.GRAY));
         if (PartTooltips.appendDescription(tooltip, "ship_assembler", 0)) {
-            for (int line = 2; line <= 8; line++) {
+            for (int line = 2; line <= 10; line++) {
                 tooltip.add(PartTooltips.text("ship_assembler.usage." + line));
             }
         } else {
+            if (settings.mode() == Mode.CARRY || settings.mode() == Mode.DELETE) {
+                tooltip.add(PartTooltips.text("ship_assembler.usage." + (settings.mode() == Mode.CARRY ? 9 : 10)));
+            }
             tooltip.add(PartTooltips.detailsHint());
         }
     }

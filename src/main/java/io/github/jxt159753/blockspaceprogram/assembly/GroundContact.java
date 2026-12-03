@@ -41,7 +41,7 @@ final class GroundContact {
                     && point.z() > minZ && point.z() < maxZ;
         }
 
-        private double bottom(Vector3dc up) {
+        double bottom(Vector3dc up) {
             return up.x() * (up.x() >= 0 ? minX : maxX) + up.y() * (up.y() >= 0 ? minY : maxY)
                     + up.z() * (up.z() >= 0 ? minZ : maxZ);
         }
