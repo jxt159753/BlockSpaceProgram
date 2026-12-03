@@ -1,8 +1,8 @@
-package io.github.jxt159753.blockspaceprogram.assembly.mixin;
+package io.github.jxt159753.blockspaceprogram.orbit.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import io.github.jxt159753.blockspaceprogram.assembly.DepartureChunkUnloads;
+import io.github.jxt159753.blockspaceprogram.orbit.DepartureChunkUnloads;
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongSet;
