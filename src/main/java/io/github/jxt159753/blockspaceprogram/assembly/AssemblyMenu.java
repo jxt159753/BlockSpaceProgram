@@ -281,6 +281,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         if (design.hasHull() && editor.settings().anchor() == null) {
             editor = AssemblyDraft.Editor.fromBlueprint(hullGrid());
         }
+        hullGrid().faceConnected();
         refreshTableOptions();
         if (draft.loadFailed()) {
             player.removeData(BlockSpaceProgram.ASSEMBLY_DRAFT);
@@ -626,6 +627,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
                     }
                     design = blueprint;
                     editor = AssemblyDraft.Editor.fromBlueprint(hullGrid());
+                    hullGrid().faceConnected();
                     refreshTableOptions();
                     feedback = "loaded";
                 } else {

@@ -12,6 +12,8 @@ import io.github.jxt159753.blockspaceprogram.part.PartType;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -62,6 +64,7 @@ public final class AssemblyHullEditor {
         private final Map<BlockPos, BlockState> blocks;
         private final Long2IntOpenHashMap owners;
         private final Set<BlockPos> collision;
+        @Nullable private Boolean faceConnected;
 
         public Grid(ShipDesign design) {
             this.design = design;
@@ -197,6 +200,50 @@ public final class AssemblyHullEditor {
             return new Plan(changed, null);
         }
 
+        boolean faceConnected() {
+            if (faceConnected == null) {
+                faceConnected = checkFaceConnectivity();
+            }
+            return faceConnected;
+        }
+
+        private boolean checkFaceConnectivity() {
+            if (owners.size() < 2) {
+                return true;
+            }
+            var remaining = new LongOpenHashSet(owners.keySet());
+            var pending = new LongArrayFIFOQueue();
+            long first = remaining.iterator().nextLong();
+            pending.enqueue(first);
+            remaining.remove(first);
+            while (!pending.isEmpty() && !remaining.isEmpty()) {
+                long position = pending.dequeueLong();
+                for (var side : SIDES) {
+                    long next = BlockPos.offset(position, side);
+                    if (remaining.remove(next)) {
+                        pending.enqueue(next);
+                    }
+                }
+            }
+            return remaining.isEmpty();
+        }
+
+        private boolean additionsTouchHull(Set<BlockPos> edits) {
+            for (var pos : edits) {
+                if (blocks.containsKey(pos)) {
+                    continue;
+                }
+                boolean attached = false;
+                for (var side : SIDES) {
+                    attached |= owners.containsKey(BlockPos.offset(pos.asLong(), side));
+                }
+                if (!attached) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         boolean contains(BlockPos cell) {
             return blocks.containsKey(cell);
         }
@@ -307,8 +354,10 @@ public final class AssemblyHullEditor {
         for (var part : parts.design().nodes()) {
             collisions.addAll(ShipCollisionLayout.rasterize(part.part(), part.pose().origin(), part.pose().rotation()).keySet());
         }
+        // Removals walk the anchor component. An addition touching the old hull preserves its connectivity.
+        boolean faceConnected = removed || blocks.size() == 1 || grid.faceConnected() && grid.additionsTouchHull(edits.keySet());
         var layout = HullAssembly.build(blocks, BlockPos.ZERO, Vec3.atCenterOf(anchor), parts, settings.seams(),
-                DimensionType.Y_SIZE, ShipDesign.MAX_ASSEMBLY_NODES, false, UnaryOperator.identity(),
+                DimensionType.Y_SIZE, ShipDesign.MAX_ASSEMBLY_NODES, false, faceConnected, UnaryOperator.identity(),
                 (marker, shell, cells, blocked) -> {
                     for (var pos : cells) {
                         if (collisions.contains(pos) || !pos.equals(marker) && blocks.containsKey(pos)) {

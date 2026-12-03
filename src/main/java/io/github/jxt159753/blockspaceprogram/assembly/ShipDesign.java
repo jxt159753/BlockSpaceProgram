@@ -183,7 +183,9 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
     }
 
     int flightLayoutBytes(RegistryAccess registries) {
-        var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), registries, ConnectionType.NEOFORGE);
+        // Each hull cell stores a long position and an int palette index.
+        int capacity = (int) Math.min(MAX_FLIGHT_LAYOUT_BYTES, 1024L + 12L * hullBlockCount());
+        var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(capacity), registries, ConnectionType.NEOFORGE);
         try {
             FLIGHT_STREAM_CODEC.encode(buffer, this);
             return buffer.readableBytes();

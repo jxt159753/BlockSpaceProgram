@@ -117,7 +117,7 @@ public final class HullAssembly {
         }
         var parts = groups.values().stream().flatMap(List::stream).toList();
         var attached = worldParts(parts, contacts, groups, origin, wrapping);
-        var layout = build(structure, start, click, attached, seams, level.getHeight(), ShipDesign.MAX_HULL_NODES, true,
+        var layout = build(structure, start, click, attached, seams, level.getHeight(), ShipDesign.MAX_HULL_NODES, true, true,
                 wrapping::fold, (marker, shell, cells, blocked) ->
                         NoseConeAssembly.findWorldObstructions(level, start, wrapping, marker, shell, cells, blocked));
         var design = layout.design();
@@ -135,8 +135,8 @@ public final class HullAssembly {
     /** Builds the same hull graph for a surveyed world and for an assembly table. */
     static Layout build(Map<BlockPos, BlockState> structure, BlockPos origin, Vec3 selection,
             AttachedParts parts, Map<BlockPos, Axis> seams, int maxHeight, int maxHullNodes, boolean requireCommand,
-            UnaryOperator<BlockPos> displayPosition, NoseConeAssembly.Obstructions obstructions) {
-        var partition = split(structure, origin, seams, maxHeight);
+            boolean faceConnected, UnaryOperator<BlockPos> displayPosition, NoseConeAssembly.Obstructions obstructions) {
+        var partition = split(structure, origin, seams, maxHeight, faceConnected);
         if (partition.regions().size() > maxHullNodes
                 || parts.design().nodes().size() + partition.regions().size() > ShipDesign.MAX_ASSEMBLY_NODES) {
             return Layout.rejected(message("hull_node_limit", maxHullNodes));
@@ -468,12 +468,17 @@ public final class HullAssembly {
     }
 
     static Partition split(Map<BlockPos, BlockState> structure, BlockPos origin, Map<BlockPos, Axis> seams) {
-        return split(structure, origin, seams, DimensionType.Y_SIZE);
+        return split(structure, origin, seams, DimensionType.Y_SIZE, false);
     }
 
     private static Partition split(Map<BlockPos, BlockState> structure, BlockPos origin, Map<BlockPos, Axis> seams,
-            int maxNoseHeight) {
+            int maxNoseHeight, boolean faceConnected) {
         boolean rigidHull = structure.values().stream().distinct().allMatch(state -> structural(state) && separationNormal(state) == null);
+        if (rigidHull && faceConnected && !structure.isEmpty()) {
+            var owners = HashMap.<BlockPos, Integer>newHashMap(structure.size());
+            structure.keySet().forEach(pos -> owners.put(pos, 0));
+            return new Partition(List.of(structure), owners, Map.of(), null);
+        }
         var fairings = rigidHull ? List.<HullFairings.PanelGroup>of() : HullFairings.panelGroups(structure);
         var fairingNoses = new HashSet<BlockPos>();
         fairings.forEach(group -> fairingNoses.addAll(group.attachments().keySet()));
