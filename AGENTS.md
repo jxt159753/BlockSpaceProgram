@@ -76,7 +76,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 地面燃料罐 `storage_tank`（#452）参照 Create 储液箱，相邻的方块自动连成底面 n×n、n 不超过 3 的长方体罐。燃料按液面从罐底算起，存在主控方块实体中。每一块都提供 `Capabilities.FluidHandler.BLOCK`。与 Create 的管道和储液箱互通只靠 NeoForge 的流体能力，不引用 Create 的类。燃料罐在 `#blockspaceprogram:hull_boundary` 中，不会成为飞船的一部分。燃料罐和 `rocket_fuel` 映射的读取放在 `assembly` 包，罐的划分规则是同一个包中的纯计算。
 - 发动机只烧自己所在分离段的燃料，燃料不会自动跨可分离连接流动。电力在分离前全船共享，分离后各部分带走自己零件里的剩余电量。
 - 乘员可以在同一艘船的任意两段之间手动输送燃料，包括跨分级连接和对接连接（#294）。每艘船同时只有一条输送指令，只在运行时保存。输送不改变发动机的供油规则，也不改变装配台按满油计算的 Δv。
-- 电推进同时消耗燃料和电力。燃料按推力和比冲计算消耗，`electric_power` 是满推力时的耗电功率，单位 W。电量耗尽时电推进停止，化学发动机继续工作。
+- 电推进同时消耗燃料和电力。燃料按推力和比冲计算消耗，`electric_power` 是满推力时的耗电功率，单位 W。供电不足时按「电力」一节的结算降额，化学发动机不受影响。
 - `engine_stage` 表示点火级（#117）。每级先分离、再点火。发动机从点火级开始工作，只要仍在船上、没有损坏、有供能，就在后续各级继续工作。
 - 推力按矢量合成。有效推力取正在工作的发动机推力矢量和的模，有效比冲等于合推力除以 g₀ 与总质量流量之积。装配台、轨道层、CC 外设和 KubeJS 事件使用同一套计算。
 - 一个零件可以有多台发动机（#118），每台在自己的喷口位置施力。发动机列表在烘焙或按模板生成零件时写入，之后不随数据包变化。
@@ -86,7 +86,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
   - 每台发动机记录喷口出口面积 `exit_area`，单位 m²，按未缩放的零件坐标计算，决定尾焰的粗细（#219）。零件模板在 `engines` 中按喷口内径填写，旧式喷口和缺省值为 1。
   - 拼装发动机的喷管段拼成完整的 1×1、2×2 或 3×3 正方形时，`exit_area` 按圆口内径计算，等于 π × ((边长 − 0.12) ÷ 2)²（#303）。其他形状取相连的喷管段数。已烘焙的零件保留存档中的面积。
 - 成品发动机由零件模板生成，仍然是烘焙零件，装配、分级、Δv 和碰撞都走同一套流程。成品可以带显示模型，玩家烘焙的零件始终按方块渲染。成品不受烘焙台的尺寸上限限制，装配台和发射台的上限照常生效。
-- 本模组内置五款成品发动机（#302）：`small_engine`、`sea_level_engine`、`medium_engine`、`vacuum_engine` 和 `large_engine`。每款是一种不同的发动机类型，剪影和配色各不相同，新增成品时也不按比例缩放已有模型。`large_engine` 是四燃烧室，模板中有四台发动机。
+- 本模组内置五款化学成品发动机（#302）：`small_engine`、`sea_level_engine`、`medium_engine`、`vacuum_engine` 和 `large_engine`，另有电推进发动机 `ion_engine`（#470）。每款是一种不同的发动机类型，剪影和配色各不相同，新增成品时也不按比例缩放已有模型。`large_engine` 是四燃烧室，模板中有四台发动机。
 - 喷口前方被挡住时，装配台和世界内组装只显示提示，不阻止放置。
 - 私人单人存档中，按轨道数据传播的无人飞船可以在时间加速中持续点火，燃料和电量按实际模拟的点火时长扣除。专用服和开放联机的存档只有 1 倍。
 - 本模组内置的 RCS 方块为四向推力块 `rcs_quad`（#138、#196、#271）。每个喷嘴是零件数据中 `rcs` 列表里的一项。`rcs` 列表与发动机列表一样，在烘焙、按模板生成零件或组装船体时写入。RCS 独立于点火级和主发动机节流。燃料取自喷口所在的分离段，耗电规则与电推进相同。
@@ -94,6 +94,34 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 反作用轮扭矩来自零件的 `wheel_torque` 和指令舱的内置扭矩。前者取自 `part_properties`，默认 0。后者取服务端配置 `[flight]` 的 `command_pod_wheel_torque`（#260），只加给指令座椅所在的节点。`probe_core` 只有 `wheel_torque`，默认 500 N·m（#413）。
 - 内置飞控按每个轴实际可用的角加速度 α 工作（#285、#313）。α 等于可用扭矩除以该轴所需的扭矩，上限 1.5 rad/s²。可用扭矩是反作用轮扭矩，打开 RCS 时再加上 RCS 合力为零时的最大扭矩。RCS 的这部分缓存起来，只在可用喷口变化时重算。飞控是 `assembly` 包中的纯计算，状态只在运行时保存。
 - 手动以外的姿态模式中，姿态键控制转速，松键后多转的角度不超过服务端配置 `[flight]` 的 `attitude_stop_degrees`。新增姿态模式时沿用这条规则。手动模式和 CC 的 `setAxes` 是直接输入，满幅为该轴的 α。
+
+### 电力
+
+- 储电只用 `part_properties` 的 `electric_capacity`（#460），不设专门的电池类型。本模组的电池 `battery`、指令座椅和 `probe_core` 都用这个字段，数据包可以把任何方块设成电池（#468）。
+- 发电有两种。一是 `part_properties` 的 `generator_power`，恒定发电，本模组的核电池 `radioisotope_generator` 用它（#468）。二是可折叠太阳能板 `solar_panel`，按阳光发电（#469）。发电数据在组装船体、烘焙或按模板生成零件时写入节点汇总，之后不随数据包变化，与 `engines` 列表相同。
+- 发电和耗电在同一刻结算，结算是 `assembly` 包中的纯计算（#468）。
+  - 发电先供当刻的耗电，余量按各电池剩余空间的比例充入，充满后舍去。
+  - 发电不够时，差额按各电池的剩余电量比例扣除。
+  - 电池全空时，遥控核心的 `control_power` 优先，其余设备按「剩余发电 ÷ 剩余需求」降额。电推进的推力和燃料消耗、反作用轮的扭矩上限都按这个比例降低。
+  - 发电为 0 且电池全空时，设备完全停止。
+- 装配台的燃烧时间和轨道地图的电量检查只按电池电量计算，不计发电。
+- 反作用轮按出力耗电（#468）。`wheel_power` 是满扭矩时的功率，指令舱内置反作用轮的功率取 `[flight] command_pod_wheel_power`。每刻耗电等于满扭矩功率乘以三个轴中输出比例最大的一轴。反作用轮降额时，α 中反作用轮的部分重算，RCS 部分的缓存不变。
+- 太阳方向和天体遮挡由 `orbit` 包中的纯计算给出，与天空共用 `PlanetFrame`（#469）。`assembly` 定义取阳光的接口，`orbit` 在初始化时注册实现。
+  - 按平行光计算，射线穿过天体球体时为阴影。
+  - 不计地形、建筑、天气和大气衰减。
+  - 没有天体定义的维度没有阳光。
+  - 光强随距离的变化由 #455 决定，在那之前系数为 1。
+- 太阳能板的受光复用六向投影（#469）。建立飞行状态时，按全部展开的几何把翼面栅格化，分别求两面没有被船体方块和碰撞格挡住的面积比例 a₊、a₋。翼面之间不互相遮挡。发电 = Σ 功率 × (a₊ × max(0, n · s) + a₋ × max(0, −n · s))，只计全展开、未折断的太阳能板。
+- 太阳能板以整船为单位收放（#469），按键位为 `ShipFlightInput.TOGGLE_SOLAR_PANELS`。
+  - 展开的太阳能板所在的节点记在一个变长位集中，折断的太阳能板按编号记在另一个变长位集中。两者都存进飞船实体和轨道层快照，随 `FLIGHT_EFFECTS` 同步。
+  - 收放进度只在运行时计算，服务端和客户端共用 `assembly` 包中的纯函数。
+  - 展开或收放途中，动压超过 `max_dynamic_pressure` 时折断。折断不是节点损坏，拆回方块后恢复。
+  - 翼面只在客户端画出，没有碰撞、阻力和再入热流。
+- 按轨道数据传播的飞船同样发电（#468、#469）。
+  - 核电池按这一刻跨过的轨道时间 Δt 计算。
+  - 太阳能板把 Δt 等分取样，样本数为 ⌈Δt ÷ 10 s⌉，上限 64。姿态取快照中保存的值，不按角速度转动。
+  - 物理区中因时间加速而暂停的飞船用同一规则。
+- 发射、就地组装和扳手的「加满」都装满电池。本模组不做地面充电。
 
 ### 驾驶与远程驾驶
 
@@ -111,7 +139,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 远程驾驶（#390、#414）把玩家作为隐身驾驶员挂到核心处的虚拟驾驶位上，复用载人流程，结束时送回原处。不做「玩家留在原地、只切换镜头」，因为客户端只有一个 `ClientLevel`，服务端按玩家位置发送区块和子层级。
 - 遥控会话、返回记录和权限检查放在 `orbit` 包，改写原版行为的 mixin 放在 `orbit/mixin`。虚拟驾驶位放在 `assembly` 包。同队判定由 `facility` 的等级归属接口提供，装 FTB Teams 时由 `compat/ftbteams` 实现。
 - 隐身驾驶员是自定义状态，不切换游戏模式。返回记录在传送前写进玩家数据，状态由它决定。玩家数据不把遥控的飞船存成 `RootVehicle`，玩家上线时先处理返回记录。
-- 开始遥控前发出可取消的 `ShipRemoteControlEvent`。本模组不限制通信距离，距离和中继条件由整合包监听事件实现。核心的 `control_power` 只在遥控期间耗电，默认 0 W。
+- 开始遥控前发出可取消的 `ShipRemoteControlEvent`。本模组不限制通信距离，距离和中继条件由整合包监听事件实现。核心的 `control_power` 只在遥控期间耗电，默认 20 W（#468）。
 
 ### 气动、再入与回收
 
@@ -132,7 +160,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 尾焰、喷流、烟尘、蒸汽、镜头震动和循环音只在客户端生成，代码放在 `client` 包（#184、#186、#187、#188）。服务端只同步物理状态：每台发动机是否产生推力、每个 RCS 喷口的开度，以及飞船所在位置的相对大气密度和动压。这些状态放在飞船实体的 `FLIGHT_EFFECTS` 中，客户端据此推算画面和声音。
 - 发动机和 RCS 先按零件图的节点顺序，再按节点内 `engines` 和 `rcs` 列表的顺序编号。船体节点与零件节点使用同一规则。服务端和客户端用同一套编号，不另传喷口位置。
 - 特效跟随飞船实体。按轨道数据传播的飞船没有实体，也没有特效。
-- 分级分离、开伞和对接锁定的单次音效由服务端在事件发生处播放。爆炸用 `ship_explosion` 网络包通知客户端（#185），粒子、声音和震动都由客户端生成。
+- 分级分离、开伞、对接锁定，以及太阳能板收放和折断的单次音效由服务端在事件发生处播放。爆炸用 `ship_explosion` 网络包通知客户端（#185），粒子、声音和震动都由客户端生成。
 - 尾焰形状和音量按相对大气密度变化。真空中船外听不到声音，本船乘员仍能听到减弱后的声音。
 - 尾焰、喷流这类发光特效不受光照，用叠加混合，侧面轮廓和末端渐隐到透明（#219）。装 Iris 光影时优先用光影包会接管的发光渲染类型，都不可见时才退回 cutout。
 - 超温损坏时在节点中心爆炸（#185），撞击损坏时在接触点爆炸（#264）。爆炸不改变零件图，也不连锁损坏相邻节点。默认只有画面和声音。服务端配置 `[explosions]` 可以分别打开 `damage_entities` 和 `break_blocks`，破坏方块时排除所有 Sable 子层级中的方块。
@@ -182,7 +210,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 
 ### 可选依赖
 
-- Sable 的类只在专门的类中引用，目前是 `SableShipFlight`、`SableHullInteractions`、`SableCollisionCellBlock`、`ShipLandingGear`、`ShipCollisionBody`、`SableCollisionDebugRenderer`、`SableParachuteRenderer`、`SableLandingLegRenderer`、`SableShipCamera`、`SableExhaustRaycast`、`SableShipRendering` 和 `SableShipSounds`。其他代码先用 `ModList.get().isLoaded("sable")` 判断，再调用这些类。
+- Sable 的类只在专门的类中引用，目前是 `SableShipFlight`、`SableHullInteractions`、`SableCollisionCellBlock`、`ShipLandingGear`、`ShipCollisionBody`、`SableCollisionDebugRenderer`、`SableParachuteRenderer`、`SableLandingLegRenderer`、`SableSolarPanelRenderer`、`SableShipCamera`、`SableExhaustRaycast`、`SableShipRendering` 和 `SableShipSounds`。其他代码先用 `ModList.get().isLoaded("sable")` 判断，再调用这些类。
 - 注入 Sable 内部类的 mixin 用 `@Pseudo` 按类名指定目标，不引用 Sable 的类。目前只有 `HandoffPlotVisibilityMixin`，在替身期间隐藏真实船体的子层级（#326）。新增这类 mixin 前，先在 issue 中说明为什么不能用 Sable 的公开接口。
 - 其他模组的联动放在 `compat/<模组 ID>` 包中，入口同样用 `isLoaded` 守住，不拆成单独的 JAR。已规划的有 CC:Tweaked（#42、#44）、Iris（#51、#52）、FTB Teams（#21、#69）、Exotic Worlds（#165）和 Distant Horizons（#298、#319）。
 - 上表中的包不能引用 `compat`。联动的实现由主类在 `isLoaded` 判断后接入。例如 `facility` 定义解析等级归属的接口，装了 FTB Teams 时，主类把它换成 `compat/ftbteams` 中的实现。
@@ -207,7 +235,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 零件属性用数据映射 `data_maps/block/part_properties.json`，天体参数放在 `data/<命名空间>/ship_flight/<维度路径>.json`，修改后可用 `/reload` 生效。
 - 天体外观参数写在 `ship_flight` 文件的 `appearance` 对象中。生物群系的地表颜色用数据映射 `data_maps/worldgen/biome/surface_color.json`。
 - 拼装发动机的推力、耗电和比冲档位用数据映射 `data_maps/block/engine_performance.json`，以燃烧室方块为键。成品发动机的模板放在 `data/<命名空间>/part_template/<名称>.json`，配方类型为 `blockspaceprogram:part_template`。
-- 降落伞和 RCS 的性能参数分别用数据映射 `data_maps/block/parachute_performance.json` 和 `data_maps/block/rcs_performance.json`，以伞包方块和 RCS 方块为键。四向推力块的参数按单个喷嘴计。着陆支架的行程、接地速度上限、伸出长度、外展角和收放时长用数据映射 `data_maps/block/landing_leg_performance.json`，以支腿方块为键（#266、#297）。
+- 降落伞和 RCS 的性能参数分别用数据映射 `data_maps/block/parachute_performance.json` 和 `data_maps/block/rcs_performance.json`，以伞包方块和 RCS 方块为键。四向推力块的参数按单个喷嘴计。着陆支架的行程、接地速度上限、伸出长度、外展角和收放时长用数据映射 `data_maps/block/landing_leg_performance.json`，以支腿方块为键（#266、#297）。太阳能板的功率、翼面长度、收放时长和动压上限用数据映射 `data_maps/block/solar_panel_performance.json`，以太阳能板方块为键（#469）。
 - 流体与燃料的对应用数据映射 `data_maps/fluid/rocket_fuel.json`，以流体为键，字段为 `fuel` 和 `kg_per_mb`（#452）。地面燃料罐的每格容量和最大高度放在服务端配置 `[storage_tank]`。
 - 天体用 `data/<命名空间>/celestial_body/<路径>.json` 定义（#454）。文件 ID 是天体 ID，也是默认的维度 ID。字段包括父天体、半径、引力参数、自转、世界宽度和按档位给出的轨道范围。天体在开服时读取，`/reload` 不重新读取，因为轨道和在轨飞船都依赖它们。轨道按存档的种子生成，按天体 ID 存档。整合包可以用数据包新增天体。
 - 造船扳手能旋转的方块由方块标签 `#blockspaceprogram:wrench_rotatable` 决定（#360）。扳手只改名为 `facing` 的方向属性和名为 `axis` 的轴属性。
