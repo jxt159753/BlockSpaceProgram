@@ -1,0 +1,443 @@
+diff --git a/build.gradle b/build.gradle
+--- a/build.gradle
++++ b/build.gradle
+@@ -217,0 +218,2 @@
++
++apply from: 'experiments/ascent-hitches/ascent-hitches.gradle'
+diff --git a/experiments/ascent-hitches/JfrSamples.java b/experiments/ascent-hitches/JfrSamples.java
+--- a/experiments/ascent-hitches/JfrSamples.java
++++ b/experiments/ascent-hitches/JfrSamples.java
+@@ -5,0 +6 @@
++import java.util.stream.Collectors;
+@@ -27 +28 @@
+-        System.out.println("kind,start_ns,end_ns,thread,top_method,bsp_method,operation,dimension,sections,allocated_bytes");
++        System.out.println("kind,start_ns,end_ns,thread,top_method,bsp_method,operation,dimension,sections,allocated_bytes,server_stack");
+@@ -90 +91,3 @@
+-        System.out.println(kind + "," + start + "," + end + "," + (global ? "" : thread) + "," + top + "," + bsp + "," + terrain);
++        String serverStack = "Server thread".equals(thread) && stack != null
++                ? stack.getFrames().stream().map(JfrSamples::method).collect(Collectors.joining(" -> ")) : "";
++        System.out.println(kind + "," + start + "," + end + "," + (global ? "" : thread) + "," + top + "," + bsp + "," + terrain + "," + serverStack);
+diff --git a/experiments/ascent-hitches/ascent-hitches.gradle b/experiments/ascent-hitches/ascent-hitches.gradle
+--- a/experiments/ascent-hitches/ascent-hitches.gradle
++++ b/experiments/ascent-hitches/ascent-hitches.gradle
+@@ -21,0 +22,5 @@
++    jvmArguments.addAll "-Dbspqa.noMouseGrab=true", "-Dbspqa.run=${providers.gradleProperty('bspqaRun').getOrElse('')}",
++            "-Dbspqa.mode=${providers.gradleProperty('bspqaMode').getOrElse('coast')}",
++            "-Dbspqa.world=${providers.gradleProperty('bspqaWorld').getOrElse(providers.gradleProperty('bspqaRun').getOrElse(''))}",
++            "-Dbspqa.distance=${providers.gradleProperty('bspqaDistance').getOrElse('')}", "-XX:FlightRecorderOptions=stackdepth=128"
++    programArguments.addAll "--width", "854", "--height", "480", "--username", "BSP410"
+diff --git a/experiments/ascent-hitches/java/io/github/jxt159753/bspascenthitches/AscentAutomation.java b/experiments/ascent-hitches/java/io/github/jxt159753/bspascenthitches/AscentAutomation.java
+new file mode 100644
+--- /dev/null
++++ b/experiments/ascent-hitches/java/io/github/jxt159753/bspascenthitches/AscentAutomation.java
+@@ -0,0 +1,267 @@
++package io.github.jxt159753.bspascenthitches;
++
++import com.mojang.logging.LogUtils;
++import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
++import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
++import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight;
++import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode;
++import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.ThrottleMode;
++import io.github.jxt159753.blockspaceprogram.orbit.OrbitalNetworking;
++import java.nio.file.Files;
++import java.nio.file.Path;
++import java.time.Duration;
++import java.util.List;
++import java.util.UUID;
++import net.minecraft.client.Minecraft;
++import net.minecraft.client.gui.screens.TitleScreen;
++import net.minecraft.core.BlockPos;
++import net.minecraft.core.Direction;
++import net.minecraft.server.level.ServerLevel;
++import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.world.Difficulty;
++import net.minecraft.world.InteractionHand;
++import net.minecraft.world.ItemInteractionResult;
++import net.minecraft.world.item.ItemStack;
++import net.minecraft.world.item.Items;
++import net.minecraft.world.level.ChunkPos;
++import net.minecraft.world.level.GameRules;
++import net.minecraft.world.level.GameType;
++import net.minecraft.world.level.Level;
++import net.minecraft.world.level.LevelSettings;
++import net.minecraft.world.level.WorldDataConfiguration;
++import net.minecraft.world.level.block.Block;
++import net.minecraft.world.level.block.Blocks;
++import net.minecraft.world.level.block.entity.ChestBlockEntity;
++import net.minecraft.world.level.levelgen.WorldOptions;
++import net.minecraft.world.level.levelgen.presets.WorldPresets;
++import net.minecraft.world.phys.BlockHitResult;
++import net.minecraft.world.phys.Vec3;
++import net.neoforged.api.distmarker.Dist;
++import net.neoforged.bus.api.EventPriority;
++import net.neoforged.bus.api.SubscribeEvent;
++import net.neoforged.fml.common.EventBusSubscriber;
++import net.neoforged.neoforge.client.event.ClientTickEvent;
++import net.neoforged.neoforge.event.server.ServerStoppingEvent;
++import net.neoforged.neoforge.event.tick.ServerTickEvent;
++import org.slf4j.Logger;
++
++@EventBusSubscriber(modid = AscentHitches.ID, value = Dist.CLIENT)
++public final class AscentAutomation {
++    private static final Logger LOGGER = LogUtils.getLogger();
++    private static final String LABEL = System.getProperty("bspqa.run", "");
++    private static final String MODE = System.getProperty("bspqa.mode", "coast");
++    private static final String WORLD = System.getProperty("bspqa.world", LABEL);
++    private static final int DISTANCE = Integer.getInteger("bspqa.distance", 12);
++    private static final BlockPos PAD = new BlockPos(0, 150, 0);
++    private static final List<BlockPos> TEST_BLOCKS = List.of(
++            new BlockPos(320, 151, 0), new BlockPos(-320, 151, 0),
++            new BlockPos(0, 151, 320), new BlockPos(0, 151, -320),
++            new BlockPos(-112, 151, 112), new BlockPos(112, 151, -112));
++    private static boolean worldOpened;
++    private static boolean positioned;
++    private static boolean stopRequested;
++    private static long warmupStart;
++    private static long ignition;
++    private static long coastStart;
++    private static BlockPos target;
++    private static UUID shipId;
++
++    @SubscribeEvent
++    public static void clientTick(ClientTickEvent.Post event) {
++        var game = Minecraft.getInstance();
++        if (LABEL.isEmpty() || worldOpened || !(game.screen instanceof TitleScreen)) {
++            return;
++        }
++        worldOpened = true;
++        game.options.pauseOnLostFocus = false;
++        game.options.enableVsync().set(false);
++        game.options.framerateLimit().set(120);
++        game.options.renderDistance().set(DISTANCE);
++        game.options.simulationDistance().set(5);
++        game.options.save();
++        var worldFlow = game.createWorldOpenFlows();
++        if (MODE.equals("reopen")) {
++            worldFlow.openWorld(WORLD, () -> fail(new IllegalStateException("Could not reopen " + WORLD)));
++        } else {
++            var settings = new LevelSettings(WORLD, GameType.CREATIVE, false, Difficulty.NORMAL, true,
++                    new GameRules(), WorldDataConfiguration.DEFAULT);
++            worldFlow.createFreshLevel(WORLD, settings, new WorldOptions(67, true, false),
++                    WorldPresets::createNormalWorldDimensions, game.screen);
++        }
++    }
++
++    @SubscribeEvent(priority = EventPriority.LOWEST)
++    public static void serverTick(ServerTickEvent.Post event) {
++        var server = event.getServer();
++        var players = server.getPlayerList().getPlayers();
++        if (LABEL.isEmpty() || stopRequested || players.size() != 1) {
++            return;
++        }
++        var player = players.getFirst();
++        var overworld = server.overworld();
++        var probe = (UnloadProbe) overworld.getChunkSource().chunkMap;
++        try {
++            long now = System.nanoTime();
++            if (MODE.equals("reopen")) {
++                var expected = Files.readString(Path.of(WORLD + "-check.txt")).trim().split(" ");
++                var position = new BlockPos(Integer.parseInt(expected[0]), 151, Integer.parseInt(expected[1]));
++                require(player.level().dimension().equals(BlockSpaceProgram.ORBITAL_SPACE), "Expected orbital player");
++                require(player.getVehicle() instanceof AssembledShipEntity ship
++                        && ship.getUUID().toString().equals(expected[2]) && ship.activeFlight() != null, "Expected mounted ship");
++                verifyTestBlocks(overworld, position);
++                LOGGER.info("BSP410 REOPEN PASS ship={} blocks={}", player.getVehicle().getUUID(), position);
++                stop();
++            } else if (!positioned) {
++                positioned = true;
++                player.getAbilities().flying = true;
++                player.onUpdateAbilities();
++                player.teleportTo(0.5, 151.0, 3.5);
++                player.setYRot(0);
++                player.setXRot(0);
++                warmupStart = now;
++                LOGGER.info("BSP410 WARMUP view={} simulation={}", server.getPlayerList().getViewDistance(),
++                        server.getPlayerList().getSimulationDistance());
++            } else if (ignition == 0) {
++                int edge = DISTANCE - 2;
++                var chunks = overworld.getChunkSource();
++                boolean loaded = chunks.getChunkNow(-edge, 0) != null && chunks.getChunkNow(edge, 0) != null
++                        && chunks.getChunkNow(0, -edge) != null && chunks.getChunkNow(0, edge) != null;
++                if (loaded && now - warmupStart >= Duration.ofSeconds(DISTANCE > 20 ? 35 : 16).toNanos()) {
++                    launch(player);
++                    ignition = System.nanoTime();
++                    LOGGER.info("BSP410 IGNITION view={} simulation={} loaded={}", server.getPlayerList().getViewDistance(),
++                            server.getPlayerList().getSimulationDistance(), chunks.getLoadedChunksCount());
++                } else if (now - warmupStart > Duration.ofMinutes(4).toNanos()) {
++                    throw new IllegalStateException("View-distance chunks did not become ready");
++                }
++            } else if (coastStart == 0) {
++                require(now - ignition < Duration.ofMinutes(4).toNanos(), "No successful ascent");
++                require(player.getVehicle() instanceof AssembledShipEntity, "Player lost ship during ascent");
++                var ship = (AssembledShipEntity) player.getVehicle();
++                var flight = ship.activeFlight();
++                require(flight != null, "No active flight");
++                if (player.level().dimension().equals(BlockSpaceProgram.ORBITAL_SPACE)) {
++                    flight.setThrottle(ThrottleMode.DIRECT, 0);
++                    coastStart = now;
++                    shipId = ship.getUUID();
++                    LOGGER.info("BSP410 CUTOFF ship={} fuel={}", shipId, ship.fuel());
++                } else if (ship.activeStage() == 0 && ship.fuel() <= 455) {
++                    flight.requestStage();
++                }
++            } else if (MODE.equals("coast")) {
++                if (now - coastStart >= Duration.ofSeconds(62).toNanos()) {
++                    LOGGER.info("BSP410 COAST PASS remaining={}", probe.bspqa$unloads());
++                    stop();
++                }
++            } else if (target == null) {
++                if (probe.bspqa$unloads().pendingAfter() > 0) {
++                    target = TEST_BLOCKS.stream().filter(pos -> probe.bspqa$waiting(new ChunkPos(pos).toLong()))
++                            .findFirst().orElse(null);
++                }
++                if (target != null) {
++                    Files.writeString(Path.of(WORLD + "-check.txt"), target.getX() + " " + target.getZ() + " " + shipId);
++                    LOGGER.info("BSP410 {} requesting action for chunk {} with {}", MODE, new ChunkPos(target), probe.bspqa$unloads());
++                    if (MODE.equals("shutdown")) {
++                        stop();
++                    } else {
++                        player.setRespawnPosition(Level.OVERWORLD, target.above(), 0, true, false);
++                        Minecraft.getInstance().execute(OrbitalNetworking::sendReturnHome);
++                    }
++                } else {
++                    require(now - coastStart < Duration.ofSeconds(8).toNanos(), "No test chunk in the backlog");
++                }
++            } else if (MODE.equals("return") && player.level().dimension().equals(Level.OVERWORLD)
++                    && overworld.getChunkSource().getChunkNow(target.getX() >> 4, target.getZ() >> 4) != null) {
++                verifyTestBlocks(overworld, target);
++                require(probe.bspqa$unloads().pendingAfter() + probe.bspqa$unloads().toDropAfter() > 0, "Backlog had drained");
++                LOGGER.info("BSP410 RETURN PASS pos={} remaining={}", player.position(), probe.bspqa$unloads());
++                stop();
++            } else {
++                require(now - coastStart < Duration.ofSeconds(45).toNanos(), "Return did not finish");
++            }
++        } catch (Exception | AssertionError error) {
++            fail(error);
++        }
++    }
++
++    @SubscribeEvent(priority = EventPriority.HIGHEST)
++    public static void serverStopping(ServerStoppingEvent event) {
++        if (MODE.equals("shutdown") && target != null) {
++            var source = event.getServer().overworld();
++            var probe = (UnloadProbe) source.getChunkSource().chunkMap;
++            LOGGER.info("BSP410 SHUTDOWN targetPending={} remaining={}", probe.bspqa$waiting(new ChunkPos(target).toLong()),
++                    probe.bspqa$unloads());
++        }
++    }
++
++    private static void launch(ServerPlayer player) {
++        var level = player.serverLevel();
++        var server = level.getServer();
++        server.getCommands().performPrefixedCommand(player.createCommandSourceStack().withPermission(4),
++                "place template bsp_ascent_hitches:small_powered_pad -2 150 -2");
++        var blueprint = takeBlueprint(level);
++        player.setItemInHand(InteractionHand.MAIN_HAND, blueprint);
++        var hit = new BlockHitResult(Vec3.atBottomCenterOf(PAD.above()), Direction.UP, PAD, false);
++        var result = level.getBlockState(PAD).useItemOn(blueprint, level, player, InteractionHand.MAIN_HAND, hit);
++        require(result == ItemInteractionResult.CONSUME, "Pad launch failed: " + result);
++        var ship = SableShipFlight.activeShips(level).stream().filter(s -> s.owner().equals(player.getUUID())).findFirst().orElseThrow();
++        var flight = ship.activeFlight();
++        require(flight != null && flight.board(player), "Could not board");
++        flight.setAttitudeMode(AttitudeMode.HOLD);
++        if (!MODE.equals("coast")) {
++            for (var pos : TEST_BLOCKS) {
++                level.setBlock(pos, Blocks.EMERALD_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
++                var chestPos = pos.east();
++                level.setBlock(chestPos, Blocks.CHEST.defaultBlockState(), Block.UPDATE_ALL);
++                var chest = (ChestBlockEntity) level.getBlockEntity(chestPos);
++                require(chest != null, "Could not place test chest");
++                chest.setItem(0, new ItemStack(Items.DIAMOND, 37));
++            }
++        }
++        require(AscentHitches.start(LABEL, player), "Could not start trace");
++        flight.setThrottle(ThrottleMode.DIRECT, 1);
++    }
++
++    private static ItemStack takeBlueprint(ServerLevel level) {
++        for (var pos : BlockPos.betweenClosed(PAD.offset(-2, 0, -2), PAD.offset(2, 4, 2))) {
++            if (level.getBlockEntity(pos) instanceof ChestBlockEntity chest) {
++                for (int slot = 0; slot < chest.getContainerSize(); slot++) {
++                    if (chest.getItem(slot).is(BlockSpaceProgram.SHIP_BLUEPRINT.get())) {
++                        return chest.removeItem(slot, 1);
++                    }
++                }
++            }
++        }
++        throw new IllegalStateException("No blueprint in the sample pad");
++    }
++
++    private static void verifyTestBlocks(ServerLevel level, BlockPos pos) {
++        require(level.getBlockState(pos).is(Blocks.EMERALD_BLOCK), "Emerald block mismatch at " + pos);
++        require(level.getBlockEntity(pos.east()) instanceof ChestBlockEntity chest
++                && chest.getItem(0).is(Items.DIAMOND) && chest.getItem(0).getCount() == 37, "Chest mismatch at " + pos);
++    }
++
++    private static void require(boolean condition, String message) {
++        if (!condition) {
++            throw new IllegalStateException(message);
++        }
++    }
++
++    private static void fail(Throwable error) {
++        LOGGER.error("BSP410 FAIL", error);
++        stop();
++    }
++
++    private static void stop() {
++        stopRequested = true;
++        AscentHitches.stop();
++        var game = Minecraft.getInstance();
++        game.execute(() -> {
++            if (game.level != null) {
++                game.level.disconnect();
++            }
++            game.disconnect();
++            game.stop();
++        });
++    }
++}
+diff --git a/experiments/ascent-hitches/java/io/github/jxt159753/bspascenthitches/AscentTrace.java b/experiments/ascent-hitches/java/io/github/jxt159753/bspascenthitches/AscentTrace.java
+--- a/experiments/ascent-hitches/java/io/github/jxt159753/bspascenthitches/AscentTrace.java
++++ b/experiments/ascent-hitches/java/io/github/jxt159753/bspascenthitches/AscentTrace.java
+@@ -114 +114 @@
+-                    fuel, stage, throttle));
++                    fuel, stage, throttle, ((UnloadProbe) server.overworld().getChunkSource().chunkMap).bspqa$unloads()));
+@@ -133 +133 @@
+-                    + "fuel_kg,stage,throttle_percent\n");
++                    + "fuel_kg,stage,throttle_percent,drop_start,pending_start,ready_peak,drop_end,pending_end,ready_end,unload_ns\n");
+@@ -137 +137,4 @@
+-                        + sample.fuel + "," + sample.stage + "," + sample.throttle + "\n");
++                        + sample.fuel + "," + sample.stage + "," + sample.throttle + "," + sample.unload.toDrop()
++                        + "," + sample.unload.pending() + "," + sample.unload.readyPeak()
++                        + "," + sample.unload.toDropAfter() + "," + sample.unload.pendingAfter()
++                        + "," + sample.unload.readyAfter() + "," + sample.unload.workNanos() + "\n");
+@@ -156 +159 @@
+-            double speed, float pressure, float fuel, int stage, int throttle) {}
++            double speed, float pressure, float fuel, int stage, int throttle, UnloadProbe.Sample unload) {}
+diff --git a/experiments/ascent-hitches/java/io/github/jxt159753/bspascenthitches/UnloadProbe.java b/experiments/ascent-hitches/java/io/github/jxt159753/bspascenthitches/UnloadProbe.java
+new file mode 100644
+--- /dev/null
++++ b/experiments/ascent-hitches/java/io/github/jxt159753/bspascenthitches/UnloadProbe.java
+@@ -0,0 +1,10 @@
++package io.github.jxt159753.bspascenthitches;
++
++public interface UnloadProbe {
++    Sample bspqa$unloads();
++
++    boolean bspqa$waiting(long chunk);
++
++    record Sample(int toDrop, int pending, int readyPeak, int toDropAfter, int pendingAfter, int readyAfter,
++            long workNanos) {}
++}
+diff --git a/experiments/ascent-hitches/java/io/github/jxt159753/bspascenthitches/mixin/NoMouseGrabMixin.java b/experiments/ascent-hitches/java/io/github/jxt159753/bspascenthitches/mixin/NoMouseGrabMixin.java
+new file mode 100644
+--- /dev/null
++++ b/experiments/ascent-hitches/java/io/github/jxt159753/bspascenthitches/mixin/NoMouseGrabMixin.java
+@@ -0,0 +1,17 @@
++package io.github.jxt159753.bspascenthitches.mixin;
++
++import net.minecraft.client.MouseHandler;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.injection.At;
++import org.spongepowered.asm.mixin.injection.Inject;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
++
++@Mixin(MouseHandler.class)
++abstract class NoMouseGrabMixin {
++    @Inject(method = "grabMouse", at = @At("HEAD"), cancellable = true)
++    private void bspqa$noMouseGrab(CallbackInfo callback) {
++        if (Boolean.getBoolean("bspqa.noMouseGrab")) {
++            callback.cancel();
++        }
++    }
++}
+diff --git a/experiments/ascent-hitches/java/io/github/jxt159753/bspascenthitches/mixin/UnloadProbeMixin.java b/experiments/ascent-hitches/java/io/github/jxt159753/bspascenthitches/mixin/UnloadProbeMixin.java
+new file mode 100644
+--- /dev/null
++++ b/experiments/ascent-hitches/java/io/github/jxt159753/bspascenthitches/mixin/UnloadProbeMixin.java
+@@ -0,0 +1,75 @@
++package io.github.jxt159753.bspascenthitches.mixin;
++
++import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
++import io.github.jxt159753.bspascenthitches.AscentHitches;
++import io.github.jxt159753.bspascenthitches.UnloadProbe;
++import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
++import it.unimi.dsi.fastutil.longs.LongSet;
++import java.util.Queue;
++import java.util.function.BooleanSupplier;
++import net.minecraft.server.level.ChunkHolder;
++import net.minecraft.server.level.ChunkMap;
++import net.minecraft.server.level.ServerLevel;
++import net.minecraft.world.level.Level;
++import org.spongepowered.asm.mixin.Final;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Shadow;
++import org.spongepowered.asm.mixin.Unique;
++import org.spongepowered.asm.mixin.injection.At;
++import org.spongepowered.asm.mixin.injection.Inject;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
++
++@Mixin(ChunkMap.class)
++abstract class UnloadProbeMixin implements UnloadProbe {
++    @Shadow @Final private ServerLevel level;
++    @Shadow @Final private LongSet toDrop;
++    @Shadow @Final private Long2ObjectLinkedOpenHashMap<ChunkHolder> pendingUnloads;
++    @Shadow @Final private Queue<Runnable> unloadQueue;
++
++    @Unique private long bspqa$start;
++    @Unique private int bspqa$dropping;
++    @Unique private int bspqa$pending;
++    @Unique private int bspqa$peak;
++    @Unique private Sample bspqa$sample = new Sample(0, 0, 0, 0, 0, 0, 0);
++
++    @Inject(method = "processUnloads", at = @At("HEAD"))
++    private void bspqa$start(BooleanSupplier hasTime, CallbackInfo callback) {
++        if (AscentHitches.active() != null && level.dimension().equals(Level.OVERWORLD)) {
++            bspqa$dropping = toDrop.size();
++            bspqa$pending = pendingUnloads.size();
++            bspqa$peak = unloadQueue.size();
++            bspqa$start = System.nanoTime();
++        }
++    }
++
++    @ModifyExpressionValue(method = "processUnloads",
++            at = @At(value = "INVOKE", target = "Ljava/util/Queue;size()I"))
++    private int bspqa$readyBeforeDrain(int ready) {
++        if (bspqa$start != 0) {
++            bspqa$peak = Math.max(bspqa$peak, ready);
++        }
++        return ready;
++    }
++
++    @Inject(method = "processUnloads", at = @At(value = "INVOKE",
++            target = "Lit/unimi/dsi/fastutil/longs/Long2ObjectLinkedOpenHashMap;values()Lit/unimi/dsi/fastutil/objects/ObjectCollection;"))
++    private void bspqa$drained(BooleanSupplier hasTime, CallbackInfo callback) {
++        if (bspqa$start != 0) {
++            long work = System.nanoTime() - bspqa$start;
++            int ready = unloadQueue.size();
++            bspqa$sample = new Sample(bspqa$dropping, bspqa$pending, Math.max(bspqa$peak, ready),
++                    toDrop.size(), pendingUnloads.size(), ready, work);
++            bspqa$start = 0;
++        }
++    }
++
++    @Override
++    public Sample bspqa$unloads() {
++        return bspqa$sample;
++    }
++
++    @Override
++    public boolean bspqa$waiting(long chunk) {
++        return toDrop.contains(chunk) || pendingUnloads.containsKey(chunk);
++    }
++}
+diff --git a/experiments/ascent-hitches/resources/bsp_ascent_hitches.mixins.json b/experiments/ascent-hitches/resources/bsp_ascent_hitches.mixins.json
+--- a/experiments/ascent-hitches/resources/bsp_ascent_hitches.mixins.json
++++ b/experiments/ascent-hitches/resources/bsp_ascent_hitches.mixins.json
+@@ -8 +8,3 @@
+-    "TerrainResetMixin"
++    "TerrainResetMixin",
++    "UnloadProbeMixin",
++    "NoMouseGrabMixin"

@@ -1,0 +1,12 @@
+tick_start_ns,tick_ms,time_after_handoff_s,handoff,overworld_unload_ms,jfr_samples,unload_samples,unload_save_samples,overlapping_gc_ms,most_sampled_methods
+26567114637,115.985,0,true,0.003,1,0,0,0.0,java.util.HashMap$HashIterator.nextNode (1)
+29917082102,144.878,3.234,false,119.097,1,1,1,109.685,com.mojang.serialization.Encoder$1.encode (1)
+31767082369,90.681,5.084,false,8.065,3,1,1,60.313,net.minecraft.world.ticks.SavedTick.save (1) | it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get (1) | net.minecraft.world.level.chunk.PalettedContainer.pack (1)
+33867105193,50.771,7.184,false,39.375,3,1,1,31.288,net.minecraft.world.level.chunk.PalettedContainer.pack (1) | it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap.get (1) | net.minecraft.util.Mth.randomBetweenInclusive (1)
+35567025971,76.789,8.884,false,62.172,2,0,0,47.544,it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap.get (1) | it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get (1)
+36117131558,138.508,9.434,false,4.085,12,0,0,0.0,it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get (7) | it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap.get (2) | net.minecraft.server.level.ServerChunkCache.tickChunks (1) | dev.ryanhcode.sable.physics.impl.rapier.Rapier3D.tick (1)
+36257794263,52.626,9.575,false,5.903,7,1,1,0.0,it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get (5) | it.unimi.dsi.fastutil.objects.Reference2ObjectArrayMap.get (1) | it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap.get (1)
+37267082500,54.065,10.584,false,35.635,4,0,0,30.888,it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get (2) | it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap.get (1) | org.joml.Matrix4d.invertAffine (1)
+38167085675,83.756,11.484,false,4.087,4,1,1,0.0,net.minecraft.util.SimpleBitStorage.unpack (1) | net.minecraft.world.level.storage.DerivedLevelData.getGameRules (1) | net.minecraft.server.level.ServerChunkCache.getChunk (1) | net.minecraft.world.entity.LivingEntity.hasEffect (1)
+38667056681,86.344,11.984,false,4.108,8,0,0,0.0,it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get (1) | net.minecraft.server.level.ServerChunkCache.tickChunks (1) | java.util.IdentityHashMap.get (1) | net.minecraft.world.entity.Entity.getFirstPassenger (1)
+86367168593,62.598,59.684,false,0.001,1,0,0,54.113,it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get (1)

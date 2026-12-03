@@ -1,0 +1,3 @@
+tick_start_ns,tick_ms,time_after_handoff_s,handoff,overworld_unload_ms,jfr_samples,unload_samples,unload_save_samples,overlapping_gc_ms,most_sampled_methods
+26661811716,73.965,0,true,0.004,3,0,0,0.0,net.minecraft.world.level.chunk.PalettedContainer.get (1) | io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight.shipOrientation (1) | net.neoforged.neoforge.server.command.CommandHelper.mergeCommandNode (1)
+28161724944,66.203,1.426,false,59.72,2,1,1,55.982,net.minecraft.world.level.chunk.PalettedContainer.lambda$pack$11 (1) | io.github.jxt159753.blockspaceprogram.orbit.OrbitalSystem.nextCrossing (1)

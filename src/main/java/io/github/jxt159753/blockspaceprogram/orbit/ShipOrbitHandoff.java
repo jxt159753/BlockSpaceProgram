@@ -81,6 +81,10 @@ final class ShipOrbitHandoff {
                         if (!region.enter(data, ship, orbit, motion, frame.dimensionToInertialRotation())) {
                             continue;
                         }
+                        if (level.dimension().equals(Level.OVERWORLD) && level.players().isEmpty()
+                                && OrbitalTimeWarp.isPrivateWorld(server)) {
+                            ((DepartureChunkUnloads) level.getChunkSource().chunkMap).bsp$budgetDepartureUnloads();
+                        }
                     } else {
                         storeFlight(data, ship, motion, orbit, frame.dimensionToInertialRotation());
                     }

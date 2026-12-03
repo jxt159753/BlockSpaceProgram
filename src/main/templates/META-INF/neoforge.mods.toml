@@ -21,6 +21,9 @@ config = "blockspaceprogram.iris.mixins.json"
 [[mixins]]
 config = "blockspaceprogram.assembly.mixins.json"
 
+[[mixins]]
+config = "blockspaceprogram.orbit.server.mixins.json"
+
 [[dependencies.${mod_id}]]
 modId = "neoforge"
 type = "required"
