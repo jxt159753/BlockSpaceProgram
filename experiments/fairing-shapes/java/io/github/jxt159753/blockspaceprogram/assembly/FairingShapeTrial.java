@@ -14,8 +14,7 @@ import io.github.jxt159753.blockspaceprogram.part.FairingShapeProfile.Envelope;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock.Shape;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeProfile;
-import io.github.jxt159753.blockspaceprogram.part.PartConnector;
-import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
+import io.github.jxt159753.blockspaceprogram.part.FairingBaseBlock;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Point;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Quad;
@@ -111,7 +110,7 @@ public final class FairingShapeTrial {
         try {
             Registry.register(registry, BlockSpaceProgram.FUEL_TANK.getId(), new FuelTankBlock(BlockBehaviour.Properties.of()));
             Registry.register(registry, BlockSpaceProgram.FAIRING_BASE.getId(),
-                    new PartConnectorBlock(BlockBehaviour.Properties.of(), PartConnector.Kind.SEPARATION));
+                    new FairingBaseBlock(BlockBehaviour.Properties.of()));
             Registry.register(registry, BlockSpaceProgram.FAIRING_PANEL.getId(), new FairingPanelBlock(BlockBehaviour.Properties.of()));
         } finally {
             registry.freeze();
@@ -160,26 +159,38 @@ public final class FairingShapeTrial {
         var relativeBounds = new AABB(-cargo.width() / 2.0, 0, -cargo.width() / 2.0,
                 cargo.width() / 2.0, 3, cargo.width() / 2.0);
         var tank = SmoothTankHulls.layout(new ShipDesign(List.of(support), List.of(), 1)).shells().getFirst().shell();
-        if (style == null) {
-            var result = EnvelopeFairings.attach(payloadDesign(support, cargo.part(), relativeBounds), cargo.structure(),
-                    BlockPos.ZERO, Map.of());
-            check(result.problem() == null, "Stock envelope rejected its test fixture");
-            var profile = result.design().nodes().getLast().shell().profile();
-            double rise = profile.rings().getFirst().radius() < profile.radius() ? profile.rings().get(1).y() : 0;
-            return new Trial(tank.profile(), tank.baseY(), relativeBounds, result.design(), profile.rings().getFirst().radius(),
-                    profile.radius(), rise, null, null, 1.0);
-        }
-
-        double baseRadius = deckRadius(cargo.structure());
-        double required = FairingShapeProfile.payloadRadius((x, z) ->
-                Math.max(x * relativeBounds.minX, x * relativeBounds.maxX)
-                        + Math.max(z * relativeBounds.minZ, z * relativeBounds.maxZ));
-        var fit = FairingShapeProfile.fit(BASE.getY(), baseRadius, required, 3, style.style(), style.ratio(), style.drag());
-        var bounds = relativeBounds.move(0, fit.floor(), 0);
-        var payload = payloadDesign(support, cargo.part(), bounds);
         var material = ShellMaterial.get(Kind.FAIRING);
-        var profile = originalNose ? fit.originalNose() : fit.profile();
-        double drag = originalNose ? material.dragCoefficient() : fit.drag();
+        AABB bounds;
+        RevolvedProfile profile;
+        double baseRadius, rise, drag;
+        Envelope controls = null;
+        if (style == null) {
+            // Keep the pre-#415 baseline independent of the production envelope fitter.
+            baseRadius = Math.hypot(1.5, 1.5);
+            double radius = Math.max(baseRadius, Math.hypot(relativeBounds.maxX, relativeBounds.maxZ) + 0.25);
+            var body = new ArrayList<RevolvedProfile.Ring>();
+            body.add(new RevolvedProfile.Ring(0, baseRadius));
+            if (radius > baseRadius) {
+                body.add(new RevolvedProfile.Ring(0, radius));
+            }
+            body.add(new RevolvedProfile.Ring(3, radius));
+            profile = FairingShapeProfile.withOriginalNose(new RevolvedProfile(body));
+            bounds = relativeBounds;
+            rise = 0;
+            drag = material.dragCoefficient();
+        } else {
+            baseRadius = deckRadius(cargo.structure());
+            double required = FairingShapeProfile.payloadRadius((x, z) ->
+                    Math.max(x * relativeBounds.minX, x * relativeBounds.maxX)
+                            + Math.max(z * relativeBounds.minZ, z * relativeBounds.maxZ));
+            var fit = FairingShapeProfile.fit(BASE.getY(), baseRadius, required, 3, style.style(), style.ratio(), style.drag());
+            bounds = relativeBounds.move(0, fit.floor(), 0);
+            profile = originalNose ? fit.originalNose() : fit.profile();
+            rise = fit.rise();
+            drag = originalNose ? material.dragCoefficient() : fit.drag();
+            controls = originalNose ? null : fit;
+        }
+        var payload = payloadDesign(support, cargo.part(), bounds);
         var shell = RevolvedShell.create(Kind.FAIRING, profile, new ShellMaterial(material.surfaceDensity(),
                 material.volumeDensity(), material.heatResistance(), drag, material.fuelDensity()));
         var nodes = new ArrayList<>(payload.nodes());
@@ -190,8 +201,8 @@ public final class FairingShapeTrial {
                     new Endpoint(nodes.size(), -1, Direction.DOWN, Vec3.ZERO), true, true, 0));
             nodes.add(new Node(null, pose, -1, -1, null, shell));
         }
-        return new Trial(tank.profile(), tank.baseY(), bounds, new ShipDesign(nodes, links, 1), baseRadius, fit.radius(),
-                fit.rise(), null, originalNose ? null : fit, drag);
+        return new Trial(tank.profile(), tank.baseY(), bounds, new ShipDesign(nodes, links, 1), baseRadius, profile.radius(),
+                rise, null, controls, drag);
     }
 
     private static double deckRadius(Map<BlockPos, BlockState> structure) {

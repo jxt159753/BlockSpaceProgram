@@ -11,9 +11,11 @@ import io.github.jxt159753.blockspaceprogram.orbit.OrbitalShipView;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSystem;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
@@ -81,11 +83,6 @@ public final class ClientOrbitalState {
         return PLANS.computeIfAbsent(ship, ignored -> new ManeuverPlan());
     }
 
-    static List<Burn> maneuvers(UUID ship) {
-        var plan = PLANS.get(ship);
-        return plan == null ? List.of() : plan.burns();
-    }
-
     public static void receiveTrajectory(Optional<FlightTrajectory> sample) {
         var flight = sample.orElse(null);
         if (flight != null) {
@@ -136,6 +133,9 @@ public final class ClientOrbitalState {
 
     static final class ManeuverPlan {
         private List<Burn> burns = List.of();
+        private final Set<Burn> automatic = new HashSet<>();
+        private final Set<Burn> automaticAttempts = new HashSet<>();
+        private final Set<Burn> completed = new HashSet<>();
         // Expired nodes stay at their last predicted position even if the map was closed when time passed.
         private final Map<Burn, OrbitVector> positions = new HashMap<>();
 
@@ -143,9 +143,46 @@ public final class ClientOrbitalState {
             return burns;
         }
 
-        void setBurns(List<Burn> next) {
+        void setBurns(List<Burn> next, @Nullable Burn previous, @Nullable Burn replacement) {
+            if (previous != null && automatic.remove(previous) && replacement != null) {
+                automatic.add(replacement);
+            }
+            if (previous != null && automaticAttempts.remove(previous) && replacement != null) {
+                automaticAttempts.add(replacement);
+            }
             burns = OrbitalMapForecast.chronological(next);
             positions.keySet().retainAll(burns);
+            automatic.retainAll(burns);
+            automaticAttempts.retainAll(burns);
+            completed.retainAll(burns);
+        }
+
+        boolean automatic(Burn burn) {
+            return automatic.contains(burn);
+        }
+
+        boolean canIgniteAutomatically(Burn burn) {
+            return automatic(burn) && !automaticAttempts.contains(burn);
+        }
+
+        void markAutomaticAttempt(Burn burn) {
+            if (automatic(burn)) {
+                automaticAttempts.add(burn);
+            }
+        }
+
+        void toggleAutomatic(Burn burn) {
+            if (!automatic.remove(burn)) {
+                automatic.add(burn);
+            }
+        }
+
+        boolean completed(Burn burn) {
+            return completed.contains(burn);
+        }
+
+        void markCompleted(Burn burn) {
+            completed.add(burn);
         }
 
         @Nullable

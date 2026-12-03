@@ -19,9 +19,18 @@ public final class ShipServerConfig {
     public static final ModConfigSpec.DoubleValue COMMAND_POD_WHEEL_TORQUE;
     static final ModConfigSpec.DoubleValue ATTITUDE_STOP_DEGREES;
     static final ModConfigSpec.DoubleValue ATTITUDE_RATE_CAP_DEGREES_PER_SECOND;
+    static final ModConfigSpec.DoubleValue MANEUVER_IGNITION_DEGREES;
+    static final ModConfigSpec.DoubleValue MANEUVER_BURN_DEGREES;
+    static final ModConfigSpec.DoubleValue THROTTLE_TAP_STEP;
+    static final ModConfigSpec.DoubleValue THROTTLE_HOLD_DELAY_SECONDS;
+    static final ModConfigSpec.DoubleValue THROTTLE_HOLD_RATE;
     static final ModConfigSpec.DoubleValue FUEL_TRANSFER_RATE;
     static final ModConfigSpec.DoubleValue IMPACT_PENETRATION_SECONDS;
+    static final ModConfigSpec.DoubleValue CARRY_MAX_ACCELERATION;
+    static final ModConfigSpec.DoubleValue CARRY_MAX_SPEED;
+    static final ModConfigSpec.DoubleValue CARRY_MAX_HEIGHT;
     public static final ModConfigSpec.BooleanValue ALLOW_RETURN_HOME;
+    public static final ModConfigSpec.BooleanValue ALLOW_REMOTE_CONTROL;
     public static final ModConfigSpec.IntValue MAX_HULL_BLOCKS;
     static final ModConfigSpec.DoubleValue AERO_TORQUE_MULTIPLIER;
     static final ModConfigSpec.DoubleValue DEFAULT_HEAT_RESISTANCE;
@@ -36,6 +45,7 @@ public final class ShipServerConfig {
     private static final ModConfigSpec.DoubleValue ORBIT_ENTRY_DISTANCE;
     private static final ModConfigSpec.DoubleValue ORBIT_EXIT_DISTANCE;
     private static final ModConfigSpec.DoubleValue ORBIT_ENTRY_SPEED;
+    private static final ModConfigSpec.IntValue BATCH_BUILD_MIN_HULL_BLOCKS;
     private static final ModConfigSpec.ConfigValue<String> STAR_SYSTEM_SPACING;
     private static final ModConfigSpec.ConfigValue<String> STAR_SYSTEM_SHAPE;
     private static final ModConfigSpec.ConfigValue<String> STAR_SYSTEM_SEED;
@@ -55,12 +65,23 @@ public final class ShipServerConfig {
         builder.push("flight");
         MAX_REMOTE_SHIPS = builder.comment("Maximum ships kept loaded by a remote flight controller per dimension.")
                 .defineInRange("maxRemoteShips", 8, 0, Integer.MAX_VALUE);
-        COMMAND_POD_WHEEL_TORQUE = builder.comment("Reaction wheel torque per intact command pod in newton-metres.")
+        COMMAND_POD_WHEEL_TORQUE = builder.comment("Reaction wheel torque per intact node with a command seat, in newton-metres.")
                 .defineInRange("command_pod_wheel_torque", 4_000.0, 0.0, Double.MAX_VALUE);
         ATTITUDE_STOP_DEGREES = builder.comment("Braking angle budget for assisted attitude input, in degrees.")
                 .defineInRange("attitude_stop_degrees", 10.0, 0.1, 180.0);
         ATTITUDE_RATE_CAP_DEGREES_PER_SECOND = builder.comment("Maximum assisted angular speed, in degrees per second.")
                 .defineInRange("attitude_rate_cap_degrees_per_second", 30.0, 0.1, 180.0);
+        MANEUVER_IGNITION_DEGREES = builder.comment("Maximum nose error to ignite or resume an automatic maneuver, in degrees (0 to 180).")
+                .defineInRange("maneuver_ignition_degrees", 2.0, 0.0, 180.0);
+        MANEUVER_BURN_DEGREES = builder.comment("Nose error above which an automatic maneuver pauses, in degrees (0 to 180).",
+                        "The effective value is at least maneuver_ignition_degrees.")
+                .defineInRange("maneuver_burn_degrees", 5.0, 0.0, 180.0);
+        THROTTLE_TAP_STEP = builder.comment("Throttle fraction added or removed with each press, from 0 to 1.")
+                .defineInRange("throttle_tap_step", 0.01, 0.0, 1.0);
+        THROTTLE_HOLD_DELAY_SECONDS = builder.comment("Game seconds before a held throttle key repeats, from 0 to 5.")
+                .defineInRange("throttle_hold_delay_seconds", 0.25, 0.0, 5.0);
+        THROTTLE_HOLD_RATE = builder.comment("Throttle fraction added or removed per game second after the hold delay, from 0 to 10.")
+                .defineInRange("throttle_hold_rate", 0.5, 0.0, 10.0);
         FUEL_TRANSFER_RATE = builder.comment("Manual fuel transfer rate in kilograms per game second.")
                 .defineInRange("fuel_transfer_rate", 100.0, 0.01, Double.MAX_VALUE);
         IMPACT_PENETRATION_SECONDS = builder.comment("Multiply excess normal impact speed by this many seconds to get penetration depth in metres.",
@@ -68,6 +89,16 @@ public final class ShipServerConfig {
                 .defineInRange("impact_penetration_seconds", 0.1, 0.0, 1.0);
         ALLOW_RETURN_HOME = builder.comment("Allow players in orbital space or on another celestial body to return to their respawn point.")
                 .define("allow_return_home", true);
+        ALLOW_REMOTE_CONTROL = builder.comment("Allow eligible players to take remote control of ships with a working probe core.")
+                .define("allow_remote_control", true);
+        builder.pop();
+        builder.push("wrench");
+        CARRY_MAX_ACCELERATION = builder.comment("Maximum acceleration when carrying a ship, in metres per second squared.")
+                .defineInRange("carry_max_acceleration", 10.0, 0.1, 100.0);
+        CARRY_MAX_SPEED = builder.comment("Maximum carrying speed in metres per second.")
+                .defineInRange("carry_max_speed", 5.0, 0.1, 32.0);
+        CARRY_MAX_HEIGHT = builder.comment("Maximum target height above the initial grab point, in metres.")
+                .defineInRange("carry_max_height", 16.0, 0.0, 32.0);
         builder.pop();
         builder.push("hull");
         MAX_HULL_BLOCKS = builder.comment("Maximum blocks in a connected hull or fuel tank group.")
@@ -109,6 +140,9 @@ public final class ShipServerConfig {
                 .defineInRange("exitDistance", 1_200.0, 2.0, 4_001.0);
         ORBIT_ENTRY_SPEED = builder.comment("Maximum relative speed in metres per second for entry or merging orbital regions.")
                 .defineInRange("maxEntrySpeed", 40.0, 0.0, 1_000.0);
+        BATCH_BUILD_MIN_HULL_BLOCKS = builder.comment("Minimum hull blocks for batch construction during a crewed Overworld ascent into orbit.",
+                        "0 always uses per-block construction.")
+                .defineInRange("batchBuildMinHullBlocks", 3_000, 0, Integer.MAX_VALUE);
         builder.pop();
         FACILITY = new FacilityConfig(builder, BakedPart.MAX_BLOCKS);
         builder.comment("Star system settings only apply when creating a world.").push("star_system");
@@ -154,6 +188,10 @@ public final class ShipServerConfig {
 
     public static double orbitEntrySpeed() {
         return ORBIT_ENTRY_SPEED.get();
+    }
+
+    public static int batchBuildMinHullBlocks() {
+        return BATCH_BUILD_MIN_HULL_BLOCKS.get();
     }
 
     public static String starSystemSpacing() {

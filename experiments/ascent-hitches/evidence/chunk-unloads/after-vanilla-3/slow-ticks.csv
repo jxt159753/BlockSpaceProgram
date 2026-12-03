@@ -1,0 +1,5 @@
+tick_start_ns,tick_ms,time_after_handoff_s,handoff,overworld_unload_ms,jfr_samples,unload_samples,unload_save_samples,overlapping_gc_ms,most_sampled_methods
+28129097205,95.394,1.41,false,4.069,3,0,0,69.706,net.minecraft.server.level.ServerChunkCache.tickChunks (1) | net.minecraft.world.entity.LivingEntity.calculateFallDamage (1) | net.minecraft.util.SimpleBitStorage.unpack (1)
+28728741039,57.268,2.009,false,9.274,1,0,0,26.61,net.minecraft.world.level.entity.PersistentEntitySectionManager.processPendingLoads (1)
+30328771961,54.134,3.609,false,47.967,0,0,0,33.61,
+50482185640,53.129,23.763,false,0.088,8,0,0,0.0,it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get (3) | net.minecraft.server.level.ServerChunkCache.tickChunks (3) | net.minecraft.world.level.storage.PrimaryLevelData.getGameRules (1) | net.minecraft.advancements.critereon.BlockPredicate.matchesState (1)

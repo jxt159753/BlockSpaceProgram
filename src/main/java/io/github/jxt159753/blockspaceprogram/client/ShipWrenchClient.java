@@ -4,7 +4,10 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.UpdateWrench;
+import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.WrenchCarryState;
+import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.WrenchCarryTarget;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipAssemblerItem;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchExtrusion;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchRotation;
@@ -31,6 +34,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.minecraft.util.FastColor;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
@@ -50,6 +54,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderHighlightEvent;
@@ -70,7 +75,8 @@ public final class ShipWrenchClient {
     private static final int INVALID_COLOR = 0xFFFF4040;
     private static final Direction[] SIDES = Direction.values();
     private static Preview preview;
-    private static boolean dismantlePressed;
+    private static boolean singleUsePressed;
+    @Nullable private static Carry carry;
 
     private ShipWrenchClient() {}
 
@@ -83,7 +89,7 @@ public final class ShipWrenchClient {
     public static void keyInput(InputEvent.Key event) {
         var game = Minecraft.getInstance();
         if (event.getAction() == GLFW.GLFW_RELEASE && game.options.keyUse.matches(event.getKey(), event.getScanCode())) {
-            dismantlePressed = false;
+            singleUsePressed = false;
         }
         if (event.getAction() == GLFW.GLFW_PRESS && WHEEL.matches(event.getKey(), event.getScanCode())) {
             openWheel(game);
@@ -94,7 +100,7 @@ public final class ShipWrenchClient {
     public static void mouseInput(InputEvent.MouseButton.Post event) {
         var game = Minecraft.getInstance();
         if (event.getAction() == GLFW.GLFW_RELEASE && game.options.keyUse.matchesMouse(event.getButton())) {
-            dismantlePressed = false;
+            singleUsePressed = false;
         }
         if (event.getAction() == GLFW.GLFW_PRESS && WHEEL.matchesMouse(event.getButton())) {
             openWheel(game);
@@ -139,11 +145,41 @@ public final class ShipWrenchClient {
             wheel.onClose();
         }
         if (!game.options.keyUse.isDown()) {
-            dismantlePressed = false;
+            singleUsePressed = false;
+        }
+        if (carry != null) {
+            if (!carry.isCurrent(game)) {
+                carry = null;
+            } else {
+                PacketDistributor.sendToServer(new WrenchCarryTarget(carry.state.id(), carry.distance, carry.yawOffset));
+            }
         }
         if (game.hitResult == null || game.hitResult.getType() != HitResult.Type.BLOCK
                 || game.player == null || heldHand(game.player) == null) {
             preview = null;
+        }
+    }
+
+    public static void receiveCarry(WrenchCarryState state) {
+        if (state.distance() > 0 && Minecraft.getInstance().level != null) {
+            carry = new Carry(state, Minecraft.getInstance().level);
+        } else if (carry != null && carry.state.id().equals(state.id())) {
+            carry = null;
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        carry = null;
+        singleUsePressed = false;
+    }
+
+    @SubscribeEvent
+    public static void scroll(InputEvent.MouseScrollingEvent event) {
+        var game = Minecraft.getInstance();
+        if (game.screen == null && carry != null && carry.isCurrent(game) && event.getScrollDeltaY() != 0) {
+            carry.scroll(event.getScrollDeltaY(), game.options.keyShift.isDown());
+            event.setCanceled(true);
         }
     }
 
@@ -203,23 +239,72 @@ public final class ShipWrenchClient {
     }
 
     @SubscribeEvent
-    public static void singleDismantleClick(InputEvent.InteractionKeyMappingTriggered event) {
+    public static void singleWrenchClick(InputEvent.InteractionKeyMappingTriggered event) {
         var game = Minecraft.getInstance();
         if (!event.isUseItem() || game.player == null || game.level == null) {
             return;
         }
-        if (dismantlePressed) {
+        if (singleUsePressed) {
+            event.setSwingHand(false);
+            event.setCanceled(true);
+            return;
+        }
+        if (carry != null && carry.isCurrent(game)) {
+            PacketDistributor.sendToServer(new WrenchCarryTarget(carry.state.id(), 0, carry.yawOffset));
+            singleUsePressed = event.getKeyMapping().isDown();
             event.setSwingHand(false);
             event.setCanceled(true);
             return;
         }
         var stack = game.player.getItemInHand(event.getHand());
-        if (stack.is(BlockSpaceProgram.SHIP_ASSEMBLER.get()) && ShipWrenchSettings.get(stack).mode() == Mode.DISASSEMBLE
-                && (game.hitResult instanceof EntityHitResult entity && entity.getEntity() instanceof AssembledShipEntity
-                        || game.hitResult instanceof BlockHitResult block && block.getType() == HitResult.Type.BLOCK
-                            && ShipAssemblerItem.isHullEditLocked(game.level, block.getBlockPos()))) {
-            // Vanilla repeats use while the button stays down. Dismantling needs two separate presses.
-            dismantlePressed = event.getKeyMapping().isDown();
+        if (stack.is(BlockSpaceProgram.SHIP_ASSEMBLER.get())) {
+            var mode = ShipWrenchSettings.get(stack).mode();
+            boolean target = game.hitResult instanceof EntityHitResult entity && entity.getEntity() instanceof AssembledShipEntity
+                    || game.hitResult instanceof BlockHitResult block && block.getType() == HitResult.Type.BLOCK
+                    && ShipAssemblerItem.isHullEditLocked(game.level, block.getBlockPos());
+            if (mode == Mode.CARRY || (mode == Mode.DISASSEMBLE || mode == Mode.DELETE) && target) {
+                // Vanilla repeats use while the button stays down. Require separate presses.
+                singleUsePressed = event.getKeyMapping().isDown();
+            }
+        }
+    }
+
+    private static final class Carry {
+        final WrenchCarryState state;
+        final ClientLevel level;
+        float distance;
+        float yawOffset;
+        private boolean rotating;
+        private double scrollRemainder;
+
+        Carry(WrenchCarryState state, ClientLevel level) {
+            this.state = state;
+            this.level = level;
+            distance = state.distance();
+        }
+
+        boolean isCurrent(Minecraft game) {
+            if (game.level != level || game.player == null || !game.player.isAlive() || game.getConnection() == null
+                    || !AssemblyNetworking.supportsCarry(game.getConnection())) {
+                return false;
+            }
+            var stack = game.player.getItemInHand(state.hand());
+            return stack.is(BlockSpaceProgram.SHIP_ASSEMBLER.get()) && ShipWrenchSettings.get(stack).mode() == Mode.CARRY;
+        }
+
+        void scroll(double amount, boolean rotate) {
+            if (rotating != rotate) {
+                scrollRemainder = 0;
+                rotating = rotate;
+            }
+            scrollRemainder += amount;
+            int steps = (int) scrollRemainder;
+            scrollRemainder -= steps;
+            if (rotate) {
+                yawOffset = Mth.wrapDegrees(yawOffset + 15.0F * steps);
+            } else {
+                distance = Mth.clamp(distance + steps, 2, 32);
+            }
         }
     }
 

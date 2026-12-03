@@ -2,6 +2,7 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.SolidBlock;
 import io.github.jxt159753.blockspaceprogram.part.BakingTableBlock;
+import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock.Shape;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
@@ -37,9 +38,7 @@ public final class SmoothTankHulls {
             if (node.hull() == null) {
                 continue;
             }
-            var origin = node.hullOrigin();
-            var result = find(visitor -> node.hull().forEachBlock((pos, state) -> visitor.accept(origin.offset(pos), state)));
-            for (var shell : result.shells()) {
+            for (var shell : nodeShells(node)) {
                 shells.add(new HullShell(index, shell));
                 forEachCovered(shell, covered::add);
             }
@@ -47,14 +46,20 @@ public final class SmoothTankHulls {
         return new Layout(List.copyOf(shells), Set.copyOf(covered));
     }
 
+    static List<Shell> nodeShells(ShipDesign.Node node) {
+        var origin = node.hullOrigin();
+        return find(visitor -> node.hull().forEachBlock((pos, state) -> visitor.accept(origin.offset(pos), state))).shells();
+    }
+
     static Map<BlockPos, SolidBlock> plotBlocks(ShipDesign design, Map<BlockPos, SolidBlock> hull) {
-        var covered = layout(design).covered();
+        var covered = new HashSet<>(layout(design).covered());
+        SmoothFairingHulls.forEachCovered(design, covered::add);
         if (covered.isEmpty() && hull.values().stream().noneMatch(block -> NoseConeBlock.isMarker(block.state()))) {
             return hull;
         }
         var blocks = new LinkedHashMap<>(hull);
         covered.forEach(pos -> blocks.computeIfPresent(pos,
-                (cell, block) -> new SolidBlock(block.state().setValue(FuelTankBlock.TANK_SHAPE, Shape.HIDDEN), block.mass())));
+                (cell, block) -> new SolidBlock(block.state().setValue(ConnectedHullBlock.SMOOTH_SHAPE, Shape.HIDDEN), block.mass())));
         blocks.replaceAll((pos, block) -> NoseConeBlock.isVisible(block.state())
                 ? new SolidBlock(block.state().setValue(NoseConeBlock.HIDDEN, true), block.mass()) : block);
         return blocks;
@@ -102,7 +107,7 @@ public final class SmoothTankHulls {
     private static SmoothTankLayout.Result find(Consumer<BiConsumer<BlockPos, BlockState>> blocks) {
         var tanks = new HashMap<Cell, Tank>();
         blocks.accept((pos, state) -> {
-            if (FuelTankBlock.isSmooth(state)) {
+            if (FuelTankBlock.isSmooth(FuelTankBlock.visibleState(state))) {
                 var cell = new Cell(pos.getX(), pos.getY(), pos.getZ());
                 tanks.put(cell, new Tank(state.getValue(FuelTankBlock.COLOR).getTextureDiffuseColor(),
                         FuelTankBlock.isVertical(state)));

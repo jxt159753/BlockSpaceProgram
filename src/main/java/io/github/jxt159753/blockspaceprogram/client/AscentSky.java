@@ -2,6 +2,9 @@ package io.github.jxt159753.blockspaceprogram.client;
 
 /** Height-dependent sky and terrain transitions, in blocks above the profile's sea level. */
 public final class AscentSky {
+    // The vanilla cloud geometry is four blocks thick.
+    private static final double CLOUD_THICKNESS = 4;
+
     private AscentSky() {}
 
     static float globeOpacity(double altitude, double viewDistance, double cloudAltitude, boolean hasAtmosphere) {
@@ -30,6 +33,19 @@ public final class AscentSky {
         double end = Math.min(cloudAltitude + span / 6, atmosphereTop * 0.95);
         double start = Math.min(cloudAltitude - 0.75 * span, end - Math.min(span, atmosphereTop * 0.25));
         return 1 - smooth((altitude - start) / (end - start));
+    }
+
+    static float weatherWeight(double heightAboveCloudBase) {
+        return 1 - smooth(heightAboveCloudBase / CLOUD_THICKNESS);
+    }
+
+    public static float precipitationWeight(double heightAboveCloudBase) {
+        return 1 - smooth(1 + heightAboveCloudBase / CLOUD_THICKNESS);
+    }
+
+    static float precipitationSpeedWeight(double speed) {
+        // Shifting the column ends by whole blocks also shifts the vanilla texture phase.
+        return 1 - smooth((speed - 10) / 20);
     }
 
     public static float fogOffset(double altitude, double viewDistance, double atmosphereTop) {

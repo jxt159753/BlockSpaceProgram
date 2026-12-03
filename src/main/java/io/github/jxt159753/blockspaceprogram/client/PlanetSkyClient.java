@@ -7,6 +7,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
 import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties.Appearance;
 import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties.Color;
@@ -17,6 +18,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Map;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -30,6 +32,7 @@ import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
@@ -175,6 +178,28 @@ public final class PlanetSkyClient {
         if (planet == null) return 1;
         return planet.hasAtmosphere() ? AscentSky.cloudOpacity(y - planet.seaLevel(),
                 level.effects().getCloudHeight() - planet.seaLevel(), ascentViewDistance(), planet.atmosphereTop()) : 0;
+    }
+
+    public static double weatherCloudBase(ClientLevel level) {
+        float height = level.effects().getCloudHeight();
+        var planet = PlanetFlightProperties.clientIn(level.dimension().location());
+        return Float.isFinite(height) && (planet == null || planet.hasAtmosphere()) && orbitalViewIn(level) == null
+                ? height : Double.NEGATIVE_INFINITY;
+    }
+
+    public static float weatherWeight(ClientLevel level, double cameraY) {
+        return AscentSky.weatherWeight(cameraY - weatherCloudBase(level));
+    }
+
+    public static float precipitationSpeedWeight(Camera camera) {
+        if (!camera.isInitialized()) return 1;
+        var subject = camera.getEntity();
+        var vehicle = subject.getVehicle();
+        if (vehicle instanceof AssembledShipEntity ship && ship.isFlyingShip() && ModList.get().isLoaded("sable")) {
+            return AscentSky.precipitationSpeedWeight(SableShipCamera.linearVelocity(ship).length());
+        }
+        var movingEntity = vehicle == null ? subject : vehicle;
+        return AscentSky.precipitationSpeedWeight(movingEntity.getDeltaMovement().length() * SharedConstants.TICKS_PER_SECOND);
     }
 
     private static boolean skyBlocked(Camera camera) {
@@ -328,13 +353,15 @@ public final class PlanetSkyClient {
             sun = observer.toLocal(PlanetSkyProjection.SUN_DIRECTION);
         }
         Vec3 pole = observer == null ? new Vec3(0, 0, -1) : observer.toLocal(PlanetSkyProjection.NORTH_POLE);
-        float weather = level.getRainLevel(partialTick);
+        float weatherWeight = weatherWeight(level, position.y);
+        float weather = level.getRainLevel(partialTick) * weatherWeight;
+        float lightning = 0.45F * Mth.clamp(level.getSkyFlashTime() - partialTick, 0, 1) * weatherWeight;
         var target = Minecraft.getInstance().getMainRenderTarget();
         // Let the globe's shell take over from the ground gradient as the air thins.
         float skyDensity = AscentSky.skyDensity(density, globeOpacity);
         var clipToWorld = new Matrix4f(view).invert().mul(new Matrix4f(projection).invert());
         float starBrightness = setView(clipToWorld,
-                target.width, target.height, sun, pole, seconds, density, skyDensity, weather, horizon);
+                target.width, target.height, sun, pole, seconds, density, skyDensity, weather, lightning, horizon);
         var appearance = appearance(dimension);
         var air = appearance.atmosphere();
         setColor("AmbientExtinction", air.extinction());
@@ -392,7 +419,7 @@ public final class PlanetSkyClient {
     }
 
     private static float setView(Matrix4f clipToWorld, int width, int height, Vec3 sun, Vec3 pole, double seconds,
-                                 float density, float skyDensity, float weather, float horizon) {
+                                 float density, float skyDensity, float weather, float lightning, float horizon) {
         float daylight = Mth.clamp(((float) sun.y + 0.18F) / 0.33F, 0, 1);
         float starBrightness = 0.8F * (1 - density * daylight) * (1 - density * weather);
         shader.safeGetUniform("ClipToWorld").set(clipToWorld);
@@ -400,6 +427,7 @@ public final class PlanetSkyClient {
         shader.safeGetUniform("Density").set(density);
         shader.safeGetUniform("SkyDensity").set(skyDensity);
         shader.safeGetUniform("Weather").set(weather);
+        shader.safeGetUniform("LightningFlash").set(lightning);
         shader.safeGetUniform("StarBrightness").set(starBrightness);
         shader.safeGetUniform("Horizon").set(horizon);
         shader.safeGetUniform("BodyOpacity").set(1.0F, 1.0F);
@@ -425,7 +453,7 @@ public final class PlanetSkyClient {
             return false;
         }
         setView(clipToWorld, width, height, PlanetSkyProjection.SUN_DIRECTION, PlanetSkyProjection.NORTH_POLE,
-                seconds, 0, 0, 0, -1);
+                seconds, 0, 0, 0, 0, -1);
         shader.safeGetUniform("NightSideBrightness").set(nightSideBrightness);
         return true;
     }

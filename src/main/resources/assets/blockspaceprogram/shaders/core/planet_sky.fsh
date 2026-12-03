@@ -12,6 +12,7 @@ uniform float Density;
 uniform float SkyDensity;
 uniform vec2 BodyOpacity;
 uniform float Weather;
+uniform float LightningFlash;
 uniform float StarBrightness;
 uniform float HaloRadius;
 uniform float SolarHaloRadius;
@@ -343,7 +344,7 @@ void main() {
     }
     vec3 ray = normalize((ClipToWorld * vec4(screenPosition, 1.0, 1.0)).xyz);
     if (Mode == 0) {
-        fragColor = vec4(atmosphere(ray), 1.0);
+        fragColor = vec4(mix(atmosphere(ray), vec3(0.8, 0.8, 1.0), LightningFlash), 1.0);
         return;
     }
 

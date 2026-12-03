@@ -15,6 +15,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.StagePerformance;
 import io.github.jxt159753.blockspaceprogram.facility.Facility;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import io.github.jxt159753.blockspaceprogram.part.ParachutePerformance;
+import io.github.jxt159753.blockspaceprogram.part.PartTooltips;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
@@ -342,6 +343,10 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             labels.addAll(font.split(text("preview_size", connector.scaledWidth(incoming.scale()),
                     connector.scaledHeight(incoming.scale())), maxWidth));
         }
+        double torque = node.wheelTorque(ShipServerConfig.COMMAND_POD_WHEEL_TORQUE.get());
+        if (torque > 0) {
+            labels.addAll(font.split(PartTooltips.wheelTorque(torque), maxWidth));
+        }
         int x = LEFT + 5;
         int y = viewTop + 5;
         int labelWidth = labels.stream().mapToInt(font::width).max().orElse(0);
@@ -544,7 +549,12 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             var interstage = action == null ? null : interstage(action);
             int wrapWidth = Math.min(240, width - 2 * LEFT);
             if (interstage != null) {
-                var lines = font.split(text("interstage_" + interstage.name().toLowerCase(Locale.ROOT) + "_tip"), wrapWidth);
+                var lines = new ArrayList<>(font.split(
+                        text("interstage_" + interstage.name().toLowerCase(Locale.ROOT) + "_tip"), wrapWidth));
+                var fallback = menu.interstageFallback(action.index());
+                if (fallback != null) {
+                    lines.addAll(font.split(text("interstage_wide_tip", fallback.toShortString()), wrapWidth));
+                }
                 graphics.renderTooltip(font, lines, mouseX, mouseY);
                 return;
             }

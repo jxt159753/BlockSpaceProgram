@@ -18,7 +18,8 @@ public enum PartType implements StringRepresentable {
     FUEL_TANK,
     SEPARATOR,
     LANDING_LEG,
-    PARACHUTE;
+    PARACHUTE,
+    PROBE_CORE;
 
     static final StringRepresentable.EnumCodec<PartType> CODEC = StringRepresentable.fromEnum(PartType::values);
 
@@ -26,12 +27,22 @@ public enum PartType implements StringRepresentable {
             Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "engine_nozzles"));
     public static final TagKey<Block> COMMAND_SEATS = TagKey.create(
             Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "command_seats"));
+    public static final TagKey<Block> CONTROL_CORES = TagKey.create(
+            Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "control_cores"));
     public static final TagKey<Block> LANDING_LEGS = TagKey.create(
             Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "landing_legs"));
 
     @Override
     public String getSerializedName() {
         return name().toLowerCase(Locale.ROOT);
+    }
+
+    public static boolean hasCommandNode(Set<PartType> types) {
+        return types.contains(COMMAND_POD) || types.contains(PROBE_CORE);
+    }
+
+    public static boolean isProbeCore(BlockState state) {
+        return state.is(CONTROL_CORES) && !state.is(COMMAND_SEATS);
     }
 
     /** Classifies the scanned structure on the logical server. A part can serve multiple functions. */
@@ -50,8 +61,8 @@ public enum PartType implements StringRepresentable {
             if (block.isAir()) {
                 continue;
             }
-            if (block.is(COMMAND_SEATS)) {
-                types.add(COMMAND_POD);
+            if (block.is(CONTROL_CORES)) {
+                types.add(block.is(COMMAND_SEATS) ? COMMAND_POD : PROBE_CORE);
             }
             if (block.is(LANDING_LEGS)) {
                 types.add(LANDING_LEG);

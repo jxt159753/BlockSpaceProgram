@@ -52,6 +52,13 @@
       "heat_resistance": 650.0,
       "impact_resistance": 7.0
     },
+    "blockspaceprogram:probe_core": {
+      "mass": 10.0,
+      "heat_resistance": 800.0,
+      "impact_resistance": 7.0,
+      "wheel_torque": 500.0,
+      "control_power": 0.0
+    },
     "blockspaceprogram:stack_interface": {
       "heat_resistance": 800.0
     },

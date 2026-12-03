@@ -2,10 +2,15 @@ package io.github.jxt159753.blockspaceprogram.client;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
-import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.ManeuverAttitude;
+import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.ManeuverGuidance;
+import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.ManeuverStatus;
 import io.github.jxt159753.blockspaceprogram.assembly.FuelTransfer;
 import io.github.jxt159753.blockspaceprogram.assembly.FuelTransferNetworking;
+import io.github.jxt159753.blockspaceprogram.assembly.ManeuverThrottle;
+import io.github.jxt159753.blockspaceprogram.assembly.ManeuverThrottle.Phase;
 import io.github.jxt159753.blockspaceprogram.assembly.OrbitalShipPropulsion;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.ThrottleMode;
 import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
 import io.github.jxt159753.blockspaceprogram.orbit.ManeuverBudget;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast;
@@ -19,16 +24,20 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3d;
 
 /** Guidance for the current pilot's local plan, independent of whether the map is open. */
-final class ClientManeuver {
+public final class ClientManeuver {
     private static final String TEXT = "flight.blockspaceprogram.maneuver.";
+    private static final int REPORT_TICKS = 60;
     @Nullable private static ClientManeuver active;
 
     private final AssembledShipEntity ship;
@@ -37,11 +46,18 @@ final class ClientManeuver {
     @Nullable private OrbitalMapShip plannedFrom;
     @Nullable private FuelTransfer.Reading fuel;
     @Nullable private Vec3 direction;
+    @Nullable private ManeuverStatus status;
+    @Nullable private ManeuverStatus report;
     @Nullable private Burn sent;
     private double ignition = Double.NaN;
-    private double remaining;
+    private double remaining = Double.NaN;
+    private boolean automatic;
+    private boolean sentAutomatic;
+    private boolean reportAutomatic;
     private boolean startedBurn;
     private boolean deleted;
+    private int expiredAt = -1;
+    private int reportAt;
     private int ticks;
     private int lastSent;
 
@@ -73,41 +89,94 @@ final class ClientManeuver {
         }
     }
 
+    public static void receiveStatus(ManeuverStatus status) {
+        var pilot = active;
+        if (pilot == null || pilot.ship.getId() != status.shipId()) {
+            return;
+        }
+        var plan = ClientOrbitalState.maneuverPlan(pilot.ship.getUUID());
+        var burn = plan.burns().stream().filter(node -> node.seconds() == status.nodeSeconds()).findFirst().orElse(null);
+        if (burn == null) {
+            return;
+        }
+        if (burn.equals(pilot.node)) {
+            pilot.status = status;
+        }
+        switch (status.phase()) {
+            case BURNING, TAPERING, COMPLETE, INTERRUPTED, MISSED, CANCELLED -> plan.markAutomaticAttempt(burn);
+            default -> {}
+        }
+        if (status.phase() == Phase.COMPLETE || status.phase() == Phase.MISSED) {
+            if (status.phase() == Phase.COMPLETE) {
+                plan.markCompleted(burn);
+            }
+            pilot.report = status;
+            pilot.reportAt = pilot.ticks;
+            pilot.reportAutomatic = plan.automatic(burn);
+        }
+    }
+
     private void update(Minecraft game) {
         double now = ClientOrbitalState.orbitSeconds(0);
-        var burns = ClientOrbitalState.maneuvers(ship.getUUID());
+        var plan = ClientOrbitalState.maneuverPlan(ship.getUUID());
+        var burns = plan.burns();
         var live = ClientOrbitalState.liveShip();
         if (live != null && !live.sample().ship().equals(ship.getUUID())) {
             live = null;
         }
         boolean firing = !ship.firingEngines().isEmpty();
-        startedBurn |= node != null && execution != null && now >= ignition && firing;
-        // A burn centered on its node still needs guidance after the map's prediction expires.
-        boolean finishing = startedBurn && burns.contains(node) && (firing || now <= 2 * node.seconds() - ignition);
-        var next = finishing ? node : burns.stream().filter(burn -> burn.seconds() >= now).findFirst().orElse(null);
+        boolean maneuverThrottle = ship.throttleMode() == ThrottleMode.MANEUVER;
+        Phase phase = status == null ? Phase.NONE : status.phase();
+        startedBurn |= execution != null && (phase == Phase.BURNING || phase == Phase.TAPERING
+                || firing && (maneuverThrottle || now >= ignition || ship.attitudeMode() == AttitudeMode.MANEUVER));
+        if (node != null && node.seconds() < now && expiredAt < 0) {
+            expiredAt = ticks;
+        }
+        // The lead time is estimated at full throttle. Paused or part-throttle burns can run past the node.
+        boolean finishing = startedBurn && phase != Phase.CANCELLED && phase != Phase.INTERRUPTED
+                && (maneuverThrottle || firing || now <= 2 * node.seconds() - ignition);
+        boolean awaitingDeadline = automatic && expiredAt >= 0 && ticks - expiredAt < 40 && phase != Phase.MISSED;
+        var next = node != null && burns.contains(node) && !plan.completed(node) && (finishing || awaitingDeadline)
+                ? node : burns.stream().filter(burn -> burn.seconds() >= now && !plan.completed(burn)).findFirst().orElse(null);
         if (!Objects.equals(next, node)) {
             node = next;
             execution = null;
             plannedFrom = null;
             ignition = Double.NaN;
+            remaining = Double.NaN;
+            status = null;
             startedBurn = false;
+            expiredAt = -1;
         }
+        automatic = node != null && plan.automatic(node);
+        ManeuverThrottle.Guidance message = null;
+        direction = null;
         if (node != null && live != null) {
             if (ticks % 20 == 0 && !(game.screen instanceof OrbitalMapScreen || game.screen instanceof FuelTransferScreen)) {
                 FuelTransferClient.requestReading(ship);
             }
-            if (plannedFrom != live && (execution == null || !firing && !(now >= ignition))) {
+            if (plannedFrom != live && (execution == null || !startedBurn && !(now >= ignition - 5))) {
                 prepare(live, now);
-                startedBurn |= execution != null && now >= ignition && firing;
+            }
+            var toWorld = execution == null ? null : worldAxes(now);
+            if (toWorld != null) {
+                var sample = live.sample();
+                var plannedDirection = toWorld.apply(OrbitalMapOrbits.minecraftVector(execution.direction())).normalize();
+                // Compare both velocities at the server sample's time, including during rapid warp.
+                double gravitationalParameter = execution.planned().center().equals(sample.center())
+                        ? ClientOrbitalState.system().body(sample.center()).gravitationalParameter() : 0;
+                var deltaV = toWorld.apply(OrbitalMapOrbits.minecraftVector(execution.remainingVelocity(sample.seconds(),
+                        OrbitalMapOrbits.motion(sample.state()), gravitationalParameter)));
+                direction = status != null && status.direction().lengthSqr() > 0 ? status.direction() : plannedDirection;
+                remaining = status != null ? status.remaining() : startedBurn ? deltaV.length() : node.deltaV().length();
+                message = new ManeuverThrottle.Guidance(vector(plannedDirection),
+                        vector(deltaV), sample.orbitTicks(), ignition, node.seconds(), node.deltaV().length(),
+                        plan.canIgniteAutomatically(node));
             }
         }
-        direction = execution == null || live == null ? null : toWorld(execution, now);
-        if (direction != null) {
-            var sample = live.sample();
-            // Compare both velocities at the server sample's time, including during rapid warp.
-            remaining = execution.remainingDeltaV(sample.seconds(), OrbitalMapOrbits.vector(sample.state().velocity()));
-        }
-        sync(game);
+        boolean frequent = now >= ignition - 5 && phase != Phase.MISSED && phase != Phase.CANCELLED
+                || maneuverThrottle && firing;
+        sync(game, message, frequent);
         ticks++;
     }
 
@@ -124,11 +193,10 @@ final class ClientManeuver {
     }
 
     @Nullable
-    private Vec3 toWorld(Execution execution, double now) {
-        var inertial = OrbitalMapOrbits.minecraftVector(execution.direction());
+    private UnaryOperator<Vec3> worldAxes(double now) {
         var level = ship.level();
         if (level.dimension().equals(BlockSpaceProgram.ORBITAL_SPACE)) {
-            return OrbitalRegion.toLocal(inertial);
+            return OrbitalRegion::toLocal;
         }
         var system = ClientOrbitalState.system();
         var body = system.findBody(level.dimension().location());
@@ -138,42 +206,84 @@ final class ClientManeuver {
         }
         // The east, up and south directions depend on longitude and latitude.
         var frame = PlanetFrame.atDimension(system, body, 0, WorldWrapping.in(level).fold(position), now);
-        return frame.toDimensionDirection(inertial).normalize();
+        return frame::toDimensionDirection;
     }
 
-    private void sync(Minecraft game) {
+    private static Vector3d vector(Vec3 direction) {
+        return new Vector3d(direction.x, direction.y, direction.z);
+    }
+
+    private void sync(Minecraft game, @Nullable ManeuverThrottle.Guidance message, boolean frequent) {
         var connection = game.getConnection();
-        if (connection == null || !ManeuverAttitude.available(connection)) {
+        if (connection == null || !ManeuverGuidance.available(connection)) {
             return;
         }
-        if (sent != null && (deleted || direction == null)) {
-            PacketDistributor.sendToServer(new ManeuverAttitude(ship.getId(), Optional.empty()));
+        if (sent != null && (deleted || message == null)) {
+            PacketDistributor.sendToServer(new ManeuverGuidance(ship.getId(), Optional.empty()));
             sent = null;
         }
         deleted = false;
-        if (direction != null && (!node.equals(sent) || ticks - lastSent >= 20)) {
-            PacketDistributor.sendToServer(new ManeuverAttitude(ship.getId(), Optional.of(direction)));
+        if (message != null && (frequent || !node.equals(sent) || sentAutomatic != message.automatic() || ticks - lastSent >= 20)) {
+            PacketDistributor.sendToServer(new ManeuverGuidance(ship.getId(), Optional.of(message)));
             lastSent = ticks;
             sent = node;
+            sentAutomatic = message.automatic();
         }
     }
 
     @Nullable
-    static Component status(AssembledShipEntity ship, float partialTick) {
+    static Guidance guidance(AssembledShipEntity ship, float partialTick) {
         var guidance = active;
         if (guidance == null || guidance.ship != ship || guidance.direction == null) {
+            return null;
+        }
+        var phase = guidance.status == null ? Phase.NONE : guidance.status.phase();
+        if (phase == Phase.NONE) {
+            phase = guidance.automatic ? Phase.WAITING : ship.throttleMode() == ThrottleMode.MANEUVER ? Phase.READY : phase;
+        }
+        double fraction = Math.clamp(guidance.remaining / guidance.node.deltaV().length(), 0, 1);
+        double until = guidance.ignition - ClientOrbitalState.orbitSeconds(partialTick);
+        String countdown = Double.isNaN(until) ? "—" : until > 0 ? "T−" + OrbitalMapScreen.duration(until)
+                : "T+" + OrbitalMapScreen.duration(Math.floor(-until));
+        return new Guidance(guidance.direction, guidance.remaining, fraction, countdown, phase, guidance.automatic);
+    }
+
+    @Nullable
+    static Component status(AssembledShipEntity ship, float partialTick) {
+        var pilot = active;
+        if (pilot != null && pilot.ship == ship && pilot.report != null && pilot.ticks - pilot.reportAt < REPORT_TICKS) {
+            var phase = phaseText(pilot.report.phase(), pilot.reportAutomatic);
+            return pilot.report.phase() == Phase.COMPLETE ? phase.append(" · ").append(remainingText(pilot.report.remaining())) : phase;
+        }
+        var guidance = guidance(ship, partialTick);
+        if (guidance == null) {
+            if (pilot != null && pilot.ship == ship && pilot.status != null && pilot.status.phase() == Phase.INTERRUPTED) {
+                return phaseText(Phase.INTERRUPTED, pilot.automatic);
+            }
             return null;
         }
         var nose = SableShipCamera.pilotUp(ship, partialTick);
         if (nose == null) {
             return null;
         }
-        double until = guidance.ignition - ClientOrbitalState.orbitSeconds(partialTick);
-        String countdown = Double.isNaN(until) ? "—" : until > 0 ? "T−" + OrbitalMapScreen.duration(until)
-                : "T+" + OrbitalMapScreen.duration(Math.floor(-until));
-        var remaining = guidance.remaining < 0.5 ? Component.translatable(TEXT + "complete")
-                : Component.translatable(TEXT + "delta_v", String.format(Locale.ROOT, "%.2f", guidance.remaining));
-        double angle = Math.toDegrees(Math.acos(Math.clamp(nose.dot(guidance.direction), -1, 1)));
-        return Component.translatable(TEXT + "status", countdown, remaining, String.format(Locale.ROOT, "%.1f", angle));
+        double angle = Math.toDegrees(Math.acos(Math.clamp(nose.dot(guidance.direction()), -1, 1)));
+        var detail = Component.translatable(TEXT + "status", guidance.countdown(), remainingText(guidance.remaining()),
+                String.format(Locale.ROOT, "%.1f", angle));
+        return guidance.phase() == Phase.NONE ? detail : phaseText(guidance.phase(), guidance.automatic()).append(" · ").append(detail);
+    }
+
+    private static MutableComponent phaseText(Phase phase, boolean automatic) {
+        var state = Component.translatable(TEXT + phase.id());
+        return automatic ? Component.translatable(TEXT + "automatic").append(" · ").append(state) : state;
+    }
+
+    private static Component remainingText(double remaining) {
+        return Component.translatable(TEXT + "delta_v", String.format(Locale.ROOT, "%.2f", remaining));
+    }
+
+    record Guidance(Vec3 direction, double remaining, double fraction, String countdown, Phase phase, boolean automatic) {
+        boolean complete() {
+            return phase == Phase.COMPLETE;
+        }
     }
 }

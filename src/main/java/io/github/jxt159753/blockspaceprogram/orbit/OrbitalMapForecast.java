@@ -319,6 +319,26 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
         public double remainingDeltaV(double now, OrbitVector actualVelocity) {
             return planned.absolute(now).velocity().subtract(actualVelocity).length();
         }
+
+        /** Account for the potential energy at the actual radius during a finite burn. */
+        public OrbitVector remainingVelocity(double now, Motion actual, double gravitationalParameter) {
+            var expected = planned.absolute(now);
+            var remaining = expected.velocity().subtract(actual.velocity());
+            if (!(gravitationalParameter > 0)) {
+                return remaining;
+            }
+            var relative = planned.relative(now);
+            double expectedRadius = relative.position().length();
+            double actualRadius = actual.position().subtract(expected.position()).add(relative.position()).length();
+            double speed = relative.velocity().length();
+            if (!(expectedRadius > 0 && actualRadius > 0 && speed > 0)) {
+                return remaining;
+            }
+            double speedSquared = speed * speed + 2 * gravitationalParameter
+                    * (expectedRadius - actualRadius) / (expectedRadius * actualRadius);
+            double targetSpeed = Math.sqrt(Math.max(0, speedSquared));
+            return remaining.add(relative.velocity().scale((targetSpeed - speed) / speed));
+        }
     }
     public record Node<B>(Burn burn, OrbitVector position, ManeuverFrame frame, @Nullable Track<B> after) {}
     public record Patch<B>(double seconds, B body, boolean entry, Conic<B> next) {}

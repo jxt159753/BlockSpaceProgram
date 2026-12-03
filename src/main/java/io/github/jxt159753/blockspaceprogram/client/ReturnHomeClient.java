@@ -43,10 +43,16 @@ public final class ReturnHomeClient {
         var connection = game.getConnection();
         return game.player != null && game.player.isAlive() && connection != null
                 && OrbitalNetworking.supportsReturnHome(connection)
-                && PlayerReturnHome.available(game.player.level().dimension(), ClientOrbitalState.system());
+                && (RemoteControlClient.active()
+                    || PlayerReturnHome.available(game.player.level().dimension(), ClientOrbitalState.system()));
     }
 
     private static void confirm(Minecraft game, PauseScreen pause) {
+        if (RemoteControlClient.active()) {
+            OrbitalNetworking.sendReturnHome();
+            game.setScreen(null);
+            return;
+        }
         game.setScreen(new ConfirmScreen(confirmed -> {
             if (confirmed && available(game)) {
                 OrbitalNetworking.sendReturnHome();

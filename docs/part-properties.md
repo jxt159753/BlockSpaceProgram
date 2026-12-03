@@ -41,6 +41,7 @@
 | `electric_power` | 满推力时的耗电功率，W | `0.0` |
 | `impact_resistance` | 耐冲击速度，m/s | `6.0` |
 | `wheel_torque` | 反作用轮扭矩，N·m | `0.0` |
+| `control_power` | 无人控制核心的额定功耗，W | `0.0` |
 
 所有数值须为有限非负数。内置燃料 ID 为 `blockspaceprogram:fuel`。当前飞行计算将容量表中的各项合计为可用燃料。未配置的非空气方块使用表中的默认值，空气的属性为零。可以用优先级更高的数据包覆盖内置属性。同一方块匹配多条条目时，后加载的记录整体覆盖先加载的记录，省略的字段取默认值。 [NeoForge Data Maps](https://docs.neoforged.net/docs/1.21.1/resources/server/datamaps/)
 
@@ -55,7 +56,7 @@
 | 木板 | 450 K |
 | 指令舱座椅、降落伞 | 650 K |
 | 储箱观察窗 | 600 K |
-| 铁块、粗铁块、铁矿石、空炼药锅、连接接口、整流罩板、储箱壁 | 800 K |
+| 铁块、粗铁块、铁矿石、空炼药锅、连接接口、整流罩板、储箱壁、无人控制核心 | 800 K |
 | 燃烧室 | 900 K |
 | 喷管段 | 1,000 K |
 | 隔热罩 | 1,600 K |
@@ -69,12 +70,18 @@
 | 整块燃料储箱 `fuel_tank`、分离储箱 `separator_tank`、储箱壁 `tank_wall`、储箱观察窗 `tank_window` | 4 m/s |
 | 整流罩板 `fairing_panel`、级间遮罩 `interstage_shroud` | 4 m/s |
 | 燃烧室 `combustion_chamber`、喷管段 `nozzle_segment`、四向 RCS `rcs_quad`、降落伞 `parachute` | 6 m/s |
-| 指令舱座椅 `command_seat` | 7 m/s |
+| 指令舱座椅 `command_seat`、无人控制核心 `probe_core` | 7 m/s |
 | 着陆支架 `landing_leg`、隔热罩 `heat_shield` | 10 m/s |
 | 五种内置成品发动机模板 | 8 m/s |
 | 原版方块及其他未配置的方块 | 6 m/s |
 
-烘焙时将方块的 `wheel_torque` 相加。飞行时只有完好零件提供扭矩。指令舱的内置扭矩可在服务端配置中调整。 [RCS 与反作用轮](flight.md#rcs-平移)
+烘焙和组装船体时将方块的 `wheel_torque` 相加。飞行时只有完好节点提供扭矩。每个含指令座椅的完好节点再加一次服务端配置 `[flight].command_pod_wheel_torque`。 [RCS 与反作用轮](flight.md#rcs-平移)
+
+## 无人控制核心
+
+`blockspaceprogram:probe_core` 默认干质量 10 kg，耐热温度 800 K，耐冲击速度 7 m/s，反作用轮扭矩 500 N·m，额定功耗 0 W。
+
+烘焙和组装船体时，累加属于 `#blockspaceprogram:control_cores` 且未列入 `#blockspaceprogram:command_seats` 的方块的 `control_power`。汇总保存在节点的 `properties` 中。数据包重载只影响新烘焙或新组装的节点。缺少该字段的旧汇总按 0 W 读取。远程驾驶期间按虚拟驾驶位所在节点的功耗从全船电量扣除。 [遥控失电](flight.md#远程驾驶)
 
 ## 整块燃料储箱
 
@@ -161,7 +168,7 @@
 `command_seats` 默认含 `blockspaceprogram:command_seat`。`engine_nozzles` 的内置内容为空。例如可在 `engine_nozzles.json` 写入 `{"values":["minecraft:cut_copper"]}`，让上例的切制铜块充当测试用喷管。要替换内置座椅，用优先级更高的数据包提供同名标签，写入 `"replace": true` 和所需的 `values`。
 
 - 没有燃烧室时，`data/blockspaceprogram/tags/block/engine_nozzles.json` 中的方块可充当喷口。有汇总推力和真空比冲时，每个喷口算一台发动机，结构具备 `ENGINE` 类型。有燃烧室的零件按相连的喷管段识别发动机。
-- `data/blockspaceprogram/tags/block/command_seats.json` 中的方块使结构具备指令舱类型 `COMMAND_POD`。
+- `#blockspaceprogram:control_cores` 默认包含 `#blockspaceprogram:command_seats` 和 `blockspaceprogram:probe_core`。结构含有该标签中的座椅时具备 `COMMAND_POD` 类型，含有该标签中的非座椅方块时具备 `PROBE_CORE` 类型。两类都能作为指令节点。实际座位使用 `#blockspaceprogram:command_seats`。
 - `data/blockspaceprogram/tags/block/landing_legs.json` 中的方块使结构具备着陆支架类型 `LANDING_LEG`。
 - 有 `parachute_performance` 条目的方块使结构具备降落伞类型 `PARACHUTE`。同一零件可以同时具备 `ENGINE` 和 `PARACHUTE`。
 - 含正容量的空腔或方块时，结构具备燃料舱类型 `FUEL_TANK`。

@@ -41,6 +41,8 @@ import io.github.jxt159753.blockspaceprogram.part.BakingTableBlock;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
 import io.github.jxt159753.blockspaceprogram.part.CommandSeatBlock;
 import io.github.jxt159753.blockspaceprogram.part.CombustionChamberBlock;
+import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
+import io.github.jxt159753.blockspaceprogram.part.FairingBaseBlock;
 import io.github.jxt159753.blockspaceprogram.part.FairingPanelBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.InterstageShroudBlock;
@@ -169,6 +171,8 @@ public final class BlockSpaceProgram {
             "baking_table", BakingTableBlock::new, BlockBehaviour.Properties.of().strength(2.5F));
     public static final DeferredBlock<CommandSeatBlock> COMMAND_SEAT = BLOCKS.registerBlock(
             "command_seat", CommandSeatBlock::new, BlockBehaviour.Properties.of().strength(2.0F).sound(SoundType.METAL));
+    public static final DeferredBlock<Block> PROBE_CORE = BLOCKS.registerSimpleBlock(
+            "probe_core", BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
     public static final DeferredBlock<AssemblyTableBlock> ASSEMBLY_TABLE = BLOCKS.registerBlock(
             "assembly_table", AssemblyTableBlock::new, BlockBehaviour.Properties.of().strength(2.5F));
     public static final DeferredBlock<LaunchPadBlock> LAUNCH_PAD = BLOCKS.registerBlock(
@@ -180,7 +184,8 @@ public final class BlockSpaceProgram {
                     () -> BlockEntityType.Builder.of(FlightTerminalBlockEntity::new, FLIGHT_TERMINAL.get()).build(null));
     public static final DeferredBlock<PartConnectorBlock> STACK_INTERFACE = registerConnector("stack_interface", PartConnector.Kind.STACK);
     public static final DeferredBlock<PartConnectorBlock> SEPARATION_INTERFACE = registerConnector("separation_interface", PartConnector.Kind.SEPARATION);
-    public static final DeferredBlock<PartConnectorBlock> FAIRING_BASE = registerConnector("fairing_base", PartConnector.Kind.SEPARATION);
+    public static final DeferredBlock<FairingBaseBlock> FAIRING_BASE = BLOCKS.registerBlock("fairing_base",
+            FairingBaseBlock::new, BlockBehaviour.Properties.of().strength(2.0F));
     public static final DeferredBlock<PartConnectorBlock> DOCKING_INTERFACE = registerConnector("docking_interface", PartConnector.Kind.DOCKING);
     public static final DeferredBlock<PartConnectorBlock> ATTACHMENT_FACE = registerConnector("attachment_face", PartConnector.Kind.SURFACE);
     public static final DeferredBlock<CombustionChamberBlock> COMBUSTION_CHAMBER = BLOCKS.registerBlock(
@@ -266,6 +271,7 @@ public final class BlockSpaceProgram {
     static {
         registerPartBlockItem(BAKING_TABLE, 2);
         registerPartBlockItem(COMMAND_SEAT, 2);
+        registerPartBlockItem(PROBE_CORE, 3);
         registerPartBlockItem(ASSEMBLY_TABLE, 2);
         registerPartBlockItem(LAUNCH_PAD, 2);
         registerPartBlockItem(FLIGHT_TERMINAL, 2);
@@ -274,6 +280,7 @@ public final class BlockSpaceProgram {
         registerPartBlockItem(PARACHUTE, 2);
         registerPartBlockItem(LANDING_LEG, 3);
         registerPartBlockItem(RCS_QUAD, 2);
+        registerPartBlockItem(FAIRING_BASE, 3);
         registerPartBlockItem(FAIRING_PANEL, 2);
         registerPartBlockItem(HEAT_SHIELD, 2);
         registerPartBlockItem(FUEL_TANK, 2);
@@ -288,6 +295,7 @@ public final class BlockSpaceProgram {
                 .displayItems((parameters, output) -> {
                     output.accept(BAKING_TABLE);
                     output.accept(COMMAND_SEAT);
+                    output.accept(PROBE_CORE);
                     output.accept(STACK_INTERFACE);
                     output.accept(SEPARATION_INTERFACE);
                     output.accept(DOCKING_INTERFACE);
@@ -329,6 +337,7 @@ public final class BlockSpaceProgram {
         NeoForge.EVENT_BUS.addListener(NoseConeStyles::register);
         NeoForge.EVENT_BUS.addListener(NoseConeStyleNetworking::sync);
         NeoForge.EVENT_BUS.addListener(NoseConeBlock::chunkLoaded);
+        NeoForge.EVENT_BUS.addListener(ConnectedHullBlock::chunkLoaded);
         modBus.addListener(NoseConeStyleNetworking::register);
         NeoForge.EVENT_BUS.addListener(AssemblyNetworking::syncTankMaterial);
         NeoForge.EVENT_BUS.addListener(TankWallInteraction::inspect);

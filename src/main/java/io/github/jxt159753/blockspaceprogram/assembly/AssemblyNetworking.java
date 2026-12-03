@@ -1,11 +1,13 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.client.ClientManeuver;
 import io.github.jxt159753.blockspaceprogram.client.FlightCaptionClient;
 import io.github.jxt159753.blockspaceprogram.client.HandoffTransition;
 import io.github.jxt159753.blockspaceprogram.client.LiveShipHandoff;
 import io.github.jxt159753.blockspaceprogram.client.SeatedPlayerRotation;
 import io.github.jxt159753.blockspaceprogram.client.ShipExplosionEffects;
+import io.github.jxt159753.blockspaceprogram.client.ShipWrenchClient;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import io.netty.buffer.ByteBuf;
 import java.util.ArrayList;
@@ -19,6 +21,7 @@ import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -32,6 +35,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.extensions.ICommonPacketListener;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -40,6 +44,8 @@ import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniondc;
 import org.joml.Quaternionf;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
 
 public final class AssemblyNetworking {
     private static final StreamCodec<FriendlyByteBuf, Map<BlockPos, Axis>> FAIRING_SEAMS_CODEC = ByteBufCodecs.map(
@@ -50,20 +56,24 @@ public final class AssemblyNetworking {
             HashMap::new, ByteBufCodecs.VAR_INT, StreamCodec.of(
                     (FriendlyByteBuf buffer, Interstage.Status status) -> buffer.writeEnum(status),
                     buffer -> buffer.readEnum(Interstage.Status.class)), ShipDesign.MAX_ASSEMBLY_NODE_LINKS);
+    private static final StreamCodec<FriendlyByteBuf, Map<Integer, BlockPos>> INTERSTAGE_FALLBACKS_CODEC = ByteBufCodecs.map(
+            HashMap::new, ByteBufCodecs.VAR_INT, BlockPos.STREAM_CODEC, ShipDesign.MAX_ASSEMBLY_NODE_LINKS);
 
     private AssemblyNetworking() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("2");
-        registrar.optional().playToServer(ManeuverAttitude.TYPE, ManeuverAttitude.CODEC, (payload, context) -> {
+        registrar.optional().playToServer(ManeuverGuidance.TYPE, ManeuverGuidance.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player
                     && player.getVehicle() instanceof AssembledShipEntity ship && ship.getId() == payload.shipId()) {
-                var direction = payload.direction().orElse(null);
-                if (direction == null || Math.abs(direction.lengthSqr() - 1) <= 1e-6) {
-                    ship.acceptManeuverAttitude(player, direction);
+                var guidance = payload.guidance().orElse(null);
+                if (guidance == null || guidance.valid()) {
+                    ship.acceptManeuverGuidance(player, guidance);
                 }
             }
         });
+        registrar.optional().playToClient(ManeuverStatus.TYPE, ManeuverStatus.CODEC,
+                (payload, context) -> ClientManeuver.receiveStatus(payload));
         registrar.optional().playToClient(Handoff.TYPE, Handoff.CODEC, (payload, context) -> {
             SeatedPlayerRotation.captureHandoff(payload);
             HandoffTransition.receive(payload);
@@ -93,8 +103,16 @@ public final class AssemblyNetworking {
             }
         });
         registrar.optional().versioned("3").playToServer(UpdateWrench.TYPE, UpdateWrench.CODEC, (payload, context) -> {
-            if (context.player() instanceof ServerPlayer player) {
+            if (context.player() instanceof ServerPlayer player && !AssembledShipEntity.isAtProbeControls(player)) {
                 payload.apply(player);
+            }
+        });
+        registrar.optional().playToClient(WrenchCarryState.TYPE, WrenchCarryState.CODEC,
+                (payload, context) -> ShipWrenchClient.receiveCarry(payload));
+        registrar.optional().playToServer(WrenchCarryTarget.TYPE, WrenchCarryTarget.CODEC, (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player && ModList.get().isLoaded("sable")
+                    && !AssembledShipEntity.isAtProbeControls(player)) {
+                SableShipFlight.updateWrenchCarry(player, payload);
             }
         });
         registrar.playToServer(Place.TYPE, Place.CODEC, (payload, context) -> {
@@ -149,6 +167,7 @@ public final class AssemblyNetworking {
         });
         registrar.versioned("2").playToServer(WorldPlace.TYPE, WorldPlace.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player
+                    && !AssembledShipEntity.isAtProbeControls(player)
                     && player.serverLevel().getEntity(payload.target()) instanceof PlacedPartEntity part) {
                 WorldPartPlacement.placeAttached(player, part, payload.hand(), payload.hit(), payload.options());
             }
@@ -213,6 +232,38 @@ public final class AssemblyNetworking {
 
         @Override
         public Type<GenerateTank> type() {
+            return TYPE;
+        }
+    }
+
+    public static boolean supportsCarry(ICommonPacketListener connection) {
+        return NetworkRegistry.hasChannel(connection, WrenchCarryState.TYPE.id())
+                && NetworkRegistry.hasChannel(connection, WrenchCarryTarget.TYPE.id());
+    }
+
+    public record WrenchCarryState(UUID id, InteractionHand hand, float distance) implements CustomPacketPayload {
+        public static final Type<WrenchCarryState> TYPE = payloadType("wrench_carry_state");
+        private static final StreamCodec<FriendlyByteBuf, WrenchCarryState> CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC, WrenchCarryState::id,
+                StreamCodec.of((buffer, hand) -> buffer.writeEnum(hand), buffer -> buffer.readEnum(InteractionHand.class)),
+                WrenchCarryState::hand,
+                ByteBufCodecs.FLOAT, WrenchCarryState::distance, WrenchCarryState::new);
+
+        @Override
+        public Type<WrenchCarryState> type() {
+            return TYPE;
+        }
+    }
+
+    public record WrenchCarryTarget(UUID id, float distance, float yawOffset) implements CustomPacketPayload {
+        public static final Type<WrenchCarryTarget> TYPE = payloadType("wrench_carry_target");
+        private static final StreamCodec<ByteBuf, WrenchCarryTarget> CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC, WrenchCarryTarget::id,
+                ByteBufCodecs.FLOAT, WrenchCarryTarget::distance,
+                ByteBufCodecs.FLOAT, WrenchCarryTarget::yawOffset, WrenchCarryTarget::new);
+
+        @Override
+        public Type<WrenchCarryTarget> type() {
             return TYPE;
         }
     }
@@ -583,7 +634,8 @@ public final class AssemblyNetworking {
 
     public record State(int container, int revision, ShipDesign design, String message, int count,
             @Nullable Component notice, double seaLevelDensity, double surfaceGravity, Map<BlockPos, Axis> fairingSeams,
-            Map<Integer, Interstage.Status> interstages, List<BlockPos> noseObstructions)
+            Map<Integer, Interstage.Status> interstages, List<BlockPos> noseObstructions,
+            Map<Integer, BlockPos> interstageFallbacks)
             implements CustomPacketPayload {
         private static final StreamCodec<ByteBuf, List<BlockPos>> NOSE_OBSTRUCTIONS_CODEC =
                 BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list(NoseConeAssembly.MAX_HIGHLIGHTS));
@@ -591,7 +643,7 @@ public final class AssemblyNetworking {
                 @Nullable Component notice, double seaLevelDensity, double surfaceGravity, Map<BlockPos, Axis> fairingSeams,
                 Map<Integer, Interstage.Status> interstages) {
             this(container, revision, design, message, count, notice, seaLevelDensity, surfaceGravity, fairingSeams,
-                    interstages, List.of());
+                    interstages, List.of(), Map.of());
         }
 
         private static final Type<State> TYPE = payloadType("assembly_state");
@@ -601,7 +653,8 @@ public final class AssemblyNetworking {
             ShipDesign.FLIGHT_STREAM_CODEC.encode(buffer, payload.design());
             buffer.writeUtf(payload.message(), 64);
             buffer.writeVarInt(payload.count());
-            boolean hasObstructions = !payload.noseObstructions().isEmpty();
+            boolean hasFallbacks = !payload.interstageFallbacks().isEmpty();
+            boolean hasObstructions = !payload.noseObstructions().isEmpty() || hasFallbacks;
             boolean hasInterstages = !payload.interstages().isEmpty() || hasObstructions;
             boolean hasSeams = !payload.fairingSeams().isEmpty() || hasInterstages;
             if (payload.notice() != null || payload.seaLevelDensity() > 0 || hasSeams) {
@@ -620,6 +673,9 @@ public final class AssemblyNetworking {
             if (hasObstructions) {
                 NOSE_OBSTRUCTIONS_CODEC.encode(buffer, payload.noseObstructions());
             }
+            if (hasFallbacks) {
+                INTERSTAGE_FALLBACKS_CODEC.encode(buffer, payload.interstageFallbacks());
+            }
         }, buffer -> {
             int container = buffer.readVarInt();
             int revision = buffer.readVarInt();
@@ -632,7 +688,8 @@ public final class AssemblyNetworking {
             return new State(container, revision, design, message, count, Component.empty().equals(notice) ? null : notice,
                     density, gravity, buffer.isReadable() ? Map.copyOf(FAIRING_SEAMS_CODEC.decode(buffer)) : Map.of(),
                     buffer.isReadable() ? Map.copyOf(INTERSTAGES_CODEC.decode(buffer)) : Map.of(),
-                    buffer.isReadable() ? List.copyOf(NOSE_OBSTRUCTIONS_CODEC.decode(buffer)) : List.of());
+                    buffer.isReadable() ? List.copyOf(NOSE_OBSTRUCTIONS_CODEC.decode(buffer)) : List.of(),
+                    buffer.isReadable() ? Map.copyOf(INTERSTAGE_FALLBACKS_CODEC.decode(buffer)) : Map.of());
         });
 
         @Override
@@ -659,19 +716,63 @@ public final class AssemblyNetworking {
         return new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, path));
     }
 
-    public record ManeuverAttitude(int shipId, Optional<Vec3> direction) implements CustomPacketPayload {
-        private static final Type<ManeuverAttitude> TYPE = payloadType("maneuver_attitude");
-        private static final StreamCodec<FriendlyByteBuf, ManeuverAttitude> CODEC = StreamCodec.of((buf, payload) -> {
+    public record ManeuverGuidance(int shipId, Optional<ManeuverThrottle.Guidance> guidance) implements CustomPacketPayload {
+        private static final Type<ManeuverGuidance> TYPE = payloadType("maneuver_guidance");
+        private static final StreamCodec<FriendlyByteBuf, ManeuverGuidance> CODEC = StreamCodec.of((buf, payload) -> {
             buf.writeVarInt(payload.shipId());
-            buf.writeNullable(payload.direction().orElse(null), FriendlyByteBuf::writeVec3);
-        }, buf -> new ManeuverAttitude(buf.readVarInt(), Optional.ofNullable(buf.readNullable(FriendlyByteBuf::readVec3))));
+            buf.writeNullable(payload.guidance().orElse(null), (out, sample) -> {
+                writeVector(out, sample.direction());
+                writeVector(out, sample.remaining());
+                out.writeVarLong(sample.sampleTick());
+                out.writeDouble(sample.ignitionSeconds());
+                out.writeDouble(sample.nodeSeconds());
+                out.writeDouble(sample.nodeDeltaV());
+                out.writeBoolean(sample.automatic());
+            });
+        }, buf -> new ManeuverGuidance(buf.readVarInt(), Optional.ofNullable(buf.readNullable(in ->
+                new ManeuverThrottle.Guidance(readVector(in), readVector(in), in.readVarLong(), in.readDouble(),
+                        in.readDouble(), in.readDouble(), in.readBoolean())))));
+
+        private static void writeVector(FriendlyByteBuf buf, Vector3dc vector) {
+            buf.writeDouble(vector.x());
+            buf.writeDouble(vector.y());
+            buf.writeDouble(vector.z());
+        }
+
+        private static Vector3d readVector(FriendlyByteBuf buf) {
+            return new Vector3d(buf.readDouble(), buf.readDouble(), buf.readDouble());
+        }
 
         public static boolean available(ICommonPacketListener connection) {
             return NetworkRegistry.hasChannel(connection, TYPE.id());
         }
 
         @Override
-        public Type<ManeuverAttitude> type() {
+        public Type<ManeuverGuidance> type() {
+            return TYPE;
+        }
+    }
+
+    public record ManeuverStatus(int shipId, double nodeSeconds, ManeuverThrottle.Phase phase, Vec3 direction,
+                                 double remaining) implements CustomPacketPayload {
+        private static final Type<ManeuverStatus> TYPE = payloadType("maneuver_status");
+        private static final StreamCodec<FriendlyByteBuf, ManeuverStatus> CODEC = StreamCodec.of((buf, payload) -> {
+            buf.writeVarInt(payload.shipId());
+            buf.writeDouble(payload.nodeSeconds());
+            buf.writeEnum(payload.phase());
+            buf.writeVec3(payload.direction());
+            buf.writeDouble(payload.remaining());
+        }, buf -> new ManeuverStatus(buf.readVarInt(), buf.readDouble(), buf.readEnum(ManeuverThrottle.Phase.class),
+                buf.readVec3(), buf.readDouble()));
+
+        void send(ServerPlayer pilot) {
+            if (NetworkRegistry.hasChannel(pilot.connection, TYPE.id())) {
+                PacketDistributor.sendToPlayer(pilot, this);
+            }
+        }
+
+        @Override
+        public Type<ManeuverStatus> type() {
             return TYPE;
         }
     }

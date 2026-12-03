@@ -23,6 +23,10 @@ public final class PlayerReturnHome {
     }
 
     static void handleRequest(ServerPlayer player) {
+        if (RemoteControlSession.active(player)) {
+            player.displayClientMessage(RemoteControlSession.text("exit_first", Component.keybind("key.sneak")), true);
+            return;
+        }
         var origin = player.serverLevel();
         if (!player.isAlive() || player.isChangingDimension()
                 || !available(origin.dimension(), OrbitalSavedData.get(origin.getServer()).system())) {

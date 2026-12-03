@@ -9,6 +9,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.Handoff
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.HandoffState;
 import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight;
 import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight.Motion;
+import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.BuildMode;
 import io.github.jxt159753.blockspaceprogram.experiment.handoff.HandoffExperiment;
 import io.github.jxt159753.blockspaceprogram.experiment.handoff.HandoffServerTrace;
 import java.util.List;
@@ -33,7 +34,8 @@ abstract class FlightTransferMixin {
 
     @WrapMethod(method = "transfer")
     private AssembledShipEntity bsp$measureTransfer(ServerLevel target, Motion after, Quaterniondc rotation,
-            boolean reentry, long ticks, HandoffRegion region, Vec3 acceleration, Operation<AssembledShipEntity> original) {
+            boolean reentry, long ticks, HandoffRegion region, Vec3 acceleration, BuildMode buildMode,
+            Operation<AssembledShipEntity> original) {
         var trace = HandoffServerTrace.beginTransfer();
         var source = ship.level().dimension().location();
         var design = ship.design();
@@ -42,7 +44,7 @@ abstract class FlightTransferMixin {
         var passengers = BSP_AUDIT ? ship.getPassengers().stream().map(Entity::getUUID).toList() : List.of();
         AssembledShipEntity result = null;
         try {
-            result = original.call(target, after, rotation, reentry, ticks, region, acceleration);
+            result = original.call(target, after, rotation, reentry, ticks, region, acceleration, buildMode);
             if (BSP_AUDIT && result != null) {
                 var motion = result.activeFlight().motion();
                 double angle = Math.toDegrees(2 * Math.acos(Math.min(1, Math.abs(after.orientation().dot(motion.orientation())))));
@@ -61,12 +63,12 @@ abstract class FlightTransferMixin {
     }
 
     @WrapOperation(method = "transfer", at = @At(value = "INVOKE", target =
-            "Lio/github/jxt159753/blockspaceprogram/assembly/AssembledShipEntity;restoreHandoff(Lnet/minecraft/server/level/ServerLevel;Lio/github/jxt159753/blockspaceprogram/assembly/AssembledShipEntity;Lio/github/jxt159753/blockspaceprogram/assembly/SableShipFlight$Motion;Z)Lio/github/jxt159753/blockspaceprogram/assembly/AssembledShipEntity;"))
+            "Lio/github/jxt159753/blockspaceprogram/assembly/AssembledShipEntity;restoreHandoff(Lnet/minecraft/server/level/ServerLevel;Lio/github/jxt159753/blockspaceprogram/assembly/AssembledShipEntity;Lio/github/jxt159753/blockspaceprogram/assembly/SableShipFlight$Motion;ZLio/github/jxt159753/blockspaceprogram/collision/ShipCollisionBody$BuildMode;)Lio/github/jxt159753/blockspaceprogram/assembly/AssembledShipEntity;"))
     private AssembledShipEntity bsp$measureRestore(ServerLevel level, AssembledShipEntity source, Motion motion,
-            boolean reentry, Operation<AssembledShipEntity> original) {
+            boolean reentry, BuildMode buildMode, Operation<AssembledShipEntity> original) {
         long start = System.nanoTime();
         try {
-            return original.call(level, source, motion, reentry);
+            return original.call(level, source, motion, reentry, buildMode);
         } finally {
             HandoffServerTrace.restored(start);
         }

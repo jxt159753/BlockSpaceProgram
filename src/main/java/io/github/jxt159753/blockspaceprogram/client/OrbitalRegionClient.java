@@ -89,6 +89,10 @@ public final class OrbitalRegionClient {
         RENDERED_SHIPS.add(id);
     }
 
+    @Nullable static RegionContacts mapContacts(ClientLevel level) {
+        return level != null && level == contactsLevel ? contacts : null;
+    }
+
     @SubscribeEvent
     public static void onDisconnect(ClientPlayerNetworkEvent.LoggingOut event) {
         contactsLevel = null;

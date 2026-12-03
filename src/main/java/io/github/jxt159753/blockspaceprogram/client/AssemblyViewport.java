@@ -88,6 +88,10 @@ final class AssemblyViewport {
 
     Frame frame(ShipDesign design) {
         AABB bounds = design.bounds();
+        var fairing = PartMeshRenderer.hullAppearance(design).fairingBounds();
+        if (fairing != null) {
+            bounds = bounds.minmax(fairing);
+        }
         Quaternionf view = new Quaternionf().rotationX(pitch).rotateY(yaw);
         var matrix = new Matrix3f().rotation(view);
         double projectedWidth = Math.abs(matrix.m00()) * bounds.getXsize() + Math.abs(matrix.m10()) * bounds.getYsize()

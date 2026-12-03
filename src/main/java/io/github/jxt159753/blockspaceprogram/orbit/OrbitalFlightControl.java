@@ -85,7 +85,7 @@ public final class OrbitalFlightControl {
                 && ownerId.equals(ship.owner()) && ship.flightControl() != null)) {
             return WarpResult.NOT_IN_ORBIT;
         }
-        return region.timeWarp().warpTo(space, data, owner, seconds);
+        return data.timeWarp().warpTo(space, data, owner, seconds);
     }
 
     public boolean releaseOnRails(BooleanSupplier connection) {
@@ -129,7 +129,8 @@ public final class OrbitalFlightControl {
                 ship.angularVelocity(), propulsion == null ? 0 : propulsion.wetMass(),
                 propulsion == null ? 0 : propulsion.fuel(), propulsion == null ? 0 : propulsion.electric(), 0,
                 propulsion == null ? 0 : propulsion.netThrust(),
-                body.gravitationalParameter() / (radius * radius), 0, 0, snapshot == null ? -1 : snapshot.stage(),
+                body.gravitationalParameter() / (radius * radius), 0, 0, controls == null || controls.enginesOn(),
+                snapshot == null ? -1 : snapshot.stage(),
                 controls == null ? AttitudeMode.MANUAL : controls.attitudeMode(),
                 controls == null ? ThrottleMode.MANUAL : controls.throttleMode(), Vec3.ZERO, false,
                 profile == null ? null : profile.flight(), state.position().dot(state.velocity()) / radius, false, Vec3.ZERO,

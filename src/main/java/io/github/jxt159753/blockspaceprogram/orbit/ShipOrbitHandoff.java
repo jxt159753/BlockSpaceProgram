@@ -7,6 +7,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
 import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight;
 import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight.Motion;
 import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
+import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.BuildMode;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.UUID;
@@ -40,6 +41,7 @@ final class ShipOrbitHandoff {
         var system = data.system();
         var region = OrbitalRegion.get(server);
         var space = server.getLevel(BlockSpaceProgram.ORBITAL_SPACE);
+        var warp = data.timeWarp();
         if (space != null) {
             region.tick(space, data, previousSeconds, warped);
         }
@@ -78,8 +80,13 @@ final class ShipOrbitHandoff {
                     }
                     orbit = fit(body, frame.toOrbit(motion.velocity()), data.orbitSeconds());
                     if (flight.carriesPlayer()) {
+                        pauseWarpForTransfer(level, warp, flight);
                         if (!region.enter(data, ship, orbit, motion, frame.dimensionToInertialRotation())) {
                             continue;
+                        }
+                        if (level.dimension().equals(Level.OVERWORLD) && level.players().isEmpty()
+                                && OrbitalTimeWarp.isPrivateWorld(server)) {
+                            ((DepartureChunkUnloads) level.getChunkSource().chunkMap).bsp$budgetDepartureUnloads();
                         }
                     } else {
                         storeFlight(data, ship, motion, orbit, frame.dimensionToInertialRotation());
@@ -92,6 +99,57 @@ final class ShipOrbitHandoff {
             }
         }
         checkDescents(server, data, previousSeconds);
+        if (!warped && warp.watchingHandoff()) {
+            warp.updateHandoff(server, approachingCrewHandoff(server, data, region, space));
+        }
+    }
+
+    private static boolean approachingCrewHandoff(MinecraftServer server, OrbitalSavedData data, OrbitalRegion region,
+            @Nullable ServerLevel space) {
+        var owner = server.getPlayerList().getPlayers().stream().filter(OrbitalTimeWarp::canUse).findFirst().orElse(null);
+        var ship = owner == null ? null : SableShipFlight.carriedShip(owner);
+        if (ship == null) {
+            return false;
+        }
+        var level = owner.serverLevel();
+        var system = data.system();
+        if (level == space) {
+            if (region.awaitingDescent(ship.getUUID())) {
+                return true;
+            }
+            var state = region.absoluteShipState(ship, data);
+            if (state == null) {
+                return false;
+            }
+            double now = data.orbitSeconds();
+            var body = system.centerAt(state.position(), now);
+            var target = server.getLevel(ResourceKey.create(Registries.DIMENSION, body.id()));
+            var boundary = boundary(target, body);
+            if (boundary == null) {
+                return false;
+            }
+            var relative = state.subtract(system.bodyState(body.id(), now));
+            double radius = relative.position().length();
+            double closingSpeed = -relative.position().dot(relative.velocity()) / radius;
+            return OrbitalTimeWarp.approachingHandoff(radius - (body.radius() + boundary.descent()), closingSpeed);
+        }
+        var body = system.findBody(level.dimension().location());
+        var boundary = boundary(level, body);
+        if (boundary == null) {
+            return false;
+        }
+        var motion = ship.activeFlight().motion();
+        double distance = boundary.seaLevel() + boundary.ascent() - motion.center().y;
+        return distance >= 0 && PlanetFrame.isInProjection(body, motion.center())
+                && OrbitalTimeWarp.approachingHandoff(distance, motion.velocity().y);
+    }
+
+    static void pauseWarpForTransfer(ServerLevel source, OrbitalTimeWarp warp, SableShipFlight flight) {
+        // A ship can cross between samples, for example after a sudden change in velocity.
+        if (warp.watchingHandoff() && source.players().stream()
+                .anyMatch(player -> OrbitalTimeWarp.canUse(player) && flight.carries(player))) {
+            warp.pauseForTransfer(source.getServer());
+        }
     }
 
     private static void preloadAscent(ServerLevel level, Boundary boundary, CelestialBody body,
@@ -348,7 +406,7 @@ final class ShipOrbitHandoff {
             var motion = toDimension(frame, WorldWrapping.in(level).fold(frame.dimensionPosition()), velocity,
                     new Quaterniond(localToInertial).mul(before.orientation()), OrbitalRegion.toInertial(before.angularVelocity()));
             return flight.transfer(level, motion, frame.dimensionToInertialRotation().conjugate().mul(localToInertial),
-                    true, orbitTicks, null, null) != null;
+                    true, orbitTicks, null, null, BuildMode.PER_BLOCK) != null;
         }
     }
 
@@ -384,6 +442,9 @@ final class ShipOrbitHandoff {
 
     private static AssembledShipEntity physicalShip(ServerLevel level, UUID id) {
         if (level.getEntity(id) instanceof AssembledShipEntity ship && ship.activeFlight() != null) {
+            if (ship.activeFlight().isWrenchCarried()) {
+                throw new IllegalArgumentException("The ship is being carried or lowered");
+            }
             return ship;
         }
         throw new IllegalArgumentException("No loaded Sable ship with that UUID in this dimension");

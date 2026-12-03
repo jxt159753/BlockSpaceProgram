@@ -1,0 +1,13 @@
+tick_start_ns,tick_ms,time_after_handoff_s,handoff,overworld_unload_ms,jfr_samples,unload_samples,unload_save_samples,overlapping_gc_ms,most_sampled_methods
+26601307607,123.439,0,true,0.004,10,0,0,0.0,java.util.AbstractMap.hashCode (2) | it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get (1) | net.minecraft.world.level.chunk.LevelChunk$BoundTickingBlockEntity.isRemoved (1) | dev.ryanhcode.sable.physics.impl.rapier.RapierPhysicsPipeline.handleChunkSectionAddition (1)
+27899898134,113.001,1.175,false,104.297,1,0,0,101.907,io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight.terrainBoxes (1)
+29349826597,109.78,2.625,false,83.792,2,0,0,80.008,it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get (1) | dev.ryanhcode.sable.physics.impl.rapier.Rapier3D.step (1)
+30549930566,57.538,3.825,false,22.627,4,0,0,20.299,net.minecraft.util.SimpleBitStorage.unpack (2) | it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap.get (1) | java.util.concurrent.CompletableFuture.reportJoin (1)
+30800952748,90.233,4.076,false,74.411,1,0,0,68.754,net.minecraft.util.CrudeIncrementalIntIdentityHashBiMap.byId (1)
+32649894420,50.7,5.925,false,35.027,2,0,0,33.589,it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get (2)
+34099801043,71.269,7.375,false,61.339,2,0,0,56.352,it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get (1) | net.minecraft.server.level.ServerChunkCache.tickChunks (1)
+35749817508,65.222,9.025,false,42.086,1,0,0,38.195,it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get (1)
+36999927262,56.948,10.275,false,6.084,6,0,0,0.0,net.minecraft.util.SimpleBitStorage.unpack (3) | net.minecraft.server.level.ServerChunkCache.tickChunks (1) | com.mojang.serialization.DataResult.apply2stable (1) | net.minecraft.world.level.chunk.storage.ChunkSerializer.packOffsets (1)
+39749898042,83.346,13.025,false,4.777,3,1,1,68.447,it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get (2) | java.util.Spliterators$LongArraySpliterator.estimateSize (1)
+44865578314,104.491,18.141,false,0.003,10,0,0,0.0,it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get (4) | net.minecraft.server.level.ServerChunkCache.tickChunks (3) | net.neoforged.bus.EventBus.post (1) | net.minecraft.server.level.ChunkMap$TrackedEntity.updatePlayers (1)
+75805301621,107.642,49.081,false,0.004,15,0,0,0.0,it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.get (4) | net.minecraft.server.level.ServerChunkCache.tickChunks (4) | java.util.concurrent.CompletableFuture.reportJoin (3) | net.minecraft.world.level.chunk.PalettedContainer.get (1)
