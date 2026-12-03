@@ -1,6 +1,9 @@
 package io.github.jxt159753.blockspaceprogram.orbit;
 
 import com.mojang.logging.LogUtils;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.HandoffRegion;
@@ -18,6 +21,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.DoubleFunction;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -281,6 +285,48 @@ public final class OrbitalRegion {
         }
         registerEntry(region, restored, orbit, frame);
         return true;
+    }
+
+    boolean boardStoredProbe(ServerPlayer player, OrbitalSavedData data, OrbitingShip ship) {
+        var space = player.getServer().getLevel(BlockSpaceProgram.ORBITAL_SPACE);
+        if (space == null) {
+            return false;
+        }
+        long start = System.nanoTime();
+        BenchmarkCommands.interruptOrbital(space);
+        syncMembers(space);
+        var absolute = data.system().absoluteState(ship.orbit(), data.orbitSeconds());
+        var region = entryRegion(space, data, absolute);
+        if (region == null) {
+            return false;
+        }
+        var frame = region.entryFrame(data, ship.orbit());
+        long frameReady = System.nanoTime();
+        var restored = restoreShip(space, data, frame, ship, absolute);
+        long shipReady = System.nanoTime();
+        if (restored == null) {
+            return false;
+        }
+        var flight = restored.activeFlight();
+        boolean boarded = false;
+        try {
+            if (!flight.boardProbeCore(player)) {
+                return false;
+            }
+            registerEntry(region, restored, ship.orbit(), frame);
+            track(region, player, false);
+            data.remove(ship.id());
+            boarded = true;
+            LOGGER.debug("Remote control of {}: region {} ms, rebuild {} ms, mount {} ms", ship.id(),
+                    (frameReady - start) / 1e6, (shipReady - frameReady) / 1e6, (System.nanoTime() - shipReady) / 1e6);
+            return true;
+        } finally {
+            if (!boarded) {
+                flight.removeForOrbit();
+                region.members.remove(ship.id());
+                assignments.remove(ship.id());
+            }
+        }
     }
 
     @Nullable
@@ -806,7 +852,9 @@ public final class OrbitalRegion {
             syncMembers(space);
             for (var player : List.copyOf(space.players())) {
                 var region = regionFor(player);
-                if (region != null && !player.getPersistentData().contains(PLAYER_RETURN)) {
+                if (RemoteControlSession.active(player)) {
+                    RemoteControlSession.detach(player);
+                } else if (region != null && !player.getPersistentData().contains(PLAYER_RETURN)) {
                     savePlayer(player, data, region);
                 }
             }
@@ -814,14 +862,13 @@ public final class OrbitalRegion {
         }
     }
 
-    private static void savePlayer(ServerPlayer player, OrbitalSavedData data, Region region) {
-        var tag = new CompoundTag();
-        Motion motion = null;
-        if (player.getRootVehicle() instanceof AssembledShipEntity ship && ship.activeFlight() != null) {
-            tag.putUUID("ship", ship.getUUID());
-            motion = ship.activeFlight().motion();
-        }
-        var local = motion == null ? localState(player) : new OrbitalState(motion.center(), motion.velocity());
+    @Nullable ReturnOrbit captureRemoteOrigin(ServerPlayer player, OrbitalSavedData data) {
+        syncMembers(player.serverLevel());
+        var region = regionFor(player);
+        return region == null ? null : returnOrbit(data, region, localState(player));
+    }
+
+    private static ReturnOrbit returnOrbit(OrbitalSavedData data, Region region, OrbitalState local) {
         var frame = region.frame(data);
         Orbit path;
         try {
@@ -829,8 +876,19 @@ public final class OrbitalRegion {
         } catch (IllegalArgumentException error) {
             path = region.reference;
         }
-        tag.put("orbit", Orbit.CODEC.encodeStart(NbtOps.INSTANCE, path).getOrThrow());
-        tag.putDouble("seconds", frame.seconds());
+        return new ReturnOrbit(path, frame.seconds());
+    }
+
+    private static void savePlayer(ServerPlayer player, OrbitalSavedData data, Region region) {
+        var tag = new CompoundTag();
+        var local = localState(player);
+        if (player.getRootVehicle() instanceof AssembledShipEntity ship && ship.activeFlight() != null) {
+            tag.putUUID("ship", ship.getUUID());
+            local = localState(ship);
+        }
+        var point = returnOrbit(data, region, local);
+        tag.put("orbit", Orbit.CODEC.encodeStart(NbtOps.INSTANCE, point.orbit()).getOrThrow());
+        tag.putDouble("seconds", point.seconds());
         player.getPersistentData().put(PLAYER_RETURN, tag);
         player.stopRiding();
         SableShipFlight.clearTracking(player);
@@ -877,8 +935,29 @@ public final class OrbitalRegion {
                 }
             }
         }
-        var orbit = Orbit.CODEC.parse(NbtOps.INSTANCE, saved.get("orbit")).getOrThrow();
-        double savedSeconds = saved.getDouble("seconds");
+        var point = new ReturnOrbit(Orbit.CODEC.parse(NbtOps.INSTANCE, saved.get("orbit")).getOrThrow(),
+                saved.getDouble("seconds"));
+        if (restorePlayerLocation(player, data, space, point, player.getYRot(), player.getXRot(), false)) {
+            clearSavedPassenger(player);
+        }
+    }
+
+    static void clearSavedPassenger(ServerPlayer player) {
+        player.getPersistentData().remove(PLAYER_RETURN);
+    }
+
+    boolean restoreRemoteOrigin(ServerPlayer player, OrbitalSavedData data, ServerLevel space, ReturnOrbit point,
+            float yaw, float pitch) {
+        BenchmarkCommands.interruptOrbital(space);
+        syncMembers(space);
+        return restorePlayerLocation(player, data, space, point, yaw, pitch, true);
+    }
+
+    private boolean restorePlayerLocation(ServerPlayer player, OrbitalSavedData data, ServerLevel space, ReturnOrbit point,
+            float yaw, float pitch, boolean atRest) {
+        var orbit = point.orbit();
+        double savedSeconds = point.seconds();
+        double now = data.orbitSeconds();
         if (savedSeconds > now) {
             // Player data can be flushed before the world's orbital clock during shutdown.
             var body = data.system().body(orbit.center());
@@ -891,11 +970,24 @@ public final class OrbitalRegion {
         if (region != null) {
             var frame = region.entryFrame(data, orbit);
             var local = frame.local(absolute);
-            if (SableShipFlight.movePlayer(player, space, local.position(), local.velocity(), player.getYRot(), player.getXRot())) {
+            if (atRest) {
+                space.getChunkAt(BlockPos.containing(local.position()));
+            }
+            if (SableShipFlight.movePlayer(player, space, local.position(), atRest ? Vec3.ZERO : local.velocity(), yaw, pitch)) {
                 registerEntry(region, player, orbit, frame);
-                player.getPersistentData().remove(PLAYER_RETURN);
+                return true;
             }
         }
+        return false;
+    }
+
+    record ReturnOrbit(Orbit orbit, double seconds) {
+        private static final Codec<Double> SECONDS = Codec.DOUBLE.validate(seconds -> Double.isFinite(seconds) && seconds >= 0
+                ? DataResult.success(seconds) : DataResult.error(() -> "Invalid orbital return time"));
+        static final Codec<ReturnOrbit> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Orbit.CODEC.fieldOf("orbit").forGetter(ReturnOrbit::orbit),
+                SECONDS.fieldOf("seconds").forGetter(ReturnOrbit::seconds)
+        ).apply(instance, ReturnOrbit::new));
     }
 
     static void configurePlayer(ServerPlayer player, boolean inSpace) {

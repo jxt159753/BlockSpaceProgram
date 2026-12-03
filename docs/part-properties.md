@@ -81,7 +81,7 @@
 
 `blockspaceprogram:probe_core` 默认干质量 10 kg，耐热温度 800 K，耐冲击速度 7 m/s，反作用轮扭矩 500 N·m，额定功耗 0 W。
 
-烘焙和组装船体时，累加属于 `#blockspaceprogram:control_cores` 且未列入 `#blockspaceprogram:command_seats` 的方块的 `control_power`。汇总保存在节点的 `properties` 中。数据包重载只影响新烘焙或新组装的节点。缺少该字段的旧汇总按 0 W 读取。当前版本只保存该功耗，实际扣电见 #414。
+烘焙和组装船体时，累加属于 `#blockspaceprogram:control_cores` 且未列入 `#blockspaceprogram:command_seats` 的方块的 `control_power`。汇总保存在节点的 `properties` 中。数据包重载只影响新烘焙或新组装的节点。缺少该字段的旧汇总按 0 W 读取。远程驾驶期间按虚拟驾驶位所在节点的功耗从全船电量扣除。 [遥控失电](flight.md#远程驾驶)
 
 ## 整块燃料储箱
 

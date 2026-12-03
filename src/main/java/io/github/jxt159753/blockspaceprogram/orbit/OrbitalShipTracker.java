@@ -12,6 +12,10 @@ final class OrbitalShipTracker {
     private Set<UUID> visible = new HashSet<>();
     @Nullable private Interest previous;
 
+    boolean contains(UUID ship) {
+        return visible.contains(ship);
+    }
+
     void sync(OrbitalSavedData data, Interest interest, Set<UUID> changes, BiConsumer<UUID, OrbitingShip> send) {
         if (!interest.equals(previous)) {
             var next = new HashSet<UUID>();

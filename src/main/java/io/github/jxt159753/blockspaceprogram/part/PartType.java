@@ -41,7 +41,7 @@ public enum PartType implements StringRepresentable {
         return types.contains(COMMAND_POD) || types.contains(PROBE_CORE);
     }
 
-    static boolean isProbeCore(BlockState state) {
+    public static boolean isProbeCore(BlockState state) {
         return state.is(CONTROL_CORES) && !state.is(COMMAND_SEATS);
     }
 

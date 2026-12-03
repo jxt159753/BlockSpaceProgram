@@ -7,7 +7,7 @@
   "client": ["CameraEyeHeightAccessor", "ClientLevelMixin", "HandoffCameraMixin", "HandoffPlotVisibilityMixin",
     "LiveHandoffCameraMixin", "LiveHandoffCameraMixin$Mouse", "LiveHandoffCameraMixin$Player", "LiveHandoffLevelMixin",
     "HandoffSoundEngineMixin", "LevelRendererMixin", "LevelRendererDirtySectionAccessor", "LightEngineMixin",
-    "LightingMixin", "SectionOcclusionGraphMixin",
+    "LightingMixin", "RemotePilotKeysMixin", "RemotePilotKeysMixin$HotbarScroll", "SectionOcclusionGraphMixin",
     "SeatedPlayerRotationMixin", "ShipCameraKeyMixin", "ShipCameraZoomMixin", "SodiumOcclusionCullerMixin",
     "TerrainVertexBufferMixin", "TerrainViewAreaMixin", "WeatherFogMixin", "WeatherRendererMixin", "WorldTankChunkCacheMixin"],
   "injectors": { "defaultRequire": 1 }

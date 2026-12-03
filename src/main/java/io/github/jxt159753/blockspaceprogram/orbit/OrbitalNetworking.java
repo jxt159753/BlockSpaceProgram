@@ -54,6 +54,7 @@ public final class OrbitalNetworking {
 
     public static void register(IEventBus modBus) {
         modBus.addListener(OrbitalNetworking::registerPayloads);
+        modBus.addListener(RemoteControlNetworking::register);
         NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onLevelLoad);
         NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onLogin);
         NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onLogout);
@@ -129,6 +130,11 @@ public final class OrbitalNetworking {
         PacketDistributor.sendToServer(ReturnHomeRequest.INSTANCE);
     }
 
+    static boolean seesStoredShip(ServerPlayer player, UUID id) {
+        var tracker = SHIP_TRACKERS.get(player.connection);
+        return tracker != null && tracker.contains(id);
+    }
+
     private static void handleCommand(ServerPlayer player, ManeuverCommand command) {
         var server = player.serverLevel().getServer();
         var result = mayCommandManeuver(player)
@@ -172,7 +178,7 @@ public final class OrbitalNetworking {
                 return;
             }
             PacketDistributor.sendToPlayer(player, new Clock(data.orbitTicks()));
-            if (ModList.get().isLoaded("sable")) {
+            if (!RemoteControlSession.recoverOnLogin(player) && ModList.get().isLoaded("sable")) {
                 OrbitalRegion.get(player.serverLevel().getServer()).onLogin(player, data);
             }
         }
@@ -182,7 +188,9 @@ public final class OrbitalNetworking {
         if (event.getEntity() instanceof ServerPlayer player) {
             SHIP_TRACKERS.remove(player.connection);
             LIVE_TRAJECTORIES.remove(player.connection);
-            if (ModList.get().isLoaded("sable") && OrbitalRegion.inSpace(player)) {
+            if (RemoteControlSession.active(player)) {
+                RemoteControlSession.detach(player);
+            } else if (ModList.get().isLoaded("sable") && OrbitalRegion.inSpace(player)) {
                 var server = player.serverLevel().getServer();
                 OrbitalRegion.get(server).onLogout(player, OrbitalSavedData.get(server));
             }
@@ -198,7 +206,7 @@ public final class OrbitalNetworking {
     private static void onStopping(ServerStoppingEvent event) {
         var server = event.getServer();
         var space = server.getLevel(BlockSpaceProgram.ORBITAL_SPACE);
-        if (space != null) {
+        if (space != null && ModList.get().isLoaded("sable")) {
             OrbitalRegion.get(server).onStopping(space, OrbitalSavedData.get(server));
         }
     }

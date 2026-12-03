@@ -30,6 +30,7 @@ public final class ShipServerConfig {
     static final ModConfigSpec.DoubleValue CARRY_MAX_SPEED;
     static final ModConfigSpec.DoubleValue CARRY_MAX_HEIGHT;
     public static final ModConfigSpec.BooleanValue ALLOW_RETURN_HOME;
+    public static final ModConfigSpec.BooleanValue ALLOW_REMOTE_CONTROL;
     public static final ModConfigSpec.IntValue MAX_HULL_BLOCKS;
     static final ModConfigSpec.DoubleValue AERO_TORQUE_MULTIPLIER;
     static final ModConfigSpec.DoubleValue DEFAULT_HEAT_RESISTANCE;
@@ -87,6 +88,8 @@ public final class ShipServerConfig {
                 .defineInRange("impact_penetration_seconds", 0.1, 0.0, 1.0);
         ALLOW_RETURN_HOME = builder.comment("Allow players in orbital space or on another celestial body to return to their respawn point.")
                 .define("allow_return_home", true);
+        ALLOW_REMOTE_CONTROL = builder.comment("Allow eligible players to take remote control of ships with a working probe core.")
+                .define("allow_remote_control", true);
         builder.pop();
         builder.push("wrench");
         CARRY_MAX_ACCELERATION = builder.comment("Maximum acceleration when carrying a ship, in metres per second squared.")

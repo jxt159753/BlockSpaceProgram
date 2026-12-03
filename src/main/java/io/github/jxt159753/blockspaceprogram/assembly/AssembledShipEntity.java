@@ -617,13 +617,14 @@ public final class AssembledShipEntity extends Entity {
     }
 
     void acceptFlightInput(ServerPlayer pilot, int keys) {
-        if (flight != null && getFirstPassenger() == pilot && pilot.isAlive() && !pilot.isSpectator()) {
+        if (flight != null && getFirstPassenger() == pilot && pilot.isAlive() && !pilot.isSpectator()
+                && (!isProbePilot(pilot) || isPilot(pilot) && flight.hasProbeControlPower())) {
             flight.updateInput(keys, level().getGameTime());
         }
     }
 
     void acceptManeuverGuidance(ServerPlayer pilot, @Nullable ManeuverThrottle.Guidance guidance) {
-        if (flight != null && isPilot(pilot)) {
+        if (flight != null && isPilot(pilot) && (!isProbePilot(pilot) || flight.hasProbeControlPower())) {
             flight.updateManeuverGuidance(pilot, guidance);
         }
     }
@@ -884,11 +885,23 @@ public final class AssembledShipEntity extends Entity {
         return ShipSeat.fromId(seats.getInt(passenger.getStringUUID()));
     }
 
+    public boolean isProbePilot(Entity player) {
+        return player.getVehicle() == this && assignedSeat(player).isVirtual();
+    }
+
+    public static boolean isAtProbeControls(Entity player) {
+        return player.getVehicle() instanceof AssembledShipEntity ship && ship.isProbePilot(player);
+    }
+
+    public boolean hasPhysicalPilot() {
+        return getPassengers().stream().anyMatch(passenger -> passenger instanceof Player && !isProbePilot(passenger));
+    }
+
     @Nullable ShipSeat availableSeat(Player player) {
         var remembered = player.getPersistentData().getCompound(LAST_SEAT);
         var preferred = ShipSeat.fromId(remembered.getInt("pod"));
         if (remembered.hasUUID("ship") && remembered.getUUID("ship").equals(getUUID())
-                && canPilotFrom(preferred) && seatFree(preferred)) {
+                && !preferred.isVirtual() && canPilotFrom(preferred) && seatFree(preferred)) {
             return preferred;
         }
         return closestAvailableSeat(null);
@@ -927,7 +940,7 @@ public final class AssembledShipEntity extends Entity {
 
     public boolean isPilot(Player player) {
         return getFirstPassenger() == player && player.isAlive() && !player.isSpectator()
-                && canPilotFrom(assignedSeat(player));
+                && canPilotFrom(assignedSeat(player)) && (!isProbePilot(player) || !hasPhysicalPilot());
     }
 
     /** Rotates pilot axes (right, up, back) into ship axes. */
@@ -944,7 +957,7 @@ public final class AssembledShipEntity extends Entity {
     boolean canPilotFrom(ShipSeat seat) {
         ShipDesign design = design();
         return design != null && seat.existsIn(design)
-                && (design.nodes().get(seat.node()).hull() == null || !damagedParts().get(seat.node()));
+                && (!damagedParts().get(seat.node()) || !seat.isVirtual() && design.nodes().get(seat.node()).hull() == null);
     }
 
     boolean seatFree(ShipSeat seat) {
@@ -966,6 +979,9 @@ public final class AssembledShipEntity extends Entity {
     void assignSeat(Player player, ShipSeat seat) {
         seats.putInt(player.getStringUUID(), seat.id());
         syncSeats();
+        if (seat.isVirtual()) {
+            return;
+        }
         var remembered = new CompoundTag();
         remembered.putUUID("ship", getUUID());
         remembered.putInt("pod", seat.id());
@@ -1009,15 +1025,16 @@ public final class AssembledShipEntity extends Entity {
     @Override
     protected void removePassenger(Entity passenger) {
         boolean wasPilot = getFirstPassenger() == passenger;
+        boolean wasProbePilot = assignedSeat(passenger).isVirtual();
         super.removePassenger(passenger);
         if (!level().isClientSide) {
             clearSeat(passenger);
         }
         if (flight != null) {
             if (wasPilot) {
-                flight.pilotDismounted(passenger);
+                flight.pilotDismounted(passenger, wasProbePilot);
             }
-            if (passenger instanceof ServerPlayer player && flight.isActive()) {
+            if (!wasProbePilot && passenger instanceof ServerPlayer player && flight.isActive()) {
                 flight.inheritDismountVelocity(player);
             }
         }

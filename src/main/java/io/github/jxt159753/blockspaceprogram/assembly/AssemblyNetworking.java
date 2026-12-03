@@ -103,14 +103,15 @@ public final class AssemblyNetworking {
             }
         });
         registrar.optional().versioned("3").playToServer(UpdateWrench.TYPE, UpdateWrench.CODEC, (payload, context) -> {
-            if (context.player() instanceof ServerPlayer player) {
+            if (context.player() instanceof ServerPlayer player && !AssembledShipEntity.isAtProbeControls(player)) {
                 payload.apply(player);
             }
         });
         registrar.optional().playToClient(WrenchCarryState.TYPE, WrenchCarryState.CODEC,
                 (payload, context) -> ShipWrenchClient.receiveCarry(payload));
         registrar.optional().playToServer(WrenchCarryTarget.TYPE, WrenchCarryTarget.CODEC, (payload, context) -> {
-            if (context.player() instanceof ServerPlayer player && ModList.get().isLoaded("sable")) {
+            if (context.player() instanceof ServerPlayer player && ModList.get().isLoaded("sable")
+                    && !AssembledShipEntity.isAtProbeControls(player)) {
                 SableShipFlight.updateWrenchCarry(player, payload);
             }
         });
@@ -166,6 +167,7 @@ public final class AssemblyNetworking {
         });
         registrar.versioned("2").playToServer(WorldPlace.TYPE, WorldPlace.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player
+                    && !AssembledShipEntity.isAtProbeControls(player)
                     && player.serverLevel().getEntity(payload.target()) instanceof PlacedPartEntity part) {
                 WorldPartPlacement.placeAttached(player, part, payload.hand(), payload.hit(), payload.options());
             }

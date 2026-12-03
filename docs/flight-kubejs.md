@@ -86,6 +86,25 @@ NativeEvents.onEvent(BspPlayerReturnHomeEvent, event => {
 })
 ```
 
+## 远程驾驶事件
+
+`orbit.ShipRemoteControlEvent` 在服务端主线程发布。请求已通过权限和座位检查。此时玩家还在原处，按轨道数据运行的飞船还未重建。
+
+`player()` 返回请求遥控的 `ServerPlayer`，`shipId()` 返回飞船 UUID。物理区中的目标由 `ship()` 返回，按轨道数据运行的目标由 `orbitingShip()` 返回。两个方法中只有一个返回对象。用 `setCanceled(true)` 可阻止接管。`setCancellationReason(Component)` 可指定动作栏提示。
+
+下例用玩家标签代表通信授权。整合包可以在同一事件里检查通信距离和中继。
+
+```js
+const BspShipRemoteControlEvent = Java.loadClass('io.github.jxt159753.blockspaceprogram.orbit.ShipRemoteControlEvent')
+const RemoteControlComponent = Java.loadClass('net.minecraft.network.chat.Component')
+
+NativeEvents.onEvent(BspShipRemoteControlEvent, event => {
+  if (event.player().getTags().contains('remote_link')) return
+  event.setCancellationReason(RemoteControlComponent.translatableWithFallback('pack.remote.no_link', '尚未建立遥控链路。'))
+  event.setCanceled(true)
+})
+```
+
 ## 飞船删除事件
 
 扳手和轨道地图确认删除后，或管理员执行 `/bsp_ship remove` 时，服务端主线程在移除飞船前发出 `assembly.ShipRemoveEvent`。`shipId()` 返回飞船 UUID。`operator()` 返回操作的 `ServerPlayer`，控制台等非玩家来源返回 `null`。`source()` 返回 `WRENCH`、`MAP` 或 `COMMAND`。
