@@ -31,7 +31,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 | `facility` | 设施等级的存储、等级归属的解析、上限配置 |
 | `part` | 零件数据、连接接口、零件模板、发动机部件的识别与汇总 |
 | `collision` | 零件碰撞体与碰撞格 |
-| `assembly` | 装配台、世界内组装、蓝图、飞船实体、飞行、着陆、分级、推进计算 |
+| `assembly` | 装配台、世界内组装、蓝图、飞船实体、飞行、着陆、分级、关节、推进计算 |
 | `orbit` | 天体、开普勒传播、轨道存档、机动节点、地图的轨道预测和标记、飞船与轨道层的交接 |
 | `sky` | 天空数据同步，天体颜色图的采样、缓存和发送 |
 | `client` | 界面、渲染、按键、客户端状态 |
@@ -70,6 +70,19 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 装配台可以直接编辑船体（#481）。从方块表到零件图的组装流程不依赖 `Level`，放在 `assembly` 包，世界内组装和装配台共用。扳手的外形、涂装、旋转和铺层也在方块表上运行，两处共用。装配台中的设计不消耗方块，发射台按蓝图扣料。
 - 装配台中改动船体后，按当前规则重新划分节点（#481）。新节点沿用重叠方块最多的旧节点的分级。分离连接按切面对应，沿用原来的分离级。对应不上的按默认分级规则排入。只改分级或接入零件时不重新划分。编辑只同步改动的部分，撤销历史只记录改动，草稿最多每 5 s 写一次盘。
 - 蓝图可以不含指令方块，称为部件蓝图（#482）。部件蓝图只能在装配台中载入、编辑和插入，发射台拒绝它。插入另一张蓝图时，来件整体平移并按 90° 旋转，合并后按装配台的规则重新划分。已有各级不变，来件的各级保持原来的顺序，排在已有各级之前。
+
+### 运动机构
+
+- 关节方块有轴承 `bearing`、铰链 `hinge`、伸缩杆 `telescopic_strut` 和滑车 `rail_carriage`（#486、#489）。它们是船体方块，没有方块实体。关节的输出面按分离器标示面的规则切割，滑车的切割面是贴着滑轨 `slide_rail` 的背面。切开后，两侧节点之间是一条活动连接，存在 `ShipDesign.Link` 的可选字段 `joint` 中。活动连接不可分离，不进分级区，燃料和电力照常跨过它。
+- 同一片切面上，种类相同、转轴共线的关节合成一个关节。直线关节的条件是滑动方向平行。
+- 去掉活动连接后，其余连接连通的节点组成刚体段，含根节点的段是根段。下列情况拒绝组装和对接合并：关节两侧在同一段，活动连接成环，同一片切面上有分离器或不能合成的关节，关节数超过 `[joints] max_joints`。外壳的识别不跨活动连接。
+- 零件图只存零位，也就是组装时的姿态。`joint` 中的几何、范围和性能在组装时从 `joint_performance` 写入，之后不随数据包变化。玩家设置也存在 `joint` 中，包括预设位、速度和控制组（#490）。关节的当前位置和指令是运行时状态，存进飞船实体和轨道层快照，不写回零件图。当前位置由各段的实际位姿算出。
+- 关节按 `links` 中带 `joint` 的连接的顺序从 1 编号。服务端、客户端、命令和 CC 用同一套编号。
+- 装 Sable 时，每个刚体段是一个子层级，段之间用 Sable 的约束连接（#487）。约束由本模组按零件图和关节状态重建，不依赖 Sable 存档。直接相连的两段之间不碰撞。Sable 的电机只有目标位置，速度靠逐个物理子步推进目标来实现。不装 Sable 时关节保持零位。
+- 力作用在所在节点的段上。飞控的 α 和 RCS 分配按当前姿态的合成惯量和喷口位置计算，任一关节转过 1° 或移动 0.05 m 后重算。六向投影按段分别建立，段之间不互相遮挡。装配台的读数按零位计算。
+- 拆回要求所有关节在零位。分级时，各部分带走自己的段和关节。对接时，两个接口所在的段并成一段（#488）。维度交接的 `flight_handoff_live` 带上关节位置。按轨道数据传播时，以及 5 倍以上的时间加速暂停 Sable 刚体时，关节停在快照中的位置，恢复后继续。
+- 玩家用机构面板和控制组发出 `joint_command` 载荷，服务端按驾驶员和遥控者的身份校验（#490）。电机运动时按 `power` 耗电，计入「电力」一节的同刻结算。电量耗尽时，关节停在原处。
+- 段的划分、关节合成、当前位置和推力合成都是 `assembly` 包中的纯计算。关节界面和杆身绘制放在 `client` 包，命令挂在 `/bsp_ship` 下。
 
 ### 推进与发动机
 
@@ -213,7 +226,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 
 ### 可选依赖
 
-- Sable 的类只在专门的类中引用，目前是 `SableShipFlight`、`SableHullInteractions`、`SableCollisionCellBlock`、`ShipLandingGear`、`ShipCollisionBody`、`SableCollisionDebugRenderer`、`SableParachuteRenderer`、`SableLandingLegRenderer`、`SableSolarPanelRenderer`、`SableShipCamera`、`SableExhaustRaycast`、`SableShipRendering` 和 `SableShipSounds`。其他代码先用 `ModList.get().isLoaded("sable")` 判断，再调用这些类。
+- Sable 的类只在专门的类中引用，目前是 `SableShipFlight`、`SableHullInteractions`、`SableCollisionCellBlock`、`ShipLandingGear`、`ShipCollisionBody`、`SableCollisionDebugRenderer`、`SableParachuteRenderer`、`SableLandingLegRenderer`、`SableSolarPanelRenderer`、`SableShipJoints`、`SableShipCamera`、`SableExhaustRaycast`、`SableShipRendering` 和 `SableShipSounds`。其他代码先用 `ModList.get().isLoaded("sable")` 判断，再调用这些类。
 - 注入 Sable 内部类的 mixin 用 `@Pseudo` 按类名指定目标，不引用 Sable 的类。目前只有 `HandoffPlotVisibilityMixin`，在替身期间隐藏真实船体的子层级（#326）。新增这类 mixin 前，先在 issue 中说明为什么不能用 Sable 的公开接口。
 - 其他模组的联动放在 `compat/<模组 ID>` 包中，入口同样用 `isLoaded` 守住，不拆成单独的 JAR。已规划的有 CC:Tweaked（#42、#44）、Iris（#51、#52）、FTB Teams（#21、#69）、Exotic Worlds（#165）和 Distant Horizons（#298、#319）。
 - 上表中的包不能引用 `compat`。联动的实现由主类在 `isLoaded` 判断后接入。例如 `facility` 定义解析等级归属的接口，装了 FTB Teams 时，主类把它换成 `compat/ftbteams` 中的实现。
@@ -238,7 +251,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 零件属性用数据映射 `data_maps/block/part_properties.json`，天体参数放在 `data/<命名空间>/ship_flight/<维度路径>.json`，修改后可用 `/reload` 生效。
 - 天体外观参数写在 `ship_flight` 文件的 `appearance` 对象中。生物群系的地表颜色用数据映射 `data_maps/worldgen/biome/surface_color.json`。
 - 拼装发动机的推力、耗电和比冲档位用数据映射 `data_maps/block/engine_performance.json`，以燃烧室方块为键。成品发动机的模板放在 `data/<命名空间>/part_template/<名称>.json`，配方类型为 `blockspaceprogram:part_template`。
-- 降落伞和 RCS 的性能参数分别用数据映射 `data_maps/block/parachute_performance.json` 和 `data_maps/block/rcs_performance.json`，以伞包方块和 RCS 方块为键。四向推力块的参数按单个喷嘴计。着陆支架的行程、接地速度上限、伸出长度、外展角和收放时长用数据映射 `data_maps/block/landing_leg_performance.json`，以支腿方块为键（#266、#297）。太阳能板的功率、翼面长度、收放时长和动压上限用数据映射 `data_maps/block/solar_panel_performance.json`，以太阳能板方块为键（#469）。
+- 降落伞和 RCS 的性能参数分别用数据映射 `data_maps/block/parachute_performance.json` 和 `data_maps/block/rcs_performance.json`，以伞包方块和 RCS 方块为键。四向推力块的参数按单个喷嘴计。着陆支架的行程、接地速度上限、伸出长度、外展角和收放时长用数据映射 `data_maps/block/landing_leg_performance.json`，以支腿方块为键（#266、#297）。太阳能板的功率、翼面长度、收放时长和动压上限用数据映射 `data_maps/block/solar_panel_performance.json`，以太阳能板方块为键（#469）。关节的扭矩或推力上限、最大速度、活动范围、预设位默认值和耗电用数据映射 `data_maps/block/joint_performance.json`，以关节方块为键（#486、#489）。每艘船的关节数上限放在服务端配置 `[joints]`。
 - 流体与燃料的对应用数据映射 `data_maps/fluid/rocket_fuel.json`，以流体为键，字段为 `fuel` 和 `kg_per_mb`（#452）。地面燃料罐的每格容量和最大高度放在服务端配置 `[storage_tank]`。
 - 天体用 `data/<命名空间>/celestial_body/<路径>.json` 定义（#454）。文件 ID 是天体 ID，也是默认的维度 ID。字段包括父天体、半径、引力参数、自转、世界宽度和按档位给出的轨道范围。天体在开服时读取，`/reload` 不重新读取，因为轨道和在轨飞船都依赖它们。轨道按存档的种子生成，按天体 ID 存档。整合包可以用数据包新增天体。
 - 造船扳手能旋转的方块由方块标签 `#blockspaceprogram:wrench_rotatable` 决定（#360）。扳手只改名为 `facing` 的方向属性和名为 `axis` 的轴属性。
