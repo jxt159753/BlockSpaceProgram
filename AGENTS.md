@@ -64,13 +64,16 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 对接合并后的整船按 `[docking]` 配置的零件、船体节点和分级上限检查，同时受 3 MiB 的整船布局同步预算约束（#140、#156）。超限时拒绝合并，并用动作栏提示超限项。
 - 对接软捕获（#426、#441）在吸附范围内，按 Sable 物理子步在两个接口中心之间施加弹簧阻尼冲量和扭矩，把接口拉进原有的捕获条件，再走原来的合并流程。捕获条件、合并规则和合并结果不变。吸附范围放在 `[docking]`。开始吸附前先按合并规则检查，合并会被拒绝时不吸附。接口选择和对接读数的几何放在 `assembly` 包，软捕获和客户端读数共用。
 - 造船扳手的「搬运」（#427）对落地的 Sable 刚体施力，不改零件图。搬运期间和放下后 3 s 内不计撞击损坏，不发 `LANDED` 事件和飞行阶段字幕。「删除」移除整艘飞船，不返还物品。扳手、轨道地图和 `/bsp_ship remove` 三个来源都先发出可取消的 `ShipRemoveEvent`。
+- 造船扳手的「加满」（#457）给静止的飞船加满未损坏节点的燃料和电量，条件与拆回相同，可用服务端配置 `[wrench] allow_refuel` 关闭。它是 0.5.0 之前的过渡功能，随 #453 的实现删除，新代码不要依赖它。
 - 损坏、起落架、指令舱和分级块成员这类按节点下标记录的状态用变长位集。#156 完成前代码仍用 64 位 `long`，新代码不要依赖 63 这个上限。
 - 以后可能加大烘焙范围。船体区域的格式不绑定 `BakedPart.MAX_SIDE`，新代码也不按 9 格推算船体或飞船的范围。
 
 ### 推进与发动机
 
-- 推进剂只有燃料和电力两种（#116）。燃料容量按燃料 ID 记录 kg，本模组只定义 `blockspaceprogram:fuel`。电池容量 `electric_capacity` 的单位为 J。发射时燃料和电池都装满。
-- 燃料容量有三个来源。一是方块的 `fuel_capacity`，本模组的整块储箱 `fuel_tank` 和分离储箱用它（#229）。二是储箱壁围出的封闭空腔，按格数乘以每格容量计算（#200），保留给已有设计和整合包。三是程序化储箱，按体积乘以 `fuel_density` 计算（#293）。
+- 推进剂只有燃料和电力两种（#116）。燃料容量按燃料 ID 记录 kg，本模组只定义 `blockspaceprogram:fuel`。电池容量 `electric_capacity` 的单位为 J。发射时燃料和电池都装满，是否改为从地面加注由 #453 决定。
+- 燃料容量有两个来源。一是方块的 `fuel_capacity`，本模组的整块储箱 `fuel_tank` 和分离储箱用它（#229）。二是程序化储箱，按体积乘以 `fuel_density` 计算（#293）。储箱壁围出的空腔燃料舱（#200）由 #452 删除，已烘焙的零件和蓝图中写好的容量照常读取。
+- 燃料在世界中是 NeoForge 流体 `blockspaceprogram:fuel`（#452）。流体按数据映射 `rocket_fuel` 换算成某个燃料 ID 的 kg，整合包可以把其他模组的流体映射成燃料。
+- 地面燃料罐 `storage_tank`（#452）参照 Create 储液箱，相邻的方块自动连成底面 n×n、n 不超过 3 的长方体罐。燃料按液面从罐底算起，存在主控方块实体中。每一块都提供 `Capabilities.FluidHandler.BLOCK`。与 Create 的管道和储液箱互通只靠 NeoForge 的流体能力，不引用 Create 的类。燃料罐在 `#blockspaceprogram:hull_boundary` 中，不会成为飞船的一部分。燃料罐和 `rocket_fuel` 映射的读取放在 `assembly` 包，罐的划分规则是同一个包中的纯计算。
 - 发动机只烧自己所在分离段的燃料，燃料不会自动跨可分离连接流动。电力在分离前全船共享，分离后各部分带走自己零件里的剩余电量。
 - 乘员可以在同一艘船的任意两段之间手动输送燃料，包括跨分级连接和对接连接（#294）。每艘船同时只有一条输送指令，只在运行时保存。输送不改变发动机的供油规则，也不改变装配台按满油计算的 Δv。
 - 电推进同时消耗燃料和电力。燃料按推力和比冲计算消耗，`electric_power` 是满推力时的耗电功率，单位 W。电量耗尽时电推进停止，化学发动机继续工作。
@@ -202,7 +205,8 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 天体外观参数写在 `ship_flight` 文件的 `appearance` 对象中。生物群系的地表颜色用数据映射 `data_maps/worldgen/biome/surface_color.json`。
 - 拼装发动机的推力、耗电和比冲档位用数据映射 `data_maps/block/engine_performance.json`，以燃烧室方块为键。成品发动机的模板放在 `data/<命名空间>/part_template/<名称>.json`，配方类型为 `blockspaceprogram:part_template`。
 - 降落伞和 RCS 的性能参数分别用数据映射 `data_maps/block/parachute_performance.json` 和 `data_maps/block/rcs_performance.json`，以伞包方块和 RCS 方块为键。四向推力块的参数按单个喷嘴计。着陆支架的行程、接地速度上限、伸出长度、外展角和收放时长用数据映射 `data_maps/block/landing_leg_performance.json`，以支腿方块为键（#266、#297）。
-- 空腔储箱的燃料种类和每格容量用数据映射 `data_maps/block/tank_wall.json`，以储箱壁方块或标签为键（#200）。
+- 流体与燃料的对应用数据映射 `data_maps/fluid/rocket_fuel.json`，以流体为键，字段为 `fuel` 和 `kg_per_mb`（#452）。地面燃料罐的每格容量和最大高度放在服务端配置 `[storage_tank]`。
+- 天体用 `data/<命名空间>/celestial_body/<路径>.json` 定义（#454）。文件 ID 是天体 ID，也是默认的维度 ID。字段包括父天体、半径、引力参数、自转、世界宽度和按档位给出的轨道范围。天体在开服时读取，`/reload` 不重新读取，因为轨道和在轨飞船都依赖它们。轨道按存档的种子生成，按天体 ID 存档。整合包可以用数据包新增天体。
 - 造船扳手能旋转的方块由方块标签 `#blockspaceprogram:wrench_rotatable` 决定（#360）。扳手只改名为 `facing` 的方向属性和名为 `axis` 的轴属性。
 - 光滑外壳的面密度、体密度、耐热温度和阻力系数放在 `data/<命名空间>/shell_material/<种类>.json`，种类为 `interstage`、`fairing`、`tank` 和 `nose_cone`（#290、#359）。程序化储箱的每立方米容量 `fuel_density` 也在 `tank` 中（#293）。
 - 鼻锥的样式只有 `ogive`、`cone`、`blunt` 和 `dome` 四种，每种的长径比 `length_ratio` 和阻力系数 `drag_coefficient` 放在 `data/<命名空间>/nose_cone_style/<样式>.json`（#359）。数据包只能调数值，不能新增样式。鼻锥的阻力系数取样式文件，不取 `shell_material/nose_cone.json`。
