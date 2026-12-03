@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "io.github.jxt159753.blockspaceprogram.assembly.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["ItemEntityMixin", "PlayerRideMixin"],
+  "mixins": ["ChunkMapMixin", "ItemEntityMixin", "PlayerRideMixin"],
   "injectors": { "defaultRequire": 1 }
 }

@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.orbit;
 import com.mojang.logging.LogUtils;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.DepartureChunkUnloads;
 import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
 import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight;
 import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight.Motion;
@@ -80,6 +81,10 @@ final class ShipOrbitHandoff {
                     if (flight.carriesPlayer()) {
                         if (!region.enter(data, ship, orbit, motion, frame.dimensionToInertialRotation())) {
                             continue;
+                        }
+                        if (level.dimension().equals(Level.OVERWORLD) && level.players().isEmpty()
+                                && OrbitalTimeWarp.isPrivateWorld(server)) {
+                            ((DepartureChunkUnloads) level.getChunkSource().chunkMap).bsp$budgetDepartureUnloads();
                         }
                     } else {
                         storeFlight(data, ship, motion, orbit, frame.dimensionToInertialRotation());
