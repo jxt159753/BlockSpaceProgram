@@ -5,6 +5,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.TextureUtil;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
+import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.HashMap;
@@ -34,7 +35,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.TextureAtlasStitchedEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import net.neoforged.neoforge.event.level.ChunkEvent;
@@ -48,6 +49,10 @@ public final class LoadedSurface {
     private static final long EMPTY = Long.MIN_VALUE;
     private static final int SIDE = SurfaceWindow.SIDE;
     private static final int TILE_SIDE = SurfaceWindow.CHUNKS;
+    private static final int LAST_MIP = 4;
+    private static final int MAX_TILES_PER_FRAME = 8;
+    private static final long SAMPLE_BUDGET_NANOS = 2_000_000;
+    private static final int BULK_UPLOAD_TILES = 32;
     private static final long FADE_MILLIS = 500;
     private static final Map<ResourceLocation, LoadedSurface> surfaces = new HashMap<>();
     private static final Map<BlockState, Swatch> swatches = new IdentityHashMap<>();
@@ -60,7 +65,8 @@ public final class LoadedSurface {
     private final long[] fadeFrom = new long[owners.length];
     private final BitSet dirty = new BitSet(owners.length);
     private final BitSet fading = new BitSet(owners.length);
-    private final NativeImage pixels = new NativeImage(SIDE, SIDE, true);
+    private final LongLinkedOpenHashSet pending = new LongLinkedOpenHashSet();
+    private final NativeImage[] images = new NativeImage[LAST_MIP + 1];
     private NativeImage fadePixels;
     private SurfaceWindow window;
     private int texture;
@@ -68,6 +74,9 @@ public final class LoadedSurface {
 
     private LoadedSurface() {
         Arrays.fill(owners, EMPTY);
+        for (int mip = 0; mip <= LAST_MIP; mip++) {
+            images[mip] = new NativeImage(SIDE >> mip, SIDE >> mip, mip == 0);
+        }
     }
 
     static void beginDescent(ClientLevel world) {
@@ -80,14 +89,19 @@ public final class LoadedSurface {
                 && world == Minecraft.getInstance().level) {
             var surface = locate(world);
             var pos = chunk.getPos();
-            if (surface != null && surface.window.contains(pos.x, pos.z)) surface.sample(chunk);
+            if (surface != null && surface.window.contains(pos.x, pos.z)) {
+                surface.pending.add(pos.toLong());
+            }
         }
     }
 
     @SubscribeEvent
-    public static void tick(ClientTickEvent.Post event) {
+    public static void sampleFrame(RenderFrameEvent.Pre event) {
         var world = Minecraft.getInstance().level;
-        if (world != null) locate(world);
+        var surface = world == null ? null : locate(world);
+        if (surface != null) {
+            surface.samplePending(world);
+        }
     }
 
     private static @Nullable LoadedSurface locate(ClientLevel world) {
@@ -102,6 +116,9 @@ public final class LoadedSurface {
         int cz = pos.getZ() >> 4;
         var surface = surfaces.computeIfAbsent(dimension, ignored -> new LoadedSurface());
         var previous = world == level ? surface.window : null;
+        if (previous == null) {
+            surface.pending.clear();
+        }
         level = world;
         if (previous == null || previous.chunkX() != cx || previous.chunkZ() != cz) {
             surface.moveWindow(world, previous, cx, cz);
@@ -116,7 +133,7 @@ public final class LoadedSurface {
             if (owner != EMPTY && !window.contains(ChunkPos.getX(owner), ChunkPos.getZ(owner))) {
                 owners[i] = EMPTY;
                 fading.clear(i);
-                pixels.fillRect(i % SurfaceWindow.CHUNKS * 16, i / SurfaceWindow.CHUNKS * 16, 16, 16, 0);
+                images[0].fillRect(i % TILE_SIDE * 16, i / TILE_SIDE * 16, 16, 16, 0);
                 dirty.set(i);
             }
         }
@@ -125,7 +142,27 @@ public final class LoadedSurface {
             for (int x = cx - SurfaceWindow.RADIUS; x <= cx + SurfaceWindow.RADIUS; x++) {
                 if (previous != null && previous.contains(x, z)) continue;
                 var chunk = world.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false);
-                if (chunk != null) sample(chunk);
+                if (chunk != null) {
+                    pending.add(chunk.getPos().toLong());
+                }
+            }
+        }
+    }
+
+    private void samplePending(ClientLevel world) {
+        long deadline = System.nanoTime() + SAMPLE_BUDGET_NANOS;
+        int sampled = 0;
+        while (!pending.isEmpty() && sampled < MAX_TILES_PER_FRAME && System.nanoTime() < deadline) {
+            long position = pending.removeFirstLong();
+            int x = ChunkPos.getX(position);
+            int z = ChunkPos.getZ(position);
+            if (!window.contains(x, z)) {
+                continue;
+            }
+            var chunk = world.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false);
+            if (chunk != null) {
+                sample(chunk);
+                sampled++;
             }
         }
     }
@@ -177,7 +214,7 @@ public final class LoadedSurface {
             int rgb = FastColor.ARGB32.multiply(swatch.rgb, tint);
             color = FastColor.ABGR32.color(water ? 255 : 128, rgb & 255, (rgb >>> 8) & 255, (rgb >>> 16) & 255);
         }
-        pixels.setPixelRGBA(SurfaceWindow.texel(x), SurfaceWindow.texel(z), color);
+        images[0].setPixelRGBA(SurfaceWindow.texel(x), SurfaceWindow.texel(z), color);
     }
 
     private static Swatch swatch(BlockState state) {
@@ -221,18 +258,24 @@ public final class LoadedSurface {
 
     private void bind(ShaderInstance shader, double circumference, float opacity) {
         if (texture == 0 || !dirty.isEmpty()) {
-            if (texture == 0) {
+            boolean allocate = texture == 0;
+            if (allocate) {
                 texture = TextureUtil.generateTextureId();
-                TextureUtil.prepareImage(texture, 4, SIDE, SIDE);
-                pixels.upload(0, 0, 0, 0, 0, SIDE, SIDE, true, false);
+                TextureUtil.prepareImage(texture, LAST_MIP, SIDE, SIDE);
+            }
+            GlStateManager._bindTexture(texture);
+            if (allocate || dirty.cardinality() > BULK_UPLOAD_TILES) {
+                // Large window moves invalidate enough of the image for a single full upload.
+                images[0].upload(0, 0, 0, 0, 0, SIDE, SIDE, true, false);
+                GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
             } else {
-                GlStateManager._bindTexture(texture);
-                for (int tile = dirty.nextSetBit(0); tile >= 0; tile = dirty.nextSetBit(tile + 1)) {
-                    int x = tile % SurfaceWindow.CHUNKS * 16, z = tile / SurfaceWindow.CHUNKS * 16;
-                    pixels.upload(0, x, z, x, z, 16, 16, true, false);
+                for (int tile = dirty.nextSetBit(0); tile >= 0;) {
+                    int column = tile % TILE_SIDE;
+                    int end = Math.min(dirty.nextClearBit(tile), tile + TILE_SIDE - column);
+                    uploadTiles(column * 16, tile / TILE_SIDE * 16, (end - tile) * 16);
+                    tile = dirty.nextSetBit(end);
                 }
             }
-            GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D);
             GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR_MIPMAP_LINEAR);
             GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
             dirty.clear();
@@ -244,6 +287,29 @@ public final class LoadedSurface {
         shader.safeGetUniform("SurfaceOverlayOpacity").set(opacity);
         if (!fading.isEmpty()) {
             bindFades(shader);
+        }
+    }
+
+    private void uploadTiles(int x, int z, int width) {
+        // The 16x16 tiles stay aligned through level 4. Each reduced texel uses pixels from one tile.
+        images[0].upload(0, x, z, x, z, width, 16, true, false);
+        for (int mip = 1; mip <= LAST_MIP; mip++) {
+            var finer = images[mip - 1];
+            var image = images[mip];
+            int left = x >> mip;
+            int top = z >> mip;
+            int reducedWidth = width >> mip;
+            int height = 16 >> mip;
+            for (int row = top; row < top + height; row++) {
+                for (int column = left; column < left + reducedWidth; column++) {
+                    int fineX = column * 2;
+                    int fineZ = row * 2;
+                    image.setPixelRGBA(column, row, SurfaceMapMipmaps.averageBytes(finer.getPixelRGBA(fineX, fineZ),
+                            finer.getPixelRGBA(fineX + 1, fineZ), finer.getPixelRGBA(fineX, fineZ + 1),
+                            finer.getPixelRGBA(fineX + 1, fineZ + 1)));
+                }
+            }
+            image.upload(mip, left, top, left, top, reducedWidth, height, true, false);
         }
     }
 
@@ -272,7 +338,13 @@ public final class LoadedSurface {
 
     @SubscribeEvent
     public static void unload(LevelEvent.Unload event) {
-        if (event.getLevel() == level) level = null;
+        if (event.getLevel() == level) {
+            var surface = surfaces.get(level.dimension().location());
+            if (surface != null) {
+                surface.pending.clear();
+            }
+            level = null;
+        }
         if (event.getLevel() == descent) descent = null;
     }
 
@@ -297,7 +369,9 @@ public final class LoadedSurface {
 
     private void close() {
         if (texture != 0) TextureUtil.releaseTextureId(texture);
-        pixels.close();
+        for (var image : images) {
+            image.close();
+        }
         if (fadeTexture != 0) TextureUtil.releaseTextureId(fadeTexture);
         if (fadePixels != null) fadePixels.close();
     }

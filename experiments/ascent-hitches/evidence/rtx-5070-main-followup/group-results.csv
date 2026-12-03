@@ -1,0 +1,6 @@
+﻿scene,version,n,frame_median_ms,tick_median_ms,max_nonhandoff_frame_ms,max_frames_over_50_ms,max_nonhandoff_tick_ms
+small-vanilla,pr,3,58.8242,38.3893,30.7645,1,76.9687
+small-iris,base,5,433.0757,47.9185,45.7689,1,93.8402
+small-iris,pr,5,519.8398,57.133,85.0262,3,72.2488
+large-iris,base,5,629.363,159.9784,91.3351,4,88.8531
+large-iris,pr,5,534.9537,110.899,75.1512,3,121.0165

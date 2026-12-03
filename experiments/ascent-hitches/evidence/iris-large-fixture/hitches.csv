@@ -1,0 +1,25 @@
+stream,start_ns,end_ns,duration_ms,handoff,dimension,altitude_m,speed_m_s,dynamic_pressure_pa,stage,new_client_chunks,new_server_chunks,samples,sampled_methods,sampled_bsp_methods,overlapping_events
+tick,11537942,120586059,109.048117,false,minecraft:overworld,107.72906865947499,0.006023436103171931,1.51295235E-5,0,,0,6,net.minecraft.world.level.lighting.SkyLightEngine.removeSourcesBelow (2) | it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue.reduce (1) | net.minecraft.world.level.lighting.DataLayerStorageMap.getLayer (1) | java.util.concurrent.ConcurrentHashMap.computeIfAbsent (1) | net.minecraft.server.level.ServerChunkCache.tickChunks (1),,
+tick,1638494331,1695105569,56.611238,false,minecraft:overworld,107.74767006499144,0.01860574466002191,2.7129796E-4,0,,0,0,,,
+tick,1717260392,1782583894,65.323502,false,minecraft:overworld,107.74841778301717,0.01715230961997301,1.6571172E-4,0,,0,1,dev.ryanhcode.sable.physics.impl.rapier.Rapier3D.step (1),,
+tick,2347012495,2397192521,50.180026,false,minecraft:overworld,107.75325507489168,0.03147433298377326,4.654597E-4,0,,0,1,dev.ryanhcode.sable.physics.impl.rapier.Rapier3D.step (1),,
+tick,4643547375,4695670082,52.122707,false,minecraft:overworld,107.77026952588534,0.02121849238187079,1.5646982E-4,0,,2,1,dev.ryanhcode.sable.physics.impl.rapier.Rapier3D.step (1),,
+tick,4943510983,5012397363,68.88638,false,minecraft:overworld,107.7724974263952,0.01816661918376192,8.668878E-5,0,,4,1,net.minecraft.world.level.chunk.LinearPalette.idFor (1),,jdk.SafepointBegin (1)
+tick,5013788665,5083704704,69.916039,false,minecraft:overworld,107.77287891484013,0.015070255860773934,8.668878E-5,0,,0,0,,,
+tick,5118596358,5186663825,68.067467,false,minecraft:overworld,107.77362663341003,0.009141138738541981,6.1320665E-5,0,,0,1,net.minecraft.world.entity.ai.goal.FloatGoal.canUse (1),,jdk.SafepointBegin (1) | jdk.GCPhasePause (1)
+tick,5445296658,5511343281,66.046623,false,minecraft:overworld,107.77622076512606,0.012910069012931881,1.5508069E-5,0,,0,2,dev.ryanhcode.sable.physics.impl.rapier.Rapier3D.step (1) | net.minecraft.world.level.chunk.PalettedContainer.get (1),,jdk.SafepointBegin (4) | jdk.GCPhasePause (1)
+tick,5551623457,5611574570,59.951113,false,minecraft:overworld,107.77695322730156,0.014990686751368441,9.899119E-5,0,,0,0,,,
+tick,5647397153,5707544114,60.146961,false,minecraft:overworld,107.77770094809915,0.007771658996746101,9.899119E-5,0,,0,1,dev.ryanhcode.sable.physics.impl.rapier.Rapier3D.step (1),,
+tick,5707585594,5775577836,67.992242,false,minecraft:overworld,107.77808243738048,0.009613909819173835,3.4726534E-5,0,,0,0,,,
+tick,5819734017,5891337402,71.603385,false,minecraft:overworld,107.77881489799995,0.004360468045657738,3.4726534E-5,0,,0,1,dev.ryanhcode.sable.physics.impl.rapier.Rapier3D.step (1),,
+tick,6046959789,6099535931,52.576142,false,minecraft:overworld,107.78067656666218,0.0041137690597300375,2.4185296E-5,0,,0,2,dev.ryanhcode.sable.physics.impl.rapier.Rapier3D.step (2),,jdk.SafepointBegin (2)
+tick,6194942008,6280203075,85.261067,false,minecraft:overworld,107.78179051608407,8.570662866517632E-4,1.2080979E-5,0,,0,1,net.minecraft.world.level.biome.BiomeManager.getBiome (1),,
+tick,6280263503,6372360892,92.097389,false,minecraft:overworld,107.78217200535417,0.003445029078295949,1.2080979E-5,0,,0,0,,,
+tick,6372388238,6423064683,50.676445,false,minecraft:overworld,107.78253823594011,0.004982458550467556,1.07597925E-5,0,,0,1,dev.ryanhcode.sable.physics.impl.rapier.Rapier3D.step (1),,
+tick,6423181277,6479718418,56.537141,false,minecraft:overworld,107.78291972535555,0.003584050254099993,1.07597925E-5,0,,0,1,net.minecraft.world.level.pathfinder.WalkNodeEvaluator.getPathTypeStatic (1),,
+tick,6508100827,6612958604,104.857777,false,minecraft:overworld,107.78366744489679,0.005799781025808498,1.07597925E-5,0,,0,2,it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap.long2ObjectEntrySet (1) | dev.ryanhcode.sable.physics.impl.rapier.Rapier3D.step (1),,jdk.GCPhasePause (1) | jdk.SafepointBegin (1)
+tick,6649291824,6699769422,50.477598,false,minecraft:overworld,107.78439990579119,0.003796092674140651,1.2287002E-5,0,,0,1,net.minecraft.world.level.chunk.PalettedContainer.get (1),,
+tick,6730650160,6783700680,53.05052,false,minecraft:overworld,107.78513236666271,0.005097474836309492,1.2287002E-5,0,,0,1,dev.ryanhcode.sable.physics.impl.rapier.Rapier3D.step (1),,
+tick,6826092797,6891805492,65.712695,false,minecraft:overworld,107.78584956796718,0.015276133981449648,1.2010507E-5,0,,0,3,io.github.jxt159753.blockspaceprogram.assembly.AttitudeRateController.headingRate (1) | net.minecraft.world.level.NaturalSpawner.spawnCategoryForChunk (1) | net.minecraft.server.level.ServerLevel.tick (1),io.github.jxt159753.blockspaceprogram.assembly.AttitudeRateController.headingRate (1),
+tick,7144558032,7203100023,58.541991,false,minecraft:overworld,107.7886420723878,0.02062700506322647,1.7764872E-4,0,,5,1,java.util.ArrayDeque.addFirst (1),,
+tick,9144187751,9208176021,63.98827,false,minecraft:overworld,107.80384061616164,0.004219063969508535,2.4899814E-4,0,,0,1,dev.ryanhcode.sable.physics.impl.rapier.Rapier3D.step (1),,

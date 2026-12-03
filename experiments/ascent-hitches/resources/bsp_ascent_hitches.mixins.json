@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "package": "io.github.jxt159753.bspascenthitches.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ClientFrameMixin",
+    "IntegratedTickMixin",
+    "TerrainResetMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

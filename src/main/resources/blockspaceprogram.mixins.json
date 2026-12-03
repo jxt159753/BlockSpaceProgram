@@ -9,6 +9,6 @@
     "HandoffSoundEngineMixin", "LevelRendererMixin", "LevelRendererDirtySectionAccessor", "LightEngineMixin",
     "LightingMixin", "RemotePilotKeysMixin", "RemotePilotKeysMixin$HotbarScroll", "SectionOcclusionGraphMixin",
     "SeatedPlayerRotationMixin", "ShipCameraKeyMixin", "ShipCameraZoomMixin", "SodiumOcclusionCullerMixin",
-    "TerrainVertexBufferMixin", "TerrainViewAreaMixin", "WeatherFogMixin", "WeatherRendererMixin", "WorldTankChunkCacheMixin"],
+    "TerrainRenderSectionMixin", "TerrainVertexBufferMixin", "TerrainViewAreaMixin", "WeatherFogMixin", "WeatherRendererMixin", "WorldTankChunkCacheMixin"],
   "injectors": { "defaultRequire": 1 }
 }

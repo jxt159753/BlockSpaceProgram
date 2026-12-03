@@ -1,0 +1,27 @@
+def experiment = 'experiments/ascent-hitches'
+def profile = providers.gradleProperty('ascentProfile').getOrElse('vanilla')
+
+def traceSources = sourceSets.create('ascentHitches') {
+    java.srcDir "${experiment}/java"
+    resources.srcDir "${experiment}/resources"
+    compileClasspath += sourceSets.main.output
+}
+configurations.named(traceSources.compileOnlyConfigurationName) {
+    extendsFrom configurations.compileOnly
+}
+neoForge.addModdingDependenciesTo(traceSources)
+neoForge.mods.register('bsp_ascent_hitches') {
+    sourceSet(traceSources)
+}
+
+neoForge.runs.register('ascentHitchesClient') {
+    client()
+    gameDirectory = file("runs/ascentHitches/${profile}")
+    loadedMods = [neoForge.mods.getByName(project.mod_id), neoForge.mods.getByName('bsp_ascent_hitches')]
+    jvmArgument "-Xmx${providers.gradleProperty('ascentHeap').getOrElse('6G')}"
+    jvmArgument ('-XX:StartFlightRecording=name=ascent,settings=profile,dumponexit=true,filename=ascent.jfr,' +
+            'jdk.ExecutionSample#period=5ms,jdk.NativeMethodSample#period=5ms')
+    if (providers.gradleProperty('ascentWorld').isPresent()) {
+        programArguments.addAll '--quickPlaySingleplayer', providers.gradleProperty('ascentWorld').get()
+    }
+}

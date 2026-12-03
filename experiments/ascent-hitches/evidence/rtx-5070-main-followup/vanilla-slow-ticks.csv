@@ -1,0 +1,3 @@
+﻿run,start_ns,end_ns,from_handoff_ms,ms,dimension,work_samples,point_samples,unload_samples,unload_point_samples,disposition,gc_pause_ms,attribution
+pr-small-vanilla-2,6041339800,6111471800,-20694.859,70.132,minecraft:overworld,1,1,0,0,counts_for_item_3,11.932,jdk.GCPhasePause (1) | jdk.SafepointBegin (1) | SableShipFlight.lambda$register$6:205 (1)
+pr-small-vanilla-3,4188823400,4265792100,-22550.445,76.969,minecraft:overworld,2,2,0,0,counts_for_item_3,11.59,jdk.GCPhasePause (1) | PalettedContainer.get:164 (1) | Rapier3D.step:-1 (1) | jdk.SafepointBegin (1)

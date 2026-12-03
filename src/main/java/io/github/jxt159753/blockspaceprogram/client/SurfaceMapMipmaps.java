@@ -28,6 +28,14 @@ final class SurfaceMapMipmaps {
         return next;
     }
 
+    /** Mirrors the byte-channel filtering of the loaded surface's RGBA texture. */
+    static int averageBytes(int a, int b, int c, int d) {
+        int mask = 0x00FF00FF;
+        int redBlue = ((a & mask) + (b & mask) + (c & mask) + (d & mask) + 0x00020002) >>> 2;
+        int greenAlpha = ((a >>> 8 & mask) + (b >>> 8 & mask) + (c >>> 8 & mask) + (d >>> 8 & mask) + 0x00020002) >>> 2;
+        return (redBlue & mask) | (greenAlpha & mask) << 8;
+    }
+
     private static int average(int a, int b, int c, int d) {
         // Alpha stores water coverage and is already linear.
         int alpha = ((a >>> 24) + (b >>> 24) + (c >>> 24) + (d >>> 24) + 2) / 4;

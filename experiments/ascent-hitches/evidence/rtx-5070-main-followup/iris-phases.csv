@@ -1,0 +1,9 @@
+﻿run,frame_ms,tick_ms,iris_prepare_ms,link_calls,link_ms,iris_destroy_ms,sodium_wait_ms,vanilla_view_reset_ms,bsp_handoff_hull_ms
+phasebase-small-iris-1,660.145499,87.7787,434.87,87,200.492,10.265,0.0,3.6199,0
+phasebase-small-iris-2,467.6583,68.8614,299.034,87,144.264,8.106,0.0,2.3307,0
+phasebuffers-small-iris-1,437.6729,82.5065,277.74,87,139.609,8.068,0.0,1.609,0
+phasebuffers-small-iris-2,454.5577,100.0659,289.479,87,131.11,7.509,0.0,1.6169,0
+phasepr-small-iris-1,480.737001,46.391901,295.871,87,160.832,9.028,0.0,1.9167,0
+phasepr-small-iris-2,528.4983,106.1947,351.066,87,157.484,8.11,0.0,3.2425,0
+phasesurface-small-iris-1,478.929,104.0868,305.688,87,141.909,8.338,0.0,1.9,0
+phasesurface-small-iris-2,396.0135,67.2378,238.491,87,129.582,7.63,0.0,1.449,0
