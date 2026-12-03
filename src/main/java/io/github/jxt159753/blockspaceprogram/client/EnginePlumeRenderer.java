@@ -8,6 +8,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipEngineSettings;
 import io.github.jxt159753.blockspaceprogram.part.PartEngine;
 import java.util.BitSet;
 import java.util.UUID;
@@ -115,14 +116,19 @@ final class EnginePlumeRenderer {
         }
 
         float density = Mth.clamp(ship.relativeAirDensity(), 0, 1);
+        var settings = ship.engineSettings();
         int engineIndex = 0;
         int rcsIndex = 0;
-        for (var node : design.nodes()) {
-            for (var engine : node.engines()) {
-                if (firing.get(engineIndex++) && throttle > 0) {
+        for (int nodeIndex = 0; nodeIndex < design.nodes().size(); nodeIndex++) {
+            var node = design.nodes().get(nodeIndex);
+            var engines = node.engines();
+            for (int i = 0; i < engines.size(); i++) {
+                float output = (float) (throttle * settings.get(nodeIndex, i).opening());
+                if (firing.get(engineIndex++) && output > 0) {
+                    var engine = engines.get(i);
                     boolean electric = engine.electricPower() > 0;
                     float radius = outletRadius(engine.exitArea());
-                    float length = engineLength(radius, throttle, density, electric, 1 + JITTER);
+                    float length = engineLength(radius, output, density, electric, 1 + JITTER);
                     float width = electric ? HALO_CORNER
                             : Math.max(HALO_CORNER, Mth.lerp(density, CHEMICAL_VACUUM_RADIUS, CHEMICAL_AIR_RADIUS));
                     bounds = bounds.minmax(plumeBounds(node, engine.outlet(), length, radius * width));
@@ -164,15 +170,19 @@ final class EnginePlumeRenderer {
         double seconds = tick / TICKS_PER_SECOND;
         int engineIndex = 0;
         int rcsIndex = 0;
-        for (var node : design.nodes()) {
-            for (var engine : node.engines()) {
+        for (int nodeIndex = 0; nodeIndex < design.nodes().size(); nodeIndex++) {
+            var node = design.nodes().get(nodeIndex);
+            var engines = node.engines();
+            for (int i = 0; i < engines.size(); i++) {
                 int index = engineIndex++;
-                if (throttle <= 0 || !firing.get(index)) {
+                float output = (float) (throttle * visuals.settings().get(nodeIndex, i).opening());
+                if (output <= 0 || !firing.get(index)) {
                     continue;
                 }
+                var engine = engines.get(i);
                 float radius = outletRadius(engine.exitArea());
                 var jet = Jet.at(buffer, pose, node, engine.outlet());
-                drawEngine(jet, radius, throttle, density, engine.electricPower() > 0, tick, shipSeed + index);
+                drawEngine(jet, radius, output, density, engine.electricPower() > 0, tick, shipSeed + index);
             }
             for (var thruster : node.rcs()) {
                 int index = rcsIndex++;
@@ -224,10 +234,10 @@ final class EnginePlumeRenderer {
         return Minecraft.getInstance().gui.getGuiTicks();
     }
 
-    record Visuals(BitSet firing, byte[] rcs, float throttle, float density) {
+    record Visuals(BitSet firing, byte[] rcs, float throttle, float density, ShipEngineSettings settings) {
         static Visuals capture(AssembledShipEntity ship) {
             return new Visuals(ship.firingEngines(), ship.rcsOpenings(), ship.throttle() * 0.01F,
-                    Mth.clamp(ship.relativeAirDensity(), 0, 1));
+                    Mth.clamp(ship.relativeAirDensity(), 0, 1), ship.engineSettings());
         }
     }
 

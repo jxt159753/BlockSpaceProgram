@@ -481,7 +481,7 @@ public final class SableShipFlight implements ShipFlightControl {
             int savedStage) {
         int stage = ShipFlightState.restoredStage(design, savedStage);
         return new ShipFlightState(design, savedPropellant, ship.damagedParts(), stage, ship.dockingState(),
-                ship.retractedLandingLegs());
+                ship.retractedLandingLegs(), ship.engineSettings());
     }
 
     void attach() {
@@ -1646,6 +1646,34 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     @Override
+    public ShipEngineControl.Reading engineReading() {
+        var subLevel = body.subLevel();
+        var massData = subLevel.getMassTracker();
+        var origin = body.plotOrigin();
+        var center = new Vector3d(massData.getCenterOfMass()).sub(origin.getX(), origin.getY(), origin.getZ());
+        var level = subLevel.getLevel();
+        double control = probePower();
+        var jets = controls.rcsEnabled() && !dampsUnattended(state.wheelTorque())
+                ? state.attitudeRcs(level.getServer().getTickCount(), center, control) : AttitudeRateController.JetTorque.NONE;
+        double gravity = gravityAt(PlanetFlightProperties.in(level), subLevel.logicalPose().position()).length();
+        return state.engineReading(controls.enginesOn(), control, massData.getMass(), gravity, center, ship.pilotToShipRotation(), jets);
+    }
+
+    @Override
+    public boolean setEngine(int number, @Nullable Boolean enabled, @Nullable Integer limit) {
+        return configureEngines(state.fuelTransfer().layout(),
+                List.of(new ShipEngineControl.Change(ShipEngineControl.Target.ENGINE, number, enabled, limit)));
+    }
+
+    boolean configureEngines(long layout, List<ShipEngineControl.Change> changes) {
+        if (!isActive() || !state.configureEngines(layout, changes)) {
+            return false;
+        }
+        ship.setEngineSettings(state.engineSettings());
+        return true;
+    }
+
+    @Override
     public boolean startFuelTransfer(long layout, int source, int target) {
         return isActive() && state.fuelTransfer().start(layout, source, target);
     }
@@ -2027,6 +2055,7 @@ public final class SableShipFlight implements ShipFlightControl {
         ship.setParachuteStates(state.parachutes().snapshot());
         if (newFlightState) {
             ship.setRetractedLandingLegs(state.landingLegs().retracted());
+            ship.setEngineSettings(state.engineSettings());
         }
         long tick = ship.level().getGameTime();
         ship.setDockingFlightStatus(mode, rendezvousTarget, aligningPorts,

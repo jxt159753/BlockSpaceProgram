@@ -86,12 +86,17 @@ public final class ShipExhaustEffects {
         double impactCount = 0;
         int shipSeed = EnginePlumeRenderer.animationSeed(ship.getUUID());
         int engineIndex = 0;
-        for (var node : design.nodes()) {
-            for (var engine : node.engines()) {
+        var settings = ship.engineSettings();
+        for (int nodeIndex = 0; nodeIndex < design.nodes().size(); nodeIndex++) {
+            var node = design.nodes().get(nodeIndex);
+            var engines = node.engines();
+            for (int i = 0; i < engines.size(); i++) {
                 int index = engineIndex++;
-                if (!firing.get(index)) {
+                float output = (float) (throttle * settings.get(nodeIndex, i).opening());
+                if (!firing.get(index) || output <= 0) {
                     continue;
                 }
+                var engine = engines.get(i);
                 boolean leaveTrail = traceTrails && engine.electricPower() == 0;
                 if (!traceImpacts && !leaveTrail) {
                     continue;
@@ -103,10 +108,10 @@ public final class ShipExhaustEffects {
                 var nozzle = ship.position().add(node.point(outlet.point())
                         .relative(exhaust, EnginePlumeRenderer.OUTLET_OFFSET));
                 if (traceImpacts) {
-                    double range = ExhaustImpact.range(thrust, throttle);
+                    double range = ExhaustImpact.range(thrust, output);
                     if (range > 0) {
                         var ray = ray(world.apply(nozzle), world.apply(nozzle.relative(exhaust, range)));
-                        var impact = trace(level, ray, thrust, throttle, density, sable);
+                        var impact = trace(level, ray, thrust, output, density, sable);
                         if (impact != null) {
                             impacts.add(impact);
                             impactCount += impact.count();
@@ -116,7 +121,7 @@ public final class ShipExhaustEffects {
                 if (leaveTrail) {
                     float engineSize = Mth.clamp((float) Math.pow(thrust / 66_667, 0.25), 0.2F, 4);
                     float radius = EnginePlumeRenderer.outletRadius(engine.exitArea());
-                    float length = EnginePlumeRenderer.engineLength(radius, throttle, density, false,
+                    float length = EnginePlumeRenderer.engineLength(radius, output, density, false,
                             EnginePlumeRenderer.animationTick(), shipSeed + index);
                     var tip = world.apply(nozzle.relative(exhaust, length));
                     var last = lastTips != null && index < lastTips.length ? lastTips[index] : null;

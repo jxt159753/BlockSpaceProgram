@@ -58,10 +58,15 @@ public final class ShipCameraShake {
         }
         Vec3 thrust = Vec3.ZERO;
         int index = 0;
-        for (var node : design.nodes()) {
-            for (var engine : node.engines()) {
+        var settings = ship.engineSettings();
+        for (int nodeIndex = 0; nodeIndex < design.nodes().size(); nodeIndex++) {
+            var node = design.nodes().get(nodeIndex);
+            var engines = node.engines();
+            for (int i = 0; i < engines.size(); i++) {
                 if (firing.get(index++)) {
-                    thrust = thrust.add(node.thrustDirection(engine).scale(engine.performance().thrust()));
+                    var engine = engines.get(i);
+                    thrust = thrust.add(node.thrustDirection(engine)
+                            .scale(engine.performance().thrust() * settings.get(nodeIndex, i).opening()));
                 }
             }
         }
@@ -87,11 +92,16 @@ public final class ShipCameraShake {
             }
             double throttle = ship.throttle() * 0.01;
             int index = 0;
-            for (var node : design.nodes()) {
-                for (var engine : node.engines()) {
+            var settings = ship.engineSettings();
+            for (int nodeIndex = 0; nodeIndex < design.nodes().size(); nodeIndex++) {
+                var node = design.nodes().get(nodeIndex);
+                var engines = node.engines();
+                for (int i = 0; i < engines.size(); i++) {
                     if (firing.get(index++)) {
+                        var engine = engines.get(i);
                         double distance = localEye.distanceTo(node.point(engine.outlet().point()));
-                        weightedThrust += CameraShakeIntensity.weightedThrust(engine.performance().thrust() * throttle, distance);
+                        double output = throttle * settings.get(nodeIndex, i).opening();
+                        weightedThrust += CameraShakeIntensity.weightedThrust(engine.performance().thrust() * output, distance);
                     }
                 }
             }

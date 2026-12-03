@@ -19,6 +19,7 @@ import io.github.jxt159753.blockspaceprogram.orbit.OrbitalFlightControl.OrbitTel
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSavedData.ManeuverResult;
 import io.github.jxt159753.blockspaceprogram.orbit.ShipOrbitEvent;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -175,6 +176,35 @@ public final class FlightPeripheral implements IPeripheral {
     @LuaFunction(mainThread = true)
     public final void setEngines(IComputerAccess computer, boolean on) throws LuaException {
         commandFlight(computer).setEngines(on);
+    }
+
+    @LuaFunction(mainThread = true)
+    public final List<Map<String, Object>> getEngines(IComputerAccess computer) throws LuaException {
+        return commandFlight(computer).engineReading().engines().stream().map(engine -> Map.<String, Object>of(
+                "number", engine.number(), "node", engine.node() + 1, "segment", engine.segment(),
+                "stage", engine.stage() + 1, "status", engine.status().id(), "enabled", engine.setting().enabled(),
+                "limit", engine.setting().limit() / 100.0, "thrust", engine.thrust(), "direction", vector(engine.direction()))).toList();
+    }
+
+    @LuaFunction(mainThread = true)
+    public final void setEngine(IComputerAccess computer, IArguments args) throws LuaException {
+        int number = args.getInt(0);
+        boolean enabled = args.getBoolean(1);
+        if (!commandFlight(computer).setEngine(number, enabled, null)) {
+            throw new LuaException("Unknown engine number: " + number);
+        }
+    }
+
+    @LuaFunction(mainThread = true)
+    public final void setEngineLimit(IComputerAccess computer, IArguments args) throws LuaException {
+        int number = args.getInt(0);
+        double limit = args.getFiniteDouble(1);
+        if (limit < 0 || limit > 1) {
+            throw new LuaException("Engine limit must be between 0 and 1");
+        }
+        if (!commandFlight(computer).setEngine(number, null, (int) Math.round(limit * 100))) {
+            throw new LuaException("Unknown engine number: " + number);
+        }
     }
 
     @LuaFunction(mainThread = true)

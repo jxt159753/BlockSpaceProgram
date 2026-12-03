@@ -1,5 +1,8 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
+import io.github.jxt159753.blockspaceprogram.assembly.ShipEngineControl.Change;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipEngineControl.Status;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipEngineControl.Target;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
 import io.github.jxt159753.blockspaceprogram.part.EnginePerformance;
 import io.github.jxt159753.blockspaceprogram.part.Part;
@@ -15,8 +18,10 @@ import java.util.Optional;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
@@ -24,6 +29,7 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -81,6 +87,103 @@ public class ShipFlightStateTest {
 
         state.burn(0, 0, 0.05, new Vector3d(), new Vector3d(), List.of(), new Vector3d(), new Vector3d(), ShipFlightState.PowerStep.OFF);
         assertTrue(state.firingEngines().isEmpty());
+    }
+
+    @Test
+    public void engineLimitsScaleThrustFuelAndPowerAtTheSelectedThrottle() {
+        var chemical = engine(Direction.DOWN, 0);
+        var electric = engine(Direction.DOWN, 100);
+        var design = new ShipDesign(List.of(node(0, 0, List.of(chemical, electric, chemical), List.of())), List.of(), 1);
+        var state = new ShipFlightState(design, ShipPropellantData.EMPTY, new BitSet(), 0);
+        long layout = state.fuelTransfer().layout();
+        assertTrue(state.configureEngines(layout, List.of(new Change(Target.ENGINE, 2, null, 30),
+                new Change(Target.ENGINE, 3, false, null))));
+        assertEquals(1300, state.availableThrust(0).y, 1e-9);
+        var impulse = new Vector3d();
+        state.burn(0.5, 0, 1, impulse, new Vector3d(), List.of(), new Vector3d(), new Vector3d(), ShipFlightState.PowerStep.OFF);
+        assertEquals(650, impulse.y, 1e-9);
+        assertEquals(100 - StagePerformance.fuelFlow(650, 250), state.remainingFuel(), 1e-9);
+        assertEquals(85, state.remainingElectric(), 1e-9);
+        assertEquals(bits(0, 1), state.firingEngines());
+
+        var reading = state.engineReading(true, 0, 100, 10, new Vector3d(0.5, 0.5, 0.5), new Quaterniond(),
+                AttitudeRateController.JetTorque.NONE);
+        assertEquals(List.of(Status.WORKING, Status.WORKING, Status.OFF), reading.engines().stream().map(ShipEngineControl.Engine::status).toList());
+        assertEquals(1300, reading.balance().thrust(), 1e-9);
+        assertEquals(1.3, reading.balance().thrustToWeight(), 1e-9);
+        assertEquals(0, reading.balance().imbalance(), 1e-9);
+    }
+
+    @Test
+    public void engineSettingsSurviveSaveDockingAndFragmentRemapping() {
+        var engine = engine(Direction.DOWN, 0);
+        var single = new ShipDesign(List.of(node(0, 0, List.of(engine, engine), List.of())), List.of(), 1);
+        var primary = new ShipFlightState(single, ShipPropellantData.EMPTY, new BitSet(), 0);
+        var incoming = new ShipFlightState(single, ShipPropellantData.EMPTY, new BitSet(), 0);
+        var tag = new CompoundTag();
+        assertEquals(new ShipEngineSettings.Setting(true, 100), ShipEngineSettings.read(tag, single).get(0, 1));
+        assertTrue(primary.configureEngines(primary.fuelTransfer().layout(), List.of(new Change(Target.ENGINE, 2, false, 40))));
+        assertTrue(incoming.configureEngines(incoming.fuelTransfer().layout(), List.of(new Change(Target.NODE, 0, null, 30),
+                new Change(Target.ENGINE, 1, true, 100))));
+
+        var docked = new ShipDesign(List.of(single.nodes().getFirst(), node(1, 0, List.of(engine, engine), List.of())),
+                List.of(link(1, true)), 2);
+        var combined = primary.docked(docked, incoming, new BitSet(), ShipDockingState.EMPTY);
+        combined.engineSettings().write(tag);
+        assertEquals(8, tag.getIntArray("EngineSettings").length);
+        var restored = ShipEngineSettings.read(tag, docked);
+        assertEquals(new ShipEngineSettings.Setting(false, 40), restored.get(0, 1));
+        assertEquals(new ShipEngineSettings.Setting(true, 30), restored.get(1, 1));
+
+        var detached = combined.fragment(single, List.of(1), new int[]{-1, 0}, 0, ShipDockingState.EMPTY);
+        assertEquals(new ShipEngineSettings.Setting(true, 30), detached.engineSettings().get(0, 1));
+        assertEquals(new ShipEngineSettings.Setting(true, 100), detached.engineSettings().get(0, 0));
+    }
+
+    @Test
+    public void engineBatchesRejectStaleLayoutsAndInvalidTargetsWithoutPartialEdits() {
+        var engine = engine(Direction.DOWN, 0);
+        var design = new ShipDesign(List.of(node(0, 0, List.of(engine, engine), List.of()),
+                node(1, 1, List.of(engine), List.of())), List.of(link(1, true)), 2);
+        var state = new ShipFlightState(design, ShipPropellantData.EMPTY, new BitSet(), 0);
+        long layout = state.fuelTransfer().layout();
+        var disableSegment = new Change(Target.SEGMENT, 1, false, null);
+        assertFalse(state.configureEngines(layout + 1, List.of(disableSegment)));
+        assertFalse(state.configureEngines(layout, List.of(disableSegment, new Change(Target.ENGINE, 4, false, null))));
+        assertEquals(2000, state.availableThrust(0).y, 1e-9);
+        assertTrue(state.configureEngines(layout, List.of(disableSegment, new Change(Target.SEGMENT, 2, null, 30))));
+        assertEquals(0, state.availableThrust(0).y, 1e-9);
+        state.setStage(1, ShipDockingState.EMPTY);
+        assertEquals(300, state.availableThrust(0).y, 1e-9);
+    }
+
+    @Test
+    public void vacuumBurnUsesOnlyEnabledEngineCapacityAtTheLimitedOutput() {
+        var engine = engine(Direction.DOWN, 0);
+        var node = node(0, 0, List.of(engine, engine), List.of());
+        var full = new VacuumPropulsion.Builder(1);
+        StagePerformance.addVacuumEngines(full, 0, node);
+        var settings = ShipEngineSettings.EMPTY.with(Map.of(new ShipEngineSettings.Key(0, 0), new ShipEngineSettings.Setting(false, 100),
+                new ShipEngineSettings.Key(0, 1), new ShipEngineSettings.Setting(true, 30)));
+        var limited = new VacuumPropulsion.Builder(1);
+        StagePerformance.addControlledVacuumEngines(limited, 0, node, 0, true, false, settings);
+        var before = full.build(160, new double[]{100}, 0).estimate(30);
+        var after = limited.build(160, new double[]{100}, 0).estimate(30);
+        assertEquals(30, after.deltaV(), 1e-9);
+        assertEquals(before.fuel(), after.fuel(), 1e-9);
+        assertEquals(before.seconds() * 2 / 0.3, after.seconds(), 1e-9);
+    }
+
+    @Test
+    public void balanceUsesTheRestoringTorqueOfEachPilotAxis() {
+        var pilotToShip = new Quaterniond().rotateZ(Math.PI / 2);
+        var jets = new AttitudeRateController.JetTorque(new Vector3d(0, 0, 20), new Vector3d());
+        var balance = ShipEngineControl.balance(new Vector3d(-100, 0, 0), new Vector3d(0, 5, -60), pilotToShip, 10, 5, 10, jets);
+        assertEquals(0, balance.angle(), 1e-9);
+        assertEquals(2, balance.imbalance(), 1e-9);
+        var unavailable = ShipEngineControl.balance(new Vector3d(1, 0, 0), new Vector3d(0, 0, 1), new Quaterniond(),
+                10, 5, 0, jets);
+        assertEquals(Double.POSITIVE_INFINITY, unavailable.imbalance(), 0);
     }
 
     @Test
