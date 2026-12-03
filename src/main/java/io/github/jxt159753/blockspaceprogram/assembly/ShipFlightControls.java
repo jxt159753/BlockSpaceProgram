@@ -13,7 +13,6 @@ import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightInput.*;
 /** Arbitrates pilot and automation inputs for thrust, translation and attitude. */
 public final class ShipFlightControls {
     public static final double MIN_TRACKING_SPEED_SQUARED = 0.01;
-    private static final double THROTTLE_STEP = 0.05;
     private static final double VERTICAL_SPEED_GAIN = 1.5;
     private static final double RATE_RESPONSE_SECONDS = 0.05;
     private static final double CAPTURE_RATE = 0.001;
@@ -34,6 +33,10 @@ public final class ShipFlightControls {
     private double throttleTarget;
     private double pilotThrottle;
     private double throttle;
+    private int throttleDirection;
+    private double throttleHeldSeconds;
+    private boolean pilotThrottleOverride;
+    private boolean enginesOn = true;
     private boolean rcsEnabled;
     @Nullable
     private BooleanSupplier remote;
@@ -50,6 +53,14 @@ public final class ShipFlightControls {
 
     double throttle() {
         return throttle;
+    }
+
+    public boolean enginesOn() {
+        return enginesOn;
+    }
+
+    void setEngines(boolean enabled) {
+        enginesOn = enabled;
     }
 
     Vector3dc axes() {
@@ -98,6 +109,10 @@ public final class ShipFlightControls {
         throttleTarget = source.throttleTarget;
         pilotThrottle = source.pilotThrottle;
         throttle = source.throttle;
+        throttleDirection = source.throttleDirection;
+        throttleHeldSeconds = source.throttleHeldSeconds;
+        pilotThrottleOverride = source.pilotThrottleOverride;
+        enginesOn = source.enginesOn;
         maneuverDirection = null;
         if (source.attitudeMode == AttitudeMode.MANEUVER) {
             setAttitudeMode(AttitudeMode.HOLD, orientation);
@@ -112,16 +127,36 @@ public final class ShipFlightControls {
         checkConnection(orientation);
     }
 
-    void tickPilot(int keys) {
+    void tickPilot(int keys, int upPresses, int downPresses, double seconds, double tapStep, double holdDelay,
+            double holdRate) {
         if ((keys & CUTOFF) != 0) {
             cutThrottle();
-        } else if ((keys & (THROTTLE_UP | THROTTLE_DOWN)) != 0) {
-            double previous = throttleMode == ThrottleMode.MANUAL ? pilotThrottle : throttle;
-            pilotThrottle = Math.clamp(previous + THROTTLE_STEP * axis(keys, THROTTLE_UP, THROTTLE_DOWN), 0, 1);
+            return;
         }
+        boolean pressed = upPresses > 0 || downPresses > 0;
+        if ((keys & THROTTLE_HELD) == 0 && !pressed) {
+            releaseThrottle();
+            return;
+        }
+
+        int direction = axis(keys, THROTTLE_UP, THROTTLE_DOWN);
+        double change = tapStep * (upPresses - downPresses);
+        if (pressed || direction != throttleDirection) {
+            throttleHeldSeconds = 0;
+        } else if (direction != 0) {
+            double elapsed = throttleHeldSeconds + seconds;
+            // Only the portion of this tick beyond the delay contributes to the ramp.
+            change += direction * holdRate * Math.clamp(elapsed - holdDelay, 0, seconds);
+            throttleHeldSeconds = Math.min(elapsed, holdDelay);
+        }
+        throttleDirection = direction;
+        double previous = throttleMode == ThrottleMode.MANUAL || pilotThrottleOverride ? pilotThrottle : throttle;
+        pilotThrottle = Math.clamp(previous + change, 0, 1);
+        pilotThrottleOverride = true;
     }
 
     void clearPilot() {
+        releaseThrottle();
         pilotThrottle = 0;
         if (throttleMode == ThrottleMode.MANUAL) {
             throttle = 0;
@@ -129,10 +164,17 @@ public final class ShipFlightControls {
     }
 
     private void cutThrottle() {
+        releaseThrottle();
         throttleMode = ThrottleMode.MANUAL;
         throttleTarget = 0;
         pilotThrottle = 0;
         throttle = 0;
+    }
+
+    private void releaseThrottle() {
+        throttleDirection = 0;
+        throttleHeldSeconds = 0;
+        pilotThrottleOverride = false;
     }
 
     void setThrottle(ThrottleMode mode, double target) {
@@ -152,10 +194,10 @@ public final class ShipFlightControls {
     }
 
     boolean requestsThrust(int keys) {
-        if ((keys & CUTOFF) != 0) {
+        if (!enginesOn || (keys & CUTOFF) != 0) {
             return false;
         }
-        if ((keys & (THROTTLE_UP | THROTTLE_DOWN)) != 0) {
+        if (pilotThrottleOverride || (keys & THROTTLE_HELD) != 0) {
             return (keys & THROTTLE_UP) != 0 || pilotThrottle > 0;
         }
         return switch (throttleMode) {
@@ -170,7 +212,7 @@ public final class ShipFlightControls {
             double maxUpAcceleration, double maxThrustToWeight) {
         if ((keys & CUTOFF) != 0) {
             cutThrottle();
-        } else if ((keys & (THROTTLE_UP | THROTTLE_DOWN)) != 0) {
+        } else if (pilotThrottleOverride) {
             throttle = pilotThrottle;
         } else {
             throttle = switch (throttleMode) {

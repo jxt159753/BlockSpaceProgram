@@ -47,6 +47,8 @@ public final class ShipFlightClient {
     private static final KeyMapping THROTTLE_UP_KEY = key("throttle_up", GLFW.GLFW_KEY_R);
     private static final KeyMapping THROTTLE_DOWN_KEY = key("throttle_down", GLFW.GLFW_KEY_V);
     private static final KeyMapping CUTOFF_KEY = key("cutoff", GLFW.GLFW_KEY_X);
+    private static final KeyMapping TOGGLE_ENGINES_KEY = new KeyMapping("key.blockspaceprogram.toggle_engines",
+            FlightKeyContext.PILOT, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, "key.categories.blockspaceprogram");
     private static final KeyMapping ATTITUDE_KEY = key("cycle_attitude", GLFW.GLFW_KEY_J);
     private static final KeyMapping ALIGN_MANEUVER_KEY = new KeyMapping("key.blockspaceprogram.align_maneuver",
             FlightKeyContext.PILOT, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F7, "key.categories.blockspaceprogram");
@@ -72,6 +74,7 @@ public final class ShipFlightClient {
         event.register(THROTTLE_UP_KEY);
         event.register(THROTTLE_DOWN_KEY);
         event.register(CUTOFF_KEY);
+        event.register(TOGGLE_ENGINES_KEY);
         event.register(ATTITUDE_KEY);
         event.register(ALIGN_MANEUVER_KEY);
         event.register(THROTTLE_MODE_KEY);
@@ -96,12 +99,17 @@ public final class ShipFlightClient {
     @SubscribeEvent
     public static void sendInput(ClientTickEvent.Post event) {
         var game = Minecraft.getInstance();
+        int upPresses = consumePresses(THROTTLE_UP_KEY);
+        int downPresses = consumePresses(THROTTLE_DOWN_KEY);
+        boolean toggleEngines = TOGGLE_ENGINES_KEY.consumeClick();
         boolean toggleRcs = TOGGLE_RCS_KEY.consumeClick();
         boolean toggleLandingLegs = LANDING_LEGS_KEY.consumeClick();
         boolean alignManeuver = ALIGN_MANEUVER_KEY.consumeClick();
         if (!FlightKeyContext.PILOT.isActive()) {
+            TOGGLE_ENGINES_KEY.setDown(false);
             LANDING_LEGS_KEY.setDown(false);
             ALIGN_MANEUVER_KEY.setDown(false);
+            toggleEngines = false;
             alignManeuver = false;
         }
         if (LiveShipHandoff.proxyActive()) {
@@ -120,6 +128,7 @@ public final class ShipFlightClient {
                     | flag(options.keyLeft, YAW_LEFT) | flag(options.keyRight, YAW_RIGHT)
                     | flag(ROLL_LEFT_KEY, ROLL_LEFT) | flag(ROLL_RIGHT_KEY, ROLL_RIGHT)
                     | flag(THROTTLE_UP_KEY, THROTTLE_UP) | flag(THROTTLE_DOWN_KEY, THROTTLE_DOWN) | flag(CUTOFF_KEY, CUTOFF)
+                    | (toggleEngines ? TOGGLE_ENGINES : 0) | flag(TOGGLE_ENGINES_KEY, TOGGLE_ENGINES)
                     | flag(options.keyJump, STAGE) | flag(ATTITUDE_KEY, CYCLE_ATTITUDE) | flag(THROTTLE_MODE_KEY, CYCLE_THROTTLE)
                     | (alignManeuver ? ALIGN_MANEUVER : 0) | flag(ALIGN_MANEUVER_KEY, ALIGN_MANEUVER)
                     | flag(TRANSLATE_LEFT_KEY, TRANSLATE_LEFT) | flag(TRANSLATE_RIGHT_KEY, TRANSLATE_RIGHT)
@@ -127,6 +136,9 @@ public final class ShipFlightClient {
                     | flag(TRANSLATE_FORWARD_KEY, TRANSLATE_FORWARD) | flag(TRANSLATE_BACK_KEY, TRANSLATE_BACK)
                     | (toggleRcs ? TOGGLE_RCS : 0) | flag(TOGGLE_RCS_KEY, TOGGLE_RCS)
                     | (toggleLandingLegs ? TOGGLE_LANDING_LEGS : 0) | flag(LANDING_LEGS_KEY, TOGGLE_LANDING_LEGS);
+        } else {
+            upPresses = 0;
+            downPresses = 0;
         }
         if (stageShip == ship && pendingStages > 0) {
             keys = keys & ~STAGE;
@@ -141,7 +153,28 @@ public final class ShipFlightClient {
         } else if (stageShip != null) {
             cancelHandoffStage();
         }
-        PacketDistributor.sendToServer(new ShipFlightInput(ship.getId(), keys));
+        // Keep presses separate from the held state so a release and press between ticks still count.
+        int packets = Math.max(1, Math.max(upPresses, downPresses));
+        for (int index = 0; index < packets; index++) {
+            int presses = (index < upPresses ? THROTTLE_UP_PRESS : 0)
+                    | (index < downPresses ? THROTTLE_DOWN_PRESS : 0);
+            PacketDistributor.sendToServer(new ShipFlightInput(ship.getId(), keys | presses));
+        }
+    }
+
+    @SubscribeEvent
+    public static void discardThrottleKeyRepeat(InputEvent.Key event) {
+        if (event.getAction() != GLFW.GLFW_REPEAT || Minecraft.getInstance().screen != null) {
+            return;
+        }
+        // Minecraft records OS key repeats as clicks. The server controls the hold timing.
+        var key = InputConstants.getKey(event.getKey(), event.getScanCode());
+        if (THROTTLE_UP_KEY.isActiveAndMatches(key)) {
+            THROTTLE_UP_KEY.consumeClick();
+        }
+        if (THROTTLE_DOWN_KEY.isActiveAndMatches(key)) {
+            THROTTLE_DOWN_KEY.consumeClick();
+        }
     }
 
     @SubscribeEvent
@@ -179,6 +212,14 @@ public final class ShipFlightClient {
 
     private static int flag(KeyMapping mapping, int key) {
         return mapping.isDown() ? key : 0;
+    }
+
+    private static int consumePresses(KeyMapping mapping) {
+        int presses = 0;
+        while (mapping.consumeClick()) {
+            presses++;
+        }
+        return presses;
     }
 
     @SubscribeEvent
@@ -250,7 +291,9 @@ public final class ShipFlightClient {
     record Hud(List<Component> lines) {
         static Hud capture(AssembledShipEntity ship, ClientLevel level, float partialTick) {
             var lines = new ArrayList<Component>();
-            var status = Component.translatable("flight.blockspaceprogram.status", ship.throttle(),
+            var engines = ship.enginesOn() ? Component.translatable("flight.blockspaceprogram.engines_on")
+                    : Component.translatable("flight.blockspaceprogram.engines_off").withStyle(ChatFormatting.RED);
+            var status = Component.translatable("flight.blockspaceprogram.status", ship.throttle(), engines,
                     String.format(Locale.ROOT, "%.1f", ship.fuel()), String.format(Locale.ROOT, "%.0f", ship.electric()));
             int stage = ship.activeStage();
             status.append("   ").append(stage < 0 ? Component.translatable("flight.blockspaceprogram.stage_waiting")

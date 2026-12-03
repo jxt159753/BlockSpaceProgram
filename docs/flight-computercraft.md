@@ -18,6 +18,7 @@
 | `startFuelTransfer(layout, source, target)` | 启动段间输送。服务端接受时返回 `true` |
 | `stopFuelTransfer(layout)` | 停止当前输送。服务端接受时返回 `true` |
 | `setThrottle(value)` | 设置 0 到 1 的固定节流 |
+| `setEngines(on)` | 用布尔值开关主发动机。`false` 使主发动机的推力和耗油耗电归零，并保留当前节流模式与设定。`true` 允许主发动机按当前节流出力 |
 | `setVerticalSpeed(mps)` | 设置目标垂直速度，负数表示下降 |
 | `setThrustToWeight(ratio)` | 设置非负的目标推重比 |
 | `setAxes(pitch, yaw, roll)` | 切换为手动姿态模式，直接设置驾驶座 X、Y、Z 轴的角加速度输入。各值在 −1 到 1 之间。输入 1 请求该轴当前可用的最大角加速度，多轴输入共用整船的可用扭矩 |
@@ -42,6 +43,7 @@
 | `thrust`、`availableThrust` | 实际合推力、已点火且完好有供能的发动机在满节流时的合推力，单位为 N。均取船体坐标中推力矢量和的大小 |
 | `gravity`、`thrustToWeight` | 当地重力加速度（m/s²）、实际推重比。重力为零时推重比返回 0 |
 | `throttle`、`axes` | 仲裁后的节流与姿态输入。姿态表键为 `pitch`、`yaw`、`roll` |
+| `engines` | 主发动机开关状态。开启为 `true`，关闭为 `false` |
 | `rcs`、`translation` | RCS 开关状态和仲裁后的平移输入。平移表键为 `x`、`y`、`z`。RCS 关闭时各分量为 0 |
 | `stage`、`attitudeMode`、`throttleMode`、`landed` | 当前级（从 1 开始，待分级为 0）、模式 ID、着陆状态。乘员对准机动节点时，`attitudeMode` 为 `maneuver`。节流模式 ID 为 `manual`、`direct`、`vertical_speed`、`thrust_to_weight` |
 | `landing_legs` | 有完好的支腿正在收放时为 `moving`。收放完成后，至少一条完好的支腿展开时为 `deployed`，其余情况为 `retracted` |
@@ -49,9 +51,9 @@
 
 电脑可用 `os.pullEvent()` 读取 `bsp_ship_fuel_depleted`、`bsp_ship_electric_depleted`、`bsp_ship_landed` 或 `bsp_ship_stage`。参数依次为事件名、外设连接名、飞船 UUID 和当前级。燃料事件表示正在供油的组耗尽。电量事件对应 `ShipFlightEvent.Kind.ELECTRIC_DEPLETED`，每次电推进烧完全船电量时发出一次。
 
-驾驶员按住某一姿态轴或平移轴的键时，该轴由驾驶员控制。按 X 关闭节流并清除自动节流设定值。已绑定的飞船跨维度或进入轨道层时，终端仍可查询遥测。节流和姿态模式及设定值随船交接。飞船按轨道数据传播时，物理飞控暂停。恢复实体后，节流和姿态设定值继续生效，RCS 为关闭状态。节流、姿态、分级和 RCS 指令需要已加载的实体飞船。
+驾驶员按住某一姿态轴或平移轴的键时，该轴由驾驶员控制。按 `X` 把节流归零并切回手动，保留发动机开关。驾驶员可用左 `Alt` 切换与 `setEngines(on)` 相同的开关。已绑定的飞船跨维度或进入轨道层时，终端仍可查询遥测。发动机开关、节流和姿态设定值随船交接。飞船按轨道数据传播时，物理飞控暂停，已排队的无人机动由轨道层执行。恢复实体后，发动机开关、节流和姿态设定值继续生效，RCS 为关闭状态。节流、发动机开关、姿态、分级和 RCS 指令需要已加载的实体飞船。
 
-电脑关机、断开线路、终端拆除或所在区块卸载后，飞船关闭节流、清除电脑的平移指令，并保持当时的姿态。船在轨道数据中时，可用 `releaseControl()` 主动交还之前取得的控制权。终端绑定随存档保存，控制权与设定值在重启后重置。
+电脑关机、断开线路、终端拆除或所在区块卸载后，飞船关闭节流、清除电脑的平移指令，并保持当时的姿态。船在轨道数据中时，可用 `releaseControl()` 主动交还之前取得的控制权。终端绑定随存档保存，控制权与设定值在重启后重置。读档后 `engines` 为 `true`，节流为 0。
 
 每艘实体飞船同时接受一台电脑的物理飞控设定值。在终端继续加载的条件下，Sable 会为获得控制权的船保留区块加载票。每维度默认最多 8 艘，可在 `config/blockspaceprogram-server.toml` 的 `[flight]` 下调整 `maxRemoteShips`。释放控制或断开连接会移除这张票。恢复实体时如果所在维度的加载票已用完，飞船会关闭节流并保持当前姿态。 [性能预算 #22](https://github.com/jxt159753/BlockSpaceProgram/issues/22)
 
