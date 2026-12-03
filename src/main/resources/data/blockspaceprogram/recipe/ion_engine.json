@@ -1,0 +1,15 @@
+{
+  "type": "blockspaceprogram:part_template",
+  "category": "equipment",
+  "template": "blockspaceprogram:ion_engine",
+  "ingredients": [
+    {"item": "minecraft:iron_block"},
+    {"item": "minecraft:iron_block"},
+    {"item": "minecraft:copper_block"},
+    {"item": "minecraft:copper_block"},
+    {"item": "minecraft:redstone_block"},
+    {"item": "minecraft:redstone_block"},
+    {"item": "minecraft:amethyst_shard"},
+    {"item": "minecraft:amethyst_shard"}
+  ]
+}
