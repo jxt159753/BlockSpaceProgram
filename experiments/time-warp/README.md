@@ -2,7 +2,7 @@
 
 用 Minecraft 的 `ServerTickRateManager` 将 2、3、4 倍分别设为 40、60、80 TPS。物理加速时，轨道时钟仍随每个游戏刻前进一刻。地面快进试验用现有轨道快进的预测和停止规则，以 1,000 倍推进一小时轨道时间，并暂停当前维度的 Sable 解算器。 [设计决策 #428](https://github.com/jxt159753/BlockSpaceProgram/issues/428)
 
-原型用 `-PtimeWarp` 启用。命令和 HUD 用于测量，正式的倍率按键、地图按钮和轨道事件目标等待「决定」一节确定。单人私有存档外无法使用 `/bsp_warp_trial`。专用服可用权限等级 2 的 `/bsp_warp_measure` 测量物理和飞行。
+以下为 #428 原型的测量记录。原型的构建和复测步骤保留在历史提交里。 [原型源码和复测步骤](https://github.com/jxt159753/BlockSpaceProgram/blob/77278168c3b018aa164b5d2553d5b5002170942a/experiments/time-warp/README.md#复测)
 
 ## 实测
 
@@ -38,30 +38,8 @@
 
 光影组使用 Iris 1.8.14-beta.1、Sodium 0.8.13、Complementary Reimagined r5.5.1（POTATO）和 Distant Horizons 3.3.3（API 7.2）。相同的 3 节点测试船在各档都完成了入轨和再入。1 倍对照和 3 倍样本使用透明的交接画面。2 倍两轮中各出现一次不透明的原版加载画面，分别发生在入轨和再入。4 倍两轮入轨都出现原版加载画面，两轮再入都使用透明交接。相机和 HUD 在交接完成后恢复，尾焰与循环音在整段交接中的连续性尚未验证。 [Iris 2 倍再入](evidence/iris-reentry-loading-screen.webp)
 
-同一光影环境补测一轮，在入轨、再入之前分别用 `/bsp_warp_trial stop` 从 4 倍回到 20 TPS。两次都使用透明交接。这组结果支持进一步验证交接前临时回到 1 倍的规则。最后一次退出客户端时，存档保存后 `WorldHullShells` 记录了读取已卸载配置的异常，归因尚未验证。
+同一光影环境补测一轮，在入轨、再入之前分别手动从 4 倍回到 20 TPS。两次都使用透明交接。这组结果支持进一步验证交接前临时回到 1 倍的规则。最后一次退出客户端时，存档保存后 `WorldHullShells` 记录了读取已卸载配置的异常，归因尚未验证。
 
 装 Distant Horizons 的地面试验同样推进了 3,600.0 轨道秒。母星每 1,200 轨道秒自转一圈，快进期间经过三轮日夜。客户端 `sky_darken` 读数在 0.20 至 1.00 间变化，采集的画面显示近地表、远景和天空均随日夜变暗和照亮。 [白天](evidence/ground-distant-horizons-day.webp) · [夜间](evidence/ground-distant-horizons-night.webp)
 
-无 Sable 的专用服能载入原型并进入存档。`bsp_warp_measure` 命令不可用，服务器维持 20 TPS。
-
-## 复测
-
-使用 Minecraft 1.21.1、NeoForge 21.1.267、Java 21 和 Sable 2.0.6。把 Sable JAR 放入 `runs/timeWarp/server/mods/` 或 `runs/timeWarp/client/mods/`。专用服使用新的超平坦存档，种子 `428`，视距和模拟距离为 4 区块。 [Sable 2.0.6](https://modrinth.com/mod/sable/version/fg9dTRz9)
-
-```sh
-./gradlew -PtimeWarp runTimeWarpServer
-./gradlew -PtimeWarp runTimeWarpClient
-```
-
-### 刻速率和飞行性能
-
-1. 在专用服控制台依次运行 `bsp_warp_measure physics 1`、`bsp_warp_measure physics 2`、`bsp_warp_measure physics 3` 和 `bsp_warp_measure physics 4`。等当前档的 `WARP428 physics` 读数出现后再测下一档。两艘同型飞船从母星 Y=12,000 静止释放。对照船自由落体，另一艘以 50% 节流点火。200 刻后，以自由落体船到起点的竖直位移为下落距离，以两船速度之差的模为 Δv。读数包含耗油、轨道刻数、平均 MSPT 和实测倍率。
-2. 在新建的私有单人超平坦存档放置一个发射台，周围保持空旷。用 `/bsp_warp_trial rate 2`、`3` 或 `4` 选档，等区块和刻速率稳定后执行 `/bsp_warp_measure launch <发射台坐标>`。命令在台上放置 40 节点的两级测试船并让玩家登船。测试船自动点火，在海拔 2,500 m 请求分级。入轨后会收油，日志输出 `WARP428 ascent orbit` 和全程平均 MSPT。每档从母星的同一布置重跑。
-
-MSPT 用每刻的服务端 `Pre` 到 `Post` 耗时计算。实际倍率为运行的游戏刻数除以墙钟秒数，再除以 20。HUD 用一秒左右的采样窗口显示轨道时钟的实测倍率。
-
-### 客户端、维度交接和地面快进
-
-1. 在单人存档中使用 `/handoff314 small`、`/handoff314 powered` 和 `/handoff314 earth`，依次生成小飞船、从母星加速上升跨过交接高度、设置下降轨道。使用 `/bsp_warp_trial rate <倍率>` 比较 2、3、4 倍下的镜头、飞船姿态、尾焰、循环音和 HUD。用原版渲染器和 Iris 各测一轮。
-2. 在母星空地运行 `/bsp_warp_trial ground`。比较前后天空、地表明暗和 `/bsp_warp_measure status` 的轨道刻。命令结束时应累计 72,000 轨道刻。用 `/bsp_warp_measure landed <发射台坐标>` 登上小飞船，等它稳定着陆，再执行同一命令。用状态命令检查快进时 Sable 解算器暂停，快进结束后恢复。加装 Distant Horizons 复测地表衔接。
-3. 用 `/tick rate 27.5` 设置原版刻速率。执行 `/bsp_warp_trial rate 2`、`/bsp_warp_trial rate 4`、`/bsp_warp_trial stop`，通过 `/tick query` 核对刻速率恢复 27.5 TPS。再启用 3 倍，在试验中途执行 `/tick rate 32` 并停止原型，核对 32 TPS 保留。原型按设定值判断当前刻速率的归属，同值的 `/tick rate` 不会触发交还控制。
+无 Sable 的专用服能载入原型并进入存档。物理测量命令未注册，服务器维持 20 TPS。

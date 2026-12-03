@@ -10,6 +10,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.Handoff
 import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight;
 import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight.Motion;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipServerConfig;
+import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.BuildMode;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -25,6 +26,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -66,7 +68,6 @@ public final class OrbitalRegion {
     private final Map<Vec3, Region> regions = new LinkedHashMap<>();
     private final Map<UUID, Region> assignments = new HashMap<>();
     private final Map<UUID, ShipOrbitHandoff.RegionDescent> pendingDescents = new HashMap<>();
-    private final OrbitalTimeWarp timeWarp = new OrbitalTimeWarp();
     private List<Encounter> encounters = List.of();
     @Nullable private BenchmarkOrbit benchmark;
     private final Set<UUID> benchmarkShips = new HashSet<>();
@@ -85,10 +86,6 @@ public final class OrbitalRegion {
 
     static OrbitalRegion get(MinecraftServer server) {
         return OrbitalSavedData.get(server).orbitalRegions(server.overworld().getDataStorage());
-    }
-
-    OrbitalTimeWarp timeWarp() {
-        return timeWarp;
     }
 
     @Nullable
@@ -115,6 +112,10 @@ public final class OrbitalRegion {
     OrbitalState absoluteShipState(AssembledShipEntity ship, OrbitalSavedData data) {
         var region = regionFor(ship);
         return region == null || benchmark != null ? null : region.frame(data).absolute(localState(ship));
+    }
+
+    boolean awaitingDescent(UUID ship) {
+        return pendingDescents.containsKey(ship);
     }
 
     List<OrbitalState> warpMembers(ServerLevel space) {
@@ -232,7 +233,7 @@ public final class OrbitalRegion {
         var body = data.system().body(Level.OVERWORLD.location());
         double epoch = data.orbitSeconds();
         var orbit = new Orbit(body.id(), new OrbitElements(body.radius() + 10_000, 0, 0, 0, 0, 0, epoch));
-        timeWarp.reset(space);
+        data.timeWarp().reset(space.getServer());
         if (!SableShipFlight.movePlayer(player, space, position, Vec3.ZERO, yaw, pitch)) {
             return false;
         }
@@ -278,8 +279,10 @@ public final class OrbitalRegion {
                 new Vec3(angular.x, angular.y, angular.z));
         var reference = region.reference == null ? orbit : region.reference;
         var view = new HandoffRegion(region.origin, Orbit.CODEC.encodeStart(NbtOps.INSTANCE, reference).getOrThrow());
+        var buildMode = entryBuildMode(ship.level().dimension(), ship.design().hullBlockCount(),
+                ShipServerConfig.batchBuildMinHullBlocks());
         var restored = ship.activeFlight().transfer(space, local, transform, false, data.orbitTicks(), view,
-                frame.gravity(local.center()));
+                frame.gravity(local.center()), buildMode);
         if (restored == null) {
             return false;
         }
@@ -327,6 +330,11 @@ public final class OrbitalRegion {
                 assignments.remove(ship.id());
             }
         }
+    }
+
+    static BuildMode entryBuildMode(ResourceKey<Level> source, int hullBlocks, int minHullBlocks) {
+        return source.equals(Level.OVERWORLD) && minHullBlocks > 0 && hullBlocks >= minHullBlocks
+                ? BuildMode.BATCHED : BuildMode.PER_BLOCK;
     }
 
     @Nullable
@@ -443,6 +451,7 @@ public final class OrbitalRegion {
                     }
                     pendingDescents.remove(id);
                     var propellant = ship.propellant();
+                    ShipOrbitHandoff.pauseWarpForTransfer(space, data.timeWarp(), ship.activeFlight());
                     if (descent.transfer(ship, data.orbitTicks())) {
                         region.members.remove(id);
                         assignments.remove(id);
@@ -833,7 +842,6 @@ public final class OrbitalRegion {
             return;
         }
         var space = player.serverLevel();
-        timeWarp.reset(space);
         syncMembers(space);
         var region = regionFor(player);
         if (region == null) {
@@ -847,7 +855,6 @@ public final class OrbitalRegion {
     }
 
     void onStopping(ServerLevel space, OrbitalSavedData data) {
-        timeWarp.reset(space);
         if (benchmark == null) {
             syncMembers(space);
             for (var player : List.copyOf(space.players())) {

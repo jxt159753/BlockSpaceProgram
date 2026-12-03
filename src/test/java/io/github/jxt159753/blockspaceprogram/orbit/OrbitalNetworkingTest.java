@@ -25,6 +25,17 @@ import org.junit.Test;
 
 public class OrbitalNetworkingTest {
     @Test
+    public void warpStatusCarriesTheSelectedRateAndTheMeasuredClockRate() {
+        var codec = OrbitalNetworking.WarpStatus.CODEC;
+        var starting = new OrbitalNetworking.WarpStatus(100_000, Double.NaN);
+        var running = new OrbitalNetworking.WarpStatus(4, 2.63);
+        var stopped = new OrbitalNetworking.WarpStatus(1, Double.NaN);
+        assertEquals(starting, roundTrip(codec, starting));
+        assertEquals(running, roundTrip(codec, running));
+        assertEquals(stopped, roundTrip(codec, stopped));
+    }
+
+    @Test
     public void trajectoryUpdatesRoundTripWithinThePerPlayerBudget() {
         var sample = new FlightTrajectory(UUID.randomUUID(), OrbitalSystem.MOON, Long.MAX_VALUE,
                 new OrbitalState(new Vec3(12_001, 2, 3), new Vec3(4, 5, 6)));

@@ -22,6 +22,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.Port;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.PortKey;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipMilestoneEvent.Stage;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody;
+import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.BuildMode;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
@@ -327,8 +328,14 @@ public final class SableShipFlight implements ShipFlightControl {
 
     static SableShipFlight spawn(AssembledShipEntity ship, ServerLevel level, ShipDesign design,
             ShipFlightState state, Vector3dc origin, Quaterniondc orientation) {
+        return spawn(ship, level, design, state, origin, orientation, BuildMode.PER_BLOCK);
+    }
+
+    private static SableShipFlight spawn(AssembledShipEntity ship, ServerLevel level, ShipDesign design,
+            ShipFlightState state, Vector3dc origin, Quaterniondc orientation, BuildMode buildMode) {
         var blocks = SmoothTankHulls.plotBlocks(design, state.hull());
-        var body = ShipCollisionBody.spawn(level, ship.getName().getString(), state.cells(), blocks, state.airMass(), origin, orientation);
+        var body = ShipCollisionBody.spawn(level, ship.getName().getString(),
+                state.cells(), blocks, state.airMass(), origin, orientation, buildMode);
         var tag = new CompoundTag();
         tag.putUUID(OWNER, ship.getUUID());
         body.subLevel().setUserDataTag(tag);
@@ -439,9 +446,9 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     static SableShipFlight rebuild(AssembledShipEntity ship, ServerLevel level, ShipDesign design, ShipPropellantData savedPropellant,
-            Motion motion) {
+            Motion motion, BuildMode buildMode) {
         var state = savedState(ship, design, savedPropellant, ship.activeStage());
-        var flight = spawn(ship, level, design, state, vector(motion.center()), motion.orientation());
+        var flight = spawn(ship, level, design, state, vector(motion.center()), motion.orientation(), buildMode);
         flight.setAttitudeMode(AttitudeMode.HOLD);
         return flight;
     }
@@ -783,7 +790,8 @@ public final class SableShipFlight implements ShipFlightControl {
     /** Rebuild the body before moving its occupants, and leave the source intact if travel is rejected. */
     @Nullable
     public AssembledShipEntity transfer(ServerLevel target, Motion after, Quaterniondc rotation, boolean reentry,
-            long orbitTicks, @Nullable AssemblyNetworking.HandoffRegion region, @Nullable Vec3 orbitalAcceleration) {
+            long orbitTicks, @Nullable AssemblyNetworking.HandoffRegion region, @Nullable Vec3 orbitalAcceleration,
+            BuildMode buildMode) {
         var before = motion();
         var sourceAnchor = worldPoint(Vec3.ZERO);
         var source = body.subLevel().getLevel();
@@ -794,7 +802,7 @@ public final class SableShipFlight implements ShipFlightControl {
             return new Crew(player, seat, position, velocityAt(position),
                     player.getYRot(), player.getXRot(), hasHull && !player.isPassenger());
         }).toList();
-        var replacement = AssembledShipEntity.restoreHandoff(target, ship, after, reentry);
+        var replacement = AssembledShipEntity.restoreHandoff(target, ship, after, reentry, buildMode);
         if (replacement == null) {
             return null;
         }
