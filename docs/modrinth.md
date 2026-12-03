@@ -94,6 +94,7 @@ Install Sable 2.0.6 on the client and server for this flight. The steps below us
 - In a Minecraft 1.21.1 dedicated server test, NeoForge 21.1.267 stopped loading with Sable 2.0.5 installed. It reported that BlockSpaceProgram requires Sable 2.0.6. [Sable 2.0.5 for NeoForge](https://modrinth.com/mod/sable/version/U678xqle)
 - Install CC:Tweaked to operate a ship from a flight terminal using Lua. Install FTB Teams to share facility levels within a team. Clients can add Iris for shader compatibility and Distant Horizons 3.3.3 to blend distant terrain into the planet during ascent. [CC:Tweaked](https://modrinth.com/mod/cc-tweaked) · [FTB Teams](https://www.curseforge.com/minecraft/mc-mods/ftb-teams) · [Iris](https://modrinth.com/mod/iris) · [Distant Horizons](https://modrinth.com/mod/distanthorizons/version/9w34y8ai)
 - Install Exotic Worlds 1.4.6+mc1.21.1 to use the east–west wrapping home planet preset when creating a world. [Exotic Worlds for NeoForge](https://modrinth.com/mod/CdjG7l5z/version/J0AlHSdN)
+- The compatibility tests used Lithium 0.15.4+mc1.21.1, FerriteCore 7.0.3 and ModernFix 5.28.0+mc1.21.1 on both sides. They used ImmediatelyFast 1.6.15+1.21.1, EntityCulling 1.12.2, Sodium 0.8.13, Iris 1.8.14-beta.1 and Distant Horizons 3.3.3 on the client. Install Noisium 2.3.0+mc1.21-1.21.1 on the dedicated server or the client running a singleplayer world. Sable 2.0.6 requires Sodium 0.8.12-alpha.2 or newer when Sodium is installed. When Lithium and ModernFix are both installed, Lithium's overwrites win for `Biome.getTemperature` and `SortedArraySet.removeIf`. With Complementary Reimagined r5.5.1, Iris logs an unknown `BIOME_PALE_GARDEN` variable. Joining a dedicated server without Distant Horizons can log a rejected `distant_horizons:msg` payload while the client continues loading. [Test results and known issues](https://github.com/jxt159753/BlockSpaceProgram/tree/main/docs/evidence/issue-478)
 
 ## For modpack makers
 
@@ -106,6 +107,7 @@ Install Sable 2.0.6 on the client and server for this flight. The steps below us
 
 - Minecraft Java Edition 1.21.1 on NeoForge is the supported platform. Install the mod on both the client and server.
 - Orbital time warp is available in private singleplayer worlds.
+- Moonrise, C2ME and ScalableLux are unsupported. Moonrise replaces the chunk-unload method that BlockSpaceProgram patches in singleplayer. C2ME rewrites the chunk system. Sable 2.0.6 declares all ScalableLux versions incompatible.
 - The player wiki and reference guides on GitHub are currently available in Simplified Chinese.
 
 ## License
@@ -211,6 +213,7 @@ Version 0.3.0 uses the PolyForm Perimeter License 1.0.1. Versions through 0.2.0 
 - 在 Minecraft 1.21.1 专用服实测中，加装 Sable 2.0.5 后，NeoForge 21.1.267 中止加载并报告 BlockSpaceProgram 要求 Sable 2.0.6。 [Sable 2.0.5 NeoForge 版](https://modrinth.com/mod/sable/version/U678xqle)
 - 可加装 CC:Tweaked，通过飞控终端用 Lua 控制飞船。加装 FTB Teams 后，队员共享设施等级。客户端可加装 Iris 使用兼容的光影，也可加装 Distant Horizons 3.3.3，让远景在升空时逐渐融入星球球面。 [CC:Tweaked](https://modrinth.com/mod/cc-tweaked) · [FTB Teams](https://www.curseforge.com/minecraft/mc-mods/ftb-teams) · [Iris](https://modrinth.com/mod/iris) · [Distant Horizons](https://modrinth.com/mod/distanthorizons/version/9w34y8ai)
 - 加装 Exotic Worlds 1.4.6+mc1.21.1 后，可在创建存档时选择东西无缝环绕的母星预设。 [Exotic Worlds NeoForge 版](https://modrinth.com/mod/CdjG7l5z/version/J0AlHSdN)
+- 优化模组实测版本为两端的 Lithium（锂）0.15.4+mc1.21.1、FerriteCore 7.0.3 和 ModernFix 5.28.0+mc1.21.1，以及客户端的 ImmediatelyFast 1.6.15+1.21.1、EntityCulling 1.12.2、Sodium 0.8.13、Iris 1.8.14-beta.1 和 Distant Horizons 3.3.3。Noisium 2.3.0+mc1.21-1.21.1 装在专用服或运行单人存档的客户端。和 Sable 2.0.6 一起装 Sodium 时，需要 Sodium 0.8.12-alpha.2 或更新版本。同时装锂与 ModernFix 时，`Biome.getTemperature` 和 `SortedArraySet.removeIf` 由锂覆盖。启用 Complementary Reimagined r5.5.1 时，Iris 会记录未知变量 `BIOME_PALE_GARDEN`。连接未装 Distant Horizons 的专用服时，客户端可能记录 `distant_horizons:msg` 载荷被拒绝，仍能进入世界。 [实测结果和已知问题](https://github.com/jxt159753/BlockSpaceProgram/tree/main/docs/evidence/issue-478)
 
 ## 整合包作者接口
 
@@ -223,6 +226,7 @@ Version 0.3.0 uses the PolyForm Perimeter License 1.0.1. Versions through 0.2.0 
 
 - 支持 Minecraft Java 版 1.21.1 和 NeoForge。客户端和服务器都要安装本模组。
 - 时间加速只在未开放联机的单人存档中可用。
+- 不支持 Moonrise、C2ME 和 ScalableLux。Moonrise 替换了 BlockSpaceProgram 在单人存档中注入的区块卸载方法。C2ME 重写了区块系统。Sable 2.0.6 声明与所有版本的 ScalableLux 不兼容。
 - GitHub 上的玩家 Wiki 和参考手册目前只有简体中文。
 
 ## 许可证
