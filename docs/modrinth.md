@@ -198,7 +198,7 @@ Version 0.3.0 uses the PolyForm Perimeter License 1.0.1. Versions through 0.2.0 
 | 左 / 右方向键 | 用 RCS 向左 / 向右平移 |
 | Page Up / Page Down | 用 RCS 向前 / 向后平移 |
 | M | 打开三维轨道地图 |
-| 句点（`.`）/ 逗号（`,`） | 提高 / 降低轨道时间加速倍率 |
+| 句点（`.`）/ 逗号（`,`） | 提高 / 降低时间加速倍率 |
 | G / H | 世界内放置零件时切换表面附着 / 接入面 |
 | B / N | 旋转来件 / 切换表面附着对称数 |
 | 按住 I | 手持造船扳手打开轮盘 |
@@ -222,7 +222,7 @@ Version 0.3.0 uses the PolyForm Perimeter License 1.0.1. Versions through 0.2.0 
 ## 已知限制
 
 - 支持 Minecraft Java 版 1.21.1 和 NeoForge。客户端和服务器都要安装本模组。
-- 轨道时间加速只在未开放联机的单人存档中可用。
+- 时间加速只在未开放联机的单人存档中可用。
 - GitHub 上的玩家 Wiki 和参考手册目前只有简体中文。
 
 ## 许可证
