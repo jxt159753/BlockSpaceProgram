@@ -10,6 +10,7 @@ import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Quad;
 import java.util.List;
 import java.util.function.IntPredicate;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /** Builds a flight-local snapshot from the currently loaded block data. */
@@ -41,15 +42,13 @@ final class ShipAerodynamics {
                 addProfile(grid, node, index, tank.mesh(), tank.axis(), part.properties().dragCoefficient());
                 continue;
             }
-            int width = Math.round(part.scale() * 4);
-            for (var block : part.blocks()) {
-                if (block.state().isAir()) {
-                    continue;
-                }
-                BlockPos a = shipQuarter(node, block.pos());
-                BlockPos b = shipQuarter(node, block.pos().offset(1, 1, 1));
+            // Templates use the same drag coefficient as their former iron backing.
+            double drag = BlockPartProperties.get(Blocks.IRON_BLOCK.defaultBlockState()).dragCoefficient();
+            for (BlockPos block : BlockPos.betweenClosed(BlockPos.ZERO, part.size().offset(-1, -1, -1))) {
+                BlockPos a = shipQuarter(node, block);
+                BlockPos b = shipQuarter(node, block.offset(1, 1, 1));
                 grid.addBlock(Math.min(a.getX(), b.getX()), Math.min(a.getY(), b.getY()), Math.min(a.getZ(), b.getZ()),
-                        width, index, BlockPartProperties.get(block.state()).dragCoefficient());
+                        4, index, drag);
             }
         }
         return grid.summarize(design.nodes().size(), hull);

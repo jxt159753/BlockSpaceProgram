@@ -19,7 +19,7 @@ import net.neoforged.neoforge.registries.datamaps.DataMapType;
 import net.neoforged.neoforge.registries.datamaps.RegisterDataMapTypesEvent;
 import org.jetbrains.annotations.Nullable;
 
-/** A two-sided wing rooted at the middle of a block face, in unscaled part coordinates. */
+/** A two-sided wing with its hinge in the local coordinates of a hull node or template part. */
 public record PartSolarPanel(Vec3 root, Direction facing, Direction.Axis axis, Performance performance) {
     public record Performance(double power, double length, double deployTime, double maxDynamicPressure) {
         private static final Performance DEFAULT = new Performance(300, 3, 3, 2_000);
@@ -75,7 +75,7 @@ public record PartSolarPanel(Vec3 root, Direction facing, Direction.Axis axis, P
         return Direction.fromAxisAndDirection(axis, Direction.AxisDirection.POSITIVE);
     }
 
-    static List<PartSolarPanel> bake(List<BakedPart.StructureBlock> blocks) {
+    static List<PartSolarPanel> collect(List<HullBlock> blocks) {
         var panels = new ArrayList<PartSolarPanel>();
         for (var block : blocks) {
             var state = block.state();

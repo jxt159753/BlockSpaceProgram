@@ -18,7 +18,7 @@ public class SolarPanelTest {
         var grid = new AeroProjection.Grid();
         // A tank half a block wide shades the upper side of the first metre of the wing.
         grid.addBox(0, 4, 0, 4, 4, 2, 0, 0);
-        var panel = new ShipSolarPanel(0, 0, new Vec3(0, 0.5, 0.5), Direction.EAST, Direction.UP, 1, DEFAULT);
+        var panel = new ShipSolarPanel(0, 0, new Vec3(0, 0.5, 0.5), Direction.EAST, Direction.UP, DEFAULT);
         var exposure = panel.exposure(grid);
         assertEquals(5.0 / 6, exposure.positive(), EPS);
         assertEquals(1, exposure.negative(), EPS);
@@ -37,8 +37,8 @@ public class SolarPanelTest {
         assertTrue(progress < 1);
         assertEquals(1, SolarPanelDeployment.progress(progress, true, 0.05, 3), EPS);
         assertEquals(progress - 0.5, SolarPanelDeployment.progress(progress, false, 1.5, 3), EPS);
-        var folded = SolarPanelDeployment.sections(0, 1, 3);
-        var extended = SolarPanelDeployment.sections(1, 1, 3);
+        var folded = SolarPanelDeployment.sections(0, 3);
+        var extended = SolarPanelDeployment.sections(1, 3);
         for (int i = 0; i < 3; i++) {
             assertEquals(-0.5, folded.get(i).along(), EPS);
             assertEquals((i - 1) * 0.125, folded.get(i).normal(), EPS);

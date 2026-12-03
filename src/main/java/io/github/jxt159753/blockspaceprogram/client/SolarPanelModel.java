@@ -37,12 +37,12 @@ final class SolarPanelModel {
     static List<Piece> pieces(ShipSolarPanel panel, double progress) {
         var forward = panel.extension();
         var up = panel.normalVector();
-        return SolarPanelDeployment.sections(progress, panel.scale(), panel.length()).stream().map(section -> {
+        return SolarPanelDeployment.sections(progress, panel.length()).stream().map(section -> {
             double cos = Math.cos(section.angle());
             double sin = Math.sin(section.angle());
             return new Piece(panel.root().add(forward.scale(section.along())).add(up.scale(section.normal())),
                     forward.scale(cos).add(up.scale(sin)), up.scale(cos).subtract(forward.scale(sin)),
-                    section.length(), panel.scale(), SolarPanelDeployment.THICKNESS * panel.scale());
+                    section.length(), 1, SolarPanelDeployment.THICKNESS);
         }).toList();
     }
 
@@ -91,9 +91,7 @@ final class SolarPanelModel {
             this.design = design;
             this.broken = broken;
             wings = ShipSolarPanel.mounts(design).stream().map(mount -> {
-                var part = design.nodes().get(mount.node()).part();
-                return new Wing(mount, deployed.get(mount.node()),
-                        part != null && (part.displayModel().isPresent() || part.name().isPresent()), time);
+                return new Wing(mount, deployed.get(mount.node()), design.nodes().get(mount.node()).part() != null, time);
             }).toList();
             var box = design.bounds();
             for (var wing : wings) {
@@ -157,9 +155,9 @@ final class SolarPanelModel {
 
         void render(BitSet broken, BitSet damage, double time, PoseStack stack, VertexConsumer vertices, int light) {
             if (drawHinge) {
-                double thickness = SolarPanelDeployment.THICKNESS * panel.scale();
+                double thickness = SolarPanelDeployment.THICKNESS;
                 var hinge = new SolarPanelModel.Piece(panel.root().relative(panel.facing().getOpposite(), thickness / 2),
-                        panel.extension(), panel.normalVector(), thickness, panel.scale(), thickness);
+                        panel.extension(), panel.normalVector(), thickness, 1, thickness);
                 SolarPanelModel.render(hinge, vertices, stack.last(), light, 0xFFFFFFFF, true);
             }
             if (!broken.get(panel.index()) && !damage.get(panel.node())) {

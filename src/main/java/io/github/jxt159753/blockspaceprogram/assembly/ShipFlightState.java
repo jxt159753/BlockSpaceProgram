@@ -1,14 +1,13 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
-import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.AirMass;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.SolidBlock;
-import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout;
+import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout.Cell;
+import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartEngine;
-import io.github.jxt159753.blockspaceprogram.part.PartType;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
@@ -307,7 +306,7 @@ final class ShipFlightState {
             return root.point(Vec3.atCenterOf(root.hull().commandSeats().get(seat.slot()).pos()).add(0, 0.55, 0));
         }
         var cabin = root.bounds();
-        Vec3 marker = bakedSeatMarker(root);
+        Vec3 marker = cabin.getCenter();
         var up = root.pose().rotation().rotate(Direction.UP);
         Vec3 position = exposedSeat(design, marker, up);
         if (cabin.distanceToSqr(position) > 0.01
@@ -327,12 +326,7 @@ final class ShipFlightState {
 
     static Vec3 seatCenter(ShipDesign design, ShipSeat seat) {
         var block = seat.hullBlock(design);
-        return block == null ? bakedSeatMarker(design.nodes().get(seat.node())) : Vec3.atCenterOf(block);
-    }
-
-    private static Vec3 bakedSeatMarker(ShipDesign.Node node) {
-        var seat = ShipSeat.bakedSeat(node);
-        return seat == null ? node.bounds().getCenter() : node.point(Vec3.atCenterOf(seat.pos()));
+        return block == null ? design.nodes().get(seat.node()).bounds().getCenter() : Vec3.atCenterOf(block);
     }
 
     private static Vec3 exposedSeat(ShipDesign design, Vec3 marker, Direction direction) {
@@ -561,7 +555,7 @@ final class ShipFlightState {
         return damagedParts.get(part);
     }
 
-    double recordBakedImpact(BlockPos origin, BlockPos cell, Vector3dc point, double speed) {
+    double recordPartImpact(BlockPos origin, BlockPos cell, Vector3dc point, double speed) {
         if (speed <= weakestPart) {
             return 0;
         }

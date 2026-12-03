@@ -5,7 +5,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
+import io.github.jxt159753.blockspaceprogram.part.Part;
 import java.util.Arrays;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -22,9 +22,9 @@ import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
 import org.joml.Quaternionf;
 
-/** The baked minimum corner and a proper right-angle rotation, in ship coordinates. */
+/** The part's minimum corner and a proper right-angle rotation, in ship coordinates. */
 public record PartPose(BlockPos origin, OctahedralGroup rotation) {
-    private static final int MAX_ASSEMBLY_OFFSET = ShipDesign.MAX_PARTS * BakedPart.MAX_EXTENT * 4;
+    private static final int MAX_ASSEMBLY_OFFSET = ShipDesign.MAX_PARTS * Part.MAX_EXTENT * 4;
     private static final OctahedralGroup[] ORIENTATIONS = OctahedralGroup.values();
     private static final List<OctahedralGroup> ROTATIONS = Arrays.stream(ORIENTATIONS)
             .filter(ShipCollisionLayout::isRotation).toList();
@@ -93,7 +93,7 @@ public record PartPose(BlockPos origin, OctahedralGroup rotation) {
                 frame.rotation.rotate(rotation.rotate(Direction.UP)), frame.rotation.rotate(rotation.rotate(Direction.EAST))));
     }
 
-    public AABB bounds(BakedPart part) {
+    public AABB bounds(Part part) {
         var box = ShipCollisionLayout.PartBox.fromPart(part, origin, rotation);
         return new AABB(fromQuarters(box.min()), fromQuarters(box.max()));
     }

@@ -844,11 +844,11 @@ public final class AssembledShipEntity extends Entity {
         if (design == null) {
             return super.makeBoundingBox();
         }
-        // Flying hull blocks handle their own interactions. Baked controls and static ships use entity targets.
+        // Flying hull blocks handle their own interactions. Part-mounted controls and static ships use entity targets.
         boolean flyingHull = isFlyingShip() && design.hasHull();
-        var bakedControl = flyingHull ? bakedInteractionNode(design) : null;
+        var partControl = flyingHull ? partControlNode(design) : null;
         AABB bounds = !flyingHull ? design.bounds()
-                : bakedControl == null ? new AABB(BlockPos.ZERO) : bakedControl.bounds();
+                : partControl == null ? new AABB(BlockPos.ZERO) : partControl.bounds();
         return (isFlyingShip() ? bounds : PartPose.rotateBounds(launchRotation(), bounds)).move(position());
     }
 
@@ -877,7 +877,7 @@ public final class AssembledShipEntity extends Entity {
     }
 
     @Nullable
-    private static ShipDesign.Node bakedInteractionNode(ShipDesign design) {
+    private static ShipDesign.Node partControlNode(ShipDesign design) {
         return design.nodes().stream().filter(node -> node.part() != null && ShipSeat.count(node) > 0).findFirst()
                 .or(() -> design.nodes().stream().filter(node -> node.part() != null && node.isCommandNode()).findFirst())
                 .orElse(null);
@@ -911,7 +911,7 @@ public final class AssembledShipEntity extends Entity {
     @Override
     public boolean isPickable() {
         var design = design();
-        return isAlive() && design != null && (!isFlyingShip() || !design.hasHull() || bakedInteractionNode(design) != null);
+        return isAlive() && design != null && (!isFlyingShip() || !design.hasHull() || partControlNode(design) != null);
     }
 
     @Override
@@ -986,7 +986,7 @@ public final class AssembledShipEntity extends Entity {
                 operator.displayClientMessage(Component.translatable("wrench.blockspaceprogram.requires_sable"), true);
             }
             if (mode == ShipWrenchSettings.Mode.DISASSEMBLE
-                    && isFlyingShip() && design != null && (hullHit != null || bakedInteractionNode(design) != null)) {
+                    && isFlyingShip() && design != null && (hullHit != null || partControlNode(design) != null)) {
                 if (player instanceof ServerPlayer serverPlayer && flight != null) {
                     flight.disassemble(serverPlayer);
                 }

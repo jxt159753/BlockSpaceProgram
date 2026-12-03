@@ -102,12 +102,12 @@ public record ProceduralTank(RevolvedProfile profile, DyeColor color) {
                 volume * material.fuelDensity());
     }
 
-    public BakedPart bake(ShellMaterial material) {
+    public Part bake(ShellMaterial material) {
         var stats = stats(material);
         var properties = new BlockPartProperties(stats.dryMass(), Map.of(FUEL, stats.fuelCapacity()),
                 0, 0, 0, material.dragCoefficient(), material.heatResistance(), 0, 0,
                 BlockPartProperties.DEFAULT.impactResistance());
-        return BakedPart.tank(this, properties);
+        return Part.tank(this, properties);
     }
 
     public record Stats(int cost, double dryMass, double fuelCapacity) {

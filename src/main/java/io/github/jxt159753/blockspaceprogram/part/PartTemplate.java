@@ -35,26 +35,26 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import org.slf4j.Logger;
 
-/** Data pack definition of a factory-made part in unscaled block coordinates. */
+/** Data pack definition of a factory-made part in local block coordinates. */
 public record PartTemplate(Component name, BlockPos size, List<PartConnector> connectors, List<PartEngine> engines,
                            BlockPartProperties properties, Optional<ResourceLocation> displayModel, List<PartRcsThruster> rcs,
                            List<PartLandingLeg> landingLegs, List<PartSolarPanel> solarPanels) {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String DIRECTORY = "part_template";
     private static final String LARGE_ENGINE_RESOURCE = "/data/blockspaceprogram/part_template/large_engine.json";
-    private static volatile Map<ResourceLocation, BakedPart> templates = Map.of();
+    private static volatile Map<ResourceLocation, Part> templates = Map.of();
 
     static final Codec<PartTemplate> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             ComponentSerialization.CODEC.fieldOf("name").forGetter(PartTemplate::name),
             BlockPos.CODEC.fieldOf("size").forGetter(PartTemplate::size),
-            PartConnector.CODEC.listOf(0, BakedPart.MAX_BLOCKS).fieldOf("connectors").forGetter(PartTemplate::connectors),
-            PartEngine.CODEC.listOf(0, BakedPart.MAX_BLOCKS).fieldOf("engines").forGetter(PartTemplate::engines),
+            PartConnector.CODEC.listOf(0, Part.MAX_FEATURES).fieldOf("connectors").forGetter(PartTemplate::connectors),
+            PartEngine.CODEC.listOf(0, Part.MAX_FEATURES).fieldOf("engines").forGetter(PartTemplate::engines),
             BlockPartProperties.CODEC.fieldOf("properties").forGetter(PartTemplate::properties),
             ResourceLocation.CODEC.optionalFieldOf("display_model").forGetter(PartTemplate::displayModel),
-            PartRcsThruster.CODEC.listOf(0, BakedPart.MAX_BLOCKS).optionalFieldOf("rcs", List.of()).forGetter(PartTemplate::rcs),
-            PartLandingLeg.CODEC.listOf(0, BakedPart.MAX_BLOCKS).optionalFieldOf("landing_legs", List.of())
+            PartRcsThruster.CODEC.listOf(0, Part.MAX_FEATURES).optionalFieldOf("rcs", List.of()).forGetter(PartTemplate::rcs),
+            PartLandingLeg.CODEC.listOf(0, Part.MAX_FEATURES).optionalFieldOf("landing_legs", List.of())
                     .forGetter(PartTemplate::landingLegs),
-            PartSolarPanel.CODEC.listOf(0, BakedPart.MAX_BLOCKS).optionalFieldOf("solar_panels", List.of())
+            PartSolarPanel.CODEC.listOf(0, Part.MAX_FEATURES).optionalFieldOf("solar_panels", List.of())
                     .forGetter(PartTemplate::solarPanels)
     ).apply(instance, PartTemplate::new));
 
@@ -63,8 +63,8 @@ public record PartTemplate(Component name, BlockPos size, List<PartConnector> co
         event.addListener(new SimpleJsonResourceReloadListener(new Gson(), DIRECTORY) {
             @Override
             protected void apply(Map<ResourceLocation, JsonElement> json, ResourceManager resources, ProfilerFiller profiler) {
-                var loaded = new HashMap<ResourceLocation, BakedPart>();
-                json.forEach((id, entry) -> CODEC.parse(ops, entry).flatMap(PartTemplate::bake)
+                var loaded = new HashMap<ResourceLocation, Part>();
+                json.forEach((id, entry) -> CODEC.parse(ops, entry).flatMap(PartTemplate::createPart)
                         .resultOrPartial(error -> LOGGER.error("Invalid part template {}: {}", id, error))
                         .ifPresent(part -> loaded.put(id, part)));
                 templates = Map.copyOf(loaded);
@@ -72,8 +72,8 @@ public record PartTemplate(Component name, BlockPos size, List<PartConnector> co
         });
     }
 
-    static Optional<BakedPart> find(ResourceLocation id) {
-        return Optional.ofNullable(templates.get(id)).flatMap(PartTemplate::atAllowedScale);
+    public static Optional<Part> find(ResourceLocation id) {
+        return Optional.ofNullable(templates.get(id));
     }
 
     public static ItemStack creativeLargeEngine(HolderLookup.Provider registries) {
@@ -85,29 +85,24 @@ public record PartTemplate(Component name, BlockPos size, List<PartConnector> co
             }
             var reader = new InputStreamReader(input, StandardCharsets.UTF_8);
             return CODEC.parse(RegistryOps.create(JsonOps.INSTANCE, registries), JsonParser.parseReader(reader))
-                    .flatMap(PartTemplate::bake)
+                    .flatMap(PartTemplate::createPart)
                     .resultOrPartial(error -> LOGGER.error("Invalid built-in part template: {}", error))
-                    .flatMap(PartTemplate::atAllowedScale).map(PartTemplate::stack).orElse(ItemStack.EMPTY);
+                    .map(PartTemplate::stack).orElse(ItemStack.EMPTY);
         } catch (IOException | JsonParseException error) {
             LOGGER.error("Could not read built-in part template {}", LARGE_ENGINE_RESOURCE, error);
             return ItemStack.EMPTY;
         }
     }
 
-    private static Optional<BakedPart> atAllowedScale(BakedPart part) {
-        return BakedPart.SCALES.stream().filter(scale -> part.connectors().stream().allMatch(c -> c.allowsScale(scale)))
-                .findFirst().map(scale -> scale == part.scale() ? part : part.withScale(scale));
-    }
-
-    static ItemStack stack(BakedPart part) {
-        var stack = new ItemStack(BlockSpaceProgram.BAKED_PART.get());
+    static ItemStack stack(Part part) {
+        var stack = new ItemStack(BlockSpaceProgram.PART.get());
         stack.set(BlockSpaceProgram.PART_DATA, part);
         return stack;
     }
 
-    DataResult<BakedPart> bake() {
-        if (!validSide(size.getX()) || !validSide(size.getY()) || !validSide(size.getZ())) {
-            return DataResult.error(() -> "Part template sides must be in [1, " + BakedPart.MAX_SIDE + "]");
+    DataResult<Part> createPart() {
+        if (!Part.validSize(size)) {
+            return DataResult.error(() -> "Part template sides must be in [1, " + Part.MAX_SIDE + "]");
         }
         if (displayModel.isPresent() && !displayModel.get().getPath().startsWith("part/")) {
             return DataResult.error(() -> "Part display models must be in models/part/");
@@ -157,13 +152,13 @@ public record PartTemplate(Component name, BlockPos size, List<PartConnector> co
             return DataResult.error(() -> "The part template's combined properties exceed the supported range");
         }
 
-        var bakedProperties = new BlockPartProperties(mass, properties.fuelCapacity(), rating.thrust(),
+        var partProperties = new BlockPartProperties(mass, properties.fuelCapacity(), rating.thrust(),
                 rating.vacuumSpecificImpulse(), rating.seaLevelSpecificImpulse(), BlockPartProperties.DEFAULT_DRAG_COEFFICIENT,
                 properties.heatResistance(), properties.electricCapacity(), power, properties.impactResistance(),
                 properties.wheelTorque(), 0, properties.generatorPower(), properties.wheelPower());
-        var inertia = new BakedPart.InertiaTensor(xx, yy, zz, 0, 0, 0);
-        return DataResult.success(new BakedPart(BakedPart.Geometry.filledBox(size), bakedProperties, max.scale(0.5), inertia,
-                types(), 1.0F, connectors, engines, displayModel, Optional.of(name), List.of(), rcs, landingLegs, solarPanels));
+        var inertia = new Part.InertiaTensor(xx, yy, zz, 0, 0, 0);
+        return DataResult.success(new Part(size, partProperties, max.scale(0.5), inertia,
+                types(), connectors, engines, displayModel, Optional.of(name), List.of(), rcs, landingLegs, solarPanels));
     }
 
     private Set<PartType> types() {
@@ -181,10 +176,6 @@ public record PartTemplate(Component name, BlockPos size, List<PartConnector> co
             types.add(PartType.SEPARATOR);
         }
         return types.isEmpty() ? Set.of(PartType.STRUCTURAL) : types;
-    }
-
-    private static boolean validSide(int side) {
-        return side >= 1 && side <= BakedPart.MAX_SIDE;
     }
 
     private static boolean onFace(AABB face, Direction normal, Vec3 max) {

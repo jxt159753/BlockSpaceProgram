@@ -45,14 +45,14 @@ public class ModularEnginesTest {
             var blocks = square(width);
             for (int x = inset; x < inset + chamberWidth; x++) {
                 for (int z = inset; z < inset + chamberWidth; z++) {
-                    blocks.add(new BakedPart.StructureBlock(new BlockPos(x, 1, z), chamber));
+                    blocks.add(new HullBlock(new BlockPos(x, 1, z), chamber));
                 }
             }
-            blocks.add(new BakedPart.StructureBlock(new BlockPos(width + 1, 0, 0), nozzle));
-            blocks.add(new BakedPart.StructureBlock(new BlockPos(0, -1, 0), nozzle));
-            blocks.add(new BakedPart.StructureBlock(new BlockPos(-1, 0, 0),
+            blocks.add(new HullBlock(new BlockPos(width + 1, 0, 0), nozzle));
+            blocks.add(new HullBlock(new BlockPos(0, -1, 0), nozzle));
+            blocks.add(new HullBlock(new BlockPos(-1, 0, 0),
                     nozzle.setValue(BlockStateProperties.FACING, Direction.UP)));
-            blocks.add(new BakedPart.StructureBlock(new BlockPos(-1, 1, 0), chamber));
+            blocks.add(new HullBlock(new BlockPos(-1, 1, 0), chamber));
             var engines = bake(blocks);
 
             assertEquals(1, engines.size());
@@ -81,7 +81,7 @@ public class ModularEnginesTest {
         for (int width = 1; width <= 3; width++) {
             var blocks = square(width);
             assertTrue(bake(blocks).isEmpty());
-            blocks.add(new BakedPart.StructureBlock(BlockPos.ZERO.above(),
+            blocks.add(new HullBlock(BlockPos.ZERO.above(),
                     Blocks.DISPENSER.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.UP)));
             assertTrue(bake(blocks).isEmpty());
         }
@@ -99,12 +99,12 @@ public class ModularEnginesTest {
     private static void assertArea(int expected, String... rows) {
         var nozzle = Blocks.OBSERVER.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.EAST);
         var chamber = Blocks.DISPENSER.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.EAST);
-        var blocks = new ArrayList<BakedPart.StructureBlock>();
-        blocks.add(new BakedPart.StructureBlock(new BlockPos(-1, 0, 0), chamber));
+        var blocks = new ArrayList<HullBlock>();
+        blocks.add(new HullBlock(new BlockPos(-1, 0, 0), chamber));
         for (int y = 0; y < rows.length; y++) {
             for (int z = 0; z < rows[y].length(); z++) {
                 if (rows[y].charAt(z) == '#') {
-                    blocks.add(new BakedPart.StructureBlock(new BlockPos(0, y, z), nozzle));
+                    blocks.add(new HullBlock(new BlockPos(0, y, z), nozzle));
                 }
             }
         }
@@ -112,7 +112,7 @@ public class ModularEnginesTest {
         assertEquals(1, engines.size());
         assertEquals(expected, engines.getFirst().exitArea(), 0);
         assertEquals(40_000, engines.getFirst().performance().thrust(), 0);
-        blocks.add(new BakedPart.StructureBlock(new BlockPos(-1, 0, 1), chamber));
+        blocks.add(new HullBlock(new BlockPos(-1, 0, 1), chamber));
         assertThrows(ModularEngines.SharedNozzle.class, () -> bake(blocks));
     }
 
@@ -126,7 +126,7 @@ public class ModularEnginesTest {
                     default -> null;
                 };
                 if (state != null) {
-                    blocks.add(new BakedPart.StructureBlock(new BlockPos(x, 1, z),
+                    blocks.add(new HullBlock(new BlockPos(x, 1, z),
                             state.setValue(BlockStateProperties.FACING, Direction.DOWN)));
                 }
             }
@@ -134,16 +134,16 @@ public class ModularEnginesTest {
         assertThrows(ModularEngines.InvalidChamberSquare.class, () -> bake(blocks));
     }
 
-    private static ArrayList<BakedPart.StructureBlock> square(int width) {
-        var blocks = new ArrayList<BakedPart.StructureBlock>();
+    private static ArrayList<HullBlock> square(int width) {
+        var blocks = new ArrayList<HullBlock>();
         var nozzle = Blocks.OBSERVER.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.DOWN);
         for (var pos : BlockPos.betweenClosed(BlockPos.ZERO, new BlockPos(width - 1, 0, width - 1))) {
-            blocks.add(new BakedPart.StructureBlock(pos.immutable(), nozzle));
+            blocks.add(new HullBlock(pos.immutable(), nozzle));
         }
         return blocks;
     }
 
-    private static List<PartEngine> bake(List<BakedPart.StructureBlock> blocks) {
+    private static List<PartEngine> bake(List<HullBlock> blocks) {
         return ModularEngines.bake(blocks,
                 state -> state.is(Blocks.OBSERVER) ? state.getValue(BlockStateProperties.FACING) : null,
                 state -> state.is(Blocks.DISPENSER) || state.is(Blocks.DROPPER) ? PROFILE : null);

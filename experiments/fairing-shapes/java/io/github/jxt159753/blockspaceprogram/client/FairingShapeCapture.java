@@ -7,7 +7,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.FairingShapeTrial;
 import io.github.jxt159753.blockspaceprogram.assembly.FairingShapeTrial.Panel;
 import io.github.jxt159753.blockspaceprogram.assembly.FairingShapeTrial.Scenario;
 import io.github.jxt159753.blockspaceprogram.assembly.FairingShapeTrial.Trial;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart.StructureBlock;
+import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import io.github.jxt159753.blockspaceprogram.part.FairingShapeProfile;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Point;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Quad;
@@ -142,7 +142,7 @@ public final class FairingShapeCapture {
         }
 
         var blocks = panel.structure().entrySet().stream()
-                .map(entry -> new StructureBlock(entry.getKey(), entry.getValue())).toList();
+                .map(entry -> new HullBlock(entry.getKey(), entry.getValue())).toList();
         var view = new PartBlockView(blocks, -4, 12);
         var halves = List.of(new ArrayList<Quad>(), new ArrayList<Quad>());
         var random = RandomSource.create(395);

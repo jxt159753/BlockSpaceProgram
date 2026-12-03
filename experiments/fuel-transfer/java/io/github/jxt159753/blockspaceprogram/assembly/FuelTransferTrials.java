@@ -8,13 +8,15 @@ import com.mojang.logging.LogUtils;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
+import io.github.jxt159753.blockspaceprogram.part.Part;
+import io.github.jxt159753.blockspaceprogram.part.PartSummary;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
 import java.util.BitSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
@@ -36,7 +38,7 @@ import org.slf4j.Logger;
 @EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID)
 public final class FuelTransferTrials {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final Vec3 BAKED_CENTER = new Vec3(2, 2, 2);
+    private static final Vec3 PART_CENTER = new Vec3(0.5, 0.5, 0.5);
 
     private FuelTransferTrials() {}
 
@@ -129,19 +131,19 @@ public final class FuelTransferTrials {
         platform(level, origin, 4, 2);
         var blocks = tanks(4, 4);
         blocks.put(new BlockPos(1, 3, 1), BlockSpaceProgram.COMMAND_SEAT.get().defaultBlockState());
-        var baked = BakedPart.bake(blocks).orElseThrow().withScale(0.25F);
-        var station = dockDesign(baked, Direction.EAST);
-        var tanker = dockDesign(baked, Direction.WEST);
+        var ratings = HullRegion.capture(blocks, BlockPos.ZERO).summary();
+        var station = dockDesign(ratings, Direction.EAST);
+        var tanker = dockDesign(ratings, Direction.WEST);
         report(spawn(level, station, Vec3.atLowerCornerOf(origin), "FuelStation",
                 StagePerformance.fuelCapacity(station.nodes().getFirst()) - 500));
         report(spawn(level, tanker, Vec3.atLowerCornerOf(origin).add(1.125, 0, 0), "FuelTanker", 1200));
         return 1;
     }
 
-    private static ShipDesign dockDesign(BakedPart sample, Direction face) {
-        var connector = new PartConnector(PartConnector.Kind.DOCKING, BAKED_CENTER.relative(face, 2), face, 4, 4, 4);
-        var part = new BakedPart(sample.geometry(), sample.properties(), sample.centerOfMass(), sample.inertia(),
-                sample.types(), sample.scale(), List.of(connector));
+    private static ShipDesign dockDesign(PartSummary ratings, Direction face) {
+        var connector = new PartConnector(PartConnector.Kind.DOCKING, PART_CENTER.relative(face, 0.5), face, 1, 1);
+        var part = new Part(new BlockPos(1, 1, 1), ratings.properties(), PART_CENTER, ratings.inertia(),
+                ratings.types(), List.of(connector), List.of(), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of());
         return new ShipDesign(List.of(new ShipDesign.Node(part, PartPose.ROOT, -1)), List.of(), 1);
     }
 

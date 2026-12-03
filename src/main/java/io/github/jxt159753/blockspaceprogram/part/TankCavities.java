@@ -1,6 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.part;
 
-import io.github.jxt159753.blockspaceprogram.part.BakedPart.StructureBlock;
+import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -22,7 +22,7 @@ import org.jetbrains.annotations.Nullable;
 public final class TankCavities {
     private TankCavities() {}
 
-    static List<TankCavity> find(List<StructureBlock> blocks, Function<BlockState, TankWallProperties> walls) {
+    static List<TankCavity> find(List<HullBlock> blocks, Function<BlockState, TankWallProperties> walls) {
         var wallBlocks = blocks.stream().filter(block -> walls.apply(block.state()) != null).toList();
         if (wallBlocks.isEmpty()) {
             return List.of();

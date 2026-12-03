@@ -3,8 +3,7 @@ package io.github.jxt159753.blockspaceprogram.part;
 import com.mojang.math.OctahedralGroup;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart.InertiaTensor;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart.StructureBlock;
+import io.github.jxt159753.blockspaceprogram.part.Part.InertiaTensor;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -21,7 +20,7 @@ import org.joml.Matrix3d;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
-/** Properties fixed when a structure becomes a part or a hull node, in its local block coordinates. */
+/** Properties fixed when a hull node is assembled, in its local block coordinates. */
 public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, InertiaTensor inertia, Set<PartType> types,
         List<PartEngine> engines, List<PartParachute> parachutes, List<PartRcsThruster> rcs, List<TankCavity> fuelCavities,
         List<PartLandingLeg> landingLegs, List<PartSolarPanel> solarPanels) {
@@ -49,27 +48,13 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
         solarPanels = List.copyOf(solarPanels);
     }
 
-    public static Optional<PartSummary> calculate(List<StructureBlock> blocks) {
-        return calculate(blocks, PartRcsThruster::lookup);
-    }
-
     /** Hull collision resistance is read per block when the flight state is built. */
-    public static Optional<PartSummary> calculateHull(List<StructureBlock> blocks) {
-        return calculate(blocks, PartRcsThruster::lookup, TankWallProperties::lookup, false);
+    public static Optional<PartSummary> calculateHull(List<HullBlock> blocks) {
+        return calculateHull(blocks, PartRcsThruster::lookup, TankWallProperties::lookup);
     }
 
-    static Optional<PartSummary> calculate(List<StructureBlock> blocks, Function<BlockState, PartRcsThruster.Performance> rcsProfiles) {
-        return calculate(blocks, rcsProfiles, TankWallProperties::lookup);
-    }
-
-    static Optional<PartSummary> calculate(List<StructureBlock> blocks, Function<BlockState, PartRcsThruster.Performance> rcsProfiles,
-            Function<BlockState, TankWallProperties> tankWalls) {
-        return calculate(blocks, rcsProfiles, tankWalls, true);
-    }
-
-    private static Optional<PartSummary> calculate(List<StructureBlock> blocks,
-            Function<BlockState, PartRcsThruster.Performance> rcsProfiles, Function<BlockState, TankWallProperties> tankWalls,
-            boolean saveImpactResistance) {
+    static Optional<PartSummary> calculateHull(List<HullBlock> blocks,
+            Function<BlockState, PartRcsThruster.Performance> rcsProfiles, Function<BlockState, TankWallProperties> tankWalls) {
         List<BlockPartProperties> contributions = blocks.stream()
                 .map(block -> BlockPartProperties.get(block.state())).toList();
         boolean hasChamber = blocks.stream().anyMatch(block -> ModularEngines.isChamber(block.state()));
@@ -84,7 +69,6 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
         double controlPower = 0;
         double generatorPower = 0;
         double wheelPower = 0;
-        double impactResistance = Double.POSITIVE_INFINITY;
         Map<ResourceLocation, Double> fuelCapacity = new HashMap<>();
         for (int i = 0; i < contributions.size(); i++) {
             BlockPartProperties contribution = contributions.get(i);
@@ -108,7 +92,6 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
             if (PartType.isProbeCore(state)) {
                 controlPower += contribution.controlPower();
             }
-            impactResistance = Math.min(impactResistance, contribution.impactResistance());
             contribution.fuelCapacity().forEach((fuel, amount) -> fuelCapacity.merge(fuel, amount, Double::sum));
         }
         var cavities = TankCavities.find(blocks, tankWalls);
@@ -125,7 +108,7 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
             electricPower = engines.stream().mapToDouble(PartEngine::electricPower).sum();
         } else {
             rating = EnginePerformance.combine(blockRatings);
-            engines = PartEngine.legacy(blocks, rating, electricPower, null);
+            engines = PartEngine.fromRatedBlocks(blocks, rating, electricPower);
         }
         if (!finite(mass, rating.thrust(), rating.vacuumSpecificImpulse(), rating.seaLevelSpecificImpulse(),
                 electricCapacity, electricPower, wheelTorque, controlPower, generatorPower, wheelPower)
@@ -166,14 +149,14 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
         BlockPartProperties properties = new BlockPartProperties(mass, fuelCapacity, rating.thrust(), rating.vacuumSpecificImpulse(),
                 rating.seaLevelSpecificImpulse(), BlockPartProperties.DEFAULT_DRAG_COEFFICIENT, Double.isFinite(heat) ? heat : 0,
                 electricCapacity, electricPower,
-                saveImpactResistance ? impactResistance : BlockPartProperties.DEFAULT.impactResistance(),
+                BlockPartProperties.DEFAULT.impactResistance(),
                 wheelTorque, controlPower, generatorPower, wheelPower);
         var parachutes = PartParachute.bake(blocks);
         var rcs = PartRcsThruster.bake(blocks, rcsProfiles);
         return Optional.of(new PartSummary(properties, center, new InertiaTensor(xx, yy, zz, xy, xz, yz),
-                PartType.classify(blocks.stream().map(StructureBlock::state).toList(), !engines.isEmpty(),
+                PartType.classify(blocks.stream().map(HullBlock::state).toList(), !engines.isEmpty(),
                         !parachutes.isEmpty(), fuelCapacity.values().stream().anyMatch(capacity -> capacity > 0)),
-                engines, parachutes, rcs, cavities, PartLandingLeg.bake(blocks), PartSolarPanel.bake(blocks)));
+                engines, parachutes, rcs, cavities, PartLandingLeg.bake(blocks), PartSolarPanel.collect(blocks)));
     }
 
     static boolean finite(double... values) {

@@ -1,8 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.collision;
 
 import com.mojang.math.OctahedralGroup;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
-import io.github.jxt159753.blockspaceprogram.part.LandingLegBlock;
+import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,7 +30,7 @@ public final class ShipCollisionLayout {
         }
 
         /** The model's minimum corner is placed at originInQuarters, before rotation about that corner. */
-        public static PartBox fromPart(BakedPart part, BlockPos originInQuarters, OctahedralGroup rotation) {
+        public static PartBox fromPart(Part part, BlockPos originInQuarters, OctahedralGroup rotation) {
             requireRotation(rotation);
             AABB bounds = part.localBounds();
             BlockPos opposite = originInQuarters
@@ -87,41 +86,16 @@ public final class ShipCollisionLayout {
                 BlockPos.betweenClosed(first, last));
     }
 
-    /** Rasterizes a part with unit total mass, shared between its blocks or tank cells. */
-    public static Map<BlockPos, Cell> rasterize(BakedPart part, BlockPos originInQuarters, OctahedralGroup rotation) {
+    /** Rasterizes a part with unit total mass, distributed by occupied volume. */
+    public static Map<BlockPos, Cell> rasterize(Part part, BlockPos originInQuarters, OctahedralGroup rotation) {
+        var bounds = PartBox.fromPart(part, originInQuarters, rotation);
         if (part.proceduralTank().isPresent()) {
-            return ProceduralCollision.rasterize(part.proceduralTank().get(),
-                    PartBox.fromPart(part, originInQuarters, rotation), originInQuarters, rotation);
+            return ProceduralCollision.rasterize(part.proceduralTank().get(), bounds, originInQuarters, rotation);
         }
-        requireRotation(rotation);
-        int side = toQuarters(part.scale());
-        Direction x = rotation.rotate(Direction.EAST);
-        Direction y = rotation.rotate(Direction.UP);
-        Direction z = rotation.rotate(Direction.SOUTH);
-        BlockPos diagonal = BlockPos.ZERO.relative(x, side).relative(y, side).relative(z, side);
-        double blockShare = 1.0 / part.blocks().size();
-        double cubeShare = blockShare / (side * side * side);
+        var size = part.size();
+        double volume = QUARTERS * QUARTERS * QUARTERS * size.getX() * size.getY() * size.getZ();
         Map<BlockPos, Cell> cells = new LinkedHashMap<>();
-        for (var block : part.blocks()) {
-            BlockPos pos = block.pos();
-            BlockPos corner = originInQuarters.relative(x, pos.getX() * side)
-                    .relative(y, pos.getY() * side).relative(z, pos.getZ() * side);
-            BlockPos opposite = corner.offset(diagonal);
-            BlockPos min = minimum(corner, opposite);
-            BlockPos max = maximum(corner, opposite);
-            // At quarter scale the mount already occupies the smallest representable collision cell.
-            if (side > 1 && block.state().getBlock() instanceof LandingLegBlock) {
-                Direction extension = rotation.rotate(block.state().getValue(LandingLegBlock.FACING));
-                if (extension.getAxisDirection() == Direction.AxisDirection.POSITIVE) {
-                    max = max.relative(extension.getOpposite(), side / 2);
-                } else {
-                    min = min.relative(extension.getOpposite(), side / 2);
-                }
-                addBox(cells, min, max, volume -> volume * 2 * cubeShare);
-            } else {
-                addBox(cells, min, max, volume -> volume * cubeShare);
-            }
-        }
+        addBox(cells, bounds.min(), bounds.max(), occupied -> occupied / volume);
         return cells;
     }
 

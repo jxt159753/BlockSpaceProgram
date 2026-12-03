@@ -3,7 +3,7 @@ package io.github.jxt159753.blockspaceprogram.client;
 import com.mojang.math.OctahedralGroup;
 import io.github.jxt159753.blockspaceprogram.assembly.PartPose;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
+import io.github.jxt159753.blockspaceprogram.part.PartFixtures;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.SharedConstants;
@@ -11,7 +11,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.util.Mth;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.loading.LoadingModList;
 import org.joml.Quaternionf;
@@ -30,7 +29,7 @@ public class AssemblyViewportTest {
 
     @Test
     public void picksTheFrontPartAndItsVisibleFaceFromEitherSide() {
-        var part = BakedPart.bake(Map.of(BlockPos.ZERO, Blocks.STONE.defaultBlockState())).orElseThrow();
+        var part = PartFixtures.box(new BlockPos(1, 1, 1));
         var north = new ShipDesign.Node(part, PartPose.ROOT, -1);
         var south = new ShipDesign.Node(part, new PartPose(new BlockPos(0, 0, 4), OctahedralGroup.IDENTITY), -1);
         var link = new ShipDesign.Link(

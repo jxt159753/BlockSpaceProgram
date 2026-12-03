@@ -1,6 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
-import io.github.jxt159753.blockspaceprogram.part.BakedPart.StructureBlock;
+import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,18 +32,18 @@ final class PartBlockView implements BlockAndTintGetter, LightChunkGetter {
 
     private final Map<BlockPos, BlockState> states = new HashMap<>();
     private final LevelLightEngine lightEngine = new LevelLightEngine(this, false, false);
-    private final List<StructureBlock> blocks;
+    private final List<HullBlock> blocks;
     private final int minY;
     private final int height;
 
-    PartBlockView(List<StructureBlock> blocks, int minY, int height) {
+    PartBlockView(List<HullBlock> blocks, int minY, int height) {
         this.blocks = blocks;
         this.minY = minY;
         this.height = height;
         blocks.forEach(block -> states.put(block.pos(), block.state()));
     }
 
-    List<StructureBlock> blocks() {
+    List<HullBlock> blocks() {
         return blocks;
     }
 

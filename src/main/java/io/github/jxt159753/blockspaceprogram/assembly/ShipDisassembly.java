@@ -3,8 +3,8 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 import com.mojang.logging.LogUtils;
 import com.mojang.math.OctahedralGroup;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import io.github.jxt159753.blockspaceprogram.part.NozzleSegmentBlock;
+import io.github.jxt159753.blockspaceprogram.part.Part;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.HashMap;
@@ -67,7 +67,7 @@ final class ShipDisassembly {
                 });
             } else if (node.part() != null) {
                 var pose = node.pose().in(frame);
-                var stack = new ItemStack(BlockSpaceProgram.BAKED_PART.get());
+                var stack = new ItemStack(BlockSpaceProgram.PART.get());
                 stack.set(BlockSpaceProgram.PART_DATA, node.part());
                 var part = PlacedPartEntity.create(level, stack, wrapping.fold(pose.position()), pose.rotation());
                 for (BlockPos cell : WorldPartPlacement.coveredBlocks(part.getBoundingBox())) {
@@ -176,7 +176,7 @@ final class ShipDisassembly {
             Set<PlacedPartEntity> excluded, AABB bounds, WorldWrapping.XAxis wrapping, int lift) {
         ServerLevel level = player.serverLevel();
         var occupied = new HashSet<BlockPos>();
-        for (var part : level.getEntitiesOfClass(PlacedPartEntity.class, bounds.move(0, lift, 0).inflate(BakedPart.MAX_EXTENT),
+        for (var part : level.getEntitiesOfClass(PlacedPartEntity.class, bounds.move(0, lift, 0).inflate(Part.MAX_EXTENT),
                 part -> part.isPickable() && !excluded.contains(part))) {
             for (BlockPos pos : WorldPartPlacement.coveredBlocks(part.getBoundingBox())) {
                 occupied.add(wrapping.fold(pos.immutable()));

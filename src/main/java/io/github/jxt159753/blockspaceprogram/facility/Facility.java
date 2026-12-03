@@ -4,7 +4,6 @@ import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 
 public enum Facility {
-    BAKING_TABLE("baking_table", "blocks"),
     ASSEMBLY_TABLE("assembly_table", "parts"),
     LAUNCH_PAD("launch_pad", "mass");
 

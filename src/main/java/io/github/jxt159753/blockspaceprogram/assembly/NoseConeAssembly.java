@@ -5,15 +5,15 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Endpoint;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Link;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
-import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout.Cell;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout.Fit;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout.Issue;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout.Match;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeProfile;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeStyles;
+import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedShell;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial.Kind;
 import java.util.ArrayList;
@@ -138,10 +138,10 @@ public final class NoseConeAssembly {
             }
         }
         var reference = Vec3.atLowerCornerOf(origin);
-        // Baked parts can overlap the edge of a rasterized cell outside the continuous surface.
+        // Parts can overlap the edge of a rasterized cell outside the continuous surface.
         var bounds = node.bounds().move(reference).inflate(0.5);
         var center = bounds.getCenter();
-        var query = bounds.move(wrapping.fold(center).subtract(center)).inflate(BakedPart.MAX_EXTENT);
+        var query = bounds.move(wrapping.fold(center).subtract(center)).inflate(Part.MAX_EXTENT);
         var parts = new HashSet<>(level.getEntitiesOfClass(PlacedPartEntity.class, query, PlacedPartEntity::isPickable));
         if (wrapping.width() > 0) {
             double half = wrapping.width() / 2.0;

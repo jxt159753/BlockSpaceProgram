@@ -10,15 +10,9 @@ The player wiki is currently available in Simplified Chinese. [Player Wiki](http
 
 ## Features
 
-### Part baking
-
-Build a module from blocks on the Baking Table and bake it into a reusable part. Each part keeps its model, attachment points, and collision shape at the chosen scale.
-
-![A block-built module on a Baking Table](https://raw.githubusercontent.com/jxt159753/BlockSpaceProgram/main/docs/modrinth/part-baking.webp)
-
 ### Assembly and staging
 
-Join parts in the Assembly Table, then choose when engines ignite and boosters separate. Save the design to a blueprint and use it to build the ship at a Launch Pad.
+Attach factory-made or data pack parts to a hull blueprint in the Assembly Table, then choose when engines ignite and boosters separate. Save the design to a blueprint and use it to build the ship at a Launch Pad.
 
 Build a connected hull directly from blocks with Sable. Hold **I** with the Ship Wrench to choose a mode, then use **Assemble** to open the staging preview. Place Separator Tanks or separation interfaces to stage across an entire contact plane. Smooth fuel tanks, nose cones and payload fairings shape the hull. Edit hull blueprints and generate custom-sized fuel tanks at the Assembly Table.
 
@@ -44,21 +38,18 @@ Protect the ship with heat shields on atmospheric return. Jettison fairings in f
 
 ### Space stations
 
-Dock ships to add modules to a station, then undock them when they are ready to leave. Line up open docking hatches to walk between modules.
+Dock ships to add modules to a station, then undock them when they are ready to leave. Use template parts with docking ports.
 
 ![Docked station modules above the planet](https://raw.githubusercontent.com/jxt159753/BlockSpaceProgram/main/docs/modrinth/station.webp)
 
 ## Getting started
 
-Install Sable 2.0.6 on the client and server for this flight. The steps below use baked parts. The player wiki also shows how to build and recover a rocket directly from blocks. [First rocket in the Simplified Chinese wiki](https://github.com/jxt159753/BlockSpaceProgram/wiki/第一枚火箭)
+Install Sable 2.0.6 on the client and server for this flight. [First rocket in the Simplified Chinese wiki](https://github.com/jxt159753/BlockSpaceProgram/wiki/第一枚火箭)
 
-1. **Make a Baking Table.** Craft it from a Crafting Table, an Iron Ingot, and a Copper Ingot. Put it in an open spot with room above and around it.
-2. **Bake a command pod.** Craft a Command Seat from an Iron Ingot, a Copper Ingot, and any Wool block. Put a plank directly on the Baking Table and put the seat on the plank. Stand on a spare block if you need a better view of the plank's top. Hold a Copper Ingot and right-click the Baking Table to bake the pod.
-3. **Bake a fuel tank.** Place a Copper Ingot between two Iron Ingots in one row to craft six Tank Walls. Build a 3 × 3 × 3 shell centred on the Baking Table. Leave the centre of the middle layer empty. Craft an Attachment Face from Stone and Honeycomb and place it in the centre of the roof, facing up. Right-click the Baking Table with a Copper Ingot. The part holds 50 kg of fuel by default.
-4. **Bake a downward-facing engine.** Craft a Combustion Chamber from a Furnace, an Iron Ingot, and a Copper Ingot. Craft four Nozzle Segments from one Iron Ingot and one Copper Ingot. Use temporary scaffolding to put a block three spaces above the Baking Table. Look steeply up from the ground and place the chamber on the underside of that block. Step back slightly and attach one Nozzle Segment under the chamber, directly above the table. Take down the scaffolding and right-click the Baking Table with a Copper Ingot.
-5. **Assemble the rocket.** Craft a blank Ship Blueprint from Paper and Blue Dye and keep it in your inventory. Craft an Assembly Table from a Crafting Table, a Block of Iron, and Paper. Place it and right-click it. Select the baked pod in the inventory at the bottom and click the 3D view to set the root. Select the tank. In **Surface** mode, cycle the attachment face to **U** (up). Right-drag down to look at the underside of the pod. Move the pointer to the centre of that face and click when the tank preview turns green. Repeat with the engine under the tank. Leave the engine in **Stage 1** and check that the thrust direction points up.
-6. **Save and build at the pad.** Select the blank blueprint in the Assembly Table and click **Save**. Craft a Launch Pad from a Block of Iron, Redstone Dust, and Smooth Stone. Put it in the open, keep all three baked parts in your inventory, and right-click the pad with the saved blueprint.
-7. **Board and lift off.** With an empty hand, right-click the ship to take the pilot seat. The engine in Stage 1 is already active for this design. Hold **R** to raise the throttle until the ship lifts off. **X** cuts the throttle. **Space** advances the stage on ships with more staging actions.
+1. **Build a hull.** Stack a Fuel Tank and a Command Seat above a Launch Pad, leaving room underneath the tank for the engine. Add a parachute block above the return section.
+2. **Fit an engine.** Craft a Small Engine from a Blast Furnace and a Copper Ingot. Hold the engine and right-click the underside of the tank. Its nozzle should point down.
+3. **Assemble the ship.** Hold a Ship Wrench, hold **I**, and select **Assemble**. Right-click the hull. Check upward thrust in Stage 1 and set a later stage for the parachute. Click **Assemble Ship**.
+4. **Board and lift off.** With an empty hand, right-click the ship to take the pilot seat. Hold **R** to raise the throttle. **X** cuts the throttle. **Space** advances the stage.
 
 ### Default controls
 
@@ -90,7 +81,7 @@ Install Sable 2.0.6 on the client and server for this flight. The steps below us
 ## Installation
 
 - Use Minecraft Java Edition 1.21.1 and NeoForge 21.1.267 or a newer 21.1.x build. Install the BlockSpaceProgram JAR in `mods/` on the client and dedicated server.
-- Install Sable **2.0.6** on both sides for rigid-body flight. With Sable absent, the baking table and assembly table work and the launch pad spawns a static ship. [Sable 2.0.6 for NeoForge](https://modrinth.com/mod/sable/version/fg9dTRz9)
+- Install Sable **2.0.6** on both sides for rigid-body flight. With Sable absent, the assembly table works and the launch pad spawns a static ship. [Sable 2.0.6 for NeoForge](https://modrinth.com/mod/sable/version/fg9dTRz9)
 - In a Minecraft 1.21.1 dedicated server test, NeoForge 21.1.267 stopped loading with Sable 2.0.5 installed. It reported that BlockSpaceProgram requires Sable 2.0.6. [Sable 2.0.5 for NeoForge](https://modrinth.com/mod/sable/version/U678xqle)
 - Install CC:Tweaked to operate a ship from a flight terminal using Lua. Install FTB Teams to share facility levels within a team. Clients can add Iris for shader compatibility and Distant Horizons 3.3.3 to blend distant terrain into the planet during ascent. [CC:Tweaked](https://modrinth.com/mod/cc-tweaked) · [FTB Teams](https://www.curseforge.com/minecraft/mc-mods/ftb-teams) · [Iris](https://modrinth.com/mod/iris) · [Distant Horizons](https://modrinth.com/mod/distanthorizons/version/9w34y8ai)
 - Install Exotic Worlds 1.4.6+mc1.21.1 to use the east–west wrapping home planet preset when creating a world. [Exotic Worlds for NeoForge](https://modrinth.com/mod/CdjG7l5z/version/J0AlHSdN)
@@ -129,12 +120,6 @@ Version 0.3.0 uses the PolyForm Perimeter License 1.0.1. Versions through 0.2.0 
 
 ## 功能
 
-### 零件烘焙
-
-在烘焙台上用方块搭建模块，再烘焙成可重复使用的零件。零件的模型、连接接口和碰撞体按所选比例一起缩放。
-
-![烘焙台上的方块模块](https://raw.githubusercontent.com/jxt159753/BlockSpaceProgram/main/docs/modrinth/part-baking.webp)
-
 ### 装配与分级
 
 在装配台连接零件，并安排发动机的点火级和助推器的分离级。把设计保存成蓝图，再用蓝图在发射台造船。
@@ -163,21 +148,18 @@ Version 0.3.0 uses the PolyForm Perimeter License 1.0.1. Versions through 0.2.0 
 
 ### 空间站
 
-将飞船对接到空间站以扩充舱段，需要离开时可以解除对接。对齐带通道的接口后，可以在舱段间通行。
+将飞船对接到空间站以扩充舱段，需要离开时可以解除对接。对接使用带接口的模板零件。
 
 ![天体上空已对接的空间站舱段](https://raw.githubusercontent.com/jxt159753/BlockSpaceProgram/main/docs/modrinth/station.webp)
 
 ## 上手步骤
 
-本次飞行需要在客户端和服务器安装 Sable 2.0.6。以下步骤使用烘焙零件。也可以跟着玩家 Wiki 直接搭一枚方块火箭，再开伞落地。 [第一枚火箭](https://github.com/jxt159753/BlockSpaceProgram/wiki/第一枚火箭)
+本次飞行需要在客户端和服务器安装 Sable 2.0.6。 [第一枚火箭](https://github.com/jxt159753/BlockSpaceProgram/wiki/第一枚火箭)
 
-1. **合成烘焙台。** 用一个工作台、一枚铁锭和一枚铜锭合成烘焙台。放在开阔处，给台面上方和周围留出空间。
-2. **烘焙指令舱。** 用一枚铁锭、一枚铜锭和一块任意颜色的羊毛合成指令舱座椅。把一块木板放在烘焙台正上方，再把座椅放在木板上。够不到木板顶面时，垫一块方块站高一点。手持铜锭右击烘焙台，得到指令舱。
-3. **烘焙燃料舱。** 在同一行把铜锭放在两枚铁锭之间，合成 6 块储箱壁。以烘焙台为中心搭一个 3 × 3 × 3 的壳，留空中间层的中央一格。用石头和蜜脾合成附着面，把它朝上放在顶板中央。手持铜锭右击烘焙台，得到默认容量为 50 kg 的燃料舱。
-4. **烘焙喷口朝下的发动机。** 用一个熔炉、一枚铁锭和一枚铜锭合成燃烧室。用一枚铁锭和一枚铜锭合成四段喷管。临时搭架，在烘焙台正上方第三格放一个方块。站在地面上仰视，将燃烧室贴在临时方块的底面。稍稍退后，把一段喷管接到燃烧室底部，让它紧贴烘焙台。拆掉临时支架，再手持铜锭右击烘焙台。
-5. **装配火箭。** 用纸和蓝色染料合成空白飞船蓝图，留在背包里。用一个工作台、一个铁块和一张纸合成装配台。放好后右击，在底部背包中选中指令舱，再点击 3D 区域设为根零件。选中燃料舱，用**表面**模式把接入面切到**上**。按住右键向下拖动，从下方看指令舱底面。把光标移到该面的中心，等燃料舱预览变绿后点击。用同样的方式把发动机接到燃料舱下面。把发动机保留在**第 1 级**，确认推力方向朝上。
-6. **保存蓝图并在发射台造船。** 在装配台选中空白蓝图，点击**保存**。用铁块、红石粉和平滑石头合成发射台。把发射台放在空地上，背包里带齐三个烘焙零件，手持保存的蓝图右击发射台。
-7. **登船起飞。** 空手右击船身进入驾驶座。这个设计的第 1 级发动机已经就绪。按住 **R** 加大节流，火箭会离开发射台。按 **X** 关停节流。有后续分级动作的飞船可按**空格**进入下一级。
+1. **搭船体。** 在发射台上方叠放燃料储箱和指令舱座椅，给储箱下方留出发动机的位置。在返回舱顶装降落伞。
+2. **装发动机。** 用一个高炉和一枚铜锭合成小型发动机。手持发动机右击储箱底面，让喷口朝下。
+3. **组装飞船。** 手持造船扳手按住 **I**，选择「组装」，再右击船体。确认第 1 级推力朝上，把降落伞排到后一级。点击「组装成飞船」。
+4. **登船起飞。** 空手右击船身进入驾驶座。按住 **R** 增加节流，按 **X** 关停节流，按**空格**进入下一级。
 
 ### 默认按键
 
@@ -209,7 +191,7 @@ Version 0.3.0 uses the PolyForm Perimeter License 1.0.1. Versions through 0.2.0 
 ## 安装
 
 - 使用 Minecraft Java 版 1.21.1 和 NeoForge 21.1.267 或更新的 21.1.x 版本。把 BlockSpaceProgram 的 JAR 放入客户端和专用服的 `mods/` 目录。
-- 刚体飞行需要两侧安装 Sable **2.0.6**。未安装时，烘焙台和装配台仍可用，发射台生成静态飞船。 [Sable 2.0.6 NeoForge 版](https://modrinth.com/mod/sable/version/fg9dTRz9)
+- 刚体飞行需要两侧安装 Sable **2.0.6**。未安装时，装配台仍可用，发射台生成静态飞船。 [Sable 2.0.6 NeoForge 版](https://modrinth.com/mod/sable/version/fg9dTRz9)
 - 在 Minecraft 1.21.1 专用服实测中，加装 Sable 2.0.5 后，NeoForge 21.1.267 中止加载并报告 BlockSpaceProgram 要求 Sable 2.0.6。 [Sable 2.0.5 NeoForge 版](https://modrinth.com/mod/sable/version/U678xqle)
 - 可加装 CC:Tweaked，通过飞控终端用 Lua 控制飞船。加装 FTB Teams 后，队员共享设施等级。客户端可加装 Iris 使用兼容的光影，也可加装 Distant Horizons 3.3.3，让远景在升空时逐渐融入星球球面。 [CC:Tweaked](https://modrinth.com/mod/cc-tweaked) · [FTB Teams](https://www.curseforge.com/minecraft/mc-mods/ftb-teams) · [Iris](https://modrinth.com/mod/iris) · [Distant Horizons](https://modrinth.com/mod/distanthorizons/version/9w34y8ai)
 - 加装 Exotic Worlds 1.4.6+mc1.21.1 后，可在创建存档时选择东西无缝环绕的母星预设。 [Exotic Worlds NeoForge 版](https://modrinth.com/mod/CdjG7l5z/version/J0AlHSdN)

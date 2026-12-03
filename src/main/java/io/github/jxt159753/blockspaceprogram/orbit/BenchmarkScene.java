@@ -8,11 +8,11 @@ import io.github.jxt159753.blockspaceprogram.assembly.PartPose;
 import io.github.jxt159753.blockspaceprogram.assembly.PlacedPartEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
+import io.github.jxt159753.blockspaceprogram.part.Part;
+import io.github.jxt159753.blockspaceprogram.part.PartTemplate;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -20,14 +20,13 @@ import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -40,8 +39,8 @@ final class BenchmarkScene {
             new BenchmarkReport.Camera(GROUND_ORIGIN.add(0.5, 7, -19.5), 0, 14);
     private static final TicketType<ChunkPos> TERRAIN_TICKET =
             TicketType.create("blockspaceprogram_benchmark", Comparator.comparingLong(ChunkPos::toLong));
-    private static final int SAMPLE_WIDTH = 7;
-    private static final int SAMPLE_HEIGHT = 6;
+    private static final ResourceLocation SHIP_PART =
+            ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "small_engine");
     private static final int SHIP_SPACING = 8;
     private static final Vec3 SPIN = new Vec3(0, 0.2, 0);
 
@@ -157,10 +156,10 @@ final class BenchmarkScene {
     }
 
     private void populateRender(Kind kind) throws CommandSyntaxException {
-        var part = kind == Kind.PARTS ? sample() : null;
-        var stack = new ItemStack(BlockSpaceProgram.BAKED_PART.get());
-        if (part != null) {
-            stack.set(BlockSpaceProgram.PART_DATA, part);
+        var stack = kind == Kind.PARTS ? PartTemplate.creativeLargeEngine(level.registryAccess()) : ItemStack.EMPTY;
+        var part = stack.get(BlockSpaceProgram.PART_DATA);
+        if (kind == Kind.PARTS && part == null) {
+            throw BenchmarkCommands.failure("spawn_failed");
         }
         for (int index = 0; index < RENDER_OBJECTS; index++) {
             Vec3 center = origin.add(-5.5 + 3 * (index % 5), 0, 0.5 + 4 * (index / 5));
@@ -246,30 +245,18 @@ final class BenchmarkScene {
         terrain.clear();
     }
 
-    private static BakedPart sample() {
-        var blocks = new HashMap<BlockPos, BlockState>();
-        for (int y = 0; y < SAMPLE_HEIGHT; y++) {
-            var state = (y == 1 || y == 4 ? Blocks.CUT_COPPER : Blocks.SMOOTH_STONE).defaultBlockState();
-            for (int z = 0; z < SAMPLE_WIDTH; z++) {
-                for (int x = 0; x < SAMPLE_WIDTH; x++) {
-                    blocks.put(new BlockPos(x, y, z), state);
-                }
-            }
-        }
-        return BakedPart.bake(blocks).orElseThrow().withScale(0.25F);
-    }
-
     private static ShipDesign shipDesign(int parts) {
-        var sample = sample();
-        var pod = new BakedPart(sample.geometry(), sample.properties(), sample.centerOfMass(), sample.inertia(),
-                Set.of(PartType.COMMAND_POD), sample.scale());
-        var center = sample.geometry().size().scale(0.5);
+        var sample = PartTemplate.find(SHIP_PART).orElseThrow();
+        var command = new Part(sample.size(), sample.properties(), sample.centerOfMass(), sample.inertia(),
+                Set.of(PartType.COMMAND_POD), List.of(), List.of(), sample.displayModel(), sample.name(),
+                List.of(), List.of(), List.of());
+        var center = sample.modelSize().scale(0.5);
         var nodes = new ArrayList<ShipDesign.Node>();
         var links = new ArrayList<ShipDesign.Link>();
         for (int index = 0; index < parts; index++) {
             int column = index % 2;
-            var offset = new BlockPos(column * SAMPLE_WIDTH, (index / 2) * SAMPLE_HEIGHT, 0);
-            nodes.add(new ShipDesign.Node(index == 0 ? pod : sample, new PartPose(offset, OctahedralGroup.IDENTITY), -1));
+            var offset = new BlockPos(column * sample.size().getX() * 4, (index / 2) * sample.size().getY() * 4, 0);
+            nodes.add(new ShipDesign.Node(index == 0 ? command : sample, new PartPose(offset, OctahedralGroup.IDENTITY), -1));
             if (index > 0) {
                 int parent = column == 0 ? index - 2 : index - 1;
                 Direction face = column == 0 ? Direction.UP : Direction.EAST;

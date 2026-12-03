@@ -247,7 +247,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
             sync(player, "tank_material_insufficient", stats.cost());
             return;
         }
-        var output = new ItemStack(BlockSpaceProgram.BAKED_PART.get());
+        var output = new ItemStack(BlockSpaceProgram.PART.get());
         output.set(BlockSpaceProgram.PART_DATA, tank.bake(material));
         if (!creative) {
             ContainerHelper.clearOrCountMatchingItems(inventory, stack -> stack.is(ingredient), stats.cost(), false);
@@ -405,7 +405,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
             return;
         }
         ItemStack stack = inventorySlot(payload.slot());
-        var part = stack.is(BlockSpaceProgram.BAKED_PART.get()) ? stack.get(BlockSpaceProgram.PART_DATA) : null;
+        var part = stack.is(BlockSpaceProgram.PART.get()) ? stack.get(BlockSpaceProgram.PART_DATA) : null;
         if (part == null) {
             sync(player, "select_part", 0);
             return;

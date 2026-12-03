@@ -1,6 +1,5 @@
 {
   "values": [
-    "blockspaceprogram:baking_table",
     "blockspaceprogram:command_seat",
     "blockspaceprogram:probe_core",
     "blockspaceprogram:battery",
@@ -8,10 +7,8 @@
     "blockspaceprogram:radioisotope_generator",
     "blockspaceprogram:assembly_table",
     "blockspaceprogram:launch_pad",
-    "blockspaceprogram:stack_interface",
     "blockspaceprogram:separation_interface",
     "blockspaceprogram:docking_interface",
-    "blockspaceprogram:attachment_face",
     "blockspaceprogram:combustion_chamber",
     "blockspaceprogram:nozzle_segment",
     "blockspaceprogram:parachute",

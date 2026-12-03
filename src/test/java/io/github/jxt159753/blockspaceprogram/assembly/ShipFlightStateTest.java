@@ -1,9 +1,10 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
 import io.github.jxt159753.blockspaceprogram.part.EnginePerformance;
+import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartEngine;
+import io.github.jxt159753.blockspaceprogram.part.PartFixtures;
 import io.github.jxt159753.blockspaceprogram.part.PartRcsThruster;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import java.util.BitSet;
@@ -15,7 +16,6 @@ import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
 import org.junit.AfterClass;
@@ -135,12 +135,12 @@ public class ShipFlightStateTest {
     }
 
     private static ShipDesign.Node node(int index, int stage, List<PartEngine> engines, List<PartRcsThruster> rcs) {
-        var sample = BakedPart.bake(Map.of(BlockPos.ZERO, Blocks.STONE.defaultBlockState())).orElseThrow();
+        var sample = PartFixtures.box(new BlockPos(1, 1, 1));
         var props = new BlockPartProperties(60, Map.of(ResourceLocation.parse("blockspaceprogram:fuel"), 100.0),
                 0, 0, 0, 1, 0, 100, 0, 8);
-        var part = new BakedPart(sample.geometry(), props, sample.centerOfMass(), sample.inertia(),
-                engines.isEmpty() ? Set.of() : Set.of(PartType.ENGINE), 1, List.of(), engines, Optional.empty(),
-                Optional.empty(), List.of(), rcs);
+        var part = new Part(sample.size(), props, sample.centerOfMass(), sample.inertia(),
+                engines.isEmpty() ? Set.of() : Set.of(PartType.ENGINE), List.of(), engines, Optional.empty(),
+                Optional.empty(), List.of(), rcs, List.of());
         return new ShipDesign.Node(part, new PartPose(new BlockPos(index * 4, 0, 0), PartPose.ROOT.rotation()), stage);
     }
 

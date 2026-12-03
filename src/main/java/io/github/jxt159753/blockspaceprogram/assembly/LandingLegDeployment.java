@@ -18,7 +18,7 @@ public final class LandingLegDeployment {
         return progress <= step + 1.0e-12 ? 0 : progress - step;
     }
 
-    public static Pose at(double progress, Vector3dc down, Vector3dc outward, double scale, double reach,
+    public static Pose at(double progress, Vector3dc down, Vector3dc outward, double reach,
             double splay, double travel) {
         boolean sideMounted = outward.lengthSquared() != 0;
         double swing = sideMounted ? ease(progress / SWING_END) : 1;
@@ -28,7 +28,7 @@ public final class LandingLegDeployment {
         double length;
         if (sideMounted) {
             axis.fma(Math.sin(angle), outward);
-            double folded = Math.min(FOLDED_LENGTH * scale, reach);
+            double folded = Math.min(FOLDED_LENGTH, reach);
             length = folded + (reach - folded) * ease((progress - SWING_END) / (1 - SWING_END));
         } else {
             length = travel * ease(progress);

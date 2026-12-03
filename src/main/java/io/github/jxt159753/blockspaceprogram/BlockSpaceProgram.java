@@ -6,11 +6,11 @@ import io.github.jxt159753.blockspaceprogram.assembly.AssemblyDraft;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyMenu;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyTableBlock;
-import io.github.jxt159753.blockspaceprogram.assembly.BakedPartItem;
 import io.github.jxt159753.blockspaceprogram.assembly.FlightTerminalBlock;
 import io.github.jxt159753.blockspaceprogram.assembly.FlightTerminalBlockEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.FlightTerminalMenu;
 import io.github.jxt159753.blockspaceprogram.assembly.LaunchPadBlock;
+import io.github.jxt159753.blockspaceprogram.assembly.PartItem;
 import io.github.jxt159753.blockspaceprogram.assembly.PlacedPartEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.SableCollisionCellBlock;
 import io.github.jxt159753.blockspaceprogram.assembly.ShellDebris;
@@ -22,10 +22,10 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightModeSelect;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipServerConfig;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings;
 import io.github.jxt159753.blockspaceprogram.assembly.TankWallInteraction;
-import io.github.jxt159753.blockspaceprogram.collision.CollisionCellBlock;
 import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
 import io.github.jxt159753.blockspaceprogram.client.PlanetSkyClient;
 import io.github.jxt159753.blockspaceprogram.client.ShaderPackTint;
+import io.github.jxt159753.blockspaceprogram.collision.CollisionCellBlock;
 import io.github.jxt159753.blockspaceprogram.compat.computercraft.FlightPeripheral;
 import io.github.jxt159753.blockspaceprogram.compat.distanthorizons.DistantHorizonsAscent;
 import io.github.jxt159753.blockspaceprogram.compat.exotic_worlds.ExoticWorldsCompat;
@@ -37,12 +37,10 @@ import io.github.jxt159753.blockspaceprogram.facility.FacilityLevels;
 import io.github.jxt159753.blockspaceprogram.facility.FacilityOwnerResolver;
 import io.github.jxt159753.blockspaceprogram.orbit.BenchmarkNetworking;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalNetworking;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
-import io.github.jxt159753.blockspaceprogram.part.BakingTableBlock;
 import io.github.jxt159753.blockspaceprogram.part.BatteryBlock;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
-import io.github.jxt159753.blockspaceprogram.part.CommandSeatBlock;
 import io.github.jxt159753.blockspaceprogram.part.CombustionChamberBlock;
+import io.github.jxt159753.blockspaceprogram.part.CommandSeatBlock;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.FairingBaseBlock;
 import io.github.jxt159753.blockspaceprogram.part.FairingPanelBlock;
@@ -50,24 +48,25 @@ import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.InterstageShroudBlock;
 import io.github.jxt159753.blockspaceprogram.part.LandingLegBlock;
 import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
-import io.github.jxt159753.blockspaceprogram.part.NozzleSegmentBlock;
-import io.github.jxt159753.blockspaceprogram.part.PartConnector;
-import io.github.jxt159753.blockspaceprogram.part.PartLandingLeg;
-import io.github.jxt159753.blockspaceprogram.part.PartSolarPanel;
-import io.github.jxt159753.blockspaceprogram.part.PartParachute;
-import io.github.jxt159753.blockspaceprogram.part.SolarPanelBlock;
-import io.github.jxt159753.blockspaceprogram.part.PartRcsThruster;
-import io.github.jxt159753.blockspaceprogram.part.PartBlockItem;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeStyleNetworking;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeStyles;
+import io.github.jxt159753.blockspaceprogram.part.NozzleSegmentBlock;
+import io.github.jxt159753.blockspaceprogram.part.Part;
+import io.github.jxt159753.blockspaceprogram.part.PartBlockItem;
+import io.github.jxt159753.blockspaceprogram.part.PartConnector;
 import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
+import io.github.jxt159753.blockspaceprogram.part.PartLandingLeg;
+import io.github.jxt159753.blockspaceprogram.part.PartParachute;
+import io.github.jxt159753.blockspaceprogram.part.PartRcsThruster;
+import io.github.jxt159753.blockspaceprogram.part.PartSolarPanel;
 import io.github.jxt159753.blockspaceprogram.part.PartTemplate;
 import io.github.jxt159753.blockspaceprogram.part.PartTemplateRecipe;
 import io.github.jxt159753.blockspaceprogram.part.RadioisotopeGeneratorBlock;
-import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import io.github.jxt159753.blockspaceprogram.part.RcsQuadBlock;
 import io.github.jxt159753.blockspaceprogram.part.SeparatorTankBlock;
+import io.github.jxt159753.blockspaceprogram.part.SolarPanelBlock;
+import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import io.github.jxt159753.blockspaceprogram.part.TankWallProperties;
 import io.github.jxt159753.blockspaceprogram.sky.SkyNetworking;
 import io.github.jxt159753.blockspaceprogram.sky.SurfaceColor;
@@ -79,8 +78,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.tags.TagKey;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.inventory.MenuType;
@@ -175,8 +174,6 @@ public final class BlockSpaceProgram {
     public static final DeferredHolder<SoundEvent, SoundEvent> SOLAR_PANEL_BREAK = registerShipSound("solar_panel.break", 24);
     public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_EXPLOSION = registerShipSound("explosion");
 
-    public static final DeferredBlock<BakingTableBlock> BAKING_TABLE = BLOCKS.registerBlock(
-            "baking_table", BakingTableBlock::new, BlockBehaviour.Properties.of().strength(2.5F));
     public static final DeferredBlock<CommandSeatBlock> COMMAND_SEAT = BLOCKS.registerBlock(
             "command_seat", CommandSeatBlock::new, BlockBehaviour.Properties.of().strength(2.0F).sound(SoundType.METAL));
     public static final DeferredBlock<Block> PROBE_CORE = BLOCKS.registerSimpleBlock(
@@ -197,12 +194,10 @@ public final class BlockSpaceProgram {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FlightTerminalBlockEntity>> FLIGHT_TERMINAL_ENTITY =
             BLOCK_ENTITIES.register("flight_terminal",
                     () -> BlockEntityType.Builder.of(FlightTerminalBlockEntity::new, FLIGHT_TERMINAL.get()).build(null));
-    public static final DeferredBlock<PartConnectorBlock> STACK_INTERFACE = registerConnector("stack_interface", PartConnector.Kind.STACK);
     public static final DeferredBlock<PartConnectorBlock> SEPARATION_INTERFACE = registerConnector("separation_interface", PartConnector.Kind.SEPARATION);
     public static final DeferredBlock<FairingBaseBlock> FAIRING_BASE = BLOCKS.registerBlock("fairing_base",
             FairingBaseBlock::new, BlockBehaviour.Properties.of().strength(2.0F));
     public static final DeferredBlock<PartConnectorBlock> DOCKING_INTERFACE = registerConnector("docking_interface", PartConnector.Kind.DOCKING);
-    public static final DeferredBlock<PartConnectorBlock> ATTACHMENT_FACE = registerConnector("attachment_face", PartConnector.Kind.SURFACE);
     public static final DeferredBlock<CombustionChamberBlock> COMBUSTION_CHAMBER = BLOCKS.registerBlock(
             "combustion_chamber", CombustionChamberBlock::new, BlockBehaviour.Properties.of().strength(3.0F).noOcclusion());
     public static final DeferredBlock<NozzleSegmentBlock> NOZZLE_SEGMENT = BLOCKS.registerBlock(
@@ -241,17 +236,17 @@ public final class BlockSpaceProgram {
             "ship_collision_cell", properties -> ModList.get().isLoaded("sable")
                     ? SableCollisionCellBlock.create(properties) : new CollisionCellBlock(properties),
             BlockBehaviour.Properties.of().strength(-1.0F, 3_600_000.0F).noOcclusion().noLootTable());
-    public static final DeferredItem<BakedPartItem> BAKED_PART = ITEMS.registerItem(
-            "baked_part", BakedPartItem::new, new Item.Properties().stacksTo(1));
+    public static final DeferredItem<PartItem> PART = ITEMS.registerItem(
+            "part", PartItem::new, new Item.Properties().stacksTo(1));
     public static final DeferredItem<ShipBlueprintItem> SHIP_BLUEPRINT = ITEMS.registerItem(
             "ship_blueprint", ShipBlueprintItem::new, new Item.Properties().stacksTo(1));
     public static final DeferredItem<Item> SHIP_ASSEMBLER = ITEMS.registerItem(
             "ship_assembler", ShipAssemblerItem::new, new Item.Properties().stacksTo(1));
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ShipWrenchSettings>> SHIP_WRENCH_SETTINGS =
             COMPONENTS.registerComponentType("ship_wrench_settings", builder -> builder.persistent(ShipWrenchSettings.CODEC));
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<BakedPart>> PART_DATA =
-            COMPONENTS.registerComponentType("part_data", builder -> builder.persistent(BakedPart.CODEC)
-                    .networkSynchronized(BakedPart.STREAM_CODEC));
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Part>> PART_DATA =
+            COMPONENTS.registerComponentType("part_data", builder -> builder.persistent(Part.CODEC)
+                    .networkSynchronized(Part.STREAM_CODEC));
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ShipDesign>> SHIP_DESIGN =
             COMPONENTS.registerComponentType("ship_design", builder -> builder.persistent(ShipDesign.CODEC)
                     .networkSynchronized(ShipDesign.BLUEPRINT_STREAM_CODEC));
@@ -284,7 +279,6 @@ public final class BlockSpaceProgram {
             RECIPES.register("part_template", PartTemplateRecipe.Serializer::new);
 
     static {
-        registerPartBlockItem(BAKING_TABLE, 2);
         registerPartBlockItem(COMMAND_SEAT, 2);
         registerPartBlockItem(PROBE_CORE, 3);
         registerPartBlockItem(BATTERY, 2);
@@ -311,16 +305,13 @@ public final class BlockSpaceProgram {
                 .title(Component.translatable("itemGroup.blockspaceprogram.main"))
                 .icon(() -> new ItemStack(LAUNCH_PAD.get()))
                 .displayItems((parameters, output) -> {
-                    output.accept(BAKING_TABLE);
                     output.accept(COMMAND_SEAT);
                     output.accept(PROBE_CORE);
                     output.accept(BATTERY);
                     output.accept(SOLAR_PANEL);
                     output.accept(RADIOISOTOPE_GENERATOR);
-                    output.accept(STACK_INTERFACE);
                     output.accept(SEPARATION_INTERFACE);
                     output.accept(DOCKING_INTERFACE);
-                    output.accept(ATTACHMENT_FACE);
                     output.accept(COMBUSTION_CHAMBER);
                     output.accept(NOZZLE_SEGMENT);
                     output.accept(PARACHUTE);
@@ -385,7 +376,6 @@ public final class BlockSpaceProgram {
         modBus.addListener(PartParachute::register);
         modBus.addListener(PartRcsThruster::register);
         modBus.addListener(TankWallProperties::register);
-        modBus.addListener(PartConnector::register);
         modBus.addListener((RegisterDataMapTypesEvent event) -> event.register(SURFACE_COLOR));
         modBus.addListener(AssemblyNetworking::register);
         modBus.addListener(ShipFlightInput::register);

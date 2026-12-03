@@ -47,25 +47,24 @@ public class ProceduralTankTest {
         var stats = tank.stats(material);
         var part = tank.bake(material);
         assertEquals(16, part.localBounds().getYsize(), 0);
-        assertEquals(1, part.nextScale(), 0);
         assertEquals(Direction.DOWN, part.connectors().getFirst().normal());
         assertEquals(11, part.connectors().getFirst().sizeQuarters());
         assertEquals(Direction.UP, part.connectors().getLast().normal());
         assertEquals(9, part.connectors().getLast().sizeQuarters());
-        assertEquals(2.25, part.connectors().getLast().modelFace(part.scale()).getXsize(), 0);
+        assertEquals(2.25, part.connectors().getLast().modelFace().getXsize(), 0);
         assertEquals(stats.dryMass(), part.properties().mass(), 0);
         assertEquals(stats.fuelCapacity(), part.properties().fuelCapacity().values().iterator().next(), 0);
         assertEquals(900, part.properties().heatResistance(), 0);
         assertEquals(1.25, part.properties().dragCoefficient(), 0);
 
-        var nbt = (CompoundTag) BakedPart.CODEC.encodeStart(NbtOps.INSTANCE, part).getOrThrow();
+        var nbt = (CompoundTag) Part.CODEC.encodeStart(NbtOps.INSTANCE, part).getOrThrow();
         assertFalse(nbt.contains("blocks"));
-        assertEquals(part, BakedPart.CODEC.parse(NbtOps.INSTANCE, nbt).getOrThrow());
+        assertEquals(part, Part.CODEC.parse(NbtOps.INSTANCE, nbt).getOrThrow());
         var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
         try {
-            BakedPart.STREAM_CODEC.encode(buffer, part);
+            Part.STREAM_CODEC.encode(buffer, part);
             buffer.writeInt(123);
-            assertEquals(part, BakedPart.STREAM_CODEC.decode(buffer));
+            assertEquals(part, Part.STREAM_CODEC.decode(buffer));
             assertEquals(123, buffer.readInt());
         } finally {
             buffer.release();

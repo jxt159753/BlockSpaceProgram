@@ -11,10 +11,11 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.CutFace;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Endpoint;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Link;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import io.github.jxt159753.blockspaceprogram.part.FairingPanelBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock.Shape;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
+import io.github.jxt159753.blockspaceprogram.part.Part;
+import io.github.jxt159753.blockspaceprogram.part.PartFixtures;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import io.github.jxt159753.blockspaceprogram.part.SeparatorTankBlock;
 import java.util.ArrayList;
@@ -23,13 +24,14 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.Registry;
@@ -301,12 +303,12 @@ public class HullFairingsTest {
     }
 
     @Test
-    public void bakedAttachmentIsRejectedAtTheFairingFace() {
+    public void partAttachmentIsRejectedAtTheFairingFace() {
         var partition = HullAssembly.split(rocket(6, 2));
         var block = new BlockPos(0, 2, 0);
         var preview = attach(design(partition), partition.owners().get(block), block, Direction.WEST);
         var fairing = HullFairings.groups(preview).getFirst();
-        assertEquals("hull_fairing_baked_part", fairing.error());
+        assertEquals("hull_fairing_part", fairing.error());
         assertEquals(List.of(new CutFace(block, Direction.WEST)), fairing.warnings());
         assertTrue(HullAssembly.defaultStages(preview).isValidLayout());
     }
@@ -385,9 +387,9 @@ public class HullFairingsTest {
     }
 
     private static ShipDesign attach(ShipDesign design, int node, BlockPos block, Direction normal, PartType... types) {
-        var sample = BakedPart.bake(Map.of(BlockPos.ZERO, core)).orElseThrow();
-        var part = new BakedPart(sample.geometry(), sample.properties(), sample.centerOfMass(), sample.inertia(),
-                Set.of(types), 1, List.of(), List.of());
+        var sample = PartFixtures.box(new BlockPos(1, 1, 1));
+        var part = new Part(sample.size(), sample.properties(), sample.centerOfMass(), sample.inertia(),
+                Set.of(types), List.of(), List.of(), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of());
         var pose = new PartPose(block.relative(normal).multiply(4), PartPose.ROOT.rotation());
         var anchor = new CutFace(block, normal).center();
         var nodes = new ArrayList<>(design.nodes());

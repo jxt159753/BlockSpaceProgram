@@ -102,6 +102,6 @@ public class SolarPanelRayComparisonTest {
     }
 
     private static ShipSolarPanel panel(double x, double y, double z, Direction facing, Direction normal) {
-        return new ShipSolarPanel(0, 0, new Vec3(x, y, z), facing, normal, 1, PERFORMANCE);
+        return new ShipSolarPanel(0, 0, new Vec3(x, y, z), facing, normal, PERFORMANCE);
     }
 }

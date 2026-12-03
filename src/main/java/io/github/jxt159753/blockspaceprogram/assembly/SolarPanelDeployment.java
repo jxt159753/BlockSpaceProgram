@@ -16,11 +16,11 @@ public final class SolarPanelDeployment {
         return LandingLegDeployment.advance(initial, deployed, elapsed, duration);
     }
 
-    public static List<Section> sections(double progress, double scale, double extendedLength) {
+    public static List<Section> sections(double progress, double extendedLength) {
         double step = 1 / (1 + (SECTIONS - 1) * OVERLAP_START);
         double fraction = ease(progress);
-        double length = scale + (extendedLength / SECTIONS - scale) * fraction;
-        double stackOffset = THICKNESS * scale * (1 - fraction);
+        double length = 1 + (extendedLength / SECTIONS - 1) * fraction;
+        double stackOffset = THICKNESS * (1 - fraction);
         var sections = new Section[SECTIONS];
         double along = 0;
         double normal = 0;

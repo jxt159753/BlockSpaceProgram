@@ -1,7 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.SolidBlock;
-import io.github.jxt159753.blockspaceprogram.part.BakingTableBlock;
+import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock.Shape;
@@ -82,7 +82,7 @@ public final class SmoothTankHulls {
     }
 
     public static boolean isHullBlock(Level level, BlockPos pos, BlockState state) {
-        return !HullAssembly.isBoundary(state) && BakingTableBlock.canCopyBlock(level, pos, state);
+        return !HullAssembly.isBoundary(state) && HullBlock.canCapture(level, pos, state);
     }
 
     public static List<Shell> worldShells(Map<BlockPos, BlockState> structure) {

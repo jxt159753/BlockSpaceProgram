@@ -78,9 +78,6 @@
       "heat_resistance": 1200.0,
       "impact_resistance": 8.0
     },
-    "blockspaceprogram:stack_interface": {
-      "heat_resistance": 800.0
-    },
     "blockspaceprogram:separation_interface": {
       "heat_resistance": 800.0
     },
@@ -88,9 +85,6 @@
       "heat_resistance": 800.0
     },
     "blockspaceprogram:docking_interface": {
-      "heat_resistance": 800.0
-    },
-    "blockspaceprogram:attachment_face": {
       "heat_resistance": 800.0
     },
     "blockspaceprogram:combustion_chamber": {

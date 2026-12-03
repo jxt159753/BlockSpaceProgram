@@ -6,7 +6,7 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.HullAssembly;
 import io.github.jxt159753.blockspaceprogram.assembly.HullFairings;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart.StructureBlock;
+import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -50,7 +50,7 @@ final class HullPreview {
         this.noseObstructions = noseObstructions;
         appearance = PartMeshRenderer.hullAppearance(design);
         fairingNodes = design.nodes().stream().filter(node -> !node.fairingSlices().isEmpty()).toList();
-        var states = new ArrayList<StructureBlock>();
+        var states = new ArrayList<HullBlock>();
         var structure = new LinkedHashMap<BlockPos, BlockState>();
         var owners = new HashMap<BlockPos, Integer>();
         lobeSides = new int[design.nodes().size()];
@@ -69,7 +69,7 @@ final class HullPreview {
                 owners.put(cell, owner);
                 structure.put(cell, state);
                 if (!appearance.covered().contains(cell)) {
-                    states.add(new StructureBlock(cell, state));
+                    states.add(new HullBlock(cell, state));
                 }
                 bounds.add(new AABB(cell));
             });
@@ -151,7 +151,7 @@ final class HullPreview {
         if (marker.kind() != PartConnector.Kind.SEPARATION) {
             return false;
         }
-        separations.add(node.transform(marker.modelFace(node.part().scale())));
+        separations.add(node.transform(marker.modelFace()));
         return true;
     }
 

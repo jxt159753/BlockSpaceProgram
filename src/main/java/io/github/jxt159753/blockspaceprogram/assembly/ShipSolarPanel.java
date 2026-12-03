@@ -16,7 +16,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /** A mount in ship coordinates. Its index is stable within one layout. */
-public record ShipSolarPanel(int node, int index, Vec3 root, Direction facing, Direction normal, double scale,
+public record ShipSolarPanel(int node, int index, Vec3 root, Direction facing, Direction normal,
                              PartSolarPanel.Performance performance) {
     private static final int SWEEP_STEPS = 24;
 
@@ -25,17 +25,16 @@ public record ShipSolarPanel(int node, int index, Vec3 root, Direction facing, D
         for (int i = 0; i < design.nodes().size(); i++) {
             var node = design.nodes().get(i);
             var rotation = node.pose().rotation();
-            double scale = node.part() == null ? 1 : node.part().scale();
             for (var panel : node.solarPanels()) {
                 mounts.add(new ShipSolarPanel(i, mounts.size(), node.point(panel.root()), rotation.rotate(panel.facing()),
-                        rotation.rotate(PartSolarPanel.positive(panel.axis())), scale, panel.performance()));
+                        rotation.rotate(PartSolarPanel.positive(panel.axis())), panel.performance()));
             }
         }
         return List.copyOf(mounts);
     }
 
     public double length() {
-        return scale * performance.length();
+        return performance.length();
     }
 
     public Vec3 extension() {
@@ -47,7 +46,7 @@ public record ShipSolarPanel(int node, int index, Vec3 root, Direction facing, D
     }
 
     public AABB extendedBounds() {
-        Vec3 across = extension().cross(normalVector()).scale(scale / 2);
+        Vec3 across = extension().cross(normalVector()).scale(0.5);
         Vec3 tip = root.relative(facing, length());
         return new AABB(root, tip).inflate(Math.abs(across.x), Math.abs(across.y), Math.abs(across.z));
     }
@@ -121,7 +120,7 @@ public record ShipSolarPanel(int node, int index, Vec3 root, Direction facing, D
         for (var panel : mounts) {
             int index = panel.index();
             var sweep = sweeps.get(index);
-            var mountCenter = panel.root().relative(panel.facing().getOpposite(), panel.scale() / 2);
+            var mountCenter = panel.root().relative(panel.facing().getOpposite(), 0.5);
             for (var solid : solids) {
                 if (sweep.bounds().intersects(solid) && !solid.contains(mountCenter)
                         && sweep.sections().stream().anyMatch(section -> section.intersects(solid))) {
@@ -162,13 +161,13 @@ public record ShipSolarPanel(int node, int index, Vec3 root, Direction facing, D
         var bounds = new AABB(root, root);
         Vec3 forward = extension();
         Vec3 up = normalVector();
-        Vec3 across = forward.cross(up).scale(scale / 2 - 1e-7);
+        Vec3 across = forward.cross(up).scale(0.5 - 1e-7);
         for (int sample = 0; sample <= SWEEP_STEPS; sample++) {
-            for (var section : SolarPanelDeployment.sections(sample / (double) SWEEP_STEPS, scale, length())) {
+            for (var section : SolarPanelDeployment.sections(sample / (double) SWEEP_STEPS, length())) {
                 Vec3 center = root.add(forward.scale(section.along())).add(up.scale(section.normal()));
                 Vec3 axis = forward.scale(Math.cos(section.angle())).add(up.scale(Math.sin(section.angle())));
                 Vec3 longEdge = axis.scale(section.length() / 2);
-                Vec3 thick = axis.cross(across.normalize()).scale(SolarPanelDeployment.THICKNESS * scale / 2);
+                Vec3 thick = axis.cross(across.normalize()).scale(SolarPanelDeployment.THICKNESS / 2);
                 var box = new AABB(center.subtract(longEdge), center.add(longEdge)).inflate(
                         Math.abs(thick.x) + Math.abs(across.x), Math.abs(thick.y) + Math.abs(across.y),
                         Math.abs(thick.z) + Math.abs(across.z));

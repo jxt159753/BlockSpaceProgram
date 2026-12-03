@@ -20,7 +20,7 @@ import net.neoforged.neoforge.registries.datamaps.DataMapType;
 import net.neoforged.neoforge.registries.datamaps.RegisterDataMapTypesEvent;
 import org.jetbrains.annotations.Nullable;
 
-/** A side hinge or bottom outlet in unscaled block coordinates. */
+/** A side hinge or bottom outlet in local block coordinates. */
 public record PartLandingLeg(Vec3 anchor, Direction down, Direction facing, Performance performance) {
     public record Performance(double travel, double maxTouchdownSpeed, double reach, double splay, double deployTime) {
         private static final Performance DEFAULT = new Performance(1.5, 8, 3, 25, 1.5);
@@ -64,12 +64,6 @@ public record PartLandingLeg(Vec3 anchor, Direction down, Direction facing, Perf
                 buffer.readDouble(), buffer.readDouble(), buffer.readDouble()));
     });
 
-    static PartLandingLeg readLegacy(FriendlyByteBuf buffer) {
-        return fromBlockCenter(buffer.readVec3(), buffer.readEnum(Direction.class),
-                new Performance(buffer.readDouble(), buffer.readDouble(), Performance.DEFAULT.reach(),
-                        Performance.DEFAULT.splay(), Performance.DEFAULT.deployTime()));
-    }
-
     private static final DataMapType<Block, Performance> PROFILES = DataMapType.builder(
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "landing_leg_performance"),
             Registries.BLOCK, Performance.CODEC).synced(Performance.CODEC, false).build();
@@ -87,7 +81,7 @@ public record PartLandingLeg(Vec3 anchor, Direction down, Direction facing, Perf
         return performance == null ? Performance.DEFAULT : performance;
     }
 
-    static List<PartLandingLeg> bake(List<BakedPart.StructureBlock> blocks) {
+    static List<PartLandingLeg> bake(List<HullBlock> blocks) {
         var legs = new ArrayList<PartLandingLeg>();
         for (var block : blocks) {
             var state = block.state();

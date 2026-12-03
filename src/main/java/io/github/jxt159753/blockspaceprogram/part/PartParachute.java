@@ -17,7 +17,7 @@ import net.neoforged.neoforge.registries.datamaps.DataMapType;
 import net.neoforged.neoforge.registries.datamaps.RegisterDataMapTypesEvent;
 import org.jetbrains.annotations.Nullable;
 
-/** A baked parachute centered on its block in unscaled model coordinates. */
+/** A parachute centered on its hull block in local coordinates. */
 public record PartParachute(Vec3 center, ParachutePerformance performance) {
     private static final Codec<Double> POSITIVE = Codec.doubleRange(Double.MIN_VALUE, Double.MAX_VALUE);
     private static final Codec<ParachutePerformance> PERFORMANCE = RecordCodecBuilder.<ParachutePerformance>create(instance -> instance.group(
@@ -58,7 +58,7 @@ public record PartParachute(Vec3 center, ParachutePerformance performance) {
         return state.getBlockHolder().getData(PROFILES);
     }
 
-    static List<PartParachute> bake(List<BakedPart.StructureBlock> blocks) {
+    static List<PartParachute> bake(List<HullBlock> blocks) {
         var parachutes = new ArrayList<PartParachute>();
         for (var block : blocks) {
             var performance = lookup(block.state());

@@ -4,17 +4,13 @@ import java.util.List;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 public final class FacilityConfig {
-    private final ModConfigSpec.ConfigValue<List<? extends Integer>> bakingTableMaxBlocks;
     private final ModConfigSpec.ConfigValue<List<? extends Integer>> assemblyTableMaxParts;
     private final ModConfigSpec.ConfigValue<List<? extends Integer>> assemblyTableMaxHullBlocks;
     private final ModConfigSpec.ConfigValue<List<? extends Number>> launchPadMaxMass;
     private final ModConfigSpec.IntValue defaultTier;
 
-    public FacilityConfig(ModConfigSpec.Builder builder, int defaultMaxBlocks) {
+    public FacilityConfig(ModConfigSpec.Builder builder) {
         builder.push("facility");
-        bakingTableMaxBlocks = builder.comment("Maximum blocks per baked part at each baking table tier. 0 means unlimited.")
-                .defineList("bakingTableMaxBlocks", List.of(defaultMaxBlocks), () -> 0,
-                        value -> value instanceof Integer count && count >= 0);
         assemblyTableMaxParts = builder.comment("Maximum parts per ship at each assembly table tier. 0 means unlimited.")
                 .defineList("assemblyTableMaxParts", List.of(10, 36), () -> 0,
                         value -> value instanceof Integer count && count >= 0);
@@ -40,7 +36,6 @@ public final class FacilityConfig {
 
     List<? extends Number> limits(Facility facility) {
         return switch (facility) {
-            case BAKING_TABLE -> bakingTableMaxBlocks.get();
             case ASSEMBLY_TABLE -> assemblyTableMaxParts.get();
             case LAUNCH_PAD -> launchPadMaxMass.get();
         };
