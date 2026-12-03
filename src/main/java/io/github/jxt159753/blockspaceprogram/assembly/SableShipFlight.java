@@ -612,8 +612,16 @@ public final class SableShipFlight implements ShipFlightControl {
     public static boolean isCoasting(ServerLevel level) {
         var flights = LEVELS.get(level);
         return flights == null || flights.active.values().stream().filter(SableShipFlight::isActive)
-                .noneMatch(flight -> flight.stageRequested || flight.controls.requestsThrust(flight.keys)
+                .noneMatch(flight -> flight.stagePending() || flight.controls.requestsThrust(flight.keys)
                         || flight.state.fuelTransfer().order() != null);
+    }
+
+    public boolean isLandedAndStationary() {
+        if (!landed || isWrenchCarried()) {
+            return false;
+        }
+        var motion = motion();
+        return stationary(motion.velocity().lengthSqr(), motion.angularVelocity().lengthSqr());
     }
 
     public static void freezeOrbitalPhysics(ServerLevel level, boolean freeze) {
@@ -2280,7 +2288,7 @@ public final class SableShipFlight implements ShipFlightControl {
 
     private static void checkDocking(ServerLevel level) {
         var flights = LEVELS.get(level);
-        if (flights == null) {
+        if (flights == null || flights.frozenForWarp) {
             return;
         }
         var wrapping = WorldWrapping.in(level);

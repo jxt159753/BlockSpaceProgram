@@ -189,6 +189,38 @@ public class OrbitalMapForecastTest {
     }
 
     @Test
+    public void jumpUsesTheFirstUpcomingSoiCrossingAndArrivesOnItsNewLeg() {
+        var system = OrbitalSystem.legacy();
+        var flyby = new Orbit(OrbitalSystem.MOTHER_PLANET, OrbitElements.fromSemiMajorAxis(
+                345_000, 0, Math.PI, 0, 0, -0.5, 0));
+        var coast = OrbitalMapForecast.calculate(new OrbitalMapOrbits(system, flyby), false, null, null, 0).coast();
+        double entry = OrbitalMapJump.nextSoi(coast, 0);
+        double entryTick = Math.ceil(entry * 20) / 20;
+        var inside = system.advance(flyby, 0, entryTick);
+        assertEquals(OrbitalSystem.MOON, inside.center());
+        assertEquals(inside.elements().epochSeconds(), entry, 0.001);
+
+        double exit = OrbitalMapJump.nextSoi(coast, entryTick);
+        double exitTick = Math.ceil(exit * 20) / 20;
+        var outside = system.advance(inside, entryTick, exitTick);
+        assertEquals(OrbitalSystem.MOTHER_PLANET, outside.center());
+        assertEquals(outside.elements().epochSeconds(), exit, 0.001);
+
+        var circular = new OrbitalMapOrbits(system, homeOrbit(70_000, 0, 0, 0));
+        var noCrossing = OrbitalMapForecast.calculate(circular, false, null, null, 0).coast();
+        assertTrue(Double.isNaN(OrbitalMapJump.nextSoi(noCrossing, 0)));
+    }
+
+    @Test
+    public void nodeJumpUsesEstimatedIgnitionOrTheNodeTime() {
+        var node = new Burn(200, new OrbitVector(10, 0, 0));
+        assertEquals(150, OrbitalMapJump.beforeNode(node, new ManeuverBudget(40, 0, 0, 0, true)), 0);
+        assertEquals(170, OrbitalMapJump.beforeNode(node, new ManeuverBudget(0, 0, 0, 0, false)), 0);
+        assertEquals(170, OrbitalMapJump.beforeNode(node, null), 0);
+        assertTrue(Double.isNaN(OrbitalMapJump.beforeClosest(null)));
+    }
+
+    @Test
     public void findsClosestPositionsAtTheSameTimeAndGatesPhaseByAxisSeparation() {
         var system = OrbitalSystem.legacy();
         var source = new OrbitalMapOrbits(system, homeOrbit(70_000, 0, 0, 0));
@@ -197,7 +229,9 @@ public class OrbitalMapForecastTest {
         var destination = OrbitalMapForecast.ephemeris(target, false, null, 0, track.to());
         var approach = OrbitalMapForecast.closest(track, destination);
         assertNotNull(approach);
-        assertEquals(0.3 / (2 * Math.PI / source.period() - 2 * Math.PI / target.period()), approach.seconds(), 0.01);
+        double closestTime = 0.3 / (2 * Math.PI / source.period() - 2 * Math.PI / target.period());
+        assertEquals(closestTime, approach.seconds(), 0.01);
+        assertEquals(closestTime - 30, OrbitalMapJump.beforeClosest(approach), 0.01);
         assertEquals(5_000, approach.distance(), 1e-4);
         assertEquals(source.absolute(approach.seconds()).position(), approach.shipPosition());
         assertEquals(target.absolute(approach.seconds()).position(), approach.targetPosition());

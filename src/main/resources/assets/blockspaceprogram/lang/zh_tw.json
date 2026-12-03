@@ -3,7 +3,6 @@
   "orbit.blockspaceprogram.contact_distance": "飛船 · %s 公尺",
   "orbit.blockspaceprogram.warp.rate": "時間加速 %s 倍",
   "orbit.blockspaceprogram.warp.hud": "時間加速 %s 倍 · 實際 %s 倍",
-  "orbit.blockspaceprogram.warp.in_orbit": "進入軌道空間後可加速軌道時間。",
   "orbit.blockspaceprogram.warp.coast": "收油門後可加速軌道時間。",
   "orbit.blockspaceprogram.warp.tick_busy": "結束刻凍結或衝刺後可使用物理加速。",
   "orbit.blockspaceprogram.warp.stopped": "時間加速 %s 倍 · %s",

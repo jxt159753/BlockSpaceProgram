@@ -9,29 +9,45 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
-import org.jetbrains.annotations.Nullable;
 
 @EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID, value = Dist.CLIENT)
 public final class OrbitalTimeWarpHud {
-    @Nullable private static Component label;
+    private static final String HUD = "orbit.blockspaceprogram.warp.hud";
+    private static int rate = 1;
+    private static Component label = Component.translatable(HUD, 1, "…");
+    private static Component compactLabel = Component.translatable(HUD + "_compact", 1, "…");
 
     private OrbitalTimeWarpHud() {}
 
     public static void receive(int rate, double actual) {
-        label = rate <= 1 ? null : Component.translatable("orbit.blockspaceprogram.warp.hud", rate,
-                Double.isFinite(actual) ? String.format(Locale.ROOT, "%.2f", actual) : "…");
+        OrbitalTimeWarpHud.rate = rate;
+        String measured = Double.isFinite(actual) ? String.format(Locale.ROOT, "%.2f", actual) : "…";
+        label = Component.translatable(HUD, rate, measured);
+        compactLabel = Component.translatable(HUD + "_compact", rate, measured);
+    }
+
+    static int rate() {
+        return rate;
+    }
+
+    static Component label() {
+        return label;
+    }
+
+    static Component compactLabel() {
+        return compactLabel;
     }
 
     @SubscribeEvent
     public static void disconnect(ClientPlayerNetworkEvent.LoggingOut event) {
-        label = null;
+        receive(1, Double.NaN);
     }
 
     @SubscribeEvent
     public static void render(RenderGuiEvent.Post event) {
         var game = Minecraft.getInstance();
-        if (label != null && game.player != null && !game.options.hideGui) {
-            event.getGuiGraphics().drawString(game.font, label, 6, 6, 0xFFFFFFFF, true);
+        if (rate > 1 && game.player != null && !game.options.hideGui) {
+            event.getGuiGraphics().drawString(game.font, label(), 6, 6, 0xFFFFFFFF, true);
         }
     }
 }
