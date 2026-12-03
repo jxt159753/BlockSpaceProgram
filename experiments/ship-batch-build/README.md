@@ -1,5 +1,7 @@
 # Sable 子层级批量建船原型
 
+此处保留原型的复测记录。下文的原型开关、指令和采集代码可在 #418 的固定提交中运行。 [原型提交](https://github.com/jxt159753/BlockSpaceProgram/tree/c3b078db8f813dad0acdcffccf5699c68cf3a004/experiments/ship-batch-build) · [正式实现 #442](https://github.com/jxt159753/BlockSpaceProgram/issues/442)
+
 ## #411 母星随船入轨
 
 `-PshipBatchBuild` 启用原型。默认的 `-PshipBatchMode=baseline` 逐块写入。`-PshipBatchMode=batch` 从母星的 `OrbitalRegion.enter` 为当前飞船选路，仅在目标轨道维度重建这艘船时批量填充区块段。该次构建消耗选择，退出交接时清理作用域。发射、在轨分级、对接、再入和读档走逐块写入。原型复用现有的质量校正、存档和网络协议。 [#411](https://github.com/jxt159753/BlockSpaceProgram/issues/411)
