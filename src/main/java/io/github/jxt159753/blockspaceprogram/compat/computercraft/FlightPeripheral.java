@@ -215,6 +215,9 @@ public final class FlightPeripheral implements IPeripheral {
         if (mode == AttitudeMode.MANEUVER) {
             throw new LuaException("Set maneuver nodes in the orbital map and select maneuver attitude from the pilot seat");
         }
+        if (mode.needsTarget()) {
+            throw new LuaException("Select target attitude modes from the pilot seat");
+        }
         commandFlight(computer).setAttitudeMode(mode);
     }
 

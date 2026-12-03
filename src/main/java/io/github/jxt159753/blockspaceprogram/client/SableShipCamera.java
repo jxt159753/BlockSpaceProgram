@@ -2,12 +2,14 @@ package io.github.jxt159753.blockspaceprogram.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.ryanhcode.sable.Sable;
+import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.mixinhelpers.camera.camera_rotation.EntitySubLevelRotationHelper;
 import dev.ryanhcode.sable.mixinhelpers.camera.new_camera_types.SableCameraTypes;
 import dev.ryanhcode.sable.mixinterface.camera.camera_zoom.CameraZoomExtension;
 import dev.ryanhcode.sable.mixinterface.player_freezing.PlayerFreezeExtension;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking;
 import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
 import java.util.function.Predicate;
 import net.minecraft.Util;
@@ -220,6 +222,40 @@ public final class SableShipCamera {
             return new Vec3(velocity.x, velocity.y, velocity.z);
         }
         return Vec3.ZERO;
+    }
+
+    @Nullable
+    static Vec3 rendezvousCenter(AssembledShipEntity ship, float partialTick) {
+        return Sable.HELPER.getContaining(ship) instanceof ClientSubLevel plot && plot.isFinalized()
+                ? vec(plot.renderPose(partialTick).position()) : null;
+    }
+
+    @Nullable
+    static ShipDocking.Craft dockingCraft(AssembledShipEntity ship, float partialTick) {
+        var design = ship.design();
+        if (design == null || !(Sable.HELPER.getContaining(ship) instanceof ClientSubLevel plot) || !plot.isFinalized()) {
+            return null;
+        }
+        var current = plot.logicalPose();
+        var previous = plot.lastPose();
+        var pose = plot.renderPose(partialTick);
+        var interpolation = SubLevelContainer.getContainer(plot.getLevel()).getInterpolation();
+        double ticks = interpolation.mostRecentInterpolationTick - interpolation.lastInterpolationTick;
+        // The snapshot clock can advance faster or slower than the client tick while its buffer adjusts.
+        double samplesPerSecond = ticks > 0.25 ? 20 / ticks : 20;
+        var velocity = WorldWrapping.in(ship.level()).delta(vec(previous.position()), vec(current.position())).scale(samplesPerSecond);
+        var change = current.orientation().mul(previous.orientation().conjugate(new Quaterniond()), new Quaterniond());
+        var axis = new Vec3(change.x, change.y, change.z);
+        double length = axis.length();
+        double angle = 2 * Math.atan2(length, Math.abs(change.w));
+        var angular = length > 1e-12 ? axis.scale(samplesPerSecond * Math.copySign(angle, change.w) / length) : Vec3.ZERO;
+        return new ShipDocking.Craft(ship.getUUID(), ship.hasDockingPilot(), ship.dockingMass(), design.hasHull(),
+                vec(pose.position()), pose.transformPosition(ship.getPosition(partialTick)), velocity, angular,
+                new Quaterniond(pose.orientation()), ship.dockingPorts());
+    }
+
+    private static Vec3 vec(org.joml.Vector3dc value) {
+        return new Vec3(value.x(), value.y(), value.z());
     }
 
     static Vec3 worldEyePosition(Entity entity) {

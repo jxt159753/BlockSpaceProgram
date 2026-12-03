@@ -15,6 +15,7 @@ import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.Handle;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.ManeuverHit;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.MarkerKey;
 import io.github.jxt159753.blockspaceprogram.orbit.CelestialBody;
+import io.github.jxt159753.blockspaceprogram.orbit.FlightTrajectory;
 import io.github.jxt159753.blockspaceprogram.orbit.ManeuverBudget;
 import io.github.jxt159753.blockspaceprogram.orbit.ManeuverNode;
 import io.github.jxt159753.blockspaceprogram.orbit.Orbit;
@@ -27,7 +28,9 @@ import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Kind;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Track;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapOrbits;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalNetworking;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalNetworking.RegionContacts;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalPlanner;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSavedData;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSavedData.ManeuverResult;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalShipView;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSystem;
@@ -35,11 +38,13 @@ import io.github.jxt159753.blockspaceprogram.orbit.OrbitalTimeWarp;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Pattern;
@@ -85,11 +90,13 @@ final class OrbitalMapScreen extends Screen {
 
     private final OrbitalMapScene scene = new OrbitalMapScene();
     private final Map<UUID, OrbitalMapShip> ships = new HashMap<>();
+    private final Set<UUID> contactOnly = new HashSet<>();
     private final NodeRow[] nodeRows = new NodeRow[MAX_NODES];
     private final Button[] nodeAutomatic = new Button[MAX_NODES];
     private final EditBox[] fields = new EditBox[AXES.length];
     private Map<UUID, OrbitalShipView> lastShips = Map.of();
     @Nullable private OrbitalMapShip lastLiveShip;
+    @Nullable private RegionContacts lastContacts;
     @Nullable private OrbitalSystem lastSystem;
     private double lastForecast = Double.NEGATIVE_INFINITY;
     private Rect mapBounds;
@@ -118,6 +125,7 @@ final class OrbitalMapScreen extends Screen {
     @Nullable private TargetMenu menu;
     @Nullable private UUID selectedShip;
     @Nullable private Contact target;
+    @Nullable private Contact systemTarget;
     @Nullable private Burn draft;
     @Nullable private Burn armed;
     @Nullable private Burn selectedBurn;
@@ -288,7 +296,8 @@ final class OrbitalMapScreen extends Screen {
         var system = ClientOrbitalState.system();
         var stored = ClientOrbitalState.ships();
         var live = ClientOrbitalState.liveShip();
-        boolean shipsChanged = !lastShips.equals(stored) || lastLiveShip != live;
+        var contacts = minecraft.level == null ? null : OrbitalRegionClient.contacts(minecraft.level);
+        boolean shipsChanged = !lastShips.equals(stored) || lastLiveShip != live || lastContacts != contacts;
         if (shipsChanged) {
             ships.clear();
             lastShips = Map.copyOf(stored);
@@ -300,10 +309,30 @@ final class OrbitalMapScreen extends Screen {
                     selectShip(id);
                 }
             }
+            contactOnly.clear();
+            if (contacts != null) {
+                double seconds = contacts.orbitTicks() / (double) OrbitalSavedData.TICKS_PER_SECOND;
+                for (var contact : contacts.ships()) {
+                    if (!ships.containsKey(contact.id())) {
+                        var body = system.centerAt(contact.state().position(), seconds);
+                        var sample = new FlightTrajectory(contact.id(), body.id(), contacts.orbitTicks(), contact.state());
+                        ships.put(contact.id(), OrbitalMapShip.live(system, body, sample));
+                        contactOnly.add(contact.id());
+                    }
+                }
+            }
+            lastContacts = contacts;
             lastLiveShip = live;
         }
         if (selectedShip == null) {
             selectShip(live == null ? sortedShips().stream().findFirst().orElse(null) : live.sample().ship());
+        }
+        var selection = selectedShip == null ? systemTarget : ClientRendezvous.target(selectedShip);
+        if (!Objects.equals(target, selection)) {
+            target = selection;
+            scene.targetChanged();
+            selectedMarker = null;
+            changed = true;
         }
         // A handoff can temporarily remove a ship from the stream while its destination loads.
         var selected = selectedView();
@@ -326,7 +355,8 @@ final class OrbitalMapScreen extends Screen {
             updateForecast(system, selected, now);
             updateBudget(selected, now);
         }
-        shipButton.active = ships.size() > 1 || selected == null && !ships.isEmpty();
+        int selectableShips = ships.size() - contactOnly.size();
+        shipButton.active = selectableShips > 1 || selected == null && selectableShips > 0;
         focusShipButton.active = selected != null;
         updatePlanningButton(matchPlaneButton, planeChange, planeBlocked, "match_plane_tip", now);
         updatePlanningButton(hohmannButton, window == null ? null : window.node(), transferBlocked, "hohmann_tip", now);
@@ -872,9 +902,11 @@ final class OrbitalMapScreen extends Screen {
             return;
         }
         if (hit != null && hit.ship() != null) {
-            shipPicked = true;
-            selectShip(hit.ship());
-            refresh(true);
+            if (!contactOnly.contains(hit.ship())) {
+                shipPicked = true;
+                selectShip(hit.ship());
+                refresh(true);
+            }
         } else {
             var mark = scene.markerAt(x, y);
             if (mark != null) {
@@ -1056,11 +1088,10 @@ final class OrbitalMapScreen extends Screen {
         for (CelestialBody body : ClientOrbitalState.system().bodies()) {
             choices.add(new Contact(body.id(), null));
         }
-        for (UUID id : sortedShips()) {
-            if (!id.equals(selectedShip)) {
-                choices.add(new Contact(null, id));
-            }
-        }
+        var targets = new HashSet<>(ships.keySet());
+        targets.addAll(ClientRendezvous.localShips());
+        targets.remove(selectedShip);
+        targets.stream().sorted().forEach(id -> choices.add(new Contact(null, id)));
         int rowHeight = choices.stream().map(this::targetLabel)
                 .mapToInt(label -> font.split(label, panelWidth - 32).size() * font.lineHeight + 6)
                 .max().orElse(17);
@@ -1092,10 +1123,11 @@ final class OrbitalMapScreen extends Screen {
 
     private void setTarget(@Nullable Contact hit) {
         if (hit == null || !selectedShipEquals(hit.ship())) {
-            if (!Objects.equals(target, hit)) {
-                scene.targetChanged();
+            if (selectedShip == null) {
+                systemTarget = hit;
+            } else {
+                ClientRendezvous.select(selectedShip, hit);
             }
-            target = hit;
             selectedMarker = null;
             refresh(true);
         }
@@ -1113,9 +1145,6 @@ final class OrbitalMapScreen extends Screen {
         }
         scene.stopCentering();
         selectedShip = id;
-        if (target != null && selectedShipEquals(target.ship())) {
-            target = null;
-        }
         draft = null;
         burns = List.of();
         selectedBurn = null;
@@ -1344,7 +1373,7 @@ final class OrbitalMapScreen extends Screen {
     }
 
     private List<UUID> sortedShips() {
-        return ships.keySet().stream().sorted().toList();
+        return ships.keySet().stream().filter(id -> !contactOnly.contains(id)).sorted().toList();
     }
 
     static Component bodyName(ResourceLocation id) {

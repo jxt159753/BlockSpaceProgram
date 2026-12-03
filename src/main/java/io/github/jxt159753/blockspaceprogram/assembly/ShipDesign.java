@@ -60,7 +60,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
     static final int MAX_NODE_WORDS = Math.ceilDiv(MAX_MERGED_NODES, Long.SIZE);
     private static final int MAX_MERGED_PART_LINKS = MAX_MERGED_PARTS * (MAX_MERGED_PARTS - 1) / 2;
     private static final int MAX_MERGED_NODE_LINKS = MAX_MERGED_NODES * (MAX_MERGED_NODES - 1) / 2;
-    static final int MAX_FLIGHT_LAYOUT_BYTES = 3 * 1024 * 1024;
+    public static final int MAX_FLIGHT_LAYOUT_BYTES = 3 * 1024 * 1024;
     static final Codec<Integer> STAGE = Codec.intRange(-1, MAX_STAGES - 1);
     public static final ShipDesign EMPTY = new ShipDesign(List.of(), List.of(), 1);
 

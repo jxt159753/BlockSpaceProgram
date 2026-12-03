@@ -23,6 +23,8 @@ final class ShipAttitudeHud {
     private static final int BAR_HEIGHT = 4;
     private static final int VELOCITY_COLOR = 0xFFC8F040;
     private static final int MANEUVER_COLOR = 0xFF4FA8FF;
+    private static final int RELATIVE_VELOCITY_COLOR = 0xFFFFAF59;
+    private static final int TARGET_COLOR = 0xFFF48FE2;
     private static final int ALIGNED_COLOR = 0xFF5BE38A;
 
     private ShipAttitudeHud() {}
@@ -64,8 +66,27 @@ final class ShipAttitudeHud {
             var local = pilotOrientation.transformInverse(new Vector3d(velocity.x, velocity.y, velocity.z));
             var prograde = AttitudeProjection.project(local, RADIUS);
             var retrograde = AttitudeProjection.project(local.negate(), RADIUS);
-            drawPrograde(vertices, matrix, centerX + prograde.x(), centerY + prograde.y());
-            drawRetrograde(vertices, matrix, centerX + retrograde.x(), centerY + retrograde.y());
+            drawPrograde(vertices, matrix, centerX + prograde.x(), centerY + prograde.y(), VELOCITY_COLOR);
+            drawRetrograde(vertices, matrix, centerX + retrograde.x(), centerY + retrograde.y(), VELOCITY_COLOR);
+        }
+        var rendezvous = ClientRendezvous.reading(ship, partialTick, false);
+        if (rendezvous != null) {
+            var relative = rendezvous.velocity();
+            if (relative.lengthSqr() >= ShipFlightControls.MIN_TRACKING_SPEED_SQUARED) {
+                var local = pilotOrientation.transformInverse(new Vector3d(relative.x, relative.y, relative.z));
+                var prograde = AttitudeProjection.project(local, RADIUS);
+                var retrograde = AttitudeProjection.project(local.negate(), RADIUS);
+                drawPrograde(vertices, matrix, centerX + prograde.x(), centerY + prograde.y(), RELATIVE_VELOCITY_COLOR);
+                drawRetrograde(vertices, matrix, centerX + retrograde.x(), centerY + retrograde.y(), RELATIVE_VELOCITY_COLOR);
+            }
+            var offset = rendezvous.separation();
+            if (offset.lengthSqr() > 1e-12) {
+                var direction = pilotOrientation.transformInverse(new Vector3d(offset.x, offset.y, offset.z));
+                var marker = AttitudeProjection.project(direction, RADIUS);
+                double x = centerX + marker.x();
+                double y = centerY + marker.y();
+                quad(vertices, matrix, x, y - 4, x - 4, y, x, y + 4, x + 4, y, TARGET_COLOR);
+            }
         }
         if (guidance != null) {
             var direction = guidance.direction();
@@ -122,18 +143,18 @@ final class ShipAttitudeHud {
         return SableShipCamera.linearVelocity(ship);
     }
 
-    private static void drawPrograde(VertexConsumer vertices, Matrix4f matrix, double x, double y) {
-        ring(vertices, matrix, x, y, 3.5, 4.5, 24, VELOCITY_COLOR);
-        rect(vertices, matrix, x - 0.5, y - 7.5, x + 0.5, y - 4.4, VELOCITY_COLOR);
-        rect(vertices, matrix, x - 7.5, y - 0.5, x - 4.4, y + 0.5, VELOCITY_COLOR);
-        rect(vertices, matrix, x + 4.4, y - 0.5, x + 7.5, y + 0.5, VELOCITY_COLOR);
+    private static void drawPrograde(VertexConsumer vertices, Matrix4f matrix, double x, double y, int color) {
+        ring(vertices, matrix, x, y, 3.5, 4.5, 24, color);
+        rect(vertices, matrix, x - 0.5, y - 7.5, x + 0.5, y - 4.4, color);
+        rect(vertices, matrix, x - 7.5, y - 0.5, x - 4.4, y + 0.5, color);
+        rect(vertices, matrix, x + 4.4, y - 0.5, x + 7.5, y + 0.5, color);
     }
 
-    private static void drawRetrograde(VertexConsumer vertices, Matrix4f matrix, double x, double y) {
-        ring(vertices, matrix, x, y, 3.5, 4.5, 24, VELOCITY_COLOR);
+    private static void drawRetrograde(VertexConsumer vertices, Matrix4f matrix, double x, double y, int color) {
+        ring(vertices, matrix, x, y, 3.5, 4.5, 24, color);
         // Two 1 px diagonals inside the ring.
-        quad(vertices, matrix, x - 2.4, y - 1.7, x + 1.7, y + 2.4, x + 2.4, y + 1.7, x - 1.7, y - 2.4, VELOCITY_COLOR);
-        quad(vertices, matrix, x - 2.4, y + 1.7, x - 1.7, y + 2.4, x + 2.4, y - 1.7, x + 1.7, y - 2.4, VELOCITY_COLOR);
+        quad(vertices, matrix, x - 2.4, y - 1.7, x + 1.7, y + 2.4, x + 2.4, y + 1.7, x - 1.7, y - 2.4, color);
+        quad(vertices, matrix, x - 2.4, y + 1.7, x - 1.7, y + 2.4, x + 2.4, y - 1.7, x + 1.7, y - 2.4, color);
     }
 
     private static void drawManeuver(VertexConsumer vertices, Matrix4f matrix, double x, double y, int color) {

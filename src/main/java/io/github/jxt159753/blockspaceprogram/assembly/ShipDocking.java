@@ -9,27 +9,132 @@ import java.util.BitSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
+import org.joml.Vector3d;
 
 /** Docking ports and exact, quarter-grid transforms between ship layouts. */
-final class ShipDocking {
+public final class ShipDocking {
+    public static final double READING_RANGE = 200;
+
     private ShipDocking() {}
 
-    record PortKey(int node, int marker) {
+    public record PortKey(int node, int marker) {
         PortKey at(int index) {
             return new PortKey(index, marker);
         }
     }
 
-    record Port(Endpoint endpoint, Vec3 center, Direction normal, Direction tangent, int size) {
-        PortKey key() {
+    public record Port(Endpoint endpoint, Vec3 center, Direction normal, Direction tangent, int size) {
+        public PortKey key() {
             return new PortKey(endpoint.node(), endpoint.marker());
         }
+    }
+
+    public record PortPair(PortKey own, PortKey target) {}
+
+    public record PositionedPort(Port port, Vec3 position, Vec3 velocity) {}
+
+    public record PortLayout(double mass, boolean hull, Vec3 localCenter, List<Port> ports) {}
+
+    public record Craft(UUID id, boolean piloted, double mass, boolean hull, Vec3 center, Vec3 origin, Vec3 velocity,
+                        Vec3 angularVelocity, Quaterniondc orientation, List<Port> ports) {
+        public PositionedPort place(Port port) {
+            var position = origin.add(vec(orientation.transform(vector(port.center()))));
+            return new PositionedPort(port, position, velocity.add(angularVelocity.cross(position.subtract(center))));
+        }
+
+        public PortLayout portLayout() {
+            return new PortLayout(mass, hull, vec(orientation.transformInverse(vector(center.subtract(origin)))), ports);
+        }
+
+        public Craft extrapolate(double seconds) {
+            if (seconds <= 0) {
+                return this;
+            }
+            var nextCenter = center.add(velocity.scale(seconds));
+            double spin = angularVelocity.length();
+            var change = spin > 0 ? new Quaterniond().rotateAxis(spin * seconds, vector(angularVelocity)) : new Quaterniond();
+            var nextOrigin = nextCenter.add(vec(change.transform(vector(origin.subtract(center)))));
+            return new Craft(id, piloted, mass, hull, nextCenter, nextOrigin, velocity, angularVelocity,
+                    change.mul(orientation).normalize(), ports);
+        }
+
+    }
+
+    public record Approach(PortPair pair, DockingGeometry.Reading reading, Quaterniondc ownHeading) {}
+
+    public static boolean isPrimary(UUID first, boolean firstPiloted, double firstMass,
+            UUID second, boolean secondPiloted, double secondMass) {
+        if (firstPiloted != secondPiloted) {
+            return firstPiloted;
+        }
+        return firstMass > secondMass || firstMass == secondMass && first.compareTo(second) < 0;
+    }
+
+    @Nullable
+    public static Approach approach(Craft own, Craft target, WorldWrapping.XAxis wrapping, @Nullable PortPair selected) {
+        boolean ownPrimary = isPrimary(own.id, own.piloted, own.mass, target.id, target.piloted, target.mass);
+        var relative = (ownPrimary ? own.orientation : target.orientation).conjugate(new Quaterniond())
+                .mul(ownPrimary ? target.orientation : own.orientation);
+        var ownPorts = own.ports.stream().filter(port -> selected == null || port.key().equals(selected.own()))
+                .map(own::place).toList();
+        if (ownPorts.isEmpty()) {
+            return null;
+        }
+        Approach best = null;
+        double bestMiss = Double.POSITIVE_INFINITY;
+        for (var targetPort : target.ports) {
+            if (selected != null && !targetPort.key().equals(selected.target())) {
+                continue;
+            }
+            var positioned = target.place(targetPort);
+            var normal = direction(target.orientation, targetPort.normal());
+            for (var ownPort : ownPorts) {
+                var port = ownPort.port();
+                if (port.size() != targetPort.size()) {
+                    continue;
+                }
+                var offset = vector(wrapping.delta(positioned.position(), ownPort.position()));
+                var velocity = vector(ownPort.velocity().subtract(positioned.velocity()));
+                double miss = DockingGeometry.projectedMissSquared(offset, velocity, normal);
+                if (miss > bestMiss) {
+                    continue;
+                }
+                var frame = ownPrimary ? nearestAlignment(port, targetPort, relative, 0, target.hull)
+                        : nearestAlignment(targetPort, port, relative, 0, own.hull);
+                if (frame == null) {
+                    continue;
+                }
+                var rotation = new Quaterniond(PartPose.orientation(frame.rotation())).normalize();
+                var heading = new Quaterniond(target.orientation).mul(ownPrimary ? rotation.conjugate() : rotation).normalize();
+                double angle = DockingGeometry.angleDegrees(own.orientation, heading);
+                if (best == null || miss < bestMiss || angle < best.reading().angleDegrees()) {
+                    var tangent = direction(target.orientation, targetPort.tangent());
+                    var reading = DockingGeometry.measure(offset, velocity, normal, tangent, angle);
+                    best = new Approach(new PortPair(port.key(), targetPort.key()), reading, heading);
+                    bestMiss = miss;
+                }
+            }
+        }
+        return best;
+    }
+
+    private static Vector3d direction(Quaterniondc rotation, Direction axis) {
+        return rotation.transform(new Vector3d(axis.getStepX(), axis.getStepY(), axis.getStepZ()));
+    }
+
+    private static Vector3d vector(Vec3 value) {
+        return new Vector3d(value.x, value.y, value.z);
+    }
+
+    private static Vec3 vec(Vector3d value) {
+        return new Vec3(value.x, value.y, value.z);
     }
 
     record CaptureLimits(double distanceSquared, double speedSquared, double alignmentDot) {
@@ -63,11 +168,22 @@ final class ShipDocking {
     @Nullable
     static PartPose capture(Port first, Port second, Quaterniondc relative, Vec3 separation, Vec3 relativeSpeed,
             CaptureLimits limits) {
+        return capture(first, second, relative, separation, relativeSpeed, limits, false);
+    }
+
+    @Nullable
+    static PartPose capture(Port first, Port second, Quaterniondc relative, Vec3 separation, Vec3 relativeSpeed,
+            CaptureLimits limits, boolean incomingHull) {
         if (first.size() != second.size() || separation.lengthSqr() > limits.distanceSquared()
                 || relativeSpeed.lengthSqr() > limits.speedSquared()) {
             return null;
         }
-        double bestDot = limits.alignmentDot();
+        return nearestAlignment(first, second, relative, limits.alignmentDot(), incomingHull);
+    }
+
+    @Nullable
+    private static PartPose nearestAlignment(Port first, Port second, Quaterniondc relative, double bestDot,
+            boolean incomingHull) {
         PartPose best = null;
         for (int turns = 0; turns < 4; turns++) {
             var tangent = ShipPlacement.turn(first.tangent(), first.normal(), turns);
@@ -77,7 +193,7 @@ final class ShipDocking {
             if (dot >= bestDot) {
                 Vec3 origin = first.center().subtract(PartPose.rotate(rotation, second.center()));
                 var frame = new PartPose(PartPose.snap(origin), rotation);
-                if (frame.position().distanceToSqr(origin) == 0) {
+                if (frame.position().distanceToSqr(origin) == 0 && (!incomingHull || hullAligned(frame))) {
                     best = frame;
                     bestDot = dot;
                 }
@@ -89,9 +205,7 @@ final class ShipDocking {
     @Nullable
     static ShipDesign merge(ShipDesign primary, ShipDesign incoming, PartPose frame, Port first, Port second) {
         var rotation = frame.rotation();
-        var translation = frame.origin();
-        if (incoming.hasHull() && (rotation.rotate(Direction.UP) != Direction.UP
-                || translation.getX() % 4 != 0 || translation.getY() % 4 != 0 || translation.getZ() % 4 != 0)) {
+        if (incoming.hasHull() && !hullAligned(frame)) {
             return null;
         }
         int offset = primary.nodes().size();
@@ -118,6 +232,12 @@ final class ShipDocking {
         }
         links.add(new Link(first.endpoint(), second.endpoint().withNode(second.endpoint().node() + offset), false, true, -1));
         return new ShipDesign(nodes, links, stageOffset + incoming.stageCount());
+    }
+
+    private static boolean hullAligned(PartPose frame) {
+        var offset = frame.origin();
+        return frame.rotation().rotate(Direction.UP) == Direction.UP
+                && offset.getX() % 4 == 0 && offset.getY() % 4 == 0 && offset.getZ() % 4 == 0;
     }
 
     private static int shiftStage(int stage, int offset) {

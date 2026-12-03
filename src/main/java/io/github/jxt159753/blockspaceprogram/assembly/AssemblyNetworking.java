@@ -3,6 +3,8 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.client.ClientManeuver;
 import io.github.jxt159753.blockspaceprogram.client.FlightCaptionClient;
+import io.github.jxt159753.blockspaceprogram.client.ClientRendezvous;
+import io.netty.buffer.ByteBuf;
 import io.github.jxt159753.blockspaceprogram.client.HandoffTransition;
 import io.github.jxt159753.blockspaceprogram.client.LiveShipHandoff;
 import io.github.jxt159753.blockspaceprogram.client.SeatedPlayerRotation;
@@ -30,6 +32,7 @@ import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -40,6 +43,7 @@ import net.neoforged.neoforge.common.extensions.ICommonPacketListener;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.HandlerThread;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniondc;
@@ -63,6 +67,22 @@ public final class AssemblyNetworking {
 
     public static void register(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("2");
+        registrar.optional().playToServer(RendezvousInput.TYPE, RendezvousInput.CODEC, (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player
+                    && player.getVehicle() instanceof AssembledShipEntity ship && ship.getId() == payload.shipId()) {
+                ship.acceptRendezvousInput(player, payload);
+            }
+        });
+        registrar.optional().playToClient(DockingLimits.TYPE, DockingLimits.CODEC,
+                (payload, context) -> ClientRendezvous.receiveLimits(payload));
+        registrar.optional().executesOn(HandlerThread.NETWORK).playBidirectional(RendezvousPing.TYPE, RendezvousPing.CODEC,
+                (payload, context) -> {
+                    if (context.flow() == PacketFlow.SERVERBOUND) {
+                        context.reply(payload);
+                    } else {
+                        ClientRendezvous.receivePing(payload);
+                    }
+                });
         registrar.optional().playToServer(ManeuverGuidance.TYPE, ManeuverGuidance.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player
                     && player.getVehicle() instanceof AssembledShipEntity ship && ship.getId() == payload.shipId()) {
@@ -194,6 +214,14 @@ public final class AssemblyNetworking {
                 sendTankMaterial(player, menu.containerId);
             }
         });
+    }
+
+    public static void syncDockingLimits(OnDatapackSyncEvent event) {
+        var limits = DockingLimits.configured();
+        if (limits != null) {
+            event.getRelevantPlayers().filter(player -> NetworkRegistry.hasChannel(player.connection, DockingLimits.TYPE.id()))
+                    .forEach(player -> PacketDistributor.sendToPlayer(player, limits));
+        }
     }
 
     static void sendTankMaterial(ServerPlayer player, int container) {
@@ -712,6 +740,71 @@ public final class AssemblyNetworking {
 
     private static <T extends CustomPacketPayload> CustomPacketPayload.Type<T> payloadType(String path) {
         return new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, path));
+    }
+
+    public record RendezvousInput(int shipId, boolean cycle, Optional<UUID> target, Optional<ShipDocking.PortPair> ports)
+            implements CustomPacketPayload {
+        private static final Type<RendezvousInput> TYPE = payloadType("rendezvous_input");
+        private static final StreamCodec<FriendlyByteBuf, RendezvousInput> CODEC = StreamCodec.of((buf, payload) -> {
+            buf.writeVarInt(payload.shipId());
+            buf.writeBoolean(payload.cycle());
+            buf.writeNullable(payload.target().orElse(null), (out, id) -> out.writeUUID(id));
+            buf.writeNullable(payload.ports().orElse(null), (out, pair) -> {
+                out.writeVarInt(pair.own().node());
+                out.writeVarInt(pair.own().marker());
+                out.writeVarInt(pair.target().node());
+                out.writeVarInt(pair.target().marker());
+            });
+        }, buf -> new RendezvousInput(buf.readVarInt(), buf.readBoolean(),
+                Optional.ofNullable(buf.readNullable(in -> in.readUUID())),
+                Optional.ofNullable(buf.readNullable(in -> new ShipDocking.PortPair(
+                        new ShipDocking.PortKey(in.readVarInt(), in.readVarInt()),
+                        new ShipDocking.PortKey(in.readVarInt(), in.readVarInt()))))));
+
+        public static boolean available(ICommonPacketListener connection) {
+            return NetworkRegistry.hasChannel(connection, TYPE.id());
+        }
+
+        @Override
+        public Type<RendezvousInput> type() {
+            return TYPE;
+        }
+    }
+
+    public record DockingLimits(double distance, double angle, double speed) implements CustomPacketPayload {
+        private static final Type<DockingLimits> TYPE = payloadType("docking_limits");
+        private static final StreamCodec<FriendlyByteBuf, DockingLimits> CODEC = StreamCodec.composite(
+                ByteBufCodecs.DOUBLE, DockingLimits::distance, ByteBufCodecs.DOUBLE, DockingLimits::angle,
+                ByteBufCodecs.DOUBLE, DockingLimits::speed, DockingLimits::new);
+
+        @Nullable
+        public static DockingLimits configured() {
+            if (!ShipServerConfig.SPEC.isLoaded()) {
+                return null;
+            }
+            return new DockingLimits(ShipServerConfig.DOCK_DISTANCE.get(), ShipServerConfig.DOCK_ANGLE.get(),
+                    ShipServerConfig.DOCK_SPEED.get());
+        }
+
+        @Override
+        public Type<DockingLimits> type() {
+            return TYPE;
+        }
+    }
+
+    public record RendezvousPing(long sentNanos) implements CustomPacketPayload {
+        private static final Type<RendezvousPing> TYPE = payloadType("rendezvous_ping");
+        private static final StreamCodec<ByteBuf, RendezvousPing> CODEC = ByteBufCodecs.VAR_LONG.map(RendezvousPing::new,
+                RendezvousPing::sentNanos);
+
+        public static boolean available(ICommonPacketListener connection) {
+            return NetworkRegistry.hasChannel(connection, TYPE.id());
+        }
+
+        @Override
+        public Type<RendezvousPing> type() {
+            return TYPE;
+        }
     }
 
     public record ManeuverGuidance(int shipId, Optional<ManeuverThrottle.Guidance> guidance) implements CustomPacketPayload {

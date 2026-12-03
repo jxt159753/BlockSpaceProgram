@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.client;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitElements;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalNetworking.DockingPose;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalNetworking.RegionContacts;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalRegion;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSavedData;
@@ -10,6 +11,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
@@ -34,6 +36,7 @@ public final class OrbitalRegionClient {
     private static final Set<UUID> RENDERED_SHIPS = new HashSet<>();
     private static ClientLevel contactsLevel;
     private static RegionContacts contacts;
+    private static final Map<UUID, DockingPose> DOCKING_POSES = new HashMap<>();
     @Nullable private static FlightOrbit flightOrbit;
     private static List<Marker> markers = List.of();
 
@@ -43,6 +46,7 @@ public final class OrbitalRegionClient {
         var game = Minecraft.getInstance();
         contactsLevel = game.level;
         contacts = snapshot;
+        DOCKING_POSES.clear();
         flightOrbit = null;
         if (contactsLevel == null || !contactsLevel.dimension().equals(BlockSpaceProgram.ORBITAL_SPACE)
                 || game.player == null || !(game.player.getVehicle() instanceof AssembledShipEntity ship)) {
@@ -64,6 +68,22 @@ public final class OrbitalRegionClient {
                 break;
             }
         }
+    }
+
+    @Nullable
+    static RegionContacts contacts(ClientLevel level) {
+        return level == contactsLevel ? contacts : null;
+    }
+
+    public static void receiveDockingPose(DockingPose pose) {
+        if (contacts != null && pose.orbitTicks() == contacts.orbitTicks()) {
+            DOCKING_POSES.put(pose.id(), pose);
+        }
+    }
+
+    @Nullable
+    static DockingPose dockingPose(ClientLevel level, UUID ship) {
+        return level == contactsLevel ? DOCKING_POSES.get(ship) : null;
     }
 
     @Nullable
@@ -93,6 +113,7 @@ public final class OrbitalRegionClient {
     public static void onDisconnect(ClientPlayerNetworkEvent.LoggingOut event) {
         contactsLevel = null;
         contacts = null;
+        DOCKING_POSES.clear();
         flightOrbit = null;
         markers = List.of();
         RENDERED_SHIPS.clear();

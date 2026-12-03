@@ -1,0 +1,379 @@
+package io.github.jxt159753.blockspaceprogram.client;
+
+import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.DockingLimits;
+import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.RendezvousInput;
+import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.RendezvousPing;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking;
+import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
+import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.Contact;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalNetworking.RegionContacts;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalRegion;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSavedData;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalState;
+import io.github.jxt159753.blockspaceprogram.orbit.PlanetFrame;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Quaterniondc;
+
+/** Per-vessel map selections and the active flight's interpolated rendezvous readings. */
+public final class ClientRendezvous {
+    private static final double DOCKING_RANGE_SQUARED = ShipDocking.READING_RANGE * ShipDocking.READING_RANGE;
+    private static final int VELOCITY_SAMPLES = 5;
+    private static final int PING_INTERVAL = 5;
+    private static final double MAX_POSE_LEAD_SECONDS = 0.15;
+    // Let the next contact update arrive when a tracked entity leaves local physics.
+    private static final int CONTACT_GRACE_TICKS = 6;
+    private static final Map<UUID, Contact> TARGETS = new HashMap<>();
+    private static final Map<UUID, AssembledShipEntity> LOCAL_SHIPS = new HashMap<>();
+    private static final ArrayDeque<Vec3> VELOCITIES = new ArrayDeque<>(VELOCITY_SAMPLES);
+    private static final ArrayDeque<Double> ROUND_TRIPS = new ArrayDeque<>(VELOCITY_SAMPLES);
+    private static final AtomicLong ROUND_TRIP_NANOS = new AtomicLong();
+    private static volatile long pingNanos;
+    private static int pingTicks;
+    private static double poseLeadSeconds;
+    @Nullable private static AssembledShipEntity activeShip;
+    @Nullable private static DockingLimits limits;
+    @Nullable private static Source sampleSource;
+    private static long lastSample;
+    private static int missingTicks;
+
+    private ClientRendezvous() {}
+
+    public static void receiveLimits(DockingLimits payload) {
+        limits = payload;
+    }
+
+    public static void receivePing(RendezvousPing payload) {
+        if (payload.sentNanos() == pingNanos) {
+            ROUND_TRIP_NANOS.set(System.nanoTime() - payload.sentNanos());
+        }
+    }
+
+    static void disconnect() {
+        activeShip = null;
+        limits = null;
+        TARGETS.clear();
+        LOCAL_SHIPS.clear();
+        ROUND_TRIPS.clear();
+        poseLeadSeconds = 0;
+        ROUND_TRIP_NANOS.set(0);
+        pingNanos = 0;
+        pingTicks = 0;
+        resetSamples();
+    }
+
+    @Nullable
+    static Contact target(@Nullable UUID ship) {
+        return TARGETS.get(ship);
+    }
+
+    static void select(@Nullable UUID ship, @Nullable Contact target) {
+        if (ship == null || Objects.equals(TARGETS.get(ship), target)) {
+            return;
+        }
+        if (target == null) {
+            TARGETS.remove(ship);
+        } else {
+            TARGETS.put(ship, target);
+        }
+        if (activeShip != null && activeShip.getUUID().equals(ship)) {
+            resetSamples();
+            sendInput(Minecraft.getInstance(), activeShip, false);
+        }
+    }
+
+    static void tick(Minecraft game, @Nullable AssembledShipEntity ship, int cycles) {
+        if (activeShip != ship) {
+            if (activeShip != null && (ship == null || !activeShip.getUUID().equals(ship.getUUID()))) {
+                TARGETS.remove(activeShip.getUUID());
+            }
+            activeShip = ship;
+            resetSamples();
+        }
+        LOCAL_SHIPS.clear();
+        if (ship == null || game.level == null || !ModList.get().isLoaded("sable")) {
+            return;
+        }
+        var level = game.level;
+        var ownCenter = SableShipCamera.rendezvousCenter(ship, 1);
+        if (ownCenter == null) {
+            return;
+        }
+        boolean orbital = level.dimension().equals(BlockSpaceProgram.ORBITAL_SPACE);
+        for (var entity : level.entitiesForRendering()) {
+            if (entity != ship && entity instanceof AssembledShipEntity other && other.isFlyingShip() && !other.isRemoved()) {
+                var center = SableShipCamera.rendezvousCenter(other, 1);
+                if (center != null && (!orbital || OrbitalRegion.samePhysicsSlot(ownCenter, center))) {
+                    LOCAL_SHIPS.put(other.getUUID(), other);
+                }
+            }
+        }
+        var contacts = OrbitalRegionClient.contacts(level);
+        if (cycles > 0 && game.screen == null) {
+            cycle(ship, contacts, cycles);
+        }
+        var target = target(ship.getUUID());
+        if (target == null || target.ship() == null) {
+            return;
+        }
+        if (LOCAL_SHIPS.containsKey(target.ship()) && RendezvousPing.available(game.player.connection)) {
+            updateLatency();
+        }
+        var raw = relative(ship, target.ship(), 1, contacts);
+        if (raw == null) {
+            if (++missingTicks >= CONTACT_GRACE_TICKS && !ClientOrbitalState.ships().containsKey(target.ship())) {
+                select(ship.getUUID(), null);
+            }
+            return;
+        }
+        missingTicks = 0;
+        long stamp = switch (raw.source()) {
+            case LOCAL -> level.getGameTime();
+            case CONTACT -> contacts.orbitTicks();
+            case ORBIT -> level.getGameTime() / 5;
+        };
+        if (sampleSource != raw.source()) {
+            VELOCITIES.clear();
+            sampleSource = raw.source();
+            lastSample = Long.MIN_VALUE;
+        }
+        if (lastSample != stamp) {
+            if (VELOCITIES.size() == VELOCITY_SAMPLES) {
+                VELOCITIES.removeFirst();
+            }
+            VELOCITIES.addLast(raw.velocity());
+            lastSample = stamp;
+        }
+    }
+
+    private static void updateLatency() {
+        long roundTrip = ROUND_TRIP_NANOS.getAndSet(0);
+        if (roundTrip > 0) {
+            pingNanos = 0;
+            if (ROUND_TRIPS.size() == VELOCITY_SAMPLES) {
+                ROUND_TRIPS.removeFirst();
+            }
+            ROUND_TRIPS.addLast(roundTrip * 0.5e-9);
+            // The shortest recent round trip discounts queueing delays when projecting an interpolated pose.
+            poseLeadSeconds = Math.clamp(ROUND_TRIPS.stream().mapToDouble(Double::doubleValue).min().orElse(0),
+                    0, MAX_POSE_LEAD_SECONDS);
+        }
+        if (++pingTicks >= PING_INTERVAL && (pingNanos == 0 || System.nanoTime() - pingNanos >= 1_000_000_000)) {
+            pingTicks = 0;
+            pingNanos = System.nanoTime();
+            PacketDistributor.sendToServer(new RendezvousPing(pingNanos));
+        }
+    }
+
+    private static void resetSamples() {
+        sampleSource = null;
+        lastSample = Long.MIN_VALUE;
+        missingTicks = 0;
+        VELOCITIES.clear();
+    }
+
+    static Set<UUID> localShips() {
+        return LOCAL_SHIPS.keySet();
+    }
+
+    private static void cycle(AssembledShipEntity ship, @Nullable RegionContacts contacts, int cycles) {
+        var candidates = new HashSet<>(LOCAL_SHIPS.keySet());
+        if (contacts != null) {
+            contacts.ships().forEach(contact -> candidates.add(contact.id()));
+        }
+        candidates.remove(ship.getUUID());
+        var ordered = new ArrayList<Candidate>(candidates.size());
+        for (UUID id : candidates) {
+            var reading = relative(ship, id, 1, contacts);
+            if (reading != null) {
+                ordered.add(new Candidate(id, reading.separation().lengthSqr()));
+            }
+        }
+        ordered.sort(Comparator.comparingDouble(Candidate::distanceSquared).thenComparing(Candidate::id));
+        var current = target(ship.getUUID());
+        var ids = ordered.stream().map(Candidate::id).toList();
+        int selected = current == null || current.ship() == null ? -1 : ids.indexOf(current.ship());
+        int next = (selected + cycles) % (ids.size() + 1);
+        select(ship.getUUID(), next == ids.size() ? null : new Contact(null, ids.get(next)));
+    }
+
+    static boolean sendInput(Minecraft game, AssembledShipEntity ship, boolean cycle) {
+        if (game.player == null || !ship.isPilot(game.player) || !RendezvousInput.available(game.player.connection)) {
+            return false;
+        }
+        var target = target(ship.getUUID());
+        var reading = cycle ? reading(ship, 1, true) : null;
+        var ports = reading == null || reading.docking() == null ? null : reading.docking().pair();
+        PacketDistributor.sendToServer(new RendezvousInput(ship.getId(), cycle,
+                Optional.ofNullable(target == null ? null : target.ship()), Optional.ofNullable(ports)));
+        return true;
+    }
+
+    @Nullable
+    static Reading reading(AssembledShipEntity ship, float partialTick, boolean measurePorts) {
+        var contact = target(ship.getUUID());
+        if (contact == null || contact.ship() == null || !ModList.get().isLoaded("sable")
+                || !(ship.level() instanceof ClientLevel level)) {
+            return null;
+        }
+        var raw = relative(ship, contact.ship(), partialTick, OrbitalRegionClient.contacts(level));
+        if (raw == null) {
+            return null;
+        }
+        var velocity = raw.velocity();
+        double speed = velocity.length();
+        if (sampleSource == raw.source() && !VELOCITIES.isEmpty()) {
+            velocity = Vec3.ZERO;
+            speed = 0;
+            for (var sample : VELOCITIES) {
+                velocity = velocity.add(sample);
+                speed += sample.length();
+            }
+            velocity = velocity.scale(1.0 / VELOCITIES.size());
+            speed /= VELOCITIES.size();
+        }
+        ShipDocking.Approach docking = null;
+        if (measurePorts && raw.peer() != null && raw.separation().lengthSqr() <= DOCKING_RANGE_SQUARED) {
+            docking = ShipDocking.approach(raw.own(), raw.peer(), WorldWrapping.in(level),
+                    ship.aligningPorts(contact.ship()));
+        }
+        return new Reading(contact.label(), raw.separation(), velocity, speed, docking);
+    }
+
+    @Nullable
+    private static Relative relative(AssembledShipEntity ship, UUID id, float partialTick, @Nullable RegionContacts contacts) {
+        var own = SableShipCamera.dockingCraft(ship, partialTick);
+        if (own == null) {
+            return null;
+        }
+        var entity = LOCAL_SHIPS.get(id);
+        var peer = entity == null ? null : SableShipCamera.dockingCraft(entity, partialTick);
+        if (peer != null) {
+            own = own.extrapolate(poseLeadSeconds);
+            peer = peer.extrapolate(poseLeadSeconds);
+            return new Relative(WorldWrapping.in(ship.level()).delta(own.center(), peer.center()),
+                    own.velocity().subtract(peer.velocity()), own, peer, Source.LOCAL);
+        }
+        var system = ClientOrbitalState.system();
+        double now = ClientOrbitalState.orbitSeconds(partialTick);
+        OrbitalState target = null;
+        Source source = Source.ORBIT;
+        double elapsed = 0;
+        if (contacts != null) {
+            elapsed = Math.clamp(now - contacts.orbitTicks() / (double) OrbitalSavedData.TICKS_PER_SECOND, 0, 0.5);
+            for (var sample : contacts.ships()) {
+                if (id.equals(sample.id())) {
+                    var state = sample.state();
+                    target = new OrbitalState(state.position().add(state.velocity().scale(elapsed)), state.velocity());
+                    source = Source.CONTACT;
+                    break;
+                }
+            }
+        }
+        if (target == null) {
+            var stored = ClientOrbitalState.ships().get(id);
+            if (stored == null) {
+                return null;
+            }
+            target = system.absoluteState(stored.orbit(), now);
+        }
+
+        var level = (ClientLevel) ship.level();
+        var view = PlanetSkyClient.orbitalViewIn(level);
+        if (view != null) {
+            var origin = system.absoluteState(view.reference().orElseThrow(), now);
+            var separation = OrbitalRegion.toLocal(target.position().subtract(origin.position()))
+                    .subtract(own.center().subtract(view.regionOrigin()));
+            var velocity = own.velocity().subtract(OrbitalRegion.toLocal(target.velocity().subtract(origin.velocity())));
+            return remoteRelative(level, id, own, separation, velocity, source, OrbitalRegion.toInertialRotation().conjugate(), elapsed);
+        }
+        var live = ClientOrbitalState.liveShip();
+        if (live == null || !ship.getUUID().equals(live.sample().ship()) || !level.dimension().location().equals(live.center())) {
+            return null;
+        }
+        var sample = live.sample();
+        var body = system.body(live.center());
+        var position = live.position(system, now);
+        var frame = PlanetFrame.atOrbit(system, body, 0, position.subtract(system.bodyState(body.id(), now).position()), now);
+        return remoteRelative(level, id, own, frame.toDimensionDirection(target.position().subtract(position)),
+                frame.toDimensionDirection(sample.state().velocity().subtract(target.velocity())), source,
+                frame.dimensionToInertialRotation().conjugate(), elapsed);
+    }
+
+    private static Relative remoteRelative(ClientLevel level, UUID id, ShipDocking.Craft own, Vec3 separation, Vec3 velocity,
+            Source source, Quaterniondc inertialToFrame, double elapsed) {
+        var pose = source == Source.CONTACT ? OrbitalRegionClient.dockingPose(level, id) : null;
+        var peer = pose == null ? null : pose.inFrame(own.center().add(separation), own.velocity().subtract(velocity),
+                inertialToFrame, elapsed);
+        return new Relative(separation, velocity, own, peer, source);
+    }
+
+    static void addHudLines(List<Component> lines, AssembledShipEntity ship, float partialTick) {
+        var reading = reading(ship, partialTick, true);
+        if (reading == null) {
+            return;
+        }
+        lines.add(text("target", reading.label(), number(reading.separation().length()), number(reading.speed()),
+                number(reading.closingSpeed())));
+        if (reading.docking() == null) {
+            return;
+        }
+        var dock = reading.docking().reading();
+        var configured = DockingLimits.configured();
+        var threshold = configured == null ? limits : configured;
+        double distance = threshold == null ? -1 : threshold.distance();
+        double speed = threshold == null ? -1 : threshold.speed();
+        double angle = threshold == null ? -1 : threshold.angle();
+        lines.add(text("docking_position", colored(dock.lateralU(), Math.abs(dock.lateralU()) <= distance),
+                colored(dock.lateralV(), Math.abs(dock.lateralV()) <= distance),
+                colored(dock.axial(), Math.abs(dock.axial()) <= distance)));
+        lines.add(text("docking_alignment", colored(dock.closing(), dock.speed() <= speed),
+                colored(dock.angleDegrees(), dock.angleDegrees() <= angle)));
+    }
+
+    private static Component text(String key, Object... args) {
+        return Component.translatable("flight.blockspaceprogram.rendezvous." + key, args);
+    }
+
+    private static Component colored(double value, boolean withinLimit) {
+        return Component.literal(number(value)).withStyle(withinLimit ? ChatFormatting.GREEN : ChatFormatting.WHITE);
+    }
+
+    private static String number(double value) {
+        return String.format(Locale.ROOT, "%.2f", Math.abs(value) < 0.005 ? 0 : value);
+    }
+
+    record Reading(Component label, Vec3 separation, Vec3 velocity, double speed, @Nullable ShipDocking.Approach docking) {
+        double closingSpeed() {
+            return velocity.dot(separation.normalize());
+        }
+    }
+
+    private record Relative(Vec3 separation, Vec3 velocity, ShipDocking.Craft own, @Nullable ShipDocking.Craft peer,
+                            Source source) {}
+
+    private record Candidate(UUID id, double distanceSquared) {}
+
+    private enum Source { LOCAL, CONTACT, ORBIT }
+}

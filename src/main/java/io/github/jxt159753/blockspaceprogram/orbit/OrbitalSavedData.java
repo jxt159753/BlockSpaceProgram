@@ -3,6 +3,8 @@ package io.github.jxt159753.blockspaceprogram.orbit;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import io.github.jxt159753.blockspaceprogram.assembly.OrbitalShipPropulsion;
+import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.PortLayout;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.Propellant;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControls;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipRemoval;
@@ -44,6 +46,7 @@ public final class OrbitalSavedData extends SavedData {
     // Drafts and physics setpoints are session state. Only armed burns belong in the save.
     private final Map<UUID, ManeuverNode> maneuverDrafts = new HashMap<>();
     private final Map<UUID, ShipFlightControls> handoffControls = new HashMap<>();
+    private final Map<UUID, CachedPorts> dockingPorts = new HashMap<>();
     private final Set<UUID> activeShips = new HashSet<>();
     private final Set<UUID> changes = new HashSet<>();
     private Set<UUID> lastChanges = Set.of();
@@ -123,12 +126,31 @@ public final class OrbitalSavedData extends SavedData {
     }
 
     @Nullable
+    PortLayout dockingPorts(HolderLookup.Provider registries, OrbitingShip ship) {
+        var cached = dockingPorts.get(ship.id());
+        if (cached == null || cached.ship() != ship) {
+            PortLayout layout = null;
+            try {
+                layout = SableShipFlight.savedPortLayout(registries, ship.shipData());
+            } catch (RuntimeException error) {
+                LOGGER.warn("Ignoring invalid docking geometry for ship {}", ship.id(), error);
+            }
+            cached = new CachedPorts(ship, layout);
+            dockingPorts.put(ship.id(), cached);
+        }
+        return cached.layout();
+    }
+
+    private record CachedPorts(OrbitingShip ship, @Nullable PortLayout layout) {}
+
+    @Nullable
     public OrbitingShip remove(UUID id) {
         OrbitingShip removed = ships.remove(id);
         if (removed != null) {
             activeShips.remove(id);
             maneuverDrafts.remove(id);
             handoffControls.remove(id);
+            dockingPorts.remove(id);
             changes.add(id);
             setDirty();
         }

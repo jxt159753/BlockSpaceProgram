@@ -1,7 +1,14 @@
 package io.github.jxt159753.blockspaceprogram.orbit;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.RendezvousInput;
 import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.Craft;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.Port;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.PortLayout;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipRemoval;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipRemoveEvent.Source;
 import io.github.jxt159753.blockspaceprogram.client.ClientOrbitalState;
@@ -10,6 +17,7 @@ import io.github.jxt159753.blockspaceprogram.client.OrbitalRegionClient;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSavedData.ManeuverFailure;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSavedData.ManeuverResult;
 import io.netty.buffer.ByteBuf;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -19,7 +27,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
@@ -43,6 +53,9 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
+import org.joml.Quaterniond;
+import org.joml.Quaterniondc;
+import org.joml.Vector3d;
 
 public final class OrbitalNetworking {
     static final int TRAJECTORY_INTERVAL = 4;
@@ -62,6 +75,7 @@ public final class OrbitalNetworking {
         ShipRemoval.setOrbitalCleanup((server, ship) -> OrbitalSavedData.get(server).remove(ship));
         if (ModList.get().isLoaded("sable")) {
             SableShipFlight.setOrbitClock(server -> OrbitalSavedData.get(server).orbitTicks());
+            SableShipFlight.setOrbitalTargetResolver(OrbitalRendezvous::resolve);
             NeoForge.EVENT_BUS.addListener(OrbitalTimeWarp::register);
             NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onDimensionChange);
             NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onStopping);
@@ -101,6 +115,8 @@ public final class OrbitalNetworking {
                 (payload, context) -> OrbitalMapClient.receiveResult(payload.id(), payload.result()));
         registrar.playToClient(RegionContacts.TYPE, RegionContacts.CODEC,
                 (payload, context) -> OrbitalRegionClient.receiveContacts(payload));
+        registrar.optional().playToClient(DockingPose.TYPE, DockingPose.CODEC,
+                (payload, context) -> OrbitalRegionClient.receiveDockingPose(payload));
         registrar.playToServer(ManeuverCommand.TYPE, ManeuverCommand.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) {
                 handleCommand(player, payload);
@@ -233,10 +249,18 @@ public final class OrbitalNetworking {
         }
 
         boolean showAll = OrbitalTimeWarp.isPrivateWorld(server);
-        var contacts = region != null && !space.players().isEmpty()
-                && (warped || data.orbitTicks() % OrbitalRegion.CONTACT_INTERVAL == 0) ? region.contacts(data) : null;
+        List<Contact> contacts = null;
+        if (region != null && (warped || data.orbitTicks() % OrbitalRegion.CONTACT_INTERVAL == 0)
+                && (!space.players().isEmpty() || players.stream().anyMatch(player ->
+                        player.getVehicle() instanceof AssembledShipEntity && RendezvousInput.available(player.connection)))) {
+            contacts = new ArrayList<>(region.contacts(data));
+            for (var ship : data.ships()) {
+                contacts.add(new Contact(ship.id(), data.system().absoluteState(ship.orbit(), data.orbitSeconds())));
+            }
+        }
         boolean sendTrajectories = sable && server.getTickCount() % TRAJECTORY_INTERVAL == 0;
         var updates = new HashMap<UUID, ShipUpdate>();
+        var dockingPoses = new HashMap<UUID, Optional<DockingPose>>();
         for (ServerPlayer player : players) {
             var position = region == null || player.serverLevel() != space ? null : region.observerPosition(player, data);
             var center = position == null ? player.level().dimension().location()
@@ -249,19 +273,40 @@ public final class OrbitalNetworking {
                                 Optional.of(OrbitalShipView.of(ship, server.registryAccess()))));
                 PacketDistributor.sendToPlayer(player, update);
             });
-            if (contacts != null && position != null) {
+            boolean sendTrajectory = sendTrajectories && NetworkRegistry.hasChannel(player.connection, TrajectoryUpdate.TYPE.id());
+            var sample = sendTrajectory || contacts != null && position == null && RendezvousInput.available(player.connection)
+                    ? FlightTrajectory.sample(player, data, region) : null;
+            var observation = position == null && sample != null ? sample.state().position() : position;
+            if (contacts != null && observation != null) {
                 var nearby = showAll ? contacts : contacts.stream().filter(contact -> contact.state().position()
-                        .distanceToSqr(position) <= OrbitalRegion.CONTACT_RANGE * OrbitalRegion.CONTACT_RANGE).toList();
+                        .distanceToSqr(observation) <= OrbitalRegion.CONTACT_RANGE * OrbitalRegion.CONTACT_RANGE).toList();
                 PacketDistributor.sendToPlayer(player, new RegionContacts(data.orbitTicks(), nearby));
+                if (player.getVehicle() instanceof AssembledShipEntity own && !own.dockingPorts().isEmpty()
+                        && NetworkRegistry.hasChannel(player.connection, DockingPose.TYPE.id())) {
+                    sendDockingPoses(player, own, data, space, region, observation, nearby, dockingPoses);
+                }
             }
-            if (sendTrajectories && NetworkRegistry.hasChannel(player.connection, TrajectoryUpdate.TYPE.id())) {
-                var sample = FlightTrajectory.sample(player, data, region);
+            if (sendTrajectory) {
                 if (sample != null) {
                     LIVE_TRAJECTORIES.add(player.connection);
                     PacketDistributor.sendToPlayer(player, new TrajectoryUpdate(Optional.of(sample)));
                 } else if (LIVE_TRAJECTORIES.remove(player.connection)) {
                     PacketDistributor.sendToPlayer(player, new TrajectoryUpdate(Optional.empty()));
                 }
+            }
+        }
+    }
+
+    private static void sendDockingPoses(ServerPlayer player, AssembledShipEntity own, OrbitalSavedData data,
+            ServerLevel space, OrbitalRegion region, Vec3 observation, List<Contact> nearby,
+            Map<UUID, Optional<DockingPose>> dockingPoses) {
+        var ownState = own.level() == space ? region.absoluteShipState(own, data) : null;
+        Vec3 center = ownState == null ? observation : ownState.position();
+        for (var contact : nearby) {
+            if (!contact.id().equals(own.getUUID()) && contact.state().position().distanceToSqr(center)
+                    <= ShipDocking.READING_RANGE * ShipDocking.READING_RANGE) {
+                dockingPoses.computeIfAbsent(contact.id(), id -> Optional.ofNullable(OrbitalRendezvous.dockingPose(data, space, id)))
+                        .ifPresent(pose -> PacketDistributor.sendToPlayer(player, pose));
             }
         }
     }
@@ -285,6 +330,65 @@ public final class OrbitalNetworking {
 
         @Override
         public Type<RegionContacts> type() {
+            return TYPE;
+        }
+    }
+
+    /** Port geometry for contacts whose Sable plot is unavailable to the observer. */
+    public record DockingPose(long orbitTicks, UUID id, boolean piloted, Quaterniond orientation, Vec3 angularVelocity,
+                              PortLayout layout) implements CustomPacketPayload {
+        private static final Type<DockingPose> TYPE = payloadType("orbital_docking_pose");
+        private static final StreamCodec<FriendlyByteBuf, Port> PORT_CODEC = StreamCodec.of((buf, port) -> {
+            buf.writeVarInt(port.key().node());
+            buf.writeVarInt(port.key().marker());
+            Contact.VECTOR_CODEC.encode(buf, port.center());
+            buf.writeEnum(port.normal());
+            buf.writeEnum(port.tangent());
+            buf.writeVarInt(port.size());
+        }, buf -> {
+            int node = buf.readVarInt();
+            int marker = buf.readVarInt();
+            var center = Contact.VECTOR_CODEC.decode(buf);
+            var normal = buf.readEnum(Direction.class);
+            var tangent = buf.readEnum(Direction.class);
+            return new Port(new ShipDesign.Endpoint(node, marker, normal, center), center, normal, tangent, buf.readVarInt());
+        });
+        private static final StreamCodec<FriendlyByteBuf, List<Port>> PORTS_CODEC = PORT_CODEC.apply(
+                ByteBufCodecs.list(ShipDesign.MAX_FLIGHT_LAYOUT_BYTES / 24));
+        private static final StreamCodec<FriendlyByteBuf, DockingPose> CODEC = StreamCodec.of((buf, pose) -> {
+            buf.writeVarLong(pose.orbitTicks);
+            buf.writeUUID(pose.id);
+            buf.writeBoolean(pose.piloted);
+            buf.writeDouble(pose.orientation.x);
+            buf.writeDouble(pose.orientation.y);
+            buf.writeDouble(pose.orientation.z);
+            buf.writeDouble(pose.orientation.w);
+            Contact.VECTOR_CODEC.encode(buf, pose.angularVelocity);
+            buf.writeDouble(pose.layout.mass());
+            buf.writeBoolean(pose.layout.hull());
+            Contact.VECTOR_CODEC.encode(buf, pose.layout.localCenter());
+            PORTS_CODEC.encode(buf, pose.layout.ports());
+        }, buf -> new DockingPose(buf.readVarLong(), buf.readUUID(), buf.readBoolean(),
+                new Quaterniond(buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readDouble()),
+                Contact.VECTOR_CODEC.decode(buf), new PortLayout(buf.readDouble(), buf.readBoolean(),
+                        Contact.VECTOR_CODEC.decode(buf), PORTS_CODEC.decode(buf))));
+
+        public Craft inFrame(Vec3 center, Vec3 velocity, Quaterniondc inertialToFrame, double elapsed) {
+            var pose = new Quaterniond(orientation);
+            double speed = angularVelocity.length();
+            if (speed > 0 && elapsed > 0) {
+                pose.premul(new Quaterniond().rotateAxis(speed * elapsed, angularVelocity.x, angularVelocity.y, angularVelocity.z));
+            }
+            pose.premul(inertialToFrame).normalize();
+            var localCenter = layout.localCenter();
+            var arm = pose.transform(new Vector3d(localCenter.x, localCenter.y, localCenter.z));
+            var angular = inertialToFrame.transform(new Vector3d(angularVelocity.x, angularVelocity.y, angularVelocity.z));
+            return new Craft(id, piloted, layout.mass(), layout.hull(), center, center.subtract(arm.x, arm.y, arm.z),
+                    velocity, new Vec3(angular.x, angular.y, angular.z), pose, layout.ports());
+        }
+
+        @Override
+        public Type<DockingPose> type() {
             return TYPE;
         }
     }

@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.RendezvousInput;
 import io.github.jxt159753.blockspaceprogram.assembly.ParachuteDeployment;
 import io.github.jxt159753.blockspaceprogram.assembly.ParachuteDeployment.Phase;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightInput;
@@ -50,6 +51,7 @@ public final class ShipFlightClient {
     private static final KeyMapping TOGGLE_ENGINES_KEY = new KeyMapping("key.blockspaceprogram.toggle_engines",
             FlightKeyContext.PILOT, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, "key.categories.blockspaceprogram");
     private static final KeyMapping ATTITUDE_KEY = key("cycle_attitude", GLFW.GLFW_KEY_J);
+    private static final KeyMapping TARGET_KEY = key("cycle_target", GLFW.GLFW_KEY_RIGHT_BRACKET);
     private static final KeyMapping ALIGN_MANEUVER_KEY = new KeyMapping("key.blockspaceprogram.align_maneuver",
             FlightKeyContext.PILOT, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F7, "key.categories.blockspaceprogram");
     private static final KeyMapping THROTTLE_MODE_KEY = key("cycle_throttle", GLFW.GLFW_KEY_K);
@@ -76,6 +78,7 @@ public final class ShipFlightClient {
         event.register(CUTOFF_KEY);
         event.register(TOGGLE_ENGINES_KEY);
         event.register(ATTITUDE_KEY);
+        event.register(TARGET_KEY);
         event.register(ALIGN_MANEUVER_KEY);
         event.register(THROTTLE_MODE_KEY);
         event.register(TRANSLATE_LEFT_KEY);
@@ -105,6 +108,8 @@ public final class ShipFlightClient {
         boolean toggleRcs = TOGGLE_RCS_KEY.consumeClick();
         boolean toggleLandingLegs = LANDING_LEGS_KEY.consumeClick();
         boolean alignManeuver = ALIGN_MANEUVER_KEY.consumeClick();
+        int cycleAttitude = consumePresses(ATTITUDE_KEY);
+        int cycleTarget = consumePresses(TARGET_KEY);
         if (!FlightKeyContext.PILOT.isActive()) {
             TOGGLE_ENGINES_KEY.setDown(false);
             LANDING_LEGS_KEY.setDown(false);
@@ -118,18 +123,27 @@ public final class ShipFlightClient {
         if (game.player == null || !(game.player.getVehicle() instanceof AssembledShipEntity ship) || !ship.isFlyingShip()) {
             cancelHandoffStage();
             ClientManeuver.tick(game, null);
+            ClientRendezvous.tick(game, null, 0);
             return;
         }
         ClientManeuver.tick(game, ship.isPilot(game.player) ? ship : null);
+        ClientRendezvous.tick(game, ship, cycleTarget);
         var options = game.options;
         int keys = 0;
         if (game.screen == null) {
+            boolean rendezvousInput = RendezvousInput.available(game.player.connection);
+            if (rendezvousInput && !alignManeuver && !ALIGN_MANEUVER_KEY.isDown()) {
+                for (int press = 0; press < cycleAttitude; press++) {
+                    ClientRendezvous.sendInput(game, ship, true);
+                }
+            }
             keys = flag(options.keyUp, PITCH_UP) | flag(options.keyDown, PITCH_DOWN)
                     | flag(options.keyLeft, YAW_LEFT) | flag(options.keyRight, YAW_RIGHT)
                     | flag(ROLL_LEFT_KEY, ROLL_LEFT) | flag(ROLL_RIGHT_KEY, ROLL_RIGHT)
                     | flag(THROTTLE_UP_KEY, THROTTLE_UP) | flag(THROTTLE_DOWN_KEY, THROTTLE_DOWN) | flag(CUTOFF_KEY, CUTOFF)
                     | (toggleEngines ? TOGGLE_ENGINES : 0) | flag(TOGGLE_ENGINES_KEY, TOGGLE_ENGINES)
-                    | flag(options.keyJump, STAGE) | flag(ATTITUDE_KEY, CYCLE_ATTITUDE) | flag(THROTTLE_MODE_KEY, CYCLE_THROTTLE)
+                    | flag(options.keyJump, STAGE) | (rendezvousInput ? 0 : flag(ATTITUDE_KEY, CYCLE_ATTITUDE))
+                    | flag(THROTTLE_MODE_KEY, CYCLE_THROTTLE)
                     | (alignManeuver ? ALIGN_MANEUVER : 0) | flag(ALIGN_MANEUVER_KEY, ALIGN_MANEUVER)
                     | flag(TRANSLATE_LEFT_KEY, TRANSLATE_LEFT) | flag(TRANSLATE_RIGHT_KEY, TRANSLATE_RIGHT)
                     | flag(TRANSLATE_UP_KEY, TRANSLATE_UP) | flag(TRANSLATE_DOWN_KEY, TRANSLATE_DOWN)
@@ -163,17 +177,23 @@ public final class ShipFlightClient {
     }
 
     @SubscribeEvent
-    public static void discardThrottleKeyRepeat(InputEvent.Key event) {
+    public static void discardRepeatedClicks(InputEvent.Key event) {
         if (event.getAction() != GLFW.GLFW_REPEAT || Minecraft.getInstance().screen != null) {
             return;
         }
-        // Minecraft records OS key repeats as clicks. The server controls the hold timing.
+        // Minecraft also records OS key repeats as clicks.
         var key = InputConstants.getKey(event.getKey(), event.getScanCode());
         if (THROTTLE_UP_KEY.isActiveAndMatches(key)) {
             THROTTLE_UP_KEY.consumeClick();
         }
         if (THROTTLE_DOWN_KEY.isActiveAndMatches(key)) {
             THROTTLE_DOWN_KEY.consumeClick();
+        }
+        if (ATTITUDE_KEY.isActiveAndMatches(key)) {
+            ATTITUDE_KEY.consumeClick();
+        }
+        if (TARGET_KEY.isActiveAndMatches(key)) {
+            TARGET_KEY.consumeClick();
         }
     }
 
@@ -208,6 +228,7 @@ public final class ShipFlightClient {
     @SubscribeEvent
     public static void disconnect(ClientPlayerNetworkEvent.LoggingOut event) {
         cancelHandoffStage();
+        ClientRendezvous.disconnect();
     }
 
     private static int flag(KeyMapping mapping, int key) {
@@ -327,6 +348,7 @@ public final class ShipFlightClient {
             if (maneuver != null) {
                 lines.add(maneuver);
             }
+            ClientRendezvous.addHudLines(lines, ship, partialTick);
             return new Hud(lines);
         }
     }

@@ -190,6 +190,16 @@ public final class OrbitalRegion {
                 SLOT_SPACING * Math.round(position.z / SLOT_SPACING));
     }
 
+    public static boolean samePhysicsSlot(Vec3 first, Vec3 second) {
+        return slotAt(first).equals(slotAt(second));
+    }
+
+    boolean samePhysicsRegion(AssembledShipEntity first, AssembledShipEntity second) {
+        var region = regionFor(first);
+        return region != null ? region == regionFor(second)
+                : regionFor(second) == null && samePhysicsSlot(first.dimensionCenter(), second.dimensionCenter());
+    }
+
     @Nullable
     private Vec3 nextSlotOrigin(ServerLevel space) {
         for (var region : regions.values()) {

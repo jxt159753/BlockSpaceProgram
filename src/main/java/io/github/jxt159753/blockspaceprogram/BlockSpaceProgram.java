@@ -340,6 +340,7 @@ public final class BlockSpaceProgram {
         NeoForge.EVENT_BUS.addListener(ConnectedHullBlock::chunkLoaded);
         modBus.addListener(NoseConeStyleNetworking::register);
         NeoForge.EVENT_BUS.addListener(AssemblyNetworking::syncTankMaterial);
+        NeoForge.EVENT_BUS.addListener(AssemblyNetworking::syncDockingLimits);
         NeoForge.EVENT_BUS.addListener(TankWallInteraction::inspect);
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
