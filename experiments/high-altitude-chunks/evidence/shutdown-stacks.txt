@@ -1,0 +1,20 @@
+Sample 1 — Server thread during stop
+java.lang.Thread.State: RUNNABLE
+at java.util.concurrent.CompletableFuture.postComplete(java.base@21.0.13.1/CompletableFuture.java:510)
+at java.util.concurrent.CompletableFuture.postFire(java.base@21.0.13.1/CompletableFuture.java:614)
+at java.util.concurrent.CompletableFuture$UniRun.tryFire(java.base@21.0.13.1/CompletableFuture.java:795)
+at java.util.concurrent.CompletableFuture$Completion.run(java.base@21.0.13.1/CompletableFuture.java:482)
+at net.minecraft.server.level.ChunkMap.processUnloads(minecraft@1.21.1/ChunkMap.java:519)
+at net.minecraft.server.level.ChunkMap.tick(minecraft@1.21.1/ChunkMap.java:475)
+at net.minecraft.server.level.ServerChunkCache.tick(minecraft@1.21.1/ServerChunkCache.java:329)
+at net.minecraft.server.MinecraftServer.stopServer(minecraft@1.21.1/MinecraftServer.java:619)
+
+Sample 2 — Server thread during stop
+java.lang.Thread.State: RUNNABLE
+at java.util.concurrent.ConcurrentLinkedDeque.unlink(java.base@21.0.13.1/ConcurrentLinkedDeque.java:417)
+at java.util.concurrent.ConcurrentLinkedDeque.pollFirst(java.base@21.0.13.1/ConcurrentLinkedDeque.java:921)
+at java.util.concurrent.ConcurrentLinkedDeque.poll(java.base@21.0.13.1/ConcurrentLinkedDeque.java:994)
+at net.minecraft.server.level.ChunkMap.processUnloads(minecraft@1.21.1/ChunkMap.java:517)
+at net.minecraft.server.level.ChunkMap.tick(minecraft@1.21.1/ChunkMap.java:475)
+at net.minecraft.server.level.ServerChunkCache.tick(minecraft@1.21.1/ServerChunkCache.java:329)
+at net.minecraft.server.MinecraftServer.stopServer(minecraft@1.21.1/MinecraftServer.java:619)

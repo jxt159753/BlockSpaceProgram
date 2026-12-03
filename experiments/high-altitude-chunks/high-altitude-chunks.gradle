@@ -1,0 +1,15 @@
+def experiment = 'experiments/high-altitude-chunks'
+sourceSets.main.java.srcDir "${experiment}/java"
+sourceSets.main.resources.srcDir "${experiment}/resources"
+
+tasks.named('generateModMetadata', ProcessResources) {
+    inputs.property('highAltitudeChunks', true)
+    doLast { task ->
+        new File(task.destinationDir, 'META-INF/neoforge.mods.toml')
+                .append('\n[[mixins]]\nconfig="bsp_high_altitude_chunks.mixins.json"\n', 'UTF-8')
+    }
+}
+
+tasks.named('jar', Jar) {
+    archiveClassifier = 'high-altitude-chunks'
+}
