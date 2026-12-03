@@ -18,6 +18,7 @@ public final class OrbitalShipPropulsion {
     private final ShipDesign.SourceNodes sourceNodes;
     private final double[] partFuel;
     private final double[] partElectric;
+    private final double[] electricCapacity;
     private final int[] groups;
     private final VacuumPropulsion propulsion;
     private final int stage;
@@ -31,10 +32,13 @@ public final class OrbitalShipPropulsion {
         int count = design.nodes().size();
         partFuel = new double[count];
         partElectric = new double[count];
+        electricCapacity = new double[count];
         groups = StagePerformance.tankGroups(design);
         double[] groupFuel = new double[count];
         var engines = new VacuumPropulsion.Builder(count);
+        boolean hasCommand = design.hasCommandNode();
         double dryMass = 0;
+        double generation = 0;
         for (ShipDesign.Branch branch : design.tree(Set.of())) {
             int index = branch.node();
             var node = design.nodes().get(index);
@@ -42,16 +46,19 @@ public final class OrbitalShipPropulsion {
             boolean damaged = damage.get(index);
             partFuel[index] = ShipPropellantData.initialAmount(saved.fuel(), count, index,
                     StagePerformance.fuelCapacity(node), damaged);
-            partElectric[index] = ShipPropellantData.initialAmount(saved.electric(), count, index,
-                    StagePerformance.electricCapacity(node), damaged);
+            electricCapacity[index] = damaged ? 0 : StagePerformance.electricCapacity(node);
+            partElectric[index] = ShipPropellantData.initialAmount(saved.electric(), count, index, electricCapacity[index], damaged);
             groupFuel[group] += partFuel[index];
             dryMass += node.dryMass();
-            if (!damaged && ShipFlightState.hasIgnited(node.engineStage(), stage)) {
-                StagePerformance.addVacuumEngines(engines, group, node);
+            if (!damaged) {
+                generation += node.generatorPower();
+                if (hasCommand && ShipFlightState.hasIgnited(node.engineStage(), stage)) {
+                    StagePerformance.addVacuumEngines(engines, group, node);
+                }
             }
         }
         propulsion = engines.build(ShipFlightState.flightDryMass(dryMass) + Arrays.stream(partFuel).sum(),
-                groupFuel, Arrays.stream(partElectric).sum());
+                groupFuel, Arrays.stream(partElectric).sum(), generation);
     }
 
     @Nullable
@@ -75,7 +82,7 @@ public final class OrbitalShipPropulsion {
     @Nullable
     public static OrbitalShipPropulsion read(HolderLookup.Provider registries, CompoundTag shipData) {
         ShipDesign design = readSavedLayout(registries, shipData);
-        if (design == null || !design.hasCommandNode()) {
+        if (design == null) {
             return null;
         }
         int stage = shipData.contains("FlightStage") ? Math.min(shipData.getInt("FlightStage"), design.stageCount() - 1) : -2;
@@ -106,10 +113,12 @@ public final class OrbitalShipPropulsion {
         double[] groupFuel = new double[groups.length];
         double dryMass = 0;
         double capacity = 0;
+        double generation = 0;
         for (int index = 0; index < groups.length; index++) {
             var node = design.nodes().get(index);
             dryMass += node.dryMass();
             if (!damage.get(index)) {
+                generation += node.generatorPower();
                 double tank = StagePerformance.fuelCapacity(node);
                 groupFuel[groups[index]] += tank;
                 capacity += tank;
@@ -124,7 +133,8 @@ public final class OrbitalShipPropulsion {
                 groupFuel[group] *= fill;
             }
         }
-        return engineGroups.build(ShipFlightState.flightDryMass(dryMass) + Arrays.stream(groupFuel).sum(), groupFuel, ship.electric());
+        return engineGroups.build(ShipFlightState.flightDryMass(dryMass) + Arrays.stream(groupFuel).sum(),
+                groupFuel, ship.electric(), generation);
     }
 
     private static boolean readFuelGroups(double[] fuel, @Nullable FuelTransfer.Reading reading) {
@@ -152,16 +162,40 @@ public final class OrbitalShipPropulsion {
         return landingLegs;
     }
 
+    public ShipFlightControl.Power power(double demand) {
+        return new ShipFlightControl.Power(Arrays.stream(partElectric).sum(), Arrays.stream(electricCapacity).sum(),
+                propulsion.generation(), demand);
+    }
+
+    public VacuumPropulsion.BurnSimulation startBurn() {
+        return propulsion.startBurn(Arrays.stream(electricCapacity).sum(), propulsion.generation(),
+                change -> ElectricalPower.balance(partElectric, electricCapacity, change));
+    }
+
+    public boolean canCharge() {
+        if (propulsion.generation() > 0) {
+            for (int index = 0; index < partElectric.length; index++) {
+                if (partElectric[index] < electricCapacity[index]) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Update only the charge in the most recent snapshot, which may have acquired new metadata. */
+    public void charge(CompoundTag updated, double seconds) {
+        ElectricalPower.balance(partElectric, electricCapacity, propulsion.generation() * seconds);
+        ShipPropellantData.writeElectric(updated, sourceNodes, partElectric);
+    }
+
     public CompoundTag afterBurn(VacuumPropulsion.Burn burn) {
         var fuel = new ListTag();
-        var electric = new ListTag();
-        double electricFraction = burn.electricFraction(propulsion.electric());
         for (int i = 0; i < partFuel.length; i++) {
             fuel.add(DoubleTag.valueOf(partFuel[i] * burn.fuelFraction(groups[i])));
-            electric.add(DoubleTag.valueOf(partElectric[i] * electricFraction));
         }
         var updated = shipData.copy();
-        var propellant = new ShipPropellantData(fuel, electric);
+        var propellant = new ShipPropellantData(fuel, ShipPropellantData.encode(partElectric));
         (sourceNodes == null ? propellant : propellant.inSourceOrder(sourceNodes)).write(updated);
         return updated;
     }

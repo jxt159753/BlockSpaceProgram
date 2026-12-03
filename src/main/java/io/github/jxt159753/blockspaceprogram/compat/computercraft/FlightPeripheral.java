@@ -125,6 +125,15 @@ public final class FlightPeripheral implements IPeripheral {
     }
 
     @LuaFunction(mainThread = true)
+    public final Map<String, Double> getPower() throws LuaException {
+        var power = orbitalControl().power();
+        if (power == null) {
+            throw new LuaException("No loaded ship is bound to this flight terminal");
+        }
+        return Map.of("stored", power.stored(), "capacity", power.capacity(), "generation", power.generation(), "demand", power.demand());
+    }
+
+    @LuaFunction(mainThread = true)
     public final Map<String, Object> getFuelTransfer() throws LuaException {
         var reading = boundFlight().fuelStatus();
         var result = new LinkedHashMap<String, Object>();

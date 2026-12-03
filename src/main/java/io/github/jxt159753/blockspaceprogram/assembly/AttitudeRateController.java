@@ -34,7 +34,15 @@ final class AttitudeRateController {
         }
     }
 
-    record Authority(Matrix3dc inertia, Quaterniondc pilotToShipRotation, double wheelTorque, JetTorque jets) {
+    record Authority(Matrix3dc inertia, Quaterniondc pilotToShipRotation, double wheelTorque, JetTorque jets, double wheelScale) {
+        Authority(Matrix3dc inertia, Quaterniondc pilotToShipRotation, double wheelTorque, JetTorque jets) {
+            this(inertia, pilotToShipRotation, wheelTorque, jets, 1);
+        }
+
+        Authority withWheelScale(double scale) {
+            return new Authority(inertia, pilotToShipRotation, wheelTorque, jets, scale);
+        }
+
         double along(Vector3dc pilotDirection) {
             if (pilotDirection.lengthSquared() == 0) {
                 return 0;
@@ -45,7 +53,8 @@ final class AttitudeRateController {
             if (required == 0) {
                 return 0;
             }
-            double available = wheelTorque + jets.along(torque.div(required));
+            double wheel = Math.min(wheelTorque, required * MAX_ACCELERATION) * wheelScale;
+            double available = wheel + jets.along(torque.div(required));
             return Math.min(MAX_ACCELERATION, available / required);
         }
 
@@ -67,6 +76,26 @@ final class AttitudeRateController {
                 }
             }
             return limit(acceleration);
+        }
+    }
+
+    /** The operational torque per axis includes the flight controller's acceleration cap. */
+    record WheelUsage(double watts, Matrix3dc inverseInertia, Quaterniondc pilotToShip, Vector3dc axisLimits) {
+        WheelUsage(double watts, Matrix3dc inverseInertia, Authority authority) {
+            this(watts, inverseInertia, authority.pilotToShipRotation(), wheelLimits(authority));
+        }
+
+        private static Vector3d wheelLimits(Authority authority) {
+            var wheel = new Authority(authority.inertia(), authority.pilotToShipRotation(), authority.wheelTorque(), JetTorque.NONE);
+            return new Vector3d(wheel.axis(0, 1), wheel.axis(1, 1), wheel.axis(2, 1));
+        }
+
+        double demand(Vector3dc torque) {
+            if (watts == 0 || torque.lengthSquared() == 0 || axisLimits.x() == 0 || axisLimits.y() == 0 || axisLimits.z() == 0) {
+                return 0;
+            }
+            var axes = pilotToShip.transformInverse(inverseInertia.transform(torque, new Vector3d()));
+            return ElectricalPower.wheelDemand(watts, axes.x / axisLimits.x(), axes.y / axisLimits.y(), axes.z / axisLimits.z());
         }
     }
 

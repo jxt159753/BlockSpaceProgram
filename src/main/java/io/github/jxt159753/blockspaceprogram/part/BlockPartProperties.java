@@ -25,7 +25,9 @@ public record BlockPartProperties(
         double electricPower,
         double impactResistance,
         double wheelTorque,
-        double controlPower) {
+        double controlPower,
+        double generatorPower,
+        double wheelPower) {
 
     static final double DEFAULT_DRAG_COEFFICIENT = 1.0;
     private static final double DEFAULT_MASS = 1.0;
@@ -48,7 +50,9 @@ public record BlockPartProperties(
             NON_NEGATIVE.optionalFieldOf("impact_resistance", DEFAULT_IMPACT_RESISTANCE)
                     .forGetter(BlockPartProperties::impactResistance),
             NON_NEGATIVE.optionalFieldOf("wheel_torque", 0.0).forGetter(BlockPartProperties::wheelTorque),
-            NON_NEGATIVE.optionalFieldOf("control_power", 0.0).forGetter(BlockPartProperties::controlPower)
+            NON_NEGATIVE.optionalFieldOf("control_power", 0.0).forGetter(BlockPartProperties::controlPower),
+            NON_NEGATIVE.optionalFieldOf("generator_power", 0.0).forGetter(BlockPartProperties::generatorPower),
+            NON_NEGATIVE.optionalFieldOf("wheel_power", 0.0).forGetter(BlockPartProperties::wheelPower)
     ).apply(instance, BlockPartProperties::new));
 
     private static final DataMapType<Block, BlockPartProperties> DATA_MAP = DataMapType.builder(
@@ -73,6 +77,13 @@ public record BlockPartProperties(
             double electricCapacity, double electricPower, double impactResistance, double wheelTorque) {
         this(mass, fuelCapacity, thrust, vacuumSpecificImpulse, seaLevelSpecificImpulse, dragCoefficient, heatResistance,
                 electricCapacity, electricPower, impactResistance, wheelTorque, 0);
+    }
+
+    public BlockPartProperties(double mass, Map<ResourceLocation, Double> fuelCapacity, double thrust,
+            double vacuumSpecificImpulse, double seaLevelSpecificImpulse, double dragCoefficient, double heatResistance,
+            double electricCapacity, double electricPower, double impactResistance, double wheelTorque, double controlPower) {
+        this(mass, fuelCapacity, thrust, vacuumSpecificImpulse, seaLevelSpecificImpulse, dragCoefficient, heatResistance,
+                electricCapacity, electricPower, impactResistance, wheelTorque, controlPower, 0, 0);
     }
 
     public static void register(RegisterDataMapTypesEvent event) {

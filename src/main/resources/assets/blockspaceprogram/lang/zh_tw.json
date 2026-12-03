@@ -460,7 +460,7 @@
   "map.blockspaceprogram.stage_shortfall": "目前級缺少 %s m/s",
   "map.blockspaceprogram.no_propulsion_estimate": "暫無推進資料",
   "map.blockspaceprogram.burn": "%s s · %s kg · %s",
-  "map.blockspaceprogram.propellant": "%s kg 燃料 · %s",
+  "map.blockspaceprogram.propellant": "%s kg 燃料 · %s · 發電 %s W",
   "map.blockspaceprogram.result.queued": "已安排點火",
   "map.blockspaceprogram.result.canceled": "已取消點火",
   "map.blockspaceprogram.result.forbidden": "需要主機玩家或管理員權限",

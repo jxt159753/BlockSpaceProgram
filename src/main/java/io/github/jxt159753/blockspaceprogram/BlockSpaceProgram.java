@@ -39,6 +39,7 @@ import io.github.jxt159753.blockspaceprogram.orbit.BenchmarkNetworking;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalNetworking;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import io.github.jxt159753.blockspaceprogram.part.BakingTableBlock;
+import io.github.jxt159753.blockspaceprogram.part.BatteryBlock;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
 import io.github.jxt159753.blockspaceprogram.part.CommandSeatBlock;
 import io.github.jxt159753.blockspaceprogram.part.CombustionChamberBlock;
@@ -61,6 +62,7 @@ import io.github.jxt159753.blockspaceprogram.part.NoseConeStyles;
 import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartTemplate;
 import io.github.jxt159753.blockspaceprogram.part.PartTemplateRecipe;
+import io.github.jxt159753.blockspaceprogram.part.RadioisotopeGeneratorBlock;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import io.github.jxt159753.blockspaceprogram.part.RcsQuadBlock;
 import io.github.jxt159753.blockspaceprogram.part.SeparatorTankBlock;
@@ -174,6 +176,11 @@ public final class BlockSpaceProgram {
             "command_seat", CommandSeatBlock::new, BlockBehaviour.Properties.of().strength(2.0F).sound(SoundType.METAL));
     public static final DeferredBlock<Block> PROBE_CORE = BLOCKS.registerSimpleBlock(
             "probe_core", BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
+    public static final DeferredBlock<BatteryBlock> BATTERY = BLOCKS.registerBlock("battery", BatteryBlock::new,
+            BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
+    public static final DeferredBlock<RadioisotopeGeneratorBlock> RADIOISOTOPE_GENERATOR = BLOCKS.registerBlock(
+            "radioisotope_generator", RadioisotopeGeneratorBlock::new,
+            BlockBehaviour.Properties.of().strength(3.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion());
     public static final DeferredBlock<AssemblyTableBlock> ASSEMBLY_TABLE = BLOCKS.registerBlock(
             "assembly_table", AssemblyTableBlock::new, BlockBehaviour.Properties.of().strength(2.5F));
     public static final DeferredBlock<LaunchPadBlock> LAUNCH_PAD = BLOCKS.registerBlock(
@@ -273,6 +280,8 @@ public final class BlockSpaceProgram {
         registerPartBlockItem(BAKING_TABLE, 2);
         registerPartBlockItem(COMMAND_SEAT, 2);
         registerPartBlockItem(PROBE_CORE, 3);
+        registerPartBlockItem(BATTERY, 2);
+        registerPartBlockItem(RADIOISOTOPE_GENERATOR, 2);
         registerPartBlockItem(ASSEMBLY_TABLE, 2);
         registerPartBlockItem(LAUNCH_PAD, 2);
         registerPartBlockItem(FLIGHT_TERMINAL, 2);
@@ -297,6 +306,8 @@ public final class BlockSpaceProgram {
                     output.accept(BAKING_TABLE);
                     output.accept(COMMAND_SEAT);
                     output.accept(PROBE_CORE);
+                    output.accept(BATTERY);
+                    output.accept(RADIOISOTOPE_GENERATOR);
                     output.accept(STACK_INTERFACE);
                     output.accept(SEPARATION_INTERFACE);
                     output.accept(DOCKING_INTERFACE);

@@ -43,7 +43,9 @@ final class ShipFlightState {
     private final double[] fuel;
     private final double[] committedFuel;
     private final double[] electric;
+    private final double[] electricCapacity;
     private final double[] partWheelTorque;
+    private final double[] partWheelPower;
     private final double[] groupFuel;
     private final PropellantFlow supply;
     private final ImpactPart[] impactParts;
@@ -75,6 +77,7 @@ final class ShipFlightState {
     private long rcsSupplyTick = Long.MIN_VALUE;
     private List<ShipRcs.Thruster> suppliedRcs = List.of();
     private AttitudeRateController.JetTorque rcsTorque = AttitudeRateController.JetTorque.NONE;
+    private double demand;
 
     ShipFlightState(ShipDesign design, ShipPropellantData saved, BitSet savedDamage, int stage) {
         this(design, saved, savedDamage, stage, new BitSet());
@@ -87,7 +90,9 @@ final class ShipFlightState {
         landingLegs = new ShipLandingLegs(design, retractedLegs);
         fuel = new double[count];
         electric = new double[count];
+        electricCapacity = new double[count];
         partWheelTorque = new double[count];
+        partWheelPower = new double[count];
         groupFuel = new double[count];
         supply = new PropellantFlow(count);
         impactParts = new ImpactPart[count];
@@ -115,12 +120,13 @@ final class ShipFlightState {
             var impactCells = new ArrayList<GroundContact.Box>();
             var properties = node.properties();
             partWheelTorque[index] = properties == null ? 0 : properties.wheelTorque();
+            partWheelPower[index] = properties == null ? 0 : properties.wheelPower();
             int group = groups[index];
             double capacity = StagePerformance.fuelCapacity(node);
             capacities[index] = capacity;
             fuel[index] = ShipPropellantData.initialAmount(saved.fuel(), count, index, capacity, isDamaged(index));
-            electric[index] = ShipPropellantData.initialAmount(saved.electric(), count, index,
-                    StagePerformance.electricCapacity(node), isDamaged(index));
+            electricCapacity[index] = isDamaged(index) ? 0 : StagePerformance.electricCapacity(node);
+            electric[index] = ShipPropellantData.initialAmount(saved.electric(), count, index, electricCapacity[index], isDamaged(index));
 
             if (node.shell() != null) {
                 shells.set(index);
@@ -505,6 +511,32 @@ final class ShipFlightState {
         return torque;
     }
 
+    double wheelPower() {
+        int seats = ShipNodeBits.workingCount(seatedNodes, damagedParts);
+        double power = seats * ShipServerConfig.COMMAND_POD_WHEEL_POWER.get();
+        for (int node = damagedParts.nextClearBit(0); node < partWheelPower.length; node = damagedParts.nextClearBit(node + 1)) {
+            power += partWheelPower[node];
+        }
+        return power;
+    }
+
+    double generation() {
+        double watts = 0;
+        for (int node = damagedParts.nextClearBit(0); node < electric.length; node = damagedParts.nextClearBit(node + 1)) {
+            watts += design.nodes().get(node).generatorPower();
+        }
+        return watts;
+    }
+
+    ShipFlightControl.Power power() {
+        return new ShipFlightControl.Power(remainingElectric(), Arrays.stream(electricCapacity).sum(), generation(), demand);
+    }
+
+    void charge(double generation, double seconds) {
+        ElectricalPower.balance(electric, electricCapacity, generation * seconds);
+        demand = 0;
+    }
+
     /** Callers inspect these bits or take a snapshot before retaining them. */
     BitSet damagedParts() {
         return damagedParts;
@@ -592,6 +624,7 @@ final class ShipFlightState {
             hits.add(new DamagedNode(part, fuel[part], impact == null ? null : impact.point()));
             pendingImpacts[part] = null;
             electric[part] = 0;
+            electricCapacity[part] = 0;
             setFuel(part, 0);
         }
         pendingDamage.clear();
@@ -647,22 +680,6 @@ final class ShipFlightState {
         return Arrays.stream(electric).sum();
     }
 
-    boolean supplyControlPower(double joules) {
-        double charge = remainingElectric();
-        if (charge == 0) {
-            return false;
-        }
-        double fraction = Math.max(0, 1 - joules / charge);
-        scaleElectric(fraction);
-        return fraction > 0;
-    }
-
-    private void scaleElectric(double fraction) {
-        for (int part = 0; part < electric.length; part++) {
-            electric[part] *= fraction;
-        }
-    }
-
     ShipPropellantData savePropellant() {
         return new ShipPropellantData(ShipPropellantData.encode(fuel), ShipPropellantData.encode(electric));
     }
@@ -674,13 +691,19 @@ final class ShipFlightState {
         }
     }
 
-    Vector3d availableThrust() {
+    Vector3d availableThrust(double control) {
         var thrust = new Vector3d();
         collectGroupFuel();
-        boolean powered = remainingElectric() > 0;
+        double draw = 0;
         for (Engine engine : engines) {
-            if (ignited(engine) && groupFuel[engine.group] > 0 && (powered || engine.spec.electricPower() == 0)) {
-                thrust.fma(engine.spec.performance().thrust(), engine.direction);
+            if (ignited(engine) && groupFuel[engine.group] > 0) {
+                draw += engine.spec.electricPower();
+            }
+        }
+        double scale = ElectricalPower.allocate(remainingElectric(), generation(), control, draw).deviceScale();
+        for (Engine engine : engines) {
+            if (ignited(engine) && groupFuel[engine.group] > 0) {
+                thrust.fma(engine.spec.performance().thrust() * (engine.spec.electricPower() == 0 ? 1 : scale), engine.direction);
             }
         }
         return thrust;
@@ -690,10 +713,10 @@ final class ShipFlightState {
         return hasIgnited(engine.stage, stage) && !isDamaged(engine.part);
     }
 
-    private void updateRcsSupply(long tick, Vector3dc center) {
+    private void updateRcsSupply(long tick, Vector3dc center, double control) {
         if (rcsSupplyTick != tick) {
             collectGroupFuel();
-            boolean powered = remainingElectric() > 0;
+            boolean powered = remainingElectric() > 0 || generation() > control;
             var supplied = rcsThrusters.stream().filter(mount -> !isDamaged(mount.part()) && mount.supplied(groupFuel, powered))
                     .toList();
             if (!supplied.equals(suppliedRcs)) {
@@ -705,15 +728,14 @@ final class ShipFlightState {
         }
     }
 
-    AttitudeRateController.JetTorque attitudeRcs(long tick, Vector3dc center) {
-        updateRcsSupply(tick, center);
+    AttitudeRateController.JetTorque attitudeRcs(long tick, Vector3dc center, double control) {
+        updateRcsSupply(tick, center, control);
         return rcsTorque;
     }
 
     ShipRcs.Command rcsCommand(long tick, Vector3dc center, Vector3d translation, Vector3dc torque, double wheelLimit) {
         if (rcsTick != tick) {
             rcsTick = tick;
-            updateRcsSupply(tick, center);
             var jets = suppliedRcs.stream().map(mount -> mount.jet(center)).toList();
             if (translation.lengthSquared() > 0) {
                 translation.normalize().mul(RcsAllocator.availableAlong(jets, translation));
@@ -725,29 +747,22 @@ final class ShipFlightState {
                     firings.add(new ShipRcs.Firing(suppliedRcs.get(i), result.openings()[i]));
                 }
             }
-            rcsCommand = new ShipRcs.Command(firings, result.torque());
+            rcsCommand = new ShipRcs.Command(firings, result.wheelTorque(), result.torque());
         }
         return rcsCommand;
     }
 
     Depletion burn(double throttle, double pressure, double seconds,
             Vector3d impulse, Vector3d momentAboutOrigin, List<ShipRcs.Firing> firings,
-            Vector3d rcsImpulse, Vector3d rcsMomentAboutOrigin) {
-        if ((!(throttle > 0) || engines.isEmpty()) && firings.isEmpty()) {
-            clearPropulsionEffects();
-            return Depletion.NONE;
-        }
+            Vector3d rcsImpulse, Vector3d rcsMomentAboutOrigin, PowerStep power) {
         double charge = remainingElectric();
         boolean fuelDepleted = burnImpulses(throttle, pressure, seconds, charge, impulse, momentAboutOrigin,
-                firings, rcsImpulse, rcsMomentAboutOrigin);
+                firings, rcsImpulse, rcsMomentAboutOrigin, power);
         for (Tank tank : tanks) {
             int group = tank.group;
             if (fuel[tank.part] > 0 && supply.fuel(group) < groupFuel[group]) {
                 setFuel(tank.part, fuel[tank.part] * (supply.fuel(group) / groupFuel[group]));
             }
-        }
-        if (supply.electric() < charge) {
-            scaleElectric(supply.electric() / charge);
         }
         boolean electricDepleted = charge > 0 && supply.electric() == 0;
         return fuelDepleted || electricDepleted ? new Depletion(fuelDepleted, electricDepleted) : Depletion.NONE;
@@ -766,13 +781,13 @@ final class ShipFlightState {
         Arrays.fill(rcsOpenings, 0);
     }
 
-    boolean burnImpulses(double throttle, double pressure, double seconds, double charge,
+    private boolean burnImpulses(double throttle, double pressure, double seconds, double charge,
             Vector3d impulse, Vector3d momentAboutOrigin, List<ShipRcs.Firing> firings,
-            Vector3d rcsImpulse, Vector3d rcsMomentAboutOrigin) {
+            Vector3d rcsImpulse, Vector3d rcsMomentAboutOrigin, PowerStep power) {
         clearPropulsionEffects();
         boolean mainThrust = throttle > 0;
         collectGroupFuel();
-        supply.reset(charge);
+        supply.reset(charge, Arrays.stream(electricCapacity).sum());
         for (int group = 0; group < groupFuel.length; group++) {
             supply.addFuel(group, groupFuel[group]);
         }
@@ -794,34 +809,57 @@ final class ShipFlightState {
             }
         }
         boolean fuelDepleted = false;
-        while (seconds > 0) {
-            double duration = supply.nextSegment(seconds);
-            if (!(duration > 0) || !(supply.flowRate() > 0)) {
+        double drawn = 0;
+        var rcsForce = new Vector3d();
+        var rcsTorque = new Vector3d();
+        for (double remaining = seconds; remaining > 0; ) {
+            double duration = supply.nextSegment(remaining, power.generation(), power.control(), power.wheelDemand());
+            if (!(duration > 0)) {
                 break;
             }
-            boolean powered = supply.electric() > 0;
+            double scale = supply.allocation().deviceScale();
             for (int index = 0; index < engines.size(); index++) {
                 Engine engine = engines.get(index);
-                if (mainThrust && ignited(engine) && supply.feeding(engine.group) && (powered || engine.spec.electricPower() == 0)) {
-                    double magnitude = engine.spec.performance().thrust() * throttle * duration;
+                double engineScale = engine.spec.electricPower() == 0 ? 1 : scale;
+                if (mainThrust && ignited(engine) && supply.feeding(engine.group) && engineScale > 0) {
+                    double magnitude = engine.spec.performance().thrust() * throttle * duration * engineScale;
                     impulse.fma(magnitude, engine.direction);
                     momentAboutOrigin.fma(magnitude, engine.moment);
                     firingEngines.set(index);
                 }
             }
+            rcsForce.zero();
+            rcsTorque.zero();
             for (var firing : firings) {
                 var jet = firing.thruster();
-                if (!isDamaged(jet.part()) && supply.feeding(jet.group()) && (powered || jet.electricPower() == 0)) {
-                    double magnitude = jet.thrust() * firing.opening() * duration;
-                    rcsImpulse.fma(magnitude, jet.direction());
-                    rcsMomentAboutOrigin.fma(magnitude, jet.moment());
-                    rcsOpenings[jet.index()] = firing.opening();
+                double opening = firing.opening() * (jet.electricPower() == 0 ? 1 : scale);
+                if (!isDamaged(jet.part()) && supply.feeding(jet.group()) && opening > 0) {
+                    double magnitude = jet.thrust() * opening;
+                    rcsForce.fma(magnitude, jet.direction());
+                    rcsTorque.fma(magnitude, jet.moment());
+                    rcsOpenings[jet.index()] += opening * (duration / seconds);
                 }
             }
-            fuelDepleted |= supply.consume(duration);
-            seconds -= duration;
+            rcsImpulse.fma(duration, rcsForce);
+            rcsMomentAboutOrigin.fma(duration, rcsTorque);
+            double wheelDraw = power.wheel().apply(scale, duration, rcsForce, rcsTorque);
+            drawn += supply.demand(wheelDraw) * duration;
+            double before = supply.electric();
+            fuelDepleted |= supply.consume(duration, wheelDraw);
+            ElectricalPower.balance(electric, electricCapacity, supply.electric() - before);
+            remaining -= duration;
         }
+        demand = drawn / seconds;
         return fuelDepleted;
+    }
+
+    record PowerStep(double generation, double control, double wheelDemand, WheelLoad wheel) {
+        static final PowerStep OFF = new PowerStep(0, 0, 0, (scale, seconds, force, torque) -> 0);
+    }
+
+    @FunctionalInterface
+    interface WheelLoad {
+        double apply(double scale, double seconds, Vector3dc rcsForce, Vector3dc rcsTorque);
     }
 
     private void setFuel(int part, double remaining) {

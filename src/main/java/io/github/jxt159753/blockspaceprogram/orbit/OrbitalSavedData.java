@@ -49,6 +49,9 @@ public final class OrbitalSavedData extends SavedData {
     private final Map<UUID, ShipFlightControls> handoffControls = new HashMap<>();
     private final Map<UUID, CachedPorts> dockingPorts = new HashMap<>();
     private final Set<UUID> activeShips = new HashSet<>();
+    private final Set<UUID> checkCharge = new HashSet<>();
+    private final Map<UUID, OrbitalShipPropulsion> charging = new HashMap<>();
+    private final Map<UUID, Double> powerDemand = new HashMap<>();
     private final Set<UUID> changes = new HashSet<>();
     private Set<UUID> lastChanges = Set.of();
     private long orbitTicks;
@@ -153,6 +156,9 @@ public final class OrbitalSavedData extends SavedData {
         OrbitingShip removed = ships.remove(id);
         if (removed != null) {
             activeShips.remove(id);
+            checkCharge.remove(id);
+            charging.remove(id);
+            powerDemand.remove(id);
             maneuverDrafts.remove(id);
             handoffControls.remove(id);
             dockingPorts.remove(id);
@@ -247,6 +253,13 @@ public final class OrbitalSavedData extends SavedData {
         double to = orbitSeconds();
         var crossings = new ArrayList<ShipOrbitEvent>();
         var failures = new ArrayList<ManeuverFailure>();
+        for (UUID id : checkCharge) {
+            var snapshot = OrbitalShipPropulsion.read(registries, ships.get(id).shipData());
+            if (snapshot != null && snapshot.canCharge()) {
+                charging.put(id, snapshot);
+            }
+        }
+        checkCharge.clear();
         var candidates = activeShips.iterator();
         while (candidates.hasNext()) {
             UUID id = candidates.next();
@@ -254,7 +267,11 @@ public final class OrbitalSavedData extends SavedData {
             ManeuverNode node = ship.maneuver().orElse(null);
             OrbitingShip advanced;
             if (node != null && node.seconds() < to) {
+                charging.remove(id);
                 advanced = advanceManeuver(ship, node, registries, fromTick, crossings, failures);
+                if (advanced.maneuver().isEmpty()) {
+                    checkCharge.add(id);
+                }
             } else {
                 Orbit next = system.advance(ship.orbit(), from, to, (before, after) ->
                         crossings.add(ShipOrbitEvent.soiChanged(ship, registries, before, after)));
@@ -268,6 +285,23 @@ public final class OrbitalSavedData extends SavedData {
                 }
             }
         }
+        double seconds = ticks / (double) TICKS_PER_SECOND;
+        boolean publishCharge = fromTick / TICKS_PER_SECOND != orbitTicks / TICKS_PER_SECOND;
+        var batteries = charging.entrySet().iterator();
+        while (seconds > 0 && batteries.hasNext()) {
+            var entry = batteries.next();
+            var ship = ships.get(entry.getKey());
+            var updated = ship.shipData();
+            entry.getValue().charge(updated, seconds);
+            ships.put(ship.id(), ship.withShipData(updated));
+            boolean full = !entry.getValue().canCharge();
+            if (full || publishCharge) {
+                changes.add(ship.id());
+            }
+            if (full) {
+                batteries.remove();
+            }
+        }
         setDirty();
         return new AdvanceResult(crossings, failures);
     }
@@ -276,7 +310,7 @@ public final class OrbitalSavedData extends SavedData {
             long fromTick, List<ShipOrbitEvent> crossings, List<ManeuverFailure> failures) {
         var shipData = ship.shipData();
         var snapshot = OrbitalShipPropulsion.read(registries, shipData);
-        var burn = snapshot == null ? null : snapshot.propulsion().startBurn();
+        var burn = snapshot == null ? null : snapshot.startBurn();
         BiConsumer<Orbit, Orbit> onCrossing = (before, after) -> {
             var remaining = burn == null ? new Propellant(0, 0) : new Propellant(burn.remainingFuel(), burn.remainingElectric());
             crossings.add(ShipOrbitEvent.soiChanged(ship.id(), ship.ownerId(), before, after, remaining));
@@ -290,11 +324,20 @@ public final class OrbitalSavedData extends SavedData {
         }
         if (burn != null) {
             var consumed = burn.result();
-            if (consumed.seconds() > 0) {
+            if (consumed.seconds() > 0 || burn.remainingElectric() != snapshot.propulsion().electric()) {
                 shipData = snapshot.afterBurn(consumed);
             }
         }
+        if (burn != null && !outcome.finished() && burn.demand() > 0) {
+            powerDemand.put(ship.id(), burn.demand());
+        } else {
+            powerDemand.remove(ship.id());
+        }
         return ship.afterBurn(outcome, shipData);
+    }
+
+    double powerDemand(UUID id) {
+        return powerDemand.getOrDefault(id, 0.0);
     }
 
     Set<UUID> takeChanges() {
@@ -310,6 +353,9 @@ public final class OrbitalSavedData extends SavedData {
 
     private void index(OrbitingShip ship) {
         ships.put(ship.id(), ship);
+        checkCharge.add(ship.id());
+        charging.remove(ship.id());
+        powerDemand.remove(ship.id());
         if (needsAdvancing(ship)) {
             activeShips.add(ship.id());
         } else {

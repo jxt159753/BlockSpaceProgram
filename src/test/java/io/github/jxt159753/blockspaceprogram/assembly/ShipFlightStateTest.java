@@ -72,15 +72,14 @@ public class ShipFlightStateTest {
         var charge = ShipPropellantData.encode(new double[6]);
         var state = new ShipFlightState(design, new ShipPropellantData(fuel, charge), bits(3), 0);
         var impulse = new Vector3d();
-        state.burnImpulses(1, 0, 0.05, state.remainingElectric(), impulse, new Vector3d(),
-                List.of(), new Vector3d(), new Vector3d());
+        state.burn(1, 0, 0.05, impulse, new Vector3d(), List.of(), new Vector3d(), new Vector3d(), ShipFlightState.PowerStep.OFF);
 
         // Node 1 has no fuel in its segment. Nodes 2 and 3 are waiting for ignition and damaged, respectively.
         // Only indices 0 and 70 are chemical engines with both ignition and fuel.
         assertEquals(bits(0, 70), state.firingEngines());
         assertEquals(new Vector3d(-50, 50, 0), impulse);
 
-        state.burn(0, 0, 0.05, new Vector3d(), new Vector3d(), List.of(), new Vector3d(), new Vector3d());
+        state.burn(0, 0, 0.05, new Vector3d(), new Vector3d(), List.of(), new Vector3d(), new Vector3d(), ShipFlightState.PowerStep.OFF);
         assertTrue(state.firingEngines().isEmpty());
     }
 
@@ -99,12 +98,11 @@ public class ShipFlightStateTest {
         var thrusters = ShipRcs.mounts(design, StagePerformance.tankGroups(design));
         var firings = thrusters.stream().map(thruster -> new ShipRcs.Firing(thruster, 0.5)).toList();
         var impulse = new Vector3d();
-        state.burnImpulses(0, 0, 0.05, state.remainingElectric(), new Vector3d(), new Vector3d(),
-                firings, impulse, new Vector3d());
+        state.burn(0, 0, 0.05, new Vector3d(), new Vector3d(), firings, impulse, new Vector3d(), ShipFlightState.PowerStep.OFF);
         assertArrayEquals(new double[]{0, 0.5, 0, 0}, state.rcsOpenings(), 0);
         assertEquals(new Vector3d(0, 10, 0), impulse);
 
-        state.burn(0, 0, 0.05, new Vector3d(), new Vector3d(), List.of(), new Vector3d(), new Vector3d());
+        state.burn(0, 0, 0.05, new Vector3d(), new Vector3d(), List.of(), new Vector3d(), new Vector3d(), ShipFlightState.PowerStep.OFF);
         assertArrayEquals(new double[4], state.rcsOpenings(), 0);
     }
 
@@ -119,17 +117,18 @@ public class ShipFlightStateTest {
         var charge = ShipPropellantData.encode(new double[]{0.1, 0});
         var state = new ShipFlightState(design, new ShipPropellantData(fuel, charge), new BitSet(), 0);
         var center = new Vector3d(1, 0.5, 0.5);
-        var initial = state.attitudeRcs(10, center);
+        var initial = state.attitudeRcs(10, center, 0);
         assertEquals(400, initial.positive().y(), 0.05);
-        assertSame(initial, state.attitudeRcs(11, new Vector3d(center).add(0.1, 0, 0)));
+        assertSame(initial, state.attitudeRcs(11, new Vector3d(center).add(0.1, 0, 0), 0));
 
         var torque = new Vector3d(0, 400, 0);
         var command = state.rcsCommand(11, center, new Vector3d(), torque, 0);
         assertEquals(2, command.firings().size());
-        state.burn(0, 0, 0.05, new Vector3d(), new Vector3d(), command.firings(), new Vector3d(), new Vector3d());
+        state.burn(0, 0, 0.05, new Vector3d(), new Vector3d(), command.firings(), new Vector3d(), new Vector3d(),
+                ShipFlightState.PowerStep.OFF);
         assertEquals(0, state.remainingElectric(), 0);
-        assertSame(initial, state.attitudeRcs(11, center));
-        assertEquals(0, state.attitudeRcs(12, center).positive().y(), 0);
+        assertSame(initial, state.attitudeRcs(11, center, 0));
+        assertEquals(0, state.attitudeRcs(12, center, 0).positive().y(), 0);
         var remaining = state.rcsCommand(12, center, new Vector3d(), torque, 0);
         assertEquals(1, remaining.firings().size());
         assertEquals(1, remaining.firings().getFirst().thruster().part());

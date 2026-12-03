@@ -199,6 +199,14 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
         return nodes.stream().mapToDouble(StagePerformance::electricCapacity).sum();
     }
 
+    public double electricCapacity(BitSet damaged) {
+        double capacity = 0;
+        for (int node = damaged.nextClearBit(0); node < nodes.size(); node = damaged.nextClearBit(node + 1)) {
+            capacity += StagePerformance.electricCapacity(nodes.get(node));
+        }
+        return capacity;
+    }
+
     public boolean hasHull() {
         return nodes.stream().anyMatch(node -> node.hull() != null);
     }
@@ -371,6 +379,16 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
         public double wheelTorque(double seatWheelTorque) {
             var properties = properties();
             return (properties == null ? 0 : properties.wheelTorque()) + (ShipSeat.count(this) > 0 ? seatWheelTorque : 0);
+        }
+
+        public double generatorPower() {
+            var properties = properties();
+            return properties == null ? 0 : properties.generatorPower();
+        }
+
+        public double wheelPower(double seatWheelPower) {
+            var properties = properties();
+            return (properties == null ? 0 : properties.wheelPower()) + (ShipSeat.count(this) > 0 ? seatWheelPower : 0);
         }
 
         public List<PartEngine> engines() {

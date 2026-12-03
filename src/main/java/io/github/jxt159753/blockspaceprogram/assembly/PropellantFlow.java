@@ -9,8 +9,12 @@ final class PropellantFlow {
     private final double[] electricFlow;
     private final double[] power;
     private double electric;
+    private double capacity;
     private double flowRate;
-    private double powerDraw;
+    private double generation;
+    private double propulsionDemand;
+    private double auxiliaryDemand;
+    private ElectricalPower.Allocation allocation;
 
     PropellantFlow(int groups) {
         fuel = new double[groups];
@@ -19,8 +23,9 @@ final class PropellantFlow {
         power = new double[groups];
     }
 
-    void reset(double electric) {
+    void reset(double electric, double capacity) {
         this.electric = electric;
+        this.capacity = capacity;
         Arrays.fill(fuel, 0);
         Arrays.fill(chemicalFlow, 0);
         Arrays.fill(electricFlow, 0);
@@ -48,36 +53,59 @@ final class PropellantFlow {
         return electric;
     }
 
+    void charge(double joules) {
+        electric = Math.min(capacity, electric + joules);
+    }
+
     double flowRate() {
         return flowRate;
     }
 
+    ElectricalPower.Allocation allocation() {
+        return allocation;
+    }
+
     private double groupFlow(int group) {
-        return chemicalFlow[group] + (electric > 0 ? electricFlow[group] : 0);
+        double scale = allocation == null ? (electric > 0 ? 1 : 0) : allocation.deviceScale();
+        return chemicalFlow[group] + scale * electricFlow[group];
     }
 
     boolean feeding(int group) {
         return fuel[group] > 0 && groupFlow(group) > 0;
     }
 
-    double nextSegment(double limit) {
+    double nextSegment(double limit, double generation, double control, double auxiliaryDemand) {
+        this.generation = generation;
+        this.auxiliaryDemand = auxiliaryDemand;
+        propulsionDemand = 0;
+        for (int group = 0; group < fuel.length; group++) {
+            if (fuel[group] > 0) {
+                propulsionDemand += power[group];
+            }
+        }
+        allocation = ElectricalPower.allocate(electric, generation, control, propulsionDemand + auxiliaryDemand);
         flowRate = 0;
-        powerDraw = 0;
         for (int group = 0; group < fuel.length; group++) {
             double flow = groupFlow(group);
             if (fuel[group] > 0 && flow > 0) {
                 flowRate += flow;
                 limit = Math.min(limit, fuel[group] / flow);
-                if (electric > 0) {
-                    powerDraw += power[group];
-                }
             }
         }
-        return powerDraw > 0 ? Math.min(limit, electric / powerDraw) : limit;
+        double deficit = demand(auxiliaryDemand * allocation.deviceScale()) - generation;
+        return electric > 0 && deficit > 0 ? Math.min(limit, electric / deficit) : limit;
+    }
+
+    double demand(double auxiliaryDraw) {
+        return allocation.controlDraw() + propulsionDemand * allocation.deviceScale() + auxiliaryDraw;
     }
 
     /** Settle this segment and report when the last group supplying fuel ran dry. */
     boolean consume(double seconds) {
+        return consume(seconds, auxiliaryDemand * allocation.deviceScale());
+    }
+
+    boolean consume(double seconds, double auxiliaryDraw) {
         boolean fuelDepleted = false;
         boolean stillFeeding = false;
         for (int group = 0; group < fuel.length; group++) {
@@ -87,7 +115,9 @@ final class PropellantFlow {
                 stillFeeding |= fuel[group] > 0;
             }
         }
-        electric = remaining(electric, powerDraw, seconds);
+        double net = generation - demand(auxiliaryDraw);
+        electric = net < 0 ? remaining(electric, -net, seconds) : Math.min(capacity, electric + net * seconds);
+        allocation = null;
         return fuelDepleted && !stillFeeding;
     }
 

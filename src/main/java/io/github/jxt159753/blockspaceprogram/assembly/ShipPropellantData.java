@@ -42,6 +42,11 @@ record ShipPropellantData(ListTag fuel, ListTag electric) {
         tag.put("Electric", electric);
     }
 
+    static void writeElectric(CompoundTag tag, @Nullable ShipDesign.SourceNodes source, double[] amounts) {
+        var electric = encode(amounts);
+        tag.put("Electric", source == null ? electric : expand(electric, source));
+    }
+
     static ListTag encode(double[] amounts) {
         var tag = new ListTag();
         for (double amount : amounts) {

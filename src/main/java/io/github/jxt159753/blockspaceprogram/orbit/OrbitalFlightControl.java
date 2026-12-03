@@ -48,6 +48,18 @@ public final class OrbitalFlightControl {
                 orbit == null ? null : orbitTelemetry(data, orbit, false, Optional.empty(), false));
     }
 
+    @Nullable
+    public ShipFlightControl.Power power() {
+        var data = OrbitalSavedData.get(server);
+        var stored = onRails(data);
+        if (stored != null) {
+            var snapshot = OrbitalShipPropulsion.read(server.registryAccess(), stored.shipData());
+            return snapshot == null ? null : snapshot.power(data.powerDemand(shipId));
+        }
+        var ship = AssembledShipEntity.findOwnedFlight(server, shipId, ownerId);
+        return ship == null ? null : ship.flightControl().power();
+    }
+
     public ManeuverResult addManeuverNode(ManeuverNode node) {
         var data = OrbitalSavedData.get(server);
         var ship = onRails(data);

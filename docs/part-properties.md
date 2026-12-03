@@ -39,8 +39,10 @@
 | `heat_resistance` | 耐热温度，K。0 表示未配置 | `0.0` |
 | `electric_capacity` | 电量容量，J | `0.0` |
 | `electric_power` | 满推力时的耗电功率，W | `0.0` |
+| `generator_power` | 持续发电功率，W | `0.0` |
 | `impact_resistance` | 耐冲击速度，m/s | `6.0` |
 | `wheel_torque` | 反作用轮扭矩，N·m | `0.0` |
+| `wheel_power` | 反作用轮满扭矩时的耗电功率，W | `0.0` |
 | `control_power` | 无人控制核心的额定功耗，W | `0.0` |
 
 所有数值须为有限非负数。内置燃料 ID 为 `blockspaceprogram:fuel`。当前飞行计算将容量表中的各项合计为可用燃料。未配置的非空气方块使用表中的默认值，空气的属性为零。可以用优先级更高的数据包覆盖内置属性。同一方块匹配多条条目时，后加载的记录整体覆盖先加载的记录，省略的字段取默认值。 [NeoForge Data Maps](https://docs.neoforged.net/docs/1.21.1/resources/server/datamaps/)
@@ -56,9 +58,10 @@
 | 木板 | 450 K |
 | 指令舱座椅、降落伞 | 650 K |
 | 储箱观察窗 | 600 K |
-| 铁块、粗铁块、铁矿石、空炼药锅、连接接口、整流罩板、储箱壁、无人控制核心 | 800 K |
+| 铁块、粗铁块、铁矿石、空炼药锅、连接接口、整流罩板、储箱壁、无人控制核心、电池 | 800 K |
 | 燃烧室 | 900 K |
 | 喷管段 | 1,000 K |
+| 核电池 | 1,200 K |
 | 隔热罩 | 1,600 K |
 
 烘焙时将各方块的电量容量相加。没有燃烧室时，零件的 `electric_power` 取有推力方块的功率加权平均值，权重为各方块的推力。汇总功率与汇总推力一起平分给各个带标签的喷口。有燃烧室时，推力、比冲和耗电由 `engine_performance` 提供。内置燃烧室的额定推力为 40,000 N。拼装发动机的功率按台记录，功率大于零的发动机同时消耗燃料和电力。 [拼装发动机](engines.md)
@@ -72,16 +75,27 @@
 | 燃烧室 `combustion_chamber`、喷管段 `nozzle_segment`、四向 RCS `rcs_quad`、降落伞 `parachute` | 6 m/s |
 | 指令舱座椅 `command_seat`、无人控制核心 `probe_core` | 7 m/s |
 | 着陆支架 `landing_leg`、隔热罩 `heat_shield` | 10 m/s |
-| 五种内置成品发动机模板 | 8 m/s |
+| 五种内置成品发动机模板、核电池 `radioisotope_generator` | 8 m/s |
 | 原版方块及其他未配置的方块 | 6 m/s |
 
-烘焙和组装船体时将方块的 `wheel_torque` 相加。飞行时只有完好节点提供扭矩。每个含指令座椅的完好节点再加一次服务端配置 `[flight].command_pod_wheel_torque`。 [RCS 与反作用轮](flight.md#rcs-平移)
+## 电池和发电
+
+烘焙和组装船体时分别相加 `electric_capacity`、`generator_power`、`wheel_torque` 和 `wheel_power`。零件模板也可在 `properties` 中指定这些值。汇总随节点保存。数据包重载后的数值用于新节点，旧汇总省略的字段取表中的默认值。
+
+| 方块 | 干质量 | 容量 | 发电 | 反作用轮满出力 |
+| --- | ---: | ---: | ---: | ---: |
+| 电池 `battery` | 40 kg | 200,000 J | 0 W | 0 W |
+| 核电池 `radioisotope_generator` | 80 kg | 0 J | 100 W | 0 W |
+| 指令舱座椅 `command_seat` | 25 kg | 50,000 J | 0 W | 默认 200 W／有座椅的节点 |
+| 无人控制核心 `probe_core` | 10 kg | 20,000 J | 0 W | 25 W |
+
+飞行时只有完好节点提供电力和扭矩。每个含指令座椅的完好节点再加一次服务端配置 `[flight].command_pod_wheel_torque` 和 `[flight].command_pod_wheel_power`。电池和核电池都可直接装进船体或烘焙进零件。 [飞行电力结算](flight.md#电力)
 
 ## 无人控制核心
 
-`blockspaceprogram:probe_core` 默认干质量 10 kg，耐热温度 800 K，耐冲击速度 7 m/s，反作用轮扭矩 500 N·m，额定功耗 0 W。
+`blockspaceprogram:probe_core` 默认干质量为 10 kg，耐热温度为 800 K，耐冲击速度为 7 m/s。内置电量为 20,000 J。反作用轮的扭矩为 500 N·m，满出力功率为 25 W。远程驾驶期间另有 `control_power`，默认 20 W。
 
-烘焙和组装船体时，累加属于 `#blockspaceprogram:control_cores` 且未列入 `#blockspaceprogram:command_seats` 的方块的 `control_power`。汇总保存在节点的 `properties` 中。数据包重载只影响新烘焙或新组装的节点。缺少该字段的旧汇总按 0 W 读取。远程驾驶期间按虚拟驾驶位所在节点的功耗从全船电量扣除。 [遥控失电](flight.md#远程驾驶)
+烘焙和组装船体时，累加属于 `#blockspaceprogram:control_cores` 且未列入 `#blockspaceprogram:command_seats` 的方块的 `control_power`。汇总保存在节点的 `properties` 中。数据包重载只影响新烘焙或新组装的节点。缺少该字段的旧汇总按 0 W 读取。远程驾驶期间按虚拟驾驶位所在节点的功耗参与全船结算。 [遥控失电](flight.md#远程驾驶)
 
 ## 整块燃料储箱
 

@@ -50,6 +50,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     private static final int CHIP = 15;
     private static final int FAIRING_BUTTON_WIDTH = 23;
     private static final int RCS_CARD_HEIGHT = 78;
+    private static final int POWER_CARD_HEIGHT = 36;
     private static final int STATS = 46;
     private static final int STAGE_STATS_Y = 25;
     private static final int WHITE = 0xFFF1F5FB;
@@ -90,6 +91,9 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     private ShipDesign shownDesign;
     private double wetMass;
     private double fuelCapacity;
+    private double electricCapacity;
+    private double generation;
+    private double wheelPower;
     private List<StageCard> cards = List.of();
     private int stageContentHeight;
     private int rcsCardTop;
@@ -405,6 +409,10 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         shownDesign = design;
         wetMass = design.fullMass();
         fuelCapacity = design.fuelCapacity();
+        electricCapacity = design.electricCapacity();
+        generation = design.nodes().stream().mapToDouble(ShipDesign.Node::generatorPower).sum();
+        double seatPower = ShipServerConfig.COMMAND_POD_WHEEL_POWER.get();
+        wheelPower = design.nodes().stream().mapToDouble(node -> node.wheelPower(seatPower)).sum();
         var metrics = StagePerformance.calculate(design);
         List<List<StageAction>> actions = new ArrayList<>();
         for (int i = 0; i < design.stageCount(); i++) {
@@ -449,7 +457,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             }
         }
         List<StageCard> updated = new ArrayList<>();
-        int y = 0;
+        int y = POWER_CARD_HEIGHT + 4;
         for (int stage = 0; stage < design.stageCount(); stage++) {
             var performance = metrics.get(stage);
             var stageActions = actions.get(stage);
@@ -486,6 +494,11 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         int right = width - LEFT;
         graphics.fill(stageLeft, viewTop, right, viewBottom, 0xFF101925);
         graphics.enableScissor(stageLeft, viewTop, right, viewBottom);
+        int powerY = viewTop - stageScroll;
+        graphics.fill(stageLeft, powerY, right, powerY + POWER_CARD_HEIGHT, 0xFF24354B);
+        graphics.drawString(font, text("electric_capacity", value(electricCapacity / 1_000, 1)), stageLeft + 5, powerY + 4, WHITE);
+        graphics.drawString(font, text("generator_power", value(generation, 1)), stageLeft + 5, powerY + 14, MUTED);
+        graphics.drawString(font, text("wheel_power", value(wheelPower, 1)), stageLeft + 5, powerY + 24, MUTED);
         for (StageCard card : cards) {
             int y = viewTop + card.top() - stageScroll;
             boolean target = dragged != null && mouseY >= Math.max(viewTop, y) && mouseY < Math.min(viewBottom, y + card.height());

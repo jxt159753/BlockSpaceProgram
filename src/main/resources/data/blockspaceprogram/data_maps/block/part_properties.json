@@ -49,6 +49,7 @@
     },
     "blockspaceprogram:command_seat": {
       "mass": 25.0,
+      "electric_capacity": 50000.0,
       "heat_resistance": 650.0,
       "impact_resistance": 7.0
     },
@@ -57,7 +58,20 @@
       "heat_resistance": 800.0,
       "impact_resistance": 7.0,
       "wheel_torque": 500.0,
-      "control_power": 0.0
+      "electric_capacity": 20000.0,
+      "wheel_power": 25.0,
+      "control_power": 20.0
+    },
+    "blockspaceprogram:battery": {
+      "mass": 40.0,
+      "electric_capacity": 200000.0,
+      "heat_resistance": 800.0
+    },
+    "blockspaceprogram:radioisotope_generator": {
+      "mass": 80.0,
+      "generator_power": 100.0,
+      "heat_resistance": 1200.0,
+      "impact_resistance": 8.0
     },
     "blockspaceprogram:stack_interface": {
       "heat_resistance": 800.0

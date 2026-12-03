@@ -17,6 +17,7 @@ public record OrbitalShipView(Orbit orbit, Optional<ManeuverNode> maneuver, Opti
     // Keep the scalar and vector marker ranges used by the original 36-group format.
     private static final int VECTOR_GROUP_OFFSET = ShipDesign.MAX_PARTS + 1;
     private static final int ELECTRIC_GROUP_OFFSET = 2 * VECTOR_GROUP_OFFSET;
+    private static final int GENERATION_GROUP_OFFSET = ELECTRIC_GROUP_OFFSET + ShipDesign.MAX_MERGED_PARTS + 1;
     private static final StreamCodec<ByteBuf, VacuumPropulsion.Drive> DRIVE_CODEC = StreamCodec.of((buffer, drive) -> {
         buffer.writeDouble(drive.thrustX());
         buffer.writeDouble(drive.thrustY());
@@ -31,8 +32,12 @@ public record OrbitalShipView(Orbit orbit, Optional<ManeuverNode> maneuver, Opti
         }
         buffer.writeDouble(propulsion.wetMass());
         buffer.writeDouble(propulsion.fuel());
-        ByteBufCodecs.VAR_INT.encode(buffer, count + ELECTRIC_GROUP_OFFSET);
+        boolean generates = propulsion.generation() > 0;
+        ByteBufCodecs.VAR_INT.encode(buffer, count + (generates ? GENERATION_GROUP_OFFSET : ELECTRIC_GROUP_OFFSET));
         buffer.writeDouble(propulsion.electric());
+        if (generates) {
+            buffer.writeDouble(propulsion.generation());
+        }
         for (var group : propulsion.groups()) {
             ByteBufCodecs.VAR_INT.encode(buffer, group.index());
             buffer.writeDouble(group.fuel());
@@ -44,13 +49,16 @@ public record OrbitalShipView(Orbit orbit, Optional<ManeuverNode> maneuver, Opti
         double wetMass = buffer.readDouble();
         double fuel = buffer.readDouble();
         int header = ByteBufCodecs.VAR_INT.decode(buffer);
-        if (header < 0 || header > ELECTRIC_GROUP_OFFSET + ShipDesign.MAX_MERGED_PARTS) {
+        if (header < 0 || header > GENERATION_GROUP_OFFSET + ShipDesign.MAX_MERGED_PARTS) {
             throw new DecoderException("Invalid orbital fuel group header: " + header);
         }
         boolean vectors = header >= VECTOR_GROUP_OFFSET;
         boolean electrical = header >= ELECTRIC_GROUP_OFFSET;
-        int count = electrical ? header - ELECTRIC_GROUP_OFFSET : header % VECTOR_GROUP_OFFSET;
+        boolean generates = header >= GENERATION_GROUP_OFFSET;
+        int count = generates ? header - GENERATION_GROUP_OFFSET
+                : electrical ? header - ELECTRIC_GROUP_OFFSET : header % VECTOR_GROUP_OFFSET;
         double electric = electrical ? buffer.readDouble() : 0;
+        double generation = generates ? buffer.readDouble() : 0;
         var groups = new ArrayList<VacuumPropulsion.Group>(count);
         for (int i = 0; i < count; i++) {
             int index = electrical ? ByteBufCodecs.VAR_INT.decode(buffer) : i;
@@ -61,7 +69,7 @@ public record OrbitalShipView(Orbit orbit, Optional<ManeuverNode> maneuver, Opti
             double power = electrical ? buffer.readDouble() : 0;
             groups.add(new VacuumPropulsion.Group(index, groupFuel, chemical, electricDrive, power));
         }
-        return new VacuumPropulsion(wetMass, fuel, electric, groups);
+        return new VacuumPropulsion(wetMass, fuel, electric, groups, generation);
     });
 
     static final StreamCodec<ByteBuf, OrbitalShipView> STREAM_CODEC = StreamCodec.composite(

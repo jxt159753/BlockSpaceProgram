@@ -775,6 +775,10 @@ final class OrbitalMapScreen extends Screen {
                 layout.line(period, WHITE);
             }
         }
+        if (propulsion != null) {
+            layout.line(text("propellant", number(propulsion.fuel(), 1), energy(propulsion.electric()),
+                    number(propulsion.generation(), 1)), MUTED);
+        }
     }
 
     private void drawTarget(PanelLayout layout, OrbitalSystem system, double now) {
@@ -811,9 +815,6 @@ final class OrbitalMapScreen extends Screen {
         if (selectedBurn == null) {
             if (orbit != null) {
                 layout.line(window == null ? text("place_node") : text("window", duration(window.node().seconds() - now)), MUTED);
-            }
-            if (propulsion != null && !live) {
-                layout.line(text("propellant", number(propulsion.fuel(), 1), energy(propulsion.electric())), MUTED);
             }
             return;
         }

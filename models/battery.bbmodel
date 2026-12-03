@@ -1,0 +1,150 @@
+{
+  "meta": {
+    "format_version": "5.0",
+    "model_format": "java_block",
+    "box_uv": false
+  },
+  "name": "battery",
+  "parent": "minecraft:block/block",
+  "java_block_version": "1.21.1",
+  "ambientocclusion": true,
+  "resolution": {
+    "width": 16,
+    "height": 16
+  },
+  "elements": [
+    {
+      "name": "Battery case",
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "type": "cube",
+      "box_uv": false,
+      "autouv": 0,
+      "color": 0,
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1,
+          "cullface": "north"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0,
+          "cullface": "east"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0,
+          "cullface": "south"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0,
+          "cullface": "west"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2,
+          "cullface": "up"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2,
+          "cullface": "down"
+        }
+      },
+      "uuid": "eff68388-d757-56e4-a64e-7e2ff0cd4e5a"
+    }
+  ],
+  "groups": [],
+  "outliner": [
+    "eff68388-d757-56e4-a64e-7e2ff0cd4e5a"
+  ],
+  "textures": [
+    {
+      "name": "battery_side.png",
+      "folder": "block",
+      "namespace": "blockspaceprogram",
+      "id": "side",
+      "width": 16,
+      "height": 16,
+      "uv_width": 16,
+      "uv_height": 16,
+      "particle": true,
+      "internal": true,
+      "uuid": "4315a882-2ed2-5a68-afe2-1db15f9a69b0",
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAjElEQVR42mNU0DBnIAWwMDAwRCdnE6l66dypLAwMDO8+fPL1sO7vmYJHaWFJTn52LtQGBgaG/p4pz1++wKMBbhwTA4mABZnz/PkjrIokJeWwa9Axwh5ib58/x67hyrmTozZgs4EJHvOS4hJs//5jRZLiEoUlORCVjAoa5qrqOudPHyYmmnn4BBlJTd4AhERBad/g6/AAAAAASUVORK5CYII="
+    },
+    {
+      "name": "battery_front.png",
+      "folder": "block",
+      "namespace": "blockspaceprogram",
+      "id": "front",
+      "width": 16,
+      "height": 16,
+      "uv_width": 16,
+      "uv_height": 16,
+      "particle": false,
+      "internal": true,
+      "uuid": "b61916b5-4c5e-5353-9be3-563a38794f22",
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAx0lEQVR42mNU0DBnIAWwMDAwRCdnE6l66dypLAwMDO8+fPL1sO7vmYJHaWFJTn52LtQGBgaG/p4pz1++wKMBbhwTA4mABc569vRuWFoRVkWrZvVJiktgseE8h9iOi6cfasvvuHiaN1Bvx8XTNnlOOy6eRlZDspMo8AMDA8PtSRUMDAwnTx5mYGCY63mYgYEhT+cwTg1S0sok28DAwBCblogmsnjWfHwa0KRx2lBYkkNk0mBU0DBXVdc5f/owMR7g4RNkJDV5AwAXXDqGg5ESWwAAAABJRU5ErkJggg=="
+    },
+    {
+      "name": "battery_top.png",
+      "folder": "block",
+      "namespace": "blockspaceprogram",
+      "id": "top",
+      "width": 16,
+      "height": 16,
+      "uv_width": 16,
+      "uv_height": 16,
+      "particle": false,
+      "internal": true,
+      "uuid": "55a5cc30-864e-56ce-b2b1-c1924ddf7267",
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAiklEQVR42mNU0DBnIAWwMDAwRCdnE6l66dypLAwMDO8+fPL1sO7vmYJHaWFJTn52LtQGBgaG/p4pz1++wKMBbhwTA4kAXcOOyeE7JodjslE8jQyu7t8GZy8+yUbYBpKdNAg0oHu6eN1nRLwuWUw9GwpLcohMGowKGuaq6jrnTx8mxngePkFGUpM3AMobKYAQZasSAAAAAElFTkSuQmCC"
+    }
+  ]
+}

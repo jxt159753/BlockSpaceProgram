@@ -5,15 +5,20 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.DoubleConsumer;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
 /** Wet mass, remaining propellant and the independently fueled engine groups. */
-public record VacuumPropulsion(double wetMass, double fuel, double electric, List<Group> groups) {
+public record VacuumPropulsion(double wetMass, double fuel, double electric, List<Group> groups, double generation) {
     static final double STANDARD_GRAVITY = 9.80665;
 
     public VacuumPropulsion {
         groups = List.copyOf(groups);
+    }
+
+    public VacuumPropulsion(double wetMass, double fuel, double electric, List<Group> groups) {
+        this(wetMass, fuel, electric, groups, 0);
     }
 
     public double netThrust() {
@@ -23,7 +28,7 @@ public record VacuumPropulsion(double wetMass, double fuel, double electric, Lis
     Vector3d thrustVector() {
         var thrust = new Vector3d();
         for (Group group : groups) {
-            addThrust(thrust, group, electric > 0);
+            addThrust(thrust, group, electric > 0 ? 1 : 0);
         }
         return thrust;
     }
@@ -44,7 +49,11 @@ public record VacuumPropulsion(double wetMass, double fuel, double electric, Lis
     }
 
     public BurnSimulation startBurn() {
-        return new BurnSimulation(electric);
+        return new BurnSimulation(electric, electric, 0, change -> {});
+    }
+
+    BurnSimulation startBurn(double capacity, double generation, DoubleConsumer settleCharge) {
+        return new BurnSimulation(electric, capacity, generation, settleCharge);
     }
 
     Burn burnStage(boolean[] separatingGroups) {
@@ -53,7 +62,7 @@ public record VacuumPropulsion(double wetMass, double fuel, double electric, Lis
 
     /** Integrate the rocket equation as fuel groups or the common battery run dry. */
     private Burn estimate(double requestedDeltaV, boolean[] separatingGroups, double charge) {
-        var simulation = new BurnSimulation(charge);
+        var simulation = new BurnSimulation(charge, charge, 0, change -> {});
         boolean burnToSeparation = feedingSeparatingGroup(separatingGroups, simulation.supply);
         while (simulation.delivered < requestedDeltaV) {
             var segment = simulation.nextSegment(requestedDeltaV - simulation.delivered, Double.POSITIVE_INFINITY);
@@ -77,13 +86,19 @@ public record VacuumPropulsion(double wetMass, double fuel, double electric, Lis
         private final PropellantFlow supply = new PropellantFlow(groups.size());
         private final Vector3d thrust = new Vector3d();
         private final double initialCharge;
+        private final double generation;
+        private final DoubleConsumer settleCharge;
         private double elapsed;
         private double consumed;
         private double delivered;
 
-        private BurnSimulation(double charge) {
+        private double demand;
+
+        private BurnSimulation(double charge, double capacity, double generation, DoubleConsumer settleCharge) {
             initialCharge = charge;
-            supply.reset(charge);
+            this.generation = generation;
+            this.settleCharge = settleCharge;
+            supply.reset(charge, capacity);
             for (int i = 0; i < groups.size(); i++) {
                 var group = groups.get(i);
                 supply.addFuel(i, group.fuel());
@@ -95,7 +110,7 @@ public record VacuumPropulsion(double wetMass, double fuel, double electric, Lis
         /** Solve the next segment with a constant set of powered engines. */
         public Segment nextSegment(double requestedDeltaV, double maxSeconds) {
             double mass = wetMass - consumed;
-            double seconds = supply.nextSegment(maxSeconds);
+            double seconds = supply.nextSegment(maxSeconds, generation, 0, 0);
             double flow = supply.flowRate();
             if (!(seconds > 0) || !Double.isFinite(seconds) || !(flow > 0) || !Double.isFinite(flow)
                     || !(mass > 0) || !Double.isFinite(mass)) {
@@ -104,7 +119,7 @@ public record VacuumPropulsion(double wetMass, double fuel, double electric, Lis
             thrust.zero();
             for (int i = 0; i < groups.size(); i++) {
                 if (supply.feeding(i)) {
-                    addThrust(thrust, groups.get(i), supply.electric() > 0);
+                    addThrust(thrust, groups.get(i), supply.allocation().deviceScale());
                 }
             }
             double exhaust = thrust.length() / flow;
@@ -120,9 +135,25 @@ public record VacuumPropulsion(double wetMass, double fuel, double electric, Lis
         /** Settle the segment returned by the most recent call to nextSegment. */
         public void consume(Segment segment) {
             consumed += segment.seconds() * supply.flowRate();
+            demand = supply.demand(0);
+            double before = supply.electric();
             supply.consume(segment.seconds());
+            settleCharge.accept(supply.electric() - before);
             elapsed += segment.seconds();
             delivered += segment.deltaV();
+        }
+
+        public void coast(double seconds) {
+            if (seconds > 0) {
+                double before = supply.electric();
+                supply.charge(generation * seconds);
+                settleCharge.accept(supply.electric() - before);
+                demand = 0;
+            }
+        }
+
+        public double demand() {
+            return demand;
         }
 
         public double remainingFuel() {
@@ -135,7 +166,7 @@ public record VacuumPropulsion(double wetMass, double fuel, double electric, Lis
 
         /** Whether an engine still has fuel but has run out of power. */
         public boolean outOfElectricity() {
-            if (supply.electric() == 0) {
+            if (supply.electric() == 0 && generation == 0) {
                 for (int i = 0; i < groups.size(); i++) {
                     if (supply.fuel(i) > 0 && groups.get(i).electricPower() > 0) {
                         return true;
@@ -167,11 +198,9 @@ public record VacuumPropulsion(double wetMass, double fuel, double electric, Lis
         return false;
     }
 
-    private static void addThrust(Vector3d thrust, Group group, boolean powered) {
-        group.chemical().addTo(thrust);
-        if (powered) {
-            group.electric().addTo(thrust);
-        }
+    private static void addThrust(Vector3d thrust, Group group, double scale) {
+        group.chemical().addTo(thrust, 1);
+        group.electric().addTo(thrust, scale);
     }
 
     public record Burn(double deltaV, double seconds, double fuel, double electric, double remainingElectric,
@@ -191,6 +220,7 @@ public record VacuumPropulsion(double wetMass, double fuel, double electric, Lis
         double electricFraction(double initial) {
             return initial > 0 ? remainingElectric / initial : 0;
         }
+
     }
 
     public record Group(int index, double fuel, Drive chemical, Drive electric, double electricPower) {}
@@ -198,8 +228,8 @@ public record VacuumPropulsion(double wetMass, double fuel, double electric, Lis
     public record Drive(double thrustX, double thrustY, double thrustZ, double flow) {
         static final Drive OFF = new Drive(0, 0, 0, 0);
 
-        void addTo(Vector3d thrust) {
-            thrust.add(thrustX, thrustY, thrustZ);
+        void addTo(Vector3d thrust, double scale) {
+            thrust.add(thrustX * scale, thrustY * scale, thrustZ * scale);
         }
 
         Drive add(Vector3dc thrust, double flow) {
@@ -230,13 +260,17 @@ public record VacuumPropulsion(double wetMass, double fuel, double electric, Lis
         }
 
         VacuumPropulsion build(double wetMass, double[] fuel, double charge) {
+            return build(wetMass, fuel, charge, 0);
+        }
+
+        VacuumPropulsion build(double wetMass, double[] fuel, double charge, double generation) {
             var groups = new ArrayList<Group>();
             for (int i = 0; i < fuel.length; i++) {
                 if (fuel[i] > 0 && (chemical[i].flow() > 0 || electric[i].flow() > 0)) {
                     groups.add(new Group(i, fuel[i], chemical[i], electric[i], power[i]));
                 }
             }
-            return new VacuumPropulsion(wetMass, Arrays.stream(fuel).sum(), charge, groups);
+            return new VacuumPropulsion(wetMass, Arrays.stream(fuel).sum(), charge, groups, generation);
         }
     }
 }

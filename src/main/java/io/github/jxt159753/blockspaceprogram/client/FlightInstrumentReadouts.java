@@ -37,6 +37,10 @@ final class FlightInstrumentReadouts {
         return String.format(Locale.ROOT, "%.1f", value);
     }
 
+    static String signedWatts(double watts) {
+        return String.format(Locale.ROOT, watts >= 0.05 ? "+%.1f" : "%.1f", Math.abs(watts) < 0.05 ? 0 : watts);
+    }
+
     static double fraction(double amount, double capacity) {
         return capacity > 0 ? Math.clamp(amount / capacity, 0, 1) : Double.NaN;
     }
