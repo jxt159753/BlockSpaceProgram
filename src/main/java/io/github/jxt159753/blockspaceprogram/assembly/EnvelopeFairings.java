@@ -6,16 +6,16 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Endpoint;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Link;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
-import io.github.jxt159753.blockspaceprogram.part.HullLayerRadius;
 import io.github.jxt159753.blockspaceprogram.part.HullLayerRadius.Cell;
+import io.github.jxt159753.blockspaceprogram.part.HullLayerRadius;
 import io.github.jxt159753.blockspaceprogram.part.InterstageShroudBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeStyles;
-import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.PayloadExtent;
+import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedShell;
-import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial.Kind;
+import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -23,8 +23,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -117,11 +117,9 @@ final class EnvelopeFairings {
             if (node.hull() != null) {
                 var origin = node.hullOrigin();
                 node.hull().forEachBlock((pos, state) -> cargo.add(extent(new AABB(origin.offset(pos)), axis)));
-            } else if (node.part() != null) {
-                for (var block : node.part().blocks()) {
-                    if (!block.state().isAir()) {
-                        cargo.add(extent(node.transform(new AABB(block.pos())), axis));
-                    }
+            } else if (node.part() != null && node.part().proceduralTank().isEmpty()) {
+                for (BlockPos block : BlockPos.betweenClosed(BlockPos.ZERO, node.part().size().offset(-1, -1, -1))) {
+                    cargo.add(extent(node.transform(new AABB(block)), axis));
                 }
             }
         }

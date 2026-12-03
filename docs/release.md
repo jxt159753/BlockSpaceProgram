@@ -33,4 +33,4 @@ git push origin refs/tags/v0.1.0
 - 两边的更新说明都来自同一个 `CHANGELOG.md` 小节，发布类型与 `release_type` 对应。
 - 从两个平台下载 JAR，确认 SHA-256 一致。在 Windows 上用 `Get-FileHash -Algorithm SHA256 <文件路径>`，在 Linux 上用 `sha256sum <文件路径>`。
 - Modrinth 版本显示 Minecraft 1.21.1 和 NeoForge。可选依赖为 Sable 2.0.6、CC:Tweaked 和 Exotic Worlds 1.4.6+mc1.21.1。
-- 用 Modrinth 下载的 JAR 启动 Minecraft 1.21.1、NeoForge 21.1.267 专用服和客户端。模组列表显示图标。只装本模组时，烘焙台、装配台和发射台可用，发射台生成静态飞船。两侧加装 Sable 2.0.6 后，从发射台起飞，到母星海拔 6 km 后进入轨道层。
+- 用 Modrinth 下载的 JAR 启动 Minecraft 1.21.1、NeoForge 21.1.267 专用服和客户端。模组列表显示图标。只装本模组时，装配台和发射台可用，发射台生成静态飞船。两侧加装 Sable 2.0.6 后，从发射台起飞，到母星海拔 6 km 后进入轨道层。

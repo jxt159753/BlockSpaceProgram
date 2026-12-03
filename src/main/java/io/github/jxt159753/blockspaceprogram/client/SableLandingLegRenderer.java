@@ -148,7 +148,7 @@ final class SableLandingLegRenderer {
                 var anchor = pose.transformPosition(origin.add(mount.anchor()));
                 var direction = JOMLConversion.toMojang(pose.orientation().transform(deployment.direction(), new Vector3d()));
                 var end = anchor.add(direction.scale(deployment.length()));
-                if (!event.getFrustum().isVisible(new AABB(anchor, end).inflate(0.6 * mount.scale()))) {
+                if (!event.getFrustum().isVisible(new AABB(anchor, end).inflate(0.6))) {
                     continue;
                 }
                 var down = JOMLConversion.toMojang(pose.orientation().transform(mount.down(), new Vector3d()));
@@ -195,25 +195,24 @@ final class SableLandingLegRenderer {
                     length = Math.clamp(pad.subtract(anchor).dot(direction), 0, length);
                 }
             }
-            double scale = mount.scale();
-            double thickness = Math.min(0.1 * scale, length);
+            double thickness = Math.min(0.1, length);
             double rodLength = Math.max(0, length - thickness * 0.65 * deployment.swing());
             double extended = Math.max(0, deployment.length() - foldedLength);
             double outer = Math.min(rodLength, 0.58 * foldedLength + Math.min(extended, 0.24 * extension));
             double middle = Math.min(rodLength - outer, 0.25 * foldedLength
                     + Math.clamp(extended - 0.24 * extension, 0, 0.16 * extension));
             int light = LevelRenderer.getLightColor(level, BlockPos.containing(anchor));
-            var start = anchor.subtract(camera).subtract(outward.scale(0.125 * scale * (1 - deployment.swing())));
+            var start = anchor.subtract(camera).subtract(outward.scale(0.125 * (1 - deployment.swing())));
             var joint = start.add(direction.scale(outer));
             var tip = joint.add(direction.scale(middle));
-            tube(vertices, matrices, start, direction, outer, 0.125 * scale, 0, light);
-            tube(vertices, matrices, joint, direction, middle, 0.1 * scale, 1, light);
-            tube(vertices, matrices, tip, direction, rodLength - outer - middle, 0.08 * scale, 2, light);
-            tube(vertices, matrices, pad.subtract(camera), padNormal, thickness, 0.3 * scale, 3, light);
+            tube(vertices, matrices, start, direction, outer, 0.125, 0, light);
+            tube(vertices, matrices, joint, direction, middle, 0.1, 1, light);
+            tube(vertices, matrices, tip, direction, rodLength - outer - middle, 0.08, 2, light);
+            tube(vertices, matrices, pad.subtract(camera), padNormal, thickness, 0.3, 3, light);
             if (mount.sideMounted()) {
-                var braceBase = anchor.subtract(camera).add(down.scale(0.7 * scale)).subtract(outward.scale(0.51 * scale));
+                var braceBase = anchor.subtract(camera).add(down.scale(0.7)).subtract(outward.scale(0.51));
                 var brace = start.add(direction.scale(0.4 * outer)).subtract(braceBase);
-                tube(vertices, matrices, braceBase, brace.normalize(), brace.length(), 0.036 * scale, 4, light);
+                tube(vertices, matrices, braceBase, brace.normalize(), brace.length(), 0.036, 4, light);
             }
         }
     }

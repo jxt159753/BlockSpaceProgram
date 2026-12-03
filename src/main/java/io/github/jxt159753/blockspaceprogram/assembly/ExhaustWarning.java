@@ -1,19 +1,15 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import com.mojang.math.OctahedralGroup;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
+import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartEngine;
-import io.github.jxt159753.blockspaceprogram.part.PartRcsThruster;
-import io.github.jxt159753.blockspaceprogram.part.RcsQuadBlock;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-/** Checks one scaled block along the axis from each baked outlet. */
+/** Checks one block along the axis from each template engine outlet. */
 final class ExhaustWarning {
     static final String MESSAGE = "exhaust_blocked";
     private static final double EDGE_TOLERANCE = 1e-7;
@@ -59,7 +55,7 @@ final class ExhaustWarning {
     static boolean blocked(PlacedPartEntity placed) {
         AABB bounds = placed.getBoundingBox();
         var outgoing = rays(placed.part(), placed.position(), placed.rotation());
-        // An outlet is inside its part's bounds and extends at most a single full-scale block.
+        // An outlet is inside its part's bounds and extends at most a single block.
         var neighbors = placed.level().getEntitiesOfClass(PlacedPartEntity.class, bounds.inflate(1 + EDGE_TOLERANCE),
                 other -> other != placed && other.isPickable());
         var wrapping = WorldWrapping.in(placed.level());
@@ -74,20 +70,11 @@ final class ExhaustWarning {
         return false;
     }
 
-    private static List<AABB> rays(BakedPart part, Vec3 origin, OctahedralGroup rotation) {
-        var outlets = part.engines().stream().map(PartEngine::outlet);
-        if (!part.rcs().isEmpty()) {
-            var quadPositions = part.blocks().stream()
-                    .filter(block -> block.state().getBlock() instanceof RcsQuadBlock)
-                    .map(BakedPart.StructureBlock::pos).collect(Collectors.toSet());
-            // Quad outlets are at face centers, half a block from their source block's center.
-            outlets = Stream.concat(outlets, part.rcs().stream().map(PartRcsThruster::outlet)
-                    .filter(outlet -> quadPositions.contains(BlockPos.containing(outlet.point().relative(outlet.exhaust(), -0.5)))));
-        }
-        return outlets.map(outlet -> {
+    private static List<AABB> rays(Part part, Vec3 origin, OctahedralGroup rotation) {
+        return part.engines().stream().map(PartEngine::outlet).map(outlet -> {
             var exhaust = rotation.rotate(outlet.exhaust());
-            Vec3 start = origin.add(PartPose.rotate(rotation, part.modelToLocal(outlet.point())));
-            Vec3 end = start.relative(exhaust, part.scale());
+            Vec3 start = origin.add(PartPose.rotate(rotation, outlet.point()));
+            Vec3 end = start.relative(exhaust, 1);
             // Widen across the axis so a shared edge can still obstruct the outlet.
             return new AABB(start, end).inflate(exhaust.getStepX() == 0 ? EDGE_TOLERANCE : 0,
                     exhaust.getStepY() == 0 ? EDGE_TOLERANCE : 0, exhaust.getStepZ() == 0 ? EDGE_TOLERANCE : 0);

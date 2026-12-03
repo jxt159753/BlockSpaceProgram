@@ -24,7 +24,6 @@ import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Blocks;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
@@ -36,7 +35,6 @@ import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.model.BakedModelWrapper;
-import net.neoforged.neoforge.client.model.data.ModelData;
 
 @EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID, value = Dist.CLIENT)
 public final class PartRenderingClient {
@@ -73,7 +71,7 @@ public final class PartRenderingClient {
                 }
                 return renderer;
             }
-        }, BlockSpaceProgram.BAKED_PART);
+        }, BlockSpaceProgram.PART);
     }
 
     @SubscribeEvent
@@ -87,7 +85,7 @@ public final class PartRenderingClient {
 
     @SubscribeEvent
     public static void useCustomItemRenderer(ModelEvent.ModifyBakingResult event) {
-        ModelResourceLocation id = ModelResourceLocation.inventory(BlockSpaceProgram.BAKED_PART.getId());
+        ModelResourceLocation id = ModelResourceLocation.inventory(BlockSpaceProgram.PART.getId());
         event.getModels().computeIfPresent(id, (key, model) -> new BakedModelWrapper<>(model) {
             @Override
             public boolean isCustomRenderer() {
@@ -116,13 +114,7 @@ public final class PartRenderingClient {
         @Override
         public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack poses, MultiBufferSource buffers,
                 int light, int overlay) {
-            var part = stack.get(BlockSpaceProgram.PART_DATA);
-            if (part != null) {
-                PartMeshRenderer.renderItem(part, poses, buffers, light, overlay);
-            } else {
-                Minecraft.getInstance().getBlockRenderer().renderSingleBlock(Blocks.CUT_COPPER.defaultBlockState(),
-                        poses, buffers, light, overlay, ModelData.EMPTY, null);
-            }
+            PartMeshRenderer.renderItem(stack.get(BlockSpaceProgram.PART_DATA), poses, buffers, light, overlay);
         }
     }
 
@@ -159,7 +151,7 @@ public final class PartRenderingClient {
         for (int index = 0; index < design.nodes().size(); index++) {
             var node = design.nodes().get(index);
             if (node.part() != null || node.shell() != null && !damage.get(index)) {
-                AssemblyViewport.renderPart(node, poses, buffers, light.applyAsInt(index), flying);
+                AssemblyViewport.renderPart(node, poses, buffers, light.applyAsInt(index));
             } else if (!node.fairingSlices().isEmpty() && !damage.get(index)) {
                 PartMeshRenderer.renderFairing(node, poses, buffers, light.applyAsInt(index));
             }

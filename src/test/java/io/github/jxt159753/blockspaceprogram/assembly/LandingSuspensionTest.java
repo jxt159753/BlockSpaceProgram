@@ -61,7 +61,7 @@ public class LandingSuspensionTest {
 
     @Test
     public void splayedStrutSupportsItsShareOfTheWeightAtRest() {
-        var leg = LandingLegDeployment.at(1, new Vector3d(0, -1, 0), new Vector3d(1, 0, 0), 1, 3, 25, TRAVEL);
+        var leg = LandingLegDeployment.at(1, new Vector3d(0, -1, 0), new Vector3d(1, 0, 0), 3, 25, TRAVEL);
         double mass = 450;
         double seconds = 0.025;
         double stroke = leg.verticalStroke();
@@ -73,7 +73,7 @@ public class LandingSuspensionTest {
 
     @Test
     public void splayedAndBottomMountsCanLevelAcrossAOneBlockStep() {
-        var leg = LandingLegDeployment.at(1, new Vector3d(0, -1, 0), new Vector3d(1, 0, 0), 1, 3, 25, TRAVEL);
+        var leg = LandingLegDeployment.at(1, new Vector3d(0, -1, 0), new Vector3d(1, 0, 0), 3, 25, TRAVEL);
         var lower = new LandingSuspension.Support(0, leg.verticalStroke());
         var upper = new LandingSuspension.Support(1, TRAVEL);
         double height = LandingSuspension.levelHeight(List.of(lower, lower, upper, upper));

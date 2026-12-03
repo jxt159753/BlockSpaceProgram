@@ -2,7 +2,7 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.assembly.AeroProjection.Side;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
+import io.github.jxt159753.blockspaceprogram.part.PartFixtures;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.SharedConstants;
@@ -28,29 +28,28 @@ public class ShipAerodynamicsTest {
     }
 
     @Test
-    public void rotatedHalfSizePartAndHullShareTheQuarterGrid() {
+    public void rotatedTemplatePartAndHullShareTheQuarterGrid() {
         var stone = Blocks.STONE.defaultBlockState();
-        var part = BakedPart.bake(Map.of(BlockPos.ZERO, stone, new BlockPos(2, 0, 0), stone))
-                .orElseThrow().withScale(0.5F);
+        var part = PartFixtures.box(new BlockPos(2, 1, 1));
         var rotation = PartPose.align(Direction.EAST, Direction.UP, Direction.NORTH, Direction.UP);
         var pose = new PartPose(new BlockPos(1, 4, 4), rotation);
         var hull = HullRegion.capture(Map.of(BlockPos.ZERO, stone), BlockPos.ZERO);
         var design = new ShipDesign(List.of(Node.hull(hull, BlockPos.ZERO), new Node(part, pose, -1)), List.of(), 1);
 
         var projection = ShipAerodynamics.project(design, index -> false);
-        assertEquals(1.25, projection.area(Side.POS_Y), 0);
-        assertEquals(0.75, projection.exposedArea(Side.POS_Y, 0), 0);
-        assertEquals(0.50, projection.exposedArea(Side.POS_Y, 1), 0);
+        assertEquals(2.25, projection.area(Side.POS_Y), 0);
+        assertEquals(0.25, projection.exposedArea(Side.POS_Y, 0), 0);
+        assertEquals(2.00, projection.exposedArea(Side.POS_Y, 1), 0);
         assertEquals(1.00, projection.exposedArea(Side.NEG_Y, 0), 0);
-        assertEquals(0.25, projection.exposedArea(Side.NEG_Y, 1), 0);
-        assertEquals(1.25, projection.dragArea(new Vector3d(0, 1, 0)), 0);
+        assertEquals(1.25, projection.exposedArea(Side.NEG_Y, 1), 0);
+        assertEquals(2.25, projection.dragArea(new Vector3d(0, 1, 0)), 0);
     }
 
     @Test
     public void burnedHullExposesRearPartWithoutChangingDragProjection() {
         var stone = Blocks.STONE.defaultBlockState();
         var hull = HullRegion.capture(Map.of(BlockPos.ZERO, stone), BlockPos.ZERO);
-        var cabin = BakedPart.bake(Map.of(BlockPos.ZERO, stone)).orElseThrow();
+        var cabin = PartFixtures.box(new BlockPos(1, 1, 1));
         var design = new ShipDesign(List.of(Node.hull(hull, BlockPos.ZERO),
                 new Node(cabin, new PartPose(new BlockPos(0, 4, 0), PartPose.ROOT.rotation()), -1)), List.of(), 1);
         var drag = ShipAerodynamics.project(design, index -> false);

@@ -13,7 +13,7 @@ public class LandingLegDeploymentTest {
     @Test
     public void foldedLegHasNoSupportingStroke() {
         assertEquals(0, side(0).stroke(), 0);
-        assertEquals(0, LandingLegDeployment.at(0, DOWN, new Vector3d(), 1, 3, 25, 1.5).stroke(), 0);
+        assertEquals(0, LandingLegDeployment.at(0, DOWN, new Vector3d(), 3, 25, 1.5).stroke(), 0);
     }
 
     @Test
@@ -38,12 +38,12 @@ public class LandingLegDeploymentTest {
 
     @Test
     public void bottomFootUsesOnlyTravelAndTheDownAxis() {
-        var bottom = LandingLegDeployment.at(1, DOWN, new Vector3d(), 1, 3, 25, 1.5);
+        var bottom = LandingLegDeployment.at(1, DOWN, new Vector3d(), 3, 25, 1.5);
         assertEquals(new Vector3d(0, -1.5, 0), bottom.foot(new Vector3d()));
         assertEquals(1.5, bottom.stroke(), 0);
     }
 
     private static LandingLegDeployment.Pose side(double progress) {
-        return LandingLegDeployment.at(progress, DOWN, OUT, 1, 3, 25, 1.5);
+        return LandingLegDeployment.at(progress, DOWN, OUT, 3, 25, 1.5);
     }
 }

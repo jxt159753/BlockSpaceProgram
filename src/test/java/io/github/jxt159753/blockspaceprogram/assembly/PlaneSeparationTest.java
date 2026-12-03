@@ -9,17 +9,19 @@ import static org.junit.Assert.assertTrue;
 
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.CutFace;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.SolidBlock;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
-import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock.Shape;
+import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.InterstageShroudBlock;
+import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
 import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
+import io.github.jxt159753.blockspaceprogram.part.PartFixtures;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import io.github.jxt159753.blockspaceprogram.part.SeparatorTankBlock;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
@@ -227,9 +229,10 @@ public class PlaneSeparationTest {
         var partition = HullAssembly.split(plane(false, false));
         var bottom = ShipDesign.Node.hull(HullRegion.capture(partition.regions().getFirst(), BlockPos.ZERO), BlockPos.ZERO);
         var top = ShipDesign.Node.hull(HullRegion.capture(partition.regions().getLast(), BlockPos.ZERO), BlockPos.ZERO);
-        var sample = BakedPart.bake(Map.of(BlockPos.ZERO, Blocks.SMOOTH_STONE.defaultBlockState())).orElseThrow();
-        var command = new BakedPart(sample.geometry(), sample.properties(), sample.centerOfMass(), sample.inertia(),
-                Set.of(PartType.COMMAND_POD), 1, List.of());
+        var sample = PartFixtures.box(new BlockPos(1, 1, 1));
+        var command = new Part(sample.size(), sample.properties(), sample.centerOfMass(), sample.inertia(),
+                Set.of(PartType.COMMAND_POD), List.of(), List.of(), Optional.empty(), Optional.empty(),
+                List.of(), List.of(), List.of());
         var root = new ShipDesign.Node(command, new PartPose(new BlockPos(0, 8, 0), PartPose.ROOT.rotation()), -1);
         var attachment = new ShipDesign.Link(new ShipDesign.Endpoint(2, -1, Direction.UP, new Vec3(0.5, 2, 0.5)),
                 new ShipDesign.Endpoint(0, -1, Direction.DOWN, new Vec3(0.5, 0, 0.5)), true, false, -1);

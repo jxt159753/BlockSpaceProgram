@@ -55,7 +55,7 @@ public record PartRcsThruster(PartEngine.Outlet outlet, Performance performance)
         return state.getBlockHolder().getData(PROFILES);
     }
 
-    static List<PartRcsThruster> bake(List<BakedPart.StructureBlock> blocks, Function<BlockState, Performance> lookup) {
+    static List<PartRcsThruster> bake(List<HullBlock> blocks, Function<BlockState, Performance> lookup) {
         var thrusters = new ArrayList<PartRcsThruster>();
         for (var block : blocks) {
             var performance = lookup.apply(block.state());

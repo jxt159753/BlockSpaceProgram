@@ -3,7 +3,7 @@ package io.github.jxt159753.blockspaceprogram.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
+import io.github.jxt159753.blockspaceprogram.part.Part;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -42,7 +42,7 @@ public final class CollisionDebugClient {
         }
     }
 
-    static void renderPlacedPart(BakedPart part, PoseStack poses, MultiBufferSource buffers) {
+    static void renderPlacedPart(Part part, PoseStack poses, MultiBufferSource buffers) {
         if (visible) {
             LevelRenderer.renderLineBox(poses, buffers.getBuffer(RenderType.lines()), part.localBounds().inflate(0.002),
                     0.2F, 1.0F, 0.4F, 1.0F);

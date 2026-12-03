@@ -1,7 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import com.mojang.math.OctahedralGroup;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart.StructureBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -39,7 +38,7 @@ record ShipSeat(int node, int slot) {
         if (node.hull() != null) {
             return node.hull().commandSeats().size();
         }
-        return node.part() != null && (node.hasType(PartType.COMMAND_POD) || bakedSeat(node) != null) ? 1 : 0;
+        return node.part() != null && node.hasType(PartType.COMMAND_POD) ? 1 : 0;
     }
 
     boolean existsIn(ShipDesign design) {
@@ -80,18 +79,13 @@ record ShipSeat(int node, int slot) {
     }
 
     @Nullable private Direction localFacing(ShipDesign.Node part) {
-        var seat = isVirtual() ? part.probeCore() : part.hull() == null ? bakedSeat(part) : part.hull().commandSeats().get(slot);
+        var seat = isVirtual() ? part.probeCore() : part.hull() == null ? null : part.hull().commandSeats().get(slot);
         if (seat == null) {
             return null;
         }
         var state = seat.state();
         return state.getOptionalValue(BlockStateProperties.HORIZONTAL_FACING)
                 .or(() -> state.getOptionalValue(BlockStateProperties.FACING)).orElse(null);
-    }
-
-    @Nullable static StructureBlock bakedSeat(ShipDesign.Node node) {
-        return node.part().blocks().stream().filter(block -> block.state().is(PartType.COMMAND_SEATS))
-                .findFirst().orElse(null);
     }
 
     @Nullable static ShipSeat atHullBlock(ShipDesign design, BlockPos block) {

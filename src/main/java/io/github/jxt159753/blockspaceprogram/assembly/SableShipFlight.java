@@ -134,7 +134,7 @@ public final class SableShipFlight implements ShipFlightControl {
     private final ShipFlightControls controls;
     private final ShipLandingGear landingGear;
     private final Flights flights;
-    private final List<BakedImpact> bakedImpacts = new ArrayList<>();
+    private final List<PartImpact> partImpacts = new ArrayList<>();
     @Nullable private UnaryOperator<Vec3> orbitalGravity;
     @Nullable private UnaryOperator<Vec3> orbitalPosition;
     private Vec3 orbitalVelocity = Vec3.ZERO;
@@ -240,7 +240,7 @@ public final class SableShipFlight implements ShipFlightControl {
                 for (SableShipFlight flight : flights.active.values()) {
                     if (!flight.body.subLevel().isRemoved()) {
                         if (!flight.wrenchProtected()) {
-                            flight.probeBakedImpacts();
+                            flight.probePartImpacts();
                             flight.probeHullImpacts();
                         }
                         if (lastSubstep) {
@@ -310,12 +310,12 @@ public final class SableShipFlight implements ShipFlightControl {
             if (flight != null) {
                 if (!flight.wrenchProtected()) {
                     var localCell = cell.subtract(flight.body.plotOrigin());
-                    double excess = flight.state.recordBakedImpact(flight.body.plotOrigin(), cell, point, speed);
+                    double excess = flight.state.recordPartImpact(flight.body.plotOrigin(), cell, point, speed);
                     double depth = ShipImpact.penetrationDepth(excess, ShipServerConfig.IMPACT_PENETRATION_SECONDS.get());
                     if (depth > 0 && otherCell != null) {
                         var bounds = flight.state.impactCellBox(localCell);
                         if (bounds != null) {
-                            flight.bakedImpacts.add(new BakedImpact(bounds, otherCell, new Vector3d(point), depth));
+                            flight.partImpacts.add(new PartImpact(bounds, otherCell, new Vector3d(point), depth));
                         }
                     }
                 }
@@ -426,9 +426,9 @@ public final class SableShipFlight implements ShipFlightControl {
         }
         var local = pos.subtract(flight.body.plotOrigin());
         var stack = player.getItemInHand(hand);
-        boolean bakedTarget = stack.is(BlockSpaceProgram.SHIP_ASSEMBLER.get())
+        boolean partTarget = stack.is(BlockSpaceProgram.SHIP_ASSEMBLER.get())
                 && ShipWrenchSettings.get(stack).mode().targetsCollisionCells() && flight.state.cells().containsKey(local);
-        if (!bakedTarget && !flight.state.hull().containsKey(local)) {
+        if (!partTarget && !flight.state.hull().containsKey(local)) {
             return InteractionResult.PASS;
         }
         return flight.ship.interact(player, hand, hit);
@@ -1008,7 +1008,7 @@ public final class SableShipFlight implements ShipFlightControl {
         thrust = 0;
         landed = false;
         assemblyPad = null;
-        bakedImpacts.clear();
+        partImpacts.clear();
         PacketDistributor.sendToPlayer(player, new AssemblyNetworking.WrenchCarryState(wrenchCarry.id, hand, distance));
     }
 
@@ -1377,13 +1377,13 @@ public final class SableShipFlight implements ShipFlightControl {
         }
     }
 
-    private void probeBakedImpacts() {
-        if (bakedImpacts.isEmpty()) {
+    private void probePartImpacts() {
+        if (partImpacts.isEmpty()) {
             return;
         }
         var subLevel = body.subLevel();
         var pose = subLevel.logicalPose();
-        for (var impact : bakedImpacts) {
+        for (var impact : partImpacts) {
             // The callback supplies a point and speed but no normal. Recover the face of the struck cell.
             var other = Sable.HELPER.getContaining(subLevel.getLevel(), impact.otherCell());
             var frame = other == null ? null : other.logicalPose();
@@ -1412,7 +1412,7 @@ public final class SableShipFlight implements ShipFlightControl {
                 recordPenetration(pose, point, normal, impact.depth());
             }
         }
-        bakedImpacts.clear();
+        partImpacts.clear();
     }
 
     private boolean terrainBelow(ServerLevel level, AABB local) {
@@ -3410,7 +3410,7 @@ public final class SableShipFlight implements ShipFlightControl {
 
     private record Dismount(ServerPlayer player, Vec3 position) {}
 
-    private record BakedImpact(GroundContact.Box bounds, BlockPos otherCell, Vector3dc point, double depth) {}
+    private record PartImpact(GroundContact.Box bounds, BlockPos otherCell, Vector3dc point, double depth) {}
 
     private record HullRider(ServerPlayer player, int node, Vec3 local) {}
 

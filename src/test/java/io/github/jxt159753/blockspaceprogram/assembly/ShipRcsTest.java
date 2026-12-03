@@ -1,8 +1,9 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
+import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartEngine;
+import io.github.jxt159753.blockspaceprogram.part.PartFixtures;
 import io.github.jxt159753.blockspaceprogram.part.PartRcsThruster;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import java.util.Arrays;
@@ -15,7 +16,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.Bootstrap;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.loading.LoadingModList;
 import org.joml.Vector3d;
@@ -56,11 +56,11 @@ public class ShipRcsTest {
     }
 
     private static ShipDesign design(List<PartRcsThruster> rcs) {
-        var sample = BakedPart.bake(Map.of(BlockPos.ZERO, Blocks.STONE.defaultBlockState())).orElseThrow();
+        var sample = PartFixtures.box(new BlockPos(1, 1, 1));
         var properties = new BlockPartProperties(60, Map.of(ResourceLocation.parse("blockspaceprogram:fuel"), 40.0),
                 0, 0, 0, 1, 0, 0, 0, 8);
-        var part = new BakedPart(sample.geometry(), properties, sample.centerOfMass(), sample.inertia(),
-                Set.of(PartType.COMMAND_POD), 1, List.of(), List.of(), Optional.empty(), Optional.empty(), List.of(), rcs);
+        var part = new Part(sample.size(), properties, sample.centerOfMass(), sample.inertia(),
+                Set.of(PartType.COMMAND_POD), List.of(), List.of(), Optional.empty(), Optional.empty(), List.of(), rcs, List.of());
         return new ShipDesign(List.of(new ShipDesign.Node(part, PartPose.ROOT, -1)), List.of(), 1);
     }
 

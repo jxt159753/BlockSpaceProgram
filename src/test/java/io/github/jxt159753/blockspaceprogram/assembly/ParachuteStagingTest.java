@@ -1,8 +1,9 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import com.mojang.math.OctahedralGroup;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import io.github.jxt159753.blockspaceprogram.part.ParachutePerformance;
+import io.github.jxt159753.blockspaceprogram.part.Part;
+import io.github.jxt159753.blockspaceprogram.part.PartFixtures;
 import io.github.jxt159753.blockspaceprogram.part.PartParachute;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import io.netty.buffer.Unpooled;
@@ -18,7 +19,6 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.Bootstrap;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.loading.LoadingModList;
 import org.junit.BeforeClass;
@@ -37,12 +37,12 @@ public class ParachuteStagingTest {
     @Test
     public void parachuteStageAndBakedPerformanceRoundTripIndependentlyOfEngineStage() {
         var chute = new PartParachute(new Vec3(0.5, 0.5, 0.5), new ParachutePerformance(20, 400, 0.02, 250, 500, 2));
-        var sample = BakedPart.bake(Map.of(BlockPos.ZERO, Blocks.STONE.defaultBlockState())).orElseThrow();
+        var sample = PartFixtures.box(new BlockPos(1, 1, 1));
         var model = Optional.of(ResourceLocation.parse("blockspaceprogram:part/test"));
         var name = Optional.<Component>of(Component.literal("Test part"));
-        var part = new BakedPart(sample.geometry(), sample.properties(), sample.centerOfMass(), sample.inertia(),
-                Set.of(PartType.COMMAND_POD, PartType.ENGINE, PartType.PARACHUTE), 0.5F, List.of(), List.of(),
-                model, name, List.of(chute));
+        var part = new Part(sample.size(), sample.properties(), sample.centerOfMass(), sample.inertia(),
+                Set.of(PartType.COMMAND_POD, PartType.ENGINE, PartType.PARACHUTE), List.of(), List.of(),
+                model, name, List.of(chute), List.of(), List.of());
         var design = new ShipDesign(List.of(ShipDesign.Node.placed(part, PartPose.ROOT)), List.of(), 3)
                 .moveParachute(0, 2).moveEngine(0, 1);
         assertEquals(1, design.nodes().getFirst().engineStage());

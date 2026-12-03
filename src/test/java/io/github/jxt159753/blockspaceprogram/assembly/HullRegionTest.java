@@ -1,18 +1,22 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
+import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
+import io.github.jxt159753.blockspaceprogram.part.PartFixtures;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
+import io.github.jxt159753.blockspaceprogram.part.ProceduralTank;
+import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import io.netty.buffer.ByteBufUtil;
 import io.netty.buffer.Unpooled;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
+import net.minecraft.core.Direction;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -21,6 +25,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -74,7 +79,7 @@ public class HullRegionTest {
     public void readsLegacySavedBlueprintAndFlightLayoutWithoutHullFields() {
         var pod = commandPod();
         var legacyNode = new CompoundTag();
-        legacyNode.put("part", BakedPart.CODEC.encodeStart(NbtOps.INSTANCE, pod).getOrThrow());
+        legacyNode.put("part", Part.CODEC.encodeStart(NbtOps.INSTANCE, pod).getOrThrow());
         legacyNode.put("pose", PartPose.CODEC.encodeStart(NbtOps.INSTANCE, PartPose.ROOT).getOrThrow());
         var legacy = new CompoundTag();
         var nodes = new ListTag();
@@ -141,13 +146,13 @@ public class HullRegionTest {
     }
 
     @Test
-    public void validatesScaledBakedSeparatorsOnTheHullFace() {
+    public void validatesTemplateSeparatorsOnTheHullFace() {
         var command = new ShipDesign.Node(commandPod(), new PartPose(new BlockPos(0, 0, -4), PartPose.ROOT.rotation()), -1);
         var hull = ShipDesign.Node.hull(HullRegion.capture(Map.of(BlockPos.ZERO, Blocks.SMOOTH_STONE.defaultBlockState()),
                 BlockPos.ZERO), BlockPos.ZERO);
         var separator = new PartConnector(PartConnector.Kind.SEPARATION, new Vec3(0, 0.5, 0.5), Direction.WEST, 1, 1);
-        var packed = new ShipDesign.Node(commandPod(separator).withScale(0.5F),
-                new PartPose(new BlockPos(4, 1, 1), PartPose.ROOT.rotation()), -1);
+        var packed = new ShipDesign.Node(commandPod(separator),
+                new PartPose(new BlockPos(4, 0, 0), PartPose.ROOT.rotation()), -1);
         var fixed = new ShipDesign.Link(new ShipDesign.Endpoint(1, -1, Direction.NORTH, new Vec3(0.5, 0.5, 0)),
                 new ShipDesign.Endpoint(0, -1, Direction.SOUTH, new Vec3(0.5, 0.5, 1)), true, false, -1);
         var hullFace = new ShipDesign.Endpoint(1, -1, Direction.EAST, new Vec3(1, 0.5, 0.5));
@@ -199,6 +204,22 @@ public class HullRegionTest {
     }
 
     @Test
+    public void rejectsLegacyPartsInMixedLayoutsWithoutReturningAPartialShip() {
+        var hull = blueprintWithHull(Map.of(BlockPos.ZERO, Blocks.SMOOTH_STONE.defaultBlockState()));
+        var bottom = hullRequest(BlockPos.ZERO, Direction.DOWN, Direction.UP, -1, 1);
+        var design = ShipPlacement.place(hull, PartFixtures.box(new BlockPos(1, 1, 1)), bottom).design();
+        var saved = (CompoundTag) ShipDesign.CODEC.encodeStart(NbtOps.INSTANCE, design).getOrThrow();
+        var nodes = saved.getList("nodes", Tag.TAG_COMPOUND);
+        var oldPart = nodes.getCompound(nodes.size() - 1).getCompound("part");
+        assertTrue(oldPart.contains("size"));
+        oldPart.remove("size");
+        oldPart.put("blocks", new ListTag());
+
+        assertTrue(ShipDesign.CODEC.parse(NbtOps.INSTANCE, saved).resultOrPartial().isEmpty());
+        assertTrue(ShipDesign.FLIGHT_CODEC.parse(NbtOps.INSTANCE, saved).resultOrPartial().isEmpty());
+    }
+
+    @Test
     public void mountsOnAnExposedHullFaceAndChecksFullCoverageAndCollisionCells() {
         var stone = Blocks.SMOOTH_STONE.defaultBlockState();
         var design = blueprintWithHull(Map.of(BlockPos.ZERO, stone, BlockPos.ZERO.east(), stone,
@@ -211,11 +232,11 @@ public class HullRegionTest {
         assertEquals(PartPose.ROOT, result.design().remove(1).nodes().getFirst().pose());
         assertTrue(result.design().remove(1).isValid());
 
-        var narrow = ShipPlacement.place(design, commandPod().withScale(0.5F), bottom);
-        assertEquals("hull_surface_fit", narrow.error());
+        var tank = ProceduralTank.create(2, 2, 4, DyeColor.WHITE).bake(ShellMaterial.get(ShellMaterial.Kind.TANK));
+        var narrow = ShipPlacement.place(design, tank, bottom);
+        assertNull(narrow.error());
         assertEquals(1, narrow.candidates().size());
-        var wide = BakedPart.bake(Map.of(BlockPos.ZERO, stone, BlockPos.ZERO.west(), stone,
-                BlockPos.ZERO.east(), stone)).orElseThrow();
+        var wide = PartFixtures.box(new BlockPos(3, 1, 1));
         assertEquals("hull_collision", ShipPlacement.place(design, wide, bottom).error());
         var covered = hullRequest(BlockPos.ZERO, Direction.EAST, Direction.WEST, -1, 1);
         assertEquals("hull_face_blocked", ShipPlacement.place(design, commandPod(), covered).error());
@@ -244,7 +265,7 @@ public class HullRegionTest {
     }
 
     @Test
-    public void canAttachToABakedPartInAnEmptyCellInsideHullBounds() {
+    public void canAttachToATemplatePartInAnEmptyCellInsideHullBounds() {
         var stone = Blocks.SMOOTH_STONE.defaultBlockState();
         var design = blueprintWithHull(Map.of(BlockPos.ZERO, stone, BlockPos.ZERO.east(), stone,
                 new BlockPos(2, 0, 0), stone, new BlockPos(2, 0, -1), stone));
@@ -343,9 +364,10 @@ public class HullRegionTest {
                 Vec3.atCenterOf(block).relative(target, 0.5), 0, symmetry);
     }
 
-    private static BakedPart commandPod(PartConnector... ports) {
-        var sample = BakedPart.bake(Map.of(BlockPos.ZERO, Blocks.IRON_BLOCK.defaultBlockState())).orElseThrow();
-        return new BakedPart(sample.geometry(), sample.properties(), sample.centerOfMass(), sample.inertia(),
-                Set.of(PartType.COMMAND_POD), 1, List.of(ports));
+    private static Part commandPod(PartConnector... ports) {
+        var sample = PartFixtures.box(new BlockPos(1, 1, 1));
+        return new Part(sample.size(), sample.properties(), sample.centerOfMass(), sample.inertia(),
+                Set.of(PartType.COMMAND_POD), List.of(ports), List.of(), Optional.empty(), Optional.empty(),
+                List.of(), List.of(), List.of());
     }
 }

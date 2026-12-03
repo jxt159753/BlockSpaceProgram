@@ -1,7 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
-import io.github.jxt159753.blockspaceprogram.part.BakedPart;
+import io.github.jxt159753.blockspaceprogram.part.Part;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -49,7 +49,7 @@ final class LaunchPayment {
         Map<Material, Integer> remaining = new LinkedHashMap<>();
         for (ShipDesign.Node node : design.nodes()) {
             if (node.part() != null) {
-                remaining.merge(new Material(BlockSpaceProgram.BAKED_PART.get(), node.part()), 1, Integer::sum);
+                remaining.merge(new Material(BlockSpaceProgram.PART.get(), node.part()), 1, Integer::sum);
             } else if (node.hull() != null) {
                 node.hull().forEach((pos, material) -> {
                     int count = blockItemCount(material.state());
@@ -107,7 +107,7 @@ final class LaunchPayment {
                 continue;
             }
             Item item = stack.getItem();
-            var material = new Material(item, stack.is(BlockSpaceProgram.BAKED_PART.get()) ? stack.get(BlockSpaceProgram.PART_DATA) : null);
+            var material = new Material(item, stack.is(BlockSpaceProgram.PART.get()) ? stack.get(BlockSpaceProgram.PART_DATA) : null);
             Integer needed = remaining.get(material);
             if (needed == null) {
                 continue;
@@ -179,7 +179,7 @@ final class LaunchPayment {
         return true;
     }
 
-    private record Material(Item item, @Nullable BakedPart part) {}
+    private record Material(Item item, @Nullable Part part) {}
 
     private record Source(IItemHandler handler, BooleanSupplier available) {}
 
