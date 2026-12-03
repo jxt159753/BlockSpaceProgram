@@ -429,7 +429,7 @@ public final class AssembledShipEntity extends Entity {
 
     public boolean isDebris() {
         ShipDesign design = design();
-        return design != null && design.nodes().stream().noneMatch(ShipDesign.Node::isCommandPod);
+        return design != null && !design.hasCommandNode();
     }
 
     long debrisSince() {
@@ -617,11 +617,11 @@ public final class AssembledShipEntity extends Entity {
         if (design == null) {
             return super.makeBoundingBox();
         }
-        // Real hull seats handle block interactions. Only a baked pod needs an entity target.
+        // Hull blocks handle their own interactions. Baked parts need an entity target.
         boolean hasHull = design.hasHull();
-        var bakedPod = hasHull ? bakedPod(design) : null;
+        var bakedControl = hasHull ? bakedInteractionNode(design) : null;
         AABB bounds = !hasHull ? design.bounds()
-                : bakedPod == null ? new AABB(BlockPos.ZERO) : bakedPod.bounds();
+                : bakedControl == null ? new AABB(BlockPos.ZERO) : bakedControl.bounds();
         return (isFlyingShip() ? bounds : PartPose.rotateBounds(launchRotation(), bounds)).move(position());
     }
 
@@ -650,8 +650,10 @@ public final class AssembledShipEntity extends Entity {
     }
 
     @Nullable
-    private static ShipDesign.Node bakedPod(ShipDesign design) {
-        return design.nodes().stream().filter(node -> node.part() != null && node.isCommandPod()).findFirst().orElse(null);
+    private static ShipDesign.Node bakedInteractionNode(ShipDesign design) {
+        return design.nodes().stream().filter(node -> node.part() != null && ShipSeat.count(node) > 0).findFirst()
+                .or(() -> design.nodes().stream().filter(node -> node.part() != null && node.isCommandNode()).findFirst())
+                .orElse(null);
     }
 
     @Override
@@ -682,7 +684,7 @@ public final class AssembledShipEntity extends Entity {
     @Override
     public boolean isPickable() {
         var design = design();
-        return isAlive() && design != null && (!design.hasHull() || bakedPod(design) != null);
+        return isAlive() && design != null && (!design.hasHull() || bakedInteractionNode(design) != null);
     }
 
     @Override
@@ -704,7 +706,7 @@ public final class AssembledShipEntity extends Entity {
                 return InteractionResult.PASS;
             }
             if (ShipWrenchSettings.get(stack).mode() == ShipWrenchSettings.Mode.DISASSEMBLE
-                    && isFlyingShip() && design != null && (hullHit != null || bakedPod(design) != null)) {
+                    && isFlyingShip() && design != null && (hullHit != null || bakedInteractionNode(design) != null)) {
                 if (player instanceof ServerPlayer serverPlayer && flight != null) {
                     flight.disassemble(serverPlayer);
                 }

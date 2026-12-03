@@ -43,7 +43,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.connection.ConnectionType;
 import org.jetbrains.annotations.Nullable;
 
-/** Blueprints start at their root command pod. Flight layouts may also describe detached parts. */
+/** Blueprints start at their root command node. Flight layouts may also describe detached parts. */
 public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nullable SourceNodes sourceNodes) {
     // Keep the original blueprint part limit. Hull nodes have their own limit.
     public static final int MAX_PARTS = 36;
@@ -295,8 +295,10 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
             return (part != null ? 1 : 0) + (hull != null ? 1 : 0) + (shell != null ? 1 : 0) == 1;
         }
 
-        boolean isCommandPod() {
-            return hasType(PartType.COMMAND_POD);
+        boolean isCommandNode() {
+            var summary = hull == null ? null : hull.summary();
+            return part != null ? PartType.hasCommandNode(part.types())
+                    : summary != null && PartType.hasCommandNode(summary.types());
         }
 
         boolean hasType(PartType type) {
@@ -308,6 +310,11 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
         BlockPartProperties properties() {
             PartSummary summary = hull == null ? null : hull.summary();
             return part != null ? part.properties() : summary == null ? null : summary.properties();
+        }
+
+        public double wheelTorque(double seatWheelTorque) {
+            var properties = properties();
+            return (properties == null ? 0 : properties.wheelTorque()) + (ShipSeat.count(this) > 0 ? seatWheelTorque : 0);
         }
 
         public List<PartEngine> engines() {
@@ -511,12 +518,16 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
         return hasHull() ? MAX_MERGED_NODE_LINKS : MAX_MERGED_PART_LINKS;
     }
 
+    boolean hasCommandNode() {
+        return nodes.stream().anyMatch(Node::isCommandNode);
+    }
+
     private boolean hasBlueprintRoot() {
         if (hasHull()) {
             // Hull layouts retain their whole-block origin and may include docking links.
-            return nodes.stream().anyMatch(Node::isCommandPod);
+            return hasCommandNode();
         }
-        return !nodes.isEmpty() && nodes.getFirst().pose().equals(PartPose.ROOT) && nodes.getFirst().isCommandPod()
+        return !nodes.isEmpty() && nodes.getFirst().pose().equals(PartPose.ROOT) && nodes.getFirst().isCommandNode()
                 && links.stream().noneMatch(Link::docking);
     }
 

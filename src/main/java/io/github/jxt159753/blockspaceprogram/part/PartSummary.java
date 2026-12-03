@@ -79,12 +79,14 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
         double electricCapacity = 0;
         double electricPower = 0;
         double wheelTorque = 0;
+        double controlPower = 0;
         double impactResistance = Double.POSITIVE_INFINITY;
         Map<ResourceLocation, Double> fuelCapacity = new HashMap<>();
         for (int i = 0; i < contributions.size(); i++) {
             BlockPartProperties contribution = contributions.get(i);
+            BlockState state = blocks.get(i).state();
             mass += contribution.mass();
-            if (!hasChamber && contribution.thrust() > 0 && !(blocks.get(i).state().getBlock() instanceof NozzleSegmentBlock)) {
+            if (!hasChamber && contribution.thrust() > 0 && !(state.getBlock() instanceof NozzleSegmentBlock)) {
                 double combinedThrust = legacyThrust + contribution.thrust();
                 electricPower = electricPower * (legacyThrust / combinedThrust)
                         + contribution.electricPower() * (contribution.thrust() / combinedThrust);
@@ -97,6 +99,9 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
             }
             electricCapacity += contribution.electricCapacity();
             wheelTorque += contribution.wheelTorque();
+            if (PartType.isProbeCore(state)) {
+                controlPower += contribution.controlPower();
+            }
             impactResistance = Math.min(impactResistance, contribution.impactResistance());
             contribution.fuelCapacity().forEach((fuel, amount) -> fuelCapacity.merge(fuel, amount, Double::sum));
         }
@@ -117,7 +122,7 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
             engines = PartEngine.legacy(blocks, rating, electricPower, null);
         }
         if (!finite(mass, rating.thrust(), rating.vacuumSpecificImpulse(), rating.seaLevelSpecificImpulse(),
-                electricCapacity, electricPower, wheelTorque)
+                electricCapacity, electricPower, wheelTorque, controlPower)
                 || fuelCapacity.values().stream().anyMatch(value -> !Double.isFinite(value))) {
             return Optional.empty();
         }
@@ -155,7 +160,7 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
         BlockPartProperties properties = new BlockPartProperties(mass, fuelCapacity, rating.thrust(), rating.vacuumSpecificImpulse(),
                 rating.seaLevelSpecificImpulse(), BlockPartProperties.DEFAULT_DRAG_COEFFICIENT, Double.isFinite(heat) ? heat : 0,
                 electricCapacity, electricPower,
-                saveImpactResistance ? impactResistance : BlockPartProperties.DEFAULT.impactResistance(), wheelTorque);
+                saveImpactResistance ? impactResistance : BlockPartProperties.DEFAULT.impactResistance(), wheelTorque, controlPower);
         var parachutes = PartParachute.bake(blocks);
         var rcs = PartRcsThruster.bake(blocks, rcsProfiles);
         return Optional.of(new PartSummary(properties, center, new InertiaTensor(xx, yy, zz, xy, xz, yz),

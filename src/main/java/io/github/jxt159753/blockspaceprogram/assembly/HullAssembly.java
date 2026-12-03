@@ -138,7 +138,7 @@ public final class HullAssembly {
             fairingRejection = message(problem.key(), wrapping.fold(problem.block()).toShortString());
         }
         Component layoutRejection = fairingRejection == null ? noses.error() : fairingRejection;
-        int root = closestPod(raw.nodes(), click.subtract(origin));
+        int root = closestCommandNode(raw.nodes(), click.subtract(origin));
         if (root < 0 && layoutRejection == null) {
             return Inspection.rejected("hull_root");
         }
@@ -664,21 +664,19 @@ public final class HullAssembly {
         return new CutFace(face.block().relative(face.normal()), face.normal().getOpposite());
     }
 
-    private static int closestPod(List<Node> nodes, Vec3 click) {
+    private static int closestCommandNode(List<Node> nodes, Vec3 click) {
         int closest = -1;
         double nearest = Double.POSITIVE_INFINITY;
         for (int i = 0; i < nodes.size(); i++) {
             var node = nodes.get(i);
-            if (!node.isCommandPod()) {
+            if (!node.isCommandNode()) {
                 continue;
             }
             double distance;
             if (node.hull() != null) {
-                distance = node.hull().commandSeats().stream()
-                        .mapToDouble(seat -> node.point(Vec3.atCenterOf(seat.pos())).distanceToSqr(click))
-                        .min().orElse(Double.POSITIVE_INFINITY);
+                distance = node.hull().commandDistanceSquared(click.subtract(Vec3.atLowerCornerOf(node.hullOrigin())));
             } else {
-                distance = node.part().blocks().stream().filter(block -> block.state().is(PartType.COMMAND_SEATS))
+                distance = node.part().blocks().stream().filter(block -> block.state().is(PartType.CONTROL_CORES))
                         .mapToDouble(block -> node.point(Vec3.atCenterOf(block.pos())).distanceToSqr(click))
                         .min().orElseGet(() -> node.bounds().getCenter().distanceToSqr(click));
             }
