@@ -555,6 +555,7 @@
   "flight.blockspaceprogram.rendezvous.target": "%1$s · %2$s m · Relative %3$s m/s · Closing %4$s m/s",
   "flight.blockspaceprogram.rendezvous.docking_position": "Docking · Lateral %1$s / %2$s m · Axial %3$s m",
   "flight.blockspaceprogram.rendezvous.docking_alignment": "Port closing %1$s m/s · Angular error %2$s°",
+  "flight.blockspaceprogram.rendezvous.soft_capture": "Soft capture in progress",
   "flight.blockspaceprogram.throttle.manual": "Manual",
   "flight.blockspaceprogram.throttle.direct": "Direct",
   "flight.blockspaceprogram.throttle.vertical_speed": "Vertical speed",

@@ -45,8 +45,7 @@ public final class ShipDocking {
     public record Craft(UUID id, boolean piloted, double mass, boolean hull, Vec3 center, Vec3 origin, Vec3 velocity,
                         Vec3 angularVelocity, Quaterniondc orientation, List<Port> ports) {
         public PositionedPort place(Port port) {
-            var position = origin.add(vec(orientation.transform(vector(port.center()))));
-            return new PositionedPort(port, position, velocity.add(angularVelocity.cross(position.subtract(center))));
+            return ShipDocking.place(port, center, origin, velocity, angularVelocity, orientation);
         }
 
         public PortLayout portLayout() {
@@ -68,6 +67,12 @@ public final class ShipDocking {
     }
 
     public record Approach(PortPair pair, DockingGeometry.Reading reading, Quaterniondc ownHeading) {}
+
+    static PositionedPort place(Port port, Vec3 center, Vec3 origin, Vec3 velocity, Vec3 angularVelocity,
+            Quaterniondc orientation) {
+        var position = origin.add(vec(orientation.transform(vector(port.center()))));
+        return new PositionedPort(port, position, velocity.add(angularVelocity.cross(position.subtract(center))));
+    }
 
     public static boolean isPrimary(UUID first, boolean firstPiloted, double firstMass,
             UUID second, boolean secondPiloted, double secondMass) {
@@ -144,9 +149,11 @@ public final class ShipDocking {
         return new Vec3(value.x, value.y, value.z);
     }
 
-    record CaptureLimits(double distanceSquared, double speedSquared, double alignmentDot) {
-        static CaptureLimits of(double distance, double speed, double angle) {
-            return new CaptureLimits(distance * distance, speed * speed, Math.cos(Math.toRadians(angle) / 2));
+    record CaptureLimits(double distance, double speed, double angle) {
+        @Nullable
+        CaptureLimits softCapture(double distance, double speed, double angle) {
+            return distance == 0 ? null : new CaptureLimits(Math.max(distance, this.distance), Math.max(speed, this.speed),
+                    Math.max(angle, this.angle));
         }
     }
 
@@ -181,11 +188,11 @@ public final class ShipDocking {
     @Nullable
     static PartPose capture(Port first, Port second, Quaterniondc relative, Vec3 separation, Vec3 relativeSpeed,
             CaptureLimits limits, boolean incomingHull) {
-        if (first.size() != second.size() || separation.lengthSqr() > limits.distanceSquared()
-                || relativeSpeed.lengthSqr() > limits.speedSquared()) {
+        if (first.size() != second.size() || separation.lengthSqr() > limits.distance * limits.distance
+                || relativeSpeed.lengthSqr() > limits.speed * limits.speed) {
             return null;
         }
-        return nearestAlignment(first, second, relative, limits.alignmentDot(), incomingHull);
+        return nearestAlignment(first, second, relative, Math.cos(Math.toRadians(limits.angle) / 2), incomingHull);
     }
 
     @Nullable
@@ -241,7 +248,7 @@ public final class ShipDocking {
         return new ShipDesign(nodes, links, stageOffset + incoming.stageCount());
     }
 
-    private static boolean hullAligned(PartPose frame) {
+    static boolean hullAligned(PartPose frame) {
         var offset = frame.origin();
         return frame.rotation().rotate(Direction.UP) == Direction.UP
                 && offset.getX() % 4 == 0 && offset.getY() % 4 == 0 && offset.getZ() % 4 == 0;

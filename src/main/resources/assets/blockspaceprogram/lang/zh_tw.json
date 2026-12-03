@@ -320,6 +320,7 @@
   "flight.blockspaceprogram.attitude.hold": "保持航向",
   "flight.blockspaceprogram.attitude.prograde": "順向",
   "flight.blockspaceprogram.attitude.retrograde": "逆向",
+  "flight.blockspaceprogram.rendezvous.soft_capture": "吸附中",
   "flight.blockspaceprogram.throttle.manual": "手動",
   "flight.blockspaceprogram.throttle.direct": "固定油門",
   "flight.blockspaceprogram.throttle.vertical_speed": "垂直速度",

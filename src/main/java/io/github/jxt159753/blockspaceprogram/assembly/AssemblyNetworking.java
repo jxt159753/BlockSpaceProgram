@@ -75,6 +75,8 @@ public final class AssemblyNetworking {
         });
         registrar.optional().playToClient(DockingLimits.TYPE, DockingLimits.CODEC,
                 (payload, context) -> ClientRendezvous.receiveLimits(payload));
+        registrar.optional().playToClient(SoftCaptureLimits.TYPE, SoftCaptureLimits.CODEC,
+                (payload, context) -> ClientRendezvous.receiveSoftCaptureLimits(payload.limits()));
         registrar.optional().executesOn(HandlerThread.NETWORK).playBidirectional(RendezvousPing.TYPE, RendezvousPing.CODEC,
                 (payload, context) -> {
                     if (context.flow() == PacketFlow.SERVERBOUND) {
@@ -232,11 +234,21 @@ public final class AssemblyNetworking {
     }
 
     public static void syncDockingLimits(OnDatapackSyncEvent event) {
-        var limits = DockingLimits.configured();
-        if (limits != null) {
-            event.getRelevantPlayers().filter(player -> NetworkRegistry.hasChannel(player.connection, DockingLimits.TYPE.id()))
-                    .forEach(player -> PacketDistributor.sendToPlayer(player, limits));
+        if (!ShipServerConfig.SPEC.isLoaded()) {
+            return;
         }
+        var configured = ShipServerConfig.dockingLimits();
+        var soft = ModList.get().isLoaded("sable") ? ShipServerConfig.softCaptureLimits(configured) : null;
+        var limits = DockingLimits.from(configured);
+        var softLimits = new SoftCaptureLimits(soft == null ? limits : DockingLimits.from(soft));
+        event.getRelevantPlayers().forEach(player -> {
+            if (NetworkRegistry.hasChannel(player.connection, DockingLimits.TYPE.id())) {
+                PacketDistributor.sendToPlayer(player, limits);
+            }
+            if (NetworkRegistry.hasChannel(player.connection, SoftCaptureLimits.TYPE.id())) {
+                PacketDistributor.sendToPlayer(player, softLimits);
+            }
+        });
     }
 
     static void sendTankMaterial(ServerPlayer player, int container) {
@@ -794,15 +806,26 @@ public final class AssemblyNetworking {
 
         @Nullable
         public static DockingLimits configured() {
-            if (!ShipServerConfig.SPEC.isLoaded()) {
-                return null;
-            }
-            return new DockingLimits(ShipServerConfig.DOCK_DISTANCE.get(), ShipServerConfig.DOCK_ANGLE.get(),
-                    ShipServerConfig.DOCK_SPEED.get());
+            return ShipServerConfig.SPEC.isLoaded() ? from(ShipServerConfig.dockingLimits()) : null;
+        }
+
+        private static DockingLimits from(ShipDocking.CaptureLimits limits) {
+            return new DockingLimits(limits.distance(), limits.angle(), limits.speed());
         }
 
         @Override
         public Type<DockingLimits> type() {
+            return TYPE;
+        }
+    }
+
+    private record SoftCaptureLimits(DockingLimits limits) implements CustomPacketPayload {
+        private static final Type<SoftCaptureLimits> TYPE = payloadType("soft_capture_limits");
+        private static final StreamCodec<FriendlyByteBuf, SoftCaptureLimits> CODEC =
+                DockingLimits.CODEC.map(SoftCaptureLimits::new, SoftCaptureLimits::limits);
+
+        @Override
+        public Type<SoftCaptureLimits> type() {
             return TYPE;
         }
     }

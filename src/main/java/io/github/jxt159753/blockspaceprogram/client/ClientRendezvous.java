@@ -30,6 +30,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -57,6 +58,7 @@ public final class ClientRendezvous {
     private static double poseLeadSeconds;
     @Nullable private static AssembledShipEntity activeShip;
     @Nullable private static DockingLimits limits;
+    @Nullable private static DockingLimits softCaptureLimits;
     @Nullable private static Source sampleSource;
     private static long lastSample;
     @Nullable private static Vec3 previousLocalSeparation;
@@ -69,6 +71,10 @@ public final class ClientRendezvous {
         limits = payload;
     }
 
+    public static void receiveSoftCaptureLimits(DockingLimits payload) {
+        softCaptureLimits = payload;
+    }
+
     public static void receivePing(RendezvousPing payload) {
         if (payload.sentNanos() == pingNanos) {
             PENDING_PONG.set(new Pong(payload, System.nanoTime()));
@@ -78,6 +84,7 @@ public final class ClientRendezvous {
     static void disconnect() {
         activeShip = null;
         limits = null;
+        softCaptureLimits = null;
         TARGETS.clear();
         LOCAL_SHIPS.clear();
         resetClock();
@@ -299,8 +306,11 @@ public final class ClientRendezvous {
             peer = peer.extrapolate(lead);
             separation = wrapping.delta(own.center(), peer.center());
         }
-        var docking = measurePorts && peer != null && separation.lengthSqr() <= DOCKING_RANGE_SQUARED
-                ? ShipDocking.approach(own, peer, velocity, wrapping, ship.aligningPorts(contact.ship())) : null;
+        ShipDocking.Approach docking = null;
+        if (measurePorts && peer != null && separation.lengthSqr() <= DOCKING_RANGE_SQUARED) {
+            var ports = ship.softCapturePorts(contact.ship());
+            docking = ShipDocking.approach(own, peer, velocity, wrapping, ports == null ? ship.aligningPorts(contact.ship()) : ports);
+        }
         return new Reading(contact.label(), separation, velocity, velocity.length(), docking);
     }
 
@@ -398,6 +408,9 @@ public final class ClientRendezvous {
     }
 
     static void addHudLines(List<Component> lines, AssembledShipEntity ship, float partialTick) {
+        if (ship.isSoftCapturing()) {
+            lines.add(text("soft_capture").withStyle(ChatFormatting.GREEN));
+        }
         var reading = reading(ship, partialTick, true);
         if (reading == null) {
             return;
@@ -408,8 +421,10 @@ public final class ClientRendezvous {
             return;
         }
         var dock = reading.docking().reading();
-        var configured = DockingLimits.configured();
-        var threshold = configured == null ? limits : configured;
+        var threshold = softCaptureLimits == null ? limits : softCaptureLimits;
+        if (threshold == null) {
+            threshold = DockingLimits.configured();
+        }
         double distance = threshold == null ? -1 : threshold.distance();
         double speed = threshold == null ? -1 : threshold.speed();
         double angle = threshold == null ? -1 : threshold.angle();
@@ -420,7 +435,7 @@ public final class ClientRendezvous {
                 colored(dock.angleDegrees(), dock.angleDegrees() <= angle)));
     }
 
-    private static Component text(String key, Object... args) {
+    private static MutableComponent text(String key, Object... args) {
         return Component.translatable("flight.blockspaceprogram.rendezvous." + key, args);
     }
 

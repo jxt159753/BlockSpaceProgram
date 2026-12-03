@@ -53,20 +53,4 @@ Linux x86-64、Temurin Java 21.0.13、Minecraft 1.21.1、NeoForge 21.1.267、Sab
 
 ## 复测
 
-1. 建立 `runs/dockingAssist/sable/server/`。按 Minecraft 专用服的常规方式准备 `eula.txt` 和超平坦存档，把 Sable 2.0.6 放入 `mods/`。使用默认的 `[docking]` 配置。
-2. 运行以下命令。原型在服务端启动后完成全部场景，记录 `DOCKING_ASSIST DONE failures=0` 后退出。逐子步的测量在运行目录的 `docking-assist.csv` 中。日志中的 `start_s`、`hard_s` 和 `end_s` 分别是开始吸附、进入硬捕获范围和结束试验的时间。
-
-   ```bash
-   ./gradlew -PdockingAssist build
-   ./gradlew -PdockingAssist -PdockingAssistVerify runDockingAssistServer
-   ```
-
-3. 在 `runs/dockingAssist/no-sable/server/` 准备另一套专用服，使用以下命令核对无 Sable 时能启动并报告 `DOCKING_ASSIST SKIP`。
-
-   ```bash
-   ./gradlew -PdockingAssist -PdockingAssistVerify -PdockingAssistRun=no-sable runDockingAssistServer
-   ```
-
-联机观察使用同一版本的服务端和客户端。用两艘烘焙样船在有观察者的轨道局部物理区复测。先把一艘船放到 550 m 左右，核对远处的距离标记和客户端对实体的跟踪情况。再把来船放回约 24 m，按上面的速度和角速度记录两端的位置和质心速度。复测自转时，对两段均带指令座椅的船执行分级。随后使无人船段离开并重新进入物理区，从 Sable 刚体和轨道快照分别读角速度。
-
-普通构建通过 430 项测试。启用 `dockingAssist` 后通过 432 项测试。普通 JAR 的内容清单没有原型类。无 Sable 的专用服正常启动并关服。
+在原型提交中可运行当时的 Gradle 配置和试验场景。正式版的参数和操作见飞行手册。 [原型复测步骤](https://github.com/jxt159753/BlockSpaceProgram/blob/bc6218db2acca9bf53c729c5c13623fcdaa79db7/experiments/docking-assist/README.md#复测) · [对接与解除对接](../../docs/flight.md#对接与解除对接)

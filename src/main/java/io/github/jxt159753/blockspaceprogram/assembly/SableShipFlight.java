@@ -24,6 +24,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.Port;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.PortKey;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.PortLayout;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.PortPair;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.PositionedPort;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipMilestoneEvent.Stage;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.BuildMode;
@@ -143,6 +144,7 @@ public final class SableShipFlight implements ShipFlightControl {
     @Nullable private AssemblyNetworking.ManeuverStatus lastManeuverStatus;
     @Nullable private UUID rendezvousTarget;
     @Nullable private PortPair aligningPorts;
+    @Nullable private SoftCapture softCapture;
     private long lastRendezvousTick = Long.MIN_VALUE;
     private double previousHandoffY;
     private int keys;
@@ -223,6 +225,7 @@ public final class SableShipFlight implements ShipFlightControl {
                         flight.step(event.getTimeStep());
                     }
                 }
+                flights.stepSoftCaptures(event.getTimeStep(), false);
                 flights.captureImpactMotion(physics);
             }
         });
@@ -230,6 +233,8 @@ public final class SableShipFlight implements ShipFlightControl {
             var physics = event.getPhysicsSystem();
             var flights = LEVELS.get(physics.getLevel());
             if (flights != null) {
+                // Use the mass and inertia from this step before committing the tick's fuel changes.
+                flights.stepSoftCaptures(event.getTimeStep(), true);
                 boolean lastSubstep = physics.getPartialPhysicsTick() == 1;
                 for (SableShipFlight flight : flights.active.values()) {
                     if (!flight.body.subLevel().isRemoved()) {
@@ -498,6 +503,9 @@ public final class SableShipFlight implements ShipFlightControl {
     void detach() {
         setRemoteTicket(false);
         clearWrenchCarry();
+        if (softCapture != null) {
+            softCapture.stop(false);
+        }
         flights.active.remove(body.subLevel(), this);
     }
 
@@ -2200,9 +2208,9 @@ public final class SableShipFlight implements ShipFlightControl {
         if (flights == null) {
             return;
         }
-        double distance = ShipServerConfig.DOCK_DISTANCE.get();
         var wrapping = WorldWrapping.in(level);
-        var limits = CaptureLimits.of(distance, ShipServerConfig.DOCK_SPEED.get(), ShipServerConfig.DOCK_ANGLE.get());
+        var limits = ShipServerConfig.dockingLimits();
+        var softLimits = ShipServerConfig.softCaptureLimits(limits);
         var candidates = new ArrayList<DockingShip>();
         for (var flight : flights.active.values()) {
             if (flight.isActive() && !flight.isWrenchCarried()) {
@@ -2212,28 +2220,56 @@ public final class SableShipFlight implements ShipFlightControl {
                 }
             }
         }
-        if (!flights.rejectedDocking.isEmpty()) {
+        if (softLimits == null) {
+            flights.timedOutDocking.clear();
+        }
+        if (!flights.rejectedDocking.isEmpty() || !flights.timedOutDocking.isEmpty()) {
             var byFlight = new IdentityHashMap<SableShipFlight, DockingShip>();
             candidates.forEach(candidate -> byFlight.put(candidate.flight, candidate));
-            flights.rejectedDocking.keySet().removeIf(contact -> !contact.isAligned(byFlight, limits, wrapping));
+            var warningRange = softLimits == null ? limits : softLimits;
+            flights.rejectedDocking.keySet().removeIf(contact -> !contact.isAligned(byFlight, warningRange, wrapping));
+            if (softLimits != null) {
+                flights.timedOutDocking.removeIf(contact -> !contact.isWithinRange(byFlight, softLimits, wrapping));
+            }
         }
         candidates.sort(Comparator.comparing((DockingShip candidate) -> candidate.flight.ship.getUUID()));
+        if (!scanDocking(candidates, limits, wrapping, false) && softLimits != null
+                && !SubLevelContainer.getContainer(level).physicsSystem().getPaused()) {
+            scanDocking(candidates, softLimits, wrapping, true);
+        }
+    }
+
+    private static boolean scanDocking(List<DockingShip> candidates, CaptureLimits limits, WorldWrapping.XAxis wrapping,
+            boolean soft) {
+        // Leave the exact distance check to the port centers, including contacts right on the soft limit.
+        double distance = limits.distance() + (soft ? 1e-6 : 0);
         for (int i = 0; i < candidates.size(); i++) {
             var first = candidates.get(i);
+            if (soft && first.flight.softCapture != null) {
+                continue;
+            }
             for (int j = i + 1; j < candidates.size(); j++) {
                 var second = candidates.get(j);
-                if (!first.bounds.inflate(distance).intersects(wrapping.nearestCopy(first.motion.center(), second.bounds))) {
+                if (soft && second.flight.softCapture != null || !first.bounds.inflate(distance)
+                        .intersects(wrapping.nearestCopy(first.motion.center(), second.bounds))) {
                     continue;
                 }
-                boolean firstPrimary = ShipDocking.isPrimary(first.flight.ship.getUUID(), first.flight.hasPilot(), first.flight.mass(),
-                        second.flight.ship.getUUID(), second.flight.hasPilot(), second.flight.mass());
+                boolean firstPrimary = first.flight.isDockingPrimary(second.flight);
                 var primary = firstPrimary ? first : second;
                 var incoming = firstPrimary ? second : first;
-                if (primary.flight.tryDock(primary, incoming, limits, wrapping)) {
-                    return;
+                if (primary.flight.tryDocking(primary, incoming, limits, wrapping, soft)) {
+                    if (!soft) {
+                        return true;
+                    }
+                    break;
                 }
             }
         }
+        return false;
+    }
+
+    private boolean isDockingPrimary(SableShipFlight other) {
+        return ShipDocking.isPrimary(ship.getUUID(), hasPilot(), mass(), other.ship.getUUID(), other.hasPilot(), other.mass());
     }
 
     @Nullable
@@ -2252,36 +2288,49 @@ public final class SableShipFlight implements ShipFlightControl {
                 overBudgetClosure = closed;
             }
         }
-        var ports = ShipDocking.openPorts(design, state.damagedParts(), released);
+        var ports = ship.dockingPorts();
         if (ports.isEmpty()) {
             return null;
         }
         var motion = motion();
-        return new DockingShip(this, design, motion, worldBounds(), ports.stream().map(port -> {
-            Vec3 position = worldPoint(port.center());
-            return new WorldPort(port, position, motion.velocity().add(motion.angularVelocity().cross(position.subtract(motion.center()))));
-        }).toList());
+        var origin = worldPoint(Vec3.ZERO);
+        return new DockingShip(this, design, motion, worldBounds(), ports.stream()
+                .map(port -> placeDockingPort(port, motion, origin)).toList());
     }
 
-    private boolean tryDock(DockingShip primary, DockingShip incoming, CaptureLimits limits, WorldWrapping.XAxis wrapping) {
+    private static PositionedPort placeDockingPort(Port port, Motion motion, Vec3 origin) {
+        return ShipDocking.place(port, motion.center(), origin, motion.velocity(), motion.angularVelocity(), motion.orientation());
+    }
+
+    private boolean tryDocking(DockingShip primary, DockingShip incoming, CaptureLimits limits, WorldWrapping.XAxis wrapping,
+            boolean soft) {
         var rejection = dockingCountLimit(primary.layout, incoming.layout);
         var relative = primary.relativeOrientation(incoming);
         for (var first : primary.ports) {
             for (var second : incoming.ports) {
-                var frame = ShipDocking.capture(first.port, second.port, relative, wrapping.delta(first.position, second.position),
-                        second.velocity.subtract(first.velocity), limits, incoming.layout.hasHull());
+                var frame = dockingFrame(first, second, relative, limits, wrapping, incoming.layout.hasHull());
                 if (frame == null) {
                     continue;
                 }
-                var contact = DockingContact.of(this, first.port.key(), incoming.flight, second.port.key());
+                var contact = DockingContact.of(this, first.port().key(), incoming.flight, second.port().key());
                 if (rejection != null) {
                     rejectDocking(primary, incoming, contact, rejection, null);
                     continue;
                 }
+                if (soft && flights.timedOutDocking.contains(contact)) {
+                    continue;
+                }
                 try {
-                    if (dock(primary, incoming, frame, first.port, second.port, contact, wrapping)) {
-                        return true;
+                    var plan = prepareDocking(primary, incoming, frame, first.port(), second.port(), contact, wrapping);
+                    if (plan == null) {
+                        continue;
                     }
+                    if (soft) {
+                        new SoftCapture(primary, incoming, first.port(), second.port(), contact, frame, wrapping).start();
+                    } else {
+                        dock(primary, incoming, frame, first.port(), plan, wrapping);
+                    }
+                    return true;
                 } catch (RuntimeException error) {
                     LOGGER.warn("Could not dock ships {} and {}", ship.getUUID(), incoming.flight.ship.getUUID(), error);
                     return false;
@@ -2289,6 +2338,13 @@ public final class SableShipFlight implements ShipFlightControl {
             }
         }
         return false;
+    }
+
+    @Nullable
+    private static PartPose dockingFrame(PositionedPort first, PositionedPort second, Quaterniondc relative,
+            CaptureLimits limits, WorldWrapping.XAxis wrapping, boolean incomingHull) {
+        return ShipDocking.capture(first.port(), second.port(), relative, wrapping.delta(first.position(), second.position()),
+                second.velocity().subtract(first.velocity()), limits, incomingHull);
     }
 
     @Nullable
@@ -2324,7 +2380,8 @@ public final class SableShipFlight implements ShipFlightControl {
         }
     }
 
-    private boolean dock(DockingShip primary, DockingShip incoming, PartPose frame, Port first, Port second,
+    @Nullable
+    private DockingPlan prepareDocking(DockingShip primary, DockingShip incoming, PartPose frame, Port first, Port second,
             DockingContact contact, WorldWrapping.XAxis wrapping) {
         var other = incoming.flight;
         var level = body.subLevel().getLevel();
@@ -2333,12 +2390,12 @@ public final class SableShipFlight implements ShipFlightControl {
         var damage = state.dockedDamage(other.state);
         var key = new DockingLayoutKey(primary.layout, incoming.layout, frame, damage, ownDocking.released(), peerDocking.released());
         if (key.equals(flights.rejectedDocking.get(contact))) {
-            return false;
+            return null;
         }
         int offset = primary.layout.nodes().size();
         var layout = ShipDocking.merge(primary.layout, incoming.layout, frame, first, second);
         if (layout == null || !layout.isValidLayout() || !fitsDockedLayout(layout, offset, other, wrapping)) {
-            return false;
+            return null;
         }
         var ownState = ownDocking.snapshot(primary.layout, state.stage(), ship.dockingIdentity());
         var peerState = peerDocking.snapshot(incoming.layout, other.state.stage(), other.ship.dockingIdentity());
@@ -2348,9 +2405,18 @@ public final class SableShipFlight implements ShipFlightControl {
         if (bytes > ShipDesign.MAX_FLIGHT_LAYOUT_BYTES) {
             rejectDocking(primary, incoming, contact, Component.translatable("docking.blockspaceprogram.layout_limit",
                     bytes, ShipDesign.MAX_FLIGHT_LAYOUT_BYTES), key);
-            return false;
+            return null;
         }
-        var next = spawn(ship, level, layout, state.docked(layout, other.state, damage), vector(worldPoint(Vec3.ZERO)),
+        return new DockingPlan(layout, docking, damage);
+    }
+
+    private void dock(DockingShip primary, DockingShip incoming, PartPose frame, Port first, DockingPlan plan,
+            WorldWrapping.XAxis wrapping) {
+        var other = incoming.flight;
+        var level = body.subLevel().getLevel();
+        int offset = primary.layout.nodes().size();
+        var layout = plan.layout;
+        var next = spawn(ship, level, layout, state.docked(layout, other.state, plan.damage), vector(worldPoint(Vec3.ZERO)),
                 primary.motion.orientation());
         try {
             var subLevel = next.body.subLevel();
@@ -2382,7 +2448,7 @@ public final class SableShipFlight implements ShipFlightControl {
         var standing = hullRiders(primary.layout);
         var incomingStanding = other.hullRiders(incoming.layout);
         ship.useFlightFragment(layout, next);
-        ship.setDockingState(docking);
+        ship.setDockingState(plan.docking);
         ship.milestones().merge(other.ship.milestones());
         detach();
         next.attach();
@@ -2393,7 +2459,6 @@ public final class SableShipFlight implements ShipFlightControl {
         other.removeForOrbit();
         removeBodyNow();
         playShipSound(level, BlockSpaceProgram.SHIP_DOCK, next.worldPoint(first.center()), 0.9F, next::carries);
-        return true;
     }
 
     private boolean fitsDockedLayout(ShipDesign layout, int offset, SableShipFlight other, WorldWrapping.XAxis wrapping) {
@@ -3049,17 +3114,17 @@ public final class SableShipFlight implements ShipFlightControl {
 
     private record Fragment(SableShipFlight flight, ShipDesign layout, int[] indices, ShipDockingState docking, PartPose frame) {}
 
-    private record DockingShip(SableShipFlight flight, ShipDesign layout, Motion motion, AABB bounds, List<WorldPort> ports) {
+    private record DockingPlan(ShipDesign layout, ShipDockingState docking, BitSet damage) {}
+
+    private record DockingShip(SableShipFlight flight, ShipDesign layout, Motion motion, AABB bounds, List<PositionedPort> ports) {
         Quaterniond relativeOrientation(DockingShip other) {
             return motion.orientation().conjugate(new Quaterniond()).mul(other.motion.orientation());
         }
 
-        @Nullable WorldPort port(PortKey key) {
-            return ports.stream().filter(port -> port.port.key().equals(key)).findFirst().orElse(null);
+        @Nullable PositionedPort port(PortKey key) {
+            return ports.stream().filter(port -> port.port().key().equals(key)).findFirst().orElse(null);
         }
     }
-
-    private record WorldPort(Port port, Vec3 position, Vec3 velocity) {}
 
     private record DockingContact(SableShipFlight first, PortKey firstPort, SableShipFlight second, PortKey secondPort) {
         static DockingContact of(SableShipFlight first, PortKey firstPort, SableShipFlight second, PortKey secondPort) {
@@ -3076,13 +3141,125 @@ public final class SableShipFlight implements ShipFlightControl {
             }
             var start = a.port(firstPort);
             var end = b.port(secondPort);
-            return start != null && end != null && ShipDocking.capture(start.port, end.port, a.relativeOrientation(b),
-                    wrapping.delta(start.position, end.position), Vec3.ZERO, limits) != null;
+            return start != null && end != null && ShipDocking.capture(start.port(), end.port(), a.relativeOrientation(b),
+                    wrapping.delta(start.position(), end.position()), Vec3.ZERO, limits) != null;
+        }
+
+        boolean isWithinRange(Map<SableShipFlight, DockingShip> candidates, CaptureLimits limits, WorldWrapping.XAxis wrapping) {
+            var a = candidates.get(first);
+            var b = candidates.get(second);
+            if (a == null || b == null) {
+                return false;
+            }
+            var start = a.port(firstPort);
+            var end = b.port(secondPort);
+            if (start == null || end == null) {
+                return false;
+            }
+            return first.isDockingPrimary(second)
+                    ? dockingFrame(start, end, a.relativeOrientation(b), limits, wrapping, b.layout.hasHull()) != null
+                    : dockingFrame(end, start, b.relativeOrientation(a), limits, wrapping, a.layout.hasHull()) != null;
         }
     }
 
     private record DockingLayoutKey(ShipDesign primary, ShipDesign incoming, PartPose frame, BitSet damage,
                                     Set<PortKey> primaryReleased, Set<PortKey> incomingReleased) {}
+
+    private static final class SoftCapture {
+        private final DockingShip primary;
+        private final DockingShip incoming;
+        private final Port firstPort;
+        private final Port secondPort;
+        private final DockingContact contact;
+        private final Quaterniondc alignment;
+        private final boolean canSwapPrimary;
+        private final WorldWrapping.XAxis wrapping;
+        private double remaining = ShipServerConfig.SOFT_CAPTURE_SECONDS.get();
+
+        SoftCapture(DockingShip primary, DockingShip incoming, Port firstPort, Port secondPort,
+                DockingContact contact, PartPose frame, WorldWrapping.XAxis wrapping) {
+            this.primary = primary;
+            this.incoming = incoming;
+            this.firstPort = firstPort;
+            this.secondPort = secondPort;
+            this.contact = contact;
+            this.alignment = new Quaterniond(PartPose.orientation(frame.rotation())).normalize();
+            this.canSwapPrimary = !primary.layout.hasHull() || ShipDocking.hullAligned(frame);
+            this.wrapping = wrapping;
+        }
+
+        void start() {
+            primary.flight.softCapture = this;
+            incoming.flight.softCapture = this;
+            primary.flight.ship.setSoftCapture(incoming.flight.ship.getUUID(), new PortPair(firstPort.key(), secondPort.key()));
+            incoming.flight.ship.setSoftCapture(primary.flight.ship.getUUID(), new PortPair(secondPort.key(), firstPort.key()));
+        }
+
+        void stop(boolean timedOut) {
+            primary.flight.softCapture = null;
+            incoming.flight.softCapture = null;
+            primary.flight.ship.setSoftCapture(null, null);
+            incoming.flight.ship.setSoftCapture(null, null);
+            if (timedOut) {
+                primary.flight.flights.timedOutDocking.add(contact);
+            }
+        }
+
+        void step(double seconds, boolean afterStep) {
+            if (ShipServerConfig.SOFT_CAPTURE_DISTANCE.get() == 0 || !canPull(primary, firstPort)
+                    || !canPull(incoming, secondPort) || !canSwapPrimary && !primary.flight.isDockingPrimary(incoming.flight)) {
+                stop(false);
+                return;
+            }
+            double maxSpeed = Math.max(ShipServerConfig.SOFT_CAPTURE_SPEED.get(), ShipServerConfig.DOCK_SPEED.get());
+            var firstMotion = primary.flight.motion();
+            var secondMotion = incoming.flight.motion();
+            var first = primary.flight.samplePort(firstPort, firstMotion);
+            var second = incoming.flight.samplePort(secondPort, secondMotion);
+            if (!afterStep || second.velocity().distanceToSqr(first.velocity()) > maxSpeed * maxSpeed) {
+                var nearestSecond = wrapping.nearestCopy(first.position(), second.position());
+                var a = primary.flight.softCaptureBody(firstMotion, first, Vec3.ZERO);
+                var b = incoming.flight.softCaptureBody(secondMotion, second, nearestSecond.subtract(second.position()));
+                SoftCaptureDynamics.Pull pull;
+                if (afterStep) {
+                    // Rotation and contact forces during the solver step can change port speed again.
+                    pull = SoftCaptureDynamics.limitSpeed(a, b, maxSpeed);
+                } else {
+                    double duration = Math.min(seconds, remaining);
+                    // Avoid an extra solver step from rounding at an exact multiple of the step size.
+                    remaining = remaining <= seconds + 1e-9 ? 0 : remaining - seconds;
+                    pull = SoftCaptureDynamics.pull(a, b, alignment, duration, maxSpeed);
+                }
+                primary.flight.applySoftCapture(firstMotion.orientation(), pull.first());
+                incoming.flight.applySoftCapture(secondMotion.orientation(), pull.second());
+            }
+            if (afterStep && remaining <= 0) {
+                stop(true);
+            }
+        }
+
+        private static boolean canPull(DockingShip candidate, Port port) {
+            var flight = candidate.flight;
+            return flight.isActive() && !flight.isWrenchCarried() && flight.ship.design() == candidate.layout
+                    && flight.ship.dockingPorts().contains(port);
+        }
+    }
+
+    private PositionedPort samplePort(Port port, Motion motion) {
+        return placeDockingPort(port, motion, worldPoint(Vec3.ZERO));
+    }
+
+    private SoftCaptureDynamics.Body softCaptureBody(Motion motion, PositionedPort port, Vec3 offset) {
+        var mass = body.subLevel().getMassTracker();
+        return new SoftCaptureDynamics.Body(vector(motion.center().add(offset)), vector(port.position().add(offset)),
+                vector(port.velocity()), motion.orientation(), vector(motion.angularVelocity()), mass.getInverseMass(),
+                mass.getInverseInertiaTensor());
+    }
+
+    private void applySoftCapture(Quaterniondc orientation, SoftCaptureDynamics.Impulse impulse) {
+        body.pipeline().applyLinearAndAngularImpulse(body.subLevel(), orientation.transformInverse(impulse.linear()),
+                orientation.transformInverse(impulse.angular()), true);
+    }
 
     private static Vec3 vec(Vector3dc value) {
         return new Vec3(value.x(), value.y(), value.z());
@@ -3140,6 +3317,7 @@ public final class SableShipFlight implements ShipFlightControl {
         final Map<UUID, SableShipFlight> wrenchCarriers = new HashMap<>();
         final Map<AssembledShipEntity, ShipExplosionBatch> explosions = new IdentityHashMap<>();
         final Map<DockingContact, DockingLayoutKey> rejectedDocking = new HashMap<>();
+        final Set<DockingContact> timedOutDocking = new HashSet<>();
         final Map<ServerSubLevel, ImpactMotion> impactMotions = new IdentityHashMap<>();
         double fastestImpactMotion;
         boolean frozenForWarp;
@@ -3147,6 +3325,15 @@ public final class SableShipFlight implements ShipFlightControl {
 
         Flights(Vector3dc baseGravity) {
             this.baseGravity = baseGravity;
+        }
+
+        void stepSoftCaptures(double seconds, boolean afterStep) {
+            for (var flight : active.values()) {
+                var capture = flight.softCapture;
+                if (capture != null && capture.primary.flight == flight) {
+                    capture.step(seconds, afterStep);
+                }
+            }
         }
 
         void captureImpactMotion(SubLevelPhysicsSystem physics) {
