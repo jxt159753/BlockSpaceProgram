@@ -1593,11 +1593,8 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     private void updateRendezvous() {
-        if (rendezvousTarget == null) {
-            return;
-        }
         var mode = controls.attitudeMode();
-        if (!mode.needsTarget() || seatedPilot() == null) {
+        if (!mode.needsTarget() || rendezvousTarget == null || seatedPilot() == null) {
             clearRendezvous();
             return;
         }
@@ -2318,6 +2315,11 @@ public final class SableShipFlight implements ShipFlightControl {
         next.airborne = airborne;
         next.landed = landed;
         next.wrenchProtectionUntil = Math.max(wrenchProtectionUntil, other.wrenchProtectionUntil);
+        next.rendezvousTarget = rendezvousTarget;
+        next.aligningPorts = aligningPorts;
+        if (other.ship.getUUID().equals(rendezvousTarget)) {
+            next.clearRendezvous();
+        }
         var existing = riders();
         var standing = hullRiders(primary.layout);
         var incomingStanding = other.hullRiders(incoming.layout);
@@ -2713,7 +2715,7 @@ public final class SableShipFlight implements ShipFlightControl {
         checkRemoteControl();
         int throttleKeys = keys | (pressedKeys & CUTOFF);
         long gameTick = subLevel.getLevel().getGameTime();
-        if (rendezvousTarget != null && lastRendezvousTick != gameTick) {
+        if ((rendezvousTarget != null || controls.attitudeMode().needsTarget()) && lastRendezvousTick != gameTick) {
             lastRendezvousTick = gameTick;
             updateRendezvous();
         }

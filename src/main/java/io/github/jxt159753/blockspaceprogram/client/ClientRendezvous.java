@@ -41,6 +41,7 @@ public final class ClientRendezvous {
     private static final double DOCKING_RANGE_SQUARED = ShipDocking.READING_RANGE * ShipDocking.READING_RANGE;
     private static final int VELOCITY_SAMPLES = 5;
     private static final int PING_INTERVAL = 5;
+    private static final double HALF_TICK_SECONDS = 0.5 / OrbitalSavedData.TICKS_PER_SECOND;
     private static final double MAX_POSE_LEAD_SECONDS = 0.15;
     // Let the next contact update arrive when a tracked entity leaves local physics.
     private static final int CONTACT_GRACE_TICKS = 6;
@@ -56,6 +57,8 @@ public final class ClientRendezvous {
     @Nullable private static DockingLimits limits;
     @Nullable private static Source sampleSource;
     private static long lastSample;
+    @Nullable private static Vec3 previousLocalSeparation;
+    private static double previousLocalTick;
     private static int missingTicks;
 
     private ClientRendezvous() {}
@@ -157,12 +160,31 @@ public final class ClientRendezvous {
             VELOCITIES.clear();
             sampleSource = raw.source();
             lastSample = Long.MIN_VALUE;
+            previousLocalSeparation = null;
         }
         if (lastSample != stamp) {
+            Vec3 velocity = raw.velocity();
+            if (raw.source() == Source.LOCAL) {
+                double tick = SableShipCamera.rendezvousTick(level);
+                if (previousLocalSeparation != null) {
+                    double elapsed = tick - previousLocalTick;
+                    if (elapsed >= 0 && elapsed < 0.25) {
+                        return;
+                    }
+                    if (elapsed > 0 && elapsed <= 3) {
+                        velocity = WorldWrapping.in(level).delta(raw.separation(), previousLocalSeparation)
+                                .scale(OrbitalSavedData.TICKS_PER_SECOND / elapsed);
+                    } else {
+                        VELOCITIES.clear();
+                    }
+                }
+                previousLocalSeparation = raw.separation();
+                previousLocalTick = tick;
+            }
             if (VELOCITIES.size() == VELOCITY_SAMPLES) {
                 VELOCITIES.removeFirst();
             }
-            VELOCITIES.addLast(raw.velocity());
+            VELOCITIES.addLast(velocity);
             lastSample = stamp;
         }
     }
@@ -176,8 +198,7 @@ public final class ClientRendezvous {
             }
             ROUND_TRIPS.addLast(roundTrip * 0.5e-9);
             // The shortest recent round trip discounts queueing delays when projecting an interpolated pose.
-            poseLeadSeconds = Math.clamp(ROUND_TRIPS.stream().mapToDouble(Double::doubleValue).min().orElse(0),
-                    0, MAX_POSE_LEAD_SECONDS);
+            poseLeadSeconds = ROUND_TRIPS.stream().mapToDouble(Double::doubleValue).min().orElse(0);
         }
         if (++pingTicks >= PING_INTERVAL && (pingNanos == 0 || System.nanoTime() - pingNanos >= 1_000_000_000)) {
             pingTicks = 0;
@@ -189,6 +210,7 @@ public final class ClientRendezvous {
     private static void resetSamples() {
         sampleSource = null;
         lastSample = Long.MIN_VALUE;
+        previousLocalSeparation = null;
         missingTicks = 0;
         VELOCITIES.clear();
     }
@@ -253,12 +275,20 @@ public final class ClientRendezvous {
             velocity = velocity.scale(1.0 / VELOCITIES.size());
             speed /= VELOCITIES.size();
         }
-        ShipDocking.Approach docking = null;
-        if (measurePorts && raw.peer() != null && raw.separation().lengthSqr() <= DOCKING_RANGE_SQUARED) {
-            docking = ShipDocking.approach(raw.own(), raw.peer(), WorldWrapping.in(level),
-                    ship.aligningPorts(contact.ship()));
+        var separation = raw.separation();
+        var own = raw.own();
+        var peer = raw.peer();
+        var wrapping = WorldWrapping.in(level);
+        if (raw.source() == Source.LOCAL && peer != null) {
+            // Interpolated positions can fall anywhere within the preceding snapshot interval.
+            double lead = Math.min(poseLeadSeconds + HALF_TICK_SECONDS, MAX_POSE_LEAD_SECONDS);
+            own = own.extrapolate(lead);
+            peer = peer.extrapolate(lead);
+            separation = wrapping.delta(own.center(), peer.center());
         }
-        return new Reading(contact.label(), raw.separation(), velocity, speed, docking);
+        var docking = measurePorts && peer != null && separation.lengthSqr() <= DOCKING_RANGE_SQUARED
+                ? ShipDocking.approach(own, peer, wrapping, ship.aligningPorts(contact.ship())) : null;
+        return new Reading(contact.label(), separation, velocity, speed, docking);
     }
 
     @Nullable
@@ -270,8 +300,6 @@ public final class ClientRendezvous {
         var entity = LOCAL_SHIPS.get(id);
         var peer = entity == null ? null : SableShipCamera.dockingCraft(entity, partialTick);
         if (peer != null) {
-            own = own.extrapolate(poseLeadSeconds);
-            peer = peer.extrapolate(poseLeadSeconds);
             return new Relative(WorldWrapping.in(ship.level()).delta(own.center(), peer.center()),
                     own.velocity().subtract(peer.velocity()), own, peer, Source.LOCAL);
         }

@@ -17,6 +17,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.gui.screens.ReceivingLevelScreen;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
@@ -228,6 +229,11 @@ public final class SableShipCamera {
     static Vec3 rendezvousCenter(AssembledShipEntity ship, float partialTick) {
         return Sable.HELPER.getContaining(ship) instanceof ClientSubLevel plot && plot.isFinalized()
                 ? vec(plot.renderPose(partialTick).position()) : null;
+    }
+
+    static double rendezvousTick(ClientLevel level) {
+        var container = SubLevelContainer.getContainer(level);
+        return container == null ? 0 : container.getInterpolation().mostRecentInterpolationTick;
     }
 
     @Nullable
