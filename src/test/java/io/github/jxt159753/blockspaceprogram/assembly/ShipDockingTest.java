@@ -73,7 +73,7 @@ public class ShipDockingTest {
     public void capturesOnlyMatchingPortsWithinDistanceSpeedAndAngleLimits() {
         Port a = port(new Vec3(2, 1, 1), Direction.EAST, 8);
         Port b = port(new Vec3(0, 1, 1), Direction.WEST, 8);
-        var limits = CaptureLimits.of(0.25, 0.5, 8);
+        var limits = new CaptureLimits(0.25, 0.5, 8);
         var alignment = ShipDocking.capture(a, b, new Quaterniond().rotateX(Math.toRadians(92)),
                 new Vec3(0.1, 0, 0), new Vec3(-0.3, 0, 0), limits);
         assertNotNull(alignment);
@@ -92,10 +92,51 @@ public class ShipDockingTest {
     }
 
     @Test
+    public void softCaptureUsesThePortCenterLimitsAndCanBeDisabled() {
+        var first = port(new Vec3(2, 1, 1), Direction.EAST, 8);
+        var second = port(new Vec3(0, 1, 1), Direction.WEST, 8);
+        var hard = new CaptureLimits(0.25, 0.5, 8);
+        var soft = hard.softCapture(1, 1, 15);
+        var offset = new Vec3(0.90, -0.25, -0.31);
+        var speed = new Vec3(-0.90, 0.12, 0.18);
+        var rotation = new Quaterniond().rotateZ(Math.toRadians(14.5));
+        assertEquals(new CaptureLimits(1, 1, 15), soft);
+        assertNull(hard.softCapture(0, 1, 15));
+        assertEquals(hard, hard.softCapture(0.1, 0.2, 0));
+        assertNull(ShipDocking.capture(first, second, rotation, offset, speed, hard, false));
+        assertNotNull(ShipDocking.capture(first, second, rotation, offset, speed, soft, false));
+        assertNull(ShipDocking.capture(first, second, rotation, offset.add(0.1, 0, 0), speed, soft, false));
+        assertNull(ShipDocking.capture(first, second, rotation, offset, speed.scale(1.1), soft, false));
+        assertNull(ShipDocking.capture(first, second, new Quaterniond().rotateZ(Math.toRadians(15.1)), offset, speed,
+                soft, false));
+        assertNull(ShipDocking.capture(first, port(second.center(), Direction.WEST, 12), rotation, offset, speed, soft, false));
+    }
+
+    @Test
+    public void softCaptureTargetsTheNearestQuarterTurnAllowedByTheHull() {
+        var first = port(new Vec3(2, 1, 1), Direction.EAST, 8);
+        var second = port(new Vec3(1, 1, 0), Direction.NORTH, 8);
+        var yaw = new Quaterniond().rotateY(Math.PI / 2);
+        var soft = new CaptureLimits(1, 1, 15);
+        var offset = new Vec3(0.7, 0, 0);
+        var rotation = new Quaterniond(yaw).rotateY(Math.toRadians(12));
+        var frame = ShipDocking.capture(first, second, rotation, offset, Vec3.ZERO, soft, true);
+        assertNotNull(frame);
+        assertEquals(0, DockingGeometry.angleDegrees(yaw, new Quaterniond(PartPose.orientation(frame.rotation())).normalize()),
+                1e-6);
+        assertEquals(first.center(), frame.point(second.center()));
+        var roll = new Quaterniond().rotateX(Math.PI / 2).mul(yaw);
+        assertNotNull(ShipDocking.capture(first, second, roll, offset, Vec3.ZERO, soft, false));
+        assertNull(ShipDocking.capture(first, second, roll, offset, Vec3.ZERO, soft, true));
+        var shifted = port(second.center().add(0, 0.25, 0), second.normal(), second.size());
+        assertNull(ShipDocking.capture(first, shifted, yaw, offset, Vec3.ZERO, soft, true));
+    }
+
+    @Test
     public void dockingFrameRoundTripsQuarterGridAndPartOrientation() {
         PartPose frame = ShipDocking.capture(port(new Vec3(2, 1, 1), Direction.EAST, 8),
                 port(new Vec3(0, 1, 1), Direction.WEST, 8), new Quaterniond().rotateX(Math.PI / 2),
-                Vec3.ZERO, Vec3.ZERO, CaptureLimits.of(0.25, 0.5, 8));
+                Vec3.ZERO, Vec3.ZERO, new CaptureLimits(0.25, 0.5, 8));
         var part = new PartPose(new BlockPos(-11, 17, 23), OctahedralGroup.IDENTITY);
         assertNotNull(frame);
         assertEquals(part, part.in(frame).relativeTo(frame));
@@ -191,7 +232,7 @@ public class ShipDockingTest {
             var incoming = hullShip(yawFrame.localDirection(Direction.WEST));
             var second = port(incoming);
             var frame = ShipDocking.capture(first, second, new Quaterniond(PartPose.orientation(axes)).normalize(),
-                    Vec3.ZERO, Vec3.ZERO, CaptureLimits.of(0.25, 0.5, 8));
+                    Vec3.ZERO, Vec3.ZERO, new CaptureLimits(0.25, 0.5, 8));
             assertNotNull(frame);
             var merged = ShipDocking.merge(primary, incoming, frame, first, second);
             assertNotNull(merged);
@@ -219,7 +260,7 @@ public class ShipDockingTest {
         var incoming = hullShip(Direction.WEST);
         var first = port(primary);
         var second = port(incoming);
-        var limits = CaptureLimits.of(0.25, 0.5, 8);
+        var limits = new CaptureLimits(0.25, 0.5, 8);
         var roll = ShipDocking.capture(first, second, new Quaterniond().rotateX(Math.PI / 2),
                 Vec3.ZERO, Vec3.ZERO, limits);
         assertNotNull(roll);

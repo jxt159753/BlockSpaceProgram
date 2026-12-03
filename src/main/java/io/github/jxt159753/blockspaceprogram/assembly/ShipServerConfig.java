@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 import io.github.jxt159753.blockspaceprogram.facility.FacilityConfig;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import net.neoforged.neoforge.common.ModConfigSpec;
+import org.jetbrains.annotations.Nullable;
 
 public final class ShipServerConfig {
     public static final ModConfigSpec SPEC;
@@ -39,6 +40,10 @@ public final class ShipServerConfig {
     static final ModConfigSpec.DoubleValue DOCK_DISTANCE;
     static final ModConfigSpec.DoubleValue DOCK_ANGLE;
     static final ModConfigSpec.DoubleValue DOCK_SPEED;
+    static final ModConfigSpec.DoubleValue SOFT_CAPTURE_DISTANCE;
+    static final ModConfigSpec.DoubleValue SOFT_CAPTURE_ANGLE;
+    static final ModConfigSpec.DoubleValue SOFT_CAPTURE_SPEED;
+    static final ModConfigSpec.DoubleValue SOFT_CAPTURE_SECONDS;
     static final ModConfigSpec.IntValue MAX_MERGED_PARTS;
     static final ModConfigSpec.IntValue MAX_MERGED_HULL_NODES;
     static final ModConfigSpec.IntValue MAX_MERGED_STAGES;
@@ -125,6 +130,14 @@ public final class ShipServerConfig {
                 .defineInRange("captureAngle", 8.0, 0.1, 45.0);
         DOCK_SPEED = builder.comment("Maximum relative speed of the docking port centers in metres per second.")
                 .defineInRange("captureSpeed", 0.5, 0.01, 5.0);
+        SOFT_CAPTURE_DISTANCE = builder.comment("Maximum distance between port centers for soft capture in metres. 0 disables soft capture.")
+                .defineInRange("softCaptureDistance", 1.0, 0.0, 4.0);
+        SOFT_CAPTURE_ANGLE = builder.comment("Maximum angular error from a square docking alignment for soft capture in degrees.")
+                .defineInRange("softCaptureAngle", 15.0, 0.0, 45.0);
+        SOFT_CAPTURE_SPEED = builder.comment("Maximum relative speed of the port centers before and during soft capture in metres per second.")
+                .defineInRange("softCaptureSpeed", 1.0, 0.01, 5.0);
+        SOFT_CAPTURE_SECONDS = builder.comment("Maximum time to pull a pair of docking ports together in physics seconds.")
+                .defineInRange("softCaptureSeconds", 2.0, 0.5, 10.0);
         MAX_MERGED_PARTS = builder.comment("Maximum number of baked parts after docking.")
                 .defineInRange("maxMergedParts", 72, ShipDesign.MAX_PARTS, ShipDesign.MAX_MERGED_PARTS);
         MAX_MERGED_HULL_NODES = builder.comment("Maximum number of hull nodes after docking.")
@@ -176,6 +189,15 @@ public final class ShipServerConfig {
 
     public enum WebPreviewScope {
         PUBLIC, ALL
+    }
+
+    static ShipDocking.CaptureLimits dockingLimits() {
+        return new ShipDocking.CaptureLimits(DOCK_DISTANCE.get(), DOCK_SPEED.get(), DOCK_ANGLE.get());
+    }
+
+    @Nullable
+    static ShipDocking.CaptureLimits softCaptureLimits(ShipDocking.CaptureLimits dockingLimits) {
+        return dockingLimits.softCapture(SOFT_CAPTURE_DISTANCE.get(), SOFT_CAPTURE_SPEED.get(), SOFT_CAPTURE_ANGLE.get());
     }
 
     public static double orbitEntryDistance() {

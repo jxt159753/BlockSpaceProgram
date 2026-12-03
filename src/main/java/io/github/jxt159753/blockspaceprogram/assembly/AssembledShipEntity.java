@@ -68,6 +68,8 @@ public final class AssembledShipEntity extends Entity {
     private static final String TARGET_ATTITUDE = "target_attitude";
     private static final String ACTIVE_DOCKING_PORTS = "active_docking_ports";
     private static final String ALIGNMENT_TARGET = "alignment_target";
+    private static final String SOFT_CAPTURE_TARGET = "soft_capture_target";
+    private static final String SOFT_CAPTURE_PORTS = "soft_capture_ports";
     private static final String DOCKING_MASS = "docking_mass";
     private static final String RETRACTED_LEGS = "RetractedLandingLegs";
     private static final EntityDataAccessor<ItemStack> BLUEPRINT = SynchedEntityData.defineId(
@@ -643,14 +645,42 @@ public final class AssembledShipEntity extends Entity {
     @Nullable
     public ShipDocking.PortPair aligningPorts(UUID target) {
         var status = entityData.get(FLIGHT_EFFECTS);
-        return status.hasUUID(ALIGNMENT_TARGET) && status.getUUID(ALIGNMENT_TARGET).equals(target) ? readAligningPorts(status) : null;
+        return status.hasUUID(ALIGNMENT_TARGET) && status.getUUID(ALIGNMENT_TARGET).equals(target)
+                ? readPorts(status, ACTIVE_DOCKING_PORTS) : null;
     }
 
     @Nullable
-    private static ShipDocking.PortPair readAligningPorts(CompoundTag status) {
-        int[] keys = status.getIntArray(ACTIVE_DOCKING_PORTS);
+    private static ShipDocking.PortPair readPorts(CompoundTag status, String field) {
+        int[] keys = status.getIntArray(field);
         return keys.length == 4 ? new ShipDocking.PortPair(new ShipDocking.PortKey(keys[0], keys[1]),
                 new ShipDocking.PortKey(keys[2], keys[3])) : null;
+    }
+
+    private static void writePorts(CompoundTag status, String field, ShipDocking.PortPair pair) {
+        status.putIntArray(field, new int[] {pair.own().node(), pair.own().marker(), pair.target().node(), pair.target().marker()});
+    }
+
+    public boolean isSoftCapturing() {
+        return entityData.get(FLIGHT_EFFECTS).hasUUID(SOFT_CAPTURE_TARGET);
+    }
+
+    @Nullable
+    public ShipDocking.PortPair softCapturePorts(UUID target) {
+        var status = entityData.get(FLIGHT_EFFECTS);
+        return status.hasUUID(SOFT_CAPTURE_TARGET) && status.getUUID(SOFT_CAPTURE_TARGET).equals(target)
+                ? readPorts(status, SOFT_CAPTURE_PORTS) : null;
+    }
+
+    void setSoftCapture(@Nullable UUID target, @Nullable ShipDocking.PortPair pair) {
+        var status = entityData.get(FLIGHT_EFFECTS).copy();
+        if (target == null || pair == null) {
+            status.remove(SOFT_CAPTURE_TARGET);
+            status.remove(SOFT_CAPTURE_PORTS);
+        } else {
+            status.putUUID(SOFT_CAPTURE_TARGET, target);
+            writePorts(status, SOFT_CAPTURE_PORTS, pair);
+        }
+        entityData.set(FLIGHT_EFFECTS, status);
     }
 
     void setDockingFlightStatus(ShipFlightControl.AttitudeMode mode, @Nullable UUID target,
@@ -660,7 +690,7 @@ public final class AssembledShipEntity extends Entity {
         if (mode.needsTarget() != status.contains(TARGET_ATTITUDE)
                 || mode.needsTarget() && status.getInt(TARGET_ATTITUDE) != mode.ordinal()
                 || !Objects.equals(pair == null ? null : target, alignmentTarget)
-                || !Objects.equals(pair, readAligningPorts(status)) || status.getDouble(DOCKING_MASS) != mass) {
+                || !Objects.equals(pair, readPorts(status, ACTIVE_DOCKING_PORTS)) || status.getDouble(DOCKING_MASS) != mass) {
             var next = status.copy();
             next.putDouble(DOCKING_MASS, mass);
             if (mode.needsTarget()) {
@@ -672,8 +702,7 @@ public final class AssembledShipEntity extends Entity {
                 next.remove(ACTIVE_DOCKING_PORTS);
                 next.remove(ALIGNMENT_TARGET);
             } else {
-                next.putIntArray(ACTIVE_DOCKING_PORTS, new int[] {
-                        pair.own().node(), pair.own().marker(), pair.target().node(), pair.target().marker()});
+                writePorts(next, ACTIVE_DOCKING_PORTS, pair);
                 next.putUUID(ALIGNMENT_TARGET, target);
             }
             entityData.set(FLIGHT_EFFECTS, next);

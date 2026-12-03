@@ -555,6 +555,7 @@
   "flight.blockspaceprogram.rendezvous.target": "%1$s · %2$s m · 相对速度 %3$s m/s · 接近速度 %4$s m/s",
   "flight.blockspaceprogram.rendezvous.docking_position": "对接 · 横向 %1$s / %2$s m · 轴向 %3$s m",
   "flight.blockspaceprogram.rendezvous.docking_alignment": "接口接近速度 %1$s m/s · 偏角 %2$s°",
+  "flight.blockspaceprogram.rendezvous.soft_capture": "吸附中",
   "flight.blockspaceprogram.throttle.manual": "手动",
   "flight.blockspaceprogram.throttle.direct": "固定节流",
   "flight.blockspaceprogram.throttle.vertical_speed": "垂直速度",
