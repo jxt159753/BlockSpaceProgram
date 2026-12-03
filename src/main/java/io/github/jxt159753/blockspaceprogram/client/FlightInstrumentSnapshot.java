@@ -5,6 +5,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.ParachuteDeployment;
 import io.github.jxt159753.blockspaceprogram.assembly.ParachuteDeployment.Phase;
 import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.LandingLegStatus;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.ThrottleMode;
@@ -24,7 +25,7 @@ record FlightInstrumentSnapshot(ShipAttitudeHud.TrackingFrame tracking, boolean 
                 ship.netPower());
         var status = new Status(ship.throttleMode(), ship.enginesOn(), ship.rcsEnabled(), ship.activeStage(),
                 ship.reentryHeatRatio(), ship.damagedPartCount(), SableLandingLegRenderer.status(ship, design),
-                Parachutes.from(ship.parachuteStates()));
+                Parachutes.from(ship.parachuteStates()), engineCount(ship, design));
         var pilot = isPilot ? pilot(ship, partialTick) : null;
         var rendezvous = ClientRendezvous.hudReading(ship, partialTick);
         boolean orbital = level.dimension().equals(BlockSpaceProgram.ORBITAL_SPACE);
@@ -70,10 +71,31 @@ record FlightInstrumentSnapshot(ShipAttitudeHud.TrackingFrame tracking, boolean 
                 : live.apsides(ClientOrbitalState.system().body(live.center()).radius());
     }
 
+    private static @Nullable String engineCount(AssembledShipEntity ship, @Nullable ShipDesign design) {
+        if (design == null) {
+            return null;
+        }
+        var ignited = ship.ignitedNodes();
+        ignited.andNot(ship.damagedParts());
+        var settings = ship.engineSettings();
+        int enabled = 0;
+        int total = 0;
+        for (int node = ignited.nextSetBit(0); node >= 0 && node < design.nodes().size(); node = ignited.nextSetBit(node + 1)) {
+            int count = design.nodes().get(node).engines().size();
+            total += count;
+            for (int engine = 0; engine < count; engine++) {
+                if (settings.get(node, engine).enabled()) {
+                    enabled++;
+                }
+            }
+        }
+        return enabled < total ? enabled + "/" + total : null;
+    }
+
     record Resources(double throttle, double fuel, double electric, double netPower) {}
 
     record Status(ThrottleMode throttleMode, boolean engines, boolean rcs, int stage, float heat, int damaged,
-                  @Nullable LandingLegStatus legs, @Nullable Parachutes parachutes) {}
+                  @Nullable LandingLegStatus legs, @Nullable Parachutes parachutes, @Nullable String engineCount) {}
 
     record Pilot(AttitudeMode mode, @Nullable Quaterniondc orientation, @Nullable ClientManeuver.HudReading maneuver) {}
 

@@ -20,6 +20,10 @@ public interface ShipFlightControl {
 
     void setEngines(boolean enabled);
 
+    ShipEngineControl.Reading engineReading();
+
+    boolean setEngine(int number, @Nullable Boolean enabled, @Nullable Integer limit);
+
     void setAxes(double pitch, double yaw, double roll);
 
     void setRcs(boolean enabled);

@@ -105,6 +105,8 @@ public final class AssembledShipEntity extends Entity {
             AssembledShipEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<CompoundTag> IGNITED_NODES = SynchedEntityData.defineId(
             AssembledShipEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    private static final EntityDataAccessor<CompoundTag> ENGINE_SETTINGS = SynchedEntityData.defineId(
+            AssembledShipEntity.class, EntityDataSerializers.COMPOUND_TAG);
     private static final String MANEUVER_THROTTLE = "maneuver_throttle";
 
     private final ShipFlightControls flightControls = new ShipFlightControls();
@@ -118,6 +120,8 @@ public final class AssembledShipEntity extends Entity {
     private UUID bodyId;
     private ShipPropellantData savedPropellant = ShipPropellantData.EMPTY;
     private ShipDockingState docking = ShipDockingState.EMPTY;
+    @Nullable private CompoundTag engineSettingsTag;
+    private ShipEngineSettings engineSettings = ShipEngineSettings.EMPTY;
     @Nullable private ShipDesign portDesign;
     @Nullable private CompoundTag portStatus;
     private List<ShipDocking.Port> openPorts = List.of();
@@ -149,6 +153,7 @@ public final class AssembledShipEntity extends Entity {
         builder.define(RCS_ENABLED, false);
         builder.define(ENGINES_ON, true);
         builder.define(IGNITED_NODES, new CompoundTag());
+        builder.define(ENGINE_SETTINGS, new CompoundTag());
     }
 
     @Nullable
@@ -512,7 +517,7 @@ public final class AssembledShipEntity extends Entity {
     }
 
     /** Returns the synced stage-based ignition bits in design node order. */
-    BitSet ignitedNodes() {
+    public BitSet ignitedNodes() {
         return BitSet.valueOf(entityData.get(IGNITED_NODES).getByteArray(IGNITION));
     }
 
@@ -522,6 +527,25 @@ public final class AssembledShipEntity extends Entity {
             status.putByteArray(IGNITION, ignited.toByteArray());
         }
         entityData.set(IGNITED_NODES, status);
+    }
+
+    public ShipEngineSettings engineSettings() {
+        var tag = entityData.get(ENGINE_SETTINGS);
+        if (tag != engineSettingsTag) {
+            engineSettings = ShipEngineSettings.read(tag, null);
+            engineSettingsTag = tag;
+        }
+        return engineSettings;
+    }
+
+    void setEngineSettings(ShipEngineSettings settings) {
+        if (settings != engineSettings()) {
+            var tag = new CompoundTag();
+            settings.write(tag);
+            entityData.set(ENGINE_SETTINGS, tag);
+            engineSettingsTag = entityData.get(ENGINE_SETTINGS);
+            engineSettings = settings;
+        }
     }
 
     public boolean isDebris() {
@@ -801,9 +825,13 @@ public final class AssembledShipEntity extends Entity {
     }
 
     void acceptFlightMode(ServerPlayer pilot, ShipFlightModeSelect selection) {
-        if (flight != null && isPilot(pilot) && (!isProbePilot(pilot) || flight.hasProbeControlPower())) {
+        if (flight != null && canSelectFlightMode(pilot, flight)) {
             flight.selectFlightMode(pilot, selection);
         }
+    }
+
+    boolean canSelectFlightMode(ServerPlayer pilot, SableShipFlight active) {
+        return isPilot(pilot) && (!isProbePilot(pilot) || active.hasProbeControlPower());
     }
 
     void acceptManeuverGuidance(ServerPlayer pilot, @Nullable ManeuverThrottle.Guidance guidance) {
@@ -1336,6 +1364,7 @@ public final class AssembledShipEntity extends Entity {
             });
         }
         setBlueprint(blueprint);
+        setEngineSettings(layout == null ? ShipEngineSettings.EMPTY : ShipEngineSettings.read(tag, layout));
         if (layout == null && tag.contains("Blueprint", Tag.TAG_COMPOUND)) {
             LOGGER.warn("Discarding ship {} with an invalid saved layout", getUUID());
         }
@@ -1383,6 +1412,7 @@ public final class AssembledShipEntity extends Entity {
         if (bodyId != null) {
             tag.putUUID("FlightBody", bodyId);
             (flight == null ? savedPropellant : flight.savePropellant()).write(tag);
+            engineSettings().write(tag);
             milestones.write(tag);
             tag.putLongArray(DAMAGE, entityData.get(DAMAGED_PARTS).getLongArray(DAMAGE));
             tag.putLongArray(RETRACTED_LEGS, entityData.get(FLIGHT_EFFECTS).getLongArray(RETRACTED_LEGS));

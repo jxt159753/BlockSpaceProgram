@@ -20,6 +20,9 @@
 | `stopFuelTransfer(layout)` | 停止当前输送。服务端接受时返回 `true` |
 | `setThrottle(value)` | 设置 0 到 1 的固定节流 |
 | `setEngines(on)` | 用布尔值开关主发动机。`false` 使主发动机的推力和耗油耗电归零，并保留当前节流模式与设定。`true` 允许主发动机按当前节流出力 |
+| `getEngines()` | 按飞船面板的编号返回逐台发动机的设置、状态和推力数据 |
+| `setEngine(number, enabled)` | 用布尔值设置指定发动机的开关 |
+| `setEngineLimit(number, fraction)` | 设置指定发动机的推力上限。比例为 0–1，按 1% 取整 |
 | `setVerticalSpeed(mps)` | 设置目标垂直速度，负数表示下降 |
 | `setThrustToWeight(ratio)` | 设置非负的目标推重比 |
 | `setAxes(pitch, yaw, roll)` | 切换为手动姿态模式，直接设置驾驶座 X、Y、Z 轴的角加速度输入。各值在 −1 到 1 之间。输入 1 请求该轴当前可用的最大角加速度，多轴输入共用整船的可用扭矩 |
@@ -77,6 +80,35 @@ if source and target and flight.startFuelTransfer(reading.layout, source.id, tar
   flight.stopFuelTransfer(reading.layout)
 end
 flight.releaseControl()
+```
+
+## 逐台发动机控制
+
+三个方法的使用条件与 `setEngines` 相同。飞控终端需要绑定已加载的实体飞船，并取得电脑控制权。编号从 1 开始，先按节点顺序，再按节点内的 `engines` 顺序排列。对接、分级或解除对接后重新调用 `getEngines()`，因为编号可能变化。
+
+| `getEngines()` 单项字段 | 内容 |
+| --- | --- |
+| `number`、`node`、`segment` | 发动机编号、所在节点编号、分离段号，均从 1 开始 |
+| `stage` | 点火级，从 1 开始。0 表示未设点火级 |
+| `status` | `working`、`off`、`waiting`、`no_fuel`、`no_power` 或 `damaged` |
+| `enabled`、`limit` | 单台开关与当前上限。上限用 0–1 的比例表示 |
+| `thrust`、`direction` | 额定推力，单位为 N。方向是船体坐标中的单位向量，含 `x`、`y`、`z` |
+
+对接后，在飞船面板确认主船的各段号。把下面的程序保存为 `aux_thrust`，将主船的段号作为参数传入，例如 `aux_thrust 1 5`。程序读取当前编号，逐台关闭主船的发动机。副船已点火且打开的发动机可继续使用。 [发动机控制](flight.md#发动机控制)
+
+```lua
+local flight = assert(peripheral.find("bsp_flight_terminal"))
+local mainSegments = {}
+for _, id in ipairs({...}) do
+  mainSegments[assert(tonumber(id), "Expected a segment number")] = true
+end
+assert(next(mainSegments), "Usage: aux_thrust <main segment> [main segment ...]")
+
+for _, engine in ipairs(flight.getEngines()) do
+  if mainSegments[engine.segment] then
+    flight.setEngine(engine.number, false)
+  end
+end
 ```
 
 ## RCS 平移示例

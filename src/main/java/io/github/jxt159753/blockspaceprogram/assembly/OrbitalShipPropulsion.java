@@ -38,6 +38,7 @@ public final class OrbitalShipPropulsion {
         double[] groupFuel = new double[count];
         var engines = new VacuumPropulsion.Builder(count);
         boolean hasCommand = design.hasCommandNode();
+        var settings = ShipEngineSettings.read(shipData, design);
         double dryMass = 0;
         double generation = 0;
         for (ShipDesign.Branch branch : design.tree(Set.of())) {
@@ -53,8 +54,9 @@ public final class OrbitalShipPropulsion {
             dryMass += node.dryMass();
             if (!damaged) {
                 generation += node.generatorPower();
-                if (hasCommand && ShipEngineIgnition.hasIgnited(index, node.engineStage(), stage, docking)) {
-                    StagePerformance.addVacuumEngines(engines, group, node);
+                if (hasCommand) {
+                    boolean ignited = ShipEngineIgnition.hasIgnited(index, node.engineStage(), stage, docking);
+                    StagePerformance.addControlledVacuumEngines(engines, group, node, index, ignited, false, settings);
                 }
             }
         }
@@ -108,6 +110,7 @@ public final class OrbitalShipPropulsion {
         var groups = StagePerformance.tankGroups(design);
         var damage = ship.damagedParts();
         var ignited = ship.ignitedNodes();
+        var settings = ship.engineSettings();
         var engineGroups = new VacuumPropulsion.Builder(groups.length);
         double[] groupFuel = new double[groups.length];
         double dryMass = 0;
@@ -121,9 +124,8 @@ public final class OrbitalShipPropulsion {
                 double tank = StagePerformance.fuelCapacity(node);
                 groupFuel[groups[index]] += tank;
                 capacity += tank;
-                if (ignited.get(index)) {
-                    StagePerformance.addVacuumEngines(engineGroups, groups[index], node);
-                }
+                StagePerformance.addControlledVacuumEngines(engineGroups, groups[index], node, index, ignited.get(index),
+                        false, settings);
             }
         }
         if (!readFuelGroups(groupFuel, reading)) {

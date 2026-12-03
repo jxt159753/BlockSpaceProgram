@@ -224,11 +224,17 @@ final class ShipFlightInstruments {
     private void drawStatus(Status status, int y, long now) {
         left(text("throttle_mode." + status.throttleMode().id()), PAD, y + 13, 44, 0.78F, MUTED);
         icon(ENGINE_ICON, PAD, y, status.engines() ? MAIN : WARNING);
-        icon(RCS_ICON, 16, y, status.rcs() ? RCS : INACTIVE);
+        int engineCountWidth = 0;
+        if (status.engineCount() != null) {
+            var count = scalar(status.engineCount());
+            engineCountWidth = Math.min(42, (int) Math.ceil(font.width(count) * 0.8)) + 2;
+            left(count, 15, y + 1, engineCountWidth - 2, 0.8F, status.engines() ? MAIN : WARNING);
+        }
+        icon(RCS_ICON, 16 + engineCountWidth, y, status.rcs() ? RCS : INACTIVE);
         if (status.legs() != null) {
             boolean green = status.legs() == LandingLegStatus.DEPLOYED
                     || status.legs() == LandingLegStatus.MOVING && pulse(now);
-            icon(LEG_ICON, 27, y, green ? GREEN : INACTIVE);
+            icon(LEG_ICON, 27 + engineCountWidth, y, green ? GREEN : INACTIVE);
         }
         if (status.parachutes() != null) {
             int color = switch (status.parachutes().fastest()) {
@@ -237,9 +243,9 @@ final class ShipFlightInstruments {
                 case SEMI_OPEN -> ORANGE;
                 case FULL_OPEN -> GREEN;
             };
-            icon(CHUTE_ICON, 38, y, color);
+            icon(CHUTE_ICON, 38 + engineCountWidth, y, color);
             if (status.parachutes().mixed()) {
-                g.fill(45, y + 7, 47, y + 9, MAIN);
+                g.fill(45 + engineCountWidth, y + 7, 47 + engineCountWidth, y + 9, MAIN);
             }
         }
         var stage = status.stage() < 0 ? text("stage_waiting")

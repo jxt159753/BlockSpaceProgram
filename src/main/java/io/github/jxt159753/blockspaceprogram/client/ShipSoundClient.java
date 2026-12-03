@@ -146,17 +146,23 @@ public final class ShipSoundClient {
         void update(AssembledShipEntity ship, ShipDesign design, Playback playback) {
             var firing = ship.firingEngines();
             var openings = ship.rcsOpenings();
+            var settings = ship.engineSettings();
+            double throttle = ship.throttle() * 0.01;
             var chemicalThrust = new Emitter();
             var electricThrust = new Emitter();
             var rcsThrust = new Emitter();
             if (!firing.isEmpty() || openings.length > 0) {
                 int engineIndex = 0;
                 int rcsIndex = 0;
-                for (var node : design.nodes()) {
-                    for (var engine : node.engines()) {
+                for (int nodeIndex = 0; nodeIndex < design.nodes().size(); nodeIndex++) {
+                    var node = design.nodes().get(nodeIndex);
+                    var engines = node.engines();
+                    for (int i = 0; i < engines.size(); i++) {
                         if (firing.get(engineIndex++)) {
+                            var engine = engines.get(i);
                             var emitter = engine.electricPower() > 0 ? electricThrust : chemicalThrust;
-                            emitter.add(node.point(engine.outlet().point()), engine.performance().thrust());
+                            double output = throttle * settings.get(nodeIndex, i).opening();
+                            emitter.add(node.point(engine.outlet().point()), engine.performance().thrust() * output);
                         }
                     }
                     for (var thruster : node.rcs()) {
@@ -171,9 +177,8 @@ public final class ShipSoundClient {
 
             int tick = ship.tickCount + tickOffset;
             lastTick = tick;
-            float throttle = ship.throttle() * 0.01F;
-            chemical.update(tick, playback, chemicalThrust, throttle, initialized);
-            electric.update(tick, playback, electricThrust, throttle, initialized);
+            chemical.update(tick, playback, chemicalThrust, initialized);
+            electric.update(tick, playback, electricThrust, initialized);
             double rcsPower = rcsThrust.thrust / 350;
             rcs.update(tick, playback, rcsThrust.center(), (float) (-0.65 * Math.expm1(-rcsPower)),
                     Math.min(36, 12 + 8 * Math.sqrt(rcsPower)));
@@ -219,9 +224,9 @@ public final class ShipSoundClient {
             loop = new Loop(event);
         }
 
-        void update(int tick, Playback playback, Emitter emitter, float throttle, boolean initialized) {
+        void update(int tick, Playback playback, Emitter emitter, boolean initialized) {
             double power = emitter.thrust / 80_000;
-            float gain = 0.2F - 0.8F * (float) Math.expm1(-power);
+            float gain = (float) -Math.expm1(-Math.sqrt(power));
             double range = Math.min(96, 20 + 24 * Math.sqrt(power));
             boolean working = emitter.thrust > 0;
             if (working && !firing && initialized) {
@@ -232,7 +237,7 @@ public final class ShipSoundClient {
                 loopStart = tick + IGNITION_LEAD_TICKS;
             }
             firing = working;
-            loop.update(tick, playback, emitter.center(), working && tick >= loopStart ? gain * throttle : 0, range);
+            loop.update(tick, playback, emitter.center(), working && tick >= loopStart ? gain : 0, range);
         }
     }
 

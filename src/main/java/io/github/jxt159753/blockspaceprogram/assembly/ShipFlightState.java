@@ -11,6 +11,7 @@ import io.github.jxt159753.blockspaceprogram.part.PartEngine;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +25,7 @@ import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Quaterniondc;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3fc;
@@ -72,6 +74,7 @@ final class ShipFlightState {
     private double weakestHullImpact;
     private int stage;
     private BitSet ignitedNodes;
+    private ShipEngineSettings engineSettings;
     private long rcsTick = Long.MIN_VALUE;
     private ShipRcs.Command rcsCommand;
     private long rcsSupplyTick = Long.MIN_VALUE;
@@ -85,7 +88,13 @@ final class ShipFlightState {
 
     ShipFlightState(ShipDesign design, ShipPropellantData saved, BitSet savedDamage, int stage,
             ShipDockingState docking, BitSet retractedLegs) {
+        this(design, saved, savedDamage, stage, docking, retractedLegs, ShipEngineSettings.EMPTY);
+    }
+
+    ShipFlightState(ShipDesign design, ShipPropellantData saved, BitSet savedDamage, int stage,
+            ShipDockingState docking, BitSet retractedLegs, ShipEngineSettings engineSettings) {
         this.design = design;
+        this.engineSettings = engineSettings;
         int count = design.nodes().size();
         parachutes = new ShipParachutes(design);
         landingLegs = new ShipLandingLegs(design, retractedLegs);
@@ -173,10 +182,13 @@ final class ShipFlightState {
             }
             setImpactRegion(index, impactCells);
             // Keep every outlet in design order so the client uses the same indices.
-            for (PartEngine engine : node.engines()) {
+            var nodeEngines = node.engines();
+            for (int ordinal = 0; ordinal < nodeEngines.size(); ordinal++) {
+                var engine = nodeEngines.get(ordinal);
                 Vec3 direction = node.thrustDirection(engine);
-                Vec3 point = node.point(engine.outlet().point());
-                engines.add(new Engine(index, group, engine, direction.toVector3f(), point.cross(direction).toVector3f()));
+                Vec3 moment = node.point(engine.outlet().point()).cross(direction);
+                engines.add(new Engine(new ShipEngineSettings.Key(index, ordinal), group, engine,
+                        direction.toVector3f(), new Vector3d(moment.x, moment.y, moment.z)));
             }
             if (ShipSeat.count(node) > 0) {
                 seatedNodes.set(index);
@@ -446,7 +458,7 @@ final class ShipFlightState {
     }
 
     ShipFlightState withGraph(ShipDesign design, int stage, ShipDockingState docking) {
-        var updated = new ShipFlightState(design, savePropellant(), damagedParts, stage, docking, landingLegs.retracted());
+        var updated = new ShipFlightState(design, savePropellant(), damagedParts, stage, docking, landingLegs.retracted(), engineSettings);
         updated.fuelTransfer.inherit(fuelTransfer.order());
         for (int index = 0; index < fuel.length; index++) {
             updated.parachutes.copyNode(parachutes, index, index);
@@ -464,7 +476,8 @@ final class ShipFlightState {
             remainingElectric.add(DoubleTag.valueOf(electric[part]));
         }
         var fragment = new ShipFlightState(design, new ShipPropellantData(remainingFuel, remainingElectric),
-                ShipNodeBits.remap(damagedParts, indices), stage, docking, ShipNodeBits.remap(landingLegs.retracted(), indices));
+                ShipNodeBits.remap(damagedParts, indices), stage, docking, ShipNodeBits.remap(landingLegs.retracted(), indices),
+                engineSettings.remap(indices));
         fragment.fuelTransfer.inherit(fuelTransfer.order(), indices);
         for (int index = 0; index < members.size(); index++) {
             fragment.parachutes.copyNode(parachutes, members.get(index), index);
@@ -487,7 +500,8 @@ final class ShipFlightState {
         combined.electric().addAll(added.electric());
         var retracted = ShipNodeBits.shifted(incoming.landingLegs.retracted(), fuel.length);
         retracted.or(landingLegs.retracted());
-        var docked = new ShipFlightState(design, combined, damage, stage, docking, retracted);
+        var docked = new ShipFlightState(design, combined, damage, stage, docking, retracted,
+                engineSettings.append(incoming.engineSettings, fuel.length));
         for (int index = 0; index < fuel.length; index++) {
             docked.parachutes.copyNode(parachutes, index, index);
             docked.reentry.copyNode(reentry, index, index);
@@ -664,9 +678,8 @@ final class ShipFlightState {
         collectGroupFuel();
         var propulsion = new VacuumPropulsion.Builder(fuel.length);
         for (int index = ignitedNodes.nextSetBit(0); index >= 0; index = ignitedNodes.nextSetBit(index + 1)) {
-            if (!isDamaged(index)) {
-                StagePerformance.addVacuumEngines(propulsion, fuelTransfer.group(index), design.nodes().get(index));
-            }
+            StagePerformance.addControlledVacuumEngines(propulsion, fuelTransfer.group(index), design.nodes().get(index),
+                    index, true, isDamaged(index), engineSettings);
         }
         return propulsion.build(mass, groupFuel, remainingElectric()).estimate(Double.POSITIVE_INFINITY).deltaV();
     }
@@ -693,23 +706,104 @@ final class ShipFlightState {
     Vector3d availableThrust(double control) {
         var thrust = new Vector3d();
         collectGroupFuel();
-        double draw = 0;
+        double scale = ElectricalPower.allocate(remainingElectric(), generation(), control, fullThrottleDraw()).deviceScale();
         for (Engine engine : engines) {
-            if (ignited(engine) && groupFuel[engine.group] > 0) {
-                draw += engine.spec.electricPower();
-            }
-        }
-        double scale = ElectricalPower.allocate(remainingElectric(), generation(), control, draw).deviceScale();
-        for (Engine engine : engines) {
-            if (ignited(engine) && groupFuel[engine.group] > 0) {
-                thrust.fma(engine.spec.performance().thrust() * (engine.spec.electricPower() == 0 ? 1 : scale), engine.direction);
-            }
+            thrust.fma(engine.spec.performance().thrust() * opening(engine, groupFuel[engine.group] > 0)
+                    * engine.powerScale(scale), engine.direction);
         }
         return thrust;
     }
 
-    private boolean ignited(Engine engine) {
-        return ignitedNodes.get(engine.part) && !isDamaged(engine.part);
+    private double fullThrottleDraw() {
+        double draw = 0;
+        for (var engine : engines) {
+            draw += engine.spec.electricPower() * opening(engine, groupFuel[engine.group] > 0);
+        }
+        return draw;
+    }
+
+    private double opening(Engine engine, boolean fueled) {
+        var setting = engineSettings.get(engine.key);
+        return status(engine, setting, true, fueled, true) == ShipEngineControl.Status.WORKING ? setting.opening() : 0;
+    }
+
+    private ShipEngineControl.Status status(Engine engine, ShipEngineSettings.Setting setting,
+            boolean enginesOn, boolean fueled, boolean powered) {
+        int node = engine.key.node();
+        return ShipEngineIgnition.status(ignitedNodes.get(node), isDamaged(node), setting, enginesOn, fueled, powered);
+    }
+
+    ShipEngineSettings engineSettings() {
+        return engineSettings;
+    }
+
+    boolean configureEngines(long layout, List<ShipEngineControl.Change> changes) {
+        if (layout != fuelTransfer.layout()) {
+            return false;
+        }
+        var updates = new HashMap<ShipEngineSettings.Key, ShipEngineSettings.Setting>();
+        for (var change : changes) {
+            if (!change.valid()) {
+                return false;
+            }
+            boolean matched = false;
+            for (int i = 0; i < engines.size(); i++) {
+                var engine = engines.get(i);
+                int id = switch (change.target()) {
+                    case ENGINE -> i + 1;
+                    case NODE -> engine.key.node();
+                    case SEGMENT -> engine.group + 1;
+                };
+                if (change.id() == id) {
+                    var key = engine.key;
+                    var previous = updates.getOrDefault(key, engineSettings.get(key));
+                    updates.put(key, change.apply(previous));
+                    matched = true;
+                }
+            }
+            if (!matched) {
+                return false;
+            }
+        }
+        engineSettings = engineSettings.with(updates);
+        return true;
+    }
+
+    ShipEngineControl.Reading engineReading(boolean enginesOn, double control, double mass, double gravity,
+            Vector3dc center, Quaterniondc pilotToShip, AttitudeRateController.JetTorque jets) {
+        collectGroupFuel();
+        double draw = enginesOn ? fullThrottleDraw() : 0;
+        double generation = generation();
+        double charge = remainingElectric();
+        double scale = ElectricalPower.allocate(charge, generation, control, draw).deviceScale();
+        var entries = new ArrayList<ShipEngineControl.Engine>(engines.size());
+        var thrust = new Vector3d();
+        var moment = new Vector3d();
+        boolean working = false;
+        for (int i = 0; i < engines.size(); i++) {
+            var engine = engines.get(i);
+            var setting = engineSettings.get(engine.key);
+            double engineScale = engine.powerScale(scale);
+            var status = status(engine, setting, enginesOn, groupFuel[engine.group] > 0, engineScale > 0);
+            int node = engine.key.node();
+            double rated = engine.spec.performance().thrust();
+            if (status == ShipEngineControl.Status.WORKING) {
+                working = true;
+                double force = rated * setting.opening() * engineScale;
+                thrust.fma(force, engine.direction);
+                moment.fma(force, engine.moment);
+            }
+            entries.add(new ShipEngineControl.Engine(i + 1, node, engine.group + 1, design.nodes().get(node).engineStage(),
+                    status, setting, rated, new Vec3(engine.direction.x(), engine.direction.y(), engine.direction.z())));
+        }
+        var balance = ShipEngineControl.Balance.UNAVAILABLE;
+        if (working) {
+            double wheelPower = wheelPower();
+            double wheelScale = wheelPower == 0 ? 1 : ElectricalPower.allocate(charge, generation, control, draw + wheelPower).deviceScale();
+            var torque = moment.sub(center.cross(thrust, new Vector3d()));
+            balance = ShipEngineControl.balance(thrust, torque, pilotToShip, mass, gravity, wheelTorque() * wheelScale, jets);
+        }
+        return new ShipEngineControl.Reading(fuelTransfer.layout(), entries, balance);
     }
 
     private void updateRcsSupply(long tick, Vector3dc center, double control) {
@@ -784,22 +878,22 @@ final class ShipFlightState {
             Vector3d impulse, Vector3d momentAboutOrigin, List<ShipRcs.Firing> firings,
             Vector3d rcsImpulse, Vector3d rcsMomentAboutOrigin, PowerStep power) {
         clearPropulsionEffects();
-        boolean mainThrust = throttle > 0;
         collectGroupFuel();
         supply.reset(charge, Arrays.stream(electricCapacity).sum());
         for (int group = 0; group < groupFuel.length; group++) {
             supply.addFuel(group, groupFuel[group]);
         }
         for (Engine engine : engines) {
-            if (!mainThrust || !ignited(engine)) {
+            double output = throttle > 0 ? throttle * opening(engine, groupFuel[engine.group] > 0) : 0;
+            if (output == 0) {
                 continue;
             }
             var rating = engine.spec.performance();
             double vacuum = rating.vacuumSpecificImpulse();
             double seaLevel = rating.seaLevelSpecificImpulse() > 0 ? rating.seaLevelSpecificImpulse() : vacuum;
             double isp = Mth.lerp(pressure, vacuum, seaLevel);
-            supply.addEngine(engine.group, StagePerformance.fuelFlow(rating.thrust(), isp) * throttle,
-                    engine.spec.electricPower() * throttle);
+            supply.addEngine(engine.group, StagePerformance.fuelFlow(rating.thrust(), isp) * output,
+                    engine.spec.electricPower() * output);
         }
         for (var firing : firings) {
             var jet = firing.thruster();
@@ -819,9 +913,9 @@ final class ShipFlightState {
             double scale = supply.allocation().deviceScale();
             for (int index = 0; index < engines.size(); index++) {
                 Engine engine = engines.get(index);
-                double engineScale = engine.spec.electricPower() == 0 ? 1 : scale;
-                if (mainThrust && ignited(engine) && supply.feeding(engine.group) && engineScale > 0) {
-                    double magnitude = engine.spec.performance().thrust() * throttle * duration * engineScale;
+                double output = throttle > 0 ? throttle * opening(engine, supply.feeding(engine.group)) * engine.powerScale(scale) : 0;
+                if (output > 0) {
+                    double magnitude = engine.spec.performance().thrust() * output * duration;
                     impulse.fma(magnitude, engine.direction);
                     momentAboutOrigin.fma(magnitude, engine.moment);
                     firingEngines.set(index);
@@ -904,7 +998,11 @@ final class ShipFlightState {
     private record Tank(int part, int group, Map<BlockPos, Cell> cells, Map<BlockPos, Double> hullFuelFractions,
                         List<AirMass> airMassFractions) {}
 
-    private record Engine(int part, int group, PartEngine spec, Vector3fc direction, Vector3fc moment) {}
+    private record Engine(ShipEngineSettings.Key key, int group, PartEngine spec, Vector3fc direction, Vector3dc moment) {
+        double powerScale(double scale) {
+            return spec.electricPower() == 0 ? 1 : scale;
+        }
+    }
 
     record Depletion(boolean fuel, boolean electric) {
         private static final Depletion NONE = new Depletion(false, false);
