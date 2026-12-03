@@ -82,7 +82,7 @@ public final class ShipSoundClient {
     }
 
     public static void resetForHandoff(Runnable stop) {
-        handoffReset = LiveShipHandoff.hasLoops();
+        handoffReset = true;
         try {
             stop.run();
         } finally {
@@ -94,8 +94,8 @@ public final class ShipSoundClient {
         return handoffReset;
     }
 
-    public static boolean keepLoop(SoundInstance sound) {
-        return LiveShipHandoff.keepsSound(sound);
+    public static boolean keepDuringHandoff(SoundInstance sound) {
+        return sound.getSource() == SoundSource.MUSIC || LiveShipHandoff.keepsSound(sound);
     }
 
     static void explosion(Minecraft game, ShipExplosion explosion, boolean onboard) {

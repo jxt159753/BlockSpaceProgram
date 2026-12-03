@@ -470,10 +470,6 @@ public final class LiveShipHandoff {
         return active != null && active.loops != null && active.loops.owns(sound);
     }
 
-    static boolean hasLoops() {
-        return active != null && active.loops != null;
-    }
-
     private @Nullable AssembledShipEntity destination() {
         return target.getEntity(payload.marker().entityId()) instanceof AssembledShipEntity ship
                 && ship.getUUID().equals(payload.marker().ship()) && ship.design() != null ? ship : null;
