@@ -1,0 +1,8 @@
+newmtl casing
+map_Kd blockspaceprogram:block/ion_engine/casing
+
+newmtl grid
+map_Kd blockspaceprogram:block/ion_engine/grid
+
+newmtl plate
+map_Kd blockspaceprogram:block/ion_engine/plate

@@ -1,0 +1,9 @@
+{
+  "loader": "neoforge:obj",
+  "model": "blockspaceprogram:models/part/ion_engine/ion_engine.obj",
+  "automatic_culling": false,
+  "emissive_ambient": false,
+  "textures": {
+    "particle": "blockspaceprogram:block/ion_engine/casing"
+  }
+}

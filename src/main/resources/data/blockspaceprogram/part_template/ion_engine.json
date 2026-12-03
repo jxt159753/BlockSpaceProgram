@@ -1,0 +1,36 @@
+{
+  "name": {
+    "translate": "part_template.blockspaceprogram.ion_engine",
+    "fallback": "Ion Engine"
+  },
+  "size": [1, 1, 1],
+  "connectors": [
+    {
+      "kind": "stack",
+      "center": [0.5, 1, 0.5],
+      "normal": "up",
+      "width": 1,
+      "height": 1
+    }
+  ],
+  "engines": [
+    {
+      "outlet": {
+        "position": [0.5, 0, 0.5],
+        "face": "down"
+      },
+      "performance": {
+        "thrust": 1000,
+        "vacuum_specific_impulse": 4000,
+        "sea_level_specific_impulse": 100
+      },
+      "electric_power": 3000,
+      "exit_area": 0.503
+    }
+  ],
+  "properties": {
+    "mass": 60,
+    "impact_resistance": 6
+  },
+  "display_model": "blockspaceprogram:part/ion_engine"
+}
