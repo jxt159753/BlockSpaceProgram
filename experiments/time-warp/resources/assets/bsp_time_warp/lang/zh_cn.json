@@ -1,0 +1,13 @@
+{
+  "time_warp_trial.blockspaceprogram.busy": "请先停止正在进行的时间加速或测量。",
+  "time_warp_trial.blockspaceprogram.rate": "时间加速 %s 倍（每秒 %s 刻）",
+  "time_warp_trial.blockspaceprogram.stopped": "已停止时间加速原型（每秒 %s 刻）。",
+  "time_warp_trial.blockspaceprogram.ground_unavailable": "地面快进需要安装 Sable，并且玩家步行或乘坐已着陆且未点火的飞船。",
+  "time_warp_trial.blockspaceprogram.ground_started": "以 %s 倍快进 %s 轨道秒。",
+  "time_warp_trial.blockspaceprogram.ground_ended": "快进结束，已前进 %s 轨道秒。",
+  "time_warp_trial.blockspaceprogram.hud": "加速 %s 倍 · 实际 %s 倍",
+  "time_warp_trial.blockspaceprogram.fixture_failed": "无法放置或登上测试飞船。",
+  "time_warp_trial.blockspaceprogram.reading": "每秒 %s 刻 · 轨道刻 %s · 物理%s",
+  "time_warp_trial.blockspaceprogram.paused": "已暂停",
+  "time_warp_trial.blockspaceprogram.running": "运行中"
+}
