@@ -4,6 +4,7 @@ import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.NODE;
 import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.SHIP;
 import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.TARGET;
 
+import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.FuelTransferNetworking;
 import io.github.jxt159753.blockspaceprogram.assembly.OrbitalShipPropulsion;
@@ -26,6 +27,7 @@ import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Approach;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Burn;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Kind;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Track;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapJump;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapOrbits;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalNetworking;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalNetworking.RegionContacts;
@@ -35,6 +37,7 @@ import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSavedData.ManeuverResu
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalShipView;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSystem;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalTimeWarp;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalTimeWarp.Controls;
 import io.github.jxt159753.blockspaceprogram.orbit.RemoteControlNetworking;
 import io.github.jxt159753.blockspaceprogram.orbit.RemoteControlSession.Status;
 import java.math.BigDecimal;
@@ -72,8 +75,9 @@ final class OrbitalMapScreen extends Screen {
     private static final int PLAN = NODE;
     private static final int RED = 0xffff877e;
     private static final int FIELD_HEIGHT = 13;
-    private static final int PANEL_TOP = 28;
-    private static final int PANEL_BODY_TOP = 50;
+    private static final int PANEL_WARP_TOP = 28;
+    private static final int PANEL_TOP = 51;
+    private static final int PANEL_BODY_TOP = 73;
     private static final int PANEL_PADDING = 7;
     private static final int PANEL_GAP = 5;
     private static final int MENU_Z = 500;
@@ -83,7 +87,8 @@ final class OrbitalMapScreen extends Screen {
     private static final int BUTTON_Y = 31;
     private static final int BUTTON_HEIGHT = 17;
     private static final int JUMP_Y = BUTTON_Y + BUTTON_HEIGHT + 3;
-    private static final int MAP_TOP = JUMP_Y + BUTTON_HEIGHT + 3;
+    private static final int ENCOUNTER_Y = JUMP_Y + BUTTON_HEIGHT + 3;
+    private static final int MAP_TOP = ENCOUNTER_Y + BUTTON_HEIGHT + 3;
     private static final long DOUBLE_CLICK_MS = 350;
     private static final double PAN_DRAG_THRESHOLD = 3;
     private static final int MAX_NODES = 8;
@@ -125,8 +130,13 @@ final class OrbitalMapScreen extends Screen {
     private Button jumpNodeButton;
     private Button jumpApoapsisButton;
     private Button jumpPeriapsisButton;
-    @Nullable private CompletableFuture<WarpResult> jumpCheck;
-    private WarpResult jumpStatus = WarpResult.NOT_IN_ORBIT;
+    private Button jumpSoiButton;
+    private Button jumpClosestButton;
+    private Button slowerButton;
+    private Button fasterButton;
+    private Button stopButton;
+    @Nullable private CompletableFuture<Controls> warpCheck;
+    @Nullable private Controls warpControls;
     @Nullable private TargetMenu menu;
     @Nullable private UUID selectedShip;
     @Nullable private Contact target;
@@ -144,6 +154,7 @@ final class OrbitalMapScreen extends Screen {
     @Nullable private OrbitalMapForecast<ResourceLocation> forecast;
     @Nullable private OrbitalMapForecast<ResourceLocation> targetForecast;
     @Nullable private Approach approach;
+    @Nullable private Approach coastApproach;
     @Nullable private ManeuverNode planeChange;
     @Nullable private OrbitalPlanner.TransferWindow window;
     @Nullable private Double phase;
@@ -225,14 +236,23 @@ final class OrbitalMapScreen extends Screen {
         remoteControlButton = addWidget(Button.builder(Component.translatable("remote.blockspaceprogram.start"),
                 button -> beginRemoteControl())
                 .bounds(panelLeft + PANEL_PADDING, 0, panelWidth - 2 * PANEL_PADDING, BUTTON_HEIGHT).build());
-        addMapButton("overview", 0, BUTTON_Y, () -> scene.focus(null));
-        focusShipButton = addMapButton("focus_ship", 1, BUTTON_Y, () -> scene.focus(new Contact(null, selectedShip)));
-        addMapButton("focus_body", 2, BUTTON_Y, this::focusBody);
-        jumpNodeButton = addMapButton("warp_node", 0, JUMP_Y, () -> jumpTo(nodeJumpSeconds()));
-        jumpApoapsisButton = addMapButton("warp_apoapsis", 1, JUMP_Y,
+        addMapButton("overview", 0, 3, BUTTON_Y, () -> scene.focus(null));
+        focusShipButton = addMapButton("focus_ship", 1, 3, BUTTON_Y, () -> scene.focus(new Contact(null, selectedShip)));
+        addMapButton("focus_body", 2, 3, BUTTON_Y, this::focusBody);
+        jumpNodeButton = addMapButton("warp_node", 0, 3, JUMP_Y, () -> jumpTo(nodeJumpSeconds()));
+        jumpApoapsisButton = addMapButton("warp_apoapsis", 1, 3, JUMP_Y,
                 () -> jumpTo(apsisJumpSeconds(Kind.APOAPSIS, ClientOrbitalState.orbitSeconds(0))));
-        jumpPeriapsisButton = addMapButton("warp_periapsis", 2, JUMP_Y,
+        jumpPeriapsisButton = addMapButton("warp_periapsis", 2, 3, JUMP_Y,
                 () -> jumpTo(apsisJumpSeconds(Kind.PERIAPSIS, ClientOrbitalState.orbitSeconds(0))));
+        jumpSoiButton = addMapButton("warp_soi", 0, 2, ENCOUNTER_Y,
+                () -> jumpTo(soiJumpSeconds(ClientOrbitalState.orbitSeconds(0))));
+        jumpClosestButton = addMapButton("warp_closest", 1, 2, ENCOUNTER_Y,
+                () -> jumpTo(OrbitalMapJump.beforeClosest(coastApproach)));
+        int stopWidth = font.width(text("warp_stop")) + 10;
+        int stopLeft = panelLeft + panelWidth - PANEL_PADDING - stopWidth;
+        slowerButton = addWarpButton(Component.literal("−"), panelLeft + PANEL_PADDING, BUTTON_HEIGHT, "slower");
+        fasterButton = addWarpButton(Component.literal("+"), stopLeft - PANEL_GAP - BUTTON_HEIGHT, BUTTON_HEIGHT, "faster");
+        stopButton = addWarpButton(text("warp_stop"), stopLeft, stopWidth, "stop");
         refresh(true);
         layoutPanel(ClientOrbitalState.orbitSeconds(0), null);
         if (first) {
@@ -273,10 +293,15 @@ final class OrbitalMapScreen extends Screen {
         }
     }
 
-    private Button addMapButton(String label, int column, int y, Runnable action) {
-        int buttonWidth = (mapBounds.right() - mapBounds.left() - 6) / 3;
+    private Button addMapButton(String label, int column, int columns, int y, Runnable action) {
+        int buttonWidth = (mapBounds.right() - mapBounds.left() - 3 * (columns - 1)) / columns;
         return addRenderableWidget(Button.builder(text(label), button -> action.run())
                 .bounds(MAP_LEFT + column * (buttonWidth + 3), y, buttonWidth, BUTTON_HEIGHT).build());
+    }
+
+    private Button addWarpButton(Component label, int left, int width, String command) {
+        return addRenderableWidget(Button.builder(label, button -> sendWarpCommand(command))
+                .bounds(left, PANEL_WARP_TOP + 3, width, BUTTON_HEIGHT).build());
     }
 
     @Override
@@ -397,47 +422,71 @@ final class OrbitalMapScreen extends Screen {
         removeShipButton.setMessage(text(confirmingRemoval ? "confirm_remove_ship" : "remove_ship"));
         removeShipButton.setTooltip(Tooltip.create(text("remove_ship_tip")));
         refreshRemoteControlButton(selected);
-        refreshJumpButtons(selected, now);
+        refreshWarpButtons(selected, now);
         refreshFields(now);
     }
 
-    private void refreshJumpButtons(@Nullable OrbitalMapShip selected, double now) {
+    private void refreshWarpButtons(@Nullable OrbitalMapShip selected, double now) {
         var server = minecraft.getSingleplayerServer();
+        WarpResult jumpStatus;
         if (server == null || server.isPublished()) {
-            jumpCheck = null;
+            warpCheck = null;
+            warpControls = null;
             jumpStatus = WarpResult.MULTIPLAYER;
-        } else if (minecraft.player != null && (jumpCheck == null || jumpCheck.isDone())) {
-            if (jumpCheck != null) {
-                jumpStatus = jumpCheck.getNow(WarpResult.NOT_IN_ORBIT);
+        } else {
+            if (minecraft.player != null && (warpCheck == null || warpCheck.isDone())) {
+                if (warpCheck != null) {
+                    warpControls = warpCheck.getNow(null);
+                }
+                var pilot = minecraft.player.getUUID();
+                warpCheck = server.submit(() -> OrbitalTimeWarp.controls(server, pilot));
             }
-            var pilot = minecraft.player.getUUID();
-            jumpCheck = server.submit(() -> OrbitalTimeWarp.jumpAvailability(server, pilot));
+            jumpStatus = warpControls == null ? WarpResult.FORBIDDEN : warpControls.jump();
         }
-        String blocked = switch (jumpStatus) {
-            case MULTIPLAYER -> "warp_multiplayer";
-            case NOT_COASTING -> "warp_coast";
-            case BUSY -> "warp_busy";
-            case STARTED -> selected != null && selected == lastLiveShip ? null : "warp_select_live";
-            default -> "warp_in_orbit";
+        var checking = jumpStatus == WarpResult.MULTIPLAYER ? warpText("multiplayer") : text("warp_checking");
+        updateWarpButton(slowerButton, warpControls == null ? checking : warpControls.slowerBlocked(), "warp_slower");
+        updateWarpButton(fasterButton, warpControls == null ? checking : warpControls.fasterBlocked(), "warp_faster");
+        updateWarpButton(stopButton, warpControls == null ? checking : warpControls.stopBlocked(), "warp_stop_tip");
+
+        boolean orbitSelected = selected != null && selected.orbit() != null && (selected != lastLiveShip
+                || minecraft.level != null && minecraft.level.dimension().equals(BlockSpaceProgram.ORBITAL_SPACE));
+        Component blocked = switch (jumpStatus) {
+            case MULTIPLAYER -> warpText("multiplayer");
+            case NOT_COASTING -> warpText("coast");
+            case UNSAFE_POSITION -> warpText("position");
+            case BUSY -> text("warp_busy");
+            case STARTED -> orbitSelected ? null : text("warp_select_orbit");
+            default -> warpControls == null ? checking : warpControls.slowerBlocked();
         };
         updateJumpButton(jumpNodeButton, nodeJumpSeconds(), now, blocked, "warp_node_tip", "warp_no_node");
         updateJumpButton(jumpApoapsisButton, apsisJumpSeconds(Kind.APOAPSIS, now), now, blocked,
                 "warp_apoapsis_tip", "warp_no_apsis");
         updateJumpButton(jumpPeriapsisButton, apsisJumpSeconds(Kind.PERIAPSIS, now), now, blocked,
                 "warp_periapsis_tip", "warp_no_apsis");
+        updateJumpButton(jumpSoiButton, soiJumpSeconds(now), now, blocked, "warp_soi_tip", "warp_no_soi");
+        updateJumpButton(jumpClosestButton, OrbitalMapJump.beforeClosest(coastApproach), now, blocked,
+                "warp_closest_tip", target == null ? "warp_no_target" : "warp_no_closest");
     }
 
-    private static void updateJumpButton(Button button, double seconds, double now, @Nullable String blocked,
+    private static void updateWarpButton(Button button, @Nullable Component blocked, String tip) {
+        button.active = blocked == null;
+        button.setTooltip(Tooltip.create(blocked == null ? text(tip) : blocked));
+    }
+
+    private static Component warpText(String key) {
+        return Component.translatable("orbit.blockspaceprogram.warp." + key);
+    }
+
+    private static void updateJumpButton(Button button, double seconds, double now, @Nullable Component blocked,
                                          String tip, String missing) {
-        String disabled = blocked != null ? blocked : !Double.isFinite(seconds) ? missing
-                : seconds <= now ? "warp_too_close" : null;
-        button.active = disabled == null;
-        button.setTooltip(Tooltip.create(text(disabled == null ? tip : disabled)));
+        Component disabled = blocked != null ? blocked : !Double.isFinite(seconds) ? text(missing)
+                : seconds <= now ? text("warp_too_close") : null;
+        updateWarpButton(button, disabled, tip);
     }
 
     private double nodeJumpSeconds() {
-        return selectedBurn != null && budget != null && budget.seconds() > 0 && hasPlacement(selectedBurn)
-                ? budget.ignitionSeconds(selectedBurn) - 30 : Double.NaN;
+        return selectedBurn != null && hasPlacement(selectedBurn)
+                ? OrbitalMapJump.beforeNode(selectedBurn, budget) : Double.NaN;
     }
 
     private double apsisJumpSeconds(Kind kind, double now) {
@@ -446,10 +495,20 @@ final class OrbitalMapScreen extends Screen {
                 .mapToDouble(marker -> marker.seconds() - 10).min().orElse(Double.NaN);
     }
 
+    private double soiJumpSeconds(double now) {
+        return forecast == null ? Double.NaN : OrbitalMapJump.nextSoi(forecast.coast(), now);
+    }
+
     private void jumpTo(double seconds) {
-        if (minecraft.player != null && Double.isFinite(seconds) && seconds > ClientOrbitalState.orbitSeconds(0)) {
+        if (Double.isFinite(seconds) && seconds > ClientOrbitalState.orbitSeconds(0)) {
             // Brigadier's double reader accepts decimal notation.
-            minecraft.player.connection.sendCommand("bsp_warp to " + BigDecimal.valueOf(seconds).toPlainString());
+            sendWarpCommand("to " + BigDecimal.valueOf(seconds).toPlainString());
+        }
+    }
+
+    private void sendWarpCommand(String command) {
+        if (minecraft.player != null) {
+            minecraft.player.connection.sendCommand("bsp_warp " + command);
         }
     }
 
@@ -494,17 +553,30 @@ final class OrbitalMapScreen extends Screen {
                         OrbitalMapOrbits.maneuver(targetShip.maneuver().orElse(null)),
                         current == null ? OrbitVector.NORTH : current.normal(), now);
         updatePlanning(system, selectedOrbit, targetOrbit, now);
-        approach = null;
-        if (forecast != null) {
-            if (targetBody != null) {
-                approach = OrbitalMapForecast.closest(forecast.planned(),
-                        seconds -> OrbitalMapOrbits.motion(system.bodyState(targetBody.id(), seconds)), targetBody.radius());
-            } else if (targetForecast != null) {
-                var targetPath = OrbitalMapForecast.ephemeris(destination, targetShip.isLive(),
-                        OrbitalMapOrbits.maneuver(targetShip.maneuver().orElse(null)), now, forecast.planned().to());
-                approach = OrbitalMapForecast.closest(forecast.planned(), targetPath);
-            }
+        if (forecast == null) {
+            approach = coastApproach = null;
+        } else {
+            var planned = forecast.planned();
+            approach = forecastApproach(system, planned, targetBody, targetShip, destination, now);
+            coastApproach = planned == forecast.coast() ? approach
+                    : forecastApproach(system, forecast.coast(), targetBody, targetShip, destination, now);
         }
+    }
+
+    @Nullable
+    private static Approach forecastApproach(OrbitalSystem system, Track<ResourceLocation> track,
+            @Nullable CelestialBody targetBody, @Nullable OrbitalMapShip targetShip,
+            @Nullable OrbitalMapOrbits destination, double now) {
+        if (targetBody != null) {
+            return OrbitalMapForecast.closest(track,
+                    seconds -> OrbitalMapOrbits.motion(system.bodyState(targetBody.id(), seconds)), targetBody.radius());
+        }
+        if (targetShip != null && destination != null) {
+            var targetPath = OrbitalMapForecast.ephemeris(destination, targetShip.isLive(),
+                    OrbitalMapOrbits.maneuver(targetShip.maneuver().orElse(null)), now, track.to());
+            return OrbitalMapForecast.closest(track, targetPath);
+        }
+        return null;
     }
 
     private void updatePlanning(OrbitalSystem system, @Nullable Orbit from, @Nullable Orbit targetOrbit, double now) {
@@ -590,7 +662,14 @@ final class OrbitalMapScreen extends Screen {
         graphics.fill(0, 0, width, 23, 0xff1b2b42);
         graphics.drawString(font, title, 8, 8, WHITE);
         var clock = text("clock", duration(now));
-        graphics.drawString(font, clock, width - 8 - font.width(clock), 8, MUTED);
+        int clockLeft = width - 8 - font.width(clock);
+        graphics.drawString(font, clock, clockLeft, 8, MUTED);
+        int rateLeft = 8 + font.width(title);
+        var rate = OrbitalTimeWarpHud.label();
+        if (font.width(rate) > clockLeft - rateLeft - 12) {
+            rate = OrbitalTimeWarpHud.compactLabel();
+        }
+        graphics.drawCenteredString(font, rate, (rateLeft + clockLeft) / 2, 8, WHITE);
         var data = new OrbitalMapScene.Data(selectedShip, target, forecast, targetForecast, approach, burns, selectedBurn,
                 livePlan, armed != null, dragPath, selectedMarker);
         var main = minecraft.getMainRenderTarget();
@@ -598,8 +677,10 @@ final class OrbitalMapScreen extends Screen {
                 main.viewHeight / (double) height, backgroundX, backgroundY, ClientOrbitalState.system(), ships, data, now);
         graphics.renderOutline(mapBounds.left() - 1, mapBounds.top() - 1, mapBounds.right() - mapBounds.left() + 2,
                 Math.max(1, mapBounds.bottom() - mapBounds.top() + 2), 0xff32455d);
-        graphics.fill(panelLeft, PANEL_TOP, panelLeft + panelWidth, panelBottom(), 0xff142033);
-        graphics.renderOutline(panelLeft, PANEL_TOP, panelWidth, panelBottom() - PANEL_TOP, 0xff32455d);
+        graphics.fill(panelLeft, PANEL_WARP_TOP, panelLeft + panelWidth, panelBottom(), 0xff142033);
+        graphics.renderOutline(panelLeft, PANEL_WARP_TOP, panelWidth, panelBottom() - PANEL_WARP_TOP, 0xff32455d);
+        int rateCenter = (slowerButton.getX() + slowerButton.getWidth() + fasterButton.getX()) / 2;
+        graphics.drawCenteredString(font, OrbitalTimeWarpHud.rate() + "×", rateCenter, PANEL_WARP_TOP + 8, WHITE);
         graphics.drawString(font, heading("ship_section"), panelLeft + PANEL_PADDING, PANEL_TOP + 6, WHITE);
         layoutPanel(now, viewLabel).render(graphics, backgroundX, backgroundY, partialTick);
         super.render(graphics, backgroundX, backgroundY, partialTick);
@@ -1075,6 +1156,20 @@ final class OrbitalMapScreen extends Screen {
             setFocused(null);
             refreshFields(ClientOrbitalState.orbitSeconds(0));
             return true;
+        }
+        if (!(getFocused() instanceof EditBox)) {
+            if (OrbitalMapClient.isWarpKey(key, scanCode, true)) {
+                if (fasterButton.active) {
+                    sendWarpCommand("faster");
+                }
+                return true;
+            }
+            if (OrbitalMapClient.isWarpKey(key, scanCode, false)) {
+                if (slowerButton.active) {
+                    sendWarpCommand("slower");
+                }
+                return true;
+            }
         }
         var previous = getFocused();
         boolean handled = super.keyPressed(key, scanCode, modifiers);

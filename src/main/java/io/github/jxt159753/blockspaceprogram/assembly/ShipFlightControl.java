@@ -47,7 +47,7 @@ public interface ShipFlightControl {
         MANUAL, KILL_ROTATION, HOLD, PROGRADE, RETROGRADE, NORMAL, ANTI_NORMAL, RADIAL_OUT, RADIAL_IN, MANEUVER,
         TARGET_RETROGRADE, POINT_AT_TARGET, ALIGN_DOCKING_PORT;
 
-        // The cycle order can change independently of the IDs used in entity data.
+        // The enum order can change independently of the IDs used in entity data.
         private static final List<AttitudeMode> SYNC_ORDER = List.of(MANUAL, KILL_ROTATION, HOLD, PROGRADE, RETROGRADE,
                 MANEUVER, TARGET_RETROGRADE, POINT_AT_TARGET, ALIGN_DOCKING_PORT, NORMAL, ANTI_NORMAL, RADIAL_OUT, RADIAL_IN);
 

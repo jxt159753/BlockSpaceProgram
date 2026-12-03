@@ -117,7 +117,7 @@ public final class ClientRendezvous {
         }
         if (activeShip != null && activeShip.getUUID().equals(ship)) {
             resetSamples();
-            sendInput(Minecraft.getInstance(), activeShip, false);
+            syncTarget(Minecraft.getInstance(), activeShip, target);
         }
     }
 
@@ -272,16 +272,10 @@ public final class ClientRendezvous {
         select(ship.getUUID(), next == ids.size() ? null : new Contact(null, ids.get(next)));
     }
 
-    static boolean sendInput(Minecraft game, AssembledShipEntity ship, boolean cycle) {
-        if (game.player == null || !ship.isPilot(game.player) || !RendezvousInput.available(game.player.connection)) {
-            return false;
+    private static void syncTarget(Minecraft game, AssembledShipEntity ship, @Nullable Contact target) {
+        if (game.player != null && ship.isPilot(game.player) && RendezvousInput.available(game.player.connection)) {
+            PacketDistributor.sendToServer(new RendezvousInput(ship.getId(), Optional.ofNullable(target == null ? null : target.ship())));
         }
-        var target = target(ship.getUUID());
-        var reading = cycle ? reading(ship, 1, true) : null;
-        var ports = reading == null || reading.docking() == null ? null : reading.docking().pair();
-        PacketDistributor.sendToServer(new RendezvousInput(ship.getId(), cycle,
-                Optional.ofNullable(target == null ? null : target.ship()), Optional.ofNullable(ports)));
-        return true;
     }
 
     @Nullable

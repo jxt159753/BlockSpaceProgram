@@ -37,34 +37,38 @@ public class ShipFlightControlsTest {
     private static final Vector3dc STILL = new Vector3d();
 
     @Test
-    public void normalAndRadialModesFollowRetrograde() {
-        var controls = new ShipFlightControls();
-        var pose = new Quaterniond();
-        controls.setAttitudeMode(RETROGRADE, pose);
-        for (var expected : List.of(NORMAL, ANTI_NORMAL, RADIAL_OUT, RADIAL_IN)) {
-            var next = controls.nextAttitudeMode();
-            assertEquals(expected, next);
-            controls.setAttitudeMode(next, pose);
+    public void basicAndOrbitalModesCanBeSelectedWithoutGuidance() {
+        for (var mode : List.of(AttitudeMode.MANUAL, KILL_ROTATION, HOLD, PROGRADE, RETROGRADE,
+                NORMAL, ANTI_NORMAL, RADIAL_OUT, RADIAL_IN)) {
+            assertNull(ShipFlightControls.attitudeModeUnavailable(mode, false, false, false));
         }
-        assertEquals(AttitudeMode.MANUAL, controls.nextAttitudeMode());
+        assertNotNull(ShipFlightControls.attitudeModeUnavailable(MANEUVER, false, false, false));
+        assertNull(ShipFlightControls.attitudeModeUnavailable(MANEUVER, true, false, false));
     }
 
     @Test
     public void targetModesRequireASelectedShipAndAnAvailablePortPair() {
-        var controls = new ShipFlightControls();
-        var pose = new Quaterniond();
-        controls.setAttitudeMode(RADIAL_IN, pose);
-        assertEquals(AttitudeMode.MANUAL, controls.nextAttitudeMode(false, false));
-        assertEquals(TARGET_RETROGRADE, controls.nextAttitudeMode(true, false));
-        controls.setAttitudeMode(TARGET_RETROGRADE, pose);
-        assertEquals(POINT_AT_TARGET, controls.nextAttitudeMode(true, true));
-        controls.setAttitudeMode(POINT_AT_TARGET, pose);
-        assertEquals(AttitudeMode.MANUAL, controls.nextAttitudeMode(true, false));
-        assertEquals(ALIGN_DOCKING_PORT, controls.nextAttitudeMode(true, true));
+        for (var mode : List.of(TARGET_RETROGRADE, POINT_AT_TARGET)) {
+            assertNotNull(ShipFlightControls.attitudeModeUnavailable(mode, true, false, false));
+            assertNull(ShipFlightControls.attitudeModeUnavailable(mode, false, true, false));
+        }
+        assertNotNull(ShipFlightControls.attitudeModeUnavailable(ALIGN_DOCKING_PORT, true, false, false));
+        assertNotNull(ShipFlightControls.attitudeModeUnavailable(ALIGN_DOCKING_PORT, true, true, false));
+        assertNull(ShipFlightControls.attitudeModeUnavailable(ALIGN_DOCKING_PORT, false, true, true));
     }
 
     @Test
-    public void cycleOrderPreservesExistingSyncedModeIds() {
+    public void throttleWheelRequiresGuidanceForManeuverAndExcludesDirect() {
+        for (var mode : List.of(MANUAL, VERTICAL_SPEED, THRUST_TO_WEIGHT)) {
+            assertNull(ShipFlightControls.throttleModeUnavailable(mode, false));
+        }
+        assertNotNull(ShipFlightControls.throttleModeUnavailable(DIRECT, true));
+        assertNotNull(ShipFlightControls.throttleModeUnavailable(ShipFlightControl.ThrottleMode.MANEUVER, false));
+        assertNull(ShipFlightControls.throttleModeUnavailable(ShipFlightControl.ThrottleMode.MANEUVER, true));
+    }
+
+    @Test
+    public void attitudeModesPreserveExistingSyncedIds() {
         assertEquals(MANEUVER, AttitudeMode.fromSyncId(5));
         assertEquals(TARGET_RETROGRADE, AttitudeMode.fromSyncId(6));
         assertEquals(POINT_AT_TARGET, AttitudeMode.fromSyncId(7));
@@ -281,8 +285,7 @@ public class ShipFlightControlsTest {
         for (int i = 0; i < 8; i++) {
             tickPilot(controls, 0, 1, 0);
         }
-        int latched = STAGE | CYCLE_ATTITUDE | CYCLE_THROTTLE | TOGGLE_RCS | TOGGLE_LANDING_LEGS
-                | ALIGN_MANEUVER | TOGGLE_ENGINES;
+        int latched = STAGE | TOGGLE_RCS | TOGGLE_LANDING_LEGS | ALIGN_MANEUVER | TOGGLE_ENGINES;
         int keys = releaseHeldKeys(latched | PITCH_UP | YAW_LEFT | ROLL_RIGHT | TRANSLATE_FORWARD
                 | THROTTLE_UP | THROTTLE_DOWN | CUTOFF | THROTTLE_UP_PRESS | THROTTLE_DOWN_PRESS);
         assertEquals(latched, keys);
@@ -559,10 +562,10 @@ public class ShipFlightControlsTest {
         var authority = new AttitudeRateController.Authority(AUTHORITY.inertia(), seat, AUTHORITY.wheelTorque(),
                 AUTHORITY.jets());
         source.setAttitudeMode(RADIAL_IN, ship);
-        assertEquals(ShipFlightControl.AttitudeMode.MANUAL, source.nextAttitudeMode());
+        assertNull(source.toggledManeuverMode());
 
         source.setManeuverDirection(new Vector3d(1, 0, 0));
-        assertEquals(MANEUVER, source.nextAttitudeMode());
+        assertEquals(MANEUVER, source.toggledManeuverMode());
         source.setAttitudeMode(MANEUVER, ship);
         assertEquals(0, source.resolveAttitudeAcceleration(0, ship, SURFACE_UP, STILL, STILL, 0.05, LIMITS, authority).length(), 1e-9);
         var targetRate = AttitudeRateController.pilotRate(new Vector3d(0, 0, 1), LIMITS, authority);
@@ -571,7 +574,7 @@ public class ShipFlightControlsTest {
                 .lengthSquared(), 1e-12);
         var turned = new Quaterniond().rotateZ(0.2);
         assertTrue(source.resolveAttitudeAcceleration(0, turned, SURFACE_UP, STILL, STILL, 0.05, LIMITS, authority).z() < 0);
-        assertEquals(ShipFlightControl.AttitudeMode.MANUAL, source.nextAttitudeMode());
+        assertEquals(HOLD, source.toggledManeuverMode());
 
         var restored = new ShipFlightControls();
         var arrival = new Quaterniond().rotateY(0.4);
@@ -579,7 +582,7 @@ public class ShipFlightControlsTest {
         assertEquals(HOLD, restored.attitudeMode());
         assertEquals(0, resolve(restored, 0, arrival, STILL, STILL).lengthSquared(), 1e-12);
         restored.setAttitudeMode(RADIAL_IN, arrival);
-        assertEquals(ShipFlightControl.AttitudeMode.MANUAL, restored.nextAttitudeMode());
+        assertNull(restored.toggledManeuverMode());
     }
 
     @Test

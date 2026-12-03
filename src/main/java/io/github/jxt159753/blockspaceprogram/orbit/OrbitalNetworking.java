@@ -284,7 +284,7 @@ public final class OrbitalNetworking {
         var space = sable ? server.getLevel(BlockSpaceProgram.ORBITAL_SPACE) : null;
         var region = space == null ? null : OrbitalRegion.get(server);
         double previousSeconds = data.orbitSeconds();
-        int step = space == null ? 1 : warp.nextStep(space, data);
+        int step = warp.nextStep(server, data);
         boolean warped = step > 1;
         // Run listeners after committing the orbital updates and leaving the active-ship iterator.
         var advance = data.advanceTicks(server.registryAccess(), step);

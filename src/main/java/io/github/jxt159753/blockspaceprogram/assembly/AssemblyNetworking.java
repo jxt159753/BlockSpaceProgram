@@ -9,6 +9,7 @@ import io.github.jxt159753.blockspaceprogram.client.HandoffTransition;
 import io.github.jxt159753.blockspaceprogram.client.LiveShipHandoff;
 import io.github.jxt159753.blockspaceprogram.client.SeatedPlayerRotation;
 import io.github.jxt159753.blockspaceprogram.client.ShipExplosionEffects;
+import io.github.jxt159753.blockspaceprogram.client.ShipFlightClient;
 import io.github.jxt159753.blockspaceprogram.client.ShipWrenchClient;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import io.netty.buffer.ByteBuf;
@@ -67,7 +68,7 @@ public final class AssemblyNetworking {
 
     public static void register(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("2");
-        registrar.optional().playToServer(RendezvousInput.TYPE, RendezvousInput.CODEC, (payload, context) -> {
+        registrar.optional().versioned("3").playToServer(RendezvousInput.TYPE, RendezvousInput.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player
                     && player.getVehicle() instanceof AssembledShipEntity ship && ship.getId() == payload.shipId()) {
                 ship.acceptRendezvousInput(player, payload);
@@ -110,10 +111,12 @@ public final class AssemblyNetworking {
         registrar.optional().playToClient(ManeuverStatus.TYPE, ManeuverStatus.CODEC,
                 (payload, context) -> ClientManeuver.receiveStatus(payload));
         registrar.optional().playToClient(Handoff.TYPE, Handoff.CODEC, (payload, context) -> {
+            ShipFlightClient.closeModeWheel(payload.ship());
             SeatedPlayerRotation.captureHandoff(payload);
             HandoffTransition.receive(payload);
         });
         registrar.optional().playToClient(LiveHandoff.TYPE, LiveHandoff.CODEC, (payload, context) -> {
+            ShipFlightClient.closeModeWheel(payload.marker().ship());
             SeatedPlayerRotation.captureHandoff(payload.marker());
             if (!LiveShipHandoff.receive(payload)) {
                 HandoffTransition.receive(payload.marker());
@@ -769,24 +772,11 @@ public final class AssemblyNetworking {
         return new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, path));
     }
 
-    public record RendezvousInput(int shipId, boolean cycle, Optional<UUID> target, Optional<ShipDocking.PortPair> ports)
-            implements CustomPacketPayload {
+    public record RendezvousInput(int shipId, Optional<UUID> target) implements CustomPacketPayload {
         private static final Type<RendezvousInput> TYPE = payloadType("rendezvous_input");
-        private static final StreamCodec<FriendlyByteBuf, RendezvousInput> CODEC = StreamCodec.of((buf, payload) -> {
-            buf.writeVarInt(payload.shipId());
-            buf.writeBoolean(payload.cycle());
-            buf.writeNullable(payload.target().orElse(null), (out, id) -> out.writeUUID(id));
-            buf.writeNullable(payload.ports().orElse(null), (out, pair) -> {
-                out.writeVarInt(pair.own().node());
-                out.writeVarInt(pair.own().marker());
-                out.writeVarInt(pair.target().node());
-                out.writeVarInt(pair.target().marker());
-            });
-        }, buf -> new RendezvousInput(buf.readVarInt(), buf.readBoolean(),
-                Optional.ofNullable(buf.readNullable(in -> in.readUUID())),
-                Optional.ofNullable(buf.readNullable(in -> new ShipDocking.PortPair(
-                        new ShipDocking.PortKey(in.readVarInt(), in.readVarInt()),
-                        new ShipDocking.PortKey(in.readVarInt(), in.readVarInt()))))));
+        private static final StreamCodec<FriendlyByteBuf, RendezvousInput> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, RendezvousInput::shipId,
+                ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC), RendezvousInput::target, RendezvousInput::new);
 
         public static boolean available(ICommonPacketListener connection) {
             return NetworkRegistry.hasChannel(connection, TYPE.id());

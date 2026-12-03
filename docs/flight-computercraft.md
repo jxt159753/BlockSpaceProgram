@@ -24,7 +24,7 @@
 | `setAxes(pitch, yaw, roll)` | 切换为手动姿态模式，直接设置驾驶座 X、Y、Z 轴的角加速度输入。各值在 −1 到 1 之间。输入 1 请求该轴当前可用的最大角加速度，多轴输入共用整船的可用扭矩 |
 | `setRcs(enabled)` | 用布尔值开关 RCS。关闭时清除平移指令 |
 | `setTranslation(x, y, z)` | 设置驾驶员坐标系中的平移输入。各分量须为 −1 到 1 之间的有限数值。RCS 开启时接收指令 |
-| `setAttitudeMode(mode)` | 接受 `manual`、`kill_rotation`、`hold`、`prograde`、`retrograde`、`normal`、`anti_normal`、`radial_out`、`radial_in`。选择 `hold` 时记录当前姿态。传入 `maneuver` 会抛出 Lua 错误。乘员在地图中规划节点，用 `J` 选择该模式 |
+| `setAttitudeMode(mode)` | 接受 `manual`、`kill_rotation`、`hold`、`prograde`、`retrograde`、`normal`、`anti_normal`、`radial_out`、`radial_in`。选择 `hold` 时记录当前姿态。传入 `maneuver` 会抛出 Lua 错误。驾驶员在地图中规划节点后，可在 `J` 的轮盘中选择该模式 |
 | `holdAttitude(pitch, yaw, roll)` | 保持指定姿态，角度单位为度，按 Y、X、Z 顺序表示旋转 |
 | `stage()` | 请求进入下一级。有后续级时返回 `true`。用分级事件确认已执行 |
 | `setLandingLegs(deployed)` | 对已加载的实体飞船发送收放指令。`true` 展开，`false` 收起。指令被接受时返回 `true`。任一支腿接地时拒绝收起并返回 `false` |
@@ -113,11 +113,11 @@ flight.releaseControl()
 | `addManeuverNode(seconds, prograde, normal, radial)` | 新建或替换未排队的草稿。时间为绝对轨道秒数，必须在未来 4 小时内。Δv 沿顺向、法向和径向向外，各分量单位为 m/s，范围为 −10,000 到 10,000 |
 | `executeManeuverNode()` | 校验草稿并排队。模组按轨道地图的流程，在指定时刻改变轨道并结算耗油与耗电 |
 | `deleteManeuverNode()` | 删除草稿或取消已排队的节点。删除成功时返回 `true`，没有节点时返回 `false` |
-| `warpTo(seconds)` | 在未开放联机的单人存档里，安排轨道时钟快进到指定时刻。目标向上取整到轨道刻。遇到点火、下降或并入物理区前恢复 1 倍。专用服与开放联机的存档会抛出 Lua 错误 |
+| `warpTo(seconds)` | 在未开放联机的单人存档里，安排轨道时钟快进到指定时刻。目标向上取整到轨道刻，到达时恢复 1 倍。遇到自动停止条件时退回 4 倍。专用服与开放联机的存档会抛出 Lua 错误 |
 
 机动节点用于 `orbit.onRails` 为 `true` 的飞船。每艘船有一个节点位置。草稿保留到执行、删除、离开轨道数据或关闭存档。Lua 和地图的已排队节点共用同一位置。发动机推力抵消时，提交机动节点会抛出 Lua 错误，已排队的节点也会在执行时取消。提交时的燃料不足与电量不足有不同错误。可在母星低轨运行轨道机动脚本，比较点火前后的远点、燃料和电量。 [轨道机动脚本](examples/orbital-maneuver.lua)
 
-飞船进入轨道并滑行后，地面终端即可请求快进。`warpTo` 返回后，脚本可通过 `getTelemetry().orbit.seconds` 读取时钟。命令 `/bsp_warp stop` 可手动恢复常速。 [时间加速规则](orbit.md#时间加速)
+绑定的飞船进入轨道后，房主满足轨道时钟加速条件时，地面终端即可请求快进。`warpTo` 返回后，脚本可通过 `getTelemetry().orbit.seconds` 读取时钟。命令 `/bsp_warp stop` 可手动恢复常速。 [时间加速规则](orbit.md#时间加速)
 
 | 事件名 | `os.pullEvent()` 的后续参数 |
 | --- | --- |

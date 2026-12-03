@@ -176,12 +176,12 @@ final class ShipFlightInstruments {
 
     private void drawPilotMode(FlightInstrumentSnapshot.Pilot pilot, int y) {
         var mode = pilot.mode();
-        int color = FlightAttitudeIcons.color(mode);
+        int color = FlightAttitudeMarkers.color(mode);
         var stack = g.pose();
         stack.pushPose();
         stack.translate(53, y + 4, 0);
         stack.scale(0.65F, 0.65F, 1);
-        FlightAttitudeIcons.draw(g.bufferSource().getBuffer(RenderType.gui()), stack.last().pose(), mode, 0, 0, color);
+        FlightAttitudeMarkers.draw(g.bufferSource().getBuffer(RenderType.gui()), stack.last().pose(), mode, 0, 0, color);
         g.flush();
         stack.popPose();
         left(Component.translatable("flight.blockspaceprogram.attitude." + mode.id()), 61, y, 70, 0.83F, MAIN);
@@ -195,7 +195,7 @@ final class ShipFlightInstruments {
             case TAPERING, ENGINES_OFF -> ORANGE;
             case INTERRUPTED, MISSED, CANCELLED -> WARNING;
             case WAITING, ALIGNING -> AMBER;
-            default -> FlightAttitudeIcons.MANEUVER;
+            default -> FlightAttitudeMarkers.MANEUVER;
         };
         left(text("maneuver." + phase.id()), PAD, y + 1, 41, 0.78F, color);
         int barLeft = DIAL_X - ShipAttitudeHud.RADIUS;
@@ -203,7 +203,7 @@ final class ShipFlightInstruments {
         double fraction = phase == Phase.COMPLETE ? 1 : guidance == null ? 0 : guidance.fraction();
         int fill = (int) Math.round(DIAL_SIZE * fraction);
         if (fill > 0) {
-            g.fill(barLeft, y + 2, barLeft + fill, y + 6, phase == Phase.COMPLETE ? GREEN : FlightAttitudeIcons.MANEUVER);
+            g.fill(barLeft, y + 2, barLeft + fill, y + 6, phase == Phase.COMPLETE ? GREEN : FlightAttitudeMarkers.MANEUVER);
         }
         var remaining = Double.isFinite(maneuver.remaining()) ? text("delta_v", decimal(maneuver.remaining())) : scalar("—");
         right(remaining, 53, y + ROW, 48, 0.78F, MAIN);

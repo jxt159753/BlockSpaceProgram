@@ -5,12 +5,12 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.Attitude
 import org.joml.Matrix4f;
 
 /** Attitude symbols used at the projected direction and wherever the mode itself is shown. */
-final class FlightAttitudeIcons {
+final class FlightAttitudeMarkers {
     static final int MANEUVER = 0xFF4FA8FF;
     static final int ALIGNED = 0xFF5BE38A;
     static final int RELATIVE = 0xFFFFAF59;
 
-    private FlightAttitudeIcons() {}
+    private FlightAttitudeMarkers() {}
 
     static int color(AttitudeMode mode) {
         return switch (mode) {

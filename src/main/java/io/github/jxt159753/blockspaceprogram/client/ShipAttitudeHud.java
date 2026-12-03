@@ -66,7 +66,7 @@ final class ShipAttitudeHud {
         graphics.flush();
 
         var icons = graphics.bufferSource().getBuffer(RenderType.gui());
-        FlightAttitudeIcons.cross(icons, matrix, x, y, 4, FlightInstrumentReadouts.MAIN);
+        FlightAttitudeMarkers.cross(icons, matrix, x, y, 4, FlightInstrumentReadouts.MAIN);
         if (pilot != null) {
             drawMarkers(icons, matrix, x, y, frame, pilot, target, maneuver);
         }
@@ -78,8 +78,8 @@ final class ShipAttitudeHud {
         var velocity = frame.velocity();
         if (velocity.lengthSqr() >= ShipFlightControls.MIN_TRACKING_SPEED_SQUARED) {
             var local = localDirection(pilot, velocity);
-            marker(icons, matrix, x, y, local, AttitudeMode.PROGRADE, FlightAttitudeIcons.color(AttitudeMode.PROGRADE));
-            marker(icons, matrix, x, y, local.negate(), AttitudeMode.RETROGRADE, FlightAttitudeIcons.color(AttitudeMode.RETROGRADE));
+            marker(icons, matrix, x, y, local, AttitudeMode.PROGRADE, FlightAttitudeMarkers.color(AttitudeMode.PROGRADE));
+            marker(icons, matrix, x, y, local.negate(), AttitudeMode.RETROGRADE, FlightAttitudeMarkers.color(AttitudeMode.RETROGRADE));
         }
         var position = frame.position();
         var directions = FlightAttitudeDirections.from(new Vector3d(position.x, position.y, position.z),
@@ -94,31 +94,31 @@ final class ShipAttitudeHud {
             var relative = target.velocity();
             if (relative.lengthSqr() >= ShipFlightControls.MIN_TRACKING_SPEED_SQUARED) {
                 var local = localDirection(pilot, relative);
-                marker(icons, matrix, x, y, local, AttitudeMode.PROGRADE, FlightAttitudeIcons.RELATIVE);
-                marker(icons, matrix, x, y, local.negate(), AttitudeMode.TARGET_RETROGRADE, FlightAttitudeIcons.RELATIVE);
+                marker(icons, matrix, x, y, local, AttitudeMode.PROGRADE, FlightAttitudeMarkers.RELATIVE);
+                marker(icons, matrix, x, y, local.negate(), AttitudeMode.TARGET_RETROGRADE, FlightAttitudeMarkers.RELATIVE);
             }
             var offset = target.separation();
             if (offset.lengthSqr() > 1e-12) {
                 var mode = AttitudeMode.POINT_AT_TARGET;
-                marker(icons, matrix, x, y, localDirection(pilot, offset), mode, FlightAttitudeIcons.color(mode));
+                marker(icons, matrix, x, y, localDirection(pilot, offset), mode, FlightAttitudeMarkers.color(mode));
             }
         }
         if (maneuver != null) {
             var projection = AttitudeProjection.project(localDirection(pilot, maneuver), RADIUS);
-            int color = projection.angle() < Math.toRadians(5) ? FlightAttitudeIcons.ALIGNED : FlightAttitudeIcons.MANEUVER;
-            FlightAttitudeIcons.draw(icons, matrix, AttitudeMode.MANEUVER, x + projection.x(), y + projection.y(), color);
+            int color = projection.angle() < Math.toRadians(5) ? FlightAttitudeMarkers.ALIGNED : FlightAttitudeMarkers.MANEUVER;
+            FlightAttitudeMarkers.draw(icons, matrix, AttitudeMode.MANEUVER, x + projection.x(), y + projection.y(), color);
         }
     }
 
     private static void orbitalMarker(VertexConsumer icons, Matrix4f matrix, int x, int y, Quaterniondc pilot,
             Vector3dc direction, AttitudeMode mode) {
-        marker(icons, matrix, x, y, pilot.transformInverse(direction, new Vector3d()), mode, FlightAttitudeIcons.color(mode));
+        marker(icons, matrix, x, y, pilot.transformInverse(direction, new Vector3d()), mode, FlightAttitudeMarkers.color(mode));
     }
 
     private static void marker(VertexConsumer icons, Matrix4f matrix, int x, int y, Vector3d local,
             AttitudeMode mode, int color) {
         var projection = AttitudeProjection.project(local, RADIUS);
-        FlightAttitudeIcons.draw(icons, matrix, mode, x + projection.x(), y + projection.y(), color);
+        FlightAttitudeMarkers.draw(icons, matrix, mode, x + projection.x(), y + projection.y(), color);
     }
 
     private static Vector3d localDirection(Quaterniondc pilot, Vec3 direction) {
