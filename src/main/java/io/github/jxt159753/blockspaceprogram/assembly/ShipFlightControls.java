@@ -25,6 +25,9 @@ public final class ShipFlightControls {
     // Keep the target ship pose when a different seat takes control.
     private final Quaterniond shipHeading = new Quaterniond();
     @Nullable private Vector3dc maneuverDirection;
+    @Nullable private Vector3dc targetDirection;
+    @Nullable private Quaterniondc dockingHeading;
+    private boolean computerAttitude;
     private boolean steeringHeading;
     private double lowestBrakingRate;
     private double brakingSettleSeconds;
@@ -45,6 +48,18 @@ public final class ShipFlightControls {
 
     public AttitudeMode attitudeMode() {
         return attitudeMode;
+    }
+
+    AttitudeMode effectiveAttitudeMode(boolean damp) {
+        return damp ? AttitudeMode.KILL_ROTATION : attitudeMode;
+    }
+
+    boolean dampsUnattended(boolean piloted, double wheelTorque) {
+        return !piloted && remote == null && !computerAttitude && wheelTorque > 0;
+    }
+
+    void useComputerAttitude() {
+        computerAttitude = true;
     }
 
     public ThrottleMode throttleMode() {
@@ -121,7 +136,8 @@ public final class ShipFlightControls {
             cutThrottle();
         }
         maneuverDirection = null;
-        if (source.attitudeMode == AttitudeMode.MANEUVER) {
+        computerAttitude = source.computerAttitude;
+        if (source.attitudeMode == AttitudeMode.MANEUVER || source.attitudeMode.needsTarget()) {
             setAttitudeMode(AttitudeMode.HOLD, orientation);
         } else {
             attitudeMode = source.attitudeMode;
@@ -302,6 +318,8 @@ public final class ShipFlightControls {
 
     void setAttitudeMode(AttitudeMode mode, Quaterniondc shipOrientation) {
         attitudeMode = mode;
+        targetDirection = null;
+        dockingHeading = null;
         steeringHeading = false;
         directAxes.zero();
         shipHeading.set(shipOrientation);
@@ -316,9 +334,28 @@ public final class ShipFlightControls {
     }
 
     AttitudeMode nextAttitudeMode() {
+        return nextAttitudeMode(false, false);
+    }
+
+    AttitudeMode nextAttitudeMode(boolean hasTarget, boolean canAlignPort) {
         var modes = AttitudeMode.values();
-        var next = modes[(attitudeMode.ordinal() + 1) % modes.length];
-        return next == AttitudeMode.MANEUVER && !hasManeuverDirection() ? AttitudeMode.MANUAL : next;
+        for (int index = attitudeMode.ordinal() + 1; index < modes.length; index++) {
+            var mode = modes[index];
+            if (switch (mode) {
+                case MANEUVER -> hasManeuverDirection();
+                case TARGET_RETROGRADE, POINT_AT_TARGET -> hasTarget;
+                case ALIGN_DOCKING_PORT -> canAlignPort;
+                default -> true;
+            }) {
+                return mode;
+            }
+        }
+        return AttitudeMode.MANUAL;
+    }
+
+    void setTargetGuidance(@Nullable Vector3dc direction, @Nullable Quaterniondc heading) {
+        targetDirection = direction;
+        dockingHeading = heading;
     }
 
     @Nullable
@@ -339,19 +376,26 @@ public final class ShipFlightControls {
     Vector3d resolveAttitudeAcceleration(int keys, Quaterniondc shipOrientation, Vector3dc velocity,
             Vector3dc angularVelocity, double seconds, AttitudeRateController.Limits limits,
             AttitudeRateController.Authority authority) {
+        return resolveAttitudeAcceleration(keys, shipOrientation, velocity, angularVelocity, seconds, limits, authority,
+                attitudeMode);
+    }
+
+    Vector3d resolveAttitudeAcceleration(int keys, Quaterniondc shipOrientation, Vector3dc velocity,
+            Vector3dc angularVelocity, double seconds, AttitudeRateController.Limits limits,
+            AttitudeRateController.Authority authority, AttitudeMode mode) {
         var pilot = new Vector3d(axis(keys, PITCH_DOWN, PITCH_UP), axis(keys, YAW_LEFT, YAW_RIGHT),
                 axis(keys, ROLL_RIGHT, ROLL_LEFT));
         var pilotToShip = authority.pilotToShipRotation();
-        if (attitudeMode == AttitudeMode.MANUAL) {
+        if (mode == AttitudeMode.MANUAL) {
             blendPilotAxes(keys, pilot, axes.set(directAxes));
             return pilotToShip.transform(authority.direct(axes));
         }
 
         var pilotOrientation = new Quaterniond(shipOrientation).mul(pilotToShip);
-        trackDirection(pilotOrientation, shipOrientation, velocity);
+        trackDirection(mode, pilotOrientation, shipOrientation, velocity);
         var rate = pilotOrientation.transformInverse(angularVelocity, new Vector3d());
         boolean steering = pilot.lengthSquared() > 0;
-        if (attitudeMode == AttitudeMode.HOLD) {
+        if (mode == AttitudeMode.HOLD) {
             if (steering) {
                 steeringHeading = true;
                 lowestBrakingRate = Double.POSITIVE_INFINITY;
@@ -361,7 +405,7 @@ public final class ShipFlightControls {
                 steeringHeading = false;
             }
         }
-        var target = attitudeMode == AttitudeMode.KILL_ROTATION || steeringHeading
+        var target = mode == AttitudeMode.KILL_ROTATION || steeringHeading
                 ? new Vector3d()
                 : AttitudeRateController.headingRate(AttitudeRateController.rotationError(pilotOrientation,
                         new Quaterniond(shipHeading).mul(pilotToShip)), authority);
@@ -386,11 +430,17 @@ public final class ShipFlightControls {
         return brakingSettleSeconds >= BRAKING_SETTLE_SECONDS;
     }
 
-    private void trackDirection(Quaterniondc pilotOrientation, Quaterniondc shipOrientation, Vector3dc velocity) {
-        var direction = switch (attitudeMode) {
+    private void trackDirection(AttitudeMode mode, Quaterniondc pilotOrientation, Quaterniondc shipOrientation,
+            Vector3dc velocity) {
+        if (mode == AttitudeMode.ALIGN_DOCKING_PORT && dockingHeading != null) {
+            shipHeading.set(dockingHeading);
+            return;
+        }
+        var direction = switch (mode) {
             case PROGRADE, RETROGRADE -> velocity.lengthSquared() >= MIN_TRACKING_SPEED_SQUARED
-                    ? velocity.normalize(attitudeMode == AttitudeMode.PROGRADE ? 1 : -1, new Vector3d()) : null;
+                    ? velocity.normalize(mode == AttitudeMode.PROGRADE ? 1 : -1, new Vector3d()) : null;
             case MANEUVER -> maneuverDirection;
+            case TARGET_RETROGRADE, POINT_AT_TARGET -> targetDirection;
             default -> null;
         };
         if (direction != null) {

@@ -4,8 +4,10 @@ import com.electronwill.nightconfig.core.CommentedConfig;
 import com.mojang.math.OctahedralGroup;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Endpoint;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.CaptureLimits;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.Craft;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.Port;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.PortKey;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.PortPair;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDockingState.Identity;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDockingState.StageBlock;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart;
@@ -98,6 +100,85 @@ public class ShipDockingTest {
         assertNotNull(frame);
         assertEquals(part, part.in(frame).relativeTo(frame));
         assertEquals(PartPose.ROOT, frame.relativeTo(frame));
+    }
+
+    @Test
+    public void choosesTheInterceptedPortRatherThanTheNearestPort() {
+        var ports = IntStream.range(0, 5).mapToObj(index -> new Port(
+                new Endpoint(0, index, Direction.EAST, Vec3.ZERO), new Vec3(0, 0, 2 * index),
+                Direction.EAST, Direction.UP, 4)).toList();
+        var station = craft(false, false, Vec3.ZERO, new Quaterniond(), Vec3.ZERO, ports);
+        var ownPort = port(Vec3.ZERO, Direction.WEST, 4);
+        for (int index : new int[] {1, 3}) {
+            var visitor = craft(true, false, new Vec3(35, 0, 4), new Quaterniond(),
+                    new Vec3(-5, 0, (2 * index - 4) / 7.0), List.of(ownPort));
+            var result = ShipDocking.approach(visitor, station, WorldWrapping.XAxis.NONE, null);
+
+            assertNotNull(result);
+            assertEquals(ports.get(index).key(), result.pair().target());
+            assertEquals(35, result.reading().axial(), 1e-10);
+            assertEquals(5, result.reading().closing(), 1e-10);
+        }
+    }
+
+    @Test
+    public void fittedRelativeVelocityPreservesBothPortsTangentialMotion() {
+        var ownPort = port(new Vec3(0, 1, 0), Direction.WEST, 4);
+        var targetPort = port(new Vec3(0, 2, 0), Direction.EAST, 4);
+        var ownCenter = new Vec3(10, 0, 0);
+        var own = new Craft(UUID.randomUUID(), true, 100, false, ownCenter, ownCenter,
+                new Vec3(-4, 0, 0), new Vec3(0, 0, 0.25), new Quaterniond(), List.of(ownPort));
+        var target = new Craft(UUID.randomUUID(), false, 100, false, Vec3.ZERO, Vec3.ZERO,
+                new Vec3(2, 0, 0), new Vec3(0, 0, -0.25), new Quaterniond(), List.of(targetPort));
+
+        var result = ShipDocking.approach(own, target, new Vec3(-0.25, 0.5, 0), WorldWrapping.XAxis.NONE, null);
+
+        assertNotNull(result);
+        assertEquals(1, result.reading().closing(), 1e-10);
+        assertEquals(Math.hypot(1, 0.5), result.reading().speed(), 1e-10);
+    }
+
+    @Test
+    public void onlyOffersFreeMatchingPortsAndBreaksMissTiesByAngle() {
+        var position = new Vec3(0, 1, 0);
+        var wrongSize = new Port(new Endpoint(0, 0, Direction.EAST, position), position, Direction.EAST, Direction.UP, 8);
+        var wrongAngle = new Port(new Endpoint(0, 1, Direction.DOWN, position), position, Direction.DOWN, Direction.WEST, 4);
+        var aligned = new Port(new Endpoint(0, 2, Direction.EAST, position), position, Direction.EAST, Direction.UP, 4);
+        var ownPort = port(position, Direction.WEST, 4);
+        var visitor = craft(true, false, Vec3.ZERO, new Quaterniond(), Vec3.ZERO, List.of(ownPort));
+        var station = craft(false, false, Vec3.ZERO, new Quaterniond(), Vec3.ZERO, List.of(wrongSize, wrongAngle, aligned));
+        var result = ShipDocking.approach(visitor, station, WorldWrapping.XAxis.NONE, null);
+
+        assertNotNull(result);
+        assertEquals(aligned.key(), result.pair().target());
+        assertNull(ShipDocking.approach(visitor, station, WorldWrapping.XAxis.NONE,
+                new PortPair(ownPort.key(), wrongSize.key())));
+        assertNull(ShipDocking.approach(visitor, station, WorldWrapping.XAxis.NONE,
+                new PortPair(ownPort.key(), new PortKey(0, 3))));
+
+    }
+
+    @Test
+    public void hullAlignmentChoosesAnUprightFrameEvenWhenRollWouldBeCloser() {
+        var ownPort = port(new Vec3(2, 1, 1), Direction.EAST, 4);
+        var peerPort = port(new Vec3(0, 1, 1), Direction.WEST, 4);
+        var visitor = craft(true, true, Vec3.ZERO, new Quaterniond(), Vec3.ZERO, List.of(ownPort));
+        var roll = new Quaterniond().rotateX(Math.toRadians(88));
+        var station = craft(false, true, new Vec3(4, 0, 0), roll, Vec3.ZERO, List.of(peerPort));
+        var bakedStation = craft(false, false, station.center(), roll, Vec3.ZERO, List.of(peerPort));
+
+        var hullAlignment = ShipDocking.approach(visitor, station, WorldWrapping.XAxis.NONE, null);
+        var bakedAlignment = ShipDocking.approach(visitor, bakedStation, WorldWrapping.XAxis.NONE, null);
+        assertNotNull(hullAlignment);
+        assertNotNull(bakedAlignment);
+        assertEquals(hullAlignment.toString(), 88, hullAlignment.reading().angleDegrees(), 1e-5);
+        assertEquals(0, DockingGeometry.angleDegrees(roll, hullAlignment.ownHeading()), 1e-5);
+        assertEquals(2, bakedAlignment.reading().angleDegrees(), 1e-5);
+    }
+
+    private static Craft craft(boolean piloted, boolean hull, Vec3 position, Quaterniond orientation, Vec3 velocity,
+            List<Port> ports) {
+        return new Craft(UUID.randomUUID(), piloted, 100, hull, position, position, velocity, Vec3.ZERO, orientation, ports);
     }
 
     @Test

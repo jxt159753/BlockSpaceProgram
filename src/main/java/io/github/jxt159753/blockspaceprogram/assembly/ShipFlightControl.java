@@ -43,7 +43,12 @@ public interface ShipFlightControl {
     boolean releaseRemote(BooleanSupplier connection);
 
     enum AttitudeMode {
-        MANUAL, KILL_ROTATION, HOLD, PROGRADE, RETROGRADE, MANEUVER;
+        MANUAL, KILL_ROTATION, HOLD, PROGRADE, RETROGRADE, MANEUVER,
+        TARGET_RETROGRADE, POINT_AT_TARGET, ALIGN_DOCKING_PORT;
+
+        public boolean needsTarget() {
+            return this == TARGET_RETROGRADE || this == POINT_AT_TARGET || this == ALIGN_DOCKING_PORT;
+        }
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);

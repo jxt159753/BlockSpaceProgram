@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import com.mojang.math.OctahedralGroup;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.core.Direction;
 import org.joml.Matrix3d;
@@ -10,11 +11,14 @@ import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.junit.Test;
 
+import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode.ALIGN_DOCKING_PORT;
 import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode.HOLD;
 import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode.KILL_ROTATION;
 import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode.MANEUVER;
+import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode.POINT_AT_TARGET;
 import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode.PROGRADE;
 import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode.RETROGRADE;
+import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode.TARGET_RETROGRADE;
 import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.ThrottleMode.*;
 import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightInput.*;
 import static org.junit.Assert.*;
@@ -25,6 +29,42 @@ public class ShipFlightControlsTest {
     private static final AttitudeRateController.Limits LIMITS = new AttitudeRateController.Limits(
             Math.toRadians(10), Math.toRadians(30));
     private static final Vector3dc STILL = new Vector3d();
+
+    @Test
+    public void targetModesRequireASelectedShipAndAnAvailablePortPair() {
+        var controls = new ShipFlightControls();
+        var pose = new Quaterniond();
+        controls.setAttitudeMode(RETROGRADE, pose);
+        assertEquals(AttitudeMode.MANUAL, controls.nextAttitudeMode(false, false));
+        assertEquals(TARGET_RETROGRADE, controls.nextAttitudeMode(true, false));
+        controls.setAttitudeMode(TARGET_RETROGRADE, pose);
+        assertEquals(POINT_AT_TARGET, controls.nextAttitudeMode(true, true));
+        controls.setAttitudeMode(POINT_AT_TARGET, pose);
+        assertEquals(AttitudeMode.MANUAL, controls.nextAttitudeMode(true, false));
+        assertEquals(ALIGN_DOCKING_PORT, controls.nextAttitudeMode(true, true));
+    }
+
+    @Test
+    public void unattendedDampingUsesWheelAuthorityAndRespectsExplicitComputerAttitude() {
+        var controls = new ShipFlightControls();
+        var pose = new Quaterniond();
+        assertFalse(controls.dampsUnattended(true, 4_000));
+        assertFalse(controls.dampsUnattended(false, 0));
+        assertTrue(controls.dampsUnattended(false, 4_000));
+        assertEquals(AttitudeMode.MANUAL, controls.attitudeMode());
+        var acceleration = controls.resolveAttitudeAcceleration(0, pose, STILL, new Vector3d(0, 0, 0.12),
+                0.025, LIMITS, AUTHORITY, KILL_ROTATION);
+        assertEquals(-0.5, acceleration.z, 1e-10);
+
+        controls.connect(() -> true);
+        assertFalse(controls.dampsUnattended(false, 4_000));
+        controls.disconnect(pose);
+        controls.useComputerAttitude();
+        controls.setAttitudeMode(AttitudeMode.MANUAL, pose);
+        var restored = new ShipFlightControls();
+        restored.inheritForHandoff(controls, pose, pose);
+        assertFalse(restored.dampsUnattended(false, 4_000));
+    }
 
     @Test
     public void keyboardAndRemoteAxesFollowTheSeatInAllFourDirections() {

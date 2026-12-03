@@ -6,11 +6,16 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.BuildMode;
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.LongArrayTag;
@@ -59,6 +64,11 @@ public final class AssembledShipEntity extends Entity {
     private static final String SEATS = BlockSpaceProgram.MOD_ID + ":seats";
     private static final String LAST_SEAT = BlockSpaceProgram.MOD_ID + ":last_seat";
     private static final String DAMAGE = "DamagedParts";
+    private static final String RELEASED_PORTS = "released_docking_ports";
+    private static final String TARGET_ATTITUDE = "target_attitude";
+    private static final String ACTIVE_DOCKING_PORTS = "active_docking_ports";
+    private static final String ALIGNMENT_TARGET = "alignment_target";
+    private static final String DOCKING_MASS = "docking_mass";
     private static final String RETRACTED_LEGS = "RetractedLandingLegs";
     private static final EntityDataAccessor<ItemStack> BLUEPRINT = SynchedEntityData.defineId(
             AssembledShipEntity.class, EntityDataSerializers.ITEM_STACK);
@@ -101,6 +111,9 @@ public final class AssembledShipEntity extends Entity {
     private UUID bodyId;
     private ShipPropellantData savedPropellant = ShipPropellantData.EMPTY;
     private ShipDockingState docking = ShipDockingState.EMPTY;
+    @Nullable private ShipDesign portDesign;
+    @Nullable private CompoundTag portStatus;
+    private List<ShipDocking.Port> openPorts = List.of();
     private ShipMilestoneProgress milestones = new ShipMilestoneProgress();
     private CompoundTag seats = new CompoundTag();
     private long debrisSince = -1;
@@ -257,12 +270,56 @@ public final class AssembledShipEntity extends Entity {
 
     void setDockingState(ShipDockingState docking) {
         this.docking = docking;
+        var status = entityData.get(DAMAGED_PARTS).copy();
+        if (docking.released().isEmpty()) {
+            status.remove(RELEASED_PORTS);
+        } else {
+            status.putIntArray(RELEASED_PORTS, docking.released().stream()
+                    .flatMapToInt(port -> IntStream.of(port.node(), port.marker())).toArray());
+        }
+        entityData.set(DAMAGED_PARTS, status);
         if (docking.equals(ShipDockingState.EMPTY)) {
             getPersistentData().remove(DOCKING);
         } else {
             var ops = registryAccess().createSerializationContext(NbtOps.INSTANCE);
             getPersistentData().put(DOCKING, ShipDockingState.Serialization.CODEC.encodeStart(ops, docking).getOrThrow());
         }
+    }
+
+    static Set<ShipDocking.PortKey> readReleasedPorts(HolderLookup.Provider registries, CompoundTag shipData,
+            @Nullable ShipDesign.SourceNodes source) {
+        var saved = shipData.getCompound("NeoForgeData").get(DOCKING);
+        if (saved == null) {
+            return Set.of();
+        }
+        var ops = registries.createSerializationContext(NbtOps.INSTANCE);
+        var state = ShipDockingState.Serialization.CODEC.parse(ops, saved).resultOrPartial(error ->
+                LOGGER.warn("Ignoring invalid docking state in orbit: {}", error)).orElse(ShipDockingState.EMPTY);
+        return (source == null ? state : state.remap(source)).released();
+    }
+
+    public List<ShipDocking.Port> dockingPorts() {
+        var design = design();
+        var status = entityData.get(DAMAGED_PARTS);
+        if (design != portDesign || status != portStatus) {
+            portDesign = design;
+            portStatus = status;
+            var released = new HashSet<ShipDocking.PortKey>();
+            int[] keys = status.getIntArray(RELEASED_PORTS);
+            for (int index = 0; index + 1 < keys.length; index += 2) {
+                released.add(new ShipDocking.PortKey(keys[index], keys[index + 1]));
+            }
+            openPorts = design == null ? List.of() : List.copyOf(ShipDocking.openPorts(design, damagedParts(), released));
+        }
+        return openPorts;
+    }
+
+    public double dockingMass() {
+        return entityData.get(FLIGHT_EFFECTS).getDouble(DOCKING_MASS);
+    }
+
+    public boolean hasDockingPilot() {
+        return getFirstPassenger() instanceof Player pilot && pilot.isAlive() && !pilot.isSpectator();
     }
 
     ShipFlightControls flightControls() {
@@ -449,8 +506,10 @@ public final class AssembledShipEntity extends Entity {
     }
 
     void setDamagedParts(BitSet damage) {
-        var tag = new CompoundTag();
-        if (!damage.isEmpty()) {
+        var tag = entityData.get(DAMAGED_PARTS).copy();
+        if (damage.isEmpty()) {
+            tag.remove(DAMAGE);
+        } else {
             tag.putLongArray(DAMAGE, damage.toLongArray());
         }
         entityData.set(DAMAGED_PARTS, tag);
@@ -576,7 +635,49 @@ public final class AssembledShipEntity extends Entity {
     }
 
     public ShipFlightControl.AttitudeMode attitudeMode() {
-        return ShipFlightControl.AttitudeMode.values()[entityData.get(ATTITUDE_MODE)];
+        var tag = entityData.get(FLIGHT_EFFECTS);
+        int mode = tag.contains(TARGET_ATTITUDE) ? tag.getInt(TARGET_ATTITUDE) : entityData.get(ATTITUDE_MODE);
+        return ShipFlightControl.AttitudeMode.values()[mode];
+    }
+
+    @Nullable
+    public ShipDocking.PortPair aligningPorts(UUID target) {
+        var status = entityData.get(FLIGHT_EFFECTS);
+        return status.hasUUID(ALIGNMENT_TARGET) && status.getUUID(ALIGNMENT_TARGET).equals(target) ? readAligningPorts(status) : null;
+    }
+
+    @Nullable
+    private static ShipDocking.PortPair readAligningPorts(CompoundTag status) {
+        int[] keys = status.getIntArray(ACTIVE_DOCKING_PORTS);
+        return keys.length == 4 ? new ShipDocking.PortPair(new ShipDocking.PortKey(keys[0], keys[1]),
+                new ShipDocking.PortKey(keys[2], keys[3])) : null;
+    }
+
+    void setDockingFlightStatus(ShipFlightControl.AttitudeMode mode, @Nullable UUID target,
+            @Nullable ShipDocking.PortPair pair, double mass) {
+        var status = entityData.get(FLIGHT_EFFECTS);
+        var alignmentTarget = status.hasUUID(ALIGNMENT_TARGET) ? status.getUUID(ALIGNMENT_TARGET) : null;
+        if (mode.needsTarget() != status.contains(TARGET_ATTITUDE)
+                || mode.needsTarget() && status.getInt(TARGET_ATTITUDE) != mode.ordinal()
+                || !Objects.equals(pair == null ? null : target, alignmentTarget)
+                || !Objects.equals(pair, readAligningPorts(status)) || status.getDouble(DOCKING_MASS) != mass) {
+            var next = status.copy();
+            next.putDouble(DOCKING_MASS, mass);
+            if (mode.needsTarget()) {
+                next.putInt(TARGET_ATTITUDE, mode.ordinal());
+            } else {
+                next.remove(TARGET_ATTITUDE);
+            }
+            if (pair == null) {
+                next.remove(ACTIVE_DOCKING_PORTS);
+                next.remove(ALIGNMENT_TARGET);
+            } else {
+                next.putIntArray(ACTIVE_DOCKING_PORTS, new int[] {
+                        pair.own().node(), pair.own().marker(), pair.target().node(), pair.target().marker()});
+                next.putUUID(ALIGNMENT_TARGET, target);
+            }
+            entityData.set(FLIGHT_EFFECTS, next);
+        }
     }
 
     public ShipFlightControl.ThrottleMode throttleMode() {
@@ -594,12 +695,12 @@ public final class AssembledShipEntity extends Entity {
         return entityData.get(ENGINES_ON);
     }
 
-    void setFlightStatus(float fuel, double electric, int stage, boolean rcsEnabled) {
+    void setFlightStatus(float fuel, double electric, int stage, boolean rcsEnabled, ShipFlightControl.AttitudeMode mode) {
         entityData.set(THROTTLE, (int) Math.round(100 * flightControls.throttle()));
         entityData.set(FUEL, fuel);
         entityData.set(ELECTRIC, Double.doubleToLongBits(electric));
         entityData.set(ACTIVE_STAGE, stage);
-        entityData.set(ATTITUDE_MODE, flightControls.attitudeMode().ordinal());
+        entityData.set(ATTITUDE_MODE, (mode.needsTarget() ? ShipFlightControl.AttitudeMode.HOLD : mode).ordinal());
         var throttleMode = flightControls.throttleMode();
         boolean maneuver = throttleMode == ShipFlightControl.ThrottleMode.MANEUVER;
         // The optional guidance channel can be absent on a client that knows the original throttle modes.
@@ -628,6 +729,12 @@ public final class AssembledShipEntity extends Entity {
     void acceptManeuverGuidance(ServerPlayer pilot, @Nullable ManeuverThrottle.Guidance guidance) {
         if (flight != null && isPilot(pilot) && (!isProbePilot(pilot) || flight.hasProbeControlPower())) {
             flight.updateManeuverGuidance(pilot, guidance);
+        }
+    }
+
+    void acceptRendezvousInput(ServerPlayer pilot, AssemblyNetworking.RendezvousInput input) {
+        if (flight != null && isPilot(pilot)) {
+            flight.updateRendezvousInput(input);
         }
     }
 
