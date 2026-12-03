@@ -47,6 +47,19 @@ public class ShipWrenchSettingsTest {
     }
 
     @Test
+    public void roundTripsShipHandlingModesWithoutUsingTheirSavedScope() {
+        for (var mode : new Mode[]{Mode.CARRY, Mode.DELETE}) {
+            var settings = new ShipWrenchSettings(mode, Scope.GROUP, DyeColor.WHITE, RotationDirection.UP);
+            var data = ShipWrenchSettings.CODEC.encodeStart(JsonOps.INSTANCE, settings).getOrThrow();
+
+            assertEquals(mode == Mode.CARRY ? "carry" : "delete", data.getAsJsonObject().get("mode").getAsString());
+            assertEquals(settings, ShipWrenchSettings.CODEC.parse(JsonOps.INSTANCE, data).getOrThrow());
+            assertEquals(settings, ShipWrenchSettings.fromIds(mode == Mode.CARRY ? 7 : 8, 2, 0, 0));
+            assertFalse(mode.usesScope());
+        }
+    }
+
+    @Test
     public void defaultsMissingOrUnreadableDirection() {
         var data = JsonParser.parseString("""
                 {"mode":"paint","scope":"layer","color":"red"}
@@ -75,7 +88,7 @@ public class ShipWrenchSettingsTest {
         assertEquals(new ShipWrenchSettings(Mode.PAINT, Scope.GROUP, DyeColor.BLACK, RotationDirection.UP),
                 ShipWrenchSettings.fromIds(4, 2, 15, 0));
         assertNull(ShipWrenchSettings.fromIds(-1, 0, 0, 0));
-        assertNull(ShipWrenchSettings.fromIds(7, 0, 0, 0));
+        assertNull(ShipWrenchSettings.fromIds(9, 0, 0, 0));
         assertNull(ShipWrenchSettings.fromIds(0, -1, 0, 0));
         assertNull(ShipWrenchSettings.fromIds(0, 3, 0, 0));
         assertNull(ShipWrenchSettings.fromIds(0, 0, -1, 0));

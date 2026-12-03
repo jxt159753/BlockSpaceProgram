@@ -107,6 +107,7 @@ final class OrbitalMapScreen extends Screen {
     private Button nextNode;
     private Button executeButton;
     private Button cancelButton;
+    private Button removeShipButton;
     private Button jumpNodeButton;
     private Button jumpApoapsisButton;
     private Button jumpPeriapsisButton;
@@ -135,6 +136,9 @@ final class OrbitalMapScreen extends Screen {
     @Nullable private Component planeBlocked;
     @Nullable private Component transferBlocked;
     @Nullable private ManeuverResult feedback;
+    @Nullable private Component removalFeedback;
+    private long removalConfirmationUntil = Long.MIN_VALUE;
+    private boolean awaitingRemoval;
     @Nullable private Object lastMapClick;
     @Nullable private MarkerKey selectedMarker;
     private long lastMapClickMillis;
@@ -198,6 +202,8 @@ final class OrbitalMapScreen extends Screen {
         hohmannButton = addPanelButton("hohmann_button", 1, () -> addPlannedNode(window == null ? null : window.node()));
         executeButton = addPanelButton("execute_button", 0, () -> send(Optional.ofNullable(draft)));
         cancelButton = addPanelButton("cancel_button", 0, () -> send(Optional.empty()));
+        removeShipButton = addWidget(Button.builder(text("remove_ship"), button -> requestShipRemoval())
+                .bounds(panelLeft + PANEL_PADDING, 0, panelWidth - 2 * PANEL_PADDING, BUTTON_HEIGHT).build());
         addMapButton("overview", 0, BUTTON_Y, () -> scene.focus(null));
         focusShipButton = addMapButton("focus_ship", 1, BUTTON_Y, () -> scene.focus(new Contact(null, selectedShip)));
         addMapButton("focus_body", 2, BUTTON_Y, this::focusBody);
@@ -281,7 +287,7 @@ final class OrbitalMapScreen extends Screen {
         }
         double now = ClientOrbitalState.orbitSeconds(0);
         livePlan = selected != null && selected.isLive() ? ClientOrbitalState.maneuverPlan(selectedShip) : null;
-        var single = armed == null ? draft : armed;
+        var single = selected == null ? null : armed == null ? draft : armed;
         burns = livePlan != null ? livePlan.burns() : single == null ? List.of() : List.of(single);
         if (selectedBurn == null || !burns.contains(selectedBurn)) {
             selectedBurn = burns.stream().filter(burn -> burn.seconds() >= now).findFirst()
@@ -309,6 +315,17 @@ final class OrbitalMapScreen extends Screen {
                 && budget != null && budget.supplied() && budget.seconds() > 0 && !propulsion.thrustCancels();
         cancelButton.visible = armed != null;
         cancelButton.active = cancelButton.visible && !awaitingServer;
+        var connection = minecraft.getConnection();
+        removeShipButton.visible = selected != null && !selected.isLive() && connection != null
+                && OrbitalNetworking.supportsShipRemoval(connection);
+        removeShipButton.active = removeShipButton.visible && !awaitingRemoval;
+        boolean confirmingRemoval = confirmingRemoval();
+        if (!confirmingRemoval && removalConfirmationUntil != Long.MIN_VALUE) {
+            removalConfirmationUntil = Long.MIN_VALUE;
+            removalFeedback = null;
+        }
+        removeShipButton.setMessage(text(confirmingRemoval ? "confirm_remove_ship" : "remove_ship"));
+        removeShipButton.setTooltip(Tooltip.create(text("remove_ship_tip")));
         refreshJumpButtons(selected, now);
         refreshFields(now);
     }
@@ -531,6 +548,12 @@ final class OrbitalMapScreen extends Screen {
         var system = ClientOrbitalState.system();
         var selected = selectedView();
         drawShip(layout, system, selected, now);
+        if (removeShipButton.visible) {
+            layout.controls(BUTTON_HEIGHT, removeShipButton);
+        }
+        if (removalFeedback != null) {
+            layout.line(removalFeedback, MUTED);
+        }
         if (viewLabel != null) {
             layout.line(viewLabel, MUTED);
         }
@@ -1067,6 +1090,9 @@ final class OrbitalMapScreen extends Screen {
         dragPath = null;
         draggingHandle = null;
         feedback = null;
+        removalFeedback = null;
+        removalConfirmationUntil = Long.MIN_VALUE;
+        awaitingRemoval = false;
         selectedMarker = null;
         awaitingServer = false;
         lastForecast = Double.NEGATIVE_INFINITY;
@@ -1224,6 +1250,28 @@ final class OrbitalMapScreen extends Screen {
             feedback = result;
             refresh(false);
         }
+    }
+
+    private boolean confirmingRemoval() {
+        return minecraft.level != null && minecraft.level.getGameTime() < removalConfirmationUntil;
+    }
+
+    private void requestShipRemoval() {
+        if (selectedShip != null && removeShipButton.active) {
+            awaitingRemoval = true;
+            OrbitalNetworking.requestShipRemoval(selectedShip, confirmingRemoval());
+            refresh(false);
+        }
+    }
+
+    void receiveRemoval(UUID id, boolean confirming, Component message) {
+        if (!selectedShipEquals(id) || minecraft.level == null) {
+            return;
+        }
+        awaitingRemoval = false;
+        removalConfirmationUntil = confirming ? minecraft.level.getGameTime() + 60 : Long.MIN_VALUE;
+        removalFeedback = message;
+        refresh(false);
     }
 
     void receiveFuel(FuelTransferNetworking.Snapshot snapshot) {

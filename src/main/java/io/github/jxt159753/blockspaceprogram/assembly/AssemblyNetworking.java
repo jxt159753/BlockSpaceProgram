@@ -6,6 +6,7 @@ import io.github.jxt159753.blockspaceprogram.client.HandoffTransition;
 import io.github.jxt159753.blockspaceprogram.client.LiveShipHandoff;
 import io.github.jxt159753.blockspaceprogram.client.SeatedPlayerRotation;
 import io.github.jxt159753.blockspaceprogram.client.ShipExplosionEffects;
+import io.github.jxt159753.blockspaceprogram.client.ShipWrenchClient;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import io.netty.buffer.ByteBuf;
 import java.util.ArrayList;
@@ -19,6 +20,7 @@ import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -32,6 +34,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.extensions.ICommonPacketListener;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -95,6 +98,13 @@ public final class AssemblyNetworking {
         registrar.optional().versioned("3").playToServer(UpdateWrench.TYPE, UpdateWrench.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) {
                 payload.apply(player);
+            }
+        });
+        registrar.optional().playToClient(WrenchCarryState.TYPE, WrenchCarryState.CODEC,
+                (payload, context) -> ShipWrenchClient.receiveCarry(payload));
+        registrar.optional().playToServer(WrenchCarryTarget.TYPE, WrenchCarryTarget.CODEC, (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player && ModList.get().isLoaded("sable")) {
+                SableShipFlight.updateWrenchCarry(player, payload);
             }
         });
         registrar.playToServer(Place.TYPE, Place.CODEC, (payload, context) -> {
@@ -213,6 +223,38 @@ public final class AssemblyNetworking {
 
         @Override
         public Type<GenerateTank> type() {
+            return TYPE;
+        }
+    }
+
+    public static boolean supportsCarry(ICommonPacketListener connection) {
+        return NetworkRegistry.hasChannel(connection, WrenchCarryState.TYPE.id())
+                && NetworkRegistry.hasChannel(connection, WrenchCarryTarget.TYPE.id());
+    }
+
+    public record WrenchCarryState(UUID id, InteractionHand hand, float distance) implements CustomPacketPayload {
+        public static final Type<WrenchCarryState> TYPE = payloadType("wrench_carry_state");
+        private static final StreamCodec<FriendlyByteBuf, WrenchCarryState> CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC, WrenchCarryState::id,
+                StreamCodec.of((buffer, hand) -> buffer.writeEnum(hand), buffer -> buffer.readEnum(InteractionHand.class)),
+                WrenchCarryState::hand,
+                ByteBufCodecs.FLOAT, WrenchCarryState::distance, WrenchCarryState::new);
+
+        @Override
+        public Type<WrenchCarryState> type() {
+            return TYPE;
+        }
+    }
+
+    public record WrenchCarryTarget(UUID id, float distance, float yawOffset) implements CustomPacketPayload {
+        public static final Type<WrenchCarryTarget> TYPE = payloadType("wrench_carry_target");
+        private static final StreamCodec<ByteBuf, WrenchCarryTarget> CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC, WrenchCarryTarget::id,
+                ByteBufCodecs.FLOAT, WrenchCarryTarget::distance,
+                ByteBufCodecs.FLOAT, WrenchCarryTarget::yawOffset, WrenchCarryTarget::new);
+
+        @Override
+        public Type<WrenchCarryTarget> type() {
             return TYPE;
         }
     }

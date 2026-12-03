@@ -618,7 +618,7 @@ public final class AssembledShipEntity extends Entity {
             return super.makeBoundingBox();
         }
         // Real hull seats handle block interactions. Only a baked pod needs an entity target.
-        boolean hasHull = design.hasHull();
+        boolean hasHull = isFlyingShip() && design.hasHull();
         var bakedPod = hasHull ? bakedPod(design) : null;
         AABB bounds = !hasHull ? design.bounds()
                 : bakedPod == null ? new AABB(BlockPos.ZERO) : bakedPod.bounds();
@@ -682,12 +682,34 @@ public final class AssembledShipEntity extends Entity {
     @Override
     public boolean isPickable() {
         var design = design();
-        return isAlive() && design != null && (!design.hasHull() || bakedPod(design) != null);
+        return isAlive() && design != null && (!isFlyingShip() || !design.hasHull() || bakedPod(design) != null);
     }
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
         return interact(player, hand, null);
+    }
+
+    @Override
+    public InteractionResult interactAt(Player player, Vec3 location, InteractionHand hand) {
+        var stack = player.getItemInHand(hand);
+        if (!isBenchmark() && stack.is(BlockSpaceProgram.SHIP_ASSEMBLER.get())
+                && ShipWrenchSettings.get(stack).mode() == ShipWrenchSettings.Mode.CARRY) {
+            return useCarryWrench(player, hand, location);
+        }
+        return super.interactAt(player, location, hand);
+    }
+
+    private InteractionResult useCarryWrench(Player player, InteractionHand hand, Vec3 local) {
+        if (player instanceof ServerPlayer operator) {
+            if (flight == null) {
+                var key = ModList.get().isLoaded("sable") ? "carry_dimension" : "requires_sable";
+                operator.displayClientMessage(Component.translatable("wrench.blockspaceprogram." + key), true);
+            } else {
+                flight.useCarryWrench(operator, hand, local);
+            }
+        }
+        return InteractionResult.sidedSuccess(level().isClientSide);
     }
 
     InteractionResult interact(Player player, InteractionHand hand, @Nullable BlockHitResult hullHit) {
@@ -703,7 +725,22 @@ public final class AssembledShipEntity extends Entity {
             if (player.getItemInHand(hand).isEmpty()) {
                 return InteractionResult.PASS;
             }
-            if (ShipWrenchSettings.get(stack).mode() == ShipWrenchSettings.Mode.DISASSEMBLE
+            var mode = ShipWrenchSettings.get(stack).mode();
+            if (mode == ShipWrenchSettings.Mode.CARRY && hullHit != null) {
+                return useCarryWrench(player, hand, hullHit.getLocation().subtract(position()));
+            }
+            if (mode == ShipWrenchSettings.Mode.DELETE) {
+                if (player instanceof ServerPlayer operator) {
+                    var result = ShipRemoval.removeEntity(this, operator, ShipRemoveEvent.Source.WRENCH);
+                    operator.displayClientMessage(result.message(), true);
+                }
+                return InteractionResult.sidedSuccess(level().isClientSide);
+            }
+            if (mode == ShipWrenchSettings.Mode.DISASSEMBLE && player instanceof ServerPlayer operator
+                    && !ModList.get().isLoaded("sable")) {
+                operator.displayClientMessage(Component.translatable("wrench.blockspaceprogram.requires_sable"), true);
+            }
+            if (mode == ShipWrenchSettings.Mode.DISASSEMBLE
                     && isFlyingShip() && design != null && (hullHit != null || bakedPod(design) != null)) {
                 if (player instanceof ServerPlayer serverPlayer && flight != null) {
                     flight.disassemble(serverPlayer);
@@ -743,6 +780,7 @@ public final class AssembledShipEntity extends Entity {
 
     InteractionResult boardSeat(Player player, @Nullable ShipSeat seat, boolean fromHull) {
         if (!isFlyingShip() || player.isSpectator() || player.isSecondaryUseActive()
+                || flight != null && flight.isWrenchCarried()
                 || seat == null || !canPilotFrom(seat) || !seatFree(seat)) {
             return InteractionResult.PASS;
         }
@@ -762,7 +800,23 @@ public final class AssembledShipEntity extends Entity {
 
     @Override
     protected boolean canAddPassenger(Entity passenger) {
-        return !isBenchmark() && isFlyingShip() && passenger instanceof Player player && availableSeat(player) != null;
+        return !isBenchmark() && isFlyingShip() && (flight == null || !flight.isWrenchCarried())
+                && passenger instanceof Player player && availableSeat(player) != null;
+    }
+
+    boolean hasSeatedPlayers() {
+        return getSelfAndPassengers().anyMatch(Player.class::isInstance) || flight != null && flight.hasSeatedHullPlayers();
+    }
+
+    void removeFromWrenchOrCommand() {
+        if (flight != null) {
+            flight.removeWithStandingPlayers();
+        } else {
+            if (bodyId != null && level() instanceof ServerLevel level && ModList.get().isLoaded("sable")) {
+                SableShipFlight.discardSavedBody(level, bodyId, getUUID());
+            }
+            discard();
+        }
     }
 
     @Override

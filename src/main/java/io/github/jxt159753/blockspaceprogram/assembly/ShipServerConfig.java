@@ -24,6 +24,9 @@ public final class ShipServerConfig {
     static final ModConfigSpec.DoubleValue THROTTLE_HOLD_RATE;
     static final ModConfigSpec.DoubleValue FUEL_TRANSFER_RATE;
     static final ModConfigSpec.DoubleValue IMPACT_PENETRATION_SECONDS;
+    static final ModConfigSpec.DoubleValue CARRY_MAX_ACCELERATION;
+    static final ModConfigSpec.DoubleValue CARRY_MAX_SPEED;
+    static final ModConfigSpec.DoubleValue CARRY_MAX_HEIGHT;
     public static final ModConfigSpec.BooleanValue ALLOW_RETURN_HOME;
     public static final ModConfigSpec.IntValue MAX_HULL_BLOCKS;
     static final ModConfigSpec.DoubleValue AERO_TORQUE_MULTIPLIER;
@@ -77,6 +80,14 @@ public final class ShipServerConfig {
                 .defineInRange("impact_penetration_seconds", 0.1, 0.0, 1.0);
         ALLOW_RETURN_HOME = builder.comment("Allow players in orbital space or on another celestial body to return to their respawn point.")
                 .define("allow_return_home", true);
+        builder.pop();
+        builder.push("wrench");
+        CARRY_MAX_ACCELERATION = builder.comment("Maximum acceleration when carrying a ship, in metres per second squared.")
+                .defineInRange("carry_max_acceleration", 10.0, 0.1, 100.0);
+        CARRY_MAX_SPEED = builder.comment("Maximum carrying speed in metres per second.")
+                .defineInRange("carry_max_speed", 5.0, 0.1, 32.0);
+        CARRY_MAX_HEIGHT = builder.comment("Maximum target height above the initial grab point, in metres.")
+                .defineInRange("carry_max_height", 16.0, 0.0, 32.0);
         builder.pop();
         builder.push("hull");
         MAX_HULL_BLOCKS = builder.comment("Maximum blocks in a connected hull or fuel tank group.")

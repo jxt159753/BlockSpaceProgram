@@ -1,6 +1,8 @@
 package io.github.jxt159753.blockspaceprogram.orbit;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipRemoval;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipRemoveEvent.Source;
 import io.github.jxt159753.blockspaceprogram.client.ClientOrbitalState;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapClient;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalRegionClient;
@@ -17,7 +19,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -54,6 +58,7 @@ public final class OrbitalNetworking {
         NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onLogout);
         NeoForge.EVENT_BUS.addListener(OrbitalNetworking::afterServerTick);
         NeoForge.EVENT_BUS.addListener(ShipOrbitCommands::register);
+        ShipRemoval.setOrbitalCleanup((server, ship) -> OrbitalSavedData.get(server).remove(ship));
         if (ModList.get().isLoaded("sable")) {
             NeoForge.EVENT_BUS.addListener(OrbitalTimeWarp::register);
             NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onDimensionChange);
@@ -72,6 +77,20 @@ public final class OrbitalNetworking {
                 PlayerReturnHome.handleRequest(player);
             }
         });
+        registrar.optional().playToServer(RemoveShip.TYPE, RemoveShip.CODEC, (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player) {
+                var server = player.serverLevel().getServer();
+                var result = OrbitalSavedData.get(server).requestRemoval(server.registryAccess(), payload.id(), player,
+                        Source.MAP, payload.confirm());
+                if (NetworkRegistry.hasChannel(player.connection, RemoveShipFeedback.TYPE.id())) {
+                    PacketDistributor.sendToPlayer(player, new RemoveShipFeedback(payload.id(), result.confirming(), result.message()));
+                } else {
+                    player.displayClientMessage(result.message(), true);
+                }
+            }
+        });
+        registrar.optional().playToClient(RemoveShipFeedback.TYPE, RemoveShipFeedback.CODEC,
+                (payload, context) -> OrbitalMapClient.receiveRemoval(payload.id(), payload.confirming(), payload.message()));
         registrar.playToClient(Clock.TYPE, Clock.CODEC,
                 (payload, context) -> ClientOrbitalState.receiveClock(payload.orbitTicks()));
         registrar.versioned("4").playToClient(ShipUpdate.TYPE, ShipUpdate.CODEC,
@@ -89,6 +108,15 @@ public final class OrbitalNetworking {
 
     public static void sendManeuver(UUID ship, Optional<ManeuverNode> node) {
         PacketDistributor.sendToServer(new ManeuverCommand(ship, node));
+    }
+
+    public static boolean supportsShipRemoval(ICommonPacketListener connection) {
+        return NetworkRegistry.hasChannel(connection, RemoveShip.TYPE.id())
+                && NetworkRegistry.hasChannel(connection, RemoveShipFeedback.TYPE.id());
+    }
+
+    public static void requestShipRemoval(UUID ship, boolean confirm) {
+        PacketDistributor.sendToServer(new RemoveShip(ship, confirm));
     }
 
     public static boolean supportsReturnHome(ICommonPacketListener connection) {
@@ -305,6 +333,29 @@ public final class OrbitalNetworking {
 
         @Override
         public Type<ShipUpdate> type() {
+            return TYPE;
+        }
+    }
+
+    private record RemoveShip(UUID id, boolean confirm) implements CustomPacketPayload {
+        private static final Type<RemoveShip> TYPE = payloadType("orbital_ship_remove");
+        private static final StreamCodec<ByteBuf, RemoveShip> CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC, RemoveShip::id, ByteBufCodecs.BOOL, RemoveShip::confirm, RemoveShip::new);
+
+        @Override
+        public Type<RemoveShip> type() {
+            return TYPE;
+        }
+    }
+
+    private record RemoveShipFeedback(UUID id, boolean confirming, Component message) implements CustomPacketPayload {
+        private static final Type<RemoveShipFeedback> TYPE = payloadType("orbital_ship_remove_feedback");
+        private static final StreamCodec<RegistryFriendlyByteBuf, RemoveShipFeedback> CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC, RemoveShipFeedback::id, ByteBufCodecs.BOOL, RemoveShipFeedback::confirming,
+                ComponentSerialization.TRUSTED_STREAM_CODEC, RemoveShipFeedback::message, RemoveShipFeedback::new);
+
+        @Override
+        public Type<RemoveShipFeedback> type() {
             return TYPE;
         }
     }

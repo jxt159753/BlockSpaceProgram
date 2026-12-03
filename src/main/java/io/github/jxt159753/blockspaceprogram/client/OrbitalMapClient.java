@@ -6,6 +6,7 @@ import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSavedData.ManeuverResu
 import java.util.UUID;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -63,6 +64,16 @@ public final class OrbitalMapClient {
     public static void receiveResult(UUID id, ManeuverResult result) {
         if (Minecraft.getInstance().screen instanceof OrbitalMapScreen screen) {
             screen.receiveResult(id, result);
+        }
+    }
+
+    public static void receiveRemoval(UUID id, boolean confirming, Component message) {
+        var game = Minecraft.getInstance();
+        if (game.player != null) {
+            game.player.displayClientMessage(message, true);
+        }
+        if (game.screen instanceof OrbitalMapScreen screen) {
+            screen.receiveRemoval(id, confirming, message);
         }
     }
 }

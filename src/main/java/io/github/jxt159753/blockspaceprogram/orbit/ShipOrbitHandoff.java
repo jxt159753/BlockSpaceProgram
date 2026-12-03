@@ -384,6 +384,9 @@ final class ShipOrbitHandoff {
 
     private static AssembledShipEntity physicalShip(ServerLevel level, UUID id) {
         if (level.getEntity(id) instanceof AssembledShipEntity ship && ship.activeFlight() != null) {
+            if (ship.activeFlight().isWrenchCarried()) {
+                throw new IllegalArgumentException("The ship is being carried or lowered");
+            }
             return ship;
         }
         throw new IllegalArgumentException("No loaded Sable ship with that UUID in this dimension");

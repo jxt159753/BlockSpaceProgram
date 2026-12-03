@@ -68,6 +68,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniond;
 import org.joml.Quaternionf;
@@ -96,6 +97,9 @@ public final class SableShipFlight implements ShipFlightControl {
     private static final double DISASSEMBLY_ANGLE = Math.toRadians(10);
     private static final double DISASSEMBLY_GROUND_GAP = 0.08;
     private static final int DISASSEMBLY_CONFIRM_TICKS = 60;
+    private static final double WRENCH_GRAB_SPEED_SQUARED = 1;
+    private static final double WRENCH_REACH_SQUARED = 40 * 40;
+    private static final int WRENCH_PROTECTION_TICKS = 60;
     // Keep these bounded bodies loaded until the cleanup rules have removed them.
     private static final SubLevelLoadingTicketType<Unit> DEBRIS_TICKET = SubLevelLoadingTicketType.create(
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "debris"), Unit.CODEC);
@@ -103,6 +107,8 @@ public final class SableShipFlight implements ShipFlightControl {
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "orbit_handoff"), Unit.CODEC);
     private static final SubLevelLoadingTicketType<Unit> REMOTE_TICKET = SubLevelLoadingTicketType.create(
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "remote_flight"), Unit.CODEC);
+    private static final SubLevelLoadingTicketType<Unit> WRENCH_TICKET = SubLevelLoadingTicketType.create(
+            ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "wrench_carry"), Unit.CODEC);
     private static final Map<ServerLevel, Flights> LEVELS = new IdentityHashMap<>();
 
     private final AssembledShipEntity ship;
@@ -131,6 +137,8 @@ public final class SableShipFlight implements ShipFlightControl {
     @Nullable private ServerPlayer handoffPilot;
     private double settledSeconds;
     private final Map<UUID, Long> disassemblyConfirmations = new HashMap<>();
+    @Nullable private ShipWrenchCarry wrenchCarry;
+    private long wrenchProtectionUntil = Long.MIN_VALUE;
     private long inputExpiresAt = Long.MIN_VALUE;
     private boolean remoteTicket;
     private double thrust;
@@ -169,7 +177,10 @@ public final class SableShipFlight implements ShipFlightControl {
         });
         NeoForge.EVENT_BUS.addListener((LevelEvent.Unload event) -> LEVELS.remove(event.getLevel()));
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent event) ->
-                LEVELS.values().forEach(flights -> flights.active.values().forEach(flight -> flight.setRemoteTicket(false))));
+                LEVELS.values().forEach(flights -> flights.active.values().forEach(flight -> {
+                    flight.setRemoteTicket(false);
+                    flight.clearWrenchCarry();
+                })));
         NeoForge.EVENT_BUS.addListener((LevelTickEvent.Post event) -> {
             if (event.getLevel() instanceof ServerLevel level) {
                 flushExplosions(level);
@@ -200,8 +211,10 @@ public final class SableShipFlight implements ShipFlightControl {
                 boolean lastSubstep = physics.getPartialPhysicsTick() == 1;
                 for (SableShipFlight flight : flights.active.values()) {
                     if (!flight.body.subLevel().isRemoved()) {
-                        flight.probeBakedImpacts();
-                        flight.probeHullImpacts();
+                        if (!flight.wrenchProtected()) {
+                            flight.probeBakedImpacts();
+                            flight.probeHullImpacts();
+                        }
                         if (lastSubstep) {
                             flight.applyDamage();
                             flight.finishFuelTick();
@@ -259,13 +272,15 @@ public final class SableShipFlight implements ShipFlightControl {
         if (flights != null) {
             var flight = flights.active.get(Sable.HELPER.getContaining(level, cell));
             if (flight != null) {
-                var localCell = cell.subtract(flight.body.plotOrigin());
-                double excess = flight.state.recordBakedImpact(flight.body.plotOrigin(), cell, point, speed);
-                double depth = ShipImpact.penetrationDepth(excess, ShipServerConfig.IMPACT_PENETRATION_SECONDS.get());
-                if (depth > 0 && otherCell != null) {
-                    var bounds = flight.state.impactCellBox(localCell);
-                    if (bounds != null) {
-                        flight.bakedImpacts.add(new BakedImpact(bounds, otherCell, new Vector3d(point), depth));
+                if (!flight.wrenchProtected()) {
+                    var localCell = cell.subtract(flight.body.plotOrigin());
+                    double excess = flight.state.recordBakedImpact(flight.body.plotOrigin(), cell, point, speed);
+                    double depth = ShipImpact.penetrationDepth(excess, ShipServerConfig.IMPACT_PENETRATION_SECONDS.get());
+                    if (depth > 0 && otherCell != null) {
+                        var bounds = flight.state.impactCellBox(localCell);
+                        if (bounds != null) {
+                            flight.bakedImpacts.add(new BakedImpact(bounds, otherCell, new Vector3d(point), depth));
+                        }
                     }
                 }
                 var pose = flight.body.subLevel().logicalPose();
@@ -364,7 +379,14 @@ public final class SableShipFlight implements ShipFlightControl {
         var pos = hit.getBlockPos();
         var flights = LEVELS.get(level);
         var flight = flights == null ? null : flights.active.get(Sable.HELPER.getContaining(level, pos));
-        if (flight == null || !flight.isActive() || !flight.state.hull().containsKey(pos.subtract(flight.body.plotOrigin()))) {
+        if (flight == null || !flight.isActive()) {
+            return InteractionResult.PASS;
+        }
+        var local = pos.subtract(flight.body.plotOrigin());
+        var stack = player.getItemInHand(hand);
+        boolean bakedTarget = stack.is(BlockSpaceProgram.SHIP_ASSEMBLER.get())
+                && ShipWrenchSettings.get(stack).mode().targetsCollisionCells() && flight.state.cells().containsKey(local);
+        if (!bakedTarget && !flight.state.hull().containsKey(local)) {
             return InteractionResult.PASS;
         }
         return flight.ship.interact(player, hand, hit);
@@ -422,6 +444,7 @@ public final class SableShipFlight implements ShipFlightControl {
     void attach() {
         controls.setRcs(false);
         flights.active.put(body.subLevel(), this);
+        body.container().removeForceLoadTicket(body.subLevel(), WRENCH_TICKET, Unit.INSTANCE);
         if (isInSpace() || ship.isBenchmark()) {
             body.container().addForceLoadTicket(body.subLevel(), HANDOFF_TICKET, Unit.INSTANCE);
         }
@@ -438,6 +461,7 @@ public final class SableShipFlight implements ShipFlightControl {
 
     void detach() {
         setRemoteTicket(false);
+        clearWrenchCarry();
         flights.active.remove(body.subLevel(), this);
     }
 
@@ -485,7 +509,7 @@ public final class SableShipFlight implements ShipFlightControl {
             if (y < level.getMaxBuildHeight() && flight.previousHandoffY >= level.getMaxBuildHeight()) {
                 flight.body.container().removeForceLoadTicket(subLevel, HANDOFF_TICKET, Unit.INSTANCE);
             }
-            if (flight.previousHandoffY <= ascentY && y > ascentY) {
+            if (!flight.isWrenchCarried() && flight.previousHandoffY <= ascentY && y > ascentY) {
                 ascending.add(flight.ship);
             }
             flight.previousHandoffY = y;
@@ -502,6 +526,10 @@ public final class SableShipFlight implements ShipFlightControl {
         var subLevel = body.subLevel();
         return player.getRootVehicle() == ship || Sable.HELPER.getTrackingOrVehicleSubLevel(player) == subLevel
                 || Sable.HELPER.getContaining(player) == subLevel;
+    }
+
+    boolean hasSeatedHullPlayers() {
+        return body.subLevel().getLevel().players().stream().anyMatch(player -> player.isPassenger() && carries(player));
     }
 
     @Nullable
@@ -844,8 +872,182 @@ public final class SableShipFlight implements ShipFlightControl {
         removeBodyNow();
     }
 
+    void removeWithStandingPlayers() {
+        var level = body.subLevel().getLevel();
+        for (var player : level.players()) {
+            if (carries(player)) {
+                movePlayer(player, level, worldPosition(player), Vec3.ZERO, player.getYRot(), player.getXRot());
+            }
+        }
+        flights.explosions.remove(ship);
+        removeForOrbit();
+    }
+
     void disassemble(ServerPlayer player) {
         player.displayClientMessage(tryDisassemble(player), true);
+    }
+
+    void useCarryWrench(ServerPlayer player, InteractionHand hand, Vec3 localGrab) {
+        if (releaseWrenchCarry(player, hand)) {
+            return;
+        }
+        var level = player.serverLevel();
+        Component rejection = carryRejection(player);
+        if (rejection != null) {
+            player.displayClientMessage(rejection, true);
+            return;
+        }
+        if (!Double.isFinite(localGrab.lengthSqr()) || !ship.design().bounds().inflate(0.25).contains(localGrab)) {
+            return;
+        }
+        var wrapping = WorldWrapping.in(level);
+        var motion = motion();
+        var grab = worldPoint(localGrab);
+        var eye = wrenchEye(player);
+        float distance = (float) Math.clamp(wrapping.delta(eye, grab).length(), 2, 32);
+        var assembled = new Quaterniond(PartPose.orientation(ship.launchRotation())).normalize();
+        var bounds = state.collisionBoxes().stream().reduce(GroundContact.Box::union)
+                .orElseGet(() -> contactBox(ship.design().bounds()));
+        var up = motion.orientation().transformInverse(0, 1, 0, new Vector3d());
+        double floor = carryTerrainSupport(0.25) ? worldPoint(Vec3.ZERO).y + bounds.bottom(up) : Double.NaN;
+        wrenchCarry = new ShipWrenchCarry(player, hand, localGrab, grab, distance, motion.orientation(),
+                assembled, bounds, floor, level.getGameTime());
+        flights.wrenchCarriers.put(player.getUUID(), this);
+        body.container().addForceLoadTicket(body.subLevel(), WRENCH_TICKET, Unit.INSTANCE);
+        clearInput();
+        controls.setThrottle(ThrottleMode.MANUAL, 0);
+        controls.clearPilot();
+        state.clearPropulsionEffects();
+        thrust = 0;
+        landed = false;
+        assemblyPad = null;
+        bakedImpacts.clear();
+        PacketDistributor.sendToPlayer(player, new AssemblyNetworking.WrenchCarryState(wrenchCarry.id, hand, distance));
+    }
+
+    @Nullable
+    private Component carryRejection(ServerPlayer player) {
+        if (!ShipRemoval.canManage(player, ship.owner())) {
+            return Component.translatable("wrench.blockspaceprogram.carry_forbidden");
+        }
+        if (!isActive() || isInSpace()) {
+            return Component.translatable("wrench.blockspaceprogram.carry_dimension");
+        }
+        if (wrenchCarry != null || flights.wrenchCarriers.containsKey(player.getUUID()) || disassembling || stagePending()) {
+            return Component.translatable("wrench.blockspaceprogram.carry_busy");
+        }
+        if (ship.hasSeatedPlayers()) {
+            return ShipRemoval.message("occupied");
+        }
+        if (body.pipeline().getLinearVelocity(body.subLevel(), new Vector3d()).lengthSquared() >= WRENCH_GRAB_SPEED_SQUARED) {
+            return Component.translatable("wrench.blockspaceprogram.carry_moving");
+        }
+        return AssemblyNetworking.supportsCarry(player.connection) ? null
+                : Component.translatable("wrench.blockspaceprogram.carry_client");
+    }
+
+    private static Vec3 wrenchEye(ServerPlayer player) {
+        return vec(Sable.HELPER.projectOutOfSubLevel(player.serverLevel(), vector(player.getEyePosition())));
+    }
+
+    private static SableShipFlight wrenchCarrier(ServerPlayer player) {
+        var flights = LEVELS.get(player.serverLevel());
+        return flights == null ? null : flights.wrenchCarriers.get(player.getUUID());
+    }
+
+    static boolean releaseWrenchCarry(ServerPlayer player, InteractionHand hand) {
+        var flight = wrenchCarrier(player);
+        if (flight != null && flight.wrenchCarry.hand == hand && flight.wrenchCarry.operator == player) {
+            flight.lowerWrenchCarry();
+            return true;
+        }
+        return false;
+    }
+
+    static void updateWrenchCarry(ServerPlayer player, AssemblyNetworking.WrenchCarryTarget target) {
+        var flight = wrenchCarrier(player);
+        long now = player.serverLevel().getGameTime();
+        if (flight != null && flight.wrenchCarry.operator == player && flight.wrenchCarry.id.equals(target.id())
+                && flight.wrenchCarry.canFollow(player.serverLevel(), now)) {
+            if (target.distance() == 0) {
+                flight.lowerWrenchCarry();
+            } else {
+                flight.wrenchCarry.accept(target.distance(), target.yawOffset(), now);
+            }
+        }
+    }
+
+    private void lowerWrenchCarry() {
+        var carry = wrenchCarry;
+        var player = carry.operator;
+        if (player != null) {
+            carry.operator = null;
+            flights.wrenchCarriers.remove(player.getUUID(), this);
+            if (player.connection.isAcceptingMessages()) {
+                PacketDistributor.sendToPlayer(player, new AssemblyNetworking.WrenchCarryState(carry.id, carry.hand, 0));
+            }
+        }
+    }
+
+    private void clearWrenchCarry() {
+        if (wrenchCarry != null) {
+            lowerWrenchCarry();
+            wrenchCarry = null;
+            body.container().removeForceLoadTicket(body.subLevel(), WRENCH_TICKET, Unit.INSTANCE);
+        }
+    }
+
+    public boolean isWrenchCarried() {
+        return wrenchCarry != null;
+    }
+
+    private boolean wrenchProtected() {
+        return isWrenchCarried() || ship.level().getGameTime() < wrenchProtectionUntil;
+    }
+
+    private boolean carryTerrainSupport(double reach) {
+        var pose = body.subLevel().logicalPose();
+        var origin = pose.transformPosition(vector(plotPosition()));
+        return landingGear.grounded()
+                || GroundContact.supported(state.collisionBoxes(), origin, pose.orientation(), reach, this::terrainBoxes);
+    }
+
+    private void tickWrenchCarry() {
+        var carry = wrenchCarry;
+        var level = body.subLevel().getLevel();
+        var operator = carry.operator;
+        long now = level.getGameTime();
+        if (operator != null) {
+            if (carry.canFollow(level, now)) {
+                var wrapping = WorldWrapping.in(level);
+                var eye = wrenchEye(operator);
+                var grab = worldPoint(carry.grab);
+                if (wrapping.delta(eye, grab).lengthSqr() <= WRENCH_REACH_SQUARED) {
+                    carry.target = eye.add(operator.getViewVector(1).scale(carry.distance));
+                    carry.updateOrientation(operator.getYRot());
+                    return;
+                }
+            }
+            lowerWrenchCarry();
+        }
+        boolean supported = body.pipeline().getLinearVelocity(body.subLevel(), new Vector3d()).lengthSquared()
+                <= LANDING_SPEED_SQUARED && carryTerrainSupport(DISASSEMBLY_GROUND_GAP);
+        if (supported || worldBounds().maxY < level.getMinBuildHeight()) {
+            clearWrenchCarry();
+            wrenchProtectionUntil = now + WRENCH_PROTECTION_TICKS;
+            landed = supported;
+            airborne = false;
+            supportAt = supported ? now : Long.MIN_VALUE;
+            approachSpeed = touchdownSpeed = 0;
+            previousMilestoneAltitude = Double.NaN;
+            if (supported) {
+                ship.milestones().landed();
+                state.parachutes().recover();
+            }
+            if (controls.attitudeMode() == AttitudeMode.HOLD) {
+                setAttitudeMode(AttitudeMode.HOLD);
+            }
+        }
     }
 
     private Component tryDisassemble(ServerPlayer player) {
@@ -863,7 +1065,8 @@ public final class SableShipFlight implements ShipFlightControl {
             return ShipDisassembly.message("disassemble_staging");
         }
         Motion motion = motion();
-        if (settledSeconds < 1 - 1.0e-9 || !stationary(motion.velocity().lengthSqr(), motion.angularVelocity().lengthSqr())) {
+        if (isWrenchCarried() || settledSeconds < 1 - 1.0e-9
+                || !stationary(motion.velocity().lengthSqr(), motion.angularVelocity().lengthSqr())) {
             return ShipDisassembly.message("disassemble_moving");
         }
         var rotation = PartPose.nearestRotation(motion.orientation(), DISASSEMBLY_ANGLE);
@@ -1329,6 +1532,11 @@ public final class SableShipFlight implements ShipFlightControl {
         if (!isActive()) {
             return;
         }
+        if (isWrenchCarried()) {
+            tickWrenchCarry();
+            syncStatus(false);
+            return;
+        }
         checkRemoteControl();
         long now = ship.level().getGameTime();
         var seated = seatedPilot();
@@ -1487,7 +1695,7 @@ public final class SableShipFlight implements ShipFlightControl {
 
     @Override
     public boolean requestStage() {
-        if (ship.dockingState().nextStage(state.stage()) >= ship.design().stageCount()) {
+        if (isWrenchCarried() || ship.dockingState().nextStage(state.stage()) >= ship.design().stageCount()) {
             return false;
         }
         stageRequested = true;
@@ -1577,7 +1785,8 @@ public final class SableShipFlight implements ShipFlightControl {
         long now = ship.level().getGameTime();
         long cutoff = now - LANDING_CONTACT_TICKS;
         var velocity = body.pipeline().getLinearVelocity(body.subLevel(), new Vector3d());
-        boolean trackMilestones = !debris && !isInSpace() && !ship.isBenchmark();
+        boolean quiet = wrenchProtected();
+        boolean trackMilestones = !quiet && !debris && !isInSpace() && !ship.isBenchmark();
         boolean slow = velocity.lengthSquared() <= LANDING_SPEED_SQUARED;
         if (landingGear.grounded()) {
             supportAt = now;
@@ -1616,7 +1825,9 @@ public final class SableShipFlight implements ShipFlightControl {
                         reportMilestone(Stage.LANDED, Stage.LANDED.captionWithDetails(
                                 String.format(Locale.ROOT, "%.1f", touchdownSpeed)));
                     }
-                    postFlightEvent(ShipFlightEvent.Kind.LANDED, state.stage());
+                    if (!quiet) {
+                        postFlightEvent(ShipFlightEvent.Kind.LANDED, state.stage());
+                    }
                 }
                 approachSpeed = 0;
                 touchdownSpeed = 0;
@@ -1687,7 +1898,7 @@ public final class SableShipFlight implements ShipFlightControl {
         var limits = CaptureLimits.of(distance, ShipServerConfig.DOCK_SPEED.get(), ShipServerConfig.DOCK_ANGLE.get());
         var candidates = new ArrayList<DockingShip>();
         for (var flight : flights.active.values()) {
-            if (flight.isActive()) {
+            if (flight.isActive() && !flight.isWrenchCarried()) {
                 var ship = flight.dockingCandidate();
                 if (ship != null) {
                     candidates.add(ship);
@@ -1854,6 +2065,7 @@ public final class SableShipFlight implements ShipFlightControl {
         next.inputExpiresAt = inputExpiresAt;
         next.airborne = airborne;
         next.landed = landed;
+        next.wrenchProtectionUntil = Math.max(wrenchProtectionUntil, other.wrenchProtectionUntil);
         var existing = riders();
         var standing = hullRiders(primary.layout);
         var incomingStanding = other.hullRiders(incoming.layout);
@@ -1917,7 +2129,7 @@ public final class SableShipFlight implements ShipFlightControl {
 
     boolean releaseDocking(int index) {
         var layout = layout();
-        if (index < 0 || index >= layout.links().size() || !layout.links().get(index).docking()) {
+        if (isWrenchCarried() || index < 0 || index >= layout.links().size() || !layout.links().get(index).docking()) {
             return false;
         }
         var cuts = Set.of(index);
@@ -2025,6 +2237,7 @@ public final class SableShipFlight implements ShipFlightControl {
                 var next = spawn(owner, level, layout, state.fragment(layout, members, indices, projection.stage()),
                         vector(worldPoint(frame.position())), orientation);
                 next.airborne = airborne;
+                next.wrenchProtectionUntil = wrenchProtectionUntil;
                 fragments.add(new Fragment(next, layout, indices, projection.state(), frame));
                 var center = next.body.subLevel().logicalPose().position();
                 var offset = center.sub(vector(previous.center()), new Vector3d());
@@ -2184,7 +2397,8 @@ public final class SableShipFlight implements ShipFlightControl {
         double rangeSquared = (double) distance * distance;
         var wrapping = WorldWrapping.in(level);
         var debris = flights.active.values().stream()
-                .filter(flight -> !flight.ship.isBenchmark() && flight.isDebris() && !flight.body.subLevel().isRemoved())
+                .filter(flight -> !flight.ship.isBenchmark() && flight.isDebris() && !flight.body.subLevel().isRemoved()
+                        && !flight.isWrenchCarried())
                 .toList();
         List<SableShipFlight> remaining = new ArrayList<>();
         for (var flight : debris) {
@@ -2248,6 +2462,11 @@ public final class SableShipFlight implements ShipFlightControl {
         var angularVelocity = pipeline.getAngularVelocity(subLevel, new Vector3d());
         settledSeconds = stationary(linearVelocity.lengthSquared(), angularVelocity.lengthSquared())
                 ? Math.min(1, settledSeconds + seconds) : 0;
+        if (wrenchCarry != null) {
+            dynamicPressure = (float) (0.5 * density * linearVelocity.lengthSquared());
+            stepWrenchCarry(wrenchCarry, linearVelocity, angularVelocity, gravityVector, seconds);
+            return;
+        }
         var drag = new Vector3d();
         Vector3d windward = null;
         double speed = 0;
@@ -2264,7 +2483,7 @@ public final class SableShipFlight implements ShipFlightControl {
             // Retain an approach sample before the solver stops a body with no collision-cell callback.
             approachSpeed = linearVelocity.length();
         }
-        if (planet != null && planet.hasAtmosphere() && !isDebris() && !ship.isBenchmark()) {
+        if (!wrenchProtected() && planet != null && planet.hasAtmosphere() && !isDebris() && !ship.isBenchmark()) {
             ship.milestones().samplePressure(subLevel.getLevel().dimension().location(), dynamicPressure,
                     linearVelocity.y > 0, seconds);
         }
@@ -2349,7 +2568,7 @@ public final class SableShipFlight implements ShipFlightControl {
         double loadFallSpeed = restoring && angularVelocity.lengthSquared() < DISASSEMBLY_SPIN * DISASSEMBLY_SPIN
                 ? 2 * flights.baseGravity.length() * GAME_TICK_SECONDS : 0;
         powered |= landingGear.addImpulse(body, state, center, linearVelocity, angularVelocity,
-                gravityVector, lifting, loadFallSpeed, seconds, impulse, moment);
+                gravityVector, lifting, wrenchProtected(), loadFallSpeed, seconds, impulse, moment);
         if (windward != null) {
             double torqueTime = seconds * ShipServerConfig.AERO_TORQUE_MULTIPLIER.get();
             state.aerodynamics().addDragMoment(windward, drag, center, torqueTime, moment);
@@ -2369,6 +2588,36 @@ public final class SableShipFlight implements ShipFlightControl {
                 pipeline.applyLinearAndAngularImpulse(subLevel, impulse, moment, powered);
             }
         }
+        restoring = false;
+    }
+
+    private void stepWrenchCarry(ShipWrenchCarry carry, Vector3dc velocity, Vector3dc spin,
+            Vector3dc gravity, double seconds) {
+        var subLevel = body.subLevel();
+        var pose = subLevel.logicalPose();
+        var orientation = pose.orientation();
+        var mass = subLevel.getMassTracker();
+        var origin = body.plotOrigin();
+        var center = new Vector3d(mass.getCenterOfMass()).sub(origin.getX(), origin.getY(), origin.getZ());
+        boolean lowering = carry.operator == null;
+        Vector3d targetVelocity;
+        if (lowering) {
+            targetVelocity = ShipCarryMotion.lower(velocity);
+        } else {
+            double height = Math.min(carry.startHeight + ShipServerConfig.CARRY_MAX_HEIGHT.get(),
+                    Math.max(carry.target.y, carry.clearanceHeight(orientation)));
+            var target = new Vec3(carry.target.x, height, carry.target.z);
+            var error = WorldWrapping.in(subLevel.getLevel()).delta(worldPoint(carry.grab), target);
+            var arm = orientation.transform(vector(carry.grab).sub(center));
+            targetVelocity = ShipCarryMotion.follow(vector(error), arm, spin, ShipServerConfig.CARRY_MAX_SPEED.get());
+        }
+        var acceleration = ShipCarryMotion.acceleration(velocity, targetVelocity, ShipServerConfig.CARRY_MAX_ACCELERATION.get(), seconds);
+        // The base gravity is the acceleration Sable will apply in this substep.
+        var impulse = orientation.transformInverse(acceleration.sub(flights.baseGravity)).mul(mass.getMass() * seconds);
+        var angularAcceleration = ShipCarryMotion.angularAcceleration(orientation, carry.orientation, spin, seconds);
+        var moment = mass.getInertiaTensor().transform(orientation.transformInverse(angularAcceleration)).mul(seconds);
+        landingGear.addImpulse(body, state, center, velocity, spin, gravity, !lowering, true, 0, seconds, impulse, moment);
+        body.pipeline().applyLinearAndAngularImpulse(subLevel, impulse, moment, true);
         restoring = false;
     }
 
@@ -2526,6 +2775,7 @@ public final class SableShipFlight implements ShipFlightControl {
     private static final class Flights {
         final Vector3dc baseGravity;
         final Map<ServerSubLevel, SableShipFlight> active = new IdentityHashMap<>();
+        final Map<UUID, SableShipFlight> wrenchCarriers = new HashMap<>();
         final Map<AssembledShipEntity, ShipExplosionBatch> explosions = new IdentityHashMap<>();
         final Map<DockingContact, DockingLayoutKey> rejectedDocking = new HashMap<>();
         final Map<ServerSubLevel, ImpactMotion> impactMotions = new IdentityHashMap<>();
