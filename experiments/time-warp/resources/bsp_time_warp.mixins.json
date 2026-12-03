@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.jxt159753.blockspaceprogram.experiment.timewarp.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["OrbitalTimeWarpAccess"],
+  "injectors": { "defaultRequire": 1 }
+}

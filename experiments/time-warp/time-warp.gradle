@@ -1,0 +1,41 @@
+def experiment = 'experiments/time-warp'
+
+sourceSets.main.java.srcDir "${experiment}/java"
+sourceSets.main.resources.srcDir "${experiment}/resources"
+sourceSets.test.java.srcDir "${experiment}/test"
+tasks.named('compileJava', JavaCompile) {
+    source fileTree('experiments/seamless-handoff/java') {
+        include '**/HandoffTestShip.java', '**/HandoffTrialCommands.java'
+    }
+}
+
+tasks.named('generateModMetadata', ProcessResources) {
+    inputs.property('timeWarp', true)
+    doLast { task ->
+        new File(task.destinationDir, 'META-INF/neoforge.mods.toml')
+                .append('\n[[mixins]]\nconfig="bsp_time_warp.mixins.json"\n', 'UTF-8')
+    }
+}
+
+tasks.named('jar', Jar) {
+    archiveClassifier = 'time-warp'
+}
+
+neoForge.runs.register('timeWarpServer') {
+    server()
+    gameDirectory = file('runs/timeWarp/server')
+    programArgument '--nogui'
+}
+tasks.named('runTimeWarpServer', JavaExec) {
+    standardInput = System.in
+}
+
+neoForge.runs.register('timeWarpClient') {
+    client()
+    gameDirectory = file('runs/timeWarp/client')
+    programArguments.addAll '--username', 'TimeWarpProbe'
+    systemProperty 'bsp.handoff.fixture', 'true'
+    if (providers.gradleProperty('timeWarpWorld').isPresent()) {
+        programArguments.addAll '--quickPlaySingleplayer', providers.gradleProperty('timeWarpWorld').get()
+    }
+}
