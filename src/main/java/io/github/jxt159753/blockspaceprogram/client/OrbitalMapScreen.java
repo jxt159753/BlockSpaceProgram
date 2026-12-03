@@ -680,10 +680,10 @@ final class OrbitalMapScreen extends Screen {
             layout.line(text(selected.status() == OrbitalMapShip.FlightStatus.LANDED ? "landed" : "vertical_flight"), WHITE);
             layout.line(altitudeText, WHITE);
         } else {
-            double periapsis = elements.periapsis() - body.radius();
-            boolean showPeriapsis = !live || periapsis >= 0;
-            layout.pair(showPeriapsis ? text("periapsis", altitude(periapsis, live)) : altitudeText,
-                    text("apoapsis", altitude(elements.apoapsis() - body.radius(), live)));
+            var apsides = selected.apsides(body.radius());
+            boolean showPeriapsis = Double.isFinite(apsides.periapsis());
+            layout.pair(showPeriapsis ? text("periapsis", altitude(apsides.periapsis(), live)) : altitudeText,
+                    text("apoapsis", altitude(apsides.apoapsis(), live)));
             var impact = forecast == null ? null : forecast.coast().impact();
             var period = text("period", duration(elements.period(body.gravitationalParameter())));
             if (impact != null) {

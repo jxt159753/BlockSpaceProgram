@@ -1,0 +1,379 @@
+package io.github.jxt159753.blockspaceprogram.client;
+
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import io.github.jxt159753.blockspaceprogram.assembly.ManeuverThrottle.Phase;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.LandingLegStatus;
+import io.github.jxt159753.blockspaceprogram.client.FlightInstrumentSnapshot.Status;
+import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.network.chat.Component;
+import org.joml.Matrix4f;
+
+import static io.github.jxt159753.blockspaceprogram.client.FlightInstrumentReadouts.*;
+
+final class ShipFlightInstruments {
+    private static final String TEXT = "flight.blockspaceprogram.instruments.";
+    private static final int WIDTH = FlightInstrumentLayout.WIDTH;
+    private static final int PAD = 5;
+    private static final int RIGHT = WIDTH - PAD;
+    private static final int DIAL_SIZE = 2 * ShipAttitudeHud.RADIUS;
+    private static final int DIAL_X = 88;
+    private static final int BACKGROUND = 0xBF142033;
+    private static final int TRACK = 0xFF1B2B42;
+    private static final int RCS = 0xFF69DFF7;
+    private static final int DISABLED_THROTTLE = 0xFF78899E;
+    private static final int ROW = 10;
+    private static final int PANEL_GAP = 4;
+    private static final int MANEUVER_HEIGHT = 20;
+    private static final int BODY_HEIGHT = DIAL_SIZE + 16;
+    private static final int BASE_HEIGHT = PAD + 2 * ROW + BODY_HEIGHT + 2 * ROW + PAD;
+    private static final String[] ENGINE_ICON = {
+            "  xxxxx", "  xxxxx", "   xxx", "   xxx", "  xxxxx", " xxxxxxx", " xxxxxxx", "   x x", "    x"
+    };
+    private static final String[] RCS_ICON = {
+            "    x", "   xxx", "    x", " x  x  x", "xxxxxxxxx", " x  x  x", "    x", "   xxx", "    x"
+    };
+    private static final String[] LEG_ICON = {
+            "   xxx", "   xxx", "    x", "   xxx", "   x x", "  x   x", "  x   x", " xx   xx", "xxx   xxx"
+    };
+    private static final String[] CHUTE_ICON = {
+            "   xxx", " xxxxxxx", "xxxxxxxxx", "x   x   x", " x  x  x", "  x x x", "   xxx", "    x", "   xxx"
+    };
+    private static final String[] HEAT_ICON = {
+            "    x", "    xx", "  x xx", "  xxxx x", " xxxxxxx", " xx xxxx", " xx x xx", "  x   x", "   xxx"
+    };
+    private static final String[] DAMAGE_ICON = {
+            "    x", "    x", "   x x", "   xxx", "  x x x", "  x x x", " x     x", " x  x  x", "xxxxxxxxx"
+    };
+
+    private final GuiGraphics g;
+    private final Font font;
+
+    private ShipFlightInstruments(GuiGraphics graphics, Font font) {
+        this.g = graphics;
+        this.font = font;
+    }
+
+    static void render(GuiGraphics graphics, Font font, FlightInstrumentSnapshot data, int subtitleRows, int usableHeight) {
+        new ShipFlightInstruments(graphics, font).draw(data, subtitleRows, usableHeight);
+    }
+
+    private void draw(FlightInstrumentSnapshot data, int subtitleRows, int usableHeight) {
+        var status = data.status();
+        var pilot = data.pilot();
+        var maneuver = pilot == null ? null : pilot.maneuver();
+        var rendezvous = data.rendezvous();
+        boolean alerts = status.heat() > 0 || status.damaged() > 0;
+        int mainHeight = BASE_HEIGHT + (alerts ? ROW : 0) + (maneuver == null ? 0 : MANEUVER_HEIGHT);
+        int targetHeight = rendezvous == null ? 0
+                : PAD * 2 + ROW * (1 + (rendezvous.target() == null ? 0 : 1) + (rendezvous.docking() == null ? 0 : 2));
+        int mainTop = targetHeight == 0 ? 0 : targetHeight + PANEL_GAP;
+        var layout = FlightInstrumentLayout.place(g.guiWidth(), usableHeight, subtitleRows, mainTop + mainHeight);
+        if (layout.scale() == 0) {
+            return;
+        }
+
+        var stack = g.pose();
+        stack.pushPose();
+        stack.translate(layout.x(), layout.y(), 0);
+        stack.scale(layout.scale(), layout.scale(), 1);
+        if (rendezvous != null) {
+            drawRendezvous(rendezvous, targetHeight);
+        }
+        stack.translate(0, mainTop, 0);
+        panel(mainHeight);
+        long now = Util.getMillis();
+        int y = PAD;
+        if (alerts) {
+            drawAlerts(status, y, now);
+            y += ROW;
+        }
+        drawNavigation(data, y);
+        int bodyY = y + 2 * ROW + 8;
+        drawBars(data, bodyY);
+        if (pilot != null) {
+            var target = rendezvous == null ? null : rendezvous.target();
+            var guidance = maneuver == null ? null : maneuver.guidance();
+            ShipAttitudeHud.render(g, DIAL_X, bodyY + ShipAttitudeHud.RADIUS, data.tracking(), pilot.orientation(),
+                    target, guidance == null ? null : guidance.direction());
+            drawPilotMode(pilot, bodyY + DIAL_SIZE + 8);
+        }
+        y += 2 * ROW + BODY_HEIGHT + ROW;
+        if (maneuver != null) {
+            drawManeuver(maneuver, y);
+            y += MANEUVER_HEIGHT;
+        }
+        drawStatus(status, y, now);
+        g.flush();
+        stack.popPose();
+    }
+
+    private void drawNavigation(FlightInstrumentSnapshot data, int y) {
+        left(text("speed"), PAD, y + 1, 15, 0.72F, MUTED);
+        right(scalar(speed(data.tracking().velocity().length())), 47, y, 29, 1, MAIN);
+        left(text("meters_per_second"), 49, y + 2, 12, 0.68F, MUTED);
+        left(text(data.orbital() ? "orbital" : "surface"), 62, y + 2, 25, 0.68F, MUTED);
+
+        drawDistance(text("altitude"), data.altitude(), PAD, 47, y + ROW, 29);
+        double verticalSpeed = data.tracking().verticalSpeed();
+        right(scalar(verticalSpeed(verticalSpeed)), 74, y + ROW + 2, 22, 0.76F, MAIN);
+        if (Double.isFinite(verticalSpeed)) {
+            left(text("meters_per_second"), 76, y + ROW + 2, 11, 0.68F, MUTED);
+        }
+        var apsides = data.apsides();
+        if (apsides != null) {
+            if (Double.isFinite(apsides.apoapsis())) {
+                drawDistance(Component.translatable("map.blockspaceprogram.marker_short.ap"), apsides.apoapsis(), 89, 119, y, 21);
+            }
+            if (Double.isFinite(apsides.periapsis())) {
+                drawDistance(Component.translatable("map.blockspaceprogram.marker_short.pe"), apsides.periapsis(), 89, 119, y + ROW, 21);
+            }
+        }
+    }
+
+    private void drawDistance(Component label, double meters, int x, int anchor, int y, int width) {
+        var value = distance(meters);
+        left(label, x, y + 1, 13, 0.72F, MUTED);
+        right(scalar(value.number()), anchor, y, width, 0.9F, MAIN);
+        if (Double.isFinite(meters)) {
+            left(text(value.kilometers() ? "kilometers" : "meters"), anchor + 2, y + 2, 10, 0.68F, MUTED);
+        }
+    }
+
+    private void drawAlerts(Status status, int y, long now) {
+        if (status.heat() > 0) {
+            int color = heatColor(status.heat(), now);
+            icon(HEAT_ICON, PAD, y, color);
+            right(text("percent", Math.round(status.heat() * 100)), 47, y, 29, 0.9F, color);
+        }
+        if (status.damaged() > 0) {
+            int color = WARNING;
+            icon(DAMAGE_ICON, 74, y, color);
+            right(scalar(Integer.toString(status.damaged())), RIGHT, y, 44, 0.9F, color);
+        }
+    }
+
+    private void drawBars(FlightInstrumentSnapshot data, int y) {
+        var values = data.resources();
+        boolean engines = data.status().engines();
+        bar("throttle", 10, y, values.throttle(), engines ? MAIN : DISABLED_THROTTLE, !engines);
+        bar("fuel", 25, y, values.fuel(), resourceColor(values.fuel(), AMBER), false);
+        bar("electric", 40, y, values.electric(), resourceColor(values.electric(), ELECTRIC), false);
+    }
+
+    private void bar(String label, int x, int y, double value, int color, boolean off) {
+        centered(text(label), x, y - 7, 14, 0.68F, MUTED);
+        g.fill(x - 3, y, x + 3, y + DIAL_SIZE, TRACK);
+        if (Double.isFinite(value)) {
+            int fill = (int) Math.round(DIAL_SIZE * Math.clamp(value, 0, 1));
+            if (fill > 0) {
+                g.fill(x - 3, y + DIAL_SIZE - fill, x + 3, y + DIAL_SIZE, color);
+            }
+        }
+        Component percentage = off ? text("off") : Double.isFinite(value) ? text("percent", Math.round(value * 100)) : scalar("—");
+        right(percentage, x + 7, y + DIAL_SIZE + 8, 15, 0.73F, off ? WARNING : color);
+    }
+
+    private void drawPilotMode(FlightInstrumentSnapshot.Pilot pilot, int y) {
+        var mode = pilot.mode();
+        int color = FlightAttitudeIcons.color(mode);
+        var stack = g.pose();
+        stack.pushPose();
+        stack.translate(53, y + 4, 0);
+        stack.scale(0.65F, 0.65F, 1);
+        FlightAttitudeIcons.draw(g.bufferSource().getBuffer(RenderType.gui()), stack.last().pose(), mode, 0, 0, color);
+        g.flush();
+        stack.popPose();
+        left(Component.translatable("flight.blockspaceprogram.attitude." + mode.id()), 61, y, 70, 0.83F, MAIN);
+    }
+
+    private void drawManeuver(ClientManeuver.HudReading maneuver, int y) {
+        var guidance = maneuver.guidance();
+        var phase = maneuver.phase();
+        int color = switch (phase) {
+            case BURNING, COMPLETE -> GREEN;
+            case TAPERING, ENGINES_OFF -> ORANGE;
+            case INTERRUPTED, MISSED, CANCELLED -> WARNING;
+            case WAITING, ALIGNING -> AMBER;
+            default -> FlightAttitudeIcons.MANEUVER;
+        };
+        left(text("maneuver." + phase.id()), PAD, y + 1, 41, 0.78F, color);
+        int barLeft = DIAL_X - ShipAttitudeHud.RADIUS;
+        g.fill(barLeft, y + 2, barLeft + DIAL_SIZE, y + 6, TRACK);
+        double fraction = phase == Phase.COMPLETE ? 1 : guidance == null ? 0 : guidance.fraction();
+        int fill = (int) Math.round(DIAL_SIZE * fraction);
+        if (fill > 0) {
+            g.fill(barLeft, y + 2, barLeft + fill, y + 6, phase == Phase.COMPLETE ? GREEN : FlightAttitudeIcons.MANEUVER);
+        }
+        var remaining = Double.isFinite(maneuver.remaining()) ? text("delta_v", decimal(maneuver.remaining())) : scalar("—");
+        right(remaining, 53, y + ROW, 48, 0.78F, MAIN);
+        if (guidance != null) {
+            right(scalar(guidance.countdown()), 106, y + ROW, 42, 0.78F, MAIN);
+        }
+        if (maneuver.automatic()) {
+            left(text("automatic"), 55, y + ROW, 17, 0.65F, MUTED);
+        }
+        if (Double.isFinite(maneuver.angle())) {
+            right(scalar(decimal(maneuver.angle()) + "°"), RIGHT, y + ROW, 24, 0.78F, MUTED);
+        }
+    }
+
+    private void drawStatus(Status status, int y, long now) {
+        left(text("throttle_mode." + status.throttleMode().id()), PAD, y + 1, 43, 0.78F, MUTED);
+        icon(ENGINE_ICON, 49, y, status.engines() ? MAIN : WARNING);
+        icon(RCS_ICON, 60, y, status.rcs() ? RCS : INACTIVE);
+        if (status.legs() != null) {
+            boolean green = status.legs() == LandingLegStatus.DEPLOYED
+                    || status.legs() == LandingLegStatus.MOVING && pulse(now);
+            icon(LEG_ICON, 71, y, green ? GREEN : INACTIVE);
+        }
+        if (status.parachutes() != null) {
+            int color = switch (status.parachutes().fastest()) {
+                case STOWED -> INACTIVE;
+                case ARMED -> AMBER;
+                case SEMI_OPEN -> ORANGE;
+                case FULL_OPEN -> GREEN;
+            };
+            icon(CHUTE_ICON, 82, y, color);
+            if (status.parachutes().mixed()) {
+                g.fill(89, y + 7, 91, y + 9, MAIN);
+            }
+        }
+        var stage = status.stage() < 0 ? text("stage_waiting")
+                : Component.translatable("flight.blockspaceprogram.stage", status.stage() + 1);
+        right(stage, RIGHT, y + 1, 38, 0.8F, status.stage() < 0 ? MUTED : MAIN);
+    }
+
+    private void drawRendezvous(ClientRendezvous.HudReading data, int height) {
+        panel(height);
+        int y = PAD;
+        var target = data.target();
+        if (target != null) {
+            left(target.label(), PAD, y, data.capturing() ? 69 : 126, 0.87F, MAIN);
+        }
+        if (data.capturing()) {
+            right(text("soft_capture"), RIGHT, y, 56, 0.78F, ChatFormatting.GREEN.getColor());
+        }
+        if (target == null) {
+            return;
+        }
+        y += ROW;
+        metric("distance", target.separation().length(), "meters", 0, y, MAIN);
+        metric("relative", target.speed(), "meters_per_second", 1, y, MAIN);
+        metric("closing", target.closingSpeed(), "meters_per_second", 2, y, MAIN);
+        var docking = data.docking();
+        if (docking != null) {
+            var geometry = docking.geometry();
+            y += ROW;
+            metric("lateral_u", geometry.lateralU(), "meters", 0, y, dockingColor(docking.near(geometry.lateralU())));
+            metric("lateral_v", geometry.lateralV(), "meters", 1, y, dockingColor(docking.near(geometry.lateralV())));
+            metric("axial", geometry.axial(), "meters", 2, y, dockingColor(docking.near(geometry.axial())));
+            y += ROW;
+            metric("port_closing", geometry.closing(), "meters_per_second", 0, y, dockingColor(docking.slow()));
+            metric("port_angle", geometry.angleDegrees(), "degrees", 2, y, dockingColor(docking.aligned()));
+        }
+    }
+
+    private static int dockingColor(boolean withinLimit) {
+        return (withinLimit ? ChatFormatting.GREEN : ChatFormatting.WHITE).getColor();
+    }
+
+    private void metric(String name, double value, String unit, int column, int y, int color) {
+        int x = PAD + column * 43;
+        var label = text(name);
+        float labelScale = 0.65F;
+        left(label, x, y + 1, 14, labelScale, MUTED);
+        var units = text(unit);
+        float unitWidth = font.width(units) * labelScale;
+        float unitX = x + 40 - unitWidth;
+        left(units, unitX, y + 1, 12, labelScale, MUTED);
+        right(scalar(ClientRendezvous.number(value)), unitX - 1, y, unitX - x - 1 - Math.min(14, font.width(label) * labelScale),
+                0.78F, color);
+    }
+
+    private void icon(String[] pixels, int x, int y, int color) {
+        for (int row = 0; row < pixels.length; row++) {
+            String line = pixels[row];
+            for (int column = 0; column < line.length(); column++) {
+                if (line.charAt(column) == 'x') {
+                    g.fill(x + column, y + row, x + column + 1, y + row + 1, color);
+                }
+            }
+        }
+    }
+
+    private void panel(int height) {
+        var vertices = g.bufferSource().getBuffer(RenderType.gui());
+        var matrix = g.pose().last().pose();
+        int steps = 5;
+        int segments = 4 * steps;
+        for (int i = 0; i < segments; i++) {
+            int next = (i + 1) % segments;
+            var outerA = corner(i, steps, height, 3);
+            var outerB = corner(next, steps, height, 3);
+            var innerA = corner(i, steps, height, 2);
+            var innerB = corner(next, steps, height, 2);
+            vertex(vertices, matrix, outerB, INACTIVE);
+            vertex(vertices, matrix, outerA, INACTIVE);
+            vertex(vertices, matrix, innerA, INACTIVE);
+            vertex(vertices, matrix, innerB, INACTIVE);
+            var center = new Point(WIDTH / 2F, height / 2F);
+            vertex(vertices, matrix, innerB, BACKGROUND);
+            vertex(vertices, matrix, innerA, BACKGROUND);
+            vertex(vertices, matrix, center, BACKGROUND);
+            vertex(vertices, matrix, center, BACKGROUND);
+        }
+        g.flush();
+    }
+
+    private static Point corner(int vertex, int steps, int height, int radius) {
+        int corner = vertex / steps;
+        double angle = Math.PI + (corner + (vertex % steps) / (double) (steps - 1)) * Math.PI / 2;
+        int x = corner == 0 || corner == 3 ? 3 : WIDTH - 3;
+        int y = corner <= 1 ? 3 : height - 3;
+        return new Point((float) (x + radius * Math.cos(angle)), (float) (y + radius * Math.sin(angle)));
+    }
+
+    private static void vertex(VertexConsumer vertices, Matrix4f matrix, Point point, int color) {
+        vertices.addVertex(matrix, point.x(), point.y(), 0).setColor(color);
+    }
+
+    private void left(Component value, float x, int y, float width, float scale, int color) {
+        print(value, x, y, width, scale, color, 0);
+    }
+
+    private void right(Component value, float x, int y, float width, float scale, int color) {
+        print(value, x, y, width, scale, color, 1);
+    }
+
+    private void centered(Component value, float x, int y, float width, float scale, int color) {
+        print(value, x, y, width, scale, color, 0.5F);
+    }
+
+    private void print(Component value, float x, int y, float width, float scale, int color, float anchor) {
+        int pixels = font.width(value);
+        if (pixels == 0 || width <= 0) {
+            return;
+        }
+        float factor = Math.min(scale, width / pixels);
+        var stack = g.pose();
+        stack.pushPose();
+        stack.translate(x - pixels * factor * anchor, y, 0);
+        stack.scale(factor, factor, 1);
+        g.drawString(font, value, 0, 0, color, false);
+        stack.popPose();
+    }
+
+    private static Component scalar(String value) {
+        return Component.literal(value);
+    }
+
+    private static Component text(String key, Object... args) {
+        return Component.translatable(TEXT + key, args);
+    }
+
+    private record Point(float x, float y) {}
+}

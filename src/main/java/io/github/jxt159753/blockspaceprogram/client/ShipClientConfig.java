@@ -7,7 +7,7 @@ final class ShipClientConfig {
     static final ModConfigSpec.BooleanValue SHAKE_ENABLED;
     static final ModConfigSpec.DoubleValue SHAKE_STRENGTH;
     static final ModConfigSpec.BooleanValue CAPTIONS_ENABLED;
-    static final ModConfigSpec.BooleanValue ATTITUDE_INDICATOR;
+    static final ModConfigSpec.BooleanValue FLIGHT_INSTRUMENTS;
     static final ModConfigSpec.DoubleValue NIGHT_SIDE_BRIGHTNESS;
     static final ModConfigSpec.BooleanValue WORLD_TANK_SHELLS;
     static final ModConfigSpec.BooleanValue WORLD_NOSE_SHELLS;
@@ -25,9 +25,9 @@ final class ShipClientConfig {
                 .define("enabled", true);
         builder.pop();
         builder.translation("configuration.blockspaceprogram.hud").push("hud");
-        ATTITUDE_INDICATOR = builder.comment("Show the attitude indicator and maneuver bar while piloting.")
-                .translation("configuration.blockspaceprogram.hud.attitude_indicator")
-                .define("attitude_indicator", true);
+        FLIGHT_INSTRUMENTS = builder.comment("Show flight instruments in the lower right. Turn off to use the centered text HUD.")
+                .translation("configuration.blockspaceprogram.hud.flight_instruments")
+                .define("flight_instruments", true);
         builder.pop();
         builder.translation("configuration.blockspaceprogram.orbit_map").push("orbit_map");
         NIGHT_SIDE_BRIGHTNESS = builder

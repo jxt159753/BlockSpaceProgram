@@ -14,6 +14,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -283,15 +284,18 @@ public final class ShipFlightClient {
         event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "flight_status"),
                 (graphics, tick) -> renderHud(graphics, Minecraft.getInstance(), tick.getGameTimeDeltaPartialTick(false)));
         event.registerAbove(VanillaGuiLayers.SUBTITLE_OVERLAY,
-                ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "attitude_indicator"),
-                (graphics, tick) -> ShipAttitudeHud.render(graphics, tick.getGameTimeDeltaPartialTick(false)));
+                ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "flight_instruments"),
+                (graphics, tick) -> renderInstruments(graphics, Minecraft.getInstance(), tick.getGameTimeDeltaPartialTick(false)));
     }
 
     private static void renderHud(GuiGraphics graphics, Minecraft game, float partialTick) {
-        if (game.options.hideGui || game.player == null) {
+        if (game.options.hideGui || game.player == null || ShipClientConfig.FLIGHT_INSTRUMENTS.getAsBoolean()) {
             return;
         }
-        Hud hud = visibleHud(game, partialTick);
+        Hud hud = LiveShipHandoff.legacyHud(partialTick);
+        if (hud == null && game.player.getVehicle() instanceof AssembledShipEntity ship && ship.isFlyingShip()) {
+            hud = Hud.capture(ship, game.level, partialTick);
+        }
         if (hud != null) {
             int row = graphics.guiHeight() - 85;
             for (var line : hud.lines()) {
@@ -301,12 +305,23 @@ public final class ShipFlightClient {
         }
     }
 
-    static @Nullable Hud visibleHud(Minecraft game, float partialTick) {
-        Hud hud = LiveShipHandoff.hud(partialTick);
-        if (hud == null && game.player.getVehicle() instanceof AssembledShipEntity ship && ship.isFlyingShip()) {
-            hud = Hud.capture(ship, game.level, partialTick);
+    private static void renderInstruments(GuiGraphics graphics, Minecraft game, float partialTick) {
+        if (game.options.hideGui || game.player == null || game.level == null
+                || !ShipClientConfig.FLIGHT_INSTRUMENTS.getAsBoolean() || !ModList.get().isLoaded("sable")) {
+            return;
         }
-        return hud;
+        var hud = LiveShipHandoff.hud();
+        if (hud == null && game.player.getVehicle() instanceof AssembledShipEntity ship && ship.isFlyingShip()) {
+            hud = FlightInstrumentSnapshot.capture(ship, game.level, ship.isPilot(game.player), partialTick);
+        }
+        if (hud != null) {
+            int subtitleRows = game.options.showSubtitles().get() ? Math.max(1, game.gui.subtitleOverlay.audibleSubtitles.size()) : 0;
+            int usableHeight = graphics.guiHeight();
+            if (game.screen instanceof ChatScreen) {
+                usableHeight -= FlightInstrumentLayout.CHAT_INPUT_HEIGHT;
+            }
+            ShipFlightInstruments.render(graphics, game.font, hud, subtitleRows, usableHeight);
+        }
     }
 
     record Hud(List<Component> lines) {
@@ -341,8 +356,8 @@ public final class ShipFlightClient {
                 lines.add(parachuteStatus(parachutes));
             }
             var orbit = OrbitalRegionClient.flightOrbit(level, ship.getUUID());
-            if (orbit != null) {
-                lines.add(Component.translatable("flight.blockspaceprogram.orbit_heights", orbit.altitude(), orbit.periapsis()));
+            if (orbit != null && Double.isFinite(orbit.periapsis())) {
+                lines.add(Component.translatable("flight.blockspaceprogram.orbit_heights", Math.round(orbit.altitude()), Math.round(orbit.periapsis())));
             }
             var maneuver = ClientManeuver.status(ship, partialTick);
             if (maneuver != null) {

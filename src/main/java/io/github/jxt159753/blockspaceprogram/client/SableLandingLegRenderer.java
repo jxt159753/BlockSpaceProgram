@@ -10,6 +10,7 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.LandingLegDeployment;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.LandingLegStatus;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipLandingLeg;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -28,6 +29,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Vector3d;
+import org.jetbrains.annotations.Nullable;
 
 final class SableLandingLegRenderer {
     private static final RenderType METAL = RenderType.entitySolid(
@@ -54,6 +56,42 @@ final class SableLandingLegRenderer {
 
     static void clear() {
         SHIPS.clear();
+    }
+
+    static @Nullable LandingLegStatus status(AssembledShipEntity ship, @Nullable ShipDesign design) {
+        var legs = SHIPS.get(ship);
+        var retracted = ship.retractedLandingLegs();
+        var damage = ship.damagedParts();
+        boolean deployed = false;
+        if (legs != null && legs.design == design) {
+            if (legs.mounts.isEmpty()) {
+                return null;
+            }
+            for (var leg : legs.mounts) {
+                int node = leg.mount.node();
+                if (!damage.get(node)) {
+                    boolean target = !retracted.get(node);
+                    if (leg.progress != (target ? 1 : 0)) {
+                        return LandingLegStatus.MOVING;
+                    }
+                    deployed |= target;
+                }
+            }
+        } else {
+            boolean hasLegs = false;
+            if (design != null) {
+                for (int node = 0; node < design.nodes().size(); node++) {
+                    if (!design.nodes().get(node).landingLegs().isEmpty()) {
+                        hasLegs = true;
+                        deployed |= !damage.get(node) && !retracted.get(node);
+                    }
+                }
+            }
+            if (!hasLegs) {
+                return null;
+            }
+        }
+        return deployed ? LandingLegStatus.DEPLOYED : LandingLegStatus.RETRACTED;
     }
 
     static boolean isPlotBlock(BlockPos position) {

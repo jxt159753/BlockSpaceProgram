@@ -70,7 +70,8 @@ public final class LiveShipHandoff {
     private final int[] lights;
     private @Nullable PartMeshRenderer.HandoffHull hull;
     private final EnginePlumeRenderer.Visuals plumes;
-    private final @Nullable ShipFlightClient.Hud hud;
+    private final @Nullable FlightInstrumentSnapshot hud;
+    private final @Nullable ShipFlightClient.Hud legacyHud;
     private final boolean pilot;
     private final long started = Util.getMillis();
     private HandoffMotion.Pose pose;
@@ -122,7 +123,9 @@ public final class LiveShipHandoff {
         focus = new Vector3d(eyeOffset).fma(Math.max(0, zoom), forward);
         lights = new int[design.nodes().size()];
         plumes = EnginePlumeRenderer.Visuals.capture(ship);
-        hud = !payload.marker().seated() ? null : ShipFlightClient.Hud.capture(ship, game.level, source.partialTick());
+        hud = payload.marker().seated()
+                ? FlightInstrumentSnapshot.capture(ship, game.level, ship.isPilot(game.player), source.partialTick()) : null;
+        legacyHud = payload.marker().seated() ? ShipFlightClient.Hud.capture(ship, game.level, source.partialTick()) : null;
         loops = ShipSoundClient.takeLoops(ship);
         FlightCaptionClient.pauseForHandoff();
     }
@@ -438,13 +441,18 @@ public final class LiveShipHandoff {
         return frame != null && frame.ship() == ship ? frame.pose() : null;
     }
 
-    static @Nullable ShipFlightClient.Hud hud(float partialTick) {
+    static @Nullable FlightInstrumentSnapshot hud() {
         var t = proxy();
-        if (t == null || t.hud == null) {
+        return t == null ? null : t.hud;
+    }
+
+    static @Nullable ShipFlightClient.Hud legacyHud(float partialTick) {
+        var t = proxy();
+        if (t == null || t.legacyHud == null) {
             return null;
         }
         var ship = t.destination();
-        return ship != null && ship.isFlyingShip() ? ShipFlightClient.Hud.capture(ship, t.target, partialTick) : t.hud;
+        return ship != null && ship.isFlyingShip() ? ShipFlightClient.Hud.capture(ship, t.target, partialTick) : t.legacyHud;
     }
 
     static boolean canBufferStage() {

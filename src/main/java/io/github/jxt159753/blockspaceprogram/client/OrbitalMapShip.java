@@ -47,6 +47,17 @@ record OrbitalMapShip(ResourceLocation center, @Nullable OrbitalShipView view, @
         return view == null ? null : view.orbit();
     }
 
+    @Nullable
+    Apsides apsides(double radius) {
+        var orbit = orbit();
+        if (orbit == null) {
+            return null;
+        }
+        var elements = orbit.elements();
+        double periapsis = elements.periapsis() - radius;
+        return new Apsides(elements.apoapsis() - radius, !isLive() || periapsis >= 0 ? periapsis : Double.NaN);
+    }
+
     Optional<ManeuverNode> maneuver() {
         return view == null ? Optional.empty() : view.maneuver();
     }
@@ -64,4 +75,6 @@ record OrbitalMapShip(ResourceLocation center, @Nullable OrbitalShipView view, @
     }
 
     enum FlightStatus { LANDED, RADIAL }
+
+    record Apsides(double apoapsis, double periapsis) {}
 }
