@@ -2,6 +2,7 @@ package io.github.jxt159753.blockspaceprogram.orbit;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.List;
@@ -11,6 +12,30 @@ import org.junit.Test;
 
 public class OrbitalTimeWarpTest {
     private static final OrbitalSystem SYSTEM = OrbitalSystem.legacy();
+
+    @Test
+    public void allowsGroundLandedSeatAndRegionalCoast() {
+        assertEquals(OrbitalTimeWarp.Position.GROUND,
+                OrbitalTimeWarp.eligiblePosition(false, false, false, false, true, false));
+        assertEquals(OrbitalTimeWarp.Position.LANDED,
+                OrbitalTimeWarp.eligiblePosition(false, false, true, true, false, true));
+        assertEquals(OrbitalTimeWarp.Position.ORBIT,
+                OrbitalTimeWarp.eligiblePosition(true, true, true, false, false, false));
+    }
+
+    @Test
+    public void rejectsAirbornePlayersAndShipsAndRequiresASeatOnLandedShips() {
+        assertNull(OrbitalTimeWarp.eligiblePosition(false, false, false, false, false, false));
+        assertNull(OrbitalTimeWarp.eligiblePosition(false, false, true, true, false, false));
+        assertNull(OrbitalTimeWarp.eligiblePosition(false, false, true, false, true, true));
+        assertNull(OrbitalTimeWarp.eligiblePosition(false, false, false, true, true, false));
+    }
+
+    @Test
+    public void orbitalSpaceRequiresAShipAndARegionEvenWhenOnABlock() {
+        assertNull(OrbitalTimeWarp.eligiblePosition(true, true, false, false, true, false));
+        assertNull(OrbitalTimeWarp.eligiblePosition(true, false, true, true, false, false));
+    }
 
     @Test
     public void stepsThroughEveryRateInBothDirections() {

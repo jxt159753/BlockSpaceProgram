@@ -85,7 +85,7 @@ public final class OrbitalFlightControl {
                 && ownerId.equals(ship.owner()) && ship.flightControl() != null)) {
             return WarpResult.NOT_IN_ORBIT;
         }
-        return data.timeWarp().warpTo(space, data, owner, seconds);
+        return data.timeWarp().warpTo(data, owner, seconds);
     }
 
     public boolean releaseOnRails(BooleanSupplier connection) {
@@ -144,6 +144,6 @@ public final class OrbitalFlightControl {
                                  double period, boolean onRails, Optional<ManeuverNode> maneuver, boolean queued) {}
 
     public enum WarpResult {
-        STARTED, MULTIPLAYER, FORBIDDEN, NOT_IN_ORBIT, NOT_COASTING, INVALID_TIME, BUSY
+        STARTED, MULTIPLAYER, FORBIDDEN, NOT_IN_ORBIT, UNSAFE_POSITION, NOT_COASTING, INVALID_TIME, BUSY
     }
 }

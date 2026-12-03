@@ -61,6 +61,10 @@ public final class OrbitalMapClient {
         return MAP.matches(key, scanCode);
     }
 
+    static boolean isWarpKey(int key, int scanCode, boolean faster) {
+        return (faster ? WARP_FASTER : WARP_SLOWER).matches(key, scanCode);
+    }
+
     public static void receiveResult(UUID id, ManeuverResult result) {
         if (Minecraft.getInstance().screen instanceof OrbitalMapScreen screen) {
             screen.receiveResult(id, result);
