@@ -66,7 +66,9 @@ final class SableShipRendering {
         }
         var plumes = EnginePlumeRenderer.extendCullingBounds(ship, design, hull);
         var reentry = ReentryFlameRenderer.cullingBounds(ship, hull);
-        return (plumes != hull || reentry != hull) && isVisible(frustum, pose, plumes.minmax(reentry).move(ship.position()));
+        var panels = SableSolarPanelRenderer.cullingBounds(ship, design, hull);
+        return (plumes != hull || reentry != hull || panels != hull)
+                && isVisible(frustum, pose, plumes.minmax(reentry).minmax(panels).move(ship.position()));
     }
 
     static int partLight(AssembledShipEntity ship, ShipDesign.Node node, float partialTick, int light) {

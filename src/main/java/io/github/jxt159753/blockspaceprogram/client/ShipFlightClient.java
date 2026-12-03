@@ -66,6 +66,8 @@ public final class ShipFlightClient {
     private static final KeyMapping TOGGLE_RCS_KEY = key("toggle_rcs", GLFW.GLFW_KEY_O);
     private static final KeyMapping LANDING_LEGS_KEY = new KeyMapping("key.blockspaceprogram.toggle_landing_legs",
             FlightKeyContext.PILOT, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, "key.categories.blockspaceprogram");
+    private static final KeyMapping SOLAR_PANELS_KEY = new KeyMapping("key.blockspaceprogram.toggle_solar_panels",
+            FlightKeyContext.PILOT, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F9, "key.categories.blockspaceprogram");
 
     private static KeyMapping key(String name, int keyCode) {
         return new KeyMapping("key.blockspaceprogram." + name, InputConstants.Type.KEYSYM, keyCode, "key.categories.blockspaceprogram");
@@ -91,6 +93,7 @@ public final class ShipFlightClient {
         event.register(TRANSLATE_BACK_KEY);
         event.register(TOGGLE_RCS_KEY);
         event.register(LANDING_LEGS_KEY);
+        event.register(SOLAR_PANELS_KEY);
         if (ModList.get().isLoaded("sable")) {
             SableShipCamera.register(event);
         }
@@ -109,13 +112,16 @@ public final class ShipFlightClient {
         boolean toggleEngines = TOGGLE_ENGINES_KEY.consumeClick();
         boolean toggleRcs = TOGGLE_RCS_KEY.consumeClick();
         boolean toggleLandingLegs = LANDING_LEGS_KEY.consumeClick();
+        boolean toggleSolarPanels = SOLAR_PANELS_KEY.consumeClick();
         boolean alignManeuver = ALIGN_MANEUVER_KEY.consumeClick();
         int cycleTarget = consumePresses(TARGET_KEY);
         if (!FlightKeyContext.PILOT.isActive()) {
             TOGGLE_ENGINES_KEY.setDown(false);
             LANDING_LEGS_KEY.setDown(false);
+            SOLAR_PANELS_KEY.setDown(false);
             ALIGN_MANEUVER_KEY.setDown(false);
             toggleEngines = false;
+            toggleSolarPanels = false;
             alignManeuver = false;
         }
         if (LiveShipHandoff.proxyActive()) {
@@ -143,7 +149,8 @@ public final class ShipFlightClient {
                     | flag(TRANSLATE_UP_KEY, TRANSLATE_UP) | flag(TRANSLATE_DOWN_KEY, TRANSLATE_DOWN)
                     | flag(TRANSLATE_FORWARD_KEY, TRANSLATE_FORWARD) | flag(TRANSLATE_BACK_KEY, TRANSLATE_BACK)
                     | (toggleRcs ? TOGGLE_RCS : 0) | flag(TOGGLE_RCS_KEY, TOGGLE_RCS)
-                    | (toggleLandingLegs ? TOGGLE_LANDING_LEGS : 0) | flag(LANDING_LEGS_KEY, TOGGLE_LANDING_LEGS);
+                    | (toggleLandingLegs ? TOGGLE_LANDING_LEGS : 0) | flag(LANDING_LEGS_KEY, TOGGLE_LANDING_LEGS)
+                    | (toggleSolarPanels ? TOGGLE_SOLAR_PANELS : 0) | flag(SOLAR_PANELS_KEY, TOGGLE_SOLAR_PANELS);
         } else {
             upPresses = 0;
             downPresses = 0;
@@ -185,6 +192,9 @@ public final class ShipFlightClient {
         }
         if (TARGET_KEY.isActiveAndMatches(key)) {
             TARGET_KEY.consumeClick();
+        }
+        if (SOLAR_PANELS_KEY.isActiveAndMatches(key)) {
+            SOLAR_PANELS_KEY.consumeClick();
         }
     }
 
@@ -278,6 +288,7 @@ public final class ShipFlightClient {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES && ModList.get().isLoaded("sable")) {
             SableParachuteRenderer.render(event);
             SableLandingLegRenderer.render(event);
+            SableSolarPanelRenderer.renderDebris(event);
         }
     }
 
@@ -287,6 +298,7 @@ public final class ShipFlightClient {
             boolean paused = Minecraft.getInstance().isPaused();
             SableParachuteRenderer.beginFrame(paused);
             SableLandingLegRenderer.beginFrame(paused);
+            SableSolarPanelRenderer.beginFrame(paused);
         }
     }
 
@@ -296,6 +308,7 @@ public final class ShipFlightClient {
                 && ModList.get().isLoaded("sable")) {
             SableParachuteRenderer.remove(ship);
             SableLandingLegRenderer.remove(ship);
+            SableSolarPanelRenderer.remove(ship);
         }
     }
 
@@ -304,6 +317,7 @@ public final class ShipFlightClient {
         if (event.getLevel() instanceof ClientLevel level && ModList.get().isLoaded("sable")) {
             SableParachuteRenderer.clear();
             SableLandingLegRenderer.clear();
+            SableSolarPanelRenderer.clear();
             SableShipRendering.unloadLevel(level);
         }
     }

@@ -53,7 +53,9 @@ import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
 import io.github.jxt159753.blockspaceprogram.part.NozzleSegmentBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
 import io.github.jxt159753.blockspaceprogram.part.PartLandingLeg;
+import io.github.jxt159753.blockspaceprogram.part.PartSolarPanel;
 import io.github.jxt159753.blockspaceprogram.part.PartParachute;
+import io.github.jxt159753.blockspaceprogram.part.SolarPanelBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartRcsThruster;
 import io.github.jxt159753.blockspaceprogram.part.PartBlockItem;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
@@ -168,6 +170,9 @@ public final class BlockSpaceProgram {
     public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_STAGE_SEPARATE = registerShipSound("stage_separate", 32);
     public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_PARACHUTE_OPEN = registerShipSound("parachute_open", 24);
     public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_DOCK = registerShipSound("dock", 24);
+    public static final DeferredHolder<SoundEvent, SoundEvent> SOLAR_PANEL_DEPLOY = registerShipSound("solar_panel.deploy", 24);
+    public static final DeferredHolder<SoundEvent, SoundEvent> SOLAR_PANEL_RETRACT = registerShipSound("solar_panel.retract", 24);
+    public static final DeferredHolder<SoundEvent, SoundEvent> SOLAR_PANEL_BREAK = registerShipSound("solar_panel.break", 24);
     public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_EXPLOSION = registerShipSound("explosion");
 
     public static final DeferredBlock<BakingTableBlock> BAKING_TABLE = BLOCKS.registerBlock(
@@ -178,6 +183,8 @@ public final class BlockSpaceProgram {
             "probe_core", BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
     public static final DeferredBlock<BatteryBlock> BATTERY = BLOCKS.registerBlock("battery", BatteryBlock::new,
             BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
+    public static final DeferredBlock<SolarPanelBlock> SOLAR_PANEL = BLOCKS.registerBlock("solar_panel", SolarPanelBlock::new,
+            BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion());
     public static final DeferredBlock<RadioisotopeGeneratorBlock> RADIOISOTOPE_GENERATOR = BLOCKS.registerBlock(
             "radioisotope_generator", RadioisotopeGeneratorBlock::new,
             BlockBehaviour.Properties.of().strength(3.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion());
@@ -281,6 +288,7 @@ public final class BlockSpaceProgram {
         registerPartBlockItem(COMMAND_SEAT, 2);
         registerPartBlockItem(PROBE_CORE, 3);
         registerPartBlockItem(BATTERY, 2);
+        registerPartBlockItem(SOLAR_PANEL, 2);
         registerPartBlockItem(RADIOISOTOPE_GENERATOR, 2);
         registerPartBlockItem(ASSEMBLY_TABLE, 2);
         registerPartBlockItem(LAUNCH_PAD, 2);
@@ -307,6 +315,7 @@ public final class BlockSpaceProgram {
                     output.accept(COMMAND_SEAT);
                     output.accept(PROBE_CORE);
                     output.accept(BATTERY);
+                    output.accept(SOLAR_PANEL);
                     output.accept(RADIOISOTOPE_GENERATOR);
                     output.accept(STACK_INTERFACE);
                     output.accept(SEPARATION_INTERFACE);
@@ -372,6 +381,7 @@ public final class BlockSpaceProgram {
         modBus.addListener(BlockPartProperties::register);
         modBus.addListener(ModularEngines::register);
         modBus.addListener(PartLandingLeg::register);
+        modBus.addListener(PartSolarPanel::register);
         modBus.addListener(PartParachute::register);
         modBus.addListener(PartRcsThruster::register);
         modBus.addListener(TankWallProperties::register);

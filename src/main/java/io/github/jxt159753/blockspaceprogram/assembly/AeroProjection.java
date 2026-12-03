@@ -137,17 +137,26 @@ final class AeroProjection {
         }
 
         void addBlock(int x, int y, int z, int width, int node, double coefficient) {
+            addBox(x, y, z, width, width, width, node, coefficient);
+        }
+
+        void addBox(int x, int y, int z, int sizeX, int sizeY, int sizeZ, int node, double coefficient) {
             for (Side side : SIDES) {
-                int depth = side.depth(x, y, z) + (side.sign > 0 ? width : 0);
-                addFace(side, depth, side.u(x, y, z), side.v(x, y, z), width, node, coefficient);
+                int depth = side.depth(x, y, z) + (side.sign > 0 ? side.depth(sizeX, sizeY, sizeZ) : 0);
+                addFace(side, depth, side.u(x, y, z), side.v(x, y, z), side.u(sizeX, sizeY, sizeZ),
+                        side.v(sizeX, sizeY, sizeZ), node, coefficient);
             }
         }
 
         void addFace(Side side, int depth, int u, int v, int width, int node, double coefficient) {
+            addFace(side, depth, u, v, width, width, node, coefficient);
+        }
+
+        private void addFace(Side side, int depth, int u, int v, int width, int height, int node, double coefficient) {
             var plane = faces.get(side);
             Face face = null;
             for (int i = u; i < u + width; i++) {
-                for (int j = v; j < v + width; j++) {
+                for (int j = v; j < v + height; j++) {
                     long key = columnKey(i, j);
                     var current = plane.get(key);
                     if (current == null || inFront(side, depth, node, current.depth(), current.node())) {
@@ -158,6 +167,44 @@ final class AeroProjection {
                     }
                 }
             }
+        }
+
+        /** Integrate the unblocked area of a rectangle parallel to this projection. */
+        double visibleFraction(Side side, double depth, double u0, double v0, double u1, double v1) {
+            var plane = faces.get(side);
+            double area = (u1 - u0) * (v1 - v0);
+            if (plane.isEmpty() || !(area > 0)) {
+                return 1;
+            }
+            int minU = (int) Math.floor(u0 * CELLS_PER_BLOCK);
+            int minV = (int) Math.floor(v0 * CELLS_PER_BLOCK);
+            int maxU = (int) Math.ceil(u1 * CELLS_PER_BLOCK);
+            int maxV = (int) Math.ceil(v1 * CELLS_PER_BLOCK);
+            double blocked = 0;
+            if ((maxU - (double) minU) * (maxV - (double) minV) <= plane.size()) {
+                for (int u = minU; u < maxU; u++) {
+                    for (int v = minV; v < maxV; v++) {
+                        var face = plane.get(columnKey(u, v));
+                        if (face != null && (face.depth() * CELL_WIDTH - depth) * side.sign > 1e-9) {
+                            blocked += tileOverlap(u, u0, u1) * tileOverlap(v, v0, v1);
+                        }
+                    }
+                }
+            } else {
+                var iterator = plane.long2ObjectEntrySet().fastIterator();
+                while (iterator.hasNext()) {
+                    var entry = iterator.next();
+                    if ((entry.getValue().depth() * CELL_WIDTH - depth) * side.sign > 1e-9) {
+                        long key = entry.getLongKey();
+                        blocked += tileOverlap((int) (key >> 32), u0, u1) * tileOverlap((int) key, v0, v1);
+                    }
+                }
+            }
+            return Math.clamp(1 - blocked / area, 0, 1);
+        }
+
+        private static double tileOverlap(int cell, double start, double end) {
+            return Math.max(0, Math.min(end, (cell + 1.0) * CELL_WIDTH) - Math.max(start, cell * CELL_WIDTH));
         }
 
         private static boolean inFront(Side side, int depth, int node, int otherDepth, int otherNode) {

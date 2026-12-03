@@ -8,6 +8,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.LandingLegStatus;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.ThrottleMode;
+import io.github.jxt159753.blockspaceprogram.assembly.SolarPanelDeployment;
 import net.minecraft.client.multiplayer.ClientLevel;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniondc;
@@ -22,9 +23,12 @@ record FlightInstrumentSnapshot(ShipAttitudeHud.TrackingFrame tracking, boolean 
                 design == null ? Double.NaN : FlightInstrumentReadouts.fraction(ship.fuel(), design.fuelCapacity()),
                 design == null ? Double.NaN : FlightInstrumentReadouts.fraction(ship.electric(), design.electricCapacity(ship.damagedParts())),
                 ship.netPower());
+        var panels = design == null ? null : SableSolarPanelRenderer.visuals(ship, design, partialTick);
         var status = new Status(ship.throttleMode(), ship.enginesOn(), ship.rcsEnabled(), ship.activeStage(),
                 ship.reentryHeatRatio(), ship.damagedPartCount(), SableLandingLegRenderer.status(ship, design),
-                Parachutes.from(ship.parachuteStates()));
+                Parachutes.from(ship.parachuteStates()),
+                panels == null ? null : panels.status(ship.damagedParts(), SableSolarPanelRenderer.time()),
+                !ship.brokenSolarPanels().isEmpty());
         var pilot = isPilot ? pilot(ship, partialTick) : null;
         var rendezvous = ClientRendezvous.hudReading(ship, partialTick);
         boolean orbital = level.dimension().equals(BlockSpaceProgram.ORBITAL_SPACE);
@@ -73,7 +77,8 @@ record FlightInstrumentSnapshot(ShipAttitudeHud.TrackingFrame tracking, boolean 
     record Resources(double throttle, double fuel, double electric, double netPower) {}
 
     record Status(ThrottleMode throttleMode, boolean engines, boolean rcs, int stage, float heat, int damaged,
-                  @Nullable LandingLegStatus legs, @Nullable Parachutes parachutes) {}
+                  @Nullable LandingLegStatus legs, @Nullable Parachutes parachutes,
+                  @Nullable SolarPanelDeployment.Status solarPanels, boolean brokenSolarPanels) {}
 
     record Pilot(AttitudeMode mode, @Nullable Quaterniondc orientation, @Nullable ClientManeuver.HudReading maneuver) {}
 

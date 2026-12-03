@@ -34,6 +34,8 @@ public interface ShipFlightControl {
 
     boolean setLandingLegs(boolean deployed);
 
+    boolean setSolarPanels(boolean deployed);
+
     FuelTransfer.Reading fuelStatus();
 
     boolean startFuelTransfer(long layout, int source, int target);
@@ -114,5 +116,5 @@ public interface ShipFlightControl {
                      double availableThrust, double gravity, double thrustToWeight, double throttle, boolean enginesOn, int stage,
                      AttitudeMode attitudeMode, ThrottleMode throttleMode, Vec3 axes, boolean landed,
                      @Nullable PlanetFlightProperties planet, double verticalSpeed, boolean rcs, Vec3 translation,
-                     LandingLegStatus landingLegs) {}
+                     LandingLegStatus landingLegs, SolarPanelDeployment.Status solarPanels, int solarPanelsBroken) {}
 }

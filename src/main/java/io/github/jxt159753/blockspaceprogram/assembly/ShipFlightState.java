@@ -67,6 +67,7 @@ final class ShipFlightState {
     private final BitSet seatedNodes = new BitSet();
     private final BitSet damagedParts;
     private final ShipLandingLegs landingLegs;
+    private final ShipSolarPanels solarPanels;
     private final BitSet pendingDamage = new BitSet();
     private final ImpactHit[] pendingImpacts;
     private boolean fuelMassDirty;
@@ -78,6 +79,7 @@ final class ShipFlightState {
     private List<ShipRcs.Thruster> suppliedRcs = List.of();
     private AttitudeRateController.JetTorque rcsTorque = AttitudeRateController.JetTorque.NONE;
     private double demand;
+    private double solarGeneration;
 
     ShipFlightState(ShipDesign design, ShipPropellantData saved, BitSet savedDamage, int stage) {
         this(design, saved, savedDamage, stage, new BitSet());
@@ -203,6 +205,7 @@ final class ShipFlightState {
             }
         }
         cells.forEach((pos, cell) -> collisionBoxes.add(impactCellBox(pos, cell)));
+        solarPanels = new ShipSolarPanels(design, cells);
         debris = !design.hasCommandNode();
         int firstSeatNode = seatedNodes.nextSetBit(0);
         seat = firstSeatNode < 0 ? Vec3.ZERO : seat(design, new ShipSeat(firstSeatNode, 0));
@@ -445,6 +448,14 @@ final class ShipFlightState {
         return landingLegs;
     }
 
+    ShipSolarPanels solarPanels() {
+        return solarPanels;
+    }
+
+    void setSolarGeneration(double watts) {
+        solarGeneration = watts;
+    }
+
     ShipFlightState withGraph(ShipDesign design, int stage) {
         var updated = new ShipFlightState(design, savePropellant(), damagedParts, stage, landingLegs.retracted());
         updated.fuelTransfer.inherit(fuelTransfer.order());
@@ -452,6 +463,7 @@ final class ShipFlightState {
             updated.parachutes.copyNode(parachutes, index, index);
             updated.reentry.copyNode(reentry, index, index);
             updated.landingLegs.copyProgress(landingLegs, index, index);
+            updated.solarPanels.copyNode(solarPanels, index, index);
         }
         return updated;
     }
@@ -470,6 +482,7 @@ final class ShipFlightState {
             fragment.parachutes.copyNode(parachutes, members.get(index), index);
             fragment.reentry.copyNode(reentry, members.get(index), index);
             fragment.landingLegs.copyProgress(landingLegs, members.get(index), index);
+            fragment.solarPanels.copyNode(solarPanels, members.get(index), index);
         }
         return fragment;
     }
@@ -492,11 +505,13 @@ final class ShipFlightState {
             docked.parachutes.copyNode(parachutes, index, index);
             docked.reentry.copyNode(reentry, index, index);
             docked.landingLegs.copyProgress(landingLegs, index, index);
+            docked.solarPanels.copyNode(solarPanels, index, index);
         }
         for (int index = 0; index < incoming.fuel.length; index++) {
             docked.parachutes.copyNode(incoming.parachutes, index, fuel.length + index);
             docked.reentry.copyNode(incoming.reentry, index, fuel.length + index);
             docked.landingLegs.copyProgress(incoming.landingLegs, index, fuel.length + index);
+            docked.solarPanels.copyNode(incoming.solarPanels, index, fuel.length + index);
         }
         return docked;
     }
@@ -521,7 +536,7 @@ final class ShipFlightState {
     }
 
     double generation() {
-        double watts = 0;
+        double watts = solarGeneration;
         for (int node = damagedParts.nextClearBit(0); node < electric.length; node = damagedParts.nextClearBit(node + 1)) {
             watts += design.nodes().get(node).generatorPower();
         }

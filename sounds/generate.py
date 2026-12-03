@@ -90,6 +90,21 @@ def dock(t, impact, metal):
     return clank + lock
 
 
+def solar_motor(t, gear, latch, retracting):
+    rate = 188 - 38 * t if retracting else 126 + 45 * t
+    motor = attack(t, 0.10) * min(1, max(0, (2.8 - t) / 0.23))
+    rattle = 0.61 + 0.22 * sine(19, t) + 0.13 * sine(33, t)
+    start = strike(t, 23) * (0.32 * latch + 0.26 * sine(589, t))
+    stop = strike(t - 2.87, 24) * (0.46 * latch + 0.24 * sine(411, t))
+    return start + motor * (0.32 * gear * rattle + 0.21 * sine(rate, t) + 0.10 * sine(rate * 2, t)) + stop
+
+
+def solar_break(t, metal, glass):
+    hinge = strike(t, 32) * (0.55 * metal + 0.33 * sine(224, t) + 0.19 * sine(784, t))
+    scatter = sum(strike(t - delay, 21) for delay in (0.024, 0.076, 0.13))
+    return hinge + scatter * (0.27 * glass + 0.12 * sine(1717, t))
+
+
 def explosion(t, bass, blast, crackle):
     shock = strike(t, 23) * (0.47 * blast + 0.38 * crackle)
     tail = attack(t, 0.025) * math.exp(-3.8 * t)
@@ -131,6 +146,11 @@ def main():
         ("stage_separate", 0.48, 18606, [(40, 390), (570, 5000)], separation, False, 0.88),
         ("parachute_open", 0.82, 18607, [(180, 2100), (880, 4800)], parachute, False, 0.79),
         ("dock", 0.59, 18608, [(55, 440), (400, 3500)], dock, False, 0.80),
+        ("solar_panel/deploy", 3.08, 46901, [(76, 1100), (570, 3900)],
+         lambda t, gear, latch: solar_motor(t, gear, latch, False), False, 0.63),
+        ("solar_panel/retract", 3.08, 46902, [(76, 1100), (570, 3900)],
+         lambda t, gear, latch: solar_motor(t, gear, latch, True), False, 0.63),
+        ("solar_panel/break", 0.44, 46903, [(120, 2100), (1300, 7800)], solar_break, False, 0.81),
         ("explosion", 1.64, 18609, [(18, 155), (120, 720), (570, 4050)], explosion, False, 0.94),
     ]
     for name, *parameters in clips:

@@ -7,6 +7,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import io.github.jxt159753.blockspaceprogram.assembly.PartPose;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipSolarPanel;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
 import java.util.List;
 import java.util.OptionalDouble;
@@ -56,6 +57,8 @@ final class AssemblyViewport {
     private float zoomFactor = 1;
     @Nullable
     private HullPreview hull;
+    @Nullable private ShipDesign solarLayout;
+    private ShipSolarPanel.Preview solar;
 
     AssemblyViewport(int x, int y, int width, int height) {
         this.x = x;
@@ -86,11 +89,22 @@ final class AssemblyViewport {
         return hull;
     }
 
+    ShipSolarPanel.Preview solar(ShipDesign design) {
+        if (solarLayout != design) {
+            solar = ShipSolarPanel.preview(design);
+            solarLayout = design;
+        }
+        return solar;
+    }
+
     Frame frame(ShipDesign design) {
         AABB bounds = design.bounds();
         var fairing = PartMeshRenderer.hullAppearance(design).fairingBounds();
         if (fairing != null) {
             bounds = bounds.minmax(fairing);
+        }
+        for (var panel : solar(design).mounts()) {
+            bounds = bounds.minmax(panel.extendedBounds());
         }
         Quaternionf view = new Quaternionf().rotationX(pitch).rotateY(yaw);
         var matrix = new Matrix3f().rotation(view);
@@ -236,6 +250,11 @@ final class AssemblyViewport {
             hull.renderCuts(pose, overlay);
             hull.renderArrows(pose, overlay);
         }
+        var panels = solar(design);
+        for (var panel : panels.mounts()) {
+            int color = panels.conflicts().get(panel.index()) ? 0xD9FFAD55 : 0xB055CAFF;
+            renderBox(pose, overlay, panel.extendedBounds().inflate(0.008), color);
+        }
         for (ShipDesign.Node node : incoming) {
             renderBox(pose, overlay, node.bounds().inflate(0.008), previewColor);
             for (PartConnector connector : node.part().connectors()) {
@@ -276,7 +295,8 @@ final class AssemblyViewport {
 
     static void renderBox(PoseStack pose, VertexConsumer lines, AABB box, int color) {
         LevelRenderer.renderLineBox(pose, lines, box, FastColor.ARGB32.red(color) / 255.0F,
-                FastColor.ARGB32.green(color) / 255.0F, FastColor.ARGB32.blue(color) / 255.0F, 1);
+                FastColor.ARGB32.green(color) / 255.0F, FastColor.ARGB32.blue(color) / 255.0F,
+                FastColor.ARGB32.alpha(color) / 255.0F);
     }
 
     static void renderPart(ShipDesign.Node node, PoseStack pose, MultiBufferSource buffers, int light) {

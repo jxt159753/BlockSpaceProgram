@@ -1,0 +1,391 @@
+{
+  "meta": {
+    "format_version": "5.0",
+    "model_format": "java_block",
+    "box_uv": false
+  },
+  "name": "solar_panel_side",
+  "parent": "minecraft:block/block",
+  "resolution": {
+    "width": 16,
+    "height": 16
+  },
+  "elements": [
+    {
+      "name": "Panel 1",
+      "type": "cube",
+      "box_uv": false,
+      "from": [
+        5,
+        0,
+        0
+      ],
+      "to": [
+        7,
+        16,
+        16
+      ],
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        }
+      },
+      "uuid": "75b12623-bc2f-54a9-b700-394e3246e552",
+      "export": true,
+      "visibility": true
+    },
+    {
+      "name": "Panel 2",
+      "type": "cube",
+      "box_uv": false,
+      "from": [
+        7,
+        0,
+        0
+      ],
+      "to": [
+        9,
+        16,
+        16
+      ],
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        }
+      },
+      "uuid": "f7102a20-c468-5d30-b265-cc9ffa2b88d4",
+      "export": true,
+      "visibility": true
+    },
+    {
+      "name": "Panel 3",
+      "type": "cube",
+      "box_uv": false,
+      "from": [
+        9,
+        0,
+        0
+      ],
+      "to": [
+        11,
+        16,
+        16
+      ],
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 1
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 2
+        }
+      },
+      "uuid": "c1a2127e-2c07-53d9-b66b-81ee860e2e38",
+      "export": true,
+      "visibility": true
+    },
+    {
+      "name": "Hinge",
+      "type": "cube",
+      "box_uv": false,
+      "from": [
+        7,
+        0,
+        0
+      ],
+      "to": [
+        9,
+        16,
+        2
+      ],
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 3
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 3
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 3
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 3
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 3
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": 3
+        }
+      },
+      "uuid": "da870569-e0e6-5477-ad10-0a2274798457",
+      "export": true,
+      "visibility": true
+    }
+  ],
+  "outliner": [
+    "75b12623-bc2f-54a9-b700-394e3246e552",
+    "f7102a20-c468-5d30-b265-cc9ffa2b88d4",
+    "c1a2127e-2c07-53d9-b66b-81ee860e2e38",
+    "da870569-e0e6-5477-ad10-0a2274798457"
+  ],
+  "textures": [
+    {
+      "name": "solar_panel_cells.png",
+      "path": "assets/blockspaceprogram/textures/block/solar_panel_cells.png",
+      "folder": "block",
+      "namespace": "blockspaceprogram",
+      "id": "cells",
+      "uv_width": 16,
+      "uv_height": 16,
+      "particle": false,
+      "internal": true,
+      "uuid": "6e4ac421-d8ba-58b9-a324-d991ad454c63",
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAiklEQVR42mOctXgdAy0BCwMDQ0vnQkyJWVNq03KaiRTHpbimPJ4FwhKWVkKWePv0HvHi+BWzoClCAySJYxVkYqAxoKMFXDz8WFWQJI4piLDg25ePWA0iSRxTkHHW4nVysnI0Cp9Hjx+xMDAwEJ/eR/PBaD4YzQej+WA0mY4m09FkOpoP8OUDmgYRAIVJzOBv1ISvAAAAAElFTkSuQmCC"
+    },
+    {
+      "name": "solar_panel_back.png",
+      "path": "assets/blockspaceprogram/textures/block/solar_panel_back.png",
+      "folder": "block",
+      "namespace": "blockspaceprogram",
+      "id": "back",
+      "uv_width": 16,
+      "uv_height": 16,
+      "particle": false,
+      "internal": true,
+      "uuid": "cc1a6637-92fb-5ba2-b3e7-73050a58425e",
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAABJElEQVR42rXWsQrCMBCA4Xj4IiIuUohdXHwKRzdfwsXJ5+gkOLiZvISLSw0UFxFfxSGSxtoml7u2Wwr9P1rocaPidBFDXmMhxGq5MI9naartZt1L9HhWuczkfHa93cHeUlrnMjueVV91pbU9jorT5fl620MuM+Z72HppKnucTScghHDF0lSc92jUbRb8A8dordcA0+iq/wBkI1BvAgQjXG8BkoxovR1AGph6JxA1kPUQEDDw9QjQaiTV40DDcOMEWUcBfii1jgX+6/gLCP+qxZD/ORDqSbMEUidB6iwBwpxJMoA2Z/AGkKcY0gDyFEMaQK4jDeDUMQYw61ED+PWw8V28mHX/M/iDq1683KbHXE/d40rrn8XrsN/x675hg99PNOj6/gEg4UdUcmq/8gAAAABJRU5ErkJggg=="
+    },
+    {
+      "name": "solar_panel_edge.png",
+      "path": "assets/blockspaceprogram/textures/block/solar_panel_edge.png",
+      "folder": "block",
+      "namespace": "blockspaceprogram",
+      "id": "edge",
+      "uv_width": 16,
+      "uv_height": 16,
+      "particle": false,
+      "internal": true,
+      "uuid": "7addb649-3a82-5983-9191-602ab0e13703",
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAW0lEQVR42mOcsmA1Ay0BEwONwdC3gOXBw8ejQTRqAYWpiIGBwcXeDsLZc/AQVQxFNnA0DkYtGLVg1ILBYAFjSWPfEC+uHz54NBrJ+INIXkGOthYoyMuOxgFeAABK6g+rZee/vAAAAABJRU5ErkJggg=="
+    },
+    {
+      "name": "solar_panel_hinge.png",
+      "path": "assets/blockspaceprogram/textures/block/solar_panel_hinge.png",
+      "folder": "block",
+      "namespace": "blockspaceprogram",
+      "id": "hinge",
+      "uv_width": 16,
+      "uv_height": 16,
+      "particle": true,
+      "internal": true,
+      "uuid": "1f9ebbac-dbbc-5608-8b6c-8578142357ce",
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAcklEQVR42mNMyq34/PkLAwMDAwMDLy8PAxLAJU6MGrg4EwONwdC3gMXJwWnj5k0QjpODE7IcLnFi1MDFR+Ng1IJRC0YtGLVg1IJRCwZJpX/rzh04B5mNDHCJE6OG9j548uQRnIPMRga4xIlRM5qKBt4CALRxLb8t4Xf9AAAAAElFTkSuQmCC"
+    }
+  ]
+}

@@ -12,6 +12,9 @@
 | `stage_separate.ogg` | 原创脚本合成 | BlockSpaceProgram（Codex 合成） | PolyForm Perimeter 1.0.1 | 叠加短促的冲击与稍后出现的机械释放声，末尾淡出，再编码。 |
 | `parachute_open.ogg` | 原创脚本合成 | BlockSpaceProgram（Codex 合成） | PolyForm Perimeter 1.0.1 | 调制织物拍动声，叠加两次拉紧声，末尾淡出，再编码。 |
 | `dock.ogg` | 原创脚本合成 | BlockSpaceProgram（Codex 合成） | PolyForm Perimeter 1.0.1 | 依次合成金属触碰和锁扣声，末尾淡出，再编码。 |
+| `solar_panel/deploy.ogg` | 原创脚本合成 | BlockSpaceProgram（Codex 合成） | PolyForm Perimeter 1.0.1 | 叠加渐起的齿轮声、升调的电机声和两次锁扣声，末尾淡出。 |
+| `solar_panel/retract.ogg` | 原创脚本合成 | BlockSpaceProgram（Codex 合成） | PolyForm Perimeter 1.0.1 | 用降调的电机声与另一组齿轮噪声表现收拢，末尾加入锁扣声。 |
+| `solar_panel/break.ogg` | 原创脚本合成 | BlockSpaceProgram（Codex 合成） | PolyForm Perimeter 1.0.1 | 合成铰链断裂声，叠加三次电池片碎裂声，末尾淡出。 |
 | `explosion.ogg` | 原创脚本合成 | BlockSpaceProgram（Codex 合成） | PolyForm Perimeter 1.0.1 | 将瞬时爆响与衰减的低频轰鸣混合，末尾淡出，再编码。 |
 
 循环素材的振荡器以整周期采样，噪声滤波在编码前跨首尾连续运行。

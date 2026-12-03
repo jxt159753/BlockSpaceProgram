@@ -31,6 +31,18 @@
     "subtitle": "subtitles.blockspaceprogram.ship_dock",
     "sounds": [{"name": "blockspaceprogram:ship/dock", "attenuation_distance": 24}]
   },
+  "ship.solar_panel.deploy": {
+    "subtitle": "subtitles.blockspaceprogram.solar_panel_deploy",
+    "sounds": [{"name": "blockspaceprogram:ship/solar_panel/deploy", "attenuation_distance": 24}]
+  },
+  "ship.solar_panel.retract": {
+    "subtitle": "subtitles.blockspaceprogram.solar_panel_retract",
+    "sounds": [{"name": "blockspaceprogram:ship/solar_panel/retract", "attenuation_distance": 24}]
+  },
+  "ship.solar_panel.break": {
+    "subtitle": "subtitles.blockspaceprogram.solar_panel_break",
+    "sounds": [{"name": "blockspaceprogram:ship/solar_panel/break", "attenuation_distance": 24}]
+  },
   "ship.explosion": {
     "subtitle": "subtitles.blockspaceprogram.ship_explosion",
     "sounds": ["blockspaceprogram:ship/explosion"]

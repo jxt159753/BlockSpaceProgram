@@ -162,7 +162,7 @@ public final class PartMeshRenderer {
             if (end > start) {
                 var nodeBlocks = blocks.subList(start, end);
                 var mesh = bake(nodeBlocks.size(), (cutout, translucent) ->
-                        bakeBlocks(view, nodeBlocks, false, cutout, translucent), false);
+                        bakeBlocks(view, nodeBlocks, BlockPos.ZERO, 1.0F, false, true, cutout, translucent), false);
                 meshes.add(new HandoffHullNode(index, mesh.cutout(), mesh.translucent()));
             }
             start = end;
@@ -227,7 +227,7 @@ public final class PartMeshRenderer {
                 .map(entry -> new BakedPart.StructureBlock(entry.getKey(), entry.getValue())).toList();
         // Offset the surface of the ghost so it is visible over the original block.
         var mesh = bake(blocks.size(), (cutout, translucent) ->
-                bakeBlocks(view, blocks, origin, 1.004F, false, cutout, translucent), false);
+                bakeBlocks(view, blocks, origin, 1.004F, false, false, cutout, translucent), false);
         return new BlockPreview(origin, mesh);
     }
 
@@ -265,7 +265,8 @@ public final class PartMeshRenderer {
             return getMesh(tank, 0, (cutout, translucent) -> ShellMesh.bakeTank(tank, cutout));
         }
         var geometry = part.geometry();
-        var key = new MeshKey(geometry, part.displayModel(), animatedLegs && !part.landingLegs().isEmpty());
+        var key = new MeshKey(geometry, part.displayModel(), animatedLegs
+                && (!part.landingLegs().isEmpty() || !part.solarPanels().isEmpty()));
         return getMesh(key, geometry.blocks().size(), (cutout, translucent) -> {
             if (key.displayModel().isPresent()) {
                 bakeDisplayModel(key.displayModel().get(), geometry.size(), new PoseStack(), cutout, translucent);
@@ -334,11 +335,11 @@ public final class PartMeshRenderer {
 
     private static void bakeBlocks(PartBlockView view, List<BakedPart.StructureBlock> blocks,
             boolean animatedLegs, VertexConsumer cutout, VertexConsumer translucent) {
-        bakeBlocks(view, blocks, BlockPos.ZERO, 1.0F, animatedLegs, cutout, translucent);
+        bakeBlocks(view, blocks, BlockPos.ZERO, 1.0F, animatedLegs, animatedLegs, cutout, translucent);
     }
 
     private static void bakeBlocks(BlockAndTintGetter view, List<BakedPart.StructureBlock> blocks, BlockPos origin, float scale,
-            boolean animatedLegs, VertexConsumer cutout, VertexConsumer translucent) {
+            boolean animatedLegs, boolean animatedPanels, VertexConsumer cutout, VertexConsumer translucent) {
         var dispatcher = Minecraft.getInstance().getBlockRenderer();
         PoseStack poses = new PoseStack();
         RandomSource random = RandomSource.create();
@@ -350,8 +351,14 @@ public final class PartMeshRenderer {
             }
             var pos = block.pos();
             var model = dispatcher.getBlockModel(state);
-            var data = animatedLegs && model instanceof LandingLegModel ? LandingLegModel.ANIMATED_LEG
-                    : model.getModelData(view, pos, state, ModelData.EMPTY);
+            var data = ModelData.EMPTY;
+            if (animatedLegs && model instanceof LandingLegModel) {
+                data = LandingLegModel.ANIMATED_LEG;
+            } else if (animatedPanels && model instanceof SolarPanelBlockModel) {
+                data = SolarPanelBlockModel.ANIMATED_PANEL;
+            } else {
+                data = model.getModelData(view, pos, state, data);
+            }
             random.setSeed(state.getSeed(pos));
             poses.pushPose();
             poses.translate(pos.getX() - origin.getX() + offset, pos.getY() - origin.getY() + offset, pos.getZ() - origin.getZ() + offset);

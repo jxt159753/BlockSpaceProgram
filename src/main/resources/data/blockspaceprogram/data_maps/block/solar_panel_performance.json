@@ -1,0 +1,10 @@
+{
+  "values": {
+    "blockspaceprogram:solar_panel": {
+      "power": 300,
+      "length": 3.0,
+      "deploy_time": 3.0,
+      "max_dynamic_pressure": 2000
+    }
+  }
+}

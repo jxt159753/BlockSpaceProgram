@@ -4,6 +4,7 @@
     "blockspaceprogram:command_seat",
     "blockspaceprogram:probe_core",
     "blockspaceprogram:battery",
+    "blockspaceprogram:solar_panel",
     "blockspaceprogram:radioisotope_generator",
     "blockspaceprogram:assembly_table",
     "blockspaceprogram:launch_pad",

@@ -490,6 +490,15 @@ public final class OrbitalRegion {
         return region != null && region.reference != null ? region : null;
     }
 
+    @Nullable Vec3 solarDirection(AssembledShipEntity ship, OrbitalSystem system, Vec3 position, double seconds) {
+        var region = regionFor(ship);
+        if (region == null) {
+            return null;
+        }
+        Vec3 absolute = system.absoluteState(region.reference, seconds).position().add(toInertial(position.subtract(region.origin)));
+        return OrbitalSunlight.inShadow(system, absolute, seconds) ? null : toLocal(OrbitalSunlight.SUN_DIRECTION);
+    }
+
     private void track(Region region, Entity entity, boolean independent) {
         var id = entity.getUUID();
         var previous = assignments.put(id, region);

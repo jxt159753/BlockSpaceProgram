@@ -91,6 +91,21 @@
 
 飞行时只有完好节点提供电力和扭矩。每个含指令座椅的完好节点再加一次服务端配置 `[flight].command_pod_wheel_torque` 和 `[flight].command_pod_wheel_power`。电池和核电池都可直接装进船体或烘焙进零件。 [飞行电力结算](flight.md#电力)
 
+## 太阳能板性能
+
+`data/blockspaceprogram/data_maps/block/solar_panel_performance.json` 以方块 ID 为键，并同步到客户端。内置方块 `blockspaceprogram:solar_panel` 的干质量为 15 kg，耐热温度为 800 K，耐冲击速度为 4 m/s。这三个值由 `part_properties` 提供。
+
+| 字段 | 默认值 | 含义 |
+| --- | ---: | --- |
+| `power` | 300 | 单块全展开、正对阳光且无遮挡时的功率，单位 W |
+| `length` | 3.0 | 翼面从铰链伸出的长度，单位 m |
+| `deploy_time` | 3.0 | 完整收起或展开所需时间，单位 s |
+| `max_dynamic_pressure` | 2,000 | 收放途中或展开时允许的最大动压，单位 Pa |
+
+长度和收放时间须大于 0。功率和动压上限可取 0。翼宽为 1 m。烘焙零件的翼宽和长度随零件规格缩放，额定功率沿用烘焙时的值。
+
+烘焙和船体组装把朝向、几何和性能写入节点的 `solar_panels` 列表。成品模板也可填写此列表。每项的 `root` 是未缩放坐标中的翼根，`facing` 指向翼面伸出的方向，`axis` 是翼面法向轴，`performance` 填写上表中的字段。法向轴须与伸出方向垂直。数据包重载会更新物品提示，新建的节点使用新数值。已保存的节点沿用制作时的数值。 [太阳能发电](flight.md#太阳能板)
+
 ## 无人控制核心
 
 `blockspaceprogram:probe_core` 默认干质量为 10 kg，耐热温度为 800 K，耐冲击速度为 7 m/s。内置电量为 20,000 J。反作用轮的扭矩为 500 N·m，满出力功率为 25 W。远程驾驶期间另有 `control_power`，默认 20 W。

@@ -74,6 +74,8 @@ public final class AssembledShipEntity extends Entity {
     private static final String SOFT_CAPTURE_PORTS = "soft_capture_ports";
     private static final String DOCKING_MASS = "docking_mass";
     private static final String RETRACTED_LEGS = "RetractedLandingLegs";
+    private static final String DEPLOYED_SOLAR_PANELS = "DeployedSolarPanels";
+    private static final String BROKEN_SOLAR_PANELS = "BrokenSolarPanels";
     private static final EntityDataAccessor<ItemStack> BLUEPRINT = SynchedEntityData.defineId(
             AssembledShipEntity.class, EntityDataSerializers.ITEM_STACK);
     private static final EntityDataAccessor<Byte> LAUNCH_ROTATION = SynchedEntityData.defineId(
@@ -556,6 +558,45 @@ public final class AssembledShipEntity extends Entity {
 
     public BitSet retractedLandingLegs() {
         return BitSet.valueOf(entityData.get(FLIGHT_EFFECTS).getLongArray(RETRACTED_LEGS));
+    }
+
+    public BitSet deployedSolarPanels() {
+        return BitSet.valueOf(entityData.get(FLIGHT_EFFECTS).getLongArray(DEPLOYED_SOLAR_PANELS));
+    }
+
+    public BitSet brokenSolarPanels() {
+        return BitSet.valueOf(entityData.get(FLIGHT_EFFECTS).getLongArray(BROKEN_SOLAR_PANELS));
+    }
+
+    static BitSet readDeployedSolarPanels(CompoundTag tag, @Nullable ShipDesign.SourceNodes source) {
+        var deployed = readNodeBits(tag, DEPLOYED_SOLAR_PANELS);
+        return source == null ? deployed : source.remap(deployed);
+    }
+
+    static BitSet readBrokenSolarPanels(CompoundTag tag, ShipDesign design) {
+        Tag saved = tag.get(BROKEN_SOLAR_PANELS);
+        int count = design.nodes().stream().mapToInt(node -> node.solarPanels().size()).sum();
+        // Discarded corrupt shell nodes have no panels, so their removal leaves these indices unchanged.
+        if (saved instanceof LongArrayTag array && array.size() <= Math.ceilDiv(count, Long.SIZE)) {
+            return BitSet.valueOf(array.getAsLongArray()).get(0, count);
+        }
+        if (saved != null) {
+            LOGGER.warn("Ignoring invalid solar panel breakage in saved ship data");
+        }
+        return new BitSet();
+    }
+
+    void setSolarPanels(BitSet deployed, BitSet broken) {
+        var current = entityData.get(FLIGHT_EFFECTS);
+        long[] targets = deployed.toLongArray();
+        long[] damage = broken.toLongArray();
+        if (!Arrays.equals(current.getLongArray(DEPLOYED_SOLAR_PANELS), targets)
+                || !Arrays.equals(current.getLongArray(BROKEN_SOLAR_PANELS), damage)) {
+            var next = current.copy();
+            next.putLongArray(DEPLOYED_SOLAR_PANELS, targets);
+            next.putLongArray(BROKEN_SOLAR_PANELS, damage);
+            entityData.set(FLIGHT_EFFECTS, next);
+        }
     }
 
     void setRetractedLandingLegs(BitSet retracted) {
@@ -1341,6 +1382,9 @@ public final class AssembledShipEntity extends Entity {
             var damage = readDamagedParts(tag);
             setDamagedParts(source == null ? damage : source.remap(damage));
             setRetractedLandingLegs(readRetractedLandingLegs(tag, source));
+            if (layout != null) {
+                setSolarPanels(readDeployedSolarPanels(tag, source), readBrokenSolarPanels(tag, layout));
+            }
             debrisSince = tag.contains("DebrisSince") ? tag.getLong("DebrisSince") : -1;
         }
     }
@@ -1360,6 +1404,13 @@ public final class AssembledShipEntity extends Entity {
             milestones.write(tag);
             tag.putLongArray(DAMAGE, entityData.get(DAMAGED_PARTS).getLongArray(DAMAGE));
             tag.putLongArray(RETRACTED_LEGS, entityData.get(FLIGHT_EFFECTS).getLongArray(RETRACTED_LEGS));
+            var effects = entityData.get(FLIGHT_EFFECTS);
+            if (effects.contains(DEPLOYED_SOLAR_PANELS)) {
+                tag.putLongArray(DEPLOYED_SOLAR_PANELS, effects.getLongArray(DEPLOYED_SOLAR_PANELS));
+            }
+            if (effects.contains(BROKEN_SOLAR_PANELS)) {
+                tag.putLongArray(BROKEN_SOLAR_PANELS, effects.getLongArray(BROKEN_SOLAR_PANELS));
+            }
             if (activeStage() >= -1) {
                 tag.putInt("FlightStage", activeStage());
             }

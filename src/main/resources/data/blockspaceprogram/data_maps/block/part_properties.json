@@ -67,6 +67,11 @@
       "electric_capacity": 200000.0,
       "heat_resistance": 800.0
     },
+    "blockspaceprogram:solar_panel": {
+      "mass": 15.0,
+      "heat_resistance": 800.0,
+      "impact_resistance": 4.0
+    },
     "blockspaceprogram:radioisotope_generator": {
       "mass": 80.0,
       "generator_power": 100.0,

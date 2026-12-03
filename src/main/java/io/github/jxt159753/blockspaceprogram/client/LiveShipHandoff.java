@@ -71,6 +71,7 @@ public final class LiveShipHandoff {
     private final int[] lights;
     private @Nullable PartMeshRenderer.HandoffHull hull;
     private final EnginePlumeRenderer.Visuals plumes;
+    private final SolarPanelModel.Visuals solarPanels;
     private final @Nullable FlightInstrumentSnapshot hud;
     private final @Nullable ShipFlightClient.Hud legacyHud;
     private final Quaterniondc pilotToShip;
@@ -126,6 +127,7 @@ public final class LiveShipHandoff {
         focus = new Vector3d(eyeOffset).fma(Math.max(0, zoom), forward);
         lights = new int[design.nodes().size()];
         plumes = EnginePlumeRenderer.Visuals.capture(ship);
+        solarPanels = SableSolarPanelRenderer.visuals(ship, design, source.partialTick());
         hud = payload.marker().seated()
                 ? FlightInstrumentSnapshot.capture(ship, game.level, ship.isPilot(game.player), source.partialTick()) : null;
         legacyHud = payload.marker().seated() ? ShipFlightClient.Hud.capture(ship, game.level, source.partialTick()) : null;
@@ -412,6 +414,7 @@ public final class LiveShipHandoff {
             hull.render(stack, buffers, lights);
         }
         PartRenderingClient.renderShipParts(design, damage, stack, buffers, true, index -> lights[index]);
+        solarPanels.render(damage, SableSolarPanelRenderer.time(), stack, buffers, index -> lights[index]);
         if (!shadow) {
             var ship = destination();
             var visuals = ship != null && ship.isFlyingShip() ? EnginePlumeRenderer.Visuals.capture(ship) : plumes;

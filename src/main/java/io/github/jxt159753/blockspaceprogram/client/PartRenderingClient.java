@@ -176,7 +176,7 @@ public final class PartRenderingClient {
                 double cameraX, double cameraY, double cameraZ) {
             var design = entity.design();
             if (entity.isFlyingShip() && design != null && ModList.get().isLoaded("sable")
-                    && (design.hasHull() || ReentryFlameRenderer.active(entity))) {
+                    && (design.hasHull() || ReentryFlameRenderer.active(entity) || SableSolarPanelRenderer.hasWings(entity))) {
                 var visible = SableShipRendering.shouldRender(entity, design, frustum, cameraX, cameraY, cameraZ);
                 if (visible != null) {
                     return visible;
@@ -210,6 +210,9 @@ public final class PartRenderingClient {
                 }
                 renderShipParts(design, entity.damagedParts(), poses, buffers, flying, index -> sable
                         ? SableShipRendering.partLight(entity, design.nodes().get(index), partialTick, light) : light);
+                if (sable) {
+                    SableSolarPanelRenderer.render(entity, design, partialTick, poses, buffers, light);
+                }
                 if (flying) {
                     ReentryFlameRenderer.render(entity, design, partialTick, poses, buffers);
                     EnginePlumeRenderer.render(entity, design, partialTick, poses, buffers);

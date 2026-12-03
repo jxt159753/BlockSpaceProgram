@@ -47,6 +47,7 @@ public record BakedPart(
         List<PartParachute> parachutes,
         List<PartRcsThruster> rcs,
         List<PartLandingLeg> landingLegs,
+        List<PartSolarPanel> solarPanels,
         Optional<ProceduralTank> proceduralTank) {
 
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -72,7 +73,8 @@ public record BakedPart(
             ComponentSerialization.CODEC.optionalFieldOf("name").forGetter(BakedPart::name),
             PartParachute.CODEC.listOf(0, MAX_BLOCKS).optionalFieldOf("parachutes", List.of()).forGetter(BakedPart::parachutes),
             PartRcsThruster.CODEC.listOf(0, MAX_RCS_OUTLETS).optionalFieldOf("rcs", List.of()).forGetter(BakedPart::rcs),
-            PartLandingLeg.CODEC.listOf(0, MAX_BLOCKS).optionalFieldOf("landing_legs", List.of()).forGetter(BakedPart::landingLegs)
+            PartLandingLeg.CODEC.listOf(0, MAX_BLOCKS).optionalFieldOf("landing_legs", List.of()).forGetter(BakedPart::landingLegs),
+            PartSolarPanel.CODEC.listOf(0, MAX_BLOCKS).optionalFieldOf("solar_panels", List.of()).forGetter(BakedPart::solarPanels)
     ).apply(instance, BakedPart::fromSaved));
     private static final Codec<BakedPart> TANK_PART_CODEC = RecordCodecBuilder.create(instance -> instance.group(
             ProceduralTank.CODEC.fieldOf("procedural_tank").forGetter(part -> part.proceduralTank().orElseThrow()),
@@ -95,6 +97,8 @@ public record BakedPart(
             PartRcsThruster.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_RCS_OUTLETS));
     private static final StreamCodec<FriendlyByteBuf, List<PartLandingLeg>> LANDING_LEG_STREAM =
             PartLandingLeg.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_BLOCKS));
+    private static final StreamCodec<FriendlyByteBuf, List<PartSolarPanel>> SOLAR_PANEL_STREAM =
+            PartSolarPanel.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_BLOCKS));
     private static final StreamCodec<FriendlyByteBuf, List<PartLandingLeg>> LEGACY_LANDING_LEG_STREAM =
             ByteBufCodecs.<FriendlyByteBuf, PartLandingLeg>list(MAX_BLOCKS).apply(
                     StreamCodec.of((buffer, leg) -> {
@@ -108,6 +112,7 @@ public record BakedPart(
     private static final int LANDING_LEG_FIELDS = 1 << 14;
     private static final int LANDING_LEG_GEOMETRY_FIELDS = 1 << 15;
     private static final int PROCEDURAL_TANK_FIELDS = 1 << 16;
+    private static final int SOLAR_PANEL_FIELDS = 1 << 17;
     private static final StreamCodec<ByteBuf, Optional<ResourceLocation>> DISPLAY_MODEL_STREAM =
             ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC);
     private static final StreamCodec<ByteBuf, ProceduralTank> PROCEDURAL_TANK_STREAM =
@@ -124,9 +129,11 @@ public record BakedPart(
         boolean hasRcs = !part.rcs().isEmpty();
         boolean hasExitAreas = part.engines().stream().anyMatch(engine -> engine.exitArea() != PartEngine.DEFAULT_EXIT_AREA);
         boolean hasLandingLegs = !part.landingLegs().isEmpty();
+        boolean hasSolarPanels = !part.solarPanels().isEmpty();
         buffer.writeVarInt(part.blocks().size() | (hasTemplateFields ? TEMPLATE_FIELDS : 0)
                 | (hasParachutes ? PARACHUTE_FIELDS : 0) | (hasRcs ? RCS_FIELDS : 0)
-                | (hasExitAreas ? ENGINE_AREA_FIELDS : 0) | (hasLandingLegs ? LANDING_LEG_GEOMETRY_FIELDS : 0));
+                | (hasExitAreas ? ENGINE_AREA_FIELDS : 0) | (hasLandingLegs ? LANDING_LEG_GEOMETRY_FIELDS : 0)
+                | (hasSolarPanels ? SOLAR_PANEL_FIELDS : 0));
         for (StructureBlock block : part.blocks()) {
             BlockPos pos = block.pos();
             buffer.writeShort(pos.getX() | pos.getY() << 4 | pos.getZ() << 8);
@@ -156,6 +163,9 @@ public record BakedPart(
         if (hasLandingLegs) {
             LANDING_LEG_STREAM.encode(buffer, part.landingLegs());
         }
+        if (hasSolarPanels) {
+            SOLAR_PANEL_STREAM.encode(buffer, part.solarPanels());
+        }
     }, buffer -> {
         int header = buffer.readVarInt();
         if (header == PROCEDURAL_TANK_FIELDS) {
@@ -168,7 +178,7 @@ public record BakedPart(
         boolean hasLandingLegs = (header & LANDING_LEG_GEOMETRY_FIELDS) != 0;
         boolean hasLegacyLegs = (header & LANDING_LEG_FIELDS) != 0;
         int size = header & ~(TEMPLATE_FIELDS | PARACHUTE_FIELDS | RCS_FIELDS | ENGINE_AREA_FIELDS
-                | LANDING_LEG_FIELDS | LANDING_LEG_GEOMETRY_FIELDS);
+                | LANDING_LEG_FIELDS | LANDING_LEG_GEOMETRY_FIELDS | SOLAR_PANEL_FIELDS);
         if (size < 1 || size > MAX_BLOCKS) {
             throw new DecoderException("Invalid baked geometry size: " + size);
         }
@@ -188,7 +198,8 @@ public record BakedPart(
                 hasParachutes ? PARACHUTE_STREAM.decode(buffer) : List.of(),
                 hasRcs ? RCS_STREAM.decode(buffer) : List.of(),
                 hasLandingLegs ? LANDING_LEG_STREAM.decode(buffer)
-                        : hasLegacyLegs ? LEGACY_LANDING_LEG_STREAM.decode(buffer) : List.of());
+                        : hasLegacyLegs ? LEGACY_LANDING_LEG_STREAM.decode(buffer) : List.of(),
+                (header & SOLAR_PANEL_FIELDS) != 0 ? SOLAR_PANEL_STREAM.decode(buffer) : List.of());
     });
 
     public BakedPart {
@@ -203,22 +214,32 @@ public record BakedPart(
         parachutes = List.copyOf(parachutes);
         rcs = List.copyOf(rcs);
         landingLegs = List.copyOf(landingLegs);
+        solarPanels = List.copyOf(solarPanels);
     }
 
     static BakedPart tank(ProceduralTank tank, BlockPartProperties properties) {
         // Flight computes the tank's mass distribution from the collision cells at its installed pose.
         return new BakedPart(Geometry.EMPTY, properties, tank.centerOfVolume(),
                 new InertiaTensor(0, 0, 0, 0, 0, 0), Set.of(PartType.FUEL_TANK), 1, List.of(), List.of(),
-                Optional.empty(), Optional.of(tank.name()), List.of(), List.of(), List.of(), Optional.of(tank));
+                Optional.empty(), Optional.of(tank.name()), List.of(), List.of(), List.of(), List.of(), Optional.of(tank));
     }
 
     private static BakedPart fromSaved(Geometry geometry, BlockPartProperties properties, Vec3 center,
             InertiaTensor inertia, Set<PartType> types, float scale, List<PartConnector> connectors,
             Optional<List<PartEngine>> engines, Optional<ResourceLocation> displayModel, Optional<Component> name,
-            List<PartParachute> parachutes, List<PartRcsThruster> rcs, List<PartLandingLeg> landingLegs) {
+            List<PartParachute> parachutes, List<PartRcsThruster> rcs, List<PartLandingLeg> landingLegs,
+            List<PartSolarPanel> solarPanels) {
         return new BakedPart(geometry, properties, center, inertia, types, scale, connectors,
                 engines.orElseGet(() -> legacyEngines(geometry, properties, types)),
-                displayModel, name, parachutes, rcs, landingLegs);
+                displayModel, name, parachutes, rcs, landingLegs, solarPanels);
+    }
+
+    public BakedPart(Geometry geometry, BlockPartProperties properties, Vec3 centerOfMass, InertiaTensor inertia,
+            Set<PartType> types, float scale, List<PartConnector> connectors, List<PartEngine> engines,
+            Optional<ResourceLocation> displayModel, Optional<Component> name, List<PartParachute> parachutes,
+            List<PartRcsThruster> rcs, List<PartLandingLeg> landingLegs, List<PartSolarPanel> solarPanels) {
+        this(geometry, properties, centerOfMass, inertia, types, scale, connectors, engines, displayModel, name,
+                parachutes, rcs, landingLegs, solarPanels, Optional.empty());
     }
 
     public BakedPart(Geometry geometry, BlockPartProperties properties, Vec3 centerOfMass, InertiaTensor inertia,
@@ -226,7 +247,7 @@ public record BakedPart(
             Optional<ResourceLocation> displayModel, Optional<Component> name, List<PartParachute> parachutes,
             List<PartRcsThruster> rcs, List<PartLandingLeg> landingLegs) {
         this(geometry, properties, centerOfMass, inertia, types, scale, connectors, engines, displayModel, name,
-                parachutes, rcs, landingLegs, Optional.empty());
+                parachutes, rcs, landingLegs, List.of());
     }
 
     public BakedPart(Geometry geometry, BlockPartProperties properties, Vec3 centerOfMass, InertiaTensor inertia,
@@ -292,7 +313,7 @@ public record BakedPart(
             return this;
         }
         return new BakedPart(geometry, properties, centerOfMass, inertia, types, newScale, connectors, engines,
-                displayModel, name, parachutes, rcs, landingLegs);
+                displayModel, name, parachutes, rcs, landingLegs, solarPanels);
     }
 
     private static float migrateScale(float scale) {
@@ -356,7 +377,7 @@ public record BakedPart(
         return PartSummary.calculate(blocks, rcsProfiles).map(summary ->
                 new BakedPart(geometry, summary.properties(), summary.centerOfMass(), summary.inertia(), summary.types(),
                         scale, connectors, summary.engines(), Optional.empty(), Optional.empty(),
-                        summary.parachutes(), summary.rcs(), summary.landingLegs()));
+                        summary.parachutes(), summary.rcs(), summary.landingLegs(), summary.solarPanels()));
     }
 
     public record StructureBlock(BlockPos pos, BlockState state) {

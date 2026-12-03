@@ -261,6 +261,7 @@ public final class OrbitalSavedData extends SavedData {
         }
         checkCharge.clear();
         var candidates = activeShips.iterator();
+        var previousConics = new HashMap<UUID, Orbit>();
         while (candidates.hasNext()) {
             UUID id = candidates.next();
             OrbitingShip ship = ships.get(id);
@@ -276,6 +277,9 @@ public final class OrbitalSavedData extends SavedData {
                 Orbit next = system.advance(ship.orbit(), from, to, (before, after) ->
                         crossings.add(ShipOrbitEvent.soiChanged(ship, registries, before, after)));
                 advanced = next == ship.orbit() ? ship : ship.withOrbit(next);
+                if (advanced != ship && charging.containsKey(id)) {
+                    previousConics.put(id, ship.orbit());
+                }
             }
             if (advanced != ship) {
                 ships.put(id, advanced);
@@ -287,14 +291,28 @@ public final class OrbitalSavedData extends SavedData {
         }
         double seconds = ticks / (double) TICKS_PER_SECOND;
         boolean publishCharge = fromTick / TICKS_PER_SECOND != orbitTicks / TICKS_PER_SECOND;
+        OrbitalSunlight.Samples sunlight = null;
         var batteries = charging.entrySet().iterator();
         while (seconds > 0 && batteries.hasNext()) {
             var entry = batteries.next();
             var ship = ships.get(entry.getKey());
+            var snapshot = entry.getValue();
+            double solar = 0;
+            if (snapshot.hasSolarPower()) {
+                if (sunlight == null) {
+                    sunlight = new OrbitalSunlight.Samples(system, from, to);
+                }
+                var previous = previousConics.get(ship.id());
+                solar = sunlight.averagePower(snapshot, ship,
+                        previous == null ? time -> system.absoluteState(ship.orbit(), time) : system.forecast(previous, from, to));
+            }
+            if (solar == 0 && snapshot.propulsion().generation() == 0) {
+                continue;
+            }
             var updated = ship.shipData();
-            entry.getValue().charge(updated, seconds);
+            snapshot.charge(updated, seconds, solar);
             ships.put(ship.id(), ship.withShipData(updated));
-            boolean full = !entry.getValue().canCharge();
+            boolean full = !snapshot.canCharge();
             if (full || publishCharge) {
                 changes.add(ship.id());
             }
@@ -310,7 +328,11 @@ public final class OrbitalSavedData extends SavedData {
             long fromTick, List<ShipOrbitEvent> crossings, List<ManeuverFailure> failures) {
         var shipData = ship.shipData();
         var snapshot = OrbitalShipPropulsion.read(registries, shipData);
-        var burn = snapshot == null ? null : snapshot.startBurn();
+        double from = fromTick / (double) TICKS_PER_SECOND;
+        double to = orbitSeconds();
+        double solar = snapshot != null && snapshot.hasSolarPower()
+                ? OrbitalSunlight.averagePower(system, snapshot, ship, from, to, system.forecast(ship.orbit(), from, to)) : 0;
+        var burn = snapshot == null ? null : snapshot.startBurn(solar);
         BiConsumer<Orbit, Orbit> onCrossing = (before, after) -> {
             var remaining = burn == null ? new Propellant(0, 0) : new Propellant(burn.remainingFuel(), burn.remainingElectric());
             crossings.add(ShipOrbitEvent.soiChanged(ship.id(), ship.ownerId(), before, after, remaining));

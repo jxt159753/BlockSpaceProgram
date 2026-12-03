@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.client;
 import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
 import io.github.jxt159753.blockspaceprogram.orbit.CelestialBody;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalRegion;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSunlight;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSystem;
 import io.github.jxt159753.blockspaceprogram.orbit.PlanetFrame;
 import io.github.jxt159753.blockspaceprogram.sky.SkyNetworking.OrbitalView;
@@ -20,8 +21,6 @@ import org.jetbrains.annotations.Nullable;
 
 final class PlanetSkyProjection {
     static final Vec3 NORTH_POLE = new Vec3(0, 0, 1);
-    // M3 describes a planet and its satellite. Sunlight is parallel in this local system.
-    static final Vec3 SUN_DIRECTION = new Vec3(0, 1, 0);
     private static final int DAY_TICKS = 24_000;
 
     private PlanetSkyProjection() {}
@@ -66,8 +65,7 @@ final class PlanetSkyProjection {
 
     static Observer onSurface(OrbitalSystem system, CelestialBody body, PlanetFlightProperties properties, Vec3 camera,
                               double seconds) {
-        var frame = PlanetFrame.atDimension(system, body, properties.seaLevel(),
-                new Vec3(camera.x, Math.max(camera.y, properties.seaLevel()), camera.z), seconds);
+        var frame = OrbitalSunlight.surfaceFrame(system, body, properties.seaLevel(), camera, seconds);
         Vec3 center = system.bodyState(body.id(), seconds).position();
         return new Observer(center.add(frame.relativePosition()), frame.east(), frame.up(), frame.south());
     }
@@ -89,7 +87,7 @@ final class PlanetSkyProjection {
         // Sea level only sets the reported altitude. The local horizon depends on the radial direction.
         var surface = PlanetFrame.atOrbit(system, system.body(reference.center()), 0, relative, seconds);
         var rotation = OrbitalRegion.toInertialRotation().conjugate().mul(surface.dimensionToInertialRotation());
-        return new OrbitalLighting(surface.toDimensionDirection(SUN_DIRECTION), new Quaternionf(rotation));
+        return new OrbitalLighting(OrbitalSunlight.localSun(surface), new Quaternionf(rotation));
     }
 
     record HandoffCorrection(Vec3 translation, Quaterniond rotation) {

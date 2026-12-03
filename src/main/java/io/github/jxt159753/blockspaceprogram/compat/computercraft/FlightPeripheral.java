@@ -78,7 +78,7 @@ public final class FlightPeripheral implements IPeripheral {
         }
     }
 
-    @LuaFunction(mainThread = true)
+    @LuaFunction(value = {"getTelemetry", "getStatus"}, mainThread = true)
     public final Map<String, Object> getTelemetry() throws LuaException {
         var telemetry = orbitalControl().telemetry();
         if (telemetry == null) {
@@ -112,6 +112,8 @@ public final class FlightPeripheral implements IPeripheral {
         result.put("translation", vector(data.translation()));
         result.put("landed", data.landed());
         result.put("landing_legs", data.landingLegs().id());
+        result.put("solar_panels", data.solarPanels().id());
+        result.put("solar_panels_broken", data.solarPanelsBroken());
         var planet = data.planet();
         if (planet != null) {
             result.put("planet", Map.of("seaLevel", planet.seaLevel(), "radius", planet.radius(),
@@ -246,6 +248,11 @@ public final class FlightPeripheral implements IPeripheral {
     @LuaFunction(mainThread = true)
     public final boolean setLandingLegs(IComputerAccess computer, boolean deployed) throws LuaException {
         return commandFlight(computer).setLandingLegs(deployed);
+    }
+
+    @LuaFunction(mainThread = true)
+    public final boolean setSolarPanels(IComputerAccess computer, boolean deployed) throws LuaException {
+        return commandFlight(computer).setSolarPanels(deployed);
     }
 
     @LuaFunction(mainThread = true)

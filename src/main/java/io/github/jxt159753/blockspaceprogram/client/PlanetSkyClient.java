@@ -13,6 +13,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties.App
 import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties.Color;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSystem;
 import io.github.jxt159753.blockspaceprogram.orbit.PlanetFrame;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSunlight;
 import io.github.jxt159753.blockspaceprogram.sky.SkyNetworking.OrbitalView;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -238,7 +239,7 @@ public final class PlanetSkyClient {
         }
         var observer = PlanetSkyProjection.onSurface(system, body, properties, camera.getPosition(),
                 ClientOrbitalState.orbitSeconds(partialTick));
-        return observer.toLocal(PlanetSkyProjection.SUN_DIRECTION);
+        return observer.toLocal(OrbitalSunlight.SUN_DIRECTION);
     }
 
     @Nullable
@@ -350,7 +351,7 @@ public final class PlanetSkyClient {
             double angle = level.getSunAngle(partialTick);
             sun = new Vec3(-Math.sin(angle), Math.cos(angle), 0);
         } else {
-            sun = observer.toLocal(PlanetSkyProjection.SUN_DIRECTION);
+            sun = observer.toLocal(OrbitalSunlight.SUN_DIRECTION);
         }
         Vec3 pole = observer == null ? new Vec3(0, 0, -1) : observer.toLocal(PlanetSkyProjection.NORTH_POLE);
         float weatherWeight = weatherWeight(level, position.y);
@@ -452,7 +453,7 @@ public final class PlanetSkyClient {
         if (shader == null) {
             return false;
         }
-        setView(clipToWorld, width, height, PlanetSkyProjection.SUN_DIRECTION, PlanetSkyProjection.NORTH_POLE,
+        setView(clipToWorld, width, height, OrbitalSunlight.SUN_DIRECTION, PlanetSkyProjection.NORTH_POLE,
                 seconds, 0, 0, 0, 0, -1);
         shader.safeGetUniform("NightSideBrightness").set(nightSideBrightness);
         return true;

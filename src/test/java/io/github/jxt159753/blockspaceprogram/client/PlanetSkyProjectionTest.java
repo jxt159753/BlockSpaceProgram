@@ -8,6 +8,7 @@ import io.github.jxt159753.blockspaceprogram.orbit.Orbit;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitElements;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalRegion;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalState;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSunlight;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSystem;
 import io.github.jxt159753.blockspaceprogram.orbit.PlanetFrame;
 import io.github.jxt159753.blockspaceprogram.sky.SkyNetworking.OrbitalView;
@@ -99,7 +100,7 @@ public class PlanetSkyProjectionTest {
                 var view = new OrbitalView(ResourceLocation.parse("blockspaceprogram:orbital_space"),
                         origin, Optional.of(reference));
                 var lighting = PlanetSkyProjection.orbitalLighting(M3, view, origin.add(offset), seconds);
-                var expectedSun = frame.toDimensionDirection(PlanetSkyProjection.SUN_DIRECTION);
+                var expectedSun = frame.toDimensionDirection(OrbitalSunlight.SUN_DIRECTION);
                 assertVector(expectedSun, lighting.localSun());
                 assertEquals(PlanetSkyProjection.vanillaDayTime(42_000, expectedSun),
                         PlanetSkyProjection.vanillaDayTime(42_000, lighting.localSun()));
@@ -136,7 +137,7 @@ public class PlanetSkyProjectionTest {
     }
 
     private static Vec3 localSun(Vec3 camera, double seconds) {
-        return surface(camera, seconds).toLocal(PlanetSkyProjection.SUN_DIRECTION);
+        return surface(camera, seconds).toLocal(OrbitalSunlight.SUN_DIRECTION);
     }
 
     private static void assertVector(Vec3 expected, Vec3 actual) {

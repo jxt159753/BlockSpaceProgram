@@ -24,7 +24,7 @@ import org.joml.Vector3dc;
 /** Properties fixed when a structure becomes a part or a hull node, in its local block coordinates. */
 public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, InertiaTensor inertia, Set<PartType> types,
         List<PartEngine> engines, List<PartParachute> parachutes, List<PartRcsThruster> rcs, List<TankCavity> fuelCavities,
-        List<PartLandingLeg> landingLegs) {
+        List<PartLandingLeg> landingLegs, List<PartSolarPanel> solarPanels) {
     public static final Codec<PartSummary> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             BlockPartProperties.CODEC.fieldOf("properties").forGetter(PartSummary::properties),
             Vec3.CODEC.fieldOf("center_of_mass").forGetter(PartSummary::centerOfMass),
@@ -35,7 +35,8 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
             PartParachute.CODEC.listOf().optionalFieldOf("parachutes", List.of()).forGetter(PartSummary::parachutes),
             PartRcsThruster.CODEC.listOf().optionalFieldOf("rcs", List.of()).forGetter(PartSummary::rcs),
             TankCavity.CODEC.listOf().optionalFieldOf("fuel_cavities", List.of()).forGetter(PartSummary::fuelCavities),
-            PartLandingLeg.CODEC.listOf().optionalFieldOf("landing_legs", List.of()).forGetter(PartSummary::landingLegs)
+            PartLandingLeg.CODEC.listOf().optionalFieldOf("landing_legs", List.of()).forGetter(PartSummary::landingLegs),
+            PartSolarPanel.CODEC.listOf().optionalFieldOf("solar_panels", List.of()).forGetter(PartSummary::solarPanels)
     ).apply(instance, PartSummary::new));
 
     public PartSummary {
@@ -45,6 +46,7 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
         rcs = List.copyOf(rcs);
         fuelCavities = List.copyOf(fuelCavities);
         landingLegs = List.copyOf(landingLegs);
+        solarPanels = List.copyOf(solarPanels);
     }
 
     public static Optional<PartSummary> calculate(List<StructureBlock> blocks) {
@@ -171,7 +173,7 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
         return Optional.of(new PartSummary(properties, center, new InertiaTensor(xx, yy, zz, xy, xz, yz),
                 PartType.classify(blocks.stream().map(StructureBlock::state).toList(), !engines.isEmpty(),
                         !parachutes.isEmpty(), fuelCapacity.values().stream().anyMatch(capacity -> capacity > 0)),
-                engines, parachutes, rcs, cavities, PartLandingLeg.bake(blocks)));
+                engines, parachutes, rcs, cavities, PartLandingLeg.bake(blocks), PartSolarPanel.bake(blocks)));
     }
 
     static boolean finite(double... values) {
@@ -203,7 +205,10 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
                 fuelCavities.stream().map(cavity -> cavity.rotateYaw(pos ->
                         BlockPos.containing(rotate(axes, Vec3.atCenterOf(pos))))).toList(),
                 landingLegs.stream().map(leg -> new PartLandingLeg(rotate(axes, leg.anchor()),
-                        rotation.rotate(leg.down()), rotation.rotate(leg.facing()), leg.performance())).toList());
+                        rotation.rotate(leg.down()), rotation.rotate(leg.facing()), leg.performance())).toList(),
+                solarPanels.stream().map(panel -> new PartSolarPanel(rotate(axes, panel.root()),
+                        rotation.rotate(panel.facing()), rotation.rotate(PartSolarPanel.positive(panel.axis())).getAxis(),
+                        panel.performance())).toList());
     }
 
     private static PartEngine.Outlet rotate(Matrix3d axes, OctahedralGroup rotation, PartEngine.Outlet outlet) {

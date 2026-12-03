@@ -7,6 +7,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.ThrottleMode;
+import io.github.jxt159753.blockspaceprogram.assembly.SolarPanelDeployment;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSavedData.ManeuverResult;
 import java.util.Optional;
 import java.util.UUID;
@@ -54,7 +55,8 @@ public final class OrbitalFlightControl {
         var stored = onRails(data);
         if (stored != null) {
             var snapshot = OrbitalShipPropulsion.read(server.registryAccess(), stored.shipData());
-            return snapshot == null ? null : snapshot.power(data.powerDemand(shipId));
+            return snapshot == null ? null : snapshot.power(data.powerDemand(shipId),
+                    OrbitalSunlight.powerAt(data.system(), stored, snapshot, data.orbitSeconds()));
         }
         var ship = AssembledShipEntity.findOwnedFlight(server, shipId, ownerId);
         return ship == null ? null : ship.flightControl().power();
@@ -146,7 +148,9 @@ public final class OrbitalFlightControl {
                 controls == null ? AttitudeMode.MANUAL : controls.attitudeMode(),
                 controls == null ? ThrottleMode.MANUAL : controls.throttleMode(), Vec3.ZERO, false,
                 profile == null ? null : profile.flight(), state.position().dot(state.velocity()) / radius, false, Vec3.ZERO,
-                snapshot == null ? ShipFlightControl.LandingLegStatus.RETRACTED : snapshot.landingLegs());
+                snapshot == null ? ShipFlightControl.LandingLegStatus.RETRACTED : snapshot.landingLegs(),
+                snapshot == null ? SolarPanelDeployment.Status.RETRACTED : snapshot.solarPanelsStatus(),
+                snapshot == null ? 0 : snapshot.brokenSolarPanels());
     }
 
     public record Telemetry(ShipFlightControl.Telemetry flight, @Nullable OrbitTelemetry orbit) {}
