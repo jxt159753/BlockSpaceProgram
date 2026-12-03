@@ -17,6 +17,7 @@ import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.MarkerKey;
 import io.github.jxt159753.blockspaceprogram.orbit.CelestialBody;
 import io.github.jxt159753.blockspaceprogram.orbit.ManeuverBudget;
 import io.github.jxt159753.blockspaceprogram.orbit.ManeuverNode;
+import io.github.jxt159753.blockspaceprogram.orbit.Orbit;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitVector;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalFlightControl.WarpResult;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast;
@@ -99,6 +100,7 @@ final class OrbitalMapScreen extends Screen {
     private Button shipButton;
     private Button targetButton;
     private Button focusShipButton;
+    private Button matchPlaneButton;
     private Button hohmannButton;
     private Button clearButton;
     private Button previousNode;
@@ -126,8 +128,12 @@ final class OrbitalMapScreen extends Screen {
     @Nullable private OrbitalMapForecast<ResourceLocation> forecast;
     @Nullable private OrbitalMapForecast<ResourceLocation> targetForecast;
     @Nullable private Approach approach;
+    @Nullable private ManeuverNode planeChange;
     @Nullable private OrbitalPlanner.TransferWindow window;
     @Nullable private Double phase;
+    private double relativeInclination;
+    @Nullable private Component planeBlocked;
+    @Nullable private Component transferBlocked;
     @Nullable private ManeuverResult feedback;
     @Nullable private Object lastMapClick;
     @Nullable private MarkerKey selectedMarker;
@@ -188,10 +194,10 @@ final class OrbitalMapScreen extends Screen {
             field.setResponder(value -> editComponent(index, value));
             fields[axis] = addWidget(field);
         }
-        hohmannButton = addPanelButton("hohmann_button", 0, this::planTransfer);
-        hohmannButton.setTooltip(Tooltip.create(text("hohmann_tip")));
-        executeButton = addPanelButton("execute_button", 1, () -> send(Optional.ofNullable(draft)));
-        cancelButton = addPanelButton("cancel_button", 1, () -> send(Optional.empty()));
+        matchPlaneButton = addPanelButton("match_plane_button", 0, () -> addPlannedNode(planeChange));
+        hohmannButton = addPanelButton("hohmann_button", 1, () -> addPlannedNode(window == null ? null : window.node()));
+        executeButton = addPanelButton("execute_button", 0, () -> send(Optional.ofNullable(draft)));
+        cancelButton = addPanelButton("cancel_button", 0, () -> send(Optional.empty()));
         addMapButton("overview", 0, BUTTON_Y, () -> scene.focus(null));
         focusShipButton = addMapButton("focus_ship", 1, BUTTON_Y, () -> scene.focus(new Contact(null, selectedShip)));
         addMapButton("focus_body", 2, BUTTON_Y, this::focusBody);
@@ -290,9 +296,8 @@ final class OrbitalMapScreen extends Screen {
         }
         shipButton.active = ships.size() > 1 || selected == null && !ships.isEmpty();
         focusShipButton.active = selected != null;
-        hohmannButton.active = armed == null && window != null
-                && window.node().seconds() <= now + ManeuverNode.MAX_LEAD_SECONDS && window.node().valid()
-                && canAdd(window.node().seconds());
+        updatePlanningButton(matchPlaneButton, planeChange, planeBlocked, "match_plane_tip", now);
+        updatePlanningButton(hohmannButton, window == null ? null : window.node(), transferBlocked, "hohmann_tip", now);
         clearButton.visible = previousNode.visible = nextNode.visible = selectedBurn != null;
         clearButton.active = armed == null && selectedBurn != null;
         int index = selectedBurn == null ? -1 : burns.indexOf(selectedBurn);
@@ -400,9 +405,7 @@ final class OrbitalMapScreen extends Screen {
                 : OrbitalMapForecast.calculate(destination, targetShip.isLive(),
                         OrbitalMapOrbits.maneuver(targetShip.maneuver().orElse(null)),
                         current == null ? OrbitVector.NORTH : current.normal(), now);
-        window = current == null || destination == null ? null : OrbitalPlanner.hohmann(system, selectedOrbit, targetOrbit, now);
-        phase = current == null || destination == null || window != null ? null
-                : OrbitalPlanner.circularPhase(system, selectedOrbit, targetOrbit, now);
+        updatePlanning(system, selectedOrbit, targetOrbit, now);
         approach = null;
         if (forecast != null) {
             if (targetBody != null) {
@@ -414,6 +417,79 @@ final class OrbitalMapScreen extends Screen {
                 approach = OrbitalMapForecast.closest(forecast.planned(), targetPath);
             }
         }
+    }
+
+    private void updatePlanning(OrbitalSystem system, @Nullable Orbit from, @Nullable Orbit targetOrbit, double now) {
+        planeChange = null;
+        window = null;
+        phase = null;
+        relativeInclination = Double.NaN;
+        if (from == null || targetOrbit == null) {
+            planeBlocked = transferBlocked = text(from == null ? "planning_no_ship_orbit" : "planning_no_target_orbit");
+            return;
+        }
+
+        double planningTime = Math.max(now, from.elements().epochSeconds());
+        double earliest = now + OrbitalPlanner.NODE_LEAD_SECONDS;
+        var last = burns.isEmpty() ? null : burns.getLast();
+        if (last != null && last.seconds() >= planningTime) {
+            var nodes = forecast.nodes();
+            var predicted = nodes.isEmpty() ? null : nodes.getLast();
+            var after = predicted == null || !predicted.burn().equals(last) ? null : predicted.after();
+            if (after == null || after.legs().isEmpty()) {
+                planeBlocked = transferBlocked = text("planning_no_post_burn_orbit");
+                return;
+            }
+            // Use the conic just after the burn. Later legs can already be inside another body's sphere of influence.
+            from = ((OrbitalMapOrbits) after.legs().getFirst().conic()).orbit();
+            planningTime = last.seconds();
+            earliest = Math.max(earliest, last.seconds() + MIN_NODE_GAP);
+        }
+        earliest = Math.max(earliest, planningTime);
+        relativeInclination = OrbitalPlanner.relativeInclination(from, targetOrbit);
+        if (!Double.isFinite(relativeInclination)) {
+            planeBlocked = transferBlocked = text("planning_different_center");
+            return;
+        }
+
+        planeChange = OrbitalPlanner.matchPlane(system, from, targetOrbit, earliest);
+        planeBlocked = planeChange != null ? null : relativeInclination < OrbitalPlanner.MIN_PLANE_CHANGE_INCLINATION
+                ? text("match_plane_aligned") : text("match_plane_no_crossing");
+        transferBlocked = switch (OrbitalPlanner.transferEligibility(from, targetOrbit)) {
+            case DIFFERENT_CENTER -> text("planning_different_center");
+            case SHIP_ECCENTRICITY -> text("hohmann_ship_eccentricity", number(from.elements().eccentricity(), 3));
+            case TARGET_ECCENTRICITY -> text("hohmann_target_eccentricity", number(targetOrbit.elements().eccentricity(), 3));
+            case INCLINATION -> text("hohmann_inclination", number(Math.toDegrees(relativeInclination), 2));
+            case AXIS_SEPARATION -> text("hohmann_axis_separation",
+                    number(Math.abs(from.elements().semiMajorAxis() - targetOrbit.elements().semiMajorAxis()), 3));
+            case AVAILABLE -> null;
+        };
+        if (transferBlocked == null) {
+            window = OrbitalPlanner.hohmann(system, from, targetOrbit, planningTime, earliest);
+            if (window == null) {
+                phase = OrbitalPlanner.transferPhase(system, from, targetOrbit, planningTime);
+                transferBlocked = text("hohmann_no_window");
+            }
+        }
+    }
+
+    private void updatePlanningButton(Button button, @Nullable ManeuverNode node, @Nullable Component blocked,
+                                      String tooltip, double now) {
+        if (blocked == null && node != null) {
+            if (armed != null || awaitingServer || livePlan == null && draft != null) {
+                blocked = text("planning_single_node");
+            } else if (burns.size() >= MAX_NODES) {
+                blocked = text("planning_node_limit", MAX_NODES);
+            } else if (node.seconds() <= now || !canAdd(node.seconds())) {
+                blocked = text("planning_node_time");
+            } else if (node.seconds() > now + ManeuverNode.MAX_LEAD_SECONDS) {
+                blocked = text("planning_lead_limit", duration(node.seconds() - now));
+            } else if (!node.valid()) {
+                blocked = text("planning_delta_v_limit");
+            }
+        }
+        button.active = blocked == null && node != null;
+        button.setTooltip(Tooltip.create(blocked == null ? text(tooltip) : blocked));
     }
 
     @Override
@@ -461,6 +537,7 @@ final class OrbitalMapScreen extends Screen {
 
         layout.section("target_section", targetButton);
         drawTarget(layout, system, now);
+        layout.controls(BUTTON_HEIGHT, matchPlaneButton, hohmannButton);
 
         layout.section("node_section", previousNode, nextNode, clearButton);
         for (int index = 0; index < nodeRows.length; index++) {
@@ -473,7 +550,9 @@ final class OrbitalMapScreen extends Screen {
             }
         }
         drawNodeEditor(layout, now, selected);
-        layout.controls(BUTTON_HEIGHT, hohmannButton, executeButton, cancelButton);
+        if (executeButton.visible || cancelButton.visible) {
+            layout.controls(BUTTON_HEIGHT, executeButton, cancelButton);
+        }
         if (feedback != null) {
             layout.line(text("result." + feedback.name().toLowerCase(Locale.ROOT)), PLAN);
         }
@@ -521,6 +600,9 @@ final class OrbitalMapScreen extends Screen {
             return;
         }
         layout.line(target.label(), TARGET);
+        if (Double.isFinite(relativeInclination)) {
+            layout.line(text("relative_inclination", number(Math.toDegrees(relativeInclination), 2)), TARGET);
+        }
         if (window != null) {
             layout.line(text("phase", degrees(window.currentPhase()), degrees(window.departurePhase())), TARGET);
         } else if (phase != null) {
@@ -528,7 +610,7 @@ final class OrbitalMapScreen extends Screen {
         }
         if (approach != null) {
             var label = "closest";
-            if (!approach.contact() && target.body() != null && system.body(target.body()).orbit() != null
+            if (target.body() != null && system.body(target.body()).orbit() != null
                     && approach.distance() < system.sphereOfInfluence(target.body())) {
                 label = "encounter";
             }
@@ -962,9 +1044,9 @@ final class OrbitalMapScreen extends Screen {
         }
     }
 
-    private void planTransfer() {
-        if (window != null) {
-            changeNode(null, OrbitalMapOrbits.maneuver(window.node()));
+    private void addPlannedNode(@Nullable ManeuverNode node) {
+        if (node != null) {
+            changeNode(null, OrbitalMapOrbits.maneuver(node));
         }
     }
 

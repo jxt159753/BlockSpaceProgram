@@ -173,7 +173,7 @@ public class OrbitalMapForecastTest {
     }
 
     @Test
-    public void findsClosestPositionsAtTheSameTimeAndPhaseOnEqualOrbits() {
+    public void findsClosestPositionsAtTheSameTimeAndGatesPhaseByAxisSeparation() {
         var system = OrbitalSystem.legacy();
         var source = new OrbitalMapOrbits(system, homeOrbit(70_000, 0, 0, 0));
         var target = new OrbitalMapOrbits(system, homeOrbit(75_000, 0, 0, 0.3));
@@ -187,7 +187,8 @@ public class OrbitalMapForecastTest {
         assertEquals(target.absolute(approach.seconds()).position(), approach.targetPosition());
         assertTrue(approach.relativeSpeed() > 0);
         var sameRadius = homeOrbit(70_000, 0, 0, 0.6);
-        assertEquals(0.6, OrbitalPlanner.circularPhase(system, source.orbit(), sameRadius, 0), 1e-12);
+        assertEquals(0.3, OrbitalPlanner.transferPhase(system, source.orbit(), target.orbit(), 0), 1e-12);
+        assertNull(OrbitalPlanner.transferPhase(system, source.orbit(), sameRadius, 0));
         assertNull(OrbitalPlanner.hohmann(system, source.orbit(), sameRadius, 0));
     }
 
