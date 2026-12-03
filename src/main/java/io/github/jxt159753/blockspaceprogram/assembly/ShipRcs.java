@@ -63,8 +63,7 @@ public final class ShipRcs {
             double fuel = StagePerformance.fuelCapacity(node);
             groupFuel[groups[i]] += fuel;
             electric += StagePerformance.electricCapacity(node);
-            var properties = node.properties();
-            wheelTorque += (properties == null ? 0 : properties.wheelTorque()) + (node.isCommandPod() ? podTorque : 0);
+            wheelTorque += node.wheelTorque(podTorque);
             if (part == null) {
                 node.hull().forEach((pos, material) -> {
                     var world = node.hullOrigin().offset(pos);

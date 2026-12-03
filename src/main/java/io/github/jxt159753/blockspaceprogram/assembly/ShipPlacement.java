@@ -46,7 +46,7 @@ public final class ShipPlacement {
             return rejected(design, "connector_size");
         }
         if (design.nodes().isEmpty()) {
-            if (!part.types().contains(PartType.COMMAND_POD)) {
+            if (!PartType.hasCommandNode(part.types())) {
                 return rejected(design, "root");
             }
             Node root = Node.placed(part, PartPose.ROOT);

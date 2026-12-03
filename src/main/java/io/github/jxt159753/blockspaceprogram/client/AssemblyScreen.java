@@ -15,6 +15,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.StagePerformance;
 import io.github.jxt159753.blockspaceprogram.facility.Facility;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import io.github.jxt159753.blockspaceprogram.part.ParachutePerformance;
+import io.github.jxt159753.blockspaceprogram.part.PartTooltips;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
@@ -341,6 +342,10 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             var connector = incoming.connectors().get(request.partMarker());
             labels.addAll(font.split(text("preview_size", connector.scaledWidth(incoming.scale()),
                     connector.scaledHeight(incoming.scale())), maxWidth));
+        }
+        double torque = node.wheelTorque(ShipServerConfig.COMMAND_POD_WHEEL_TORQUE.get());
+        if (torque > 0) {
+            labels.addAll(font.split(PartTooltips.wheelTorque(torque), maxWidth));
         }
         int x = LEFT + 5;
         int y = viewTop + 5;

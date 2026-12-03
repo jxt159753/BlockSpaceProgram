@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "blockspaceprogram:block/probe_core" }
+  }
+}

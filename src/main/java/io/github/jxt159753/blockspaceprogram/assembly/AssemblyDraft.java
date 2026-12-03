@@ -19,7 +19,7 @@ public record AssemblyDraft(ShipDesign design, boolean loadFailed) {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final AssemblyDraft EMPTY = new AssemblyDraft(ShipDesign.EMPTY, false);
 
-    // Removing a hull branch can leave a layout without a command pod. It still belongs in the draft.
+    // Removing a hull branch can leave a layout without a command node. It still belongs in the draft.
     private static final Codec<ShipDesign> CODEC = Codec.either(ShipDesign.FLIGHT_CODEC,
             Codec.intRange(2, ShipDesign.MAX_STAGES).fieldOf("empty_stages").codec())
             .xmap(saved -> saved.map(Function.identity(), stages -> new ShipDesign(List.of(), List.of(), stages)),

@@ -61,7 +61,8 @@ final class ShipFlightState {
     private AeroProjection aerodynamics;
     private final ReentryHeating reentry;
     private final double weakestPart;
-    private final BitSet commandPods = new BitSet();
+    private final boolean debris;
+    private final BitSet seatedNodes = new BitSet();
     private final BitSet damagedParts;
     private final ShipLandingLegs landingLegs;
     private final BitSet pendingDamage = new BitSet();
@@ -171,8 +172,8 @@ final class ShipFlightState {
                 engines.add(new Engine(index, group, node.engineStage(), engine,
                         direction.toVector3f(), point.cross(direction).toVector3f()));
             }
-            if (node.isCommandPod()) {
-                commandPods.set(index);
+            if (ShipSeat.count(node) > 0) {
+                seatedNodes.set(index);
             }
         }
         committedFuel = fuel.clone();
@@ -196,8 +197,9 @@ final class ShipFlightState {
             }
         }
         cells.forEach((pos, cell) -> collisionBoxes.add(impactCellBox(pos, cell)));
-        int firstPod = commandPods.nextSetBit(0);
-        seat = firstPod < 0 ? Vec3.ZERO : seat(design, new ShipSeat(firstPod, 0));
+        debris = !design.hasCommandNode();
+        int firstSeatNode = seatedNodes.nextSetBit(0);
+        seat = firstSeatNode < 0 ? Vec3.ZERO : seat(design, new ShipSeat(firstSeatNode, 0));
         weakestPart = weakest;
         weakestHullSurface = Arrays.stream(hullResistance).min().orElse(Double.POSITIVE_INFINITY);
         updateWeakestHullImpact();
@@ -297,7 +299,7 @@ final class ShipFlightState {
         var up = root.pose().rotation().rotate(Direction.UP);
         Vec3 position = exposedSeat(design, marker, up);
         if (cabin.distanceToSqr(position) > 0.01
-                && design.nodes().stream().filter(ShipDesign.Node::isCommandPod).limit(2).count() == 2) {
+                && design.nodes().stream().filter(node -> ShipSeat.count(node) > 0).limit(2).count() == 2) {
             // Stacked pods can share a column. Move the covered seat to the closest exposed side.
             for (Direction side : Direction.values()) {
                 if (side.getAxis() != up.getAxis()) {
@@ -415,7 +417,7 @@ final class ShipFlightState {
     }
 
     boolean isDebris() {
-        return commandPods.isEmpty();
+        return debris;
     }
 
     int stage() {
@@ -491,7 +493,7 @@ final class ShipFlightState {
     }
 
     double wheelTorque() {
-        double torque = ShipServerConfig.COMMAND_POD_WHEEL_TORQUE.get() * ShipNodeBits.workingCount(commandPods, damagedParts);
+        double torque = ShipServerConfig.COMMAND_POD_WHEEL_TORQUE.get() * ShipNodeBits.workingCount(seatedNodes, damagedParts);
         for (int i = 0; i < partWheelTorque.length; i++) {
             if (!isDamaged(i)) {
                 torque += partWheelTorque[i];
