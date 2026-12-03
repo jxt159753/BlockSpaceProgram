@@ -49,6 +49,34 @@ public class SmoothTankLayoutTest {
     }
 
     @Test
+    public void hollowFairingLayersUseTheirOutlineAndTaperInsideTheWideLayer() {
+        var blocks = new HashMap<Cell, Tank>();
+        fill(blocks, 0, 0, 0, 5, 5, 0);
+        blocks.keySet().removeIf(cell -> cell.x() > 0 && cell.x() < 4 && cell.z() > 0 && cell.z() < 4);
+        fill(blocks, 0, 1, 0, 5, 5, 0);
+        fill(blocks, 1, 2, 1, 3, 3, 2);
+        blocks.put(new Cell(0, 0, 0), new Tank(3, true));
+        var fairing = SmoothTankLayout.findFairing(blocks).shells().getFirst();
+        assertEquals(List.of(true, false, false), fairing.layers().stream().map(SmoothTankLayout.Layer::hollow).toList());
+        assertEquals(List.of(3, 0, 2), fairing.layers().stream().map(SmoothTankLayout.Layer::color).toList());
+        assertEquals(List.of(new Ring(0, 2.5), new Ring(1, 2.5), new Ring(2, 1.5), new Ring(3, 1.5)),
+                fairing.profile().rings());
+        assertEquals(Problem.NOT_SQUARE, SmoothTankLayout.find(blocks).problems().get(new Cell(0, 0, 0)));
+
+        blocks.remove(new Cell(0, 0, 2));
+        assertEquals(Problem.NOT_SQUARE, SmoothTankLayout.findFairing(blocks).problems().get(new Cell(0, 0, 0)));
+    }
+
+    @Test
+    public void concentricOutlinesOnlyJoinWhenTheirPanelsTouchVertically() {
+        var blocks = new HashMap<Cell, Tank>();
+        fill(blocks, 0, 0, 0, 5, 5, 0);
+        fill(blocks, 1, 1, 1, 3, 3, 0);
+        blocks.keySet().removeIf(cell -> cell.y() == 0 && cell.x() > 0 && cell.x() < 4 && cell.z() > 0 && cell.z() < 4);
+        assertEquals(List.of(0, 1), SmoothTankLayout.findFairing(blocks).shells().stream().map(Shell::baseY).toList());
+    }
+
+    @Test
     public void evenWidthsShareAnAxisButTouchingOddAndEvenWidthsDoNot() {
         var blocks = new HashMap<Cell, Tank>();
         fill(blocks, 0, 0, 0, 4, 4, 0);

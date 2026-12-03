@@ -62,7 +62,7 @@ public final class FairingPanelModel extends BakedModelWrapper<BakedModel> {
         for (var side : SIDES) {
             int x = side.getStepX(), y = side.getStepY(), z = side.getStepZ();
             var neighbor = sample.state(x, y, z);
-            if (FairingPanelBlock.isPanel(neighbor)) {
+            if (sample.panel(x, y, z)) {
                 neighbors.put(side, profile(sample, x, y, z));
             } else if (neighbor.canOcclude() && Block.isShapeFullBlock(
                     neighbor.getFaceOcclusionShape(level, pos.relative(side), side.getOpposite()))) {
@@ -77,6 +77,9 @@ public final class FairingPanelModel extends BakedModelWrapper<BakedModel> {
     @Override
     public List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction side, RandomSource random,
             ModelData data, @Nullable RenderType renderType) {
+        if (state != null && FairingPanelBlock.isHidden(state)) {
+            return List.of();
+        }
         var quads = data.get(QUADS);
         if (quads == null) {
             return originalModel.getQuads(state, side, random, data, renderType);
@@ -185,12 +188,13 @@ public final class FairingPanelModel extends BakedModelWrapper<BakedModel> {
         }
 
         boolean panel(int x, int y, int z) {
-            return FairingPanelBlock.isPanel(state(x, y, z));
+            var state = state(x, y, z);
+            return FairingPanelBlock.isPanel(state) && !FairingPanelBlock.isHidden(state);
         }
 
         boolean rounded(int x, int y, int z) {
             var state = state(x, y, z);
-            return FairingPanelBlock.isPanel(state) && state.getValue(FairingPanelBlock.SHAPE) == Shape.ROUNDED;
+            return panel(x, y, z) && state.getValue(FairingPanelBlock.SHAPE) != Shape.SQUARE;
         }
 
         boolean absent(int x, int y, int z) {
@@ -200,7 +204,8 @@ public final class FairingPanelModel extends BakedModelWrapper<BakedModel> {
         FairingSlope.Neighborhood neighborhood(int x, int y, int z) {
             return (dx, dy, dz) -> {
                 var state = state(x + dx, y + dy, z + dz);
-                return FairingPanelBlock.isPanel(state) ? Cell.PANEL : state.isAir() ? Cell.AIR : Cell.OTHER;
+                return panel(x + dx, y + dy, z + dz) ? Cell.PANEL
+                        : state.isAir() || FairingPanelBlock.isHidden(state) ? Cell.AIR : Cell.OTHER;
             };
         }
 

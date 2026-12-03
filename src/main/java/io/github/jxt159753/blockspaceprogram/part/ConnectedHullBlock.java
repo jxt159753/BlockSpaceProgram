@@ -6,39 +6,51 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.ArrayDeque;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.DyeItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.BlockItemStateProperties;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.phys.BlockHitResult;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 import org.jetbrains.annotations.Nullable;
 
 public abstract class ConnectedHullBlock extends Block {
     public static final EnumProperty<Shape> SHAPE = EnumProperty.create("shape", Shape.class, Shape.SQUARE, Shape.ROUNDED);
+    public static final EnumProperty<Shape> SMOOTH_SHAPE = EnumProperty.create("shape", Shape.class);
     public static final EnumProperty<DyeColor> COLOR = EnumProperty.create("color", DyeColor.class);
     private static final Direction[] DIRECTIONS = Direction.values();
     private static final Direction[] HORIZONTAL = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
+    private static BiPredicate<Level, BlockPos> inSubLevel = (level, pos) -> false;
 
     private final String messagePrefix;
 
@@ -61,6 +73,70 @@ public abstract class ConnectedHullBlock extends Block {
         return state.getValue(((ConnectedHullBlock) state.getBlock()).shapeProperty());
     }
 
+    public static void setSubLevelLookup(BiPredicate<Level, BlockPos> lookup) {
+        inSubLevel = lookup;
+    }
+
+    public static boolean isHidden(BlockState state) {
+        return state.getBlock() instanceof ConnectedHullBlock && shape(state) == Shape.HIDDEN;
+    }
+
+    public static BlockState visibleState(BlockState state) {
+        return isHidden(state) ? state.setValue(SMOOTH_SHAPE, Shape.SMOOTH) : state;
+    }
+
+    public static void chunkLoaded(ChunkEvent.Load event) {
+        if (event.getLevel() instanceof ServerLevel level && event.getChunk() instanceof LevelChunk chunk) {
+            chunk.findBlocks(ConnectedHullBlock::isHidden, (pos, state) -> {
+                if (!inSubLevel.test(level, pos)) {
+                    level.scheduleTick(pos, state.getBlock(), 1);
+                }
+            });
+        }
+    }
+
+    @Override
+    protected RenderShape getRenderShape(BlockState state) {
+        return isHidden(state) ? RenderShape.INVISIBLE : RenderShape.MODEL;
+    }
+
+    @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState previous, boolean moving) {
+        if (level instanceof ServerLevel && isHidden(state) && !inSubLevel.test(level, pos)) {
+            // Recheck once the plot has finished registering its blocks.
+            level.scheduleTick(pos, this, 1);
+        }
+    }
+
+    @Override
+    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        if (isHidden(state) && !inSubLevel.test(level, pos)) {
+            level.setBlock(pos, visibleState(state), UPDATE_CLIENTS);
+        }
+    }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+        if (isHidden(state)) {
+            // A block-state item component can override the shape selected by getStateForPlacement.
+            level.setBlock(pos, visibleState(state), UPDATE_CLIENTS);
+        }
+    }
+
+    @Override
+    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
+        var stack = super.getCloneItemStack(level, pos, state);
+        if (shape(visibleState(state)) == Shape.SMOOTH) {
+            stack.set(DataComponents.BLOCK_STATE, BlockItemStateProperties.EMPTY.with(SMOOTH_SHAPE, Shape.SMOOTH));
+        }
+        return stack;
+    }
+
+    @Override
+    protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+        return super.getDrops(visibleState(state), params);
+    }
+
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         var state = defaultBlockState();
@@ -68,7 +144,7 @@ public abstract class ConnectedHullBlock extends Block {
             var clicked = context.getClickedPos().relative(context.getClickedFace().getOpposite());
             var neighbor = context.getLevel().getBlockState(clicked);
             if (inheritsAppearance(neighbor.getBlock())) {
-                var shape = shape(FuelTankBlock.visibleState(neighbor));
+                var shape = shape(visibleState(neighbor));
                 var property = shapeProperty();
                 return state.setValue(property, property.getPossibleValues().contains(shape) ? shape : Shape.ROUNDED)
                         .setValue(COLOR, neighbor.getValue(COLOR));
@@ -137,7 +213,7 @@ public abstract class ConnectedHullBlock extends Block {
     private static Shape nextShape(BlockState state) {
         return switch (shape(state)) {
             case SQUARE -> Shape.ROUNDED;
-            case ROUNDED -> state.hasProperty(FuelTankBlock.TANK_SHAPE) ? Shape.SMOOTH : Shape.SQUARE;
+            case ROUNDED -> state.hasProperty(SMOOTH_SHAPE) ? Shape.SMOOTH : Shape.SQUARE;
             case SMOOTH, HIDDEN -> Shape.SQUARE;
         };
     }

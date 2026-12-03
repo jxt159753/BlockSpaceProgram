@@ -108,6 +108,7 @@
   "tooltip.blockspaceprogram.fairing_panel": "Shields payloads under a fairing that jettisons in two halves.",
   "tooltip.blockspaceprogram.fairing_panel.usage.1": "Build the fairing on a single hull section.",
   "tooltip.blockspaceprogram.fairing_panel.usage.2": "Leave a gap between the panels and the payload.",
+  "tooltip.blockspaceprogram.fairing_panel.usage.3": "Use Shape mode on a ship wrench to make square layers smooth after assembly.",
   "tooltip.blockspaceprogram.fairing_base": "Builds a smooth two-piece fairing around the payload during ship assembly.",
   "tooltip.blockspaceprogram.fairing_base.usage.1": "Place one base at the center of the supporting deck, with the marked face up.",
   "tooltip.blockspaceprogram.fairing_base.usage.2": "Build the payload above the base. Choose the jettison direction in the assembly preview.",

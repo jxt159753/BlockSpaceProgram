@@ -70,6 +70,10 @@ public final class NoseConeLayout {
         return new Fit(marker.x() + 0.5, marker.y(), marker.z() + 0.5, 1, issue);
     }
 
+    public static boolean centered(int x, int z, double axisX, double axisZ) {
+        return Math.abs(x + 0.5 - axisX) <= 0.5 && Math.abs(z + 0.5 - axisZ) <= 0.5;
+    }
+
     public record Cell(int x, int y, int z) {}
 
     public record Fit(double x, int y, double z, double diameter, Issue issue) {}
@@ -108,7 +112,7 @@ public final class NoseConeLayout {
             }
             double x = minX + size / 2.0;
             double z = minZ + size / 2.0;
-            if (Math.abs(marker.x() + 0.5 - x) > 0.5 || Math.abs(marker.z() + 0.5 - z) > 0.5) {
+            if (!centered(marker.x(), marker.z(), x, z)) {
                 return fallback(marker, Issue.OFF_CENTER);
             }
             return new Fit(x, marker.y(), z, size, Issue.NONE);
