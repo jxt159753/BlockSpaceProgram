@@ -14,6 +14,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipRemoveEvent.Source;
 import io.github.jxt159753.blockspaceprogram.client.ClientOrbitalState;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapClient;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalRegionClient;
+import io.github.jxt159753.blockspaceprogram.client.OrbitalTimeWarpHud;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSavedData.ManeuverFailure;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSavedData.ManeuverResult;
 import io.netty.buffer.ByteBuf;
@@ -37,6 +38,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -48,6 +50,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.extensions.ICommonPacketListener;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -67,18 +70,21 @@ public final class OrbitalNetworking {
 
     public static void register(IEventBus modBus) {
         modBus.addListener(OrbitalNetworking::registerPayloads);
+        modBus.addListener(RemoteControlNetworking::register);
         NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onLevelLoad);
         NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onLogin);
         NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onLogout);
+        NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onStarted);
+        NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onStopping);
+        NeoForge.EVENT_BUS.addListener(OrbitalNetworking::beforeServerTick);
         NeoForge.EVENT_BUS.addListener(OrbitalNetworking::afterServerTick);
+        NeoForge.EVENT_BUS.addListener(OrbitalTimeWarp::register);
         NeoForge.EVENT_BUS.addListener(ShipOrbitCommands::register);
         ShipRemoval.setOrbitalCleanup((server, ship) -> OrbitalSavedData.get(server).remove(ship));
         if (ModList.get().isLoaded("sable")) {
             SableShipFlight.setOrbitClock(server -> OrbitalSavedData.get(server).orbitTicks());
             SableShipFlight.setOrbitalTargetResolver(OrbitalRendezvous::resolve);
-            NeoForge.EVENT_BUS.addListener(OrbitalTimeWarp::register);
             NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onDimensionChange);
-            NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onStopping);
         }
     }
 
@@ -109,6 +115,13 @@ public final class OrbitalNetworking {
                 (payload, context) -> OrbitalMapClient.receiveRemoval(payload.id(), payload.confirming(), payload.message()));
         registrar.playToClient(Clock.TYPE, Clock.CODEC,
                 (payload, context) -> ClientOrbitalState.receiveClock(payload.orbitTicks()));
+        registrar.optional().playToClient(WarpStatus.TYPE, WarpStatus.CODEC,
+                (payload, context) -> OrbitalTimeWarpHud.receive(payload.rate(), payload.actual()));
+        registrar.optional().playToServer(WarpShift.TYPE, WarpShift.CODEC, (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player) {
+                OrbitalTimeWarp.changeRate(player, payload.faster() ? 1 : -1);
+            }
+        });
         registrar.versioned("4").playToClient(ShipUpdate.TYPE, ShipUpdate.CODEC,
                 (payload, context) -> ClientOrbitalState.receiveShip(payload.id(), payload.ship()));
         registrar.versioned("4").playToClient(ManeuverFeedback.TYPE, ManeuverFeedback.CODEC,
@@ -143,6 +156,28 @@ public final class OrbitalNetworking {
 
     public static void sendReturnHome() {
         PacketDistributor.sendToServer(ReturnHomeRequest.INSTANCE);
+    }
+
+    static boolean seesStoredShip(ServerPlayer player, UUID id) {
+        var tracker = SHIP_TRACKERS.get(player.connection);
+        return tracker != null && tracker.contains(id);
+    }
+
+    public static boolean requestWarpShift(ICommonPacketListener connection, boolean faster) {
+        if (!NetworkRegistry.hasChannel(connection, WarpShift.TYPE.id())) {
+            return false;
+        }
+        PacketDistributor.sendToServer(new WarpShift(faster));
+        return true;
+    }
+
+    static void sendWarpStatus(MinecraftServer server, int rate, double actual) {
+        var status = new WarpStatus(rate, actual);
+        for (var player : server.getPlayerList().getPlayers()) {
+            if (NetworkRegistry.hasChannel(player.connection, WarpStatus.TYPE.id())) {
+                PacketDistributor.sendToPlayer(player, status);
+            }
+        }
     }
 
     private static void handleCommand(ServerPlayer player, ManeuverCommand command) {
@@ -188,7 +223,7 @@ public final class OrbitalNetworking {
                 return;
             }
             PacketDistributor.sendToPlayer(player, new Clock(data.orbitTicks()));
-            if (ModList.get().isLoaded("sable")) {
+            if (!RemoteControlSession.recoverOnLogin(player) && ModList.get().isLoaded("sable")) {
                 OrbitalRegion.get(player.serverLevel().getServer()).onLogin(player, data);
             }
         }
@@ -198,8 +233,13 @@ public final class OrbitalNetworking {
         if (event.getEntity() instanceof ServerPlayer player) {
             SHIP_TRACKERS.remove(player.connection);
             LIVE_TRAJECTORIES.remove(player.connection);
-            if (ModList.get().isLoaded("sable") && OrbitalRegion.inSpace(player)) {
-                var server = player.serverLevel().getServer();
+            var server = player.serverLevel().getServer();
+            if (server.isSingleplayerOwner(player.getGameProfile())) {
+                OrbitalSavedData.get(server).timeWarp().closeSession(server);
+            }
+            if (RemoteControlSession.active(player)) {
+                RemoteControlSession.detach(player);
+            } else if (ModList.get().isLoaded("sable") && OrbitalRegion.inSpace(player)) {
                 OrbitalRegion.get(server).onLogout(player, OrbitalSavedData.get(server));
             }
         }
@@ -211,22 +251,40 @@ public final class OrbitalNetworking {
         }
     }
 
+    private static void onStarted(ServerStartedEvent event) {
+        OrbitalTimeWarp.restoreOnReopen(event.getServer());
+    }
+
     private static void onStopping(ServerStoppingEvent event) {
         var server = event.getServer();
-        var space = server.getLevel(BlockSpaceProgram.ORBITAL_SPACE);
+        if (server.overworld() == null) {
+            return;
+        }
+        var data = OrbitalSavedData.get(server);
+        data.timeWarp().closeSession(server);
+        var space = ModList.get().isLoaded("sable") ? server.getLevel(BlockSpaceProgram.ORBITAL_SPACE) : null;
         if (space != null) {
-            OrbitalRegion.get(server).onStopping(space, OrbitalSavedData.get(server));
+            OrbitalRegion.get(server).onStopping(space, data);
+        }
+    }
+
+    private static void beforeServerTick(ServerTickEvent.Pre event) {
+        var server = event.getServer();
+        if (server.isSingleplayer()) {
+            OrbitalSavedData.get(server).timeWarp().checkSession(server);
         }
     }
 
     private static void afterServerTick(ServerTickEvent.Post event) {
         var server = event.getServer();
         OrbitalSavedData data = OrbitalSavedData.get(server);
+        var warp = data.timeWarp();
+        warp.checkSession(server);
         boolean sable = ModList.get().isLoaded("sable");
         var space = sable ? server.getLevel(BlockSpaceProgram.ORBITAL_SPACE) : null;
         var region = space == null ? null : OrbitalRegion.get(server);
         double previousSeconds = data.orbitSeconds();
-        int step = region == null ? 1 : region.timeWarp().nextStep(space, data);
+        int step = space == null ? 1 : warp.nextStep(space, data);
         boolean warped = step > 1;
         // Run listeners after committing the orbital updates and leaving the active-ship iterator.
         var advance = data.advanceTicks(server.registryAccess(), step);
@@ -237,6 +295,7 @@ public final class OrbitalNetworking {
         if (sable) {
             ShipOrbitHandoff.tick(server, data, previousSeconds, warped);
         }
+        warp.sampleClock(server, data.orbitTicks());
         var changes = data.takeChanges();
         OrbitalMilestones.onStoredChange(data, changes);
         var players = server.getPlayerList().getPlayers();
@@ -426,6 +485,29 @@ public final class OrbitalNetworking {
 
         @Override
         public Type<Clock> type() {
+            return TYPE;
+        }
+    }
+
+    record WarpStatus(int rate, double actual) implements CustomPacketPayload {
+        static final Type<WarpStatus> TYPE = payloadType("orbital_warp_status");
+        static final StreamCodec<ByteBuf, WarpStatus> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, WarpStatus::rate,
+                ByteBufCodecs.DOUBLE, WarpStatus::actual, WarpStatus::new);
+
+        @Override
+        public Type<WarpStatus> type() {
+            return TYPE;
+        }
+    }
+
+    private record WarpShift(boolean faster) implements CustomPacketPayload {
+        private static final Type<WarpShift> TYPE = payloadType("orbital_warp_shift");
+        private static final StreamCodec<ByteBuf, WarpShift> CODEC =
+                ByteBufCodecs.BOOL.map(WarpShift::new, WarpShift::faster);
+
+        @Override
+        public Type<WarpShift> type() {
             return TYPE;
         }
     }

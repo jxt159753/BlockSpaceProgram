@@ -30,6 +30,7 @@ public final class ShipServerConfig {
     static final ModConfigSpec.DoubleValue CARRY_MAX_SPEED;
     static final ModConfigSpec.DoubleValue CARRY_MAX_HEIGHT;
     public static final ModConfigSpec.BooleanValue ALLOW_RETURN_HOME;
+    public static final ModConfigSpec.BooleanValue ALLOW_REMOTE_CONTROL;
     public static final ModConfigSpec.IntValue MAX_HULL_BLOCKS;
     static final ModConfigSpec.DoubleValue AERO_TORQUE_MULTIPLIER;
     static final ModConfigSpec.DoubleValue DEFAULT_HEAT_RESISTANCE;
@@ -44,6 +45,7 @@ public final class ShipServerConfig {
     private static final ModConfigSpec.DoubleValue ORBIT_ENTRY_DISTANCE;
     private static final ModConfigSpec.DoubleValue ORBIT_EXIT_DISTANCE;
     private static final ModConfigSpec.DoubleValue ORBIT_ENTRY_SPEED;
+    private static final ModConfigSpec.IntValue BATCH_BUILD_MIN_HULL_BLOCKS;
     private static final ModConfigSpec.ConfigValue<String> STAR_SYSTEM_SPACING;
     private static final ModConfigSpec.ConfigValue<String> STAR_SYSTEM_SHAPE;
     private static final ModConfigSpec.ConfigValue<String> STAR_SYSTEM_SEED;
@@ -87,6 +89,8 @@ public final class ShipServerConfig {
                 .defineInRange("impact_penetration_seconds", 0.1, 0.0, 1.0);
         ALLOW_RETURN_HOME = builder.comment("Allow players in orbital space or on another celestial body to return to their respawn point.")
                 .define("allow_return_home", true);
+        ALLOW_REMOTE_CONTROL = builder.comment("Allow eligible players to take remote control of ships with a working probe core.")
+                .define("allow_remote_control", true);
         builder.pop();
         builder.push("wrench");
         CARRY_MAX_ACCELERATION = builder.comment("Maximum acceleration when carrying a ship, in metres per second squared.")
@@ -136,6 +140,9 @@ public final class ShipServerConfig {
                 .defineInRange("exitDistance", 1_200.0, 2.0, 4_001.0);
         ORBIT_ENTRY_SPEED = builder.comment("Maximum relative speed in metres per second for entry or merging orbital regions.")
                 .defineInRange("maxEntrySpeed", 40.0, 0.0, 1_000.0);
+        BATCH_BUILD_MIN_HULL_BLOCKS = builder.comment("Minimum hull blocks for batch construction during a crewed Overworld ascent into orbit.",
+                        "0 always uses per-block construction.")
+                .defineInRange("batchBuildMinHullBlocks", 3_000, 0, Integer.MAX_VALUE);
         builder.pop();
         FACILITY = new FacilityConfig(builder, BakedPart.MAX_BLOCKS);
         builder.comment("Star system settings only apply when creating a world.").push("star_system");
@@ -181,6 +188,10 @@ public final class ShipServerConfig {
 
     public static double orbitEntrySpeed() {
         return ORBIT_ENTRY_SPEED.get();
+    }
+
+    public static int batchBuildMinHullBlocks() {
+        return BATCH_BUILD_MIN_HULL_BLOCKS.get();
     }
 
     public static String starSystemSpacing() {

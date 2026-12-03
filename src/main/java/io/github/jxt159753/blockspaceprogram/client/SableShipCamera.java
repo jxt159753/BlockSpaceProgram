@@ -20,6 +20,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.gui.screens.ReceivingLevelScreen;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -231,9 +232,13 @@ public final class SableShipCamera {
                 ? vec(plot.renderPose(partialTick).position()) : null;
     }
 
-    static double rendezvousTick(ClientLevel level) {
+    static double rendezvousTick(ClientLevel level, float partialTick) {
         var container = SubLevelContainer.getContainer(level);
-        return container == null ? 0 : container.getInterpolation().mostRecentInterpolationTick;
+        if (container == null) {
+            return 0;
+        }
+        var timing = container.getInterpolation();
+        return Mth.lerp(partialTick, timing.lastInterpolationTick, timing.mostRecentInterpolationTick);
     }
 
     @Nullable

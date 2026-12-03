@@ -271,7 +271,7 @@ public final class BlockSpaceProgram {
     static {
         registerPartBlockItem(BAKING_TABLE, 2);
         registerPartBlockItem(COMMAND_SEAT, 2);
-        registerPartBlockItem(PROBE_CORE, 2);
+        registerPartBlockItem(PROBE_CORE, 3);
         registerPartBlockItem(ASSEMBLY_TABLE, 2);
         registerPartBlockItem(LAUNCH_PAD, 2);
         registerPartBlockItem(FLIGHT_TERMINAL, 2);

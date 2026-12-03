@@ -25,7 +25,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -42,14 +42,15 @@ public final class ClientRendezvous {
     private static final int VELOCITY_SAMPLES = 5;
     private static final int PING_INTERVAL = 5;
     private static final double HALF_TICK_SECONDS = 0.5 / OrbitalSavedData.TICKS_PER_SECOND;
-    private static final double MAX_POSE_LEAD_SECONDS = 0.15;
+    private static final double MAX_POSE_LEAD_SECONDS = 0.25;
     // Let the next contact update arrive when a tracked entity leaves local physics.
     private static final int CONTACT_GRACE_TICKS = 6;
     private static final Map<UUID, Contact> TARGETS = new HashMap<>();
     private static final Map<UUID, AssembledShipEntity> LOCAL_SHIPS = new HashMap<>();
     private static final ArrayDeque<Vec3> VELOCITIES = new ArrayDeque<>(VELOCITY_SAMPLES);
     private static final ArrayDeque<Double> ROUND_TRIPS = new ArrayDeque<>(VELOCITY_SAMPLES);
-    private static final AtomicLong ROUND_TRIP_NANOS = new AtomicLong();
+    private static final AtomicReference<Pong> PENDING_PONG = new AtomicReference<>();
+    @Nullable private static Pong pong;
     private static volatile long pingNanos;
     private static int pingTicks;
     private static double poseLeadSeconds;
@@ -69,7 +70,7 @@ public final class ClientRendezvous {
 
     public static void receivePing(RendezvousPing payload) {
         if (payload.sentNanos() == pingNanos) {
-            ROUND_TRIP_NANOS.set(System.nanoTime() - payload.sentNanos());
+            PENDING_PONG.set(new Pong(payload, System.nanoTime()));
         }
     }
 
@@ -78,12 +79,17 @@ public final class ClientRendezvous {
         limits = null;
         TARGETS.clear();
         LOCAL_SHIPS.clear();
+        resetClock();
+        resetSamples();
+    }
+
+    private static void resetClock() {
+        pingNanos = 0;
         ROUND_TRIPS.clear();
         poseLeadSeconds = 0;
-        ROUND_TRIP_NANOS.set(0);
-        pingNanos = 0;
+        PENDING_PONG.set(null);
+        pong = null;
         pingTicks = 0;
-        resetSamples();
     }
 
     @Nullable
@@ -108,6 +114,9 @@ public final class ClientRendezvous {
 
     static void tick(Minecraft game, @Nullable AssembledShipEntity ship, int cycles) {
         if (activeShip != ship) {
+            if (activeShip == null || ship == null || activeShip.level() != ship.level()) {
+                resetClock();
+            }
             if (activeShip != null && (ship == null || !activeShip.getUUID().equals(ship.getUUID()))) {
                 TARGETS.remove(activeShip.getUUID());
             }
@@ -165,7 +174,7 @@ public final class ClientRendezvous {
         if (lastSample != stamp) {
             Vec3 velocity = raw.velocity();
             if (raw.source() == Source.LOCAL) {
-                double tick = SableShipCamera.rendezvousTick(level);
+                double tick = SableShipCamera.rendezvousTick(level, 1);
                 if (previousLocalSeparation != null) {
                     double elapsed = tick - previousLocalTick;
                     if (elapsed >= 0 && elapsed < 0.25) {
@@ -190,21 +199,35 @@ public final class ClientRendezvous {
     }
 
     private static void updateLatency() {
-        long roundTrip = ROUND_TRIP_NANOS.getAndSet(0);
-        if (roundTrip > 0) {
+        var sample = PENDING_PONG.getAndSet(null);
+        if (sample != null && sample.payload().sentNanos() == pingNanos) {
+            pong = sample;
             pingNanos = 0;
             if (ROUND_TRIPS.size() == VELOCITY_SAMPLES) {
                 ROUND_TRIPS.removeFirst();
             }
-            ROUND_TRIPS.addLast(roundTrip * 0.5e-9);
+            ROUND_TRIPS.addLast(Math.max(0, sample.receivedNanos() - sample.payload().sentNanos()
+                    - sample.payload().serverWorkNanos()) * 0.5e-9);
             // The shortest recent round trip discounts queueing delays when projecting an interpolated pose.
             poseLeadSeconds = ROUND_TRIPS.stream().mapToDouble(Double::doubleValue).min().orElse(0);
         }
         if (++pingTicks >= PING_INTERVAL && (pingNanos == 0 || System.nanoTime() - pingNanos >= 1_000_000_000)) {
             pingTicks = 0;
             pingNanos = System.nanoTime();
-            PacketDistributor.sendToServer(new RendezvousPing(pingNanos));
+            PacketDistributor.sendToServer(new RendezvousPing(pingNanos, 0, 0, 0));
         }
+    }
+
+    private static double poseLead(ClientLevel level, float partialTick) {
+        double lead = poseLeadSeconds + HALF_TICK_SECONDS;
+        if (pong != null) {
+            double elapsed = (System.nanoTime() - pong.receivedNanos()) * 1e-9;
+            if (elapsed < 1 && pong.payload().tickRate() > 0) {
+                double now = pong.payload().serverTick() + (elapsed + poseLeadSeconds) * pong.payload().tickRate();
+                lead = (now - SableShipCamera.rendezvousTick(level, partialTick)) / OrbitalSavedData.TICKS_PER_SECOND;
+            }
+        }
+        return Math.clamp(lead, 0, MAX_POSE_LEAD_SECONDS);
     }
 
     private static void resetSamples() {
@@ -280,8 +303,7 @@ public final class ClientRendezvous {
         var peer = raw.peer();
         var wrapping = WorldWrapping.in(level);
         if (raw.source() == Source.LOCAL && peer != null) {
-            // Interpolated positions can fall anywhere within the preceding snapshot interval.
-            double lead = Math.min(poseLeadSeconds + HALF_TICK_SECONDS, MAX_POSE_LEAD_SECONDS);
+            double lead = poseLead(level, partialTick);
             own = own.extrapolate(lead);
             peer = peer.extrapolate(lead);
             separation = wrapping.delta(own.center(), peer.center());
@@ -402,6 +424,8 @@ public final class ClientRendezvous {
                             Source source) {}
 
     private record Candidate(UUID id, double distanceSquared) {}
+
+    private record Pong(RendezvousPing payload, long receivedNanos) {}
 
     private enum Source { LOCAL, CONTACT, ORBIT }
 }

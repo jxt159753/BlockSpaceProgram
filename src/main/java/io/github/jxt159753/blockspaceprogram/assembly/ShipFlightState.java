@@ -291,6 +291,9 @@ final class ShipFlightState {
 
     static Vec3 seat(ShipDesign design, ShipSeat seat) {
         var root = design.nodes().get(seat.node());
+        if (seat.isVirtual()) {
+            return root.point(Vec3.atCenterOf(root.probeCore().pos())).add(0, 0.55, 0);
+        }
         if (root.hull() != null) {
             return root.point(Vec3.atCenterOf(root.hull().commandSeats().get(seat.slot()).pos()).add(0, 0.55, 0));
         }
@@ -629,6 +632,22 @@ final class ShipFlightState {
         return Arrays.stream(electric).sum();
     }
 
+    boolean supplyControlPower(double joules) {
+        double charge = remainingElectric();
+        if (charge == 0) {
+            return false;
+        }
+        double fraction = Math.max(0, 1 - joules / charge);
+        scaleElectric(fraction);
+        return fraction > 0;
+    }
+
+    private void scaleElectric(double fraction) {
+        for (int part = 0; part < electric.length; part++) {
+            electric[part] *= fraction;
+        }
+    }
+
     ShipPropellantData savePropellant() {
         return new ShipPropellantData(ShipPropellantData.encode(fuel), ShipPropellantData.encode(electric));
     }
@@ -713,10 +732,7 @@ final class ShipFlightState {
             }
         }
         if (supply.electric() < charge) {
-            double fraction = supply.electric() / charge;
-            for (int part = 0; part < electric.length; part++) {
-                electric[part] *= fraction;
-            }
+            scaleElectric(supply.electric() / charge);
         }
         boolean electricDepleted = charge > 0 && supply.electric() == 0;
         return fuelDepleted || electricDepleted ? new Depletion(fuelDepleted, electricDepleted) : Depletion.NONE;

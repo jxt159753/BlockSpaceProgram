@@ -6,22 +6,28 @@ import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.companion.math.Pose3d;
 import dev.ryanhcode.sable.physics.config.block_properties.PhysicsBlockPropertyHelper;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import dev.ryanhcode.sable.sublevel.plot.PlotChunkHolder;
 import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout.Cell;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout.PartBox;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
@@ -31,6 +37,8 @@ import org.joml.Vector3dc;
 /** A generated Sable body. Its owner manages the lifetime and regenerates it from the part layout. */
 public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLevel subLevel, BlockPos plotOrigin) {
     private static final int HULL_UPDATE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+
+    public enum BuildMode { PER_BLOCK, BATCHED }
 
     public record SolidBlock(BlockState state, double mass) {}
 
@@ -49,6 +57,12 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
 
     public static ShipCollisionBody spawn(ServerLevel level, String name, Map<BlockPos, Cell> cells,
             Map<BlockPos, SolidBlock> hull, List<AirMass> airMass, Vector3dc worldOrigin, Quaterniondc orientation) {
+        return spawn(level, name, cells, hull, airMass, worldOrigin, orientation, BuildMode.PER_BLOCK);
+    }
+
+    public static ShipCollisionBody spawn(ServerLevel level, String name, Map<BlockPos, Cell> cells,
+            Map<BlockPos, SolidBlock> hull, List<AirMass> airMass, Vector3dc worldOrigin, Quaterniondc orientation,
+            BuildMode buildMode) {
         double mass = cells.values().stream().mapToDouble(Cell::mass).sum()
                 + hull.values().stream().mapToDouble(SolidBlock::mass).sum()
                 + airMass.stream().mapToDouble(AirMass::mass).sum();
@@ -75,8 +89,17 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
         ShipCollisionBody body = new ShipCollisionBody(container, subLevel, origin);
         try {
             subLevel.setName(name);
-            body.placeBlocks(positions, cells, hull);
+            if (buildMode == BuildMode.BATCHED) {
+                body.placeBlocksInBatches(positions, cells, hull);
+                subLevel.buildMassTracker();
+            } else {
+                body.placeBlocks(positions, cells, hull);
+            }
             body.assignMass(cells, hull, airMass);
+            if (buildMode == BuildMode.BATCHED) {
+                subLevel.logicalPose().rotationPoint().set(subLevel.getMassTracker().getCenterOfMass());
+                body.pipeline().onStatsChanged(subLevel);
+            }
             body.positionFromOrigin(worldOrigin, orientation);
             return body;
         } catch (RuntimeException error) {
@@ -95,6 +118,13 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
     }
 
     private void placeBlocks(Set<BlockPos> positions, Map<BlockPos, Cell> cells, Map<BlockPos, SolidBlock> hull) {
+        missingPlotChunks(positions).forEach(subLevel.getPlot()::newEmptyChunk);
+        var collisionBlock = BlockSpaceProgram.SHIP_COLLISION_CELL.get();
+        cells.forEach((pos, cell) -> setPlotBlock(pos, collisionBlock.state(cell), Block.UPDATE_CLIENTS));
+        hull.forEach((pos, block) -> setPlotBlock(pos, block.state(), HULL_UPDATE_FLAGS));
+    }
+
+    private Set<ChunkPos> missingPlotChunks(Set<BlockPos> positions) {
         var plot = subLevel.getPlot();
         Set<ChunkPos> missing = new HashSet<>();
         for (BlockPos pos : positions) {
@@ -107,10 +137,66 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
                 missing.add(chunk);
             }
         }
-        missing.forEach(plot::newEmptyChunk);
+        return missing;
+    }
+
+    private void placeBlocksInBatches(Set<BlockPos> positions, Map<BlockPos, Cell> cells,
+            Map<BlockPos, SolidBlock> hull) {
+        var level = subLevel.getLevel();
+        var plot = subLevel.getPlot();
+        var missing = missingPlotChunks(positions);
+        var chunks = new HashMap<ChunkPos, LevelChunk>();
+        var deferred = new LinkedHashMap<BlockPos, BlockState>();
         var collisionBlock = BlockSpaceProgram.SHIP_COLLISION_CELL.get();
-        cells.forEach((pos, cell) -> setPlotBlock(pos, collisionBlock.state(cell), Block.UPDATE_CLIENTS));
-        hull.forEach((pos, block) -> setPlotBlock(pos, block.state(), HULL_UPDATE_FLAGS));
+        cells.forEach((pos, cell) -> fillBatchBlock(pos, collisionBlock.state(cell), missing, chunks, deferred));
+        hull.forEach((pos, block) -> fillBatchBlock(pos, block.state(), missing, chunks, deferred));
+
+        for (var chunk : chunks.values()) {
+            Heightmap.primeHeightmaps(chunk, ChunkStatus.FULL.heightmapsAfter());
+            var pos = chunk.getPos();
+            plot.addChunkHolder(plot.toLocal(pos), PlotChunkHolder.create(level, pos, plot.getLightEngine(), chunk), true);
+            chunk.setUnsaved(true);
+        }
+        if (!chunks.isEmpty()) {
+            var pipeline = pipeline();
+            // Rapier must initialize the body's plot bounds before registering its collision sections.
+            pipeline.onStatsChanged(subLevel);
+            var tickets = container.physicsSystem().getTicketManager();
+            for (var chunk : chunks.values()) {
+                var pos = chunk.getPos();
+                for (int index = 0; index < chunk.getSectionsCount(); index++) {
+                    var section = chunk.getSection(index);
+                    if (!section.hasOnlyAir()) {
+                        int y = chunk.getSectionYFromSectionIndex(index);
+                        tickets.addTicketForSection(level, SectionPos.of(pos, y));
+                        pipeline.handleChunkSectionAddition(section, pos.x, y, pos.z, true);
+                    }
+                }
+            }
+        }
+        missing.removeAll(chunks.keySet());
+        missing.forEach(plot::newEmptyChunk);
+        deferred.forEach((pos, state) -> setPlotBlock(pos, state, cells.containsKey(pos)
+                ? Block.UPDATE_CLIENTS : HULL_UPDATE_FLAGS));
+    }
+
+    private void fillBatchBlock(BlockPos pos, BlockState state, Set<ChunkPos> missing,
+            Map<ChunkPos, LevelChunk> chunks, Map<BlockPos, BlockState> deferred) {
+        var absolute = plotOrigin.offset(pos);
+        var chunkPos = new ChunkPos(absolute);
+        var block = state.getBlock();
+        // Use normal writes for existing chunks, fluids and blocks that may need placement callbacks.
+        boolean plainBlock = block.getClass() == Block.class || block == BlockSpaceProgram.SHIP_COLLISION_CELL.get()
+                || block == BlockSpaceProgram.FAIRING_PANEL.get();
+        if (!plainBlock || state.isAir() || state.hasBlockEntity() || !state.getFluidState().isEmpty()
+                || !missing.contains(chunkPos)) {
+            deferred.put(pos, state);
+            return;
+        }
+        var chunk = chunks.computeIfAbsent(chunkPos, key -> new LevelChunk(subLevel.getLevel(), key));
+        var section = chunk.getSection(chunk.getSectionIndex(absolute.getY()));
+        section.setBlockState(SectionPos.sectionRelative(absolute.getX()), SectionPos.sectionRelative(absolute.getY()),
+                SectionPos.sectionRelative(absolute.getZ()), state);
     }
 
     private void setPlotBlock(BlockPos pos, BlockState state, int flags) {

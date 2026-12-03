@@ -26,6 +26,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.PortLayout;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.PortPair;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipMilestoneEvent.Stage;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody;
+import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.BuildMode;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
@@ -46,6 +47,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.function.ToLongFunction;
 import java.util.function.UnaryOperator;
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
@@ -165,6 +167,7 @@ public final class SableShipFlight implements ShipFlightControl {
     private float dynamicPressure;
     private boolean fuelDepleted;
     private boolean electricDepleted;
+    private boolean probePowerLost;
     private long supportAt = Long.MIN_VALUE;
     private long lastGroundProbe = Long.MIN_VALUE;
     @Nullable private BlockPos assemblyPad;
@@ -343,8 +346,14 @@ public final class SableShipFlight implements ShipFlightControl {
 
     static SableShipFlight spawn(AssembledShipEntity ship, ServerLevel level, ShipDesign design,
             ShipFlightState state, Vector3dc origin, Quaterniondc orientation) {
+        return spawn(ship, level, design, state, origin, orientation, BuildMode.PER_BLOCK);
+    }
+
+    private static SableShipFlight spawn(AssembledShipEntity ship, ServerLevel level, ShipDesign design,
+            ShipFlightState state, Vector3dc origin, Quaterniondc orientation, BuildMode buildMode) {
         var blocks = SmoothTankHulls.plotBlocks(design, state.hull());
-        var body = ShipCollisionBody.spawn(level, ship.getName().getString(), state.cells(), blocks, state.airMass(), origin, orientation);
+        var body = ShipCollisionBody.spawn(level, ship.getName().getString(),
+                state.cells(), blocks, state.airMass(), origin, orientation, buildMode);
         var tag = new CompoundTag();
         tag.putUUID(OWNER, ship.getUUID());
         body.subLevel().setUserDataTag(tag);
@@ -455,9 +464,9 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     static SableShipFlight rebuild(AssembledShipEntity ship, ServerLevel level, ShipDesign design, ShipPropellantData savedPropellant,
-            Motion motion) {
+            Motion motion, BuildMode buildMode) {
         var state = savedState(ship, design, savedPropellant, ship.activeStage());
-        var flight = spawn(ship, level, design, state, vector(motion.center()), motion.orientation());
+        var flight = spawn(ship, level, design, state, vector(motion.center()), motion.orientation(), buildMode);
         flight.selectAttitudeMode(AttitudeMode.HOLD);
         return flight;
     }
@@ -670,7 +679,7 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     boolean tryDismount(ServerPlayer player, Runnable stopRiding) {
-        if (!isActive() || state.hull().isEmpty()) {
+        if (!isActive() || state.hull().isEmpty() || ship.isProbePilot(player)) {
             return false;
         }
         var design = ship.design();
@@ -756,6 +765,24 @@ public final class SableShipFlight implements ShipFlightControl {
                 Vec3.ZERO, player.getYRot(), player.getXRot()) && mount(player, seat);
     }
 
+    public boolean canBoardProbeCore() {
+        return isActive() && !isWrenchCarried() && ship.getPassengers().isEmpty();
+    }
+
+    public boolean boardProbeCore(ServerPlayer player) {
+        if (!canBoardProbeCore()) {
+            return false;
+        }
+        int core = ship.design().firstWorkingProbeCore(ship.damagedParts());
+        if (core < 0) {
+            return false;
+        }
+        var seat = ShipSeat.probeCore(core);
+        var position = seatPosition(player, seat);
+        return movePlayer(player, body.subLevel().getLevel(), position, velocityAt(position), player.getYRot(), player.getXRot())
+                && mount(player, seat);
+    }
+
     boolean mount(ServerPlayer player, ShipSeat seat) {
         ship.assignSeat(player, seat);
         if (player.getVehicle() != ship && !player.startRiding(ship, true)) {
@@ -781,7 +808,8 @@ public final class SableShipFlight implements ShipFlightControl {
     /** Rebuild the body before moving its occupants, and leave the source intact if travel is rejected. */
     @Nullable
     public AssembledShipEntity transfer(ServerLevel target, Motion after, Quaterniondc rotation, boolean reentry,
-            long orbitTicks, @Nullable AssemblyNetworking.HandoffRegion region, @Nullable Vec3 orbitalAcceleration) {
+            long orbitTicks, @Nullable AssemblyNetworking.HandoffRegion region, @Nullable Vec3 orbitalAcceleration,
+            BuildMode buildMode) {
         var before = motion();
         var sourceAnchor = worldPoint(Vec3.ZERO);
         var source = body.subLevel().getLevel();
@@ -792,7 +820,7 @@ public final class SableShipFlight implements ShipFlightControl {
             return new Crew(player, seat, position, velocityAt(position),
                     player.getYRot(), player.getXRot(), hasHull && !player.isPassenger());
         }).toList();
-        var replacement = AssembledShipEntity.restoreHandoff(target, ship, after, reentry);
+        var replacement = AssembledShipEntity.restoreHandoff(target, ship, after, reentry, buildMode);
         if (replacement == null) {
             return null;
         }
@@ -802,6 +830,7 @@ public final class SableShipFlight implements ShipFlightControl {
         next.throttleUpPresses = throttleUpPresses;
         next.throttleDownPresses = throttleDownPresses;
         next.stageRequested = stageRequested;
+        next.probePowerLost = probePowerLost;
         try {
             next.inheritHandoffControls(controls, rotation, after.orientation());
         } catch (RuntimeException error) {
@@ -1350,6 +1379,17 @@ public final class SableShipFlight implements ShipFlightControl {
                 worldPoint(Vec3.ZERO), motion.velocity(), motion.angularVelocity(), motion.orientation(), ship.dockingPorts());
     }
 
+    record RendezvousClock(double tick, float tickRate) {}
+
+    RendezvousClock rendezvousClock() {
+        var server = body.subLevel().getLevel().getServer();
+        var tracker = body.container().trackingSystem();
+        float rate = server.tickRateManager().tickrate();
+        double remaining = (server.getNextTickTime() - Util.getNanos()) * rate * 1e-9;
+        // Sable increments the index after publishing a snapshot.
+        return new RendezvousClock(tracker.getInterpolationTick() - Math.clamp(remaining, 0, 1), rate);
+    }
+
     @Nullable
     public static PortLayout savedPortLayout(HolderLookup.Provider registries, CompoundTag shipData) {
         var design = OrbitalShipPropulsion.readSavedLayout(registries, shipData);
@@ -1562,16 +1602,21 @@ public final class SableShipFlight implements ShipFlightControl {
         inputExpiresAt = gameTime + INPUT_TIMEOUT;
     }
 
-    void pilotDismounted(Entity passenger) {
+    void pilotDismounted(Entity passenger, boolean probePilot) {
         if (passenger != handoffPilot) {
-            clearInput();
-            clearRendezvous();
+            if (probePilot && isActive()) {
+                stopProbeControls();
+            } else {
+                clearInput();
+                clearRendezvous();
+            }
         }
     }
 
     void updateRendezvousInput(AssemblyNetworking.RendezvousInput input) {
         UUID id = input.target().orElse(null);
-        if (!isActive() || isWrenchCarried()) {
+        var pilot = seatedPilot();
+        if (!isActive() || isWrenchCarried() || pilot == null || probePowerLost && ship.isProbePilot(pilot)) {
             return;
         }
         if (!input.cycle()) {
@@ -1648,6 +1693,19 @@ public final class SableShipFlight implements ShipFlightControl {
                 approach == null ? null : approach.ownHeading());
     }
 
+    private void stopProbeControls() {
+        clearInput();
+        clearRendezvous();
+        controls.holdAtZeroThrottle(shipOrientation());
+        controls.setRcs(false);
+        clearManeuverGuidance();
+        stageRequested = false;
+    }
+
+    boolean hasProbeControlPower() {
+        return !probePowerLost;
+    }
+
     private void clearInput() {
         keys = 0;
         pressedKeys = 0;
@@ -1716,7 +1774,7 @@ public final class SableShipFlight implements ShipFlightControl {
             clearManeuverGuidance();
         }
         if (handoffPilot == null || seated == handoffPilot) {
-            if (seated == null) {
+            if (seated == null || probePowerLost && ship.isProbePilot(seated)) {
                 clearInput();
             } else {
                 tickPilotInput(seated, now);
@@ -2707,12 +2765,34 @@ public final class SableShipFlight implements ShipFlightControl {
         return DimensionPhysicsData.getGravity(level).length();
     }
 
+    private void drawProbePower(double seconds) {
+        if (!(ship.getFirstPassenger() instanceof ServerPlayer pilot) || !ship.isProbePilot(pilot)) {
+            probePowerLost = false;
+            return;
+        }
+        if (!ship.isPilot(pilot)) {
+            if (!probePowerLost) {
+                stopProbeControls();
+            }
+            probePowerLost = true;
+            return;
+        }
+        double watts = ship.design().nodes().get(ship.assignedSeat(pilot).node()).controlPower();
+        boolean powered = watts == 0 || state.supplyControlPower(watts * seconds);
+        if (!powered && !probePowerLost) {
+            stopProbeControls();
+            pilot.displayClientMessage(Component.translatable("remote.blockspaceprogram.power_lost"), true);
+        }
+        probePowerLost = !powered;
+    }
+
     private void step(double seconds) {
         var subLevel = body.subLevel();
         var pipeline = body.pipeline();
         var pose = subLevel.logicalPose();
         var orientation = pose.orientation();
         checkRemoteControl();
+        drawProbePower(seconds);
         int throttleKeys = keys | (pressedKeys & CUTOFF);
         long gameTick = subLevel.getLevel().getGameTime();
         if ((rendezvousTarget != null || controls.attitudeMode().needsTarget()) && lastRendezvousTick != gameTick) {

@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 import com.mojang.logging.LogUtils;
 import com.mojang.math.OctahedralGroup;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.BuildMode;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.HashSet;
@@ -352,7 +353,7 @@ public final class AssembledShipEntity extends Entity {
 
     @Nullable
     static AssembledShipEntity restoreHandoff(ServerLevel level, AssembledShipEntity source,
-            SableShipFlight.Motion motion, boolean reentry) {
+            SableShipFlight.Motion motion, boolean reentry, BuildMode buildMode) {
         // Both levels share registries. Transfer the blueprint separately from the entity tag.
         var blueprint = source.entityData.get(BLUEPRINT).copy();
         CompoundTag tag;
@@ -380,19 +381,20 @@ public final class AssembledShipEntity extends Entity {
                 passenger.startRiding(ship, true);
             }
         }
-        return restoreFlight(level, source.getUUID(), tag, ship, motion, reentry);
+        return restoreFlight(level, source.getUUID(), tag, ship, motion, reentry, buildMode);
     }
 
     @Nullable
     public static AssembledShipEntity restoreFromOrbit(ServerLevel level, UUID id, CompoundTag tag,
             SableShipFlight.Motion motion, boolean reentry) {
         var entity = EntityType.loadEntityRecursive(tag, level, loaded -> loaded);
-        return entity instanceof AssembledShipEntity ship ? restoreFlight(level, id, tag, ship, motion, reentry) : null;
+        return entity instanceof AssembledShipEntity ship
+                ? restoreFlight(level, id, tag, ship, motion, reentry, BuildMode.PER_BLOCK) : null;
     }
 
     @Nullable
     private static AssembledShipEntity restoreFlight(ServerLevel level, UUID id, CompoundTag tag, AssembledShipEntity ship,
-            SableShipFlight.Motion motion, boolean reentry) {
+            SableShipFlight.Motion motion, boolean reentry, BuildMode buildMode) {
         if (!id.equals(ship.getUUID()) || ship.bodyId == null) {
             return null;
         }
@@ -405,7 +407,7 @@ public final class AssembledShipEntity extends Entity {
 
         boolean restored = false;
         try {
-            ship.bindFlight(SableShipFlight.rebuild(ship, level, design, ship.savedPropellant, motion));
+            ship.bindFlight(SableShipFlight.rebuild(ship, level, design, ship.savedPropellant, motion, buildMode));
             ship.flight.setMotion(motion);
             AABB bounds = ship.flight.worldBounds();
             if (!level.getWorldBorder().isWithinBounds(bounds) || (reentry && bounds.minY < level.getMaxBuildHeight())) {
@@ -718,13 +720,14 @@ public final class AssembledShipEntity extends Entity {
     }
 
     void acceptFlightInput(ServerPlayer pilot, int keys) {
-        if (flight != null && getFirstPassenger() == pilot && pilot.isAlive() && !pilot.isSpectator()) {
+        if (flight != null && getFirstPassenger() == pilot && pilot.isAlive() && !pilot.isSpectator()
+                && (!isProbePilot(pilot) || isPilot(pilot) && flight.hasProbeControlPower())) {
             flight.updateInput(keys, level().getGameTime());
         }
     }
 
     void acceptManeuverGuidance(ServerPlayer pilot, @Nullable ManeuverThrottle.Guidance guidance) {
-        if (flight != null && isPilot(pilot)) {
+        if (flight != null && isPilot(pilot) && (!isProbePilot(pilot) || flight.hasProbeControlPower())) {
             flight.updateManeuverGuidance(pilot, guidance);
         }
     }
@@ -991,11 +994,23 @@ public final class AssembledShipEntity extends Entity {
         return ShipSeat.fromId(seats.getInt(passenger.getStringUUID()));
     }
 
+    public boolean isProbePilot(Entity player) {
+        return player.getVehicle() == this && assignedSeat(player).isVirtual();
+    }
+
+    public static boolean isAtProbeControls(Entity player) {
+        return player.getVehicle() instanceof AssembledShipEntity ship && ship.isProbePilot(player);
+    }
+
+    public boolean hasPhysicalPilot() {
+        return getPassengers().stream().anyMatch(passenger -> passenger instanceof Player && !isProbePilot(passenger));
+    }
+
     @Nullable ShipSeat availableSeat(Player player) {
         var remembered = player.getPersistentData().getCompound(LAST_SEAT);
         var preferred = ShipSeat.fromId(remembered.getInt("pod"));
         if (remembered.hasUUID("ship") && remembered.getUUID("ship").equals(getUUID())
-                && canPilotFrom(preferred) && seatFree(preferred)) {
+                && !preferred.isVirtual() && canPilotFrom(preferred) && seatFree(preferred)) {
             return preferred;
         }
         return closestAvailableSeat(null);
@@ -1034,7 +1049,7 @@ public final class AssembledShipEntity extends Entity {
 
     public boolean isPilot(Player player) {
         return getFirstPassenger() == player && player.isAlive() && !player.isSpectator()
-                && canPilotFrom(assignedSeat(player));
+                && canPilotFrom(assignedSeat(player)) && (!isProbePilot(player) || !hasPhysicalPilot());
     }
 
     /** Rotates pilot axes (right, up, back) into ship axes. */
@@ -1051,7 +1066,7 @@ public final class AssembledShipEntity extends Entity {
     boolean canPilotFrom(ShipSeat seat) {
         ShipDesign design = design();
         return design != null && seat.existsIn(design)
-                && (design.nodes().get(seat.node()).hull() == null || !damagedParts().get(seat.node()));
+                && (!damagedParts().get(seat.node()) || !seat.isVirtual() && design.nodes().get(seat.node()).hull() == null);
     }
 
     boolean seatFree(ShipSeat seat) {
@@ -1073,6 +1088,9 @@ public final class AssembledShipEntity extends Entity {
     void assignSeat(Player player, ShipSeat seat) {
         seats.putInt(player.getStringUUID(), seat.id());
         syncSeats();
+        if (seat.isVirtual()) {
+            return;
+        }
         var remembered = new CompoundTag();
         remembered.putUUID("ship", getUUID());
         remembered.putInt("pod", seat.id());
@@ -1116,15 +1134,16 @@ public final class AssembledShipEntity extends Entity {
     @Override
     protected void removePassenger(Entity passenger) {
         boolean wasPilot = getFirstPassenger() == passenger;
+        boolean wasProbePilot = assignedSeat(passenger).isVirtual();
         super.removePassenger(passenger);
         if (!level().isClientSide) {
             clearSeat(passenger);
         }
         if (flight != null) {
             if (wasPilot) {
-                flight.pilotDismounted(passenger);
+                flight.pilotDismounted(passenger, wasProbePilot);
             }
-            if (passenger instanceof ServerPlayer player && flight.isActive()) {
+            if (!wasProbePilot && passenger instanceof ServerPlayer player && flight.isActive()) {
                 flight.inheritDismountVelocity(player);
             }
         }

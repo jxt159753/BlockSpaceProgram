@@ -156,10 +156,6 @@ if (providers.gradleProperty('shipRigidBody').isPresent()) {
     apply from: 'experiments/ship-rigidbody/ship-rigidbody.gradle'
 }
 
-if (providers.gradleProperty('timeWarp').isPresent()) {
-    apply from: 'experiments/time-warp/time-warp.gradle'
-}
-
 if (providers.gradleProperty('aeroOcclusion').isPresent() || providers.gradleProperty('reentryHeating').isPresent()) {
     apply from: 'experiments/aero-occlusion/aero-occlusion.gradle'
 }
@@ -214,10 +210,6 @@ if (providers.gradleProperty('orbitMap3d').isPresent()) {
 
 if (providers.gradleProperty('seamlessHandoff').isPresent()) {
     apply from: 'experiments/seamless-handoff/seamless-handoff.gradle'
-}
-
-if (providers.gradleProperty('shipBatchBuild').isPresent()) {
-    apply from: 'experiments/ship-batch-build/ship-batch-build.gradle'
 }
 
 if (providers.gradleProperty('fairingShapes').isPresent()) {

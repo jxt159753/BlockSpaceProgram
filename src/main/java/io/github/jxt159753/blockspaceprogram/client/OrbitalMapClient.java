@@ -2,6 +2,7 @@ package io.github.jxt159753.blockspaceprogram.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalNetworking;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSavedData.ManeuverResult;
 import java.util.UUID;
 import net.minecraft.client.KeyMapping;
@@ -10,7 +11,6 @@ import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import org.lwjgl.glfw.GLFW;
@@ -42,18 +42,18 @@ public final class OrbitalMapClient {
             }
         }
         while (WARP_FASTER.consumeClick()) {
-            changeWarp(game, "faster");
+            changeWarp(game, true);
         }
         while (WARP_SLOWER.consumeClick()) {
-            changeWarp(game, "slower");
+            changeWarp(game, false);
         }
     }
 
-    private static void changeWarp(Minecraft game, String direction) {
+    private static void changeWarp(Minecraft game, boolean faster) {
         var server = game.getSingleplayerServer();
         if (game.screen == null && game.player != null && server != null && !server.isPublished()
-                && ModList.get().isLoaded("sable")) {
-            game.player.connection.sendCommand("bsp_warp " + direction);
+                && !OrbitalNetworking.requestWarpShift(game.player.connection, faster)) {
+            game.player.connection.sendCommand(faster ? "bsp_warp faster" : "bsp_warp slower");
         }
     }
 

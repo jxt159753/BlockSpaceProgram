@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.orbit;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.util.List;
@@ -10,6 +11,59 @@ import org.junit.Test;
 
 public class OrbitalTimeWarpTest {
     private static final OrbitalSystem SYSTEM = OrbitalSystem.legacy();
+
+    @Test
+    public void stepsThroughEveryRateInBothDirections() {
+        int[] expected = { 1, 2, 3, 4, 5, 10, 50, 100, 1_000, 10_000, 100_000 };
+        int gear = 0;
+        for (int rate : expected) {
+            assertEquals(rate, OrbitalTimeWarp.multiplier(gear));
+            assertEquals(rate >= 2 && rate <= 4, OrbitalTimeWarp.isPhysicalGear(gear));
+            gear = OrbitalTimeWarp.shiftedGear(gear, 1);
+        }
+        assertEquals(100_000, OrbitalTimeWarp.multiplier(gear));
+        for (int i = expected.length - 1; i >= 0; i--) {
+            assertEquals(expected[i], OrbitalTimeWarp.multiplier(gear));
+            gear = OrbitalTimeWarp.shiftedGear(gear, -1);
+        }
+        assertEquals(1, OrbitalTimeWarp.multiplier(gear));
+    }
+
+    @Test
+    public void fallsBackToFourTimesWhenVanillaAllowsPhysicalWarp() {
+        assertEquals(4, OrbitalTimeWarp.multiplier(OrbitalTimeWarp.fallbackGear(true)));
+        assertEquals(1, OrbitalTimeWarp.multiplier(OrbitalTimeWarp.fallbackGear(false)));
+    }
+
+    @Test
+    public void pausesOnlyWhenClosingOnTheHandoffWithinTwoGameSeconds() {
+        assertFalse(OrbitalTimeWarp.approachingHandoff(200.01, 100));
+        assertTrue(OrbitalTimeWarp.approachingHandoff(200, 100));
+        assertTrue(OrbitalTimeWarp.approachingHandoff(0, 100));
+        assertTrue(OrbitalTimeWarp.approachingHandoff(-10, 100));
+        assertFalse(OrbitalTimeWarp.approachingHandoff(1, 0));
+        assertFalse(OrbitalTimeWarp.approachingHandoff(1, -100));
+    }
+
+    @Test
+    public void restoresTheOriginalFractionalTickRateAcrossPhysicalGears() {
+        var two = OrbitalTimeWarp.TickRateOverride.apply(null, 27.5F, 2);
+        assertEquals(40, two.applied(), 0);
+        var four = OrbitalTimeWarp.TickRateOverride.apply(two, 40, 4);
+        assertEquals(80, four.applied(), 0);
+        assertEquals(27.5F, four.restore(80), 0);
+    }
+
+    @Test
+    public void releasesAnExternalTickRateChangeAndKeepsTheSameValue() {
+        var three = OrbitalTimeWarp.TickRateOverride.apply(null, 27.5F, 3);
+        assertTrue(three.owns(60));
+        assertEquals(27.5F, three.restore(60), 0);
+        assertFalse(three.owns(32));
+        assertEquals(32, three.restore(32), 0);
+        var next = OrbitalTimeWarp.TickRateOverride.apply(null, 32, 2);
+        assertEquals(32, next.restore(40), 0);
+    }
 
     @Test
     public void stopsOnTheLastTickStrictlyBeforeAnEvent() {

@@ -71,8 +71,8 @@ public final class OrbitalRegionClient {
     }
 
     @Nullable
-    static RegionContacts contacts(ClientLevel level) {
-        return level == contactsLevel ? contacts : null;
+    static RegionContacts contacts(@Nullable ClientLevel level) {
+        return level != null && level == contactsLevel ? contacts : null;
     }
 
     public static void receiveDockingPose(DockingPose pose) {

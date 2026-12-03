@@ -2,6 +2,7 @@ package io.github.jxt159753.blockspaceprogram.facility;
 
 import io.github.jxt159753.blockspaceprogram.facility.FacilityOwnerResolver.Owner;
 import java.util.List;
+import java.util.UUID;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.common.util.FakePlayer;
@@ -27,6 +28,10 @@ public final class FacilityLevels {
     @Nullable
     Owner owner(ServerPlayer player) {
         return player instanceof FakePlayer ? null : resolver.resolve(player);
+    }
+
+    public boolean sharesOwner(ServerPlayer player, UUID owner) {
+        return !(player instanceof FakePlayer) && resolver.sharesOwner(player, owner);
     }
 
     FacilityLimit limit(ServerPlayer player, @Nullable Owner owner, Facility facility) {

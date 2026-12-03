@@ -211,6 +211,19 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
         return nodes.stream().filter(node -> node.hull() != null).mapToInt(node -> node.hull().size()).sum();
     }
 
+    public boolean hasWorkingProbeCore(BitSet damage) {
+        return firstWorkingProbeCore(damage) >= 0;
+    }
+
+    int firstWorkingProbeCore(BitSet damage) {
+        for (int index = damage.nextClearBit(0); index < nodes.size(); index = damage.nextClearBit(index + 1)) {
+            if (nodes.get(index).probeCore() != null) {
+                return index;
+            }
+        }
+        return -1;
+    }
+
     public record Node(@Nullable BakedPart part, PartPose pose, int engineStage, int parachuteStage, @Nullable HullRegion hull,
                        @Nullable RevolvedShell shell, List<SmoothFairingHulls.Slice> fairingSlices) {
         private static final Node INVALID_SHELL = new Node(null, PartPose.ROOT, -1, -1, null, null);
@@ -323,6 +336,21 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
             var summary = hull == null ? null : hull.summary();
             return part != null ? PartType.hasCommandNode(part.types())
                     : summary != null && PartType.hasCommandNode(summary.types());
+        }
+
+        @Nullable BakedPart.StructureBlock probeCore() {
+            if (!hasType(PartType.PROBE_CORE)) {
+                return null;
+            }
+            if (hull != null) {
+                return hull.probeCore();
+            }
+            return part.blocks().stream().filter(block -> PartType.isProbeCore(block.state())).findFirst().orElse(null);
+        }
+
+        double controlPower() {
+            var properties = properties();
+            return properties == null ? 0 : properties.controlPower();
         }
 
         boolean hasType(PartType type) {

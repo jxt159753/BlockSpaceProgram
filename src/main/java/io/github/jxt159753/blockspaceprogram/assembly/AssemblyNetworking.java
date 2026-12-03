@@ -78,7 +78,20 @@ public final class AssemblyNetworking {
         registrar.optional().executesOn(HandlerThread.NETWORK).playBidirectional(RendezvousPing.TYPE, RendezvousPing.CODEC,
                 (payload, context) -> {
                     if (context.flow() == PacketFlow.SERVERBOUND) {
-                        context.reply(payload);
+                        long received = System.nanoTime();
+                        context.enqueueWork(() -> {
+                            if (!ModList.get().isLoaded("sable") || !(context.player() instanceof ServerPlayer player)
+                                    || !(player.getVehicle() instanceof AssembledShipEntity ship)) {
+                                return;
+                            }
+                            var flight = ship.activeFlight();
+                            if (flight == null) {
+                                return;
+                            }
+                            var response = flight.rendezvousClock();
+                            context.reply(new RendezvousPing(payload.sentNanos(), System.nanoTime() - received,
+                                    response.tick(), response.tickRate()));
+                        });
                     } else {
                         ClientRendezvous.receivePing(payload);
                     }
@@ -123,14 +136,15 @@ public final class AssemblyNetworking {
             }
         });
         registrar.optional().versioned("3").playToServer(UpdateWrench.TYPE, UpdateWrench.CODEC, (payload, context) -> {
-            if (context.player() instanceof ServerPlayer player) {
+            if (context.player() instanceof ServerPlayer player && !AssembledShipEntity.isAtProbeControls(player)) {
                 payload.apply(player);
             }
         });
         registrar.optional().playToClient(WrenchCarryState.TYPE, WrenchCarryState.CODEC,
                 (payload, context) -> ShipWrenchClient.receiveCarry(payload));
         registrar.optional().playToServer(WrenchCarryTarget.TYPE, WrenchCarryTarget.CODEC, (payload, context) -> {
-            if (context.player() instanceof ServerPlayer player && ModList.get().isLoaded("sable")) {
+            if (context.player() instanceof ServerPlayer player && ModList.get().isLoaded("sable")
+                    && !AssembledShipEntity.isAtProbeControls(player)) {
                 SableShipFlight.updateWrenchCarry(player, payload);
             }
         });
@@ -186,6 +200,7 @@ public final class AssemblyNetworking {
         });
         registrar.versioned("2").playToServer(WorldPlace.TYPE, WorldPlace.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player
+                    && !AssembledShipEntity.isAtProbeControls(player)
                     && player.serverLevel().getEntity(payload.target()) instanceof PlacedPartEntity part) {
                 WorldPartPlacement.placeAttached(player, part, payload.hand(), payload.hit(), payload.options());
             }
@@ -792,10 +807,12 @@ public final class AssemblyNetworking {
         }
     }
 
-    public record RendezvousPing(long sentNanos) implements CustomPacketPayload {
+    public record RendezvousPing(long sentNanos, long serverWorkNanos, double serverTick, float tickRate)
+            implements CustomPacketPayload {
         private static final Type<RendezvousPing> TYPE = payloadType("rendezvous_ping");
-        private static final StreamCodec<ByteBuf, RendezvousPing> CODEC = ByteBufCodecs.VAR_LONG.map(RendezvousPing::new,
-                RendezvousPing::sentNanos);
+        private static final StreamCodec<ByteBuf, RendezvousPing> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_LONG, RendezvousPing::sentNanos, ByteBufCodecs.VAR_LONG, RendezvousPing::serverWorkNanos,
+                ByteBufCodecs.DOUBLE, RendezvousPing::serverTick, ByteBufCodecs.FLOAT, RendezvousPing::tickRate, RendezvousPing::new);
 
         public static boolean available(ICommonPacketListener connection) {
             return NetworkRegistry.hasChannel(connection, TYPE.id());
