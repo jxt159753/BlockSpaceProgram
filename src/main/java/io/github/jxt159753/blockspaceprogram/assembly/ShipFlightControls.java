@@ -373,14 +373,14 @@ public final class ShipFlightControls {
         return new Quaterniond().rotationYXZ(Math.toRadians(yaw), Math.toRadians(pitch), Math.toRadians(roll));
     }
 
-    Vector3d resolveAttitudeAcceleration(int keys, Quaterniondc shipOrientation, Vector3dc velocity,
+    Vector3d resolveAttitudeAcceleration(int keys, Quaterniondc shipOrientation, Vector3dc position, Vector3dc velocity,
             Vector3dc angularVelocity, double seconds, AttitudeRateController.Limits limits,
             AttitudeRateController.Authority authority) {
-        return resolveAttitudeAcceleration(keys, shipOrientation, velocity, angularVelocity, seconds, limits, authority,
+        return resolveAttitudeAcceleration(keys, shipOrientation, position, velocity, angularVelocity, seconds, limits, authority,
                 attitudeMode);
     }
 
-    Vector3d resolveAttitudeAcceleration(int keys, Quaterniondc shipOrientation, Vector3dc velocity,
+    Vector3d resolveAttitudeAcceleration(int keys, Quaterniondc shipOrientation, Vector3dc position, Vector3dc velocity,
             Vector3dc angularVelocity, double seconds, AttitudeRateController.Limits limits,
             AttitudeRateController.Authority authority, AttitudeMode mode) {
         var pilot = new Vector3d(axis(keys, PITCH_DOWN, PITCH_UP), axis(keys, YAW_LEFT, YAW_RIGHT),
@@ -392,7 +392,7 @@ public final class ShipFlightControls {
         }
 
         var pilotOrientation = new Quaterniond(shipOrientation).mul(pilotToShip);
-        trackDirection(mode, pilotOrientation, shipOrientation, velocity);
+        trackDirection(mode, pilotOrientation, shipOrientation, position, velocity);
         var rate = pilotOrientation.transformInverse(angularVelocity, new Vector3d());
         boolean steering = pilot.lengthSquared() > 0;
         if (mode == AttitudeMode.HOLD) {
@@ -431,7 +431,7 @@ public final class ShipFlightControls {
     }
 
     private void trackDirection(AttitudeMode mode, Quaterniondc pilotOrientation, Quaterniondc shipOrientation,
-            Vector3dc velocity) {
+            Vector3dc position, Vector3dc velocity) {
         if (mode == AttitudeMode.ALIGN_DOCKING_PORT && dockingHeading != null) {
             shipHeading.set(dockingHeading);
             return;
@@ -439,6 +439,7 @@ public final class ShipFlightControls {
         var direction = switch (mode) {
             case PROGRADE, RETROGRADE -> velocity.lengthSquared() >= MIN_TRACKING_SPEED_SQUARED
                     ? velocity.normalize(mode == AttitudeMode.PROGRADE ? 1 : -1, new Vector3d()) : null;
+            case NORMAL, ANTI_NORMAL, RADIAL_OUT, RADIAL_IN -> normalOrRadial(mode, position, velocity);
             case MANEUVER -> maneuverDirection;
             case TARGET_RETROGRADE, POINT_AT_TARGET -> targetDirection;
             default -> null;
@@ -447,6 +448,21 @@ public final class ShipFlightControls {
             var nose = pilotOrientation.transformPositiveY(new Vector3d());
             shipHeading.rotationTo(nose, direction).mul(shipOrientation);
         }
+    }
+
+    @Nullable
+    private static Vector3dc normalOrRadial(AttitudeMode mode, Vector3dc position, Vector3dc velocity) {
+        var directions = FlightAttitudeDirections.from(position, velocity);
+        if (directions == null) {
+            return null;
+        }
+        return switch (mode) {
+            case NORMAL -> directions.normal();
+            case ANTI_NORMAL -> directions.antiNormal();
+            case RADIAL_OUT -> directions.radialOut();
+            case RADIAL_IN -> directions.radialIn();
+            default -> throw new IllegalArgumentException("Expected a normal or radial attitude mode: " + mode);
+        };
     }
 
     private static void blendPilotAxes(int keys, Vector3dc pilot, Vector3d automatic) {

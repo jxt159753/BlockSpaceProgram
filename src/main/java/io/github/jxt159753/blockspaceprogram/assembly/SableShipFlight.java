@@ -136,6 +136,7 @@ public final class SableShipFlight implements ShipFlightControl {
     private final Flights flights;
     private final List<BakedImpact> bakedImpacts = new ArrayList<>();
     @Nullable private UnaryOperator<Vec3> orbitalGravity;
+    @Nullable private UnaryOperator<Vec3> orbitalPosition;
     private Vec3 orbitalVelocity = Vec3.ZERO;
     private ManeuverThrottle maneuver = new ManeuverThrottle();
     @Nullable private UUID maneuverPilot;
@@ -602,9 +603,10 @@ public final class SableShipFlight implements ShipFlightControl {
                 .map(flight -> flight.ship).toList();
     }
 
-    public void setOrbitalFrame(UnaryOperator<Vec3> gravity, Vec3 referenceVelocity) {
+    public void setOrbitalFrame(UnaryOperator<Vec3> gravity, Vec3 referenceVelocity, UnaryOperator<Vec3> relativePosition) {
         orbitalGravity = gravity;
         orbitalVelocity = referenceVelocity;
+        orbitalPosition = relativePosition;
     }
 
     public static boolean isCoasting(ServerLevel level) {
@@ -2977,6 +2979,9 @@ public final class SableShipFlight implements ShipFlightControl {
         var attitudeVelocity = orbitalGravity == null ? linearVelocity : vector(orbitalVelocity).add(linearVelocity);
         double wheelTorque = state.wheelTorque();
         boolean damp = dampsUnattended(wheelTorque);
+        var attitudeMode = controls.effectiveAttitudeMode(damp);
+        var attitudePosition = orbitalPosition != null && attitudeMode.tracksNormalOrRadial()
+                ? vector(orbitalPosition.apply(vec(pose.position()))) : FlightAttitudeDirections.SURFACE_UP;
         boolean rcsEnabled = controls.rcsEnabled() && !damp;
         var massData = subLevel.getMassTracker();
         var origin = body.plotOrigin();
@@ -2986,8 +2991,8 @@ public final class SableShipFlight implements ShipFlightControl {
         var authority = new AttitudeRateController.Authority(massData.getInertiaTensor(), pilotToShip, wheelTorque, rcsTorque);
         var limits = new AttitudeRateController.Limits(Math.toRadians(ShipServerConfig.ATTITUDE_STOP_DEGREES.get()),
                 Math.toRadians(ShipServerConfig.ATTITUDE_RATE_CAP_DEGREES_PER_SECOND.get()));
-        var acceleration = controls.resolveAttitudeAcceleration(keys, orientation,
-                attitudeVelocity, angularVelocity, seconds, limits, authority, controls.effectiveAttitudeMode(damp));
+        var acceleration = controls.resolveAttitudeAcceleration(keys, orientation, attitudePosition,
+                attitudeVelocity, angularVelocity, seconds, limits, authority, attitudeMode);
         var wheel = massData.getInertiaTensor().transform(acceleration);
         ShipRcs.Command rcs = null;
         if (rcsEnabled) {

@@ -53,6 +53,19 @@ public class OrbitalRegionTest {
     }
 
     @Test
+    public void attitudePositionIncludesTheLocalOffsetAndUsesTheRegionsCentralBody() {
+        var system = OrbitalSystem.legacy();
+        double now = 42;
+        var moon = system.body(OrbitalSystem.MOON);
+        var orbit = new Orbit(moon.id(), OrbitElements.fromSemiMajorAxis(moon.radius() + 10_000, 0, 0, 0, 0, 0, 0));
+        var frame = new OrbitalRegion.Frame(system, orbit, OrbitalRegion.slotOrigin(1), now);
+        var local = new OrbitalState(frame.worldOrigin().add(25, 30, -12), Vec3.ZERO);
+        var relative = frame.absolute(local).position().subtract(system.bodyState(moon.id(), now).position());
+
+        assertEquals(0, frame.relativePosition(local.position()).distanceTo(OrbitalRegion.toLocal(relative)), 1e-8);
+    }
+
+    @Test
     public void slotOriginsAreDistinctAndKeepTheOriginalRegionOrigin() {
         var slots = new HashSet<Vec3>();
         for (int index = 0; index < 100; index++) {

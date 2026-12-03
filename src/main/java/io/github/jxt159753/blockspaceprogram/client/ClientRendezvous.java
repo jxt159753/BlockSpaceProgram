@@ -136,14 +136,14 @@ public final class ClientRendezvous {
             return;
         }
         var level = game.level;
-        var ownCenter = SableShipCamera.rendezvousCenter(ship, 1);
+        var ownCenter = SableShipCamera.shipCenter(ship, 1);
         if (ownCenter == null) {
             return;
         }
         boolean orbital = level.dimension().equals(BlockSpaceProgram.ORBITAL_SPACE);
         for (var entity : level.entitiesForRendering()) {
             if (entity != ship && entity instanceof AssembledShipEntity other && other.isFlyingShip() && !other.isRemoved()) {
-                var center = SableShipCamera.rendezvousCenter(other, 1);
+                var center = SableShipCamera.shipCenter(other, 1);
                 if (center != null && (!orbital || OrbitalRegion.samePhysicsSlot(ownCenter, center))) {
                     LOCAL_SHIPS.put(other.getUUID(), other);
                 }

@@ -1153,7 +1153,11 @@ public final class OrbitalRegion {
         }
 
         void configurePhysics(AssembledShipEntity ship) {
-            ship.activeFlight().setOrbitalFrame(this::gravity, toLocal(relativeOrigin.velocity()));
+            ship.activeFlight().setOrbitalFrame(this::gravity, toLocal(relativeOrigin.velocity()), this::relativePosition);
+        }
+
+        Vec3 relativePosition(Vec3 localPosition) {
+            return toLocal(relativeOrigin.position()).add(localPosition.subtract(worldOrigin));
         }
 
         OrbitalState absolute(OrbitalState local) {

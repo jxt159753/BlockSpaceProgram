@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.client;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.FlightAttitudeDirections;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControls;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalRegion;
 import io.github.jxt159753.blockspaceprogram.orbit.PlanetFrame;
@@ -15,6 +16,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import org.joml.Matrix4f;
+import org.joml.Quaterniondc;
 import org.joml.Vector3d;
 
 final class ShipAttitudeHud {
@@ -22,10 +24,13 @@ final class ShipAttitudeHud {
     private static final int MARGIN = 8;
     private static final int BAR_HEIGHT = 4;
     private static final int VELOCITY_COLOR = 0xFFC8F040;
+    private static final int NORMAL_COLOR = OrbitalMapScene.axisColor(1);
+    private static final int RADIAL_COLOR = OrbitalMapScene.axisColor(2);
     private static final int MANEUVER_COLOR = 0xFF4FA8FF;
     private static final int RELATIVE_VELOCITY_COLOR = 0xFFFFAF59;
     private static final int TARGET_COLOR = 0xFFF48FE2;
     private static final int ALIGNED_COLOR = 0xFF5BE38A;
+    private static final Vec3 SURFACE_UP = new Vec3(0, 1, 0);
 
     private ShipAttitudeHud() {}
 
@@ -61,13 +66,20 @@ final class ShipAttitudeHud {
         rect(vertices, matrix, centerX - 4.5, centerY - 0.5, centerX + 4.5, centerY + 0.5, 0xFFFFFFFF);
         rect(vertices, matrix, centerX - 0.5, centerY - 4.5, centerX + 0.5, centerY + 4.5, 0xFFFFFFFF);
 
-        var velocity = trackingVelocity(game.level, ship, partialTick);
+        var frame = trackingFrame(game.level, ship, partialTick);
+        var velocity = frame.velocity();
         if (velocity.lengthSqr() >= ShipFlightControls.MIN_TRACKING_SPEED_SQUARED) {
             var local = pilotOrientation.transformInverse(new Vector3d(velocity.x, velocity.y, velocity.z));
             var prograde = AttitudeProjection.project(local, RADIUS);
             var retrograde = AttitudeProjection.project(local.negate(), RADIUS);
             drawPrograde(vertices, matrix, centerX + prograde.x(), centerY + prograde.y(), VELOCITY_COLOR);
             drawRetrograde(vertices, matrix, centerX + retrograde.x(), centerY + retrograde.y(), VELOCITY_COLOR);
+        }
+        var position = frame.position();
+        var directions = FlightAttitudeDirections.from(new Vector3d(position.x, position.y, position.z),
+                new Vector3d(velocity.x, velocity.y, velocity.z));
+        if (directions != null) {
+            drawOrbitalMarkers(vertices, matrix, centerX, centerY, pilotOrientation, directions);
         }
         var rendezvous = ClientRendezvous.reading(ship, partialTick, false);
         if (rendezvous != null) {
@@ -111,7 +123,9 @@ final class ShipAttitudeHud {
         }
     }
 
-    private static Vec3 trackingVelocity(ClientLevel level, AssembledShipEntity ship, float partialTick) {
+    private record TrackingFrame(Vec3 position, Vec3 velocity) {}
+
+    private static TrackingFrame trackingFrame(ClientLevel level, AssembledShipEntity ship, float partialTick) {
         var system = ClientOrbitalState.system();
         var live = ClientOrbitalState.liveShip();
         var sample = live == null ? null : live.sample();
@@ -122,14 +136,20 @@ final class ShipAttitudeHud {
             var view = PlanetSkyClient.orbitalViewIn(level);
             var reference = view == null ? null : view.reference().orElse(null);
             if (sample != null) {
-                // The sampled velocity includes the region's central body's motion. The controller does not.
+                // The trajectory sample is inertial. Flight control uses the region's central body as its origin.
                 var center = reference == null ? sample.center() : reference.center();
-                var body = system.bodyState(center, sample.seconds());
-                return OrbitalRegion.toLocal(sample.state().velocity().subtract(body.velocity()));
+                var relative = sample.state().subtract(system.bodyState(center, sample.seconds()));
+                return new TrackingFrame(OrbitalRegion.toLocal(relative.position()), OrbitalRegion.toLocal(relative.velocity()));
             }
-            var local = SableShipCamera.linearVelocity(ship);
-            return reference == null ? local : local.add(OrbitalRegion.toLocal(
-                    system.relativeState(reference, ClientOrbitalState.orbitSeconds(partialTick)).velocity()));
+            var velocity = SableShipCamera.linearVelocity(ship);
+            if (reference == null) {
+                return new TrackingFrame(Vec3.ZERO, velocity);
+            }
+            var origin = system.relativeState(reference, ClientOrbitalState.orbitSeconds(partialTick));
+            var center = SableShipCamera.shipCenter(ship, partialTick);
+            var position = center == null ? Vec3.ZERO
+                    : OrbitalRegion.toLocal(origin.position()).add(center.subtract(view.regionOrigin()));
+            return new TrackingFrame(position, velocity.add(OrbitalRegion.toLocal(origin.velocity())));
         }
         if (sample != null && sample.center().equals(level.dimension().location())) {
             var body = system.body(sample.center());
@@ -137,10 +157,59 @@ final class ShipAttitudeHud {
             var relative = sample.state().subtract(system.bodyState(body.id(), seconds));
             // Undo the same rotating-surface transform used to send the trajectory.
             var frame = PlanetFrame.atOrbit(system, body, 0, relative.position(), seconds);
-            return frame.toDimensionVelocity(relative.velocity());
+            return new TrackingFrame(SURFACE_UP, frame.toDimensionVelocity(relative.velocity()));
         }
         // Sable can also fly in dimensions outside the orbital system.
-        return SableShipCamera.linearVelocity(ship);
+        return new TrackingFrame(SURFACE_UP, SableShipCamera.linearVelocity(ship));
+    }
+
+    private static void drawOrbitalMarkers(VertexConsumer vertices, Matrix4f matrix, double x, double y,
+            Quaterniondc pilot, FlightAttitudeDirections directions) {
+        var normal = AttitudeProjection.project(pilot.transformInverse(directions.normal(), new Vector3d()), RADIUS);
+        var antiNormal = AttitudeProjection.project(pilot.transformInverse(directions.antiNormal()), RADIUS);
+        var radialOut = AttitudeProjection.project(pilot.transformInverse(directions.radialOut(), new Vector3d()), RADIUS);
+        var radialIn = AttitudeProjection.project(pilot.transformInverse(directions.radialIn()), RADIUS);
+        drawNormal(vertices, matrix, x + normal.x(), y + normal.y(), false);
+        drawNormal(vertices, matrix, x + antiNormal.x(), y + antiNormal.y(), true);
+        drawRadial(vertices, matrix, x + radialOut.x(), y + radialOut.y(), false);
+        drawRadial(vertices, matrix, x + radialIn.x(), y + radialIn.y(), true);
+    }
+
+    private static void drawNormal(VertexConsumer vertices, Matrix4f matrix, double x, double y, boolean opposite) {
+        double radius = 9 / Math.sqrt(3);
+        double top = -Math.PI / 2;
+        ring(vertices, matrix, x, y, radius - 1, radius + 1, 3, top, NORMAL_COLOR);
+        if (!opposite) {
+            rect(vertices, matrix, x - 1, y - 1, x + 1, y + 1, NORMAL_COLOR);
+            return;
+        }
+        for (int i = 0; i < 3; i++) {
+            double angle = top + i * Math.TAU / 3;
+            // Angle the 3 px strokes outward to keep their tips within 7.5 px of the center.
+            stroke(vertices, matrix, x + radius * Math.cos(angle), y + radius * Math.sin(angle),
+                    angle + Math.toRadians(65), 3, NORMAL_COLOR);
+        }
+    }
+
+    private static void drawRadial(VertexConsumer vertices, Matrix4f matrix, double x, double y, boolean inward) {
+        ring(vertices, matrix, x, y, 3.5, 4.5, 24, RADIAL_COLOR);
+        double start = inward ? 1 : 4;
+        for (int i = 0; i < 4; i++) {
+            double angle = Math.PI / 4 + i * Math.PI / 2;
+            stroke(vertices, matrix, x + start * Math.cos(angle), y + start * Math.sin(angle), angle, 3, RADIAL_COLOR);
+        }
+    }
+
+    private static void stroke(VertexConsumer vertices, Matrix4f matrix, double x, double y, double angle,
+            double length, int color) {
+        double dx = Math.cos(angle);
+        double dy = Math.sin(angle);
+        double endX = x + length * dx;
+        double endY = y + length * dy;
+        double halfX = dy / 2;
+        double halfY = dx / 2;
+        quad(vertices, matrix, x + halfX, y - halfY, x - halfX, y + halfY,
+                endX - halfX, endY + halfY, endX + halfX, endY - halfY, color);
     }
 
     private static void drawPrograde(VertexConsumer vertices, Matrix4f matrix, double x, double y, int color) {
@@ -172,10 +241,15 @@ final class ShipAttitudeHud {
 
     private static void ring(VertexConsumer vertices, Matrix4f matrix, double x, double y, double inner, double outer,
             int sides, int color) {
-        double cos = 1;
-        double sin = 0;
+        ring(vertices, matrix, x, y, inner, outer, sides, 0, color);
+    }
+
+    private static void ring(VertexConsumer vertices, Matrix4f matrix, double x, double y, double inner, double outer,
+            int sides, double start, int color) {
+        double cos = Math.cos(start);
+        double sin = Math.sin(start);
         for (int i = 1; i <= sides; i++) {
-            double angle = i * Math.TAU / sides;
+            double angle = start + i * Math.TAU / sides;
             double nextCos = Math.cos(angle);
             double nextSin = Math.sin(angle);
             quad(vertices, matrix, x + inner * cos, y + inner * sin, x + inner * nextCos, y + inner * nextSin,
