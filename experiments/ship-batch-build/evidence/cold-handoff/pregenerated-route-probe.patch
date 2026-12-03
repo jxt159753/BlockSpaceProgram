@@ -1,0 +1,1237 @@
+diff --git a/src/main/java/io/github/jxt159753/blockspaceprogram/assembly/AssembledShipEntity.java b/src/main/java/io/github/jxt159753/blockspaceprogram/assembly/AssembledShipEntity.java
+index b713f03..4321188 100644
+--- a/src/main/java/io/github/jxt159753/blockspaceprogram/assembly/AssembledShipEntity.java
++++ b/src/main/java/io/github/jxt159753/blockspaceprogram/assembly/AssembledShipEntity.java
+@@ -2,0 +3 @@ package io.github.jxt159753.blockspaceprogram.assembly;
++import io.github.jxt159753.blockspaceprogram.experiment.batch.ColdHandoffTrace;
+@@ -300,25 +301,27 @@ public final class AssembledShipEntity extends Entity {
+-        // Both levels share registries. Transfer the blueprint separately from the entity tag.
+-        var blueprint = source.entityData.get(BLUEPRINT).copy();
+-        CompoundTag tag;
+-        source.transferringBlueprint = true;
+-        try {
+-            tag = source.orbitSnapshot();
+-        } finally {
+-            source.transferringBlueprint = false;
+-        }
+-        var ship = BlockSpaceProgram.ASSEMBLED_SHIP.get().create(level);
+-        if (ship == null) {
+-            return null;
+-        }
+-        ship.setBlueprint(blueprint);
+-        ship.transferringBlueprint = true;
+-        try {
+-            ship.load(tag);
+-        } finally {
+-            ship.transferringBlueprint = false;
+-        }
+-        var passengers = tag.getList("Passengers", Tag.TAG_COMPOUND);
+-        for (int index = 0; index < passengers.size(); index++) {
+-            var passenger = EntityType.loadEntityRecursive(passengers.getCompound(index), level, loaded -> loaded);
+-            if (passenger != null) {
+-                passenger.startRiding(ship, true);
++        try (var trace = ColdHandoffTrace.start("AssembledShipEntity.restoreHandoff")) {
++            // Both levels share registries. Transfer the blueprint separately from the entity tag.
++            var blueprint = source.entityData.get(BLUEPRINT).copy();
++            CompoundTag tag;
++            source.transferringBlueprint = true;
++            try {
++                tag = source.orbitSnapshot();
++            } finally {
++                source.transferringBlueprint = false;
++            }
++            var ship = BlockSpaceProgram.ASSEMBLED_SHIP.get().create(level);
++            if (ship == null) {
++                return null;
++            }
++            ship.setBlueprint(blueprint);
++            ship.transferringBlueprint = true;
++            try {
++                ship.load(tag);
++            } finally {
++                ship.transferringBlueprint = false;
++            }
++            var passengers = tag.getList("Passengers", Tag.TAG_COMPOUND);
++            for (int index = 0; index < passengers.size(); index++) {
++                var passenger = EntityType.loadEntityRecursive(passengers.getCompound(index), level, loaded -> loaded);
++                if (passenger != null) {
++                    passenger.startRiding(ship, true);
++                }
+@@ -325,0 +329 @@ public final class AssembledShipEntity extends Entity {
++            return restoreFlight(level, source.getUUID(), tag, ship, motion, reentry, buildMode);
+@@ -327 +330,0 @@ public final class AssembledShipEntity extends Entity {
+-        return restoreFlight(level, source.getUUID(), tag, ship, motion, reentry, buildMode);
+@@ -341,16 +344,2 @@ public final class AssembledShipEntity extends Entity {
+-        if (!id.equals(ship.getUUID()) || ship.bodyId == null) {
+-            return null;
+-        }
+-        ShipDesign design = ship.design();
+-        var members = ship.getSelfAndPassengers().toList();
+-        if (design == null || members.size() != snapshotSize(tag)
+-                || members.stream().anyMatch(member -> level.getEntity(member.getUUID()) != null)) {
+-            return null;
+-        }
+-
+-        boolean restored = false;
+-        try {
+-            ship.bindFlight(SableShipFlight.rebuild(ship, level, design, ship.savedPropellant, motion, buildMode));
+-            ship.flight.setMotion(motion);
+-            AABB bounds = ship.flight.worldBounds();
+-            if (!level.getWorldBorder().isWithinBounds(bounds) || (reentry && bounds.minY < level.getMaxBuildHeight())) {
++        try (var trace = ColdHandoffTrace.start("AssembledShipEntity.restoreFlight")) {
++            if (!id.equals(ship.getUUID()) || ship.bodyId == null) {
+@@ -359,6 +348,13 @@ public final class AssembledShipEntity extends Entity {
+-            ship.setPos(ship.flight.plotPosition());
+-            for (Entity member : members) {
+-                if (member.isPassenger()) {
+-                    member.getVehicle().positionRider(member);
+-                }
+-                if (!level.addFreshEntity(member)) {
++            ShipDesign design = ship.design();
++            var members = ship.getSelfAndPassengers().toList();
++            if (design == null || members.size() != snapshotSize(tag)
++                    || members.stream().anyMatch(member -> level.getEntity(member.getUUID()) != null)) {
++                return null;
++            }
++
++            boolean restored = false;
++            try {
++                ship.bindFlight(SableShipFlight.rebuild(ship, level, design, ship.savedPropellant, motion, buildMode));
++                ship.flight.setMotion(motion);
++                AABB bounds = ship.flight.worldBounds();
++                if (!level.getWorldBorder().isWithinBounds(bounds) || (reentry && bounds.minY < level.getMaxBuildHeight())) {
+@@ -367,8 +363,17 @@ public final class AssembledShipEntity extends Entity {
+-            }
+-            restored = true;
+-            return ship;
+-        } finally {
+-            if (!restored) {
+-                members.reversed().forEach(Entity::discard);
+-                if (ship.flight != null) {
+-                    ship.flight.removeBodyNow();
++                ship.setPos(ship.flight.plotPosition());
++                for (Entity member : members) {
++                    if (member.isPassenger()) {
++                        member.getVehicle().positionRider(member);
++                    }
++                    if (!level.addFreshEntity(member)) {
++                        return null;
++                    }
++                }
++                restored = true;
++                return ship;
++            } finally {
++                if (!restored) {
++                    members.reversed().forEach(Entity::discard);
++                    if (ship.flight != null) {
++                        ship.flight.removeBodyNow();
++                    }
+diff --git a/src/main/java/io/github/jxt159753/blockspaceprogram/assembly/ColdHandoffCommands.java b/src/main/java/io/github/jxt159753/blockspaceprogram/assembly/ColdHandoffCommands.java
+new file mode 100644
+index 0000000..66a8844
+--- /dev/null
++++ b/src/main/java/io/github/jxt159753/blockspaceprogram/assembly/ColdHandoffCommands.java
+@@ -0,0 +1,176 @@
++package io.github.jxt159753.blockspaceprogram.assembly;
++
++import com.mojang.logging.LogUtils;
++import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
++import dev.ryanhcode.sable.sublevel.ServerSubLevel;
++import dev.ryanhcode.sable.sublevel.plot.LevelPlot;
++import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
++import java.util.List;
++import java.util.UUID;
++import net.minecraft.commands.Commands;
++import net.minecraft.core.BlockPos;
++import net.minecraft.core.Direction;
++import net.minecraft.network.chat.Component;
++import net.minecraft.resources.ResourceLocation;
++import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.world.InteractionHand;
++import net.minecraft.world.ItemInteractionResult;
++import net.minecraft.world.item.ItemStack;
++import net.minecraft.world.level.GameType;
++import net.minecraft.world.level.block.Block;
++import net.minecraft.world.level.block.entity.ChestBlockEntity;
++import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
++import net.minecraft.world.phys.BlockHitResult;
++import net.minecraft.world.phys.Vec3;
++import net.neoforged.neoforge.event.RegisterCommandsEvent;
++import net.neoforged.bus.api.SubscribeEvent;
++import net.neoforged.fml.common.EventBusSubscriber;
++import net.neoforged.fml.ModList;
++
++@EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID)
++public final class ColdHandoffCommands {
++    private static UUID shipId;
++
++    private ColdHandoffCommands() {}
++
++    @SubscribeEvent
++    public static void register(RegisterCommandsEvent event) {
++        if (!ModList.get().isLoaded("sable")) {
++            return;
++        }
++        var root = Commands.literal("bsp_cold_handoff").requires(source -> source.hasPermission(2));
++        for (String size : List.of("small", "large")) {
++            root.then(Commands.literal(size).executes(context -> {
++                var source = context.getSource();
++                var player = source.getPlayer() == null
++                        ? source.getServer().getPlayerList().getPlayers().getFirst() : source.getPlayer();
++                spawn(player, size);
++                return 1;
++            }));
++        }
++        root.then(Commands.literal("clear").executes(context -> {
++            var source = context.getSource();
++            var player = source.getPlayer() == null
++                    ? source.getServer().getPlayerList().getPlayers().getFirst() : source.getPlayer();
++            if (!(player.getVehicle() instanceof AssembledShipEntity ship) || !ship.getUUID().equals(shipId)
++                    || !player.level().dimension().equals(BlockSpaceProgram.ORBITAL_SPACE)) {
++                source.sendFailure(Component.literal("BSP443 expected pilot seated in orbit"));
++                return 0;
++            }
++            player.stopRiding();
++            ship.activeFlight().removeForOrbit();
++            SableShipFlight.movePlayer(player, source.getServer().overworld(), new Vec3(24, 153, 24),
++                    Vec3.ZERO, 0, 0);
++            source.sendSuccess(() -> Component.literal("BSP443 cleared"), false);
++            return 1;
++        }));
++        root.then(Commands.literal("terrain").executes(context -> {
++            var chunks = context.getSource().getServer().overworld().getChunkSource();
++            int pending = 0;
++            for (int x = -3; x <= 17; x++) {
++                for (int z = -2; z <= 2; z++) {
++                    if (chunks.getChunkNow(x, z) == null) {
++                        pending++;
++                    }
++                }
++            }
++            LogUtils.getLogger().info("BSP443 terrain pending={}", pending);
++            return pending == 0 ? 1 : 0;
++        }));
++        root.then(Commands.literal("state").executes(context -> {
++            var source = context.getSource();
++            var player = source.getPlayer() == null
++                    ? source.getServer().getPlayerList().getPlayers().getFirst() : source.getPlayer();
++            if (!(player.getVehicle() instanceof AssembledShipEntity ship) || ship.activeFlight() == null
++                    || !ship.getUUID().equals(shipId)) {
++                source.sendFailure(Component.literal("BSP443 expected pilot in fixture ship"));
++                return 0;
++            }
++            var flight = ship.activeFlight();
++            var body = (ServerSubLevel) SubLevelContainer.getContainer(player.serverLevel()).getSubLevel(flight.bodyId());
++            var tracker = body.getMassTracker();
++            var plot = body.getPlot();
++            var center = tracker.getCenterOfMass();
++            var origin = plot.getCenterBlock();
++            var inertia = tracker.getInertiaTensor();
++            var propellant = ship.propellant();
++            LogUtils.getLogger().info("BSP443 state tick={} dimension={} nodes={} hull={} stage={} fuel={} electric={} mass={} "
++                            + "center={},{},{} inertia={},{},{},{},{},{} {}",
++                    source.getServer().getTickCount(), player.level().dimension().location(), ship.design().nodes().size(),
++                    ship.design().hullBlockCount(), ship.activeStage(), propellant.fuel(), propellant.electric(),
++                    tracker.getMass(), center.x() - origin.getX(), center.y() - origin.getY(), center.z() - origin.getZ(),
++                    inertia.m00(), inertia.m11(), inertia.m22(), inertia.m01(), inertia.m02(), inertia.m12(), contents(plot));
++            return 1;
++        }));
++        event.getDispatcher().register(root);
++    }
++
++    private static void spawn(ServerPlayer player, String size) {
++        var level = player.serverLevel();
++        player.setGameMode(GameType.CREATIVE);
++        var pad = new BlockPos(0, size.equals("large") ? 155 : 150, 0);
++        var id = ResourceLocation.fromNamespaceAndPath("bsp_ascent_hitches", size + "_powered_pad");
++        var origin = pad.offset(-2, 0, -2);
++        level.getStructureManager().get(id).orElseThrow().placeInWorld(level, origin, origin,
++                new StructurePlaceSettings(), level.random, Block.UPDATE_ALL);
++        var chest = (ChestBlockEntity) level.getBlockEntity(pad.north());
++        ItemStack blueprint = ItemStack.EMPTY;
++        for (int i = 0; i < chest.getContainerSize(); i++) {
++            if (chest.getItem(i).is(BlockSpaceProgram.SHIP_BLUEPRINT.get())) {
++                blueprint = chest.getItem(i).copy();
++                break;
++            }
++        }
++        var block = BlockSpaceProgram.LAUNCH_PAD.get();
++        var hit = new BlockHitResult(Vec3.atCenterOf(pad), Direction.UP, pad, false);
++        var existing = AssembledShipEntity.ownedFlights(level, player.getUUID());
++        if (block.useItemOn(blueprint, level.getBlockState(pad), level, pad, player, InteractionHand.MAIN_HAND, hit)
++                != ItemInteractionResult.CONSUME) {
++            throw new IllegalStateException("BSP443 launch pad rejected " + size);
++        }
++        var ship = AssembledShipEntity.ownedFlights(level, player.getUUID()).stream()
++                .filter(candidate -> !existing.contains(candidate)).findFirst().orElseThrow();
++        var flight = ship.activeFlight();
++        if (!flight.board(player)) {
++            throw new IllegalStateException("BSP443 could not board " + size);
++        }
++        var before = flight.motion();
++        flight.setMotion(new SableShipFlight.Motion(new Vec3(10, 5933, 0), new Vec3(125, 85, 4),
++                before.orientation(), Vec3.ZERO));
++        shipId = ship.getUUID();
++        LogUtils.getLogger().info("BSP443 launch tick={} nodes={} hull={}", level.getServer().getTickCount(),
++                ship.design().nodes().size(), ship.design().hullBlockCount());
++        player.sendSystemMessage(Component.literal("BSP443 launched " + size + " ship=" + shipId
++                + " nodes=" + ship.design().nodes().size() + " hull=" + ship.design().hullBlockCount()));
++    }
++    public static String contents(LevelPlot plot) {
++        int count = 0;
++        long checksum = 0;
++        var origin = plot.getCenterBlock();
++        for (var holder : plot.getLoadedChunks()) {
++            var chunk = holder.getChunk();
++            var pos = chunk.getPos();
++            for (int index = 0; index < chunk.getSectionsCount(); index++) {
++                var section = chunk.getSection(index);
++                if (section.hasOnlyAir()) {
++                    continue;
++                }
++                int minY = chunk.getSectionYFromSectionIndex(index) * 16;
++                for (int y = 0; y < 16; y++) {
++                    for (int z = 0; z < 16; z++) {
++                        for (int x = 0; x < 16; x++) {
++                            var state = section.getBlockState(x, y, z);
++                            if (!state.isAir()) {
++                                long cell = BlockPos.asLong(pos.getMinBlockX() + x - origin.getX(),
++                                        minY + y - origin.getY(), pos.getMinBlockZ() + z - origin.getZ());
++                                checksum += Long.rotateLeft(cell * 0x9e3779b97f4a7c15L, Block.getId(state));
++                                count++;
++                            }
++                        }
++                    }
++                }
++            }
++        }
++        return "blocks=" + count + " checksum=" + Long.toUnsignedString(checksum, 16);
++    }
++}
+diff --git a/src/main/java/io/github/jxt159753/blockspaceprogram/assembly/SableShipFlight.java b/src/main/java/io/github/jxt159753/blockspaceprogram/assembly/SableShipFlight.java
+index 3ce5ddc..5000ef1 100644
+--- a/src/main/java/io/github/jxt159753/blockspaceprogram/assembly/SableShipFlight.java
++++ b/src/main/java/io/github/jxt159753/blockspaceprogram/assembly/SableShipFlight.java
+@@ -2,0 +3 @@ package io.github.jxt159753.blockspaceprogram.assembly;
++import io.github.jxt159753.blockspaceprogram.experiment.batch.ColdHandoffTrace;
+@@ -336,7 +337,9 @@ public final class SableShipFlight implements ShipFlightControl {
+-        var blocks = SmoothTankHulls.plotBlocks(design, state.hull());
+-        var body = ShipCollisionBody.spawn(level, ship.getName().getString(),
+-                state.cells(), blocks, state.airMass(), origin, orientation, buildMode);
+-        var tag = new CompoundTag();
+-        tag.putUUID(OWNER, ship.getUUID());
+-        body.subLevel().setUserDataTag(tag);
+-        return new SableShipFlight(ship, body, state, design, false);
++        try (var trace = ColdHandoffTrace.start("SableShipFlight.spawn")) {
++            var blocks = SmoothTankHulls.plotBlocks(design, state.hull());
++            var body = ShipCollisionBody.spawn(level, ship.getName().getString(),
++                    state.cells(), blocks, state.airMass(), origin, orientation, buildMode);
++            var tag = new CompoundTag();
++            tag.putUUID(OWNER, ship.getUUID());
++            body.subLevel().setUserDataTag(tag);
++            return new SableShipFlight(ship, body, state, design, false);
++        }
+@@ -450,4 +453,6 @@ public final class SableShipFlight implements ShipFlightControl {
+-        var state = savedState(ship, design, savedPropellant, ship.activeStage());
+-        var flight = spawn(ship, level, design, state, vector(motion.center()), motion.orientation(), buildMode);
+-        flight.setAttitudeMode(AttitudeMode.HOLD);
+-        return flight;
++        try (var trace = ColdHandoffTrace.start("SableShipFlight.rebuild")) {
++            var state = savedState(ship, design, savedPropellant, ship.activeStage());
++            var flight = spawn(ship, level, design, state, vector(motion.center()), motion.orientation(), buildMode);
++            flight.setAttitudeMode(AttitudeMode.HOLD);
++            return flight;
++        }
+@@ -458,2 +463,4 @@ public final class SableShipFlight implements ShipFlightControl {
+-        int stage = savedStage < -1 ? ShipFlightState.initialStage(design) : Math.min(savedStage, design.stageCount() - 1);
+-        return new ShipFlightState(design, savedPropellant, ship.damagedParts(), stage, ship.retractedLandingLegs());
++        try (var trace = ColdHandoffTrace.start("SableShipFlight.savedState")) {
++            int stage = savedStage < -1 ? ShipFlightState.initialStage(design) : Math.min(savedStage, design.stageCount() - 1);
++            return new ShipFlightState(design, savedPropellant, ship.damagedParts(), stage, ship.retractedLandingLegs());
++        }
+@@ -729,6 +736,11 @@ public final class SableShipFlight implements ShipFlightControl {
+-        if (player.serverLevel() == level) {
+-            player.connection.teleport(position.x, position.y, position.z, yaw, pitch);
+-            player.connection.resetPosition();
+-        } else if (player.changeDimension(new DimensionTransition(level, position, velocity.scale(1.0 / 20),
+-                yaw, pitch, DimensionTransition.PLACE_PORTAL_TICKET)) == null) {
+-            return false;
++        try (var trace = ColdHandoffTrace.start("SableShipFlight.movePlayer")) {
++            if (player.serverLevel() == level) {
++                player.connection.teleport(position.x, position.y, position.z, yaw, pitch);
++                player.connection.resetPosition();
++            } else if (player.changeDimension(new DimensionTransition(level, position, velocity.scale(1.0 / 20),
++                    yaw, pitch, DimensionTransition.PLACE_PORTAL_TICKET)) == null) {
++                return false;
++            }
++            clearTracking(player);
++            setPlayerVelocity(player, velocity.scale(1.0 / 20));
++            return true;
+@@ -736,3 +747,0 @@ public final class SableShipFlight implements ShipFlightControl {
+-        clearTracking(player);
+-        setPlayerVelocity(player, velocity.scale(1.0 / 20));
+-        return true;
+@@ -795,54 +804,56 @@ public final class SableShipFlight implements ShipFlightControl {
+-        var before = motion();
+-        var sourceAnchor = worldPoint(Vec3.ZERO);
+-        var source = body.subLevel().getLevel();
+-        boolean hasHull = ship.design().hasHull();
+-        List<Crew> crew = source.players().stream().filter(this::carries).map(player -> {
+-            Vec3 position = worldPosition(player);
+-            var seat = player.getVehicle() == ship ? ship.assignedSeat(player) : null;
+-            return new Crew(player, seat, position, velocityAt(position),
+-                    player.getYRot(), player.getXRot(), hasHull && !player.isPassenger());
+-        }).toList();
+-        var replacement = AssembledShipEntity.restoreHandoff(target, ship, after, reentry, buildMode);
+-        if (replacement == null) {
+-            return null;
+-        }
+-        var next = replacement.activeFlight();
+-        next.keys = keys;
+-        next.pressedKeys = pressedKeys;
+-        next.throttleUpPresses = throttleUpPresses;
+-        next.throttleDownPresses = throttleDownPresses;
+-        next.stageRequested = stageRequested;
+-        next.probePowerLost = probePowerLost;
+-        try {
+-            next.inheritHandoffControls(controls, rotation, after.orientation());
+-        } catch (RuntimeException error) {
+-            next.removeForOrbit();
+-            throw error;
+-        }
+-        if (inputExpiresAt > source.getGameTime()) {
+-            next.inputExpiresAt = target.getGameTime() + inputExpiresAt - source.getGameTime();
+-        }
+-        Vec3 destinationGravity = orbitalAcceleration != null ? orbitalAcceleration
+-                : vec(next.gravityAt(PlanetFlightProperties.in(target), vector(after.center())));
+-        Vec3 acceleration = destinationGravity.add(vec(rotation.transform(nonGravityAcceleration, new Vector3d())));
+-        var preview = new AssemblyNetworking.HandoffState(orbitTicks, next.bodyId(), sourceAnchor,
+-                after.center(), next.worldPoint(Vec3.ZERO), new Quaternionf(after.orientation()), after.velocity(),
+-                acceleration, after.angularVelocity(), region);
+-        // Preserve the pilot's inputs while moving between seats, including a return to the source on failure.
+-        var pilot = seatedPilot();
+-        handoffPilot = pilot;
+-        next.handoffPilot = pilot;
+-        var moved = new ArrayList<Crew>();
+-        try {
+-            for (var member : crew) {
+-                var player = member.player();
+-                Vec3 position = member.seat() != null ? next.seatPosition(player, member.seat())
+-                        : after.center().add(vec(rotation.transform(vector(member.position().subtract(before.center())))));
+-                Vec3 velocity = member.standing() ? Vec3.ZERO : next.velocityAt(position);
+-                if (next.moveCrew(member, ship, position, velocity, rotation, preview)) {
+-                    moved.add(member);
+-                    if (member.standing()) {
+-                        SableHullInteractions.awaitPlot(player, next.body.subLevel(), position);
+-                    }
+-                    if (member.seat() == null || next.mountAfterTravel(player, member.seat())) {
+-                        continue;
++        try (var trace = ColdHandoffTrace.start("SableShipFlight.transfer")) {
++            var before = motion();
++            var sourceAnchor = worldPoint(Vec3.ZERO);
++            var source = body.subLevel().getLevel();
++            boolean hasHull = ship.design().hasHull();
++            List<Crew> crew = source.players().stream().filter(this::carries).map(player -> {
++                Vec3 position = worldPosition(player);
++                var seat = player.getVehicle() == ship ? ship.assignedSeat(player) : null;
++                return new Crew(player, seat, position, velocityAt(position),
++                        player.getYRot(), player.getXRot(), hasHull && !player.isPassenger());
++            }).toList();
++            var replacement = AssembledShipEntity.restoreHandoff(target, ship, after, reentry, buildMode);
++            if (replacement == null) {
++                return null;
++            }
++            var next = replacement.activeFlight();
++            next.keys = keys;
++            next.pressedKeys = pressedKeys;
++            next.throttleUpPresses = throttleUpPresses;
++            next.throttleDownPresses = throttleDownPresses;
++            next.stageRequested = stageRequested;
++            next.probePowerLost = probePowerLost;
++            try {
++                next.inheritHandoffControls(controls, rotation, after.orientation());
++            } catch (RuntimeException error) {
++                next.removeForOrbit();
++                throw error;
++            }
++            if (inputExpiresAt > source.getGameTime()) {
++                next.inputExpiresAt = target.getGameTime() + inputExpiresAt - source.getGameTime();
++            }
++            Vec3 destinationGravity = orbitalAcceleration != null ? orbitalAcceleration
++                    : vec(next.gravityAt(PlanetFlightProperties.in(target), vector(after.center())));
++            Vec3 acceleration = destinationGravity.add(vec(rotation.transform(nonGravityAcceleration, new Vector3d())));
++            var preview = new AssemblyNetworking.HandoffState(orbitTicks, next.bodyId(), sourceAnchor,
++                    after.center(), next.worldPoint(Vec3.ZERO), new Quaternionf(after.orientation()), after.velocity(),
++                    acceleration, after.angularVelocity(), region);
++            // Preserve the pilot's inputs while moving between seats, including a return to the source on failure.
++            var pilot = seatedPilot();
++            handoffPilot = pilot;
++            next.handoffPilot = pilot;
++            var moved = new ArrayList<Crew>();
++            try {
++                for (var member : crew) {
++                    var player = member.player();
++                    Vec3 position = member.seat() != null ? next.seatPosition(player, member.seat())
++                            : after.center().add(vec(rotation.transform(vector(member.position().subtract(before.center())))));
++                    Vec3 velocity = member.standing() ? Vec3.ZERO : next.velocityAt(position);
++                    if (next.moveCrew(member, ship, position, velocity, rotation, preview)) {
++                        moved.add(member);
++                        if (member.standing()) {
++                            SableHullInteractions.awaitPlot(player, next.body.subLevel(), position);
++                        }
++                        if (member.seat() == null || next.mountAfterTravel(player, member.seat())) {
++                            continue;
++                        }
+@@ -850,8 +861,8 @@ public final class SableShipFlight implements ShipFlightControl {
+-                }
+-                for (var previous : moved.reversed()) {
+-                    Vec3 savedVelocity = previous.standing() ? Vec3.ZERO : previous.velocity();
+-                    if (moveCrew(previous, replacement, previous.position(), savedVelocity, new Quaterniond(rotation).conjugate(), null)) {
+-                        if (previous.standing()) {
+-                            SableHullInteractions.awaitPlot(previous.player(), body.subLevel(), previous.position());
+-                        } else if (previous.seat() != null) {
+-                            mountAfterTravel(previous.player(), previous.seat());
++                    for (var previous : moved.reversed()) {
++                        Vec3 savedVelocity = previous.standing() ? Vec3.ZERO : previous.velocity();
++                        if (moveCrew(previous, replacement, previous.position(), savedVelocity, new Quaterniond(rotation).conjugate(), null)) {
++                            if (previous.standing()) {
++                                SableHullInteractions.awaitPlot(previous.player(), body.subLevel(), previous.position());
++                            } else if (previous.seat() != null) {
++                                mountAfterTravel(previous.player(), previous.seat());
++                            }
+@@ -859,0 +871,2 @@ public final class SableShipFlight implements ShipFlightControl {
++                    next.removeForOrbit();
++                    return null;
+@@ -861,2 +874,7 @@ public final class SableShipFlight implements ShipFlightControl {
+-                next.removeForOrbit();
+-                return null;
++                // A client that changed levels can reuse the source plot's network address in its new level.
++                moved.forEach(member -> body.subLevel().getTrackingPlayers().remove(member.player().getUUID()));
++                removeForOrbit();
++                return replacement;
++            } finally {
++                handoffPilot = null;
++                next.handoffPilot = null;
+@@ -864,7 +881,0 @@ public final class SableShipFlight implements ShipFlightControl {
+-            // A client that changed levels can reuse the source plot's network address in its new level.
+-            moved.forEach(member -> body.subLevel().getTrackingPlayers().remove(member.player().getUUID()));
+-            removeForOrbit();
+-            return replacement;
+-        } finally {
+-            handoffPilot = null;
+-            next.handoffPilot = null;
+@@ -909,2 +920,4 @@ public final class SableShipFlight implements ShipFlightControl {
+-        ship.getSelfAndPassengers().filter(entity -> !(entity instanceof Player)).toList().reversed().forEach(Entity::discard);
+-        removeBodyNow();
++        try (var trace = ColdHandoffTrace.start("SableShipFlight.removeForOrbit")) {
++            ship.getSelfAndPassengers().filter(entity -> !(entity instanceof Player)).toList().reversed().forEach(Entity::discard);
++            removeBodyNow();
++        }
+diff --git a/src/main/java/io/github/jxt159753/blockspaceprogram/assembly/ShipAerodynamics.java b/src/main/java/io/github/jxt159753/blockspaceprogram/assembly/ShipAerodynamics.java
+--- a/src/main/java/io/github/jxt159753/blockspaceprogram/assembly/ShipAerodynamics.java
++++ b/src/main/java/io/github/jxt159753/blockspaceprogram/assembly/ShipAerodynamics.java
+@@ -2,0 +3 @@
++import io.github.jxt159753.blockspaceprogram.experiment.batch.ColdHandoffTrace;
+@@ -19,1 +20,2 @@
+     static AeroProjection project(ShipDesign design, IntPredicate ignoredNodes) {
++        try (var trace = ColdHandoffTrace.start("ShipAerodynamics.project")) {
+@@ -64,4 +66,5 @@
++        }
+     }
+
+     private static void addProfile(Grid grid, ShipDesign.Node node, int index, List<Quad> mesh, double axisOffset, double drag) {
+         ProfileProjection.rasterize(mesh, point -> {
+diff --git a/src/main/java/io/github/jxt159753/blockspaceprogram/assembly/SmoothTankHulls.java b/src/main/java/io/github/jxt159753/blockspaceprogram/assembly/SmoothTankHulls.java
+index 756f034..7f8baf1 100644
+--- a/src/main/java/io/github/jxt159753/blockspaceprogram/assembly/SmoothTankHulls.java
++++ b/src/main/java/io/github/jxt159753/blockspaceprogram/assembly/SmoothTankHulls.java
+@@ -2,0 +3 @@ package io.github.jxt159753.blockspaceprogram.assembly;
++import io.github.jxt159753.blockspaceprogram.experiment.batch.ColdHandoffTrace;
+@@ -55,4 +56,12 @@ public final class SmoothTankHulls {
+-        var covered = new HashSet<>(layout(design).covered());
+-        SmoothFairingHulls.forEachCovered(design, covered::add);
+-        if (covered.isEmpty() && hull.values().stream().noneMatch(block -> NoseConeBlock.isMarker(block.state()))) {
+-            return hull;
++        try (var trace = ColdHandoffTrace.start("SmoothTankHulls.plotBlocks")) {
++            var covered = new HashSet<>(layout(design).covered());
++            SmoothFairingHulls.forEachCovered(design, covered::add);
++            if (covered.isEmpty() && hull.values().stream().noneMatch(block -> NoseConeBlock.isMarker(block.state()))) {
++                return hull;
++            }
++            var blocks = new LinkedHashMap<>(hull);
++            covered.forEach(pos -> blocks.computeIfPresent(pos,
++                    (cell, block) -> new SolidBlock(block.state().setValue(ConnectedHullBlock.SMOOTH_SHAPE, Shape.HIDDEN), block.mass())));
++            blocks.replaceAll((pos, block) -> NoseConeBlock.isVisible(block.state())
++                    ? new SolidBlock(block.state().setValue(NoseConeBlock.HIDDEN, true), block.mass()) : block);
++            return blocks;
+@@ -60,6 +68,0 @@ public final class SmoothTankHulls {
+-        var blocks = new LinkedHashMap<>(hull);
+-        covered.forEach(pos -> blocks.computeIfPresent(pos,
+-                (cell, block) -> new SolidBlock(block.state().setValue(ConnectedHullBlock.SMOOTH_SHAPE, Shape.HIDDEN), block.mass())));
+-        blocks.replaceAll((pos, block) -> NoseConeBlock.isVisible(block.state())
+-                ? new SolidBlock(block.state().setValue(NoseConeBlock.HIDDEN, true), block.mass()) : block);
+-        return blocks;
+diff --git a/src/main/java/io/github/jxt159753/blockspaceprogram/client/ColdHandoffReconnect.java b/src/main/java/io/github/jxt159753/blockspaceprogram/client/ColdHandoffReconnect.java
+new file mode 100644
+index 0000000..bc770b1
+--- /dev/null
++++ b/src/main/java/io/github/jxt159753/blockspaceprogram/client/ColdHandoffReconnect.java
+@@ -0,0 +1,45 @@
++package io.github.jxt159753.blockspaceprogram.client;
++
++import com.mojang.logging.LogUtils;
++import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
++import java.io.IOException;
++import java.nio.file.Files;
++import java.nio.file.Path;
++import net.minecraft.client.Minecraft;
++import net.minecraft.client.gui.screens.ConnectScreen;
++import net.minecraft.client.gui.screens.TitleScreen;
++import net.minecraft.client.multiplayer.ServerData;
++import net.minecraft.client.multiplayer.resolver.ServerAddress;
++import net.neoforged.api.distmarker.Dist;
++import net.neoforged.bus.api.SubscribeEvent;
++import net.neoforged.fml.common.EventBusSubscriber;
++import net.neoforged.neoforge.client.event.ClientTickEvent;
++
++@EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID, value = Dist.CLIENT)
++public final class ColdHandoffReconnect {
++    private static final String SIGNAL = System.getProperty("bsp443.reconnect");
++    private static int ticks;
++
++    @SubscribeEvent
++    public static void tick(ClientTickEvent.Post event) {
++        if (SIGNAL == null || ++ticks % 10 != 0) {
++            return;
++        }
++        var game = Minecraft.getInstance();
++        if (game.level != null || game.screen instanceof ConnectScreen) {
++            return;
++        }
++        var signal = Path.of(SIGNAL);
++        if (!Files.isRegularFile(signal)) {
++            return;
++        }
++        try {
++            String destination = Files.readString(signal).trim();
++            Files.delete(signal);
++            ConnectScreen.startConnecting(new TitleScreen(), game, ServerAddress.parseString(destination),
++                    new ServerData("BSP443", destination, ServerData.Type.OTHER), false, null);
++        } catch (IOException error) {
++            LogUtils.getLogger().error("Unable to read replay signal", error);
++        }
++    }
++}
+diff --git a/src/main/java/io/github/jxt159753/blockspaceprogram/collision/ShipCollisionBody.java b/src/main/java/io/github/jxt159753/blockspaceprogram/collision/ShipCollisionBody.java
+index 8604421..4f15a58 100644
+--- a/src/main/java/io/github/jxt159753/blockspaceprogram/collision/ShipCollisionBody.java
++++ b/src/main/java/io/github/jxt159753/blockspaceprogram/collision/ShipCollisionBody.java
+@@ -2,0 +3 @@ package io.github.jxt159753.blockspaceprogram.collision;
++import io.github.jxt159753.blockspaceprogram.experiment.batch.ColdHandoffTrace;
+@@ -66,14 +67,15 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
+-        double mass = cells.values().stream().mapToDouble(Cell::mass).sum()
+-                + hull.values().stream().mapToDouble(SolidBlock::mass).sum()
+-                + airMass.stream().mapToDouble(AirMass::mass).sum();
+-        if (!Double.isFinite(mass) || mass <= 0) {
+-            throw new IllegalArgumentException("A ship needs positive, finite mass");
+-        }
+-        var positions = positions(cells, hull);
+-        int lowest = positions.stream().mapToInt(BlockPos::getY).min().orElseThrow();
+-        int highest = positions.stream().mapToInt(BlockPos::getY).max().orElseThrow();
+-        int minOriginY = level.getMinBuildHeight() - lowest;
+-        int maxOriginY = level.getMaxBuildHeight() - 1 - highest;
+-        if (minOriginY > maxOriginY) {
+-            throw new IllegalArgumentException("Collision cells exceed the ship plot height");
+-        }
++        try (var trace = ColdHandoffTrace.start("ShipCollisionBody.spawn")) {
++            double mass = cells.values().stream().mapToDouble(Cell::mass).sum()
++                    + hull.values().stream().mapToDouble(SolidBlock::mass).sum()
++                    + airMass.stream().mapToDouble(AirMass::mass).sum();
++            if (!Double.isFinite(mass) || mass <= 0) {
++                throw new IllegalArgumentException("A ship needs positive, finite mass");
++            }
++            var positions = positions(cells, hull);
++            int lowest = positions.stream().mapToInt(BlockPos::getY).min().orElseThrow();
++            int highest = positions.stream().mapToInt(BlockPos::getY).max().orElseThrow();
++            int minOriginY = level.getMinBuildHeight() - lowest;
++            int maxOriginY = level.getMaxBuildHeight() - 1 - highest;
++            if (minOriginY > maxOriginY) {
++                throw new IllegalArgumentException("Collision cells exceed the ship plot height");
++            }
+@@ -81,16 +83,7 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
+-        ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
+-        Pose3d initial = new Pose3d();
+-        initial.position().set(worldOrigin);
+-        initial.orientation().set(orientation);
+-        ServerSubLevel subLevel = (ServerSubLevel) container.allocateNewSubLevel(initial);
+-        var plot = subLevel.getPlot();
+-        BlockPos plotCenter = plot.getCenterBlock();
+-        BlockPos origin = plotCenter.atY(Math.clamp(plotCenter.getY(), minOriginY, maxOriginY));
+-        ShipCollisionBody body = new ShipCollisionBody(container, subLevel, origin);
+-        try {
+-            subLevel.setName(name);
+-            if (buildMode == BuildMode.BATCHED) {
+-                body.placeBlocksInBatches(positions, cells, hull);
+-                subLevel.buildMassTracker();
+-            } else {
+-                body.placeBlocks(positions, cells, hull);
++            ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
++            Pose3d initial = new Pose3d();
++            initial.position().set(worldOrigin);
++            initial.orientation().set(orientation);
++            ServerSubLevel subLevel;
++            try (var phase = ColdHandoffTrace.start("SubLevelContainer.allocateNewSubLevel")) {
++                subLevel = (ServerSubLevel) container.allocateNewSubLevel(initial);
+@@ -98,4 +91,24 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
+-            body.assignMass(cells, hull, airMass);
+-            if (buildMode == BuildMode.BATCHED) {
+-                subLevel.logicalPose().rotationPoint().set(subLevel.getMassTracker().getCenterOfMass());
+-                body.pipeline().onStatsChanged(subLevel);
++            var plot = subLevel.getPlot();
++            BlockPos plotCenter = plot.getCenterBlock();
++            BlockPos origin = plotCenter.atY(Math.clamp(plotCenter.getY(), minOriginY, maxOriginY));
++            ShipCollisionBody body = new ShipCollisionBody(container, subLevel, origin);
++            try {
++                subLevel.setName(name);
++                if (buildMode == BuildMode.BATCHED) {
++                    body.placeBlocksInBatches(positions, cells, hull);
++                    try (var phase = ColdHandoffTrace.start("ServerSubLevel.buildMassTracker")) {
++                    subLevel.buildMassTracker();
++                }
++                } else {
++                    body.placeBlocks(positions, cells, hull);
++                }
++                body.assignMass(cells, hull, airMass);
++                if (buildMode == BuildMode.BATCHED) {
++                    subLevel.logicalPose().rotationPoint().set(subLevel.getMassTracker().getCenterOfMass());
++                    body.pipeline().onStatsChanged(subLevel);
++                }
++                body.positionFromOrigin(worldOrigin, orientation);
++                return body;
++            } catch (RuntimeException error) {
++                body.remove();
++                throw error;
+@@ -103,5 +115,0 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
+-            body.positionFromOrigin(worldOrigin, orientation);
+-            return body;
+-        } catch (RuntimeException error) {
+-            body.remove();
+-            throw error;
+@@ -128,10 +136,12 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
+-        var plot = subLevel.getPlot();
+-        Set<ChunkPos> missing = new HashSet<>();
+-        for (BlockPos pos : positions) {
+-            var absolute = plotOrigin.offset(pos);
+-            var chunk = new ChunkPos(absolute);
+-            if (!plot.contains(chunk) || subLevel.getLevel().isOutsideBuildHeight(absolute)) {
+-                throw new IllegalArgumentException("Ship blocks exceed the ship plot bounds");
+-            }
+-            if (plot.getChunkHolder(plot.toLocal(chunk)) == null) {
+-                missing.add(chunk);
++        try (var trace = ColdHandoffTrace.start("ShipCollisionBody.missingPlotChunks")) {
++            var plot = subLevel.getPlot();
++            Set<ChunkPos> missing = new HashSet<>();
++            for (BlockPos pos : positions) {
++                var absolute = plotOrigin.offset(pos);
++                var chunk = new ChunkPos(absolute);
++                if (!plot.contains(chunk) || subLevel.getLevel().isOutsideBuildHeight(absolute)) {
++                    throw new IllegalArgumentException("Ship blocks exceed the ship plot bounds");
++                }
++                if (plot.getChunkHolder(plot.toLocal(chunk)) == null) {
++                    missing.add(chunk);
++                }
+@@ -138,0 +149 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
++            return missing;
+@@ -140 +150,0 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
+-        return missing;
+@@ -145,8 +155,11 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
+-        var level = subLevel.getLevel();
+-        var plot = subLevel.getPlot();
+-        var missing = missingPlotChunks(positions);
+-        var chunks = new HashMap<ChunkPos, LevelChunk>();
+-        var deferred = new LinkedHashMap<BlockPos, BlockState>();
+-        var collisionBlock = BlockSpaceProgram.SHIP_COLLISION_CELL.get();
+-        cells.forEach((pos, cell) -> fillBatchBlock(pos, collisionBlock.state(cell), missing, chunks, deferred));
+-        hull.forEach((pos, block) -> fillBatchBlock(pos, block.state(), missing, chunks, deferred));
++        try (var trace = ColdHandoffTrace.start("ShipCollisionBody.placeBlocksInBatches")) {
++            var level = subLevel.getLevel();
++            var plot = subLevel.getPlot();
++            var missing = missingPlotChunks(positions);
++            var chunks = new HashMap<ChunkPos, LevelChunk>();
++            var deferred = new LinkedHashMap<BlockPos, BlockState>();
++            var collisionBlock = BlockSpaceProgram.SHIP_COLLISION_CELL.get();
++            try (var phase = ColdHandoffTrace.start("ShipCollisionBody.fillBatchBlocks")) {
++                cells.forEach((pos, cell) -> fillBatchBlock(pos, collisionBlock.state(cell), missing, chunks, deferred));
++                hull.forEach((pos, block) -> fillBatchBlock(pos, block.state(), missing, chunks, deferred));
++            }
+@@ -154,11 +166,0 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
+-        for (var chunk : chunks.values()) {
+-            Heightmap.primeHeightmaps(chunk, ChunkStatus.FULL.heightmapsAfter());
+-            var pos = chunk.getPos();
+-            plot.addChunkHolder(plot.toLocal(pos), PlotChunkHolder.create(level, pos, plot.getLightEngine(), chunk), true);
+-            chunk.setUnsaved(true);
+-        }
+-        if (!chunks.isEmpty()) {
+-            var pipeline = pipeline();
+-            // Rapier must initialize the body's plot bounds before registering its collision sections.
+-            pipeline.onStatsChanged(subLevel);
+-            var tickets = container.physicsSystem().getTicketManager();
+@@ -165,0 +168,3 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
++                try (var phase = ColdHandoffTrace.start("Heightmap.primeHeightmaps")) {
++                    Heightmap.primeHeightmaps(chunk, ChunkStatus.FULL.heightmapsAfter());
++                }
+@@ -167,6 +172,19 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
+-                for (int index = 0; index < chunk.getSectionsCount(); index++) {
+-                    var section = chunk.getSection(index);
+-                    if (!section.hasOnlyAir()) {
+-                        int y = chunk.getSectionYFromSectionIndex(index);
+-                        tickets.addTicketForSection(level, SectionPos.of(pos, y));
+-                        pipeline.handleChunkSectionAddition(section, pos.x, y, pos.z, true);
++                plot.addChunkHolder(plot.toLocal(pos), PlotChunkHolder.create(level, pos, plot.getLightEngine(), chunk), true);
++                chunk.setUnsaved(true);
++            }
++            if (!chunks.isEmpty()) {
++                var pipeline = pipeline();
++                // Rapier must initialize the body's plot bounds before registering its collision sections.
++                pipeline.onStatsChanged(subLevel);
++                var tickets = container.physicsSystem().getTicketManager();
++                for (var chunk : chunks.values()) {
++                    var pos = chunk.getPos();
++                    for (int index = 0; index < chunk.getSectionsCount(); index++) {
++                        var section = chunk.getSection(index);
++                        if (!section.hasOnlyAir()) {
++                            int y = chunk.getSectionYFromSectionIndex(index);
++                            tickets.addTicketForSection(level, SectionPos.of(pos, y));
++                            try (var phase = ColdHandoffTrace.start("RapierPhysicsPipeline.handleChunkSectionAddition")) {
++                                pipeline.handleChunkSectionAddition(section, pos.x, y, pos.z, true);
++                            }
++                        }
+@@ -175,0 +194,4 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
++            missing.removeAll(chunks.keySet());
++            missing.forEach(plot::newEmptyChunk);
++            deferred.forEach((pos, state) -> setPlotBlock(pos, state, cells.containsKey(pos)
++                    ? Block.UPDATE_CLIENTS : HULL_UPDATE_FLAGS));
+@@ -177,4 +198,0 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
+-        missing.removeAll(chunks.keySet());
+-        missing.forEach(plot::newEmptyChunk);
+-        deferred.forEach((pos, state) -> setPlotBlock(pos, state, cells.containsKey(pos)
+-                ? Block.UPDATE_CLIENTS : HULL_UPDATE_FLAGS));
+@@ -273,25 +291,27 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
+-        ServerLevel level = subLevel.getLevel();
+-        // Add the part mass before removing the defaults so the tracker keeps a positive total.
+-        cells.forEach((pos, cell) -> {
+-            if (cell.mass() > 0) {
+-                changeCellMass(pos, cell, cell.mass());
+-            }
+-        });
+-        airMass.forEach(mass -> changeAirMass(mass, 1));
+-        hull.forEach((pos, block) -> {
+-            BlockPos absolute = plotOrigin.offset(pos);
+-            double difference = block.mass() - PhysicsBlockPropertyHelper.getMass(level, absolute, block.state());
+-            if (difference != 0) {
+-                changeHullBlockMass(pos, difference);
+-            }
+-        });
+-        cells.keySet().forEach(pos -> {
+-            BlockPos absolute = plotOrigin.offset(pos);
+-            var state = plotChunk(absolute).getBlockState(absolute);
+-            double mass = PhysicsBlockPropertyHelper.getMass(level, absolute, state);
+-            if (mass > 0) {
+-                subLevel.getSelfMassTracker().addBlockMass(
+-                        level, state, absolute, -mass, PhysicsBlockPropertyHelper.getInertia(level, absolute, state));
+-            }
+-        });
+-        subLevel.updateMergedMassData(0);
++        try (var trace = ColdHandoffTrace.start("ShipCollisionBody.assignMass")) {
++            ServerLevel level = subLevel.getLevel();
++            // Add the part mass before removing the defaults so the tracker keeps a positive total.
++            cells.forEach((pos, cell) -> {
++                if (cell.mass() > 0) {
++                    changeCellMass(pos, cell, cell.mass());
++                }
++            });
++            airMass.forEach(mass -> changeAirMass(mass, 1));
++            hull.forEach((pos, block) -> {
++                BlockPos absolute = plotOrigin.offset(pos);
++                double difference = block.mass() - PhysicsBlockPropertyHelper.getMass(level, absolute, block.state());
++                if (difference != 0) {
++                    changeHullBlockMass(pos, difference);
++                }
++            });
++            cells.keySet().forEach(pos -> {
++                BlockPos absolute = plotOrigin.offset(pos);
++                var state = plotChunk(absolute).getBlockState(absolute);
++                double mass = PhysicsBlockPropertyHelper.getMass(level, absolute, state);
++                if (mass > 0) {
++                    subLevel.getSelfMassTracker().addBlockMass(
++                            level, state, absolute, -mass, PhysicsBlockPropertyHelper.getInertia(level, absolute, state));
++                }
++            });
++            subLevel.updateMergedMassData(0);
++        }
+diff --git a/src/main/java/io/github/jxt159753/blockspaceprogram/experiment/batch/ColdHandoffIntegrated.java b/src/main/java/io/github/jxt159753/blockspaceprogram/experiment/batch/ColdHandoffIntegrated.java
+new file mode 100644
+index 0000000..85952bd
+--- /dev/null
++++ b/src/main/java/io/github/jxt159753/blockspaceprogram/experiment/batch/ColdHandoffIntegrated.java
+@@ -0,0 +1,69 @@
++package io.github.jxt159753.blockspaceprogram.experiment.batch;
++
++import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
++import net.minecraft.server.MinecraftServer;
++import net.minecraft.world.level.Level;
++import net.neoforged.bus.api.SubscribeEvent;
++import net.neoforged.fml.common.EventBusSubscriber;
++import net.neoforged.neoforge.event.tick.ServerTickEvent;
++import org.slf4j.LoggerFactory;
++
++@EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID)
++public final class ColdHandoffIntegrated {
++    private static final String SIZE = System.getProperty("bsp443.integrated");
++    private static int stage;
++    private static int nextTick;
++
++    @SubscribeEvent
++    public static void tick(ServerTickEvent.Post event) {
++        if (SIZE == null || event.getServer().isDedicatedServer() || stage == 5) {
++            return;
++        }
++        var server = event.getServer();
++        var players = server.getPlayerList().getPlayers();
++        if (players.isEmpty() || server.getTickCount() < nextTick) {
++            return;
++        }
++        var player = players.getFirst();
++        int tick = server.getTickCount();
++        if (stage == 0) {
++            run(server, "tp " + player.getScoreboardName() + " 24 153 24");
++            run(server, "bsp_facility set " + player.getScoreboardName() + " assembly_table 2");
++            run(server, "forceload add -48 -32 287 47");
++            nextTick = tick + 120;
++            stage = 1;
++        } else if (stage == 1 || stage == 3) {
++            if (player.level().dimension().equals(Level.OVERWORLD) && terrainReady(server)) {
++                run(server, "bsp_cold_handoff " + SIZE);
++                nextTick = tick + 120;
++                stage++;
++            }
++        } else if (player.level().dimension().equals(BlockSpaceProgram.ORBITAL_SPACE)) {
++            run(server, "bsp_cold_handoff state");
++            if (stage == 2) {
++                run(server, "bsp_cold_handoff clear");
++                nextTick = tick + 70;
++                stage = 3;
++            } else {
++                stage = 5;
++                LoggerFactory.getLogger("bsp443").info("BSP443 integrated replay complete");
++            }
++        }
++    }
++
++    private static boolean terrainReady(MinecraftServer server) {
++        var chunks = server.overworld().getChunkSource();
++        for (int x = -3; x <= 17; x++) {
++            for (int z = -2; z <= 2; z++) {
++                if (chunks.getChunkNow(x, z) == null) {
++                    return false;
++                }
++            }
++        }
++        return true;
++    }
++
++    private static void run(MinecraftServer server, String command) {
++        server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command);
++    }
++}
+diff --git a/src/main/java/io/github/jxt159753/blockspaceprogram/experiment/batch/ColdHandoffTrace.java b/src/main/java/io/github/jxt159753/blockspaceprogram/experiment/batch/ColdHandoffTrace.java
+new file mode 100644
+index 0000000..2704c4d
+--- /dev/null
++++ b/src/main/java/io/github/jxt159753/blockspaceprogram/experiment/batch/ColdHandoffTrace.java
+@@ -0,0 +1,41 @@
++package io.github.jxt159753.blockspaceprogram.experiment.batch;
++
++import jdk.jfr.Event;
++import jdk.jfr.Name;
++import jdk.jfr.StackTrace;
++
++@Name("bsp.ColdHandoffPhase")
++@StackTrace(false)
++public final class ColdHandoffTrace extends Event implements AutoCloseable {
++    private static final ThreadLocal<Integer> TICK = ThreadLocal.withInitial(() -> 0);
++    private static boolean entered;
++    public int tick;
++    public String phase;
++
++    public static void tick(int tick) {
++        TICK.set(tick);
++        entered = false;
++    }
++
++    public static void entered() {
++        entered = true;
++    }
++
++    public static boolean didEnter() {
++        return entered;
++    }
++
++    public static ColdHandoffTrace start(String phase) {
++        var event = new ColdHandoffTrace();
++        event.phase = phase;
++        event.tick = TICK.get();
++        event.begin();
++        return event;
++    }
++
++    @Override
++    public void close() {
++        end();
++        commit();
++    }
++}
+diff --git a/src/main/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/ChunkWaitMixin.java b/src/main/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/ChunkWaitMixin.java
+new file mode 100644
+index 0000000..a0e5ce9
+--- /dev/null
++++ b/src/main/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/ChunkWaitMixin.java
+@@ -0,0 +1,33 @@
++package io.github.jxt159753.blockspaceprogram.experiment.batch.mixin;
++
++import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
++import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
++import com.llamalad7.mixinextras.sugar.Local;
++import io.github.jxt159753.blockspaceprogram.experiment.batch.ColdHandoffTrace;
++import java.util.function.BooleanSupplier;
++import net.minecraft.server.level.ServerChunkCache;
++import net.minecraft.server.level.ServerLevel;
++import org.spongepowered.asm.mixin.Final;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Shadow;
++import org.spongepowered.asm.mixin.injection.At;
++import org.spongepowered.asm.mixin.injection.Coerce;
++
++@Mixin(ServerChunkCache.class)
++abstract class ChunkWaitMixin {
++    @Shadow @Final ServerLevel level;
++
++    @WrapOperation(method = "getChunk", at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/server/level/ServerChunkCache$MainThreadExecutor;managedBlock(Ljava/util/function/BooleanSupplier;)V"))
++    private void bsp$measureChunkWait(@Coerce Object executor, BooleanSupplier complete, Operation<Void> original,
++            @Local(argsOnly = true, ordinal = 0) int x, @Local(argsOnly = true, ordinal = 1) int z) {
++        if (complete.getAsBoolean()) {
++            original.call(executor, complete);
++            return;
++        }
++        var trace = ColdHandoffTrace.start("ServerChunkCache.getChunk " + level.dimension().location() + " " + x + " " + z);
++        try (trace) {
++            original.call(executor, complete);
++        }
++    }
++}
+diff --git a/src/main/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/IntegratedTickMixin.java b/src/main/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/IntegratedTickMixin.java
+new file mode 100644
+index 0000000..05deeb9
+--- /dev/null
++++ b/src/main/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/IntegratedTickMixin.java
+@@ -0,0 +1,20 @@
++package io.github.jxt159753.blockspaceprogram.experiment.batch.mixin;
++
++import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
++import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
++import io.github.jxt159753.blockspaceprogram.experiment.batch.ColdHandoffTrace;
++import java.util.function.BooleanSupplier;
++import net.minecraft.client.server.IntegratedServer;
++import org.spongepowered.asm.mixin.Mixin;
++
++@Mixin(IntegratedServer.class)
++abstract class IntegratedTickMixin {
++    @WrapMethod(method = "tickServer")
++    private void bsp$measureIntegratedTick(BooleanSupplier hasTimeLeft, Operation<Void> original) {
++        var server = (IntegratedServer) (Object) this;
++        ColdHandoffTrace.tick(server.getTickCount() + 1);
++        try (var trace = ColdHandoffTrace.start("IntegratedServer.tickServer")) {
++            original.call(hasTimeLeft);
++        }
++    }
++}
+diff --git a/src/main/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/NoMouseGrabMixin.java b/src/main/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/NoMouseGrabMixin.java
+new file mode 100644
+index 0000000..0af0474
+--- /dev/null
++++ b/src/main/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/NoMouseGrabMixin.java
+@@ -0,0 +1,17 @@
++package io.github.jxt159753.blockspaceprogram.experiment.batch.mixin;
++
++import net.minecraft.client.MouseHandler;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.injection.At;
++import org.spongepowered.asm.mixin.injection.Inject;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
++
++@Mixin(MouseHandler.class)
++abstract class NoMouseGrabMixin {
++    @Inject(method = "grabMouse", at = @At("HEAD"), cancellable = true)
++    private void bsp$skipGrab(CallbackInfo callback) {
++        if (Boolean.getBoolean("bspqa.noMouseGrab")) {
++            callback.cancel();
++        }
++    }
++}
+diff --git a/src/main/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/ServerLevelTickMixin.java b/src/main/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/ServerLevelTickMixin.java
+new file mode 100644
+index 0000000..ce0851d
+--- /dev/null
++++ b/src/main/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/ServerLevelTickMixin.java
+@@ -0,0 +1,19 @@
++package io.github.jxt159753.blockspaceprogram.experiment.batch.mixin;
++
++import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
++import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
++import io.github.jxt159753.blockspaceprogram.experiment.batch.ColdHandoffTrace;
++import java.util.function.BooleanSupplier;
++import net.minecraft.server.level.ServerLevel;
++import org.spongepowered.asm.mixin.Mixin;
++
++@Mixin(ServerLevel.class)
++abstract class ServerLevelTickMixin {
++    @WrapMethod(method = "tick")
++    private void bsp$measureLevelTick(BooleanSupplier hasTimeLeft, Operation<Void> original) {
++        var level = (ServerLevel) (Object) this;
++        try (var trace = ColdHandoffTrace.start("ServerLevel.tick " + level.dimension().location())) {
++            original.call(hasTimeLeft);
++        }
++    }
++}
+diff --git a/src/main/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/ServerTickMixin.java b/src/main/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/ServerTickMixin.java
+new file mode 100644
+index 0000000..bb2dc87
+--- /dev/null
++++ b/src/main/java/io/github/jxt159753/blockspaceprogram/experiment/batch/mixin/ServerTickMixin.java
+@@ -0,0 +1,25 @@
++package io.github.jxt159753.blockspaceprogram.experiment.batch.mixin;
++
++import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
++import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
++import com.mojang.logging.LogUtils;
++import io.github.jxt159753.blockspaceprogram.experiment.batch.ColdHandoffTrace;
++import java.util.function.BooleanSupplier;
++import net.minecraft.server.MinecraftServer;
++import org.spongepowered.asm.mixin.Mixin;
++
++@Mixin(MinecraftServer.class)
++abstract class ServerTickMixin {
++    @WrapMethod(method = "tickServer")
++    private void bsp$measureHandoffTick(BooleanSupplier hasTimeLeft, Operation<Void> original) {
++        var server = (MinecraftServer) (Object) this;
++        ColdHandoffTrace.tick(server.getTickCount() + 1);
++        long start = System.nanoTime();
++        try (var trace = ColdHandoffTrace.start("MinecraftServer.tickServer")) {
++            original.call(hasTimeLeft);
++        }
++        if (ColdHandoffTrace.didEnter()) {
++            LogUtils.getLogger().info("BSP443 tick tick={} elapsed_ns={}", server.getTickCount(), System.nanoTime() - start);
++        }
++    }
++}
+diff --git a/src/main/java/io/github/jxt159753/blockspaceprogram/orbit/OrbitalRegion.java b/src/main/java/io/github/jxt159753/blockspaceprogram/orbit/OrbitalRegion.java
+index b0202a3..ff64ce4 100644
+--- a/src/main/java/io/github/jxt159753/blockspaceprogram/orbit/OrbitalRegion.java
++++ b/src/main/java/io/github/jxt159753/blockspaceprogram/orbit/OrbitalRegion.java
+@@ -2,0 +3 @@ package io.github.jxt159753.blockspaceprogram.orbit;
++import io.github.jxt159753.blockspaceprogram.experiment.batch.ColdHandoffTrace;
+@@ -262,26 +263,33 @@ public final class OrbitalRegion {
+-        var space = ship.getServer().getLevel(BlockSpaceProgram.ORBITAL_SPACE);
+-        if (space == null) {
+-            return false;
+-        }
+-        BenchmarkCommands.interruptOrbital(space);
+-        var system = data.system();
+-        double now = data.orbitSeconds();
+-        var absolute = system.absoluteState(orbit, now);
+-        var region = entryRegion(space, data, absolute);
+-        if (region == null) {
+-            return false;
+-        }
+-        var frame = region.entryFrame(data, orbit);
+-        var transform = toInertialRotation().conjugate().mul(rotation);
+-        var angular = rotation.transform(new Vector3d(motion.angularVelocity().x, motion.angularVelocity().y,
+-                motion.angularVelocity().z));
+-        var local = frame.localMotion(absolute, new Quaterniond(rotation).mul(motion.orientation()),
+-                new Vec3(angular.x, angular.y, angular.z));
+-        var reference = region.reference == null ? orbit : region.reference;
+-        var view = new HandoffRegion(region.origin, Orbit.CODEC.encodeStart(NbtOps.INSTANCE, reference).getOrThrow());
+-        var buildMode = entryBuildMode(ship.level().dimension(), ship.design().hullBlockCount(),
+-                ShipServerConfig.batchBuildMinHullBlocks());
+-        var restored = ship.activeFlight().transfer(space, local, transform, false, data.orbitTicks(), view,
+-                frame.gravity(local.center()), buildMode);
+-        if (restored == null) {
+-            return false;
++        try (var trace = ColdHandoffTrace.start("OrbitalRegion.enter")) {
++            var space = ship.getServer().getLevel(BlockSpaceProgram.ORBITAL_SPACE);
++            if (space == null) {
++                return false;
++            }
++            BenchmarkCommands.interruptOrbital(space);
++            var system = data.system();
++            double now = data.orbitSeconds();
++            var absolute = system.absoluteState(orbit, now);
++            var region = entryRegion(space, data, absolute);
++            if (region == null) {
++                return false;
++            }
++            var frame = region.entryFrame(data, orbit);
++            var transform = toInertialRotation().conjugate().mul(rotation);
++            var angular = rotation.transform(new Vector3d(motion.angularVelocity().x, motion.angularVelocity().y,
++                    motion.angularVelocity().z));
++            var local = frame.localMotion(absolute, new Quaterniond(rotation).mul(motion.orientation()),
++                    new Vec3(angular.x, angular.y, angular.z));
++            var reference = region.reference == null ? orbit : region.reference;
++            var view = new HandoffRegion(region.origin, Orbit.CODEC.encodeStart(NbtOps.INSTANCE, reference).getOrThrow());
++            var buildMode = entryBuildMode(ship.level().dimension(), ship.design().hullBlockCount(),
++                    ShipServerConfig.batchBuildMinHullBlocks());
++            var restored = ship.activeFlight().transfer(space, local, transform, false, data.orbitTicks(), view,
++                    frame.gravity(local.center()), buildMode);
++            if (restored == null) {
++                return false;
++            }
++            registerEntry(region, restored, orbit, frame);
++            ColdHandoffTrace.entered();
++            LOGGER.info("BSP443 enter tick={} mode={} hull={}", space.getServer().getTickCount(), buildMode,
++                    ship.design().hullBlockCount());
++            return true;
+@@ -289,2 +296,0 @@ public final class OrbitalRegion {
+-        registerEntry(region, restored, orbit, frame);
+-        return true;
+diff --git a/src/main/resources/bsp443_replay.mixins.json b/src/main/resources/bsp443_replay.mixins.json
+new file mode 100644
+index 0000000..0ead7f0
+--- /dev/null
++++ b/src/main/resources/bsp443_replay.mixins.json
+@@ -0,0 +1,17 @@
++{
++  "required": true,
++  "package": "io.github.jxt159753.blockspaceprogram.experiment.batch.mixin",
++  "compatibilityLevel": "JAVA_21",
++  "mixins": [
++    "ServerTickMixin",
++    "ServerLevelTickMixin",
++    "ChunkWaitMixin"
++  ],
++  "client": [
++    "NoMouseGrabMixin",
++    "IntegratedTickMixin"
++  ],
++  "injectors": {
++    "defaultRequire": 1
++  }
++}
+diff --git a/src/main/templates/META-INF/neoforge.mods.toml b/src/main/templates/META-INF/neoforge.mods.toml
+index 82dd9ba..9f09783 100644
+--- a/src/main/templates/META-INF/neoforge.mods.toml
++++ b/src/main/templates/META-INF/neoforge.mods.toml
+@@ -67,0 +68,3 @@ side = "BOTH"
++
++[[mixins]]
++config="bsp443_replay.mixins.json"

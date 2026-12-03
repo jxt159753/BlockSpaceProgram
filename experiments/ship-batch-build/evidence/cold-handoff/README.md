@@ -1,5 +1,7 @@
 # 首次随船入轨的服务端慢刻
 
+按 #443 修订后的验收条件，先生成并加载沿线 105 列母星区块，再测首、次交接。 [预生成航线复测](#预生成航线复测)
+
 ## 复测环境
 
 - Minecraft 1.21.1、NeoForge 21.1.267、Sable 2.0.6、Temurin 21.0.13.1。专用服视距 12、模拟距离 5、堆上限 6 GiB。Linux，Xeon Platinum 8573C，4 核 CPU 配额，16 GiB 内存。客户端连接本机专用服，使用 Mesa llvmpipe。
@@ -70,9 +72,76 @@
 
 在 Minecraft 1.21.1、NeoForge 21.1.267 和 Sable 2.0.6 上，将已载人且持有子层级强制加载票据的刚体放到母星上空，以 125 m/s 水平经过未就绪的地面区块。JFR 的同步路径经过 `PhysicsChunkTicketManager.update`、`inhabitChunk`、`ServerChunkCache.getChunk(FULL, true)` 和 `managedBlock`。冷刻等待三个母星区块共 973 ms，第二次同路线飞行时这三列已经就绪。预取交接点的区块使交接前 20 刻的同步等待增长到 7 s 以上。 [Sable 2.0.6 调用点](https://github.com/ryanhcode/sable/blob/ad8b4d377741fbd923f4d863b2cf9e462daff9a6/common/src/main/java/dev/ryanhcode/sable/sublevel/system/ticket/PhysicsChunkTicketManager.java)
 
+对强制加载的刚体，这个同步调用遍历水平包围盒覆盖的每一列，与刚体高度无关。物理区段登记随后才检查垂直区段索引。整个物理包围盒高于建造上限时，地面列不会加入碰撞所用的物理区段，所以同步等待不会提供碰撞数据。 [Sable 2.0.6 区段登记](https://github.com/ryanhcode/sable/blob/ad8b4d377741fbd923f4d863b2cf9e462daff9a6/common/src/main/java/dev/ryanhcode/sable/sublevel/system/ticket/PhysicsChunkTicketManager.java)
+
 最小复现需要一个宽约 18 格的强制加载刚体、一名乘员和一段未加载的新地形。将刚体置于世界建造高度以上并沿水平方向飞行，记录进入新列时的 `ServerLevel.tick`。请检查高于所有地形碰撞体的刚体能否先排队加载地面列，再在列就绪后附加地面碰撞区块。刚体本身的加载票据和保存归属需要继续生效。
 
-## 复测
+## 预生成航线复测
+
+对照使用包含 #442 的 `bcae192`，修改版为 `4df9b55`。样船、起点、速度和专用服版本沿用上文。大船入轨使用正式的批量构建，小船逐块写入。每次开服复制同尺寸的种子 67 地形，保留母星和轨道空间的区块文件。测试脚本确认母星航线下方 `[-3,-2]` 至 `[17,2]` 的 105 列区块全已就绪，再从发射台生成并登上样船。每趟都在第 34 刻进入轨道空间。首趟完成后返回母星，以同型船再飞一次。JFR 采样周期为 3 ms。
+
+### 专用服前后对照
+
+每版每种样船独立开服三次。各趟的完整服务端刻及冷、热差值以 ms 计。24 个窗口中的母星区块同步等待均为 0 ms。修改前小船第一趟额外记录到 20.66 ms 的轨道区块等待，调用栈经过原版乘员重新定位到座椅。 [逐趟 JFR 和飞船状态](pregenerated-route.csv)
+
+| 样船 | 版本 | 首次入轨 | 第二次入轨 | 各趟首次多出 |
+| --- | --- | ---: | ---: | ---: |
+| 小船 | 修改前 | 166.89、70.63、70.93 | 258.87、49.61、29.59 | −91.98、21.01、41.34 |
+| 小船 | 修改后 | 127.95、102.47、98.52 | 42.73、64.60、72.95 | 85.21、37.87、25.57 |
+| 大船 | 修改前 | 225.00、136.89、242.11 | 282.52、180.71、98.35 | −57.52、−43.83、143.76 |
+| 大船 | 修改后 | 101.96、262.45、144.01 | 350.62、196.92、117.56 | −248.66、65.53、26.45 |
+
+修改前的大船第三趟冷刻多出 143.76 ms，其中交接多 100.80 ms，重建多 84.11 ms。重建内，气动投影多 18.86 ms，碰撞体构建多 61.04 ms。碰撞体构建内，原版高度图与 Sable 质量重建各多 28.75 ms 和 29.17 ms。服务端类加载与这些阶段重叠，覆盖首刻中的 16.33 ms。
+
+气动投影直接汇总整格可见面，只在与烘焙零件或外壳重叠处按 1/4 格判断遮挡。所有方向的面积、压心、阻力面积和分节点受风面积都用逐格投影做等价性测试。大船首次气动投影的中位数从 19.68 ms 降到 6.87 ms，飞船重建从 150.60 ms 降到 88.06 ms。完整首次交接刻的中位数从 225.00 ms 降到 144.01 ms。
+
+修改后大船最大冷、热差为 65.53 ms。该趟碰撞体构建多 46.96 ms，气动投影少 13.33 ms，类加载和 GC 分别与首刻重叠 8.38 ms 和 32.47 ms。修改后小船首次交接刻中位数为 102.47 ms，修改前为 70.93 ms。两版小船的气动投影中位数均小于 2 ms。修改后小船最大冷、热差为 85.21 ms，其中传送乘员多 32.70 ms，母星维度刻多 12.11 ms，飞船重建多 2.47 ms。JIT 编译线程与服务端刻并行，其覆盖时间单独记录。
+
+两版大小船每趟均核对服务端的乘员、分级、燃料、质量、质心、惯性和 plot 方块校验值。大船保有 8,224 格和 3,600 kg 燃料，小船保有 76 格和 900 kg 燃料。两趟大船测试服在保存阶段超过关服时限，结束进程后保留了已采集的完整交接窗口。每趟重开都用独立的地形副本。
+
+| 样船 | 专用服从进程启动到 `Done` 中位数（s） | 从进程启动到玩家加入中位数（s） |
+| --- | ---: | ---: |
+| 小船 | 32.82 → 31.65 | 49.91 → 46.12 |
+| 大船 | 33.92 → 30.80 | 44.22 → 41.73 |
+
+`./gradlew --offline build` 通过，470 项 JUnit 测试全部通过。装有正式构建的无 Sable 专用服成功启动，发射台生成四节点静态飞船，随后正常保存并关服。
+
+### 光影单人软件补测
+
+使用上文的 Mesa llvmpipe、Iris 和 HIGH 光影配置。修改前后各为每种样船独立开档一次，两趟交接使用同一进程。下表用外层的 `IntegratedServer.tickServer` 作为完整刻，进档时间从集成服开始启动算到试飞员加入。显卡环境的三次前后对照和进档时间待验收。 [逐趟 JFR 和飞船状态](pregenerated-route.csv)
+
+| 样船 | 版本 | 首次 / 第二次入轨（ms） | 进档时间（s） |
+| --- | --- | ---: | ---: |
+| 小船 | 修改前 | 131.22 / 99.19 | 7.92 |
+| 小船 | 修改后 | 104.28 / 154.03 | 6.51 |
+| 大船 | 修改前 | 912.58 / 118.21 | 7.17 |
+| 大船 | 修改后 | 166.13 / 216.09 | 8.28 |
+
+修改前大船多出的 794.37 ms 中，580.54 ms（约 73%）来自乘员重新登船时同步取得轨道空间区块 `[1,-1]`。执行样本经过 Sable 的乘员定位钩子和原版 `Entity.setPosRaw`。飞船重建另多出 177.60 ms，其中碰撞体构建多 104.97 ms。软件组的八个窗口中，母星区块同步等待均为 0 ms。大船修改前后的进档时间在本次软件样本中增加 1.11 s。
+
+### 复测步骤
+
+在两份临时工作树中分别检出 `bcae192` 和本 PR，添加同一套采集探针及 #407 样船。这个探针只用于验证。 [探针补丁](pregenerated-route-probe.patch) · [样船固定提交](https://github.com/jxt159753/BlockSpaceProgram/tree/15efc31e159195861a9c4175d00a43a0136631fe/experiments/ascent-hitches)
+
+```sh
+git fetch origin refs/pull/407/head
+git archive 15efc31e159195861a9c4175d00a43a0136631fe experiments/ascent-hitches/resources/data \
+  | tar -xf - --strip-components=3 -C src/main/resources
+git apply --unidiff-zero /path/to/pregenerated-route-probe.patch
+./gradlew jar
+```
+
+1. 使用种子 67，先在母星执行 `forceload add -48 -32 287 47`。轮询 `bsp_cold_handoff terrain`，直到日志显示 `pending=0`，保存地形作为各次测试的起点。修改前后为同尺寸的每次开服使用同一份地形副本。
+2. 为专用服和客户端安装采集 JAR 及 Sable 2.0.6。专用服视距 12，模拟距离 5。在首次航行前执行同样的 `forceload` 和地形就绪检查。将玩家传送到 `(24, 153, 24)` 并执行 `bsp_facility set <玩家> assembly_table 2`。执行 `bsp_cold_handoff small` 或 `bsp_cold_handoff large`。入轨后执行 `bsp_cold_handoff state`。执行 `bsp_cold_handoff clear` 返回母星并重复。
+3. 光影单人使用视距 32，模拟距离 5，安装指定版本的 Sodium、Iris 和 Complementary Reimagined，选择 HIGH。每次独立启动客户端并打开副本。给客户端加 `-Dbsp443.integrated=small` 或 `-Dbsp443.integrated=large` 可自动配好样船并完成两次交接。自动化客户端加 `-Dbspqa.noMouseGrab=true`。
+4. 每组各运行三个独立进程。用 `jfr print --events bsp.ColdHandoffPhase handoff.jfr` 取 `OrbitalRegion.enter` 所在的同一刻号。专用服取 `MinecraftServer.tickServer`，单人取外层的 `IntegratedServer.tickServer`。同时查看该窗口内的 `jdk.ThreadPark` 和 `ServerChunkCache.getChunk`，确认母星航线上没有同步区块等待。比较各进程内部的首、次交接差值和完整的开服、进档耗时。
+
+```text
+-XX:FlightRecorderOptions=stackdepth=112
+-XX:StartFlightRecording=name=cold,settings=profile,dumponexit=true,filename=handoff.jfr,jdk.ExecutionSample#period=3ms,jdk.NativeMethodSample#period=3ms,jdk.ClassLoad#enabled=true,jdk.ClassLoad#threshold=0ms,jdk.Compilation#threshold=0ms,jdk.ThreadPark#threshold=500us,jdk.JavaMonitorEnter#threshold=1ms
+```
+
+## 首轮诊断的复测步骤
 
 在临时工作树里取回 #407 的样船资源并应用探针。探针依赖 #418 已有的试验构建。 [采集补丁](probe.patch)
 
