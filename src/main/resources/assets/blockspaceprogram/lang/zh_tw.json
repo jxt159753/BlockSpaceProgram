@@ -109,6 +109,7 @@
   "assembly.blockspaceprogram.interstage_occupied_tip": "這處分離面已有方塊級間遮罩或整流罩。",
   "assembly.blockspaceprogram.interstage_no_deck_tip": "最低噴嘴出口上方沒有可用的上級截面。",
   "assembly.blockspaceprogram.interstage_no_fit_tip": "引擎艙有方塊超出擬合的級間段。",
+  "assembly.blockspaceprogram.interstage_wide_tip": "引擎艙有方塊比箭體寬，級間段改用角點半徑。第一個超出的位置為 %s。",
   "assembly.blockspaceprogram.interstage_node_limit_tip": "組裝已達到 63 個節點的上限。",
   "assembly.blockspaceprogram.interstage_layout_limit_tip": "加入外殼會超過整船布局大小上限。",
   "assembly.blockspaceprogram.fairing_action": "整流罩",

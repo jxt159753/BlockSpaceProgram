@@ -2,10 +2,14 @@ package io.github.jxt159753.blockspaceprogram.client;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile;
+import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Quad;
+import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Ring;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Vertex;
+import io.github.jxt159753.blockspaceprogram.part.RevolvedShell;
 import io.github.jxt159753.blockspaceprogram.part.SmoothTankLayout.Shell;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.DoubleToIntFunction;
 import java.util.function.ToDoubleFunction;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.util.Mth;
@@ -22,8 +26,55 @@ final class SmoothTankMesh {
     static void bake(Shell shell, VertexConsumer vertices) {
         var profile = shell.profile();
         var mesh = profile.mesh(0, 2 * Math.PI, true);
+        var bands = bands(0, profile.height(), shell.bottomEnd(), shell.topEnd(), shell.seams(),
+                y -> shell.layers().get(Mth.floor(y)).color());
+        bakeWall(vertices, profile, mesh, bands, false);
+
+        var cap = ShellMesh.sprite("fuel_tank_cap");
+        int firstCap = (profile.rings().size() - 1) * RevolvedProfile.SECTORS;
+        for (int i = firstCap; i < mesh.size(); i += 2) {
+            if (shell.bottomEnd()) {
+                var quad = mesh.get(i);
+                tile(vertices, cap, -1, List.of(cap(quad.a()), cap(quad.b()), cap(quad.c())), false);
+            }
+            if (shell.topEnd()) {
+                var quad = mesh.get(i + 1);
+                tile(vertices, cap, -1, List.of(cap(quad.a()), cap(quad.b()), cap(quad.c())), false);
+            }
+        }
+    }
+
+    static void bakeInterstage(RevolvedShell shell, VertexConsumer vertices) {
+        var profile = shell.profile();
+        double bottom = profile.rings().getFirst().y();
+        double top = profile.rings().getLast().y();
+        var seams = new ArrayList<Double>();
+        for (int metre = 1; metre < profile.height(); metre++) {
+            seams.add(bottom + metre);
+        }
+        var bands = bands(bottom, top, true, true, seams, y -> shell.interstageColor().getTextureDiffuseColor());
+        bakeWall(vertices, profile, shell.mesh(), bands, true);
+        bakeRimBacking(vertices, profile, bottom, 1, bands.getFirst().sprite());
+        bakeRimBacking(vertices, profile, top, -1, bands.getLast().sprite());
+    }
+
+    private static void bakeRimBacking(VertexConsumer vertices, RevolvedProfile profile, double y, int inward,
+            TextureAtlasSprite rim) {
+        // Cover rasterization cracks where independently drawn tank and interstage rims meet.
+        // The backing crosses the join inside the wall so no exterior faces overlap.
+        double overlap = Math.min(1.0 / 64, profile.height() / 4);
+        double radius = Math.min(profile.radiusAt(y), profile.radiusAt(y + inward * overlap)) - 1.0 / 128;
+        if (radius <= 0) {
+            return;
+        }
+        var backing = new RevolvedProfile(List.of(new Ring(y - overlap, radius), new Ring(y + overlap, radius)));
+        bakeWall(vertices, backing, backing.mesh(0, Math.TAU, false),
+                List.of(new Band(y - overlap, y + overlap, rim, -1)), true);
+    }
+
+    private static void bakeWall(VertexConsumer vertices, RevolvedProfile profile, List<Quad> mesh,
+            List<Band> bands, boolean open) {
         var rings = profile.rings();
-        var bands = bands(shell);
         for (int index = 0; index + 1 < rings.size(); index++) {
             var lower = rings.get(index);
             var upper = rings.get(index + 1);
@@ -44,57 +95,45 @@ final class SmoothTankMesh {
                             wall(ShellMesh.atHeight(quad.a(), quad.b(), from), a, coneScale),
                             wall(ShellMesh.atHeight(quad.a(), quad.b(), to), a, coneScale),
                             wall(ShellMesh.atHeight(quad.d(), quad.c(), to), b, coneScale),
-                            wall(ShellMesh.atHeight(quad.d(), quad.c(), from), b, coneScale)));
+                            wall(ShellMesh.atHeight(quad.d(), quad.c(), from), b, coneScale)), open);
                 }
-            }
-        }
-
-        var cap = ShellMesh.sprite("fuel_tank_cap");
-        int firstCap = (rings.size() - 1) * RevolvedProfile.SECTORS;
-        for (int i = firstCap; i < mesh.size(); i += 2) {
-            if (shell.bottomEnd()) {
-                var quad = mesh.get(i);
-                tile(vertices, cap, -1, List.of(cap(quad.a()), cap(quad.b()), cap(quad.c())));
-            }
-            if (shell.topEnd()) {
-                var quad = mesh.get(i + 1);
-                tile(vertices, cap, -1, List.of(cap(quad.a()), cap(quad.b()), cap(quad.c())));
             }
         }
     }
 
-    private static List<Band> bands(Shell shell) {
+    private static List<Band> bands(double bottom, double top, boolean bottomEnd, boolean topEnd, List<Double> seams,
+            DoubleToIntFunction colorAt) {
         var paint = ShellMesh.sprite("fuel_tank_paint");
         var seam = ShellMesh.sprite("fuel_tank_band");
         var rim = ShellMesh.sprite("fuel_tank_rim");
-        double height = shell.profile().height();
-        double from = shell.bottomEnd() ? RIM : 0;
-        double end = shell.topEnd() ? height - RIM : height;
+        double trim = Math.min(RIM, (top - bottom) / 2);
+        double from = bottomEnd ? bottom + trim : bottom;
+        double end = topEnd ? top - trim : top;
         var bands = new ArrayList<Band>();
-        if (shell.bottomEnd()) {
-            bands.add(new Band(0, from, rim, -1));
+        if (bottomEnd) {
+            bands.add(new Band(bottom, from, rim, -1));
         }
-        for (double y : shell.seams()) {
+        for (double y : seams) {
             double low = Math.max(from, y - HALF_SEAM);
             double high = Math.min(end, y + HALF_SEAM);
             if (low < high) {
-                addPaint(bands, shell, paint, from, low);
+                addPaint(bands, paint, colorAt, from, low);
                 bands.add(new Band(low, high, seam, -1));
                 from = high;
             }
         }
-        addPaint(bands, shell, paint, from, end);
-        if (shell.topEnd()) {
-            bands.add(new Band(end, height, rim, -1));
+        addPaint(bands, paint, colorAt, from, end);
+        if (topEnd) {
+            bands.add(new Band(end, top, rim, -1));
         }
         return bands;
     }
 
-    private static void addPaint(List<Band> bands, Shell shell, TextureAtlasSprite paint, double from, double to) {
+    private static void addPaint(List<Band> bands, TextureAtlasSprite paint, DoubleToIntFunction colorAt, double from,
+            double to) {
         if (from < to) {
-            int layer = Mth.floor((from + to) / 2);
             // Use the same paint texture and dye tint as the rounded blocks.
-            bands.add(new Band(from, to, paint, 0xFF000000 | shell.layers().get(layer).color()));
+            bands.add(new Band(from, to, paint, 0xFF000000 | colorAt.applyAsInt((from + to) / 2)));
         }
     }
 
@@ -115,7 +154,8 @@ final class SmoothTankMesh {
         return new TexturedVertex(vertex, point.x() + TILE_METRES / 2, point.z() + TILE_METRES / 2);
     }
 
-    private static void tile(VertexConsumer vertices, TextureAtlasSprite sprite, int tint, List<TexturedVertex> polygon) {
+    private static void tile(VertexConsumer vertices, TextureAtlasSprite sprite, int tint, List<TexturedVertex> polygon,
+            boolean open) {
         double minU = Double.POSITIVE_INFINITY, minV = Double.POSITIVE_INFINITY;
         double maxU = Double.NEGATIVE_INFINITY, maxV = Double.NEGATIVE_INFINITY;
         for (var vertex : polygon) {
@@ -129,10 +169,20 @@ final class SmoothTankMesh {
             for (double v = tileStart(minV); v < maxV && column.size() >= 3; v += TILE_METRES) {
                 var piece = clip(clip(column, TexturedVertex::v, v, true), TexturedVertex::v, v + TILE_METRES, false);
                 for (int index = 1; index + 1 < piece.size(); index += 2) {
-                    put(vertices, sprite, tint, piece.getFirst(), u, v);
-                    put(vertices, sprite, tint, piece.get(index), u, v);
-                    put(vertices, sprite, tint, piece.get(index + 1), u, v);
-                    put(vertices, sprite, tint, piece.get(Math.min(index + 2, piece.size() - 1)), u, v);
+                    var a = piece.getFirst();
+                    var b = piece.get(index);
+                    var c = piece.get(index + 1);
+                    var d = piece.get(Math.min(index + 2, piece.size() - 1));
+                    put(vertices, sprite, tint, a, u, v, 1);
+                    put(vertices, sprite, tint, b, u, v, 1);
+                    put(vertices, sprite, tint, c, u, v, 1);
+                    put(vertices, sprite, tint, d, u, v, 1);
+                    if (open) {
+                        put(vertices, sprite, tint, d, u, v, -1);
+                        put(vertices, sprite, tint, c, u, v, -1);
+                        put(vertices, sprite, tint, b, u, v, -1);
+                        put(vertices, sprite, tint, a, u, v, -1);
+                    }
                 }
             }
         }
@@ -167,10 +217,10 @@ final class SmoothTankMesh {
     }
 
     private static void put(VertexConsumer vertices, TextureAtlasSprite sprite, int tint,
-            TexturedVertex vertex, double u, double v) {
+            TexturedVertex vertex, double u, double v, int side) {
         float textureU = (float) Mth.clamp((vertex.u() - u) / TILE_METRES, 0, 1);
         float textureV = (float) Mth.clamp((vertex.v() - v) / TILE_METRES, 0, 1);
-        ShellMesh.putLit(vertices, vertex.vertex(), sprite.getU(textureU), sprite.getV(textureV), tint);
+        ShellMesh.putLit(vertices, vertex.vertex(), sprite.getU(textureU), sprite.getV(textureV), tint, side);
     }
 
     private record Band(double from, double to, TextureAtlasSprite sprite, int tint) {}
