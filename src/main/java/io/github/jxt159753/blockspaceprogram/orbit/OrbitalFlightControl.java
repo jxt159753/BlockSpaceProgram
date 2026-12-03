@@ -85,7 +85,7 @@ public final class OrbitalFlightControl {
                 && ownerId.equals(ship.owner()) && ship.flightControl() != null)) {
             return WarpResult.NOT_IN_ORBIT;
         }
-        return region.timeWarp().warpTo(space, data, owner, seconds);
+        return data.timeWarp().warpTo(space, data, owner, seconds);
     }
 
     public boolean releaseOnRails(BooleanSupplier connection) {

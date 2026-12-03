@@ -40,6 +40,7 @@ public final class OrbitalSavedData extends SavedData {
 
     private final StarSystem starSystem;
     private final OrbitalSystem system;
+    private final OrbitalTimeWarp timeWarp = new OrbitalTimeWarp();
     private final Map<UUID, OrbitingShip> ships = new HashMap<>();
     // Drafts and physics setpoints are session state. Only armed burns belong in the save.
     private final Map<UUID, ManeuverNode> maneuverDrafts = new HashMap<>();
@@ -70,6 +71,10 @@ public final class OrbitalSavedData extends SavedData {
 
     public OrbitalSystem system() {
         return system;
+    }
+
+    OrbitalTimeWarp timeWarp() {
+        return timeWarp;
     }
 
     OrbitalRegion orbitalRegions(DimensionDataStorage storage) {
