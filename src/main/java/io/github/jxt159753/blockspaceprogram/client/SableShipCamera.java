@@ -227,7 +227,7 @@ public final class SableShipCamera {
     }
 
     @Nullable
-    static Vec3 rendezvousCenter(AssembledShipEntity ship, float partialTick) {
+    static Vec3 shipCenter(AssembledShipEntity ship, float partialTick) {
         return Sable.HELPER.getContaining(ship) instanceof ClientSubLevel plot && plot.isFinalized()
                 ? vec(plot.renderPose(partialTick).position()) : null;
     }

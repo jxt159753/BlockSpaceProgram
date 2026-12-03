@@ -1,5 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
@@ -43,8 +44,24 @@ public interface ShipFlightControl {
     boolean releaseRemote(BooleanSupplier connection);
 
     enum AttitudeMode {
-        MANUAL, KILL_ROTATION, HOLD, PROGRADE, RETROGRADE, MANEUVER,
+        MANUAL, KILL_ROTATION, HOLD, PROGRADE, RETROGRADE, NORMAL, ANTI_NORMAL, RADIAL_OUT, RADIAL_IN, MANEUVER,
         TARGET_RETROGRADE, POINT_AT_TARGET, ALIGN_DOCKING_PORT;
+
+        // The cycle order can change independently of the IDs used in entity data.
+        private static final List<AttitudeMode> SYNC_ORDER = List.of(MANUAL, KILL_ROTATION, HOLD, PROGRADE, RETROGRADE,
+                MANEUVER, TARGET_RETROGRADE, POINT_AT_TARGET, ALIGN_DOCKING_PORT, NORMAL, ANTI_NORMAL, RADIAL_OUT, RADIAL_IN);
+
+        int syncId() {
+            return SYNC_ORDER.indexOf(this);
+        }
+
+        static AttitudeMode fromSyncId(int id) {
+            return id >= 0 && id < SYNC_ORDER.size() ? SYNC_ORDER.get(id) : HOLD;
+        }
+
+        boolean tracksNormalOrRadial() {
+            return this == NORMAL || this == ANTI_NORMAL || this == RADIAL_OUT || this == RADIAL_IN;
+        }
 
         public boolean needsTarget() {
             return this == TARGET_RETROGRADE || this == POINT_AT_TARGET || this == ALIGN_DOCKING_PORT;

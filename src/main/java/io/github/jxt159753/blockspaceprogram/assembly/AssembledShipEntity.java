@@ -66,6 +66,7 @@ public final class AssembledShipEntity extends Entity {
     private static final String DAMAGE = "DamagedParts";
     private static final String RELEASED_PORTS = "released_docking_ports";
     private static final String TARGET_ATTITUDE = "target_attitude";
+    private static final String ORBITAL_ATTITUDE = "orbital_attitude";
     private static final String ACTIVE_DOCKING_PORTS = "active_docking_ports";
     private static final String ALIGNMENT_TARGET = "alignment_target";
     private static final String SOFT_CAPTURE_TARGET = "soft_capture_target";
@@ -138,7 +139,7 @@ public final class AssembledShipEntity extends Entity {
         builder.define(ELECTRIC, 0L);
         builder.define(DAMAGED_PARTS, new CompoundTag());
         builder.define(ACTIVE_STAGE, -1);
-        builder.define(ATTITUDE_MODE, ShipFlightControl.AttitudeMode.MANUAL.ordinal());
+        builder.define(ATTITUDE_MODE, ShipFlightControl.AttitudeMode.MANUAL.syncId());
         builder.define(THROTTLE_MODE, ShipFlightControl.ThrottleMode.MANUAL.ordinal());
         builder.define(FLIGHT_EFFECTS, new CompoundTag());
         builder.define(RCS_ENABLED, false);
@@ -638,8 +639,9 @@ public final class AssembledShipEntity extends Entity {
 
     public ShipFlightControl.AttitudeMode attitudeMode() {
         var tag = entityData.get(FLIGHT_EFFECTS);
-        int mode = tag.contains(TARGET_ATTITUDE) ? tag.getInt(TARGET_ATTITUDE) : entityData.get(ATTITUDE_MODE);
-        return ShipFlightControl.AttitudeMode.values()[mode];
+        int mode = tag.contains(TARGET_ATTITUDE) ? tag.getInt(TARGET_ATTITUDE)
+                : tag.contains(ORBITAL_ATTITUDE) ? tag.getInt(ORBITAL_ATTITUDE) : entityData.get(ATTITUDE_MODE);
+        return ShipFlightControl.AttitudeMode.fromSyncId(mode);
     }
 
     @Nullable
@@ -688,13 +690,13 @@ public final class AssembledShipEntity extends Entity {
         var status = entityData.get(FLIGHT_EFFECTS);
         var alignmentTarget = status.hasUUID(ALIGNMENT_TARGET) ? status.getUUID(ALIGNMENT_TARGET) : null;
         if (mode.needsTarget() != status.contains(TARGET_ATTITUDE)
-                || mode.needsTarget() && status.getInt(TARGET_ATTITUDE) != mode.ordinal()
+                || mode.needsTarget() && status.getInt(TARGET_ATTITUDE) != mode.syncId()
                 || !Objects.equals(pair == null ? null : target, alignmentTarget)
                 || !Objects.equals(pair, readPorts(status, ACTIVE_DOCKING_PORTS)) || status.getDouble(DOCKING_MASS) != mass) {
             var next = status.copy();
             next.putDouble(DOCKING_MASS, mass);
             if (mode.needsTarget()) {
-                next.putInt(TARGET_ATTITUDE, mode.ordinal());
+                next.putInt(TARGET_ATTITUDE, mode.syncId());
             } else {
                 next.remove(TARGET_ATTITUDE);
             }
@@ -729,18 +731,27 @@ public final class AssembledShipEntity extends Entity {
         entityData.set(FUEL, fuel);
         entityData.set(ELECTRIC, Double.doubleToLongBits(electric));
         entityData.set(ACTIVE_STAGE, stage);
-        entityData.set(ATTITUDE_MODE, (mode.needsTarget() ? ShipFlightControl.AttitudeMode.HOLD : mode).ordinal());
+        boolean normalOrRadial = mode.tracksNormalOrRadial();
+        // Clients that only know the original modes read HOLD from the base field.
+        var baseMode = mode.needsTarget() || normalOrRadial ? ShipFlightControl.AttitudeMode.HOLD : mode;
+        entityData.set(ATTITUDE_MODE, baseMode.syncId());
         var throttleMode = flightControls.throttleMode();
         boolean maneuver = throttleMode == ShipFlightControl.ThrottleMode.MANEUVER;
         // The optional guidance channel can be absent on a client that knows the original throttle modes.
         entityData.set(THROTTLE_MODE, (maneuver ? ShipFlightControl.ThrottleMode.MANUAL : throttleMode).ordinal());
         var effects = entityData.get(FLIGHT_EFFECTS);
-        if (effects.getBoolean(MANEUVER_THROTTLE) != maneuver) {
+        int orbitalAttitude = normalOrRadial ? mode.syncId() : 0;
+        if (effects.getBoolean(MANEUVER_THROTTLE) != maneuver || effects.getInt(ORBITAL_ATTITUDE) != orbitalAttitude) {
             var tag = effects.copy();
             if (maneuver) {
                 tag.putBoolean(MANEUVER_THROTTLE, true);
             } else {
                 tag.remove(MANEUVER_THROTTLE);
+            }
+            if (normalOrRadial) {
+                tag.putInt(ORBITAL_ATTITUDE, orbitalAttitude);
+            } else {
+                tag.remove(ORBITAL_ATTITUDE);
             }
             entityData.set(FLIGHT_EFFECTS, tag);
         }
