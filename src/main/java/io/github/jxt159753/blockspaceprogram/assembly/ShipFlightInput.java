@@ -19,8 +19,6 @@ public record ShipFlightInput(int shipId, int keys) implements CustomPacketPaylo
     public static final int THROTTLE_DOWN = 1 << 7;
     public static final int CUTOFF = 1 << 8;
     public static final int STAGE = 1 << 9;
-    public static final int CYCLE_ATTITUDE = 1 << 10;
-    public static final int CYCLE_THROTTLE = 1 << 11;
     public static final int TRANSLATE_LEFT = 1 << 12;
     public static final int TRANSLATE_RIGHT = 1 << 13;
     public static final int TRANSLATE_UP = 1 << 14;
@@ -35,7 +33,10 @@ public record ShipFlightInput(int shipId, int keys) implements CustomPacketPaylo
     public static final int THROTTLE_DOWN_PRESS = 1 << 23;
     static final int THROTTLE_HELD = THROTTLE_UP | THROTTLE_DOWN;
     static final int THROTTLE_PRESSES = THROTTLE_UP_PRESS | THROTTLE_DOWN_PRESS;
-    private static final int KEY_MASK = (THROTTLE_DOWN_PRESS << 1) - 1;
+    private static final int KEY_MASK = PITCH_UP | PITCH_DOWN | YAW_LEFT | YAW_RIGHT | ROLL_LEFT | ROLL_RIGHT
+            | THROTTLE_HELD | CUTOFF | STAGE | TRANSLATE_LEFT | TRANSLATE_RIGHT | TRANSLATE_UP | TRANSLATE_DOWN
+            | TRANSLATE_FORWARD | TRANSLATE_BACK | TOGGLE_RCS | TOGGLE_LANDING_LEGS | ALIGN_MANEUVER
+            | TOGGLE_ENGINES | THROTTLE_PRESSES;
     private static final Type<ShipFlightInput> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "ship_flight_input"));
     private static final StreamCodec<FriendlyByteBuf, ShipFlightInput> CODEC = StreamCodec.of((buf, input) -> {
@@ -58,8 +59,7 @@ public record ShipFlightInput(int shipId, int keys) implements CustomPacketPaylo
 
     static int releaseHeldKeys(int keys) {
         // Keep edge-triggered keys latched to avoid replaying them when packets resume.
-        return keys & (STAGE | CYCLE_ATTITUDE | CYCLE_THROTTLE | TOGGLE_RCS | TOGGLE_LANDING_LEGS
-                | ALIGN_MANEUVER | TOGGLE_ENGINES);
+        return keys & (STAGE | TOGGLE_RCS | TOGGLE_LANDING_LEGS | ALIGN_MANEUVER | TOGGLE_ENGINES);
     }
 
     @Override

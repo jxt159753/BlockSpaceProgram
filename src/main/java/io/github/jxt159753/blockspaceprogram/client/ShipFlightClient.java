@@ -3,13 +3,14 @@ package io.github.jxt159753.blockspaceprogram.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
-import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.RendezvousInput;
 import io.github.jxt159753.blockspaceprogram.assembly.ParachuteDeployment;
 import io.github.jxt159753.blockspaceprogram.assembly.ParachuteDeployment.Phase;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightInput;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightModeSelect.Category;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -108,7 +109,6 @@ public final class ShipFlightClient {
         boolean toggleRcs = TOGGLE_RCS_KEY.consumeClick();
         boolean toggleLandingLegs = LANDING_LEGS_KEY.consumeClick();
         boolean alignManeuver = ALIGN_MANEUVER_KEY.consumeClick();
-        int cycleAttitude = consumePresses(ATTITUDE_KEY);
         int cycleTarget = consumePresses(TARGET_KEY);
         if (!FlightKeyContext.PILOT.isActive()) {
             TOGGLE_ENGINES_KEY.setDown(false);
@@ -131,19 +131,12 @@ public final class ShipFlightClient {
         var options = game.options;
         int keys = 0;
         if (game.screen == null) {
-            boolean rendezvousInput = RendezvousInput.available(game.player.connection);
-            if (rendezvousInput && !alignManeuver && !ALIGN_MANEUVER_KEY.isDown()) {
-                for (int press = 0; press < cycleAttitude; press++) {
-                    ClientRendezvous.sendInput(game, ship, true);
-                }
-            }
             keys = flag(options.keyUp, PITCH_UP) | flag(options.keyDown, PITCH_DOWN)
                     | flag(options.keyLeft, YAW_LEFT) | flag(options.keyRight, YAW_RIGHT)
                     | flag(ROLL_LEFT_KEY, ROLL_LEFT) | flag(ROLL_RIGHT_KEY, ROLL_RIGHT)
                     | flag(THROTTLE_UP_KEY, THROTTLE_UP) | flag(THROTTLE_DOWN_KEY, THROTTLE_DOWN) | flag(CUTOFF_KEY, CUTOFF)
                     | (toggleEngines ? TOGGLE_ENGINES : 0) | flag(TOGGLE_ENGINES_KEY, TOGGLE_ENGINES)
-                    | flag(options.keyJump, STAGE) | (rendezvousInput ? 0 : flag(ATTITUDE_KEY, CYCLE_ATTITUDE))
-                    | flag(THROTTLE_MODE_KEY, CYCLE_THROTTLE)
+                    | flag(options.keyJump, STAGE)
                     | (alignManeuver ? ALIGN_MANEUVER : 0) | flag(ALIGN_MANEUVER_KEY, ALIGN_MANEUVER)
                     | flag(TRANSLATE_LEFT_KEY, TRANSLATE_LEFT) | flag(TRANSLATE_RIGHT_KEY, TRANSLATE_RIGHT)
                     | flag(TRANSLATE_UP_KEY, TRANSLATE_UP) | flag(TRANSLATE_DOWN_KEY, TRANSLATE_DOWN)
@@ -154,7 +147,9 @@ public final class ShipFlightClient {
             upPresses = 0;
             downPresses = 0;
         }
-        if (stageShip == ship && pendingStages > 0) {
+        if (stageShip != null && stageShip != ship) {
+            cancelHandoffStage();
+        } else if (stageShip == ship && pendingStages > 0 && !(game.screen instanceof ShipFlightModeWheel)) {
             keys = keys & ~STAGE;
             if (!releaseStage) {
                 keys |= STAGE;
@@ -164,8 +159,6 @@ public final class ShipFlightClient {
             if (pendingStages == 0) {
                 stageShip = null;
             }
-        } else if (stageShip != null) {
-            cancelHandoffStage();
         }
         // Keep presses separate from the held state so a release and press between ticks still count.
         int packets = Math.max(1, Math.max(upPresses, downPresses));
@@ -189,11 +182,47 @@ public final class ShipFlightClient {
         if (THROTTLE_DOWN_KEY.isActiveAndMatches(key)) {
             THROTTLE_DOWN_KEY.consumeClick();
         }
-        if (ATTITUDE_KEY.isActiveAndMatches(key)) {
-            ATTITUDE_KEY.consumeClick();
-        }
         if (TARGET_KEY.isActiveAndMatches(key)) {
             TARGET_KEY.consumeClick();
+        }
+    }
+
+    @SubscribeEvent
+    public static void openKeyboardModeWheel(InputEvent.Key event) {
+        if (event.getAction() == GLFW.GLFW_PRESS) {
+            openModeWheel(InputConstants.getKey(event.getKey(), event.getScanCode()));
+        }
+    }
+
+    @SubscribeEvent
+    public static void openMouseModeWheel(InputEvent.MouseButton.Post event) {
+        if (event.getAction() == GLFW.GLFW_PRESS) {
+            openModeWheel(InputConstants.Type.MOUSE.getOrCreate(event.getButton()));
+        }
+    }
+
+    private static void openModeWheel(InputConstants.Key key) {
+        var game = Minecraft.getInstance();
+        if (game.screen != null || game.getOverlay() != null || !game.isWindowActive() || LiveShipHandoff.proxyActive()
+                || game.player == null || !(game.player.getVehicle() instanceof AssembledShipEntity ship)
+                || !ship.isFlyingShip() || !ship.isPilot(game.player)) {
+            return;
+        }
+        if (ATTITUDE_KEY.isActiveAndMatches(key)) {
+            game.setScreen(new ShipFlightModeWheel(ship, ATTITUDE_KEY, Category.ATTITUDE));
+        } else if (THROTTLE_MODE_KEY.isActiveAndMatches(key)) {
+            game.setScreen(new ShipFlightModeWheel(ship, THROTTLE_MODE_KEY, Category.THROTTLE));
+        } else {
+            return;
+        }
+        if (game.screen instanceof ShipFlightModeWheel) {
+            PacketDistributor.sendToServer(new ShipFlightInput(ship.getId(), 0));
+        }
+    }
+
+    public static void closeModeWheel(UUID ship) {
+        if (Minecraft.getInstance().screen instanceof ShipFlightModeWheel wheel && wheel.shipId().equals(ship)) {
+            wheel.onClose();
         }
     }
 

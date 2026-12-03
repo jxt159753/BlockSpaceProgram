@@ -766,6 +766,12 @@ public final class AssembledShipEntity extends Entity {
         }
     }
 
+    void acceptFlightMode(ServerPlayer pilot, ShipFlightModeSelect selection) {
+        if (flight != null && isPilot(pilot) && (!isProbePilot(pilot) || flight.hasProbeControlPower())) {
+            flight.selectFlightMode(pilot, selection);
+        }
+    }
+
     void acceptManeuverGuidance(ServerPlayer pilot, @Nullable ManeuverThrottle.Guidance guidance) {
         if (flight != null && isPilot(pilot) && (!isProbePilot(pilot) || flight.hasProbeControlPower())) {
             flight.updateManeuverGuidance(pilot, guidance);
