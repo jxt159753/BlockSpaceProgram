@@ -74,7 +74,11 @@ JFR 每 5 ms 采样。探针记录完整的 `MinecraftServer.tickServer` 耗时�
 
 ## 构建与兼容性
 
-普通构建和实验构建均通过。安装实验包的无 Sable 专用服到达 `Done`，随后保存所有维度并以退出码 0 停止。 [36 趟逐项数据](evidence/runs.csv)
+在 `3883e2f` 上，普通构建和实验构建均通过，共 487 项测试通过。安装实验包的无 Sable 专用服到达 `Done`，随后保存所有维度并以退出码 0 停止。 [36 趟逐项数据](evidence/runs.csv)
+
+同一提交上的额外冷航线复核均成功载人入轨。首趟开启原型后执行 `stop`，服务端在保存世界阶段超过 150 s，试验进程随后被终止。两次线程栈都经过 `ChunkMap.processUnloads`，一次在处理 future 回调，一次在取卸载任务。首趟开服阶段与无 Sable 复核的关服有短暂重叠。 [关服线程栈](evidence/shutdown-stacks.txt)
+
+串行重跑关闭和开启两趟，关服保存分别用时 3.00 s 和 2.51 s。用新客户端进程单独再跑一次开启组，保存用时 2.77 s。超时的触发条件尚未定位。本地录制保存在 `runs/issue-450-probe/cases/cold-on-5/profile.jfr`。
 
 ## 复测步骤
 
@@ -109,4 +113,4 @@ python3 runs/issue-450-probe/summarize.py
 
 用例名的第一段是场景，其中 `cold` 为冷航线，`small` 和 `large` 为发射台升空，`reentry` 为大船再入到接地，`controls` 为高空操纵，`cruise` 为 1,200 刻水平飞行。第二段的 `off` 和 `on` 指定服务端开关。最后一段是趟次。每趟起一个独立专用服。探针在游戏客户端连接后发射并登船。
 
-每趟在 `runs/issue-450-probe/cases/` 下保存 `profile.jfr`、客户端和服务端日志以及关服保存时间。`summarize.py` 从 JFR 导出每刻的 `ticks.csv` 和每次同步等待的 `waits.csv`。关服保存从写入 `stop` 起计时，到日志显示所有维度已保存为止，轮询间隔 250 ms。
+每趟在 `runs/issue-450-probe/cases/` 下保存 `profile.jfr`、客户端和服务端日志以及关服保存时间。`summarize.py` 从 JFR 导出每刻的 `ticks.csv` 和每次同步等待的 `waits.csv`。关服保存从写入 `stop` 起计时，到日志显示所有维度已保存为止，轮询间隔 250 ms。探针在关服超时后尝试采集线程栈，再结束试验进程。默认超时为 150 s，可用 `--save-timeout` 调整。
