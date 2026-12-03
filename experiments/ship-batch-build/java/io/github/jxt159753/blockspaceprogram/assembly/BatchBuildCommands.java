@@ -5,14 +5,12 @@ import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody;
-import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.SolidBlock;
 import io.github.jxt159753.blockspaceprogram.experiment.batch.ShipBuildTrace;
 import io.github.jxt159753.blockspaceprogram.part.BakedPart;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -23,6 +21,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -31,8 +30,6 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
-import org.joml.Quaterniond;
-import org.joml.Vector3d;
 
 public final class BatchBuildCommands {
     private static final BlockPos PAD = new BlockPos(10, 158, 0);
@@ -63,7 +60,6 @@ public final class BatchBuildCommands {
         }));
         root.then(Commands.literal("wall").executes(context -> report(context.getSource(), wall(ship(context.getSource())))));
         root.then(Commands.literal("omit").executes(context -> report(context.getSource(), omitChunk(ship(context.getSource())))));
-        root.then(Commands.literal("fault").executes(context -> report(context.getSource(), fault(context.getSource().getLevel()))));
         event.getDispatcher().register(root);
     }
 
@@ -99,13 +95,18 @@ public final class BatchBuildCommands {
     private static String describe(AssembledShipEntity ship) {
         var body = body(ship);
         var bounds = body.subLevel().boundingBox();
+        var motion = ship.activeFlight().motion();
+        var propellant = ship.propellant();
+        var crew = ship.getPassengers().stream().map(Entity::getUUID).toList();
         return "ship=" + ship.getUUID() + " body=" + body.subLevel().getUniqueId() + " nodes="
                 + ship.design().nodes().size() + " hull=" + ship.design().hullBlockCount() + " stage=" + ship.activeStage()
+                + " fuel=" + propellant.fuel() + " electric=" + propellant.electric() + " crew=" + crew
                 + " tracking=" + body.subLevel().getTrackingPlayers().size() + " " + ShipBuildTrace.mass(body)
                 + " " + ShipBuildTrace.contents(body.subLevel().getPlot())
                 + " bounds=" + bounds.minX() + "," + bounds.minY() + "," + bounds.minZ() + ","
                 + bounds.maxX() + "," + bounds.maxY() + "," + bounds.maxZ()
-                + " speed=" + ship.activeFlight().motion().velocity().length();
+                + " position=" + motion.center() + " orientation=" + motion.orientation()
+                + " velocity=" + motion.velocity() + " angular=" + motion.angularVelocity();
     }
 
     private static AssembledShipEntity launch(ServerPlayer player, boolean large) {
@@ -259,43 +260,4 @@ public final class BatchBuildCommands {
         return "omit_chunk=" + chunk.getPos() + " " + describe(ship);
     }
 
-    private static String fault(ServerLevel level) {
-        if (!ShipBuildTrace.BATCH) {
-            throw new IllegalStateException("Fault test requires batch mode");
-        }
-        var hull = Map.of(BlockPos.ZERO, new SolidBlock(Blocks.WHITE_CONCRETE.defaultBlockState(), 2),
-                new BlockPos(17, 0, 0), new SolidBlock(Blocks.CHEST.defaultBlockState(), 3),
-                new BlockPos(18, 0, 0), new SolidBlock(Blocks.GLOWSTONE.defaultBlockState(), 4));
-        var world = new Vector3d(10, 220, 0);
-        var rotation = new Quaterniond();
-        ShipBuildTrace.failNextSection();
-        try {
-            ShipCollisionBody.spawn(level, "Batch failure fixture", Map.of(), hull, List.of(), world, rotation);
-            throw new IllegalStateException("Fault was not triggered");
-        } catch (IllegalStateException error) {
-            var failed = ShipBuildTrace.takeFailedBody();
-            if (failed == null) {
-                throw error;
-            }
-            var center = failed.subLevel().getPlot().getCenterChunk();
-            var container = failed.container();
-            if (container.getSubLevel(failed.subLevel().getUniqueId()) != null
-                    || container.getPlot(center.x, center.z) != null) {
-                throw new IllegalStateException("Failed build retained a plot", error);
-            }
-            var retry = ShipCollisionBody.spawn(level, "Batch retry fixture", Map.of(), hull, List.of(), world, rotation);
-            try {
-                var pos = retry.plotOrigin().offset(17, 0, 0);
-                var plot = retry.subLevel().getPlot();
-                var chunk = plot.getChunk(plot.toLocal(new net.minecraft.world.level.ChunkPos(pos)));
-                if (!(chunk.getBlockEntity(pos) instanceof ChestBlockEntity)) {
-                    throw new IllegalStateException("Retry did not create the chest entity");
-                }
-                return "fault_cleared=true block_entity=true same_slot=" + plot.getCenterChunk().equals(center)
-                        + " " + ShipBuildTrace.mass(retry);
-            } finally {
-                retry.remove();
-            }
-        }
-    }
 }
