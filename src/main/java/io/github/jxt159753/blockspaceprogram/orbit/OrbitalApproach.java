@@ -5,6 +5,7 @@ import java.util.function.DoubleUnaryOperator;
 /** Searches the squared separation along two predicted trajectories. */
 final class OrbitalApproach {
     static final int SAMPLES = 720;
+    static final int MAP_PREVIEW_SAMPLES = 180;
 
     private OrbitalApproach() {}
 
