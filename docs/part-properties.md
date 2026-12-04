@@ -47,7 +47,7 @@
 
 所有数值须为有限非负数。内置燃料 ID 为 `blockspaceprogram:fuel`。当前飞行计算将容量表中的各项合计为可用燃料。未配置的非空气方块使用表中的默认值，空气的属性为零。可以用优先级更高的数据包覆盖内置属性。同一方块匹配多条条目时，后加载的记录整体覆盖先加载的记录，省略的字段取默认值。 [NeoForge Data Maps](https://docs.neoforged.net/docs/1.21.1/resources/server/datamaps/)
 
-`part_properties`、`engine_performance`、`rcs_performance`、`parachute_performance` 和 `tank_wall` 会同步到客户端。修改数据包后在服务端执行 `/reload`，在线玩家按住 Shift 查看对应方块时即可看到新数值。
+`part_properties`、`engine_performance`、`rcs_performance` 和 `parachute_performance` 会同步到客户端。修改数据包后在服务端执行 `/reload`，在线玩家按住 Shift 查看对应方块时即可看到新数值。
 
 建立飞行状态时，系统按当前数据映射读取船体方块的阻力系数。模板零件的迎风面积按包围盒计算。生成、读档、分离和对接都会触发投影计算。修改数据包并执行 `/reload` 后，下次重建飞行状态时会应用船体方块的新值。设为 0 的方块仍有迎风面积并遮挡后方。 [遮挡与压心](flight.md#气动阻力)
 
@@ -57,8 +57,7 @@
 | --- | ---: |
 | 木板 | 450 K |
 | 指令舱座椅、降落伞 | 650 K |
-| 储箱观察窗 | 600 K |
-| 铁块、粗铁块、铁矿石、空炼药锅、连接接口、储箱壁、无人控制核心、电池 | 800 K |
+| 铁块、粗铁块、铁矿石、空炼药锅、连接接口、无人控制核心、电池 | 800 K |
 | 燃烧室 | 900 K |
 | 喷管段 | 1,000 K |
 | 核电池 | 1,200 K |
@@ -70,7 +69,7 @@
 
 | 方块 | 耐冲击速度 |
 | --- | ---: |
-| 整块燃料储箱 `fuel_tank`、分离储箱 `separator_tank`、储箱壁 `tank_wall`、储箱观察窗 `tank_window` | 4 m/s |
+| 整块燃料储箱 `fuel_tank`、分离储箱 `separator_tank` | 4 m/s |
 | 燃烧室 `combustion_chamber`、喷管段 `nozzle_segment`、四向 RCS `rcs_quad`、降落伞 `parachute` | 6 m/s |
 | 指令舱座椅 `command_seat`、无人控制核心 `probe_core` | 7 m/s |
 | 着陆支架 `landing_leg`、隔热罩 `heat_shield` | 10 m/s |
@@ -116,25 +115,6 @@
 `blockspaceprogram:fuel_tank` 和 `blockspaceprogram:separator_tank` 在 `part_properties.json` 中的默认值为 `mass: 15`、`fuel_capacity: {"blockspaceprogram:fuel": 50}` 和 `heat_resistance: 800`，单位分别为 kg、kg 和 K。船体在组装时逐块累加燃料容量。发射时装满，飞行中只在各自的分离段内供给燃料。
 
 方形、圆角和光滑三档外形均按方块计算容量、质量、碰撞、气动和耐热。用造船扳手可按单块、一层或整组查看容量、换形和涂装。整组操作与空手查看整组共用服务端 `[hull] maxBlocks` 上限，默认 8,192 块。跨区块时请先加载所选范围所在的区块。 [造船扳手](vab.md#造船扳手)
-
-## 空腔燃料舱
-
-在 `data/blockspaceprogram/data_maps/block/tank_wall.json` 中按方块 ID 或标签设置储箱壁的性能。方块须在 `#blockspaceprogram:tank_walls` 中。内置标签包含储箱壁和观察窗，整合包可在 `data/blockspaceprogram/tags/block/tank_walls.json` 加入其他方块。
-
-```json
-{
-  "values": {
-    "#blockspaceprogram:tank_walls": {
-      "fuel": "blockspaceprogram:fuel",
-      "capacity_per_cell": 50.0
-    }
-  }
-}
-```
-
-`fuel` 是燃料 ID。`capacity_per_cell` 是空腔每格可储存的燃料质量，单位为 kg。沿六个面与空腔相邻的方块都须为已配置的储箱壁，且使用同一种燃料。容量等于空气格数乘以壁块中最低的每格容量。同一节点内的多个空腔按燃料 ID 累加。燃料只在各自的分离段内供应。
-
-修改数据包并执行 `/reload` 后，新组装的船体使用更新后的数值。整合包仍可通过 `part_properties.fuel_capacity` 给方块直接配置容量。内置炼药锅只有 50 kg 干质量和 800 K 耐热值。
 
 ## RCS 性能
 

@@ -11,7 +11,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
@@ -22,7 +21,7 @@ import org.joml.Vector3dc;
 
 /** Properties fixed when a hull node is assembled, in its local block coordinates. */
 public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, InertiaTensor inertia, Set<PartType> types,
-        List<PartEngine> engines, List<PartParachute> parachutes, List<PartRcsThruster> rcs, List<TankCavity> fuelCavities,
+        List<PartEngine> engines, List<PartParachute> parachutes, List<PartRcsThruster> rcs,
         List<PartLandingLeg> landingLegs, List<PartSolarPanel> solarPanels) {
     public static final Codec<PartSummary> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             BlockPartProperties.CODEC.fieldOf("properties").forGetter(PartSummary::properties),
@@ -33,7 +32,6 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
             PartEngine.CODEC.listOf().optionalFieldOf("engines", List.of()).forGetter(PartSummary::engines),
             PartParachute.CODEC.listOf().optionalFieldOf("parachutes", List.of()).forGetter(PartSummary::parachutes),
             PartRcsThruster.CODEC.listOf().optionalFieldOf("rcs", List.of()).forGetter(PartSummary::rcs),
-            TankCavity.CODEC.listOf().optionalFieldOf("fuel_cavities", List.of()).forGetter(PartSummary::fuelCavities),
             PartLandingLeg.CODEC.listOf().optionalFieldOf("landing_legs", List.of()).forGetter(PartSummary::landingLegs),
             PartSolarPanel.CODEC.listOf().optionalFieldOf("solar_panels", List.of()).forGetter(PartSummary::solarPanels)
     ).apply(instance, PartSummary::new));
@@ -43,18 +41,17 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
         engines = List.copyOf(engines);
         parachutes = List.copyOf(parachutes);
         rcs = List.copyOf(rcs);
-        fuelCavities = List.copyOf(fuelCavities);
         landingLegs = List.copyOf(landingLegs);
         solarPanels = List.copyOf(solarPanels);
     }
 
     /** Hull collision resistance is read per block when the flight state is built. */
     public static Optional<PartSummary> calculateHull(List<HullBlock> blocks) {
-        return calculateHull(blocks, PartRcsThruster::lookup, TankWallProperties::lookup);
+        return calculateHull(blocks, PartRcsThruster::lookup);
     }
 
     static Optional<PartSummary> calculateHull(List<HullBlock> blocks,
-            Function<BlockState, PartRcsThruster.Performance> rcsProfiles, Function<BlockState, TankWallProperties> tankWalls) {
+            Function<BlockState, PartRcsThruster.Performance> rcsProfiles) {
         var materialProperties = new HashMap<BlockState, BlockPartProperties>();
         List<BlockPartProperties> contributions = blocks.stream()
                 .map(block -> materialProperties.computeIfAbsent(block.state(), BlockPartProperties::get)).toList();
@@ -94,12 +91,6 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
                 controlPower += contribution.controlPower();
             }
             contribution.fuelCapacity().forEach((fuel, amount) -> fuelCapacity.merge(fuel, amount, Double::sum));
-        }
-        var cavities = TankCavities.find(blocks, tankWalls);
-        for (var cavity : cavities) {
-            if (cavity.capacity() > 0) {
-                fuelCapacity.merge(cavity.fuel(), cavity.capacity(), Double::sum);
-            }
         }
         List<PartEngine> engines;
         EnginePerformance rating;
@@ -161,7 +152,7 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
         return Optional.of(new PartSummary(properties, center, new InertiaTensor(xx, yy, zz, xy, xz, yz),
                 PartType.classify(blocks.stream().map(HullBlock::state).toList(), !engines.isEmpty(),
                         !parachutes.isEmpty(), fuelCapacity.values().stream().anyMatch(capacity -> capacity > 0)),
-                engines, parachutes, rcs, cavities, PartLandingLeg.bake(blocks), PartSolarPanel.collect(blocks)));
+                engines, parachutes, rcs, PartLandingLeg.bake(blocks), PartSolarPanel.collect(blocks)));
     }
 
     static boolean finite(double... values) {
@@ -190,8 +181,6 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
                 parachutes.stream().map(chute -> new PartParachute(rotate(axes, chute.center()), chute.performance())).toList(),
                 rcs.stream().map(thruster -> new PartRcsThruster(rotate(axes, rotation, thruster.outlet()),
                         thruster.performance())).toList(),
-                fuelCavities.stream().map(cavity -> cavity.rotateYaw(pos ->
-                        BlockPos.containing(rotate(axes, Vec3.atCenterOf(pos))))).toList(),
                 landingLegs.stream().map(leg -> new PartLandingLeg(rotate(axes, leg.anchor()),
                         rotation.rotate(leg.down()), rotation.rotate(leg.facing()), leg.performance())).toList(),
                 solarPanels.stream().map(panel -> new PartSolarPanel(rotate(axes, panel.root()),

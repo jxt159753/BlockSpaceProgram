@@ -102,10 +102,6 @@ public final class PartTooltips {
             tooltip.add(stat("solar_panel_length", number(solar.length(), "m")));
             tooltip.add(stat("solar_panel_pressure", number(solar.maxDynamicPressure(), "Pa")));
         }
-        var wall = TankWallProperties.lookup(state);
-        if (wall != null) {
-            addStat(tooltip, "tank_cell_capacity", wall.capacityPerCell(), 0, "kg");
-        }
     }
 
     public static Component wheelTorque(double value) {

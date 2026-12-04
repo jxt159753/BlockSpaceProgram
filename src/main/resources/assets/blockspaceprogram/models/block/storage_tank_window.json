@@ -1,0 +1,7 @@
+{
+  "parent": "blockspaceprogram:block/storage_tank",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "side": "blockspaceprogram:block/storage_tank_window"
+  }
+}

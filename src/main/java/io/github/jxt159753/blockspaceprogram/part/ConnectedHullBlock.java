@@ -281,7 +281,7 @@ public abstract class ConnectedHullBlock extends Block implements HiddenHullBloc
         if (state.getBlock() instanceof ConnectedHullBlock hull) {
             return hull.connectsTo(state, neighbor, side);
         }
-        return neighbor.is(state.getBlock()) || state.is(TankWallProperties.WALLS) && neighbor.is(TankWallProperties.WALLS);
+        return neighbor.is(state.getBlock());
     }
 
     private static Function<BlockPos, BlockState> loadedBlocks(Level level) {

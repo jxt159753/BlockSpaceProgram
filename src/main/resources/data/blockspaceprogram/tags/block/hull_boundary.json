@@ -1,6 +1,7 @@
 {
   "values": [
     "blockspaceprogram:launch_pad",
+    "blockspaceprogram:storage_tank",
     "minecraft:scaffolding",
     "#minecraft:dirt",
     "#minecraft:sand",
