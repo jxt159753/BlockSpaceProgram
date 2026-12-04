@@ -47,8 +47,8 @@ final class OrbitalRendezvous {
                     OrbitalRegion.toLocal(difference.velocity()).scale(-1), OrbitalRegion.toInertialRotation().conjugate());
         }
 
-        var body = system.findBody(level.dimension().location());
-        var profile = body == null ? null : PlanetFlightProperties.profile(body.id());
+        var body = system.bodyInDimension(level.dimension().location());
+        var profile = body == null ? null : PlanetFlightProperties.profile(body.dimension());
         if (profile == null) {
             return null;
         }

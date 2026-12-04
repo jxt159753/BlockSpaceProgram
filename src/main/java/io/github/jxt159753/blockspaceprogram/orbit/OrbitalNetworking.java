@@ -1,5 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.orbit;
 
+import com.mojang.logging.LogUtils;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.RendezvousInput;
@@ -30,6 +31,7 @@ import java.util.UUID;
 import java.util.WeakHashMap;
 import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -37,6 +39,7 @@ import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -59,8 +62,10 @@ import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
 import org.joml.Vector3d;
+import org.slf4j.Logger;
 
 public final class OrbitalNetworking {
+    private static final Logger LOGGER = LogUtils.getLogger();
     static final int TRAJECTORY_INTERVAL = 4;
     // A respawn replaces the player entity but keeps the connection and its client-side ship cache.
     private static final Map<ServerGamePacketListenerImpl, OrbitalShipTracker> SHIP_TRACKERS = new WeakHashMap<>();
@@ -91,8 +96,8 @@ public final class OrbitalNetworking {
 
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("2");
-        registrar.optional().playToClient(StarSystemSnapshot.TYPE, StarSystemSnapshot.CODEC,
-                (payload, context) -> ClientOrbitalState.receiveSystem(payload.moonOrbit()));
+        registrar.optional().versioned("3").playToClient(StarSystemSnapshot.TYPE, StarSystemSnapshot.CODEC,
+                (payload, context) -> ClientOrbitalState.receiveSystem(payload.system()));
         registrar.optional().playToClient(TrajectoryUpdate.TYPE, TrajectoryUpdate.CODEC,
                 (payload, context) -> ClientOrbitalState.receiveTrajectory(payload.sample()));
         registrar.optional().playToServer(ReturnHomeRequest.TYPE, ReturnHomeRequest.CODEC, (payload, context) -> {
@@ -216,10 +221,9 @@ public final class OrbitalNetworking {
     private static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             OrbitalSavedData data = OrbitalSavedData.get(player.serverLevel().getServer());
-            var moonOrbit = data.starSystem().moonOrbit();
             if (NetworkRegistry.hasChannel(player.connection, StarSystemSnapshot.TYPE.id())) {
-                PacketDistributor.sendToPlayer(player, new StarSystemSnapshot(moonOrbit));
-            } else if (!moonOrbit.equals(OrbitalSystem.LEGACY_MOON_ORBIT)) {
+                PacketDistributor.sendToPlayer(player, new StarSystemSnapshot(data.system()));
+            } else if (!List.copyOf(data.system().bodies()).equals(List.copyOf(OrbitalSystem.legacy().bodies()))) {
                 player.connection.disconnect(Component.translatable("orbit.blockspaceprogram.star_system.update_client"));
                 return;
             }
@@ -253,7 +257,13 @@ public final class OrbitalNetworking {
     }
 
     private static void onStarted(ServerStartedEvent event) {
-        OrbitalTimeWarp.restoreOnReopen(event.getServer());
+        var server = event.getServer();
+        for (var body : OrbitalSavedData.get(server).system().bodies()) {
+            if (server.getLevel(ResourceKey.create(Registries.DIMENSION, body.dimension())) == null) {
+                LOGGER.warn("Celestial body {} has no loaded dimension {}", body.id(), body.dimension());
+            }
+        }
+        OrbitalTimeWarp.restoreOnReopen(server);
     }
 
     private static void onStopping(ServerStoppingEvent event) {
@@ -327,9 +337,9 @@ public final class OrbitalNetworking {
         var dockingPoses = new HashMap<UUID, Optional<DockingPose>>();
         for (ServerPlayer player : players) {
             var position = region == null || player.serverLevel() != space ? null : region.observerPosition(player, data);
-            var center = position == null ? player.level().dimension().location()
-                    : data.system().centerAt(position, data.orbitSeconds()).id();
-            var interest = new OrbitalShipTracker.Interest(player.getUUID(), center, showAll);
+            var center = position == null ? data.system().bodyInDimension(player.level().dimension().location())
+                    : data.system().centerAt(position, data.orbitSeconds());
+            var interest = new OrbitalShipTracker.Interest(player.getUUID(), center == null ? null : center.id(), showAll);
             var tracker = SHIP_TRACKERS.computeIfAbsent(player.connection, connection -> new OrbitalShipTracker());
             tracker.sync(data, interest, changes, (id, ship) -> {
                 var update = ship == null ? new ShipUpdate(id, Optional.empty())
@@ -473,10 +483,12 @@ public final class OrbitalNetworking {
         }
     }
 
-    record StarSystemSnapshot(OrbitElements moonOrbit) implements CustomPacketPayload {
+    record StarSystemSnapshot(OrbitalSystem system) implements CustomPacketPayload {
         static final Type<StarSystemSnapshot> TYPE = payloadType("orbital_star_system");
         static final StreamCodec<ByteBuf, StarSystemSnapshot> CODEC =
-                ByteBufCodecs.fromCodec(OrbitElements.CODEC).map(StarSystemSnapshot::new, StarSystemSnapshot::moonOrbit);
+                ByteBufCodecs.fromCodec(CelestialBody.CODEC.listOf()).map(
+                        bodies -> new StarSystemSnapshot(OrbitalSystem.fromBodies(bodies)),
+                        snapshot -> List.copyOf(snapshot.system().bodies()));
 
         @Override
         public Type<StarSystemSnapshot> type() {

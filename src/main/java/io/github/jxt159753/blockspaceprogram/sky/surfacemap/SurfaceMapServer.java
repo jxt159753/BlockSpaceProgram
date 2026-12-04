@@ -63,7 +63,7 @@ final class SurfaceMapServer {
     @SubscribeEvent
     public static void started(ServerStartedEvent event) {
         active = new SurfaceMapServer(event.getServer());
-        // The system's body order starts with the mother planet.
+        // The system's body order starts with the root.
         for (var body : OrbitalSavedData.get(event.getServer()).system().bodies()) {
             active.queue(body, false);
         }
@@ -78,7 +78,7 @@ final class SurfaceMapServer {
     }
 
     private boolean queue(CelestialBody body, boolean regenerate) {
-        var id = body.id();
+        var id = body.dimension();
         var level = server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
         var settings = PlanetFlightProperties.appearance(id).surfaceMap();
         if (level == null) {
@@ -87,7 +87,7 @@ final class SurfaceMapServer {
         if (!settings.enabled()) {
             return skip(id, "appearance.surface_map.enabled is false");
         }
-        int width = id.equals(OrbitalSystem.MOTHER_PLANET) ? ShipServerConfig.motherPlanetSurfaceMapWidth() : 512;
+        int width = body.id().equals(OrbitalSystem.MOTHER_PLANET) ? ShipServerConfig.motherPlanetSurfaceMapWidth() : 512;
         var sampler = SurfaceMapSampler.capture(level, body, width, settings.sampleY());
         if (sampler.source().possibleBiomes().size() == 1) {
             return skip(id, "biome source has only one biome");
@@ -250,14 +250,14 @@ final class SurfaceMapServer {
 
     private static int regenerate(CommandSourceStack source, @Nullable ResourceLocation dimension) {
         var system = OrbitalSavedData.get(source.getServer()).system();
-        if (dimension != null && system.findBody(dimension) == null) {
+        if (dimension != null && system.bodyInDimension(dimension) == null) {
             source.sendFailure(Component.translatable("surface_map.blockspaceprogram.unknown_body", dimension.toString()));
             return 0;
         }
         int queued = 0;
         if (active != null) {
             for (var body : system.bodies()) {
-                if ((dimension == null || dimension.equals(body.id())) && active.queue(body, true)) {
+                if ((dimension == null || dimension.equals(body.dimension())) && active.queue(body, true)) {
                     queued++;
                 }
             }

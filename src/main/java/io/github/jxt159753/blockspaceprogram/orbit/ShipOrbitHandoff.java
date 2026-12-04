@@ -49,7 +49,7 @@ final class ShipOrbitHandoff {
             if (level == space) {
                 continue;
             }
-            var body = system.findBody(level.dimension().location());
+            var body = system.bodyInDimension(level.dimension().location());
             var boundary = boundary(level, body);
             if (body != null) {
                 for (var ship : SableShipFlight.activeShips(level)) {
@@ -123,7 +123,7 @@ final class ShipOrbitHandoff {
             }
             double now = data.orbitSeconds();
             var body = system.centerAt(state.position(), now);
-            var target = server.getLevel(ResourceKey.create(Registries.DIMENSION, body.id()));
+            var target = server.getLevel(ResourceKey.create(Registries.DIMENSION, body.dimension()));
             var boundary = boundary(target, body);
             if (boundary == null) {
                 return false;
@@ -133,7 +133,7 @@ final class ShipOrbitHandoff {
             double closingSpeed = -relative.position().dot(relative.velocity()) / radius;
             return OrbitalTimeWarp.approachingHandoff(radius - (body.radius() + boundary.descent()), closingSpeed);
         }
-        var body = system.findBody(level.dimension().location());
+        var body = system.bodyInDimension(level.dimension().location());
         var boundary = boundary(level, body);
         if (boundary == null) {
             return false;
@@ -180,12 +180,12 @@ final class ShipOrbitHandoff {
     }
 
     static double timeWarpRadius(MinecraftServer server, CelestialBody body) {
-        var level = server.getLevel(ResourceKey.create(Registries.DIMENSION, body.id()));
+        var level = server.getLevel(ResourceKey.create(Registries.DIMENSION, body.dimension()));
         var boundary = boundary(level, body);
         if (boundary != null) {
             return body.radius() + boundary.descent();
         }
-        var profile = PlanetFlightProperties.profile(body.id());
+        var profile = PlanetFlightProperties.profile(body.dimension());
         return profile != null && profile.flight().hasAtmosphere()
                 ? body.radius() + profile.flight().atmosphereTop() : 0;
     }
@@ -200,12 +200,12 @@ final class ShipOrbitHandoff {
             var body = system.body(orbit.center());
             var elements = orbit.elements();
             // Skip orbits that never enter the descent shell before looking up the target level.
-            var profile = PlanetFlightProperties.profile(body.id());
+            var profile = PlanetFlightProperties.profile(body.dimension());
             if (profile == null || profile.handoff().isEmpty()
                     || elements.periapsis() >= body.radius() + profile.handoff().orElseThrow().descent()) {
                 continue;
             }
-            ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, body.id()));
+            ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, body.dimension()));
             var boundary = boundary(level, body);
             if (boundary == null) {
                 continue;
@@ -232,7 +232,7 @@ final class ShipOrbitHandoff {
                         .toOrbit(motion.velocity()));
                 var restored = restoreFlight(data, level, ship, motion, frame.dimensionToInertialRotation().conjugate(), true);
                 if (restored != null) {
-                    returned.add(ShipOrbitEvent.leftOrbit(ship.id(), ship.ownerId(), body.id(), orbit, restored.propellant()));
+                    returned.add(ShipOrbitEvent.leftOrbit(ship.id(), ship.ownerId(), body.dimension(), orbit, restored.propellant()));
                 }
             } catch (RuntimeException error) {
                 LOGGER.warn("Could not return ship {} to {}", ship.id(), body.id(), error);
@@ -247,7 +247,7 @@ final class ShipOrbitHandoff {
         var system = data.system();
         var body = system.body(orbit.center());
         var state = system.relativeState(orbit, data.orbitSeconds());
-        var profile = PlanetFlightProperties.profile(body.id());
+        var profile = PlanetFlightProperties.profile(body.dimension());
         double minimumAltitude = profile == null ? 0 : profile.handoff().map(PlanetFlightProperties.HandoffHeights::descent)
                 .orElse(0.0);
         if (!(state.position().length() >= body.radius() + minimumAltitude)
@@ -265,7 +265,7 @@ final class ShipOrbitHandoff {
         if (flight.carriesPlayer()) {
             throw new IllegalArgumentException("The ship is carrying a player");
         }
-        var departure = system.body(level.dimension().location());
+        var departure = requireBodyInDimension(system, level);
         var motion = flight.motion();
         var position = WorldWrapping.in(level).fold(motion.center());
         var frame = PlanetFrame.atDimension(system, departure, seaLevel(departure), position, data.orbitSeconds());
@@ -285,7 +285,7 @@ final class ShipOrbitHandoff {
             flight.setMotion(new Motion(position, velocity, motion.orientation(), motion.angularVelocity()));
         } else {
             var system = data.system();
-            var body = system.body(level.dimension().location());
+            var body = requireBodyInDimension(system, level);
             var frame = PlanetFrame.atDimension(system, body, seaLevel(body), position, data.orbitSeconds());
             var motion = toDimension(existing, frame, position, velocity);
             if (restoreFlight(data, level, existing, motion, frame.dimensionToInertialRotation().conjugate(), false) == null) {
@@ -329,7 +329,7 @@ final class ShipOrbitHandoff {
     static RegionDescent regionDescent(MinecraftServer server, OrbitalSystem system, AssembledShipEntity ship, OrbitalState absolute,
             double now, boolean forecast) {
         var body = system.centerAt(absolute.position(), now);
-        var level = server.getLevel(ResourceKey.create(Registries.DIMENSION, body.id()));
+        var level = server.getLevel(ResourceKey.create(Registries.DIMENSION, body.dimension()));
         var boundary = boundary(level, body);
         if (boundary == null) {
             return null;
@@ -450,8 +450,17 @@ final class ShipOrbitHandoff {
         throw new IllegalArgumentException("No loaded Sable ship with that UUID in this dimension");
     }
 
+    private static CelestialBody requireBodyInDimension(OrbitalSystem system, ServerLevel level) {
+        var dimension = level.dimension().location();
+        var body = system.bodyInDimension(dimension);
+        if (body == null) {
+            throw new IllegalArgumentException("No celestial body for dimension " + dimension);
+        }
+        return body;
+    }
+
     private static double seaLevel(CelestialBody body) {
-        var profile = PlanetFlightProperties.profile(body.id());
+        var profile = PlanetFlightProperties.profile(body.dimension());
         if (profile == null) {
             throw new IllegalArgumentException("No ship flight properties for " + body.id());
         }
@@ -468,7 +477,7 @@ final class ShipOrbitHandoff {
         if (level == null || body == null) {
             return null;
         }
-        var profile = PlanetFlightProperties.profile(body.id());
+        var profile = PlanetFlightProperties.profile(body.dimension());
         if (profile == null || profile.handoff().isEmpty()) {
             return null;
         }

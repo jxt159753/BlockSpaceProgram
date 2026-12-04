@@ -126,8 +126,8 @@ final class WebPreviewSnapshots {
         double seconds = orbits.orbitSeconds();
         var nextLocal = new HashMap<UUID, Ship>();
         for (var body : system.bodies()) {
-            var profile = PlanetFlightProperties.profile(body.id());
-            var level = server.getLevel(ResourceKey.create(Registries.DIMENSION, body.id()));
+            var profile = PlanetFlightProperties.profile(body.dimension());
+            var level = server.getLevel(ResourceKey.create(Registries.DIMENSION, body.dimension()));
             if (profile == null || level == null) {
                 continue;
             }

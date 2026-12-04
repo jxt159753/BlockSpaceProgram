@@ -2,7 +2,6 @@ package io.github.jxt159753.blockspaceprogram.client;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.orbit.FlightTrajectory;
-import io.github.jxt159753.blockspaceprogram.orbit.OrbitElements;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitVector;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Burn;
@@ -43,8 +42,8 @@ public final class ClientOrbitalState {
         return system;
     }
 
-    public static void receiveSystem(OrbitElements moonOrbit) {
-        system = OrbitalSystem.withMoonOrbit(moonOrbit);
+    public static void receiveSystem(OrbitalSystem snapshot) {
+        system = snapshot;
     }
 
     public static double orbitSeconds() {

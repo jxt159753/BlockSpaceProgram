@@ -9,12 +9,9 @@ import org.joml.Quaterniond;
 public record PlanetFrame(Vec3 dimensionPosition, Vec3 relativePosition, Vec3 east, Vec3 up, Vec3 south,
                           Vec3 surfaceVelocity) {
     private static final double FULL_TURN = 2 * Math.PI;
-    private static final double MOTHER_WORLD_WIDTH = 377_088;
-    private static final double MOTHER_ROTATION_SECONDS = 1_200;
 
     public static double worldWidth(CelestialBody body) {
-        return body.id().equals(OrbitalSystem.MOTHER_PLANET) ? MOTHER_WORLD_WIDTH
-                : Math.round(FULL_TURN * body.radius() / 16) * 16.0;
+        return body.worldWidth();
     }
 
     public static boolean isInProjection(CelestialBody body, Vec3 position) {
@@ -98,9 +95,10 @@ public record PlanetFrame(Vec3 dimensionPosition, Vec3 relativePosition, Vec3 ea
     }
 
     private static Spin spin(OrbitalSystem system, CelestialBody body, double seconds) {
-        if (body.orbit() == null) {
-            return new Spin(FULL_TURN * (seconds % MOTHER_ROTATION_SECONDS) / MOTHER_ROTATION_SECONDS,
-                    FULL_TURN / MOTHER_ROTATION_SECONDS);
+        var rotation = body.rotation();
+        if (!rotation.tidallyLocked()) {
+            double period = rotation.periodSeconds();
+            return new Spin(FULL_TURN * (seconds % period) / period, FULL_TURN / period);
         }
         // The satellite's prime meridian tracks the parent's longitude.
         var state = system.relativeState(body.orbit(), seconds);

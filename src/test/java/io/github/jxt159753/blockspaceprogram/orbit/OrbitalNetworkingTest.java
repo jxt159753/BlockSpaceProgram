@@ -12,6 +12,7 @@ import io.github.jxt159753.blockspaceprogram.client.ClientOrbitalState;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.IntStream;
@@ -58,12 +59,13 @@ public class OrbitalNetworkingTest {
 
     @Test
     public void starSystemSnapshotUsesSavedElementsAndClearsOnDisconnect() {
-        var orbit = StarSystem.generate(StarSystem.Spacing.NEAR, StarSystem.Shape.NATURAL, 53).moonOrbit();
+        var profile = new StarSystem(StarSystem.Spacing.NEAR, StarSystem.Shape.NATURAL, 53, Map.of());
+        var system = profile.createSystem(CelestialBodyDefinitionTest.withTestMoon());
         var snapshot = roundTrip(OrbitalNetworking.StarSystemSnapshot.CODEC,
-                new OrbitalNetworking.StarSystemSnapshot(orbit));
-        assertEquals(orbit, snapshot.moonOrbit());
-        ClientOrbitalState.receiveSystem(snapshot.moonOrbit());
-        assertEquals(orbit, ClientOrbitalState.system().body(OrbitalSystem.MOON).orbit().elements());
+                new OrbitalNetworking.StarSystemSnapshot(system));
+        ClientOrbitalState.receiveSystem(snapshot.system());
+        assertEquals(3, ClientOrbitalState.system().bodies().size());
+        assertEquals(List.copyOf(system.bodies()), List.copyOf(ClientOrbitalState.system().bodies()));
         ClientOrbitalState.onDisconnect(new ClientPlayerNetworkEvent.LoggingOut(null, null, null));
         assertEquals(OrbitalSystem.LEGACY_MOON_ORBIT, ClientOrbitalState.system().body(OrbitalSystem.MOON).orbit().elements());
     }

@@ -19,7 +19,7 @@ public final class PlayerReturnHome {
     public static boolean available(ResourceKey<Level> dimension, OrbitalSystem system) {
         return ShipServerConfig.SPEC.isLoaded() && ShipServerConfig.ALLOW_RETURN_HOME.get()
                 && (dimension.equals(BlockSpaceProgram.ORBITAL_SPACE)
-                    || !dimension.equals(Level.OVERWORLD) && system.findBody(dimension.location()) != null);
+                    || !dimension.equals(Level.OVERWORLD) && system.bodyInDimension(dimension.location()) != null);
     }
 
     static void handleRequest(ServerPlayer player) {

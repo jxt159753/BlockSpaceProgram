@@ -200,7 +200,7 @@ public final class ClientManeuver {
             return OrbitalRegion::toLocal;
         }
         var system = ClientOrbitalState.system();
-        var body = system.findBody(level.dimension().location());
+        var body = system.bodyInDimension(level.dimension().location());
         var position = SableShipCamera.handoffAnchor(ship, 1);
         if (body == null || position == null || !PlanetFrame.isInProjection(body, position)) {
             return null;

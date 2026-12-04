@@ -58,7 +58,7 @@ final class PlanetSkyProjection {
         if (region != null) {
             return inOrbit(system, region, eye, seconds);
         }
-        var body = system.findBody(dimension);
+        var body = system.bodyInDimension(dimension);
         var properties = PlanetFlightProperties.clientIn(dimension);
         return body == null || properties == null ? null : onSurface(system, body, properties, eye, seconds);
     }

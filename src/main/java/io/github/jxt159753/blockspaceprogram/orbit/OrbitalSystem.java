@@ -18,24 +18,28 @@ public final class OrbitalSystem {
     public static final ResourceLocation MOTHER_PLANET = ResourceLocation.withDefaultNamespace("overworld");
     public static final ResourceLocation MOON = ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "moon");
     static final OrbitElements LEGACY_MOON_ORBIT = OrbitElements.fromSemiMajorAxis(360_000, 0, 0, 0, 0, 0, 0);
-    private static final CelestialBody MOTHER = new CelestialBody(MOTHER_PLANET, 60_000, 3.528e10, null);
-    private static final OrbitalSystem LEGACY = withMoonOrbit(LEGACY_MOON_ORBIT);
-
     private static final OrbitalState ORIGIN = new OrbitalState(Vec3.ZERO, Vec3.ZERO);
     private static final double CROSSING_TIME_TOLERANCE = 1e-3;
     // Keep rounding at the shared boundary from immediately undoing a patch.
     private static final double SOI_MARGIN = 1e-3;
 
+    private final CelestialBody root;
     private final Map<ResourceLocation, CelestialBody> bodies = new LinkedHashMap<>();
+    private final Map<ResourceLocation, CelestialBody> dimensions = new LinkedHashMap<>();
     private final Map<ResourceLocation, List<CelestialBody>> children = new LinkedHashMap<>();
     private final Map<ResourceLocation, Double> sphereRadii = new LinkedHashMap<>();
 
     public static OrbitalSystem legacy() {
-        return LEGACY;
+        return Legacy.SYSTEM;
     }
 
     public static OrbitalSystem withMoonOrbit(OrbitElements elements) {
-        return new OrbitalSystem(MOTHER, new CelestialBody(MOON, 12_000, 2.304e8, new Orbit(MOTHER_PLANET, elements)));
+        var bundled = CelestialBodyDefinition.builtIn();
+        return new OrbitalSystem(bundled.getFirst().body(null), bundled.getLast().body(elements));
+    }
+
+    private static final class Legacy {
+        private static final OrbitalSystem SYSTEM = withMoonOrbit(LEGACY_MOON_ORBIT);
     }
 
     /** Supply satellites with each parent before its children. */
@@ -43,24 +47,48 @@ public final class OrbitalSystem {
         if (root.orbit() != null) {
             throw new IllegalArgumentException("The root body cannot orbit another body");
         }
-        bodies.put(root.id(), root);
-        sphereRadii.put(root.id(), Double.POSITIVE_INFINITY);
+        this.root = root;
+        addBody(root, Double.POSITIVE_INFINITY);
         for (CelestialBody satellite : satellites) {
-            Orbit orbit = satellite.orbit();
-            if (orbit == null || orbit.elements().eccentricity() >= 1 || bodies.containsKey(satellite.id())) {
-                throw new IllegalArgumentException("Expected a unique satellite with a bound orbit: " + satellite.id());
-            }
-            CelestialBody parent = body(orbit.center());
-            double radius = orbit.elements().semiMajorAxis()
-                    * Math.pow(satellite.gravitationalParameter() / parent.gravitationalParameter(), 0.4);
-            if (radius <= satellite.radius() || orbit.elements().periapsis() - radius <= parent.radius()
-                    || orbit.elements().apoapsis() + radius >= sphereOfInfluence(parent.id())) {
-                throw new IllegalArgumentException("Sphere of influence does not fit around " + satellite.id());
-            }
-            bodies.put(satellite.id(), satellite);
-            sphereRadii.put(satellite.id(), radius);
-            children.computeIfAbsent(parent.id(), id -> new ArrayList<>()).add(satellite);
+            addSatellite(satellite);
         }
+    }
+
+    static OrbitalSystem fromBodies(List<CelestialBody> bodies) {
+        if (bodies.isEmpty()) {
+            throw new IllegalArgumentException("Expected a root celestial body");
+        }
+        var system = new OrbitalSystem(bodies.getFirst());
+        bodies.subList(1, bodies.size()).forEach(system::addSatellite);
+        return system;
+    }
+
+    void addSatellite(CelestialBody satellite) {
+        Orbit orbit = satellite.orbit();
+        if (orbit == null || orbit.elements().eccentricity() >= 1 || bodies.containsKey(satellite.id())) {
+            throw new IllegalArgumentException("Expected a unique satellite with a bound orbit: " + satellite.id());
+        }
+        CelestialBody parent = body(orbit.center());
+        double radius = orbit.elements().semiMajorAxis()
+                * Math.pow(satellite.gravitationalParameter() / parent.gravitationalParameter(), 0.4);
+        if (!Double.isFinite(radius) || radius <= satellite.radius() || orbit.elements().periapsis() - radius <= parent.radius()
+                || orbit.elements().apoapsis() + radius >= sphereOfInfluence(parent.id())) {
+            throw new IllegalArgumentException("Sphere of influence does not fit around " + satellite.id());
+        }
+        addBody(satellite, radius);
+        children.computeIfAbsent(parent.id(), id -> new ArrayList<>()).add(satellite);
+    }
+
+    private void addBody(CelestialBody body, double sphereRadius) {
+        if (dimensions.putIfAbsent(body.dimension(), body) != null) {
+            throw new IllegalArgumentException("Duplicate celestial body dimension: " + body.dimension());
+        }
+        bodies.put(body.id(), body);
+        sphereRadii.put(body.id(), sphereRadius);
+    }
+
+    public CelestialBody root() {
+        return root;
     }
 
     public Collection<CelestialBody> bodies() {
@@ -78,6 +106,11 @@ public final class OrbitalSystem {
     @Nullable
     public CelestialBody findBody(ResourceLocation id) {
         return bodies.get(id);
+    }
+
+    @Nullable
+    public CelestialBody bodyInDimension(ResourceLocation dimension) {
+        return dimensions.get(dimension);
     }
 
     public double sphereOfInfluence(ResourceLocation id) {
@@ -103,7 +136,7 @@ public final class OrbitalSystem {
     }
 
     public CelestialBody centerAt(Vec3 absolutePosition, double seconds) {
-        var center = bodies.values().iterator().next();
+        var center = root;
         while (true) {
             var child = children.getOrDefault(center.id(), List.of()).stream().filter(candidate -> {
                 double radius = sphereOfInfluence(candidate.id());

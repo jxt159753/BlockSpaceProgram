@@ -1183,7 +1183,7 @@ final class OrbitalMapScreen extends Screen {
     private void focusBody() {
         var selected = selectedView();
         ResourceLocation body = target != null && target.body() != null ? target.body()
-                : selected == null ? OrbitalSystem.MOTHER_PLANET : selected.center();
+                : selected == null ? ClientOrbitalState.system().root().id() : selected.center();
         scene.focus(new Contact(body, null));
     }
 
