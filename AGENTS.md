@@ -32,7 +32,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 | `part` | 零件数据、连接接口、零件模板、发动机部件的识别与汇总 |
 | `collision` | 零件碰撞体与碰撞格 |
 | `assembly` | 装配台、世界内组装、蓝图、飞船实体、飞行、着陆、分级、关节、推进计算 |
-| `orbit` | 天体、开普勒传播、轨道存档、机动节点、地图的轨道预测和标记、飞船与轨道层的交接 |
+| `orbit` | 天体、开普勒传播、轨道存档、机动节点、地图的轨道预测和标记、飞船与轨道层的交接、舱外飞行与喷气背包 |
 | `sky` | 天空数据同步，天体颜色图的采样、缓存和发送 |
 | `client` | 界面、渲染、按键、客户端状态 |
 
@@ -61,6 +61,8 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 对接合并后的整船按 `[docking]` 配置的零件、船体节点和分级上限检查，同时受 3 MiB 的整船布局同步预算约束（#140、#156）。超限时拒绝合并，并用动作栏提示超限项。
 - 飞船实体和轨道层快照读取同一种存档字段时，共用 `assembly` 包中的同一个解码入口，出错时按同一规则丢弃。对接状态出错时整条丢弃，不采用部分值（#513）。
 - 对接软捕获（#426、#441）在吸附范围内，按 Sable 物理子步在两个接口中心之间施加弹簧阻尼冲量和扭矩，把接口拉进原有的捕获条件，再走原来的合并流程。捕获条件、合并规则和合并结果不变。吸附范围放在 `[docking]`。开始吸附前先按合并规则检查，合并会被拒绝时不吸附。接口选择和对接读数的几何放在 `assembly` 包，软捕获和客户端读数共用。
+- 船体对接环（#526、#530）：同一船体节点中，同朝向、共面、面相连的一组 `docking_interface` 外轮廓为 n×n 正方形（n 为 1–5），实心或中间留出同心的 (n−2)×(n−2) 空洞时，构成一个对接接口。接口前方 n×n 的一层有同一节点的船体方块时不生成。识别规则是 `part` 包中的纯计算。接口在组装船体时写入节点汇总，与 `engines`、`rcs` 相同，对接时随船体旋转，按边长与模板零件的对接接口匹配。两边都中空时，合并后的空洞就是跨船通道。
+- 光圈舱门 `iris_hatch`（#531）是普通船体方块，在 `#blockspaceprogram:hull_interactive` 中。同轴、共面、面相连并拼成实心 k×k 正方形（k 为 1–3）的一组一起开合，其他组合每块单独开合。分组规则是 `part` 包中的纯计算。外框由方块模型按相邻方块画出，叶片由不存数据的方块实体渲染器画出，每组只由最小角的那块画。子层级中的开合不改零件图，重建子层级后回到组装时的状态，与原版门相同。
 - 造船扳手的「搬运」（#427）对落地的 Sable 刚体施力，不改零件图。搬运期间和放下后 3 s 内不计撞击损坏，不发 `LANDED` 事件和飞行阶段字幕。「删除」移除整艘飞船，不返还物品。扳手、轨道地图和 `/bsp_ship remove` 三个来源都先发出可取消的 `ShipRemoveEvent`。
 - 造船扳手的「加满」（#457）给静止的飞船加满未损坏节点的燃料和电量，条件与拆回相同，可用服务端配置 `[wrench] allow_refuel` 关闭。它是 0.5.0 之前的过渡功能，随 #453 的实现删除，新代码不要依赖它。
 - 损坏、起落架、指令舱和分级块成员这类按节点下标记录的状态用变长位集。#156 完成前代码仍用 64 位 `long`，新代码不要依赖 63 这个上限。
@@ -138,7 +140,21 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
   - 核电池按这一刻跨过的轨道时间 Δt 计算。
   - 太阳能板每刻只按本刻末的轨道位置和快照中保存的姿态算一次，乘以 Δt，不等分取样。姿态不按角速度转动。
   - 物理区中因时间加速而暂停的飞船用同一规则。
-- 发射、就地组装和扳手的「加满」都装满电池。本模组不做地面充电。
+- 发射和就地组装按服务端配置 `[flight] launch_power` 处理电池（#528）。默认 `full` 装满，`supply` 时电池、指令座椅和 `probe_core` 都没有电。装配台的燃烧时间仍按满电计算。扳手的「加满」装满电池，由 #453 的实现删除。
+- 地面充电只经地面供电口 `ground_power_port`（#528）。它是带缓冲的世界方块，在 `#blockspaceprogram:hull_boundary` 中，不并入飞船。供电口登记在服务端，每 20 刻给已着陆的实体飞船充电，条件是供电口中心落在船体包围盒外扩 1.5 m 内。每个供电口的功率上限为 `[power] ground_charge_power`，电量按各电池剩余空间的比例充入。按轨道数据传播的飞船和静态飞船不充电。
+- 外部电力按 FE 换算，1 FE = `[power] joules_per_fe` J。供电口和喷气背包提供 NeoForge 的 `Capabilities.EnergyStorage`，只进不出（#527、#528）。AE2 的联动放在 `compat/ae2`（#529）：喷气背包在装 AE2 时换成实现 `IAEItemPowerStorage` 的子类，注册 ID 不变；供电口经 `AECapabilities.IN_WORLD_GRID_NODE_HOST` 接入 ME 网络，节点不占频道。AE 先经 AE2 的 `PowerUnit` 换成 FE。`assembly` 为供电口定义外部供能的挂接接口，`compat/ae2` 实现。
+- 乘员坐在实体飞船的座位上时，喷气背包从飞船电池充电（#527）。它是结算中排在 `control_power` 之后的普通耗电，同样降额。`assembly` 定义座位乘员的额外耗电接口，`orbit` 注册实现。
+
+### 舱外活动
+
+- 舱外飞行沿用原版的 `mayfly`，规则放在 `orbit` 包（#525、#527）。生存和冒险模式的玩家满足下列任一条件时能飞，服务端每 10 刻判定一次：
+  - 在轨道空间中，且位于某艘实体飞船的船体包围盒内（外扩 1 格）。
+  - 在轨道空间中，穿着有电的喷气背包 `jetpack`。
+  - 所在天体的表面重力不超过 `[eva] jetpack_max_gravity`，且穿着有电的背包。
+- `[eva] require_jetpack` 为 false 时，轨道空间恢复无条件的舱外飞行。创造和旁观模式不受影响。
+- 背包穿在胸甲栏，电量按 J 存在数据组件中。飞行状态下、不在船体包围盒内时，按 `[eva] jetpack_flight_power` 恒定耗电，不按按键细分。耗电只在服务端计算。失去飞行时玩家保留当前速度，由原版阻力减速。
+- 零重力中不能飞的玩家不被原版的飞行检测踢出。改原版行为的 mixin 放在 `orbit/mixin`。
+- 尾焰粒子、循环音和电量条只在客户端生成，代码放在 `client` 包。
 
 ### 驾驶与远程驾驶
 
@@ -232,11 +248,11 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 
 - Sable 的类只在专门的类中引用，目前是 `SableShipFlight`、`SableHullInteractions`、`SableCollisionCellBlock`、`ShipLandingGear`、`ShipCollisionBody`、`SableCollisionDebugRenderer`、`SableParachuteRenderer`、`SableLandingLegRenderer`、`SableSolarPanelRenderer`、`SableShipJoints`、`SableShipCamera`、`SableExhaustRaycast`、`SableShipRendering` 和 `SableShipSounds`。其他代码先用 `ModList.get().isLoaded("sable")` 判断，再调用这些类。
 - 注入 Sable 内部类的 mixin 用 `@Pseudo` 按类名指定目标，不引用 Sable 的类。目前只有 `HandoffPlotVisibilityMixin`，在替身期间隐藏真实船体的子层级（#326）。新增这类 mixin 前，先在 issue 中说明为什么不能用 Sable 的公开接口。
-- 其他模组的联动放在 `compat/<模组 ID>` 包中，入口同样用 `isLoaded` 守住，不拆成单独的 JAR。已规划的有 CC:Tweaked（#42、#44）、Iris（#51、#52）、FTB Teams（#21、#69）、Exotic Worlds（#165）和 Distant Horizons（#298、#319）。
+- 其他模组的联动放在 `compat/<模组 ID>` 包中，入口同样用 `isLoaded` 守住，不拆成单独的 JAR。已规划的有 CC:Tweaked（#42、#44）、Iris（#51、#52）、FTB Teams（#21、#69）、Exotic Worlds（#165）、Distant Horizons（#298、#319）和 AE2（#529）。
 - 上表中的包不能引用 `compat`。联动的实现由主类在 `isLoaded` 判断后接入。例如 `facility` 定义解析等级归属的接口，装了 FTB Teams 时，主类把它换成 `compat/ftbteams` 中的实现。
 - 母星东西环绕由 Exotic Worlds 实现，本模组不重写地形环绕、实体越缝和原版网络包的改写。`compat/exotic_worlds` 只负责本模组自己的周长、坐标比较和网络包（#165）。
 - Distant Horizons 的联动只在客户端生效（#298、#319）。`compileOnly` 引用 DH API 7.2.0（LGPL-3.0-only），API 版本不符时不启用。`client` 包定义远景接口，`compat/distanthorizons` 实现它。DH 的设置只用 API 的临时覆盖值和逐帧事件调整，不写进 DH 的配置文件，也不覆盖会写回配置文件的 `renderingEnabled()`。某一项已被其他模组覆盖时，本模组不动它。
-- 新增依赖（包括 `compileOnly`）属于架构决策，须先在 issue 中定下。复制其他模组的源码之前，须确认其许可证允许以 PolyForm Perimeter 1.0.1 再授权，例如 MIT、Apache-2.0 和 BSD，并保留原有的版权和许可证声明。GPL、LGPL 这类著佐权许可的代码不能复制进来。把其他模组打包进本模组的 JAR 之前，须确认其许可证允许再分发，并随 JAR 附上它的许可证。只在编译期引用公开 API 的不受此限，例如 FTB Teams（All Rights Reserved）。
+- 新增依赖（包括 `compileOnly`）属于架构决策，须先在 issue 中定下。复制其他模组的源码之前，须确认其许可证允许以 PolyForm Perimeter 1.0.1 再授权，例如 MIT、Apache-2.0 和 BSD，并保留原有的版权和许可证声明。GPL、LGPL 这类著佐权许可的代码不能复制进来。把其他模组打包进本模组的 JAR 之前，须确认其许可证允许再分发，并随 JAR 附上它的许可证。只在编译期引用公开 API 的不受此限，例如 FTB Teams（All Rights Reserved）。AE2 只以 `compileOnly` 引用 API 19.2.20（MIT，Maven Central 上的 `org.appliedenergistics:appliedenergistics2:19.2.20:api`），只在 `compat/ae2` 中使用（#529）。
 
 ### 注册、附属与存档兼容
 
