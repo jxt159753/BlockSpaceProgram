@@ -65,18 +65,13 @@ public final class ShipRcs {
             electric += StagePerformance.electricCapacity(node);
             wheelTorque += node.wheelTorque(podTorque);
             if (part == null) {
+                double unassigned = node.hull().unassignedFuelPerBlock(fuel);
                 node.hull().forEach((pos, material) -> {
                     var world = node.hullOrigin().offset(pos);
-                    double mass = material.mass() + material.fuelCapacity();
+                    double mass = material.mass() + material.fuelCapacity() + unassigned;
                     firstMoment.add(mass * (world.getX() + 0.5),
                             mass * (world.getY() + 0.5), mass * (world.getZ() + 0.5));
                 });
-                for (var cavity : node.hull().fuelCavities()) {
-                    for (var column : cavity.columns()) {
-                        var center = column.center().add(node.hullOrigin().getX(), node.hullOrigin().getY(), node.hullOrigin().getZ());
-                        firstMoment.fma(cavity.capacityPerCell() * column.height(), vector(center));
-                    }
-                }
                 continue;
             }
             var partCells = ShipCollisionLayout.rasterize(part, node.pose().origin(), node.pose().rotation());

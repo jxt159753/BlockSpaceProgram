@@ -12,6 +12,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.FlightTerminalMenu;
 import io.github.jxt159753.blockspaceprogram.assembly.LaunchPadBlock;
 import io.github.jxt159753.blockspaceprogram.assembly.PartItem;
 import io.github.jxt159753.blockspaceprogram.assembly.PlacedPartEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.RocketFuel;
 import io.github.jxt159753.blockspaceprogram.assembly.SableCollisionCellBlock;
 import io.github.jxt159753.blockspaceprogram.assembly.ShellDebris;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipAssemblerItem;
@@ -21,7 +22,8 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightInput;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightModeSelect;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipServerConfig;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings;
-import io.github.jxt159753.blockspaceprogram.assembly.TankWallInteraction;
+import io.github.jxt159753.blockspaceprogram.assembly.StorageTankBlock;
+import io.github.jxt159753.blockspaceprogram.assembly.StorageTankBlockEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
 import io.github.jxt159753.blockspaceprogram.client.PlanetSkyClient;
 import io.github.jxt159753.blockspaceprogram.client.ShaderPackTint;
@@ -60,14 +62,15 @@ import io.github.jxt159753.blockspaceprogram.part.PartRcsThruster;
 import io.github.jxt159753.blockspaceprogram.part.PartSolarPanel;
 import io.github.jxt159753.blockspaceprogram.part.PartTemplate;
 import io.github.jxt159753.blockspaceprogram.part.PartTemplateRecipe;
+import io.github.jxt159753.blockspaceprogram.part.PartTooltips;
 import io.github.jxt159753.blockspaceprogram.part.RadioisotopeGeneratorBlock;
 import io.github.jxt159753.blockspaceprogram.part.RcsQuadBlock;
 import io.github.jxt159753.blockspaceprogram.part.SeparatorTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.SolarPanelBlock;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
-import io.github.jxt159753.blockspaceprogram.part.TankWallProperties;
 import io.github.jxt159753.blockspaceprogram.sky.SkyNetworking;
 import io.github.jxt159753.blockspaceprogram.sky.SurfaceColor;
+import java.util.List;
 import java.util.function.BooleanSupplier;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.particles.ParticleType;
@@ -77,21 +80,27 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.SoundType;
-import net.minecraft.world.level.block.TransparentBlock;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
@@ -99,8 +108,14 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.SoundActions;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
+import net.neoforged.neoforge.fluids.BaseFlowingFluid;
+import net.neoforged.neoforge.fluids.FluidType;
+import net.neoforged.neoforge.fluids.capability.wrappers.FluidBucketWrapper;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -133,9 +148,10 @@ public final class BlockSpaceProgram {
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MOD_ID);
     private static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MOD_ID);
     private static final DeferredRegister<RecipeSerializer<?>> RECIPES = DeferredRegister.create(Registries.RECIPE_SERIALIZER, MOD_ID);
-    private static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, MOD_ID);
     private static final DeferredRegister<ParticleType<?>> CLIENT_PARTICLES =
             DeferredRegister.create(Registries.PARTICLE_TYPE, MOD_ID);
+    private static final DeferredRegister<FluidType> FLUID_TYPES = DeferredRegister.create(NeoForgeRegistries.Keys.FLUID_TYPES, MOD_ID);
+    private static final DeferredRegister<Fluid> FLUIDS = DeferredRegister.create(Registries.FLUID, MOD_ID);
     private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, MOD_ID);
     private static final DeferredRegister.DataComponents COMPONENTS =
             DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, MOD_ID);
@@ -219,12 +235,30 @@ public final class BlockSpaceProgram {
     public static final DeferredBlock<SeparatorTankBlock> SEPARATOR_TANK = BLOCKS.registerBlock(
             "separator_tank", SeparatorTankBlock::new,
             BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
-    public static final DeferredBlock<Block> TANK_WALL = BLOCKS.registerSimpleBlock(
-            "tank_wall", BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
-    public static final DeferredBlock<TransparentBlock> TANK_WINDOW = BLOCKS.registerBlock(
-            "tank_window", TransparentBlock::new, BlockBehaviour.Properties.of().strength(1.0F).sound(SoundType.GLASS).noOcclusion());
-    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> TANK_LEAK =
-            PARTICLES.register("tank_leak", () -> new SimpleParticleType(false));
+    public static final DeferredHolder<FluidType, FluidType> FUEL_TYPE = FLUID_TYPES.register("fuel", () -> new FluidType(
+            FluidType.Properties.create().descriptionId("fluid.blockspaceprogram.fuel").canExtinguish(true)
+                    .sound(SoundActions.BUCKET_FILL, SoundEvents.BUCKET_FILL)
+                    .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY)));
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> FUEL =
+            FLUIDS.register("fuel", () -> new BaseFlowingFluid.Source(fuelProperties()));
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> FLOWING_FUEL =
+            FLUIDS.register("flowing_fuel", () -> new BaseFlowingFluid.Flowing(fuelProperties()));
+    public static final DeferredBlock<LiquidBlock> FUEL_BLOCK = BLOCKS.registerBlock("fuel",
+            properties -> new LiquidBlock(FUEL.get(), properties), BlockBehaviour.Properties.of().replaceable()
+                    .noCollission().strength(100.0F).pushReaction(PushReaction.DESTROY).noLootTable().liquid());
+    public static final DeferredItem<BucketItem> FUEL_BUCKET = ITEMS.registerItem("fuel_bucket",
+            properties -> new BucketItem(FUEL.get(), properties) {
+                @Override
+                public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+                    PartTooltips.appendDescription(tooltip, "fuel_bucket", 1);
+                }
+            }, new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1));
+    public static final DeferredBlock<StorageTankBlock> STORAGE_TANK = BLOCKS.registerBlock("storage_tank",
+            StorageTankBlock::new, BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL)
+                    .requiresCorrectToolForDrops().noOcclusion().pushReaction(PushReaction.BLOCK));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<StorageTankBlockEntity>> STORAGE_TANK_ENTITY =
+            BLOCK_ENTITIES.register("storage_tank",
+                    () -> BlockEntityType.Builder.of(StorageTankBlockEntity::new, STORAGE_TANK.get()).build(null));
     public static final DeferredBlock<CollisionCellBlock> SHIP_COLLISION_CELL = BLOCKS.registerBlock(
             "ship_collision_cell", properties -> ModList.get().isLoaded("sable")
                     ? SableCollisionCellBlock.create(properties) : new CollisionCellBlock(properties),
@@ -290,8 +324,7 @@ public final class BlockSpaceProgram {
         registerPartBlockItem(FUEL_TANK, 2);
         registerPartBlockItem(NOSE_CONE, 2);
         registerPartBlockItem(SEPARATOR_TANK, 2);
-        registerPartBlockItem(TANK_WALL, 2);
-        registerPartBlockItem(TANK_WINDOW, 1);
+        registerPartBlockItem(STORAGE_TANK, 3);
         CREATIVE_TABS.register("main", () -> CreativeModeTab.builder()
                 .title(Component.translatable("itemGroup.blockspaceprogram.main"))
                 .icon(() -> new ItemStack(LAUNCH_PAD.get()))
@@ -313,8 +346,8 @@ public final class BlockSpaceProgram {
                     output.accept(FUEL_TANK);
                     output.accept(NOSE_CONE);
                     output.accept(SEPARATOR_TANK);
-                    output.accept(TANK_WALL);
-                    output.accept(TANK_WINDOW);
+                    output.accept(STORAGE_TANK);
+                    output.accept(FUEL_BUCKET);
                     ItemStack largeEngine = PartTemplate.creativeLargeEngine(parameters.holders());
                     if (!largeEngine.isEmpty()) {
                         output.accept(largeEngine);
@@ -341,7 +374,6 @@ public final class BlockSpaceProgram {
         modBus.addListener(NoseConeStyleNetworking::register);
         NeoForge.EVENT_BUS.addListener(AssemblyNetworking::syncTankMaterial);
         NeoForge.EVENT_BUS.addListener(AssemblyNetworking::syncDockingLimits);
-        NeoForge.EVENT_BUS.addListener(TankWallInteraction::inspect);
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         CREATIVE_TABS.register(modBus);
@@ -355,15 +387,20 @@ public final class BlockSpaceProgram {
         }
         COMPONENTS.register(modBus);
         ATTACHMENTS.register(modBus);
-        PARTICLES.register(modBus);
         SOUNDS.register(modBus);
+        FLUID_TYPES.register(modBus);
+        FLUIDS.register(modBus);
+        modBus.addListener((RegisterCapabilitiesEvent event) -> {
+            event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, STORAGE_TANK_ENTITY.get(), (tank, side) -> tank.fluidHandler());
+            event.registerItem(Capabilities.FluidHandler.ITEM, (stack, context) -> new FluidBucketWrapper(stack), FUEL_BUCKET.get());
+        });
         modBus.addListener(BlockPartProperties::register);
         modBus.addListener(ModularEngines::register);
         modBus.addListener(PartLandingLeg::register);
         modBus.addListener(PartSolarPanel::register);
         modBus.addListener(PartParachute::register);
         modBus.addListener(PartRcsThruster::register);
-        modBus.addListener(TankWallProperties::register);
+        modBus.addListener(RocketFuel::register);
         modBus.addListener((RegisterDataMapTypesEvent event) -> event.register(SURFACE_COLOR));
         modBus.addListener(AssemblyNetworking::register);
         modBus.addListener(ShipFlightInput::register);
@@ -408,6 +445,12 @@ public final class BlockSpaceProgram {
 
     public static WorldWrapping worldWrapping() {
         return worldWrapping;
+    }
+
+    private static BaseFlowingFluid.Properties fuelProperties() {
+        return new BaseFlowingFluid.Properties(FUEL_TYPE, FUEL, FLOWING_FUEL)
+                .bucket(FUEL_BUCKET).block(FUEL_BLOCK).slopeFindDistance(4).levelDecreasePerBlock(1)
+                .tickRate(5).explosionResistance(100.0F);
     }
 
     private static DeferredHolder<SoundEvent, SoundEvent> registerShipSound(String path) {

@@ -10,7 +10,6 @@ import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartSummary;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
-import io.github.jxt159753.blockspaceprogram.part.TankCavity;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
@@ -45,16 +44,18 @@ public final class HullRegion {
     private final Long2IntOpenHashMap cells;
     private final AABB bounds;
     private final double mass;
+    private final double blockFuelCapacity;
     private final List<HullBlock> commandSeats;
     @Nullable private final HullBlock probeCore;
     @Nullable private Header header;
 
-    private HullRegion(Storage storage, Long2IntOpenHashMap cells, AABB bounds, double mass, List<HullBlock> commandSeats,
-            @Nullable HullBlock probeCore) {
+    private HullRegion(Storage storage, Long2IntOpenHashMap cells, AABB bounds, double mass, double blockFuelCapacity,
+            List<HullBlock> commandSeats, @Nullable HullBlock probeCore) {
         this.storage = storage;
         this.cells = cells;
         this.bounds = bounds;
         this.mass = mass;
+        this.blockFuelCapacity = blockFuelCapacity;
         this.commandSeats = List.copyOf(commandSeats);
         this.probeCore = probeCore;
     }
@@ -150,12 +151,12 @@ public final class HullRegion {
         var box = new AABB(minX, minY, minZ, maxX + 1.0, maxY + 1.0, maxZ + 1.0);
         var summary = storage.summary().orElse(null);
         if (summary == null) {
-            return DataResult.success(new HullRegion(storage, seen, box, total, List.of(), null));
+            return DataResult.success(new HullRegion(storage, seen, box, total, fuel, List.of(), null));
         }
         if (summary.types().contains(PartType.COMMAND_POD) && seats.isEmpty()) {
             return DataResult.error(() -> "Hull command seats do not match its summary");
         }
-        return DataResult.success(new HullRegion(storage, seen, box, total, seats, core));
+        return DataResult.success(new HullRegion(storage, seen, box, total, fuel, seats, core));
     }
 
     public int size() {
@@ -170,8 +171,9 @@ public final class HullRegion {
         return mass;
     }
 
-    List<TankCavity> fuelCavities() {
-        return storage.summary().map(PartSummary::fuelCavities).orElseGet(List::of);
+    double unassignedFuelPerBlock(double capacity) {
+        // Older hull summaries may store capacity beyond the individual block contributions.
+        return Math.max(0, capacity - blockFuelCapacity) / size();
     }
 
     @Nullable
@@ -223,7 +225,7 @@ public final class HullRegion {
         rotated.defaultReturnValue(-1);
         return new HullRegion(new Storage(palette, LongList.of(positions), storage.indices(),
                 storage.summary().map(summary -> summary.rotateYaw(axes))), rotated,
-                PartPose.rotateBounds(axes, bounds), mass, seats, core);
+                PartPose.rotateBounds(axes, bounds), mass, blockFuelCapacity, seats, core);
     }
 
     boolean positionsMatch(Predicate<BlockPos> predicate) {

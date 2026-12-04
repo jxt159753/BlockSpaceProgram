@@ -8,6 +8,8 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 
 用燃烧室和喷管段拼装发动机，或在工作台制作带独立模型的大型发动机。同一个零件可以容纳多台发动机，每台在自己的喷口位置施力。发动机档位、成品模板、方块的零件属性和座椅标签都可通过数据包配置。 [发动机](docs/engines.md) · [零件属性数据包](docs/part-properties.md)
 
+地面燃料罐可用燃料桶装取燃料，也能接入 Create 的流体管道。数据包可将其他模组的流体映射为飞船燃料。 [燃料流体与地面燃料罐](docs/fuel.md)
+
 整合包可以用 KubeJS 订阅入轨、着陆、分级分离和影响球变更事件。 [KubeJS 飞行事件](docs/flight-kubejs.md)
 
 在世界中用方块搭船体，再在装配台载入蓝图、接合零件并查看每级 Δv。发射台可按蓝图和备好的船体方块、零件生成飞船。服务器可以按玩家或 FTB Teams 队伍设置设施等级和制造上限。 [装配与发射](docs/vab.md) · [零件数据与碰撞格](docs/engines.md#零件数据与碰撞格) · [设施等级与上限](docs/facility.md)

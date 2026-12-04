@@ -32,16 +32,6 @@
       "heat_resistance": 800.0,
       "impact_resistance": 4.0
     },
-    "blockspaceprogram:tank_wall": {
-      "mass": 10.0,
-      "heat_resistance": 800.0,
-      "impact_resistance": 4.0
-    },
-    "blockspaceprogram:tank_window": {
-      "mass": 10.0,
-      "heat_resistance": 600.0,
-      "impact_resistance": 4.0
-    },
     "blockspaceprogram:command_seat": {
       "mass": 25.0,
       "electric_capacity": 50000.0,

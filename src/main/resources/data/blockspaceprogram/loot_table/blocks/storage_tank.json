@@ -6,7 +6,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "blockspaceprogram:tank_wall"
+          "name": "blockspaceprogram:storage_tank"
         }
       ],
       "conditions": [
