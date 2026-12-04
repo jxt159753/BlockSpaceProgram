@@ -4,7 +4,7 @@
 
 1. 在 Modrinth 控制面板创建 Minecraft 模组项目，建议将网址短名设为 `blockspaceprogram`。填写许可证和源码链接，上传仓库自带的 256×256 图标。PolyForm Perimeter 1.0.1 不在 SPDX 列表中，许可证按自定义许可证填写 `LicenseRef-PolyForm-Perimeter-1.0.1`，链接指向仓库的 `LICENSE`。 [Modrinth 项目控制面板](https://modrinth.com/dashboard/projects) · [项目图标](../src/main/resources/blockspaceprogram.png)
 
-   - Summary 填写原文 `Build rockets from blocks: bake structures into parts, assemble and stage them, then fly to orbit, dock and land on the Moon. Playable on its own; also the core of the BlockSpaceProgram modpack.`
+   - Summary 填写原文 `Build and stage rockets from block hulls and template parts, then fly to orbit, dock, and land on the Moon.`
    - 把 `docs/modrinth/` 下的七张截图上传到 Gallery，将 `launch.webp` 设为 Featured。
    - 将 `docs/modrinth.md` 的英中正文粘贴到项目描述。在编辑器预览中检查七张图和「简体中文」折叠。如果 GitHub 原图地址无法显示，用对应的 Gallery 图片地址替换。编辑器若不支持折叠，让中文在英文后照常展开。 [项目正文](modrinth.md)
 2. 从 Modrinth 项目设置复制项目 ID，将它写入 `gradle.properties` 的 `modrinth_project_id`。

@@ -51,7 +51,7 @@ public class HullRegionTest {
     }
 
     @Test
-    public void encodesPaletteAndPositionsBeyondTheBakingRange() {
+    public void encodesPaletteAndPositionsBeyondNineBlocks() {
         var origin = new BlockPos(10, 50, 4);
         var blocks = new LinkedHashMap<BlockPos, BlockState>();
         blocks.put(origin, Blocks.SMOOTH_STONE.defaultBlockState());
