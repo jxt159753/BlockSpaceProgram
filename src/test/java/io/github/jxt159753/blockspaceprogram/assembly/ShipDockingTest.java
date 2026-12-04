@@ -71,6 +71,21 @@ public class ShipDockingTest {
     }
 
     @Test
+    public void mapsControlReferenceThroughDockingAndAReorderedSplit() {
+        int pilot = ShipControlReference.PILOT_SEAT;
+        int reference = ShipControlReference.merge(pilot, 2, 70);
+        assertEquals(72, reference);
+        assertEquals(5, ShipControlReference.merge(5, 2, 70));
+        assertEquals(pilot, ShipControlReference.merge(pilot, pilot, 70));
+
+        var retained = ShipDesign.indices(74, List.of(73, 70, 71, 72));
+        var detached = ShipDesign.indices(74, List.of(2, 0, 1));
+        assertEquals(3, ShipControlReference.remap(reference, retained));
+        assertEquals(pilot, ShipControlReference.remap(reference, detached));
+        assertEquals(pilot, ShipControlReference.remap(pilot, retained));
+    }
+
+    @Test
     public void capturesOnlyMatchingPortsWithinDistanceSpeedAndAngleLimits() {
         Port a = port(new Vec3(2, 1, 1), Direction.EAST, 8);
         Port b = port(new Vec3(0, 1, 1), Direction.WEST, 8);

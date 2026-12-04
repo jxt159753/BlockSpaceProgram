@@ -23,9 +23,11 @@
 | `getEngines()` | 按飞船面板的编号返回逐台发动机的设置、状态和推力数据 |
 | `setEngine(number, enabled)` | 用布尔值设置指定发动机的开关 |
 | `setEngineLimit(number, fraction)` | 设置指定发动机的推力上限。比例为 0–1，按 1% 取整 |
+| `getControlReference()` | 返回控制参考的节点编号。0 表示使用驾驶员的座椅 |
+| `setControlReference(node)` | 选择完好的指令节点作为驾驶坐标系。传入 0 恢复默认设置 |
 | `setVerticalSpeed(mps)` | 设置目标垂直速度，负数表示下降 |
 | `setThrustToWeight(ratio)` | 设置非负的目标推重比 |
-| `setAxes(pitch, yaw, roll)` | 切换为手动姿态模式，直接设置驾驶座 X、Y、Z 轴的角加速度输入。各值在 −1 到 1 之间。输入 1 请求该轴当前可用的最大角加速度，多轴输入共用整船的可用扭矩 |
+| `setAxes(pitch, yaw, roll)` | 切换为手动姿态模式，直接设置驾驶坐标系 X、Y、Z 轴的角加速度输入。各值在 −1 到 1 之间。输入 1 请求该轴当前可用的最大角加速度，多轴输入共用整船的可用扭矩 |
 | `setRcs(enabled)` | 用布尔值开关 RCS。关闭时清除平移指令 |
 | `setTranslation(x, y, z)` | 设置驾驶员坐标系中的平移输入。各分量须为 −1 到 1 之间的有限数值。RCS 开启时接收指令 |
 | `setAttitudeMode(mode)` | 接受 `manual`、`kill_rotation`、`hold`、`prograde`、`retrograde`、`normal`、`anti_normal`、`radial_out`、`radial_in`。选择 `hold` 时记录当前姿态。传入 `maneuver` 会抛出 Lua 错误。驾驶员在地图中规划节点后，可在 `J` 的轮盘中选择该模式 |
@@ -34,7 +36,7 @@
 | `setLandingLegs(deployed)` | 对已加载的实体飞船发送收放指令。`true` 展开，`false` 收起。指令被接受时返回 `true`。任一支腿接地时拒绝收起并返回 `false` |
 | `releaseControl()` | 主动交还控制权，关闭节流、清除电脑的平移指令并保持当前姿态。交还成功时返回 `true` |
 
-`setAxes`、`setTranslation` 和 `holdAttitude` 使用当前驾驶员的座椅方向。无人驾驶时使用第一个可入座的驾驶位，找不到时使用船体坐标轴。例如 `setAxes(1, 0, 0)` 和默认按键 `S` 都绕驾驶坐标系的 +X 轴俯仰。 [驾驶坐标系](flight.md)
+`setAxes`、`setTranslation`、`holdAttitude` 和各姿态模式使用当前驾驶坐标系。例如 `setAxes(1, 0, 0)` 和默认按键 `S` 都绕驾驶坐标系的 +X 轴俯仰。 [驾驶坐标系](flight.md#控制参考)
 
 | 遥测字段 | 单位或含义 |
 | --- | --- |
@@ -64,6 +66,12 @@
 每艘实体飞船同时接受一台电脑的物理飞控设定值。在终端继续加载的条件下，Sable 会为获得控制权的船保留区块加载票。每维度默认最多 8 艘，可在 `config/blockspaceprogram-server.toml` 的 `[flight]` 下调整 `maxRemoteShips`。释放控制或断开连接会移除这张票。恢复实体时如果所在维度的加载票已用完，飞船会关闭节流并保持当前姿态。 [性能预算 #22](https://github.com/jxt159753/BlockSpaceProgram/issues/22)
 
 Java 调用方可在服务端从 `AssembledShipEntity.flightControl()` 获取飞控接口，并订阅 `ShipFlightEvent`。接口使用 Java 的零基分级和与 Lua 相同的物理单位。
+
+## 控制参考
+
+`getControlReference()` 和 `setControlReference(node)` 的使用条件与 `setEngines` 相同。节点编号从 1 开始，与发动机页的控制参考列表一致。编号可能随分级、对接或解除对接而变化。设置不存在、已损坏或不含控制核心的节点会抛出 Lua 错误。
+
+选中指令节点后，无人飞船按该节点的朝向驾驶。使用默认设置时，无人飞船用第一个可入座的驾驶位，找不到时使用船体坐标轴。在无人飞船调用 `setControlReference(2)` 再调用 `setAttitudeMode("prograde")`，飞控会将节点 2 所定义的驾驶 +Y 轴对准速度方向。 [控制参考的朝向和保存规则](flight.md#控制参考)
 
 ## 段间燃料输送
 
@@ -113,7 +121,7 @@ end
 
 ## RCS 平移示例
 
-在装有 RCS 喷口且有可用燃料的飞船上运行。驾驶坐标系的 +X、+Y、+Z 分别指向座椅的右方、上方和后方，对应默认键 `→`、`↑` 和 `Page Down`。越界或非有限分量会抛出 Lua 错误。驾驶员可用默认键 `O` 切换同一个 RCS 开关。
+在装有 RCS 喷口且有可用燃料的飞船上运行。驾驶坐标系的 +X、+Y、+Z 分别指向当前控制参考的右方、上方和后方，对应默认键 `→`、`↑` 和 `Page Down`。越界或非有限分量会抛出 Lua 错误。驾驶员可用默认键 `O` 切换同一个 RCS 开关。
 
 ```lua
 local flight = assert(peripheral.find("bsp_flight_terminal"))

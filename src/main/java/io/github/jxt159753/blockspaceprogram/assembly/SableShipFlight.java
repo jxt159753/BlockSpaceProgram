@@ -267,6 +267,7 @@ public final class SableShipFlight implements ShipFlightControl {
             return;
         }
         ship.setDamagedParts(state.damagedParts());
+        ship.clearInvalidControlReference();
 
         // Several Sable substeps can damage nodes in a single game tick.
         var batch = flights.explosions.computeIfAbsent(ship, ignored -> new ShipExplosionBatch());
@@ -1674,6 +1675,20 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     @Override
+    public int getControlReference() {
+        return ship.controlReference() + 1;
+    }
+
+    @Override
+    public boolean setControlReference(int number) {
+        return isActive() && number >= 0 && ship.setControlReference(number - 1);
+    }
+
+    boolean configureControlReference(long layout, int number) {
+        return layout == state.fuelTransfer().layout() && setControlReference(number);
+    }
+
+    @Override
     public boolean startFuelTransfer(long layout, int source, int target) {
         return isActive() && state.fuelTransfer().start(layout, source, target);
     }
@@ -2584,8 +2599,10 @@ public final class SableShipFlight implements ShipFlightControl {
         var existing = riders();
         var standing = hullRiders(primary.layout);
         var incomingStanding = other.hullRiders(incoming.layout);
+        int reference = ShipControlReference.merge(ship.controlReference(), other.ship.controlReference(), offset);
         ship.useFlightFragment(layout, next);
         ship.setDockingState(plan.docking);
+        ship.setControlReference(reference);
         ship.milestones().merge(other.ship.milestones());
         detach();
         next.attach();
@@ -2709,6 +2726,7 @@ public final class SableShipFlight implements ShipFlightControl {
         var angular = vector(previous.angularVelocity());
         var riders = riders();
         var standing = hullRiders(design);
+        int reference = ship.controlReference();
         int[] componentForPart = new int[design.nodes().size()];
         Arrays.fill(componentForPart, -1);
         List<Fragment> fragments = new ArrayList<>(components.size());
@@ -2784,6 +2802,7 @@ public final class SableShipFlight implements ShipFlightControl {
                 var owner = fragment.flight.ship;
                 owner.useFlightFragment(fragment.layout, fragment.flight);
                 owner.setDockingState(fragment.docking);
+                owner.setControlReference(ShipControlReference.remap(reference, fragment.indices));
                 if (!level.addFreshEntity(owner)) {
                     throw new IllegalStateException("Unable to spawn separated ship");
                 }
@@ -2813,6 +2832,7 @@ public final class SableShipFlight implements ShipFlightControl {
         primary.flight.landed = landed;
         ship.useFlightFragment(primary.layout, primary.flight);
         ship.setDockingState(primary.docking);
+        ship.setControlReference(ShipControlReference.remap(reference, primary.indices));
         detach();
         primary.flight.attach();
         for (var rider : riders) {
@@ -2830,6 +2850,13 @@ public final class SableShipFlight implements ShipFlightControl {
             }
         }
         removeBodyNow();
+        if (reference != ShipControlReference.PILOT_SEAT) {
+            for (var fragment : fragments) {
+                if (fragment.flight.ship.controlReference() == ShipControlReference.PILOT_SEAT) {
+                    fragment.flight.ship.queueControlReferenceLost();
+                }
+            }
+        }
         cleanupDebris(level);
         return fragments.subList(1, fragments.size()).stream().map(fragment -> fragment.flight.ship.getUUID()).toList();
     }

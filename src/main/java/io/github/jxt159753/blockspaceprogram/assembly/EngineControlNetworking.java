@@ -6,6 +6,10 @@ import io.github.jxt159753.blockspaceprogram.client.ShipPanelClient;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
@@ -16,6 +20,7 @@ import net.neoforged.neoforge.common.extensions.ICommonPacketListener;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 @EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID)
@@ -33,7 +38,7 @@ public final class EngineControlNetworking {
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("1").optional();
+        var registrar = event.registrar("2").optional();
         registrar.playToServer(Request.TYPE, Request.CODEC, (request, context) -> {
             if (context.player() instanceof ServerPlayer player) {
                 handle(request, player);
@@ -54,23 +59,46 @@ public final class EngineControlNetworking {
             return;
         }
         boolean mayEdit = ship.canSelectFlightMode(player, flight) && !flight.isWrenchCarried();
-        if (mayEdit && !request.changes().isEmpty()) {
-            flight.configureEngines(request.layout(), request.changes());
-        } else if (!mayEdit) {
+        if (mayEdit) {
+            if (!request.changes().isEmpty()) {
+                flight.configureEngines(request.layout(), request.changes());
+            }
+            if (request.controlReference() != null) {
+                flight.configureControlReference(request.layout(), request.controlReference());
+            }
+        } else {
             logRejectedChanges(request, player);
         }
         var reading = flight.engineReading();
         var rows = reading.engines().stream().map(engine -> new Row(engine.node(), engine.segment(), engine.status())).toList();
-        PacketDistributor.sendToPlayer(player, new Snapshot(ship.getId(), mayEdit, reading.layout(), rows, reading.balance()));
+        PacketDistributor.sendToPlayer(player,
+                new Snapshot(ship.getId(), mayEdit, reading.layout(), rows, reading.balance(), referenceOptions(ship)));
+    }
+
+    private static List<ReferenceOption> referenceOptions(AssembledShipEntity ship) {
+        var design = ship.design();
+        var damage = ship.damagedParts();
+        var docking = ship.dockingState();
+        var options = new ArrayList<ReferenceOption>();
+        for (int node = 0; node < design.nodes().size(); node++) {
+            if (ShipControlReference.isCandidate(design, damage, node)) {
+                var name = docking.originalShip(node).map(identity -> identity.name().orElseGet(ship.getType()::getDescription))
+                        .orElseGet(ship::getName);
+                options.add(new ReferenceOption(node, name));
+            }
+        }
+        return options;
     }
 
     private static void logRejectedChanges(Request request, ServerPlayer player) {
-        if (!request.changes().isEmpty()) {
+        if (!request.changes().isEmpty() || request.controlReference() != null) {
             LOGGER.debug("Discarded engine control changes for ship {} from {} without flight control", request.shipId(), player.getUUID());
         }
     }
 
-    public record Request(int shipId, long layout, List<ShipEngineControl.Change> changes) implements CustomPacketPayload {
+    /** Reference numbers are one-based, with zero selecting the pilot's seat. */
+    public record Request(int shipId, long layout, List<ShipEngineControl.Change> changes, @Nullable Integer controlReference)
+            implements CustomPacketPayload {
         static final Type<Request> TYPE = new Type<>(id("engine_control_request"));
         static final StreamCodec<FriendlyByteBuf, Request> CODEC = StreamCodec.of((buf, request) -> {
             buf.writeVarInt(request.shipId);
@@ -81,10 +109,11 @@ public final class EngineControlNetworking {
                 out.writeNullable(change.enabled(), FriendlyByteBuf::writeBoolean);
                 out.writeNullable(change.limit(), FriendlyByteBuf::writeVarInt);
             });
+            buf.writeNullable(request.controlReference, FriendlyByteBuf::writeVarInt);
         }, buf -> new Request(buf.readVarInt(), buf.readVarLong(),
                 buf.readCollection(FriendlyByteBuf.limitValue(ArrayList::new, MAX_CHANGES), in -> new ShipEngineControl.Change(
                         in.readEnum(ShipEngineControl.Target.class), in.readVarInt(), in.readNullable(FriendlyByteBuf::readBoolean),
-                        in.readNullable(FriendlyByteBuf::readVarInt)))));
+                        in.readNullable(FriendlyByteBuf::readVarInt))), buf.readNullable(FriendlyByteBuf::readVarInt)));
 
         @Override
         public Type<Request> type() {
@@ -94,11 +123,19 @@ public final class EngineControlNetworking {
 
     public record Row(int node, int segment, ShipEngineControl.Status status) {}
 
+    public record ReferenceOption(int node, Component originalShip) {
+        private static final StreamCodec<RegistryFriendlyByteBuf, ReferenceOption> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, ReferenceOption::node, ComponentSerialization.STREAM_CODEC,
+                ReferenceOption::originalShip, ReferenceOption::new);
+    }
+
     /** Rows are in engine number order. The client reads settings from the tracked ship. */
-    public record Snapshot(int shipId, boolean mayEdit, long layout, List<Row> rows, ShipEngineControl.Balance balance)
-            implements CustomPacketPayload {
+    public record Snapshot(int shipId, boolean mayEdit, long layout, List<Row> rows, ShipEngineControl.Balance balance,
+                           List<ReferenceOption> references) implements CustomPacketPayload {
         static final Type<Snapshot> TYPE = new Type<>(id("engine_control_snapshot"));
-        static final StreamCodec<FriendlyByteBuf, Snapshot> CODEC = StreamCodec.of((buf, snapshot) -> {
+        private static final StreamCodec<RegistryFriendlyByteBuf, List<ReferenceOption>> REFERENCES =
+                ReferenceOption.CODEC.apply(ByteBufCodecs.list(ShipDesign.MAX_MERGED_NODES));
+        static final StreamCodec<RegistryFriendlyByteBuf, Snapshot> CODEC = StreamCodec.of((buf, snapshot) -> {
             var balance = snapshot.balance;
             buf.writeVarInt(snapshot.shipId);
             buf.writeBoolean(snapshot.mayEdit);
@@ -112,6 +149,7 @@ public final class EngineControlNetworking {
                 out.writeVarInt(row.segment());
                 out.writeEnum(row.status());
             });
+            REFERENCES.encode(buf, snapshot.references);
         }, buf -> {
             int shipId = buf.readVarInt();
             boolean mayEdit = buf.readBoolean();
@@ -119,7 +157,7 @@ public final class EngineControlNetworking {
             var balance = new ShipEngineControl.Balance(buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readDouble());
             var rows = buf.readCollection(FriendlyByteBuf.limitValue(ArrayList::new, MAX_ENGINES), in -> new Row(
                     in.readVarInt(), in.readVarInt(), in.readEnum(ShipEngineControl.Status.class)));
-            return new Snapshot(shipId, mayEdit, layout, rows, balance);
+            return new Snapshot(shipId, mayEdit, layout, rows, balance, REFERENCES.decode(buf));
         });
 
         @Override
