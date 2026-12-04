@@ -1,7 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
 import io.github.jxt159753.blockspaceprogram.assembly.HullAssembly;
-import io.github.jxt159753.blockspaceprogram.assembly.HullFairings;
 import io.github.jxt159753.blockspaceprogram.part.PartTooltips;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import io.github.jxt159753.blockspaceprogram.part.TankWallProperties;
@@ -23,7 +22,6 @@ final class VanillaBlockTooltips {
             Map.entry(PartType.COMMAND_SEATS, "command_seat"),
             Map.entry(PartType.LANDING_LEGS, "landing_leg"),
             Map.entry(TankWallProperties.WALLS, "tank_wall"),
-            Map.entry(HullFairings.PANELS, "fairing_panel"),
             Map.entry(HullAssembly.HULL_BOUNDARY, "hull_boundary"),
             Map.entry(HullAssembly.HULL_INTERACTIVE, "hull_interactive"));
 

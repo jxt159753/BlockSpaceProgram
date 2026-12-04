@@ -46,14 +46,7 @@ public final class NoseConeAssembly {
         NoseConeLayout.match(targets, cell -> NoseConeBlock.isMarker(structure.get(pos(cell))),
                 cell -> HullAssembly.noseConeSupport(structure.get(pos(cell))),
                 (from, to) -> !cuts.contains(new CutFace(pos(from), direction(from, to))))
-                .forEach((marker, fit) -> {
-                    var pos = pos(marker);
-                    if (HullFairings.isPanel(structure.get(pos.below()))) {
-                        fits.put(pos, new Match(fallback(pos, Issue.NONE), Set.of(marker, cell(pos.below()))));
-                    } else {
-                        fits.put(pos, fit);
-                    }
-                });
+                .forEach((marker, fit) -> fits.put(pos(marker), fit));
         return fits;
     }
 
@@ -75,10 +68,9 @@ public final class NoseConeAssembly {
     }
 
     static Result attach(ShipDesign design, Map<BlockPos, BlockState> structure, Map<BlockPos, Integer> owners,
-            Set<BlockPos> absorbedNoses, int hullOffset, BlockPos origin, int maxHeight,
+            int hullOffset, BlockPos origin, int maxHeight,
             UnaryOperator<BlockPos> displayPosition, Obstructions obstructions) {
-        var markers = structure.keySet().stream().filter(pos -> NoseConeBlock.isMarker(structure.get(pos))
-                        && !absorbedNoses.contains(pos))
+        var markers = structure.keySet().stream().filter(pos -> NoseConeBlock.isMarker(structure.get(pos)))
                 .collect(Collectors.toCollection(LinkedHashSet::new));
         if (markers.isEmpty()) {
             return new Result(design, List.of(), null, null);

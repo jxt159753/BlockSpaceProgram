@@ -88,8 +88,8 @@ final class AssemblyViewport {
         zoomFactor = Mth.clamp(zoomFactor * (float) Math.pow(1.2, amount), 0.45F, 6.0F);
     }
 
-    void showHull(ShipDesign design, boolean diagnoseFairings, List<BlockPos> noseObstructions) {
-        hull = design.hasHull() ? new HullPreview(design, diagnoseFairings, noseObstructions, hull) : null;
+    void showHull(ShipDesign design, boolean diagnoseFairings, boolean showFairingArrows, List<BlockPos> noseObstructions) {
+        hull = design.hasHull() ? new HullPreview(design, diagnoseFairings, showFairingArrows, noseObstructions, hull) : null;
     }
 
     @Nullable
@@ -98,7 +98,7 @@ final class AssemblyViewport {
     }
 
     Frame frame(ShipDesign design) {
-        AABB bounds = renderBounds(design);
+        AABB bounds = design.bounds();
         Quaternionf view = new Quaternionf().rotationX(pitch).rotateY(yaw);
         var matrix = new Matrix3f().rotation(view);
         double projectedWidth = Math.abs(matrix.m00()) * bounds.getXsize() + Math.abs(matrix.m10()) * bounds.getYsize()
@@ -107,12 +107,6 @@ final class AssemblyViewport {
                 + Math.abs(matrix.m21()) * bounds.getZsize();
         float fit = (float) Math.min((width - 16) / Math.max(1, projectedWidth), (height - 16) / Math.max(1, projectedHeight));
         return new Frame(bounds, view, Math.min(45, fit) * zoomFactor);
-    }
-
-    private static AABB renderBounds(ShipDesign design) {
-        var bounds = design.bounds();
-        var fairing = PartMeshRenderer.hullAppearance(design).fairingBounds();
-        return fairing == null ? bounds : bounds.minmax(fairing);
     }
 
     Vec3 mousePoint(Frame frame, double mouseX, double mouseY) {
@@ -189,7 +183,7 @@ final class AssemblyViewport {
             }
         }
         if (insertion != null) {
-            var sourceBounds = renderBounds(insertion.design());
+            var sourceBounds = insertion.design().bounds();
             for (var copy : insertion.preview().copies()) {
                 bounds = bounds.minmax(PartPose.rotateBounds(copy.rotation(), sourceBounds).move(copy.position()));
             }
@@ -297,7 +291,7 @@ final class AssemblyViewport {
             for (var copy : insertion.preview().copies()) {
                 pose.pushPose();
                 applyPose(copy, pose);
-                renderBox(pose, overlay, renderBounds(insertion.design()).inflate(0.008), previewColor);
+                renderBox(pose, overlay, insertion.design().bounds().inflate(0.008), previewColor);
                 pose.popPose();
             }
         }

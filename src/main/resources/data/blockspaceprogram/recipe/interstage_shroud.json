@@ -1,9 +1,0 @@
-{
-  "type": "minecraft:crafting_shapeless",
-  "ingredients": [
-    { "item": "blockspaceprogram:tank_wall" },
-    { "item": "blockspaceprogram:tank_wall" },
-    { "item": "minecraft:iron_ingot" }
-  ],
-  "result": { "id": "blockspaceprogram:interstage_shroud", "count": 4 }
-}

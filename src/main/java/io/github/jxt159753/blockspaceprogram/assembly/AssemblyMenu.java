@@ -962,7 +962,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
 
     @Nullable
     private static HullFairings.Group findFairing(ShipDesign design, BlockPos id) {
-        return HullFairings.groups(design).stream().filter(group -> group.valid() && group.id(design).equals(id))
+        return HullFairings.groups(design).stream().filter(group -> group.id().equals(id))
                 .findFirst().orElse(null);
     }
 

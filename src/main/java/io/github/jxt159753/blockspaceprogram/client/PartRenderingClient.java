@@ -146,14 +146,12 @@ public final class PartRenderingClient {
     static void renderShipParts(ShipDesign design, BitSet damage, PoseStack poses, MultiBufferSource buffers,
             boolean flying, IntUnaryOperator light) {
         if (flying && design.hasHull()) {
-            PartMeshRenderer.renderSmoothTanks(PartMeshRenderer.hullAppearance(design).tanks(), poses, buffers, light);
+            PartMeshRenderer.renderSmoothTanks(PartMeshRenderer.smoothTanks(design), poses, buffers, light);
         }
         for (int index = 0; index < design.nodes().size(); index++) {
             var node = design.nodes().get(index);
             if (node.part() != null || node.shell() != null && !damage.get(index)) {
                 AssemblyViewport.renderPart(node, poses, buffers, light.applyAsInt(index));
-            } else if (!node.fairingSlices().isEmpty() && !damage.get(index)) {
-                PartMeshRenderer.renderFairing(node, poses, buffers, light.applyAsInt(index));
             }
         }
     }
@@ -174,13 +172,7 @@ public final class PartRenderingClient {
                     return visible;
                 }
             }
-            if (super.shouldRender(entity, frustum, cameraX, cameraY, cameraZ)) {
-                return true;
-            }
-            var fairing = design == null || entity.isFlyingShip() ? null
-                    : PartMeshRenderer.hullAppearance(design).fairingBounds();
-            return fairing != null && entity.shouldRender(cameraX, cameraY, cameraZ)
-                    && frustum.isVisible(PartPose.rotateBounds(entity.launchRotation(), fairing).move(entity.position()));
+            return super.shouldRender(entity, frustum, cameraX, cameraY, cameraZ);
         }
 
         @Override

@@ -13,7 +13,6 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
-import io.github.jxt159753.blockspaceprogram.assembly.SmoothFairingHulls;
 import io.github.jxt159753.blockspaceprogram.assembly.SmoothTankHulls;
 import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import io.github.jxt159753.blockspaceprogram.part.Part;
@@ -22,7 +21,6 @@ import io.github.jxt159753.blockspaceprogram.part.SmoothTankLayout.Shell;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -48,7 +46,6 @@ import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.jetbrains.annotations.Nullable;
@@ -77,8 +74,8 @@ public final class PartMeshRenderer {
                     .createCompositeState(false));
 
     private static final Map<Object, Mesh> MESHES = new LinkedHashMap<>(16, 0.75F, true);
-    private static final Map<ShipDesign, HullAppearance> HULL_APPEARANCES =
-            CacheBuilder.newBuilder().weakKeys().<ShipDesign, HullAppearance>build().asMap();
+    private static final Map<ShipDesign, SmoothTankHulls.Layout> TANK_LAYOUTS =
+            CacheBuilder.newBuilder().weakKeys().<ShipDesign, SmoothTankHulls.Layout>build().asMap();
     private static long cachedBytes;
     private static ShaderInstance cutoutShader;
 
@@ -109,56 +106,25 @@ public final class PartMeshRenderer {
     }
 
     static void renderHull(ShipDesign design, PoseStack poses, MultiBufferSource buffers, int light) {
-        var appearance = hullAppearance(design);
-        renderMesh(hullMesh(design, appearance.covered()), poses, buffers, light);
-        renderSmoothTanks(appearance.tanks(), poses, buffers, node -> light);
+        var tanks = smoothTanks(design);
+        renderMesh(hullMesh(design, tanks.covered()), poses, buffers, light);
+        renderSmoothTanks(tanks, poses, buffers, node -> light);
     }
 
-    static HullAppearance hullAppearance(ShipDesign design) {
-        return HULL_APPEARANCES.computeIfAbsent(design, layout -> {
-            var tanks = SmoothTankHulls.layout(layout);
-            var covered = new HashSet<>(tanks.covered());
-            SmoothFairingHulls.forEachCovered(layout, covered::add);
-            return new HullAppearance(tanks, Set.copyOf(covered), SmoothFairingHulls.bounds(layout));
-        });
-    }
-
-    static void renderFairing(ShipDesign.Node node, PoseStack poses, MultiBufferSource buffers, int light) {
-        var slices = node.fairingSlices();
-        if (!slices.isEmpty()) {
-            var mesh = fairingMesh(slices);
-            var origin = node.pose().position();
-            poses.pushPose();
-            poses.translate(origin.x, origin.y, origin.z);
-            renderMesh(mesh, poses, buffers, light);
-            poses.popPose();
-        }
+    static SmoothTankHulls.Layout smoothTanks(ShipDesign design) {
+        return TANK_LAYOUTS.computeIfAbsent(design, SmoothTankHulls::layout);
     }
 
     static void renderHullPreview(ShipDesign design, PoseStack poses, MultiBufferSource buffers, int tint) {
-        var appearance = hullAppearance(design);
-        drawPreview(hullMesh(design, appearance.covered()), poses, buffers, tint);
-        for (var tank : appearance.tanks().shells()) {
+        var tanks = smoothTanks(design);
+        drawPreview(hullMesh(design, tanks.covered()), poses, buffers, tint);
+        for (var tank : tanks.shells()) {
             var shell = tank.shell();
             poses.pushPose();
             poses.translate(shell.axis().x(), shell.baseY(), shell.axis().z());
             drawPreview(smoothTankMesh(shell), poses, buffers, tint);
             poses.popPose();
         }
-        for (var node : design.nodes()) {
-            var slices = node.fairingSlices();
-            if (!slices.isEmpty()) {
-                var origin = node.pose().position();
-                poses.pushPose();
-                poses.translate(origin.x, origin.y, origin.z);
-                drawPreview(fairingMesh(slices), poses, buffers, tint);
-                poses.popPose();
-            }
-        }
-    }
-
-    private static Mesh fairingMesh(List<SmoothFairingHulls.Slice> slices) {
-        return getMesh(slices, 0, (cutout, translucent) -> SmoothFairingMesh.bake(slices, cutout));
     }
 
     static void renderSmoothTanks(SmoothTankHulls.Layout tanks, PoseStack poses, MultiBufferSource buffers,
@@ -184,7 +150,7 @@ public final class PartMeshRenderer {
     static HandoffHull bakeHandoffHull(ShipDesign design) {
         var blocks = new ArrayList<HullBlock>(design.hullBlockCount());
         int[] ends = new int[design.nodes().size()];
-        var covered = hullAppearance(design).covered();
+        var covered = smoothTanks(design).covered();
         for (int index = 0; index < ends.length; index++) {
             addHullBlocks(design.nodes().get(index), blocks, covered);
             ends[index] = blocks.size();
@@ -233,8 +199,6 @@ public final class PartMeshRenderer {
         int minY = Mth.floor(bounds.minY);
         return new PartBlockView(blocks, minY, Mth.ceil(bounds.maxY) - minY);
     }
-
-    record HullAppearance(SmoothTankHulls.Layout tanks, Set<BlockPos> covered, @Nullable AABB fairingBounds) {}
 
     static void renderShell(RevolvedShell shell, PoseStack poses, MultiBufferSource buffers, int light) {
         renderMesh(shellMesh(shell), poses, buffers, light);

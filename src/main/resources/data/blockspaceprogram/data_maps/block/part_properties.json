@@ -32,11 +32,6 @@
       "heat_resistance": 800.0,
       "impact_resistance": 4.0
     },
-    "blockspaceprogram:interstage_shroud": {
-      "mass": 10.0,
-      "heat_resistance": 800.0,
-      "impact_resistance": 4.0
-    },
     "blockspaceprogram:tank_wall": {
       "mass": 10.0,
       "heat_resistance": 800.0,
@@ -105,12 +100,6 @@
       "mass": 20.0,
       "heat_resistance": 800.0,
       "impact_resistance": 6.0
-    },
-    "blockspaceprogram:fairing_panel": {
-      "mass": 10.0,
-      "drag_coefficient": 0.3,
-      "heat_resistance": 800.0,
-      "impact_resistance": 4.0
     },
     "blockspaceprogram:heat_shield": {
       "mass": 350.0,

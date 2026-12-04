@@ -3,7 +3,6 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
-import io.github.jxt159753.blockspaceprogram.part.InterstageShroudBlock;
 import io.github.jxt159753.blockspaceprogram.part.SeparatorTankBlock;
 import java.util.HashMap;
 import java.util.Map;
@@ -91,7 +90,7 @@ public final class ShipWrenchRotation {
     private static ConnectedHullBlock.Selection select(BlockPos pos, BlockState state,
             Function<ConnectedHullBlock, ConnectedHullBlock.Selection> collect) {
         var block = state.getBlock();
-        if (block instanceof SeparatorTankBlock || block instanceof InterstageShroudBlock) {
+        if (block instanceof SeparatorTankBlock) {
             return collect.apply((ConnectedHullBlock) block);
         }
         return new ConnectedHullBlock.Selection(Map.of(pos, state), null);

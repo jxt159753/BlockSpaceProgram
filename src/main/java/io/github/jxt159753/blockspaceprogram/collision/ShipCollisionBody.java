@@ -186,8 +186,7 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
         var chunkPos = new ChunkPos(absolute);
         var block = state.getBlock();
         // Use normal writes for existing chunks, fluids and blocks that may need placement callbacks.
-        boolean plainBlock = block.getClass() == Block.class || block == BlockSpaceProgram.SHIP_COLLISION_CELL.get()
-                || block == BlockSpaceProgram.FAIRING_PANEL.get();
+        boolean plainBlock = block.getClass() == Block.class || block == BlockSpaceProgram.SHIP_COLLISION_CELL.get();
         if (!plainBlock || state.isAir() || state.hasBlockEntity() || !state.getFluidState().isEmpty()
                 || !missing.contains(chunkPos)) {
             deferred.put(pos, state);

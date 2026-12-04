@@ -52,8 +52,7 @@ public final class SmoothTankHulls {
     }
 
     static Map<BlockPos, SolidBlock> plotBlocks(ShipDesign design, Map<BlockPos, SolidBlock> hull) {
-        var covered = new HashSet<>(layout(design).covered());
-        SmoothFairingHulls.forEachCovered(design, covered::add);
+        var covered = layout(design).covered();
         if (covered.isEmpty() && hull.values().stream().noneMatch(block -> NoseConeBlock.isMarker(block.state()))) {
             return hull;
         }
