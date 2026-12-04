@@ -159,6 +159,8 @@
 
 组装后的外壳随下方船体段一起行动，计入 63 个节点的上限。外壳提供质量、碰撞和迎风遮挡，超温损坏后消失。落地拆回保留鼻锥方块的样式和颜色。
 
+飞行中，鼻锥按各自包围盒中心所在的世界位置取天空光。包络整流罩的两瓣和级间段也沿用这一规则。
+
 在 `data/blockspaceprogram/nose_cone_style/<样式>.json` 中可调整 `length_ratio` 和 `drag_coefficient`。样式 ID 为 `ogive`、`cone`、`blunt`、`dome`。材料文件 `data/blockspaceprogram/shell_material/nose_cone.json` 的 `surface_density` 默认为 5 kg/m²，`heat_resistance` 为 0 时使用服务端默认值。执行 `/reload` 后，新组装的飞船使用新参数，未组装的世界外壳更新尺寸。已组装的飞船保留原参数。
 
 客户端 `blockspaceprogram-client.toml` 的 `[nose_cones] world_shells` 默认开启。关闭后，世界中的鼻锥在方块本格内显示，保留样式和颜色。预览和组装后的飞船始终按保存的剖面绘制。
