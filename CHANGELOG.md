@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.4.0
+
+### English
+
+- Back up your world before upgrading. Template parts replace baked parts. The Baking Table, baked parts, stack interface blocks, attachment face blocks, fairing panels and interstage shrouds have been removed. Older ships and blueprints that use them may need to be rebuilt.
+- Build hulls directly in the Assembly Table using placement, replacement, symmetry and undo. Join blueprints with 90° rotation and save subassemblies without a command seat or probe core. Insert them into a flight-ready blueprint before launching.
+- Store electricity in batteries and generate it with radioisotope generators or deployable solar panels. The ion engine uses both fuel and electricity. The flight instruments show net power and remaining charge.
+- Build uncrewed ships with the Probe Core and take control from the orbital map. Hold **J** or **K** to open the attitude or throttle wheel. The new flight instruments bring together attitude, speed, altitude, resources and burn progress.
+- Open the ship panel with **U** to transfer fuel, switch individual engines on and off, set thrust limits or choose a different control reference. Engines that were already ignited can keep running after docking.
+- Match orbital planes and preview closest approach on the orbital map. Manoeuvre nodes can execute burns automatically. Use relative speed and port alignment readouts to rendezvous, then let docking ports pull the ships into alignment at close range.
+- In private singleplayer worlds, use 2× to 4× physics time warp or skip ahead while on the ground or coasting in orbit. The orbital map can warp to a node, an apsis, a sphere-of-influence transition or a closest approach.
+- Move or delete ships with the Ship Wrench. Use its temporary Refuel mode to top up fuel and charge on a stationary ship. The Fairing Base shapes the payload fairing, and assembly generates smooth interstages.
+- Improve terrain and weather transitions during ascent and keep background music playing during live orbital handoffs. [Player Wiki](https://github.com/jxt159753/BlockSpaceProgram/wiki)
+
+### 简体中文
+
+- 升级前请备份存档。模板零件取代烘焙零件。烘焙台、烘焙零件、堆叠接口方块、附着面方块、方块整流罩和级间遮罩已移除。用到这些内容的旧飞船和蓝图可能需要重建。
+- 可在装配台直接搭建船体，支持放置、替换、对称和撤销。可按 90° 旋转后插入另一张蓝图，也可保存不含指令舱座椅或无人控制核心的部件蓝图。发射前把部件拼入可发射的蓝图。
+- 用电池储电，用核电池或可展开的太阳能板发电。电推进发动机同时消耗燃料和电力。飞行仪表显示净功率和剩余电量。
+- 用无人控制核心造船，从轨道地图接管。按住 **J** 或 **K** 打开姿态或节流轮盘。新的飞行仪表集中显示姿态、速度、海拔、资源余量和点火进度。
+- 按 **U** 打开飞船面板，在各段之间输油，为单台发动机设置开关和推力上限，或切换控制参考。已点火的发动机在对接后可继续工作。
+- 在轨道地图匹配轨道面并预览最近接近点。可让机动节点自动点火。交会时查看相对速度和对接接口的偏移，近距离接触前由接口吸附并拉近两船。
+- 未开放联机的单人存档支持 2 到 4 倍物理加速，在地面或随船在轨滑行时可用更高倍率快进。轨道地图可跳到机动节点、远近点、进出影响球或最近接近点附近。
+- 用造船扳手搬运或删除飞船，也可用过渡功能「加满」为静止的飞船补充燃料和电量。整流罩由底座按载荷定形，光滑级间段在装配时自动生成。
+- 改善升空时的地形和天气衔接，随船实时入轨和再入时继续播放背景音乐。 [玩家 Wiki](https://github.com/jxt159753/BlockSpaceProgram/wiki)
+
 ## 0.3.0
 
 ### English
