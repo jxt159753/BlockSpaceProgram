@@ -329,7 +329,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                     LEFT, viewTop - 12, WHITE);
             if (!menu.readOnly()) {
                 assemble.active = !menu.hullUpdatePending() && !design.nodes().isEmpty()
-                        && (viewport.hull() == null || !viewport.hull().hasFairingError());
+                        && menu.jointHighlights().isEmpty() && (viewport.hull() == null || !viewport.hull().hasFairingError());
             }
         } else {
             drawInventory(graphics, mouseX, mouseY);
@@ -369,7 +369,8 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
 
     private void refreshHull(ShipDesign design) {
         if (hullRevision != menu.revision()) {
-            viewport.showHull(design, menu.isHullPreview(), menu.isHullPreview() || canToggleFairings, menu.noseObstructions());
+            viewport.showHull(design, menu.isHullPreview(), menu.isHullPreview() || canToggleFairings, menu.noseObstructions(),
+                    menu.jointHighlights());
             hullRevision = menu.revision();
         }
     }
@@ -444,18 +445,25 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         var separations = text("hull_separation_faces", hull.separationCount());
         var bypasses = text(hull.hasFairingError() ? "hull_problem_faces" : "hull_bypassed_faces", hull.bypassCount());
         boolean hasBypasses = hull.bypassCount() > 0;
-        int top = hasBypasses ? y - font.lineHeight : y;
+        var joints = hull.jointArrows().isEmpty() ? null : text("joint_segments", hull.segmentCount(), hull.jointArrows().size());
+        int top = y - (hasBypasses ? font.lineHeight : 0) - (joints == null ? 0 : font.lineHeight);
         int labelWidth = hasBypasses ? Math.max(font.width(separations), font.width(bypasses)) : font.width(separations);
+        if (joints != null) {
+            labelWidth = Math.max(labelWidth, font.width(joints));
+        }
         graphics.fill(x - 2, top - 2, x + labelWidth + 2, y + font.lineHeight + 1, 0xDE131D2B);
         graphics.drawString(font, separations, x, top, HullPreview.SEPARATION_COLOR);
         if (hasBypasses) {
-            graphics.drawString(font, bypasses, x, y, HullPreview.BYPASS_COLOR);
+            graphics.drawString(font, bypasses, x, top + font.lineHeight, HullPreview.BYPASS_COLOR);
+        }
+        if (joints != null) {
+            graphics.drawString(font, joints, x, y, HullPreview.JOINT_COLOR);
         }
     }
 
     private void drawStatus(GuiGraphics graphics, @Nullable Component placementError) {
         Component status = menu.message();
-        int color = MUTED;
+        int color = menu.jointHighlights().isEmpty() ? MUTED : HullPreview.JOINT_ERROR_COLOR;
         if (placementError != null) {
             status = placementError;
             color = 0xFFFFC28A;

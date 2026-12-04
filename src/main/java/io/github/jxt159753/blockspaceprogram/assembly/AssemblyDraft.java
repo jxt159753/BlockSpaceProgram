@@ -6,6 +6,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.CutFace;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -116,7 +117,12 @@ public record AssemblyDraft(ShipDesign design, boolean loadFailed, Editor editor
         ).apply(instance, Seam::new));
     }
 
-    public record Editor(AssemblyHullEditor.Settings settings, @Nullable Component layoutError, List<BlockPos> obstructions) {
+    public record Editor(AssemblyHullEditor.Settings settings, @Nullable Component layoutError, List<BlockPos> obstructions,
+                         List<CutFace> jointHighlights) {
+        public Editor(AssemblyHullEditor.Settings settings, @Nullable Component layoutError, List<BlockPos> obstructions) {
+            this(settings, layoutError, obstructions, List.of());
+        }
+
         static final Editor EMPTY = new Editor(AssemblyHullEditor.Settings.EMPTY, null, List.of());
         private static final Codec<Editor> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 BlockPos.CODEC.optionalFieldOf("anchor").forGetter(editor -> Optional.ofNullable(editor.settings().anchor())),
@@ -126,10 +132,13 @@ public record AssemblyDraft(ShipDesign design, boolean loadFailed, Editor editor
                         .forGetter(editor -> List.copyOf(editor.settings().disabledInterstages())),
                 ComponentSerialization.CODEC.optionalFieldOf("error").forGetter(editor -> Optional.ofNullable(editor.layoutError())),
                 BlockPos.CODEC.listOf(0, NoseConeAssembly.MAX_HIGHLIGHTS).optionalFieldOf("obstructions", List.of())
-                        .forGetter(Editor::obstructions)
-        ).apply(instance, (anchor, seams, disabled, error, blocked) -> new Editor(
+                        .forGetter(Editor::obstructions),
+                CutFace.CODEC.listOf(0, ShipJoints.MAX_HIGHLIGHTS).optionalFieldOf("joint_highlights", List.of())
+                        .forGetter(Editor::jointHighlights)
+        ).apply(instance, (anchor, seams, disabled, error, blocked, jointHighlights) -> new Editor(
                 new AssemblyHullEditor.Settings(anchor.orElse(null), seams.stream().collect(
-                        Collectors.toMap(Seam::position, Seam::axis)), Set.copyOf(disabled)), error.orElse(null), blocked)));
+                        Collectors.toMap(Seam::position, Seam::axis)), Set.copyOf(disabled)), error.orElse(null), blocked,
+                jointHighlights)));
 
         static Editor fromBlueprint(AssemblyHullEditor.Grid grid) {
             return new Editor(AssemblyHullEditor.Settings.fromBlueprint(grid), null, List.of());

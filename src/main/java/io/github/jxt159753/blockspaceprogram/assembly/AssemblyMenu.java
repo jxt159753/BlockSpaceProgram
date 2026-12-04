@@ -69,6 +69,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     private Map<Integer, Interstage.Status> interstages = Map.of();
     private Map<Integer, BlockPos> interstageFallbacks = Map.of();
     private List<BlockPos> noseObstructions = List.of();
+    private List<ShipDesign.CutFace> jointHighlights = List.of();
     private ShipDesign design = ShipDesign.EMPTY;
     private int revision;
     private AssemblyDraft.Editor editor = AssemblyDraft.Editor.EMPTY;
@@ -116,7 +117,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         }, false, "hull_preview");
         if (opened.isPresent() && player.containerMenu instanceof AssemblyMenu menu && menu.hullTarget == target) {
             menu.sync(player, "", 0, error == null ? hullExhaustWarning(target, snapshot)
-                    : error.copy().withStyle(ChatFormatting.GOLD));
+                    : error.copy().withStyle(snapshot.jointHighlights().isEmpty() ? ChatFormatting.GOLD : ChatFormatting.RED));
         }
     }
 
@@ -357,6 +358,10 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         return noseObstructions;
     }
 
+    public List<ShipDesign.CutFace> jointHighlights() {
+        return jointHighlights;
+    }
+
     @Nullable
     public Interstage.Status interstageStatus(int link) {
         return interstages.get(link);
@@ -464,6 +469,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         interstages = state.interstages();
         interstageFallbacks = state.interstageFallbacks();
         noseObstructions = state.noseObstructions();
+        jointHighlights = state.jointHighlights();
         hullUpdatePending = false;
         seaLevelDensity = state.seaLevelDensity();
         surfaceGravity = state.surfaceGravity();
@@ -563,7 +569,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         var before = design;
         var beforeEditor = editor;
         design = result.design();
-        editor = new AssemblyDraft.Editor(result.settings(), result.error(), result.noseObstructions());
+        editor = new AssemblyDraft.Editor(result.settings(), result.error(), result.noseObstructions(), result.jointHighlights());
         refreshTableOptions(result.interstages());
         recordEdit(player, before, beforeEditor, action);
         sync(player, result.error() == null ? result.warning() : result.error());
@@ -1051,7 +1057,8 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         var state = new AssemblyNetworking.State(containerId, revision, full ? design : ShipDesign.EMPTY, feedback, count,
                 notice, density, gravity, fairingSeams(), interstages,
                 hullSnapshot == null ? noseObstructions : hullSnapshot.noseObstructions(),
-                history == null ? fallbacks : interstageFallbacks);
+                history == null ? fallbacks : interstageFallbacks,
+                hullSnapshot == null ? editor.jointHighlights() : hullSnapshot.jointHighlights());
         if (incremental) {
             int remaining = overwrite == null ? 0 : overwrite.remainingMillis();
             PacketDistributor.sendToPlayer(player, new AssemblyNetworking.TableState(lastSentRevision, full ? null : pendingPatch,

@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 import com.mojang.logging.LogUtils;
 import com.mojang.math.OctahedralGroup;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.part.JointBlock;
 import io.github.jxt159753.blockspaceprogram.part.NozzleSegmentBlock;
 import io.github.jxt159753.blockspaceprogram.part.Part;
 import java.util.ArrayList;
@@ -96,6 +97,7 @@ final class ShipDisassembly {
             parts.forEach(part -> part.setPos(part.position().add(0, lift, 0)));
         }
         var groups = groups(design, members, parts);
+        var joints = joints(design, damaged, targets, new PartPose(origin.above(lift).multiply(4), rotation), wrapping, lift);
         if (groups.stream().anyMatch(group -> WorldAssembly.Group.CODEC.encodeStart(NbtOps.INSTANCE, group).error().isPresent())) {
             return message("disassemble_group");
         }
@@ -134,6 +136,9 @@ final class ShipDisassembly {
             if (!groups.isEmpty()) {
                 WorldAssembly.get(level).restoreGroups(level, groups);
             }
+            if (!joints.isEmpty()) {
+                WorldAssembly.get(level).restoreJoints(joints);
+            }
             placed = true;
         } catch (RuntimeException error) {
             LOGGER.warn("Could not materialize ship layout at {}", origin.above(lift), error);
@@ -157,6 +162,29 @@ final class ShipDisassembly {
             }
         }
         return -1;
+    }
+
+    private static List<WorldAssembly.RestoredJoint> joints(ShipDesign design, BitSet damaged, Map<BlockPos, BlockState> targets,
+            PartPose frame, WorldWrapping.XAxis wrapping, int lift) {
+        var result = new ArrayList<WorldAssembly.RestoredJoint>();
+        for (var connection : ShipJoints.connections(design)) {
+            if (damaged.get(connection.base()) || damaged.get(connection.active())) {
+                continue;
+            }
+            var placed = connection.joint().in(frame);
+            var positions = placed.blocks().stream().map(wrapping::fold).toList();
+            var markers = new ArrayList<ShipDesign.CutFace>();
+            for (var block : positions) {
+                var output = JointBlock.output(targets.getOrDefault(block.below(lift), Blocks.AIR.defaultBlockState()));
+                if (output != null) {
+                    markers.add(new ShipDesign.CutFace(block, output));
+                }
+            }
+            if (markers.size() == positions.size()) {
+                result.add(new WorldAssembly.RestoredJoint(placed.withBlocks(positions), List.copyOf(markers)));
+            }
+        }
+        return result;
     }
 
     private static List<WorldAssembly.Group> groups(ShipDesign design, List<Integer> members, List<PlacedPartEntity> parts) {

@@ -84,13 +84,17 @@ public final class PartMeshRenderer {
 
     /** Draws an installed part. The caller positions and orients the pose at the part's minimum corner. */
     public static void render(Part part, PoseStack poses, MultiBufferSource buffers, int light) {
-        renderMesh(getMesh(part), poses, buffers, light);
+        render(part, poses, buffers, light, -1);
+    }
+
+    static void render(Part part, PoseStack poses, MultiBufferSource buffers, int light, int tint) {
+        renderMesh(getMesh(part), poses, buffers, light, tint);
     }
 
     static void renderBlocks(PartBlockView blocks, Object meshKey, int blockCount, PoseStack poses,
-            MultiBufferSource buffers, int light) {
+            MultiBufferSource buffers, int light, int tint) {
         var mesh = getMesh(meshKey, blockCount, (cutout, translucent) -> bakeBlocks(blocks, blocks.blocks(), cutout, translucent));
-        renderMesh(mesh, poses, buffers, light);
+        renderMesh(mesh, poses, buffers, light, tint);
     }
 
     static boolean renderBlockPreview(BlockState state, PoseStack poses, MultiBufferSource buffers, int tint) {
@@ -129,11 +133,16 @@ public final class PartMeshRenderer {
 
     static void renderSmoothTanks(SmoothTankHulls.Layout tanks, PoseStack poses, MultiBufferSource buffers,
             IntUnaryOperator light) {
+        renderSmoothTanks(tanks, poses, buffers, light, node -> -1);
+    }
+
+    static void renderSmoothTanks(SmoothTankHulls.Layout tanks, PoseStack poses, MultiBufferSource buffers,
+            IntUnaryOperator light, IntUnaryOperator tint) {
         for (var tank : tanks.shells()) {
             var shell = tank.shell();
             poses.pushPose();
             poses.translate(shell.axis().x(), shell.baseY(), shell.axis().z());
-            renderSmoothTank(shell, poses, buffers, light.applyAsInt(tank.node()));
+            renderMesh(smoothTankMesh(shell), poses, buffers, light.applyAsInt(tank.node()), tint.applyAsInt(tank.node()));
             poses.popPose();
         }
     }
@@ -201,7 +210,11 @@ public final class PartMeshRenderer {
     }
 
     static void renderShell(RevolvedShell shell, PoseStack poses, MultiBufferSource buffers, int light) {
-        renderMesh(shellMesh(shell), poses, buffers, light);
+        renderShell(shell, poses, buffers, light, -1);
+    }
+
+    static void renderShell(RevolvedShell shell, PoseStack poses, MultiBufferSource buffers, int light, int tint) {
+        renderMesh(shellMesh(shell), poses, buffers, light, tint);
     }
 
     static void renderShellPreview(RevolvedShell shell, PoseStack poses, MultiBufferSource buffers, int tint) {
@@ -213,12 +226,16 @@ public final class PartMeshRenderer {
     }
 
     private static void renderMesh(Mesh mesh, PoseStack poses, MultiBufferSource buffers, int light) {
-        if (mesh.cutoutBuffer() != null && !BlockSpaceProgram.isIrisShaderPackInUse()) {
+        renderMesh(mesh, poses, buffers, light, -1);
+    }
+
+    private static void renderMesh(Mesh mesh, PoseStack poses, MultiBufferSource buffers, int light, int tint) {
+        if (tint == -1 && mesh.cutoutBuffer() != null && !BlockSpaceProgram.isIrisShaderPackInUse()) {
             drawCutout(mesh.cutoutBuffer(), poses.last(), light);
         } else {
-            drawBuffered(mesh.cutout(), Sheets.cutoutBlockSheet(), poses.last(), buffers, light, OverlayTexture.NO_OVERLAY, -1);
+            drawBuffered(mesh.cutout(), Sheets.cutoutBlockSheet(), poses.last(), buffers, light, OverlayTexture.NO_OVERLAY, tint);
         }
-        drawBuffered(mesh.translucent(), Sheets.translucentCullBlockSheet(), poses.last(), buffers, light, OverlayTexture.NO_OVERLAY, -1);
+        drawBuffered(mesh.translucent(), Sheets.translucentCullBlockSheet(), poses.last(), buffers, light, OverlayTexture.NO_OVERLAY, tint);
     }
 
     static void renderPreview(Part part, PoseStack poses, MultiBufferSource buffers, int tint) {

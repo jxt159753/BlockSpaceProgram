@@ -14,6 +14,7 @@ import io.github.jxt159753.blockspaceprogram.part.PartConnector;
 import java.util.List;
 import java.util.OptionalDouble;
 import java.util.Set;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
@@ -91,8 +92,10 @@ final class AssemblyViewport {
         zoomFactor = Mth.clamp(zoomFactor * (float) Math.pow(1.2, amount), 0.45F, 6.0F);
     }
 
-    void showHull(ShipDesign design, boolean diagnoseFairings, boolean showFairingArrows, List<BlockPos> noseObstructions) {
-        hull = design.hasHull() ? new HullPreview(design, diagnoseFairings, showFairingArrows, noseObstructions, hull) : null;
+    void showHull(ShipDesign design, boolean diagnoseFairings, boolean showFairingArrows, List<BlockPos> noseObstructions,
+            List<ShipDesign.CutFace> jointHighlights) {
+        hull = design.hasHull() ? new HullPreview(design, diagnoseFairings, showFairingArrows, noseObstructions,
+                jointHighlights, hull) : null;
     }
 
     @Nullable
@@ -226,7 +229,7 @@ final class AssemblyViewport {
         for (ShipDesign.Branch branch : tree) {
             var node = design.nodes().get(branch.node());
             if (node.part() != null || node.shell() != null) {
-                renderPart(node, pose, buffers, LightTexture.FULL_BRIGHT);
+                renderPart(node, pose, buffers, LightTexture.FULL_BRIGHT, hull == null ? -1 : hull.tint(branch.node()));
             }
         }
         buffers.endBatch();
@@ -326,7 +329,25 @@ final class AssemblyViewport {
         buffers.endBatch();
         Lighting.setupFor3DItems();
         pose.popPose();
+        if (hull != null && !hull.jointArrows().isEmpty()) {
+            drawJointNumbers(graphics, frame);
+        }
         graphics.disableScissor();
+    }
+
+    private void drawJointNumbers(GuiGraphics graphics, Frame frame) {
+        var font = Minecraft.getInstance().font;
+        var pose = graphics.pose();
+        pose.pushPose();
+        pose.translate(0, 0, OVERLAY_Z);
+        for (var arrow : hull.jointArrows()) {
+            Vec3 offset = arrow.tip().subtract(frame.center());
+            var tip = frame.view().transform(offset.toVector3f());
+            int left = Math.round(x + width / 2f + tip.x() * frame.zoom()) + 3;
+            int top = Math.round(y + height / 2f - tip.y() * frame.zoom()) - font.lineHeight;
+            graphics.drawString(font, "#" + arrow.number(), left, top, HullPreview.JOINT_COLOR);
+        }
+        pose.popPose();
     }
 
     private static void renderInsertion(Insertion insertion, PoseStack pose, MultiBufferSource buffers, int tint) {
@@ -390,12 +411,16 @@ final class AssemblyViewport {
     }
 
     static void renderPart(ShipDesign.Node node, PoseStack pose, MultiBufferSource buffers, int light) {
+        renderPart(node, pose, buffers, light, -1);
+    }
+
+    private static void renderPart(ShipDesign.Node node, PoseStack pose, MultiBufferSource buffers, int light, int tint) {
         pose.pushPose();
         applyPose(node.pose(), pose);
         if (node.shell() != null) {
-            PartMeshRenderer.renderShell(node.shell(), pose, buffers, light);
+            PartMeshRenderer.renderShell(node.shell(), pose, buffers, light, tint);
         } else {
-            PartMeshRenderer.render(node.part(), pose, buffers, light);
+            PartMeshRenderer.render(node.part(), pose, buffers, light, tint);
         }
         pose.popPose();
     }

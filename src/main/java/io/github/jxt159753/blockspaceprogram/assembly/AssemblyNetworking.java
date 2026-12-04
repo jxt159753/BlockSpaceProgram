@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.CutFace;
 import io.github.jxt159753.blockspaceprogram.client.ClientManeuver;
 import io.github.jxt159753.blockspaceprogram.client.FlightCaptionClient;
 import io.github.jxt159753.blockspaceprogram.client.ClientRendezvous;
@@ -781,15 +782,29 @@ public final class AssemblyNetworking {
     public record State(int container, int revision, ShipDesign design, String message, int count,
             @Nullable Component notice, double seaLevelDensity, double surfaceGravity, Map<BlockPos, Axis> fairingSeams,
             Map<Integer, Interstage.Status> interstages, List<BlockPos> noseObstructions,
-            Map<Integer, BlockPos> interstageFallbacks)
+            Map<Integer, BlockPos> interstageFallbacks, List<CutFace> jointHighlights)
             implements CustomPacketPayload {
         private static final StreamCodec<ByteBuf, List<BlockPos>> NOSE_OBSTRUCTIONS_CODEC =
                 BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list(NoseConeAssembly.MAX_HIGHLIGHTS));
+        private static final StreamCodec<FriendlyByteBuf, CutFace> JOINT_FACE_CODEC = StreamCodec.of((buffer, face) -> {
+            buffer.writeBlockPos(face.block());
+            buffer.writeEnum(face.normal());
+        }, buffer -> new CutFace(buffer.readBlockPos(), buffer.readEnum(Direction.class)));
+        private static final StreamCodec<FriendlyByteBuf, List<CutFace>> JOINT_HIGHLIGHTS_CODEC =
+                JOINT_FACE_CODEC.apply(ByteBufCodecs.list(ShipJoints.MAX_HIGHLIGHTS));
+
         public State(int container, int revision, ShipDesign design, String message, int count,
                 @Nullable Component notice, double seaLevelDensity, double surfaceGravity, Map<BlockPos, Axis> fairingSeams,
                 Map<Integer, Interstage.Status> interstages) {
             this(container, revision, design, message, count, notice, seaLevelDensity, surfaceGravity, fairingSeams,
                     interstages, List.of(), Map.of());
+        }
+
+        public State(int container, int revision, ShipDesign design, String message, int count,
+                @Nullable Component notice, double seaLevelDensity, double surfaceGravity, Map<BlockPos, Axis> fairingSeams,
+                Map<Integer, Interstage.Status> interstages, List<BlockPos> noseObstructions, Map<Integer, BlockPos> interstageFallbacks) {
+            this(container, revision, design, message, count, notice, seaLevelDensity, surfaceGravity, fairingSeams,
+                    interstages, noseObstructions, interstageFallbacks, List.of());
         }
 
         private static final Type<State> TYPE = payloadType("assembly_state");
@@ -799,7 +814,8 @@ public final class AssemblyNetworking {
             ShipDesign.FLIGHT_STREAM_CODEC.encode(buffer, payload.design());
             buffer.writeUtf(payload.message(), 64);
             buffer.writeVarInt(payload.count());
-            boolean hasFallbacks = !payload.interstageFallbacks().isEmpty();
+            boolean hasJointHighlights = !payload.jointHighlights().isEmpty();
+            boolean hasFallbacks = !payload.interstageFallbacks().isEmpty() || hasJointHighlights;
             boolean hasObstructions = !payload.noseObstructions().isEmpty() || hasFallbacks;
             boolean hasInterstages = !payload.interstages().isEmpty() || hasObstructions;
             boolean hasSeams = !payload.fairingSeams().isEmpty() || hasInterstages;
@@ -822,6 +838,9 @@ public final class AssemblyNetworking {
             if (hasFallbacks) {
                 INTERSTAGE_FALLBACKS_CODEC.encode(buffer, payload.interstageFallbacks());
             }
+            if (hasJointHighlights) {
+                JOINT_HIGHLIGHTS_CODEC.encode(buffer, payload.jointHighlights());
+            }
         }, buffer -> {
             int container = buffer.readVarInt();
             int revision = buffer.readVarInt();
@@ -835,7 +854,8 @@ public final class AssemblyNetworking {
                     density, gravity, buffer.isReadable() ? Map.copyOf(FAIRING_SEAMS_CODEC.decode(buffer)) : Map.of(),
                     buffer.isReadable() ? Map.copyOf(INTERSTAGES_CODEC.decode(buffer)) : Map.of(),
                     buffer.isReadable() ? List.copyOf(NOSE_OBSTRUCTIONS_CODEC.decode(buffer)) : List.of(),
-                    buffer.isReadable() ? Map.copyOf(INTERSTAGE_FALLBACKS_CODEC.decode(buffer)) : Map.of());
+                    buffer.isReadable() ? Map.copyOf(INTERSTAGE_FALLBACKS_CODEC.decode(buffer)) : Map.of(),
+                    buffer.isReadable() ? List.copyOf(JOINT_HIGHLIGHTS_CODEC.decode(buffer)) : List.of());
         });
 
         @Override

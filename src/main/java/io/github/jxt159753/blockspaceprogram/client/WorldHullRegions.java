@@ -1,6 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
-import static io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock.separationNormal;
+import static io.github.jxt159753.blockspaceprogram.assembly.HullAssembly.cutNormal;
 
 import io.github.jxt159753.blockspaceprogram.assembly.HullAssembly;
 import io.github.jxt159753.blockspaceprogram.assembly.NoseConeAssembly;
@@ -101,7 +101,7 @@ final class WorldHullRegions {
         }
         if (fitNoses && (wasNose != isNose || before.getBlock() != after.getBlock()
                 || SmoothTankHulls.isHullBlock(level, pos, before) != SmoothTankHulls.isHullBlock(level, pos, after)
-                || separationNormal(before) != separationNormal(after))) {
+                || cutNormal(before) != cutNormal(after))) {
             changedCells.add(cell);
         }
         if (search != null && search.checked.contains(cell)) {
