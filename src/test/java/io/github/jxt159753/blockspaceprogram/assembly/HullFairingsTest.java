@@ -4,6 +4,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
 import io.github.jxt159753.blockspaceprogram.part.FairingBaseBlock;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeStyles;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,7 +47,7 @@ public class HullFairingsTest {
 
     @Test
     public void switchingTheSeamKeepsTheTwoLobesInOneStage() {
-        var initial = rocket(Map.of());
+        var initial = rocket(Map.of(), base);
         var group = HullFairings.groups(initial).getFirst();
         assertEquals(BlockPos.ZERO, group.id());
         assertDirections(initial, group, Axis.Z);
@@ -53,7 +55,7 @@ public class HullFairingsTest {
                 .moveSeparator(group.links().getFirst(), initial.stageCount());
         assertEquals(List.of(initial.stageCount(), initial.stageCount()), stages(staged, group));
 
-        var switched = rocket(Map.of(group.id(), Axis.Z));
+        var switched = rocket(Map.of(group.id(), Axis.Z), base);
         var next = HullFairings.groups(switched).getFirst();
         assertDirections(switched, next, Axis.X);
         var retained = HullFairings.retainStages(staged, switched, group, next);
@@ -66,7 +68,7 @@ public class HullFairingsTest {
 
     @Test
     public void blueprintInsertionRotatesTheEnvelopeAndKeepsItsStage() {
-        var incoming = rocket(Map.of(BlockPos.ZERO, Axis.Z));
+        var incoming = rocket(Map.of(BlockPos.ZERO, Axis.Z), base);
         var group = HullFairings.groups(incoming).getFirst();
         int stage = incoming.stageCount();
         incoming = new ShipDesign(incoming.nodes(), incoming.links(), stage + 1)
@@ -80,6 +82,20 @@ public class HullFairingsTest {
         var inserted = HullFairings.groups(result.design()).getFirst();
         assertDirections(result.design(), inserted, Axis.Z);
         assertEquals(List.of(stage, stage), stages(result.design(), inserted));
+    }
+
+    @Test
+    public void bothFairingLobesUseTheSelectedNoseStyleDrag() {
+        var styles = NoseConeStyles.server();
+        for (var style : NoseConeBlock.Style.values()) {
+            var design = rocket(Map.of(), base.setValue(NoseConeBlock.STYLE, style));
+            var group = HullFairings.groups(design).getFirst();
+            assertEquals(2, group.nodes().size());
+            double expectedDrag = styles.values(style).dragCoefficient();
+            for (int node : group.nodes()) {
+                assertEquals(style.getSerializedName(), expectedDrag, design.nodes().get(node).shell().dragCoefficient(), 0);
+            }
+        }
     }
 
     private static void assertDirections(ShipDesign design, HullFairings.Group group, Axis radialAxis) {
@@ -98,10 +114,10 @@ public class HullFairingsTest {
         return group.links().stream().map(index -> design.links().get(index).separationStage()).toList();
     }
 
-    private static ShipDesign rocket(Map<BlockPos, Axis> seams) {
+    private static ShipDesign rocket(Map<BlockPos, Axis> seams, BlockState fairingBase) {
         var structure = deck();
         var hull = Blocks.IRON_BLOCK.defaultBlockState();
-        structure.put(BlockPos.ZERO, base);
+        structure.put(BlockPos.ZERO, fairingBase);
         structure.put(BlockPos.ZERO.above(), hull);
         structure.put(BlockPos.ZERO.above(2), hull);
         var result = HullAssembly.build(structure, BlockPos.ZERO, Vec3.atCenterOf(BlockPos.ZERO),
