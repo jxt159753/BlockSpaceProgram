@@ -10,6 +10,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.Attitude
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.LandingLegStatus;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.ThrottleMode;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniondc;
 
@@ -35,14 +36,16 @@ record FlightInstrumentSnapshot(ShipAttitudeHud.TrackingFrame tracking, boolean 
 
     FlightInstrumentSnapshot withMotion(ShipAttitudeHud.TrackingFrame frame, boolean inOrbit, double altitude,
             Quaterniondc orientation) {
-        var movingPilot = pilot == null ? null : new Pilot(pilot.mode(), orientation,
+        var movingPilot = pilot == null ? null : new Pilot(pilot.mode(), pilot.reference(), orientation,
                 pilot.maneuver() == null ? null : pilot.maneuver().withOrientation(orientation));
         return new FlightInstrumentSnapshot(frame, inOrbit, altitude, apsides, resources, status, movingPilot, rendezvous);
     }
 
     private static Pilot pilot(AssembledShipEntity ship, float partialTick) {
         var orientation = SableShipCamera.pilotOrientation(ship, partialTick);
-        return new Pilot(ship.attitudeMode(), orientation, ClientManeuver.hudReading(ship, partialTick, orientation));
+        int node = ship.controlReference();
+        var reference = node < 0 ? null : ShipPanelScreen.nodeName(ship.design(), node);
+        return new Pilot(ship.attitudeMode(), reference, orientation, ClientManeuver.hudReading(ship, partialTick, orientation));
     }
 
     static double altitude(AssembledShipEntity ship, ClientLevel level, boolean orbital, float partialTick) {
@@ -97,7 +100,8 @@ record FlightInstrumentSnapshot(ShipAttitudeHud.TrackingFrame tracking, boolean 
     record Status(ThrottleMode throttleMode, boolean engines, boolean rcs, int stage, float heat, int damaged,
                   @Nullable LandingLegStatus legs, @Nullable Parachutes parachutes, @Nullable String engineCount) {}
 
-    record Pilot(AttitudeMode mode, @Nullable Quaterniondc orientation, @Nullable ClientManeuver.HudReading maneuver) {}
+    record Pilot(AttitudeMode mode, @Nullable Component reference, @Nullable Quaterniondc orientation,
+                 @Nullable ClientManeuver.HudReading maneuver) {}
 
     record Parachutes(Phase fastest, boolean mixed) {
         static @Nullable Parachutes from(byte[] states) {

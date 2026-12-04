@@ -377,6 +377,12 @@ public final class ShipFlightClient {
                     Component.translatable("flight.blockspaceprogram.throttle." + ship.throttleMode().id()));
             modes.append("   ").append(Component.translatable(ship.rcsEnabled()
                     ? "flight.blockspaceprogram.rcs_on" : "flight.blockspaceprogram.rcs_off"));
+            var player = Minecraft.getInstance().player;
+            int reference = ship.controlReference();
+            if (reference >= 0 && player != null && ship.isPilot(player)) {
+                modes.append("   ").append(Component.translatable("flight.blockspaceprogram.instruments.control_reference",
+                        ShipPanelScreen.nodeName(ship.design(), reference)));
+            }
             lines.add(modes);
             float heat = ship.reentryHeatRatio();
             if (heat > 0) {

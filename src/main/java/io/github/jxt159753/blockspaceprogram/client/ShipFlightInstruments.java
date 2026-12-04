@@ -69,7 +69,8 @@ final class ShipFlightInstruments {
         var pilot = data.pilot();
         var maneuver = pilot == null ? null : pilot.maneuver();
         var rendezvous = data.rendezvous();
-        int mainHeight = BASE_HEIGHT + (maneuver == null ? 0 : MANEUVER_HEIGHT);
+        int referenceHeight = pilot != null && pilot.reference() != null ? ROW : 0;
+        int mainHeight = BASE_HEIGHT + referenceHeight + (maneuver == null ? 0 : MANEUVER_HEIGHT);
         int targetHeight = rendezvous == null ? 0
                 : PAD * 2 + ROW * (1 + (rendezvous.target() == null ? 0 : 1) + (rendezvous.docking() == null ? 0 : 2));
         int mainTop = targetHeight == 0 ? 0 : targetHeight + PANEL_GAP;
@@ -91,7 +92,7 @@ final class ShipFlightInstruments {
         drawNavigation(data);
         drawAlerts(status, 36, now);
         drawBars(data);
-        drawStatus(status, 111, now);
+        drawStatus(status, 111, 124 + referenceHeight, now);
         if (pilot != null) {
             var target = rendezvous == null ? null : rendezvous.target();
             var guidance = maneuver == null ? null : maneuver.guidance();
@@ -100,7 +101,7 @@ final class ShipFlightInstruments {
             drawPilotMode(pilot, 116);
         }
         if (maneuver != null) {
-            drawManeuver(maneuver, BASE_HEIGHT - 2);
+            drawManeuver(maneuver, BASE_HEIGHT + referenceHeight - 2);
         }
         g.flush();
         stack.popPose();
@@ -188,6 +189,9 @@ final class ShipFlightInstruments {
         g.flush();
         stack.popPose();
         left(Component.translatable("flight.blockspaceprogram.attitude." + mode.id()), 61, y, 70, 0.83F, MAIN);
+        if (pilot.reference() != null) {
+            left(text("control_reference", pilot.reference()), 61, y + ROW, 70, 0.81F, MUTED);
+        }
     }
 
     private void drawManeuver(ClientManeuver.HudReading maneuver, int y) {
@@ -221,8 +225,8 @@ final class ShipFlightInstruments {
         }
     }
 
-    private void drawStatus(Status status, int y, long now) {
-        left(text("throttle_mode." + status.throttleMode().id()), PAD, y + 13, 44, 0.78F, MUTED);
+    private void drawStatus(Status status, int y, int textY, long now) {
+        left(text("throttle_mode." + status.throttleMode().id()), PAD, textY, 44, 0.78F, MUTED);
         icon(ENGINE_ICON, PAD, y, status.engines() ? MAIN : WARNING);
         int engineCountWidth = 0;
         if (status.engineCount() != null) {
@@ -250,7 +254,7 @@ final class ShipFlightInstruments {
         }
         var stage = status.stage() < 0 ? text("stage_waiting")
                 : Component.translatable("flight.blockspaceprogram.stage", status.stage() + 1);
-        right(stage, RIGHT, y + 13, 38, 0.8F, status.stage() < 0 ? MUTED : MAIN);
+        right(stage, RIGHT, textY, 38, 0.8F, status.stage() < 0 ? MUTED : MAIN);
     }
 
     private void drawRendezvous(ClientRendezvous.HudReading data, int height) {

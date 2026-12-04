@@ -28,6 +28,15 @@ record ShipDockingState(List<StageBlock> stages, Set<PortKey> released) {
 
     record Identity(UUID id, Optional<UUID> owner, Optional<Component> name) {}
 
+    Optional<Identity> originalShip(int node) {
+        for (var block : stages) {
+            if (block.parts.get(node)) {
+                return block.identity();
+            }
+        }
+        return Optional.empty();
+    }
+
     record StageBlock(BitSet parts, int root, int count, int progress, Optional<Identity> identity) {
         StageBlock {
             parts = (BitSet) parts.clone();

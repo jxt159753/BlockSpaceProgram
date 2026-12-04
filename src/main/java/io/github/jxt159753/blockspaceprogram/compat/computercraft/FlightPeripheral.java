@@ -208,6 +208,19 @@ public final class FlightPeripheral implements IPeripheral {
     }
 
     @LuaFunction(mainThread = true)
+    public final int getControlReference(IComputerAccess computer) throws LuaException {
+        return commandFlight(computer).getControlReference();
+    }
+
+    @LuaFunction(mainThread = true)
+    public final void setControlReference(IComputerAccess computer, IArguments args) throws LuaException {
+        int node = args.getInt(0);
+        if (!commandFlight(computer).setControlReference(node)) {
+            throw new LuaException("Invalid control reference node: " + node);
+        }
+    }
+
+    @LuaFunction(mainThread = true)
     public final void setVerticalSpeed(IComputerAccess computer, IArguments args) throws LuaException {
         double target = args.getFiniteDouble(0);
         commandFlight(computer).setThrottle(ThrottleMode.VERTICAL_SPEED, target);

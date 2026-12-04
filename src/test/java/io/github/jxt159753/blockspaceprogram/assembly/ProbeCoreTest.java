@@ -1,14 +1,20 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
+import com.mojang.math.OctahedralGroup;
 import com.mojang.serialization.JsonOps;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
+import io.github.jxt159753.blockspaceprogram.part.Part;
+import io.github.jxt159753.blockspaceprogram.part.PartFixtures;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
+import java.util.Arrays;
 import java.util.BitSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.Registry;
@@ -20,9 +26,11 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.neoforge.registries.BaseMappedRegistry;
 import net.neoforged.neoforge.registries.datamaps.DataMapType;
 import net.neoforged.neoforge.registries.datamaps.RegisterDataMapTypesEvent;
+import org.joml.Vector3d;
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -117,6 +125,45 @@ public class ProbeCoreTest {
         assertTrue(flight(structure).isDebris());
         assertEquals(500, coreFlight.wheelTorque(), 0);
         assertEquals(ShipServerConfig.COMMAND_POD_WHEEL_TORQUE.get(), flight(seat).wheelTorque(), 0);
+    }
+
+    @Test
+    public void referenceUsesFirstSeatExceptWhenThePilotSitsInThatNode() {
+        var stairs = Blocks.OAK_STAIRS.defaultBlockState();
+        var seats = HullRegion.capture(Map.of(BlockPos.ZERO, stairs.setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST),
+                BlockPos.ZERO.east(), stairs.setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.WEST)), BlockPos.ZERO);
+        var design = new ShipDesign(List.of(hullNode(Blocks.OAK_STAIRS), ShipDesign.Node.hull(seats, new BlockPos(3, 0, 0))),
+                List.of(), 1);
+        var elsewhere = ShipControlReference.rotation(design, 1, new ShipSeat(0, 0));
+        var unmanned = ShipControlReference.rotation(design, 1, null);
+        var sameNode = ShipControlReference.rotation(design, 1, new ShipSeat(1, 1));
+        var defaultSeat = ShipControlReference.rotation(design, ShipControlReference.PILOT_SEAT, new ShipSeat(1, 1));
+        assertEquals(0, elsewhere.transform(new Vector3d(0, 0, -1)).distance(1, 0, 0), 1e-7);
+        assertEquals(elsewhere, unmanned);
+        assertEquals(0, sameNode.transform(new Vector3d(0, 0, -1)).distance(-1, 0, 0), 1e-7);
+        assertEquals(defaultSeat, sameNode);
+    }
+
+    @Test
+    public void seatlessReferenceUsesNodeAxesAndRequiresAnUndamagedCommandNode() {
+        var sample = PartFixtures.box(new BlockPos(1, 1, 1));
+        var core = new Part(sample.size(), sample.properties(), sample.centerOfMass(), sample.inertia(),
+                Set.of(PartType.PROBE_CORE), List.of(), List.of(), Optional.empty(), Optional.empty(),
+                List.of(), List.of(), List.of());
+        var rotation = Arrays.stream(OctahedralGroup.values())
+                .filter(value -> value.rotate(Direction.UP) == Direction.DOWN && value.rotate(Direction.NORTH) == Direction.SOUTH
+                        && value.rotate(Direction.EAST) == Direction.EAST).findFirst().orElseThrow();
+        var node = new ShipDesign.Node(core, new PartPose(new BlockPos(4, 0, 0), rotation), -1);
+        var design = new ShipDesign(List.of(hullNode(Blocks.STONE), node), List.of(), 1);
+        var damage = new BitSet();
+        assertFalse(ShipControlReference.isCandidate(design, damage, 0));
+        assertTrue(ShipControlReference.isCandidate(design, damage, 1));
+        assertFalse(ShipControlReference.isCandidate(design, damage, 2));
+        var reference = ShipControlReference.rotation(design, 1, null);
+        assertEquals(0, reference.transformPositiveY(new Vector3d()).distance(0, -1, 0), 1e-7);
+        assertEquals(0, reference.transform(new Vector3d(0, 0, -1)).distance(0, 0, 1), 1e-7);
+        damage.set(1);
+        assertFalse(ShipControlReference.isCandidate(design, damage, 1));
     }
 
     private static ShipFlightState flight(ShipDesign.Node node) {

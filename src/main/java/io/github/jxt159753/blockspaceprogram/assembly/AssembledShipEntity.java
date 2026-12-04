@@ -66,6 +66,7 @@ public final class AssembledShipEntity extends Entity {
     private static final String SEATS = BlockSpaceProgram.MOD_ID + ":seats";
     private static final String LAST_SEAT = BlockSpaceProgram.MOD_ID + ":last_seat";
     private static final String DAMAGE = "DamagedParts";
+    private static final String SAVED_CONTROL_REFERENCE = "ControlReference";
     private static final String RELEASED_PORTS = "released_docking_ports";
     private static final String TARGET_ATTITUDE = "target_attitude";
     private static final String ORBITAL_ATTITUDE = "orbital_attitude";
@@ -107,6 +108,8 @@ public final class AssembledShipEntity extends Entity {
             AssembledShipEntity.class, EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<CompoundTag> ENGINE_SETTINGS = SynchedEntityData.defineId(
             AssembledShipEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    private static final EntityDataAccessor<Integer> CONTROL_REFERENCE = SynchedEntityData.defineId(
+            AssembledShipEntity.class, EntityDataSerializers.INT);
     private static final String MANEUVER_THROTTLE = "maneuver_throttle";
 
     private final ShipFlightControls flightControls = new ShipFlightControls();
@@ -130,6 +133,7 @@ public final class AssembledShipEntity extends Entity {
     private long debrisSince = -1;
     private boolean triedFlight;
     private boolean transferringBlueprint;
+    private boolean controlReferenceLostOnLoad;
 
     public AssembledShipEntity(EntityType<? extends AssembledShipEntity> type, Level level) {
         super(type, level);
@@ -154,6 +158,7 @@ public final class AssembledShipEntity extends Entity {
         builder.define(ENGINES_ON, true);
         builder.define(IGNITED_NODES, new CompoundTag());
         builder.define(ENGINE_SETTINGS, new CompoundTag());
+        builder.define(CONTROL_REFERENCE, ShipControlReference.PILOT_SEAT);
     }
 
     @Nullable
@@ -1176,15 +1181,63 @@ public final class AssembledShipEntity extends Entity {
                 && canPilotFrom(assignedSeat(player)) && (!isProbePilot(player) || !hasPhysicalPilot());
     }
 
-    /** Rotates pilot axes (right, up, back) into ship axes. */
+    /** The selected node index, or -1 for the pilot's seat. */
+    public int controlReference() {
+        int node = entityData.get(CONTROL_REFERENCE);
+        return node >= 0 && ShipControlReference.isCandidate(design(), damagedParts(), node)
+                ? node : ShipControlReference.PILOT_SEAT;
+    }
+
+    boolean setControlReference(int node) {
+        if (node != ShipControlReference.PILOT_SEAT && !ShipControlReference.isCandidate(design(), damagedParts(), node)) {
+            return false;
+        }
+        // HOLD stores a target in ship axes. Changing the input axes leaves that target intact.
+        entityData.set(CONTROL_REFERENCE, node);
+        return true;
+    }
+
+    void clearInvalidControlReference() {
+        if (entityData.get(CONTROL_REFERENCE) != ShipControlReference.PILOT_SEAT
+                && controlReference() == ShipControlReference.PILOT_SEAT) {
+            setControlReference(ShipControlReference.PILOT_SEAT);
+            notifyControlReferenceLost();
+        }
+    }
+
+    void notifyControlReferenceLost() {
+        if (level() instanceof ServerLevel server) {
+            var message = Component.translatable("flight.blockspaceprogram.control_reference_lost");
+            for (var player : server.players()) {
+                if (player.getRootVehicle() == this || flight != null && flight.carries(player)) {
+                    player.displayClientMessage(message, true);
+                }
+            }
+        }
+    }
+
+    @Nullable
+    private ShipSeat pilotSeat() {
+        return getFirstPassenger() instanceof Player player && isPilot(player) ? assignedSeat(player) : null;
+    }
+
+    public int pilotSeatNode() {
+        var seat = pilotSeat();
+        return seat == null ? -1 : seat.node();
+    }
+
+    /** Rotates control axes (right, up, back) into ship axes. */
     public Quaterniond pilotToShipRotation() {
         var layout = design();
         if (layout == null) {
             return new Quaterniond();
         }
-        var seat = getFirstPassenger() instanceof Player player && isPilot(player)
-                ? assignedSeat(player) : closestAvailableSeat(null);
-        return seat == null ? new Quaterniond() : seat.rotationInShip(layout);
+        int reference = controlReference();
+        var seat = pilotSeat();
+        if (seat == null && reference == ShipControlReference.PILOT_SEAT) {
+            seat = closestAvailableSeat(null);
+        }
+        return ShipControlReference.rotation(layout, reference, seat);
     }
 
     boolean canPilotFrom(ShipSeat seat) {
@@ -1300,6 +1353,10 @@ public final class AssembledShipEntity extends Entity {
             if (flight != null) {
                 flight.tickControls();
             }
+            if (controlReferenceLostOnLoad) {
+                controlReferenceLostOnLoad = false;
+                notifyControlReferenceLost();
+            }
         }
     }
 
@@ -1398,6 +1455,16 @@ public final class AssembledShipEntity extends Entity {
             setRetractedLandingLegs(readRetractedLandingLegs(tag, source));
             debrisSince = tag.contains("DebrisSince") ? tag.getLong("DebrisSince") : -1;
         }
+        if (tag.contains(SAVED_CONTROL_REFERENCE, Tag.TAG_INT)) {
+            int savedNode = tag.getInt(SAVED_CONTROL_REFERENCE);
+            int node = source == null ? savedNode : source.index(savedNode);
+            controlReferenceLostOnLoad = node < 0 || !setControlReference(node);
+            if (controlReferenceLostOnLoad) {
+                LOGGER.warn("Ignoring unavailable control reference node {} for ship {}", savedNode, getUUID());
+            }
+        } else if (tag.contains(SAVED_CONTROL_REFERENCE)) {
+            LOGGER.warn("Ignoring invalid control reference for ship {}", getUUID());
+        }
     }
 
     @Override
@@ -1408,6 +1475,10 @@ public final class AssembledShipEntity extends Entity {
         tag.putByte("LaunchRotation", entityData.get(LAUNCH_ROTATION));
         if (owner != null) {
             tag.putUUID(SAVED_OWNER_TAG, owner);
+        }
+        int reference = controlReference();
+        if (reference != ShipControlReference.PILOT_SEAT) {
+            tag.putInt(SAVED_CONTROL_REFERENCE, reference);
         }
         if (bodyId != null) {
             tag.putUUID("FlightBody", bodyId);

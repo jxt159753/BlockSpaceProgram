@@ -24,6 +24,11 @@ public interface ShipFlightControl {
 
     boolean setEngine(int number, @Nullable Boolean enabled, @Nullable Integer limit);
 
+    /** Returns the one-based reference node number, or zero for the pilot's seat. */
+    int getControlReference();
+
+    boolean setControlReference(int number);
+
     void setAxes(double pitch, double yaw, double roll);
 
     void setRcs(boolean enabled);

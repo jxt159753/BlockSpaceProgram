@@ -1,5 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
+import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import java.util.List;
@@ -92,6 +93,15 @@ abstract class ShipPanelScreen extends Screen {
         graphics.fill(LEFT, TOP, right, bottom, 0xE9161D29);
         graphics.fill(LEFT, TOP, right, TOP + 2, 0xFF5E738B);
         graphics.drawString(font, title, LEFT + 7, TOP + 7, TEXT_COLOR);
+    }
+
+    static Component nodeName(@Nullable ShipDesign design, int index) {
+        if (design == null || index < 0 || index >= design.nodes().size()) {
+            return Component.empty();
+        }
+        var part = design.nodes().get(index).part();
+        return part == null ? text("hull", index + 1)
+                : part.name().orElseGet(() -> Component.translatable(BlockSpaceProgram.PART.get().getDescriptionId()));
     }
 
     static MutableComponent text(String key, Object... args) {
