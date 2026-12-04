@@ -300,7 +300,7 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
     private static Approach approach(DoubleFunction<Motion> ship, DoubleFunction<Motion> target, double from,
                                      double to, double radius) {
         DoubleUnaryOperator separation = t -> ship.apply(t).position().subtract(target.apply(t).position()).lengthSquared();
-        double time = OrbitalApproach.closestTime(separation, from, to, OrbitalApproach.SAMPLES);
+        double time = OrbitalApproach.closestTime(separation, from, to, OrbitalApproach.MAP_PREVIEW_SAMPLES);
         boolean contact = radius > 0 && separation.applyAsDouble(time) <= (radius + SURFACE_TOLERANCE)
                 * (radius + SURFACE_TOLERANCE);
         if (contact) {
