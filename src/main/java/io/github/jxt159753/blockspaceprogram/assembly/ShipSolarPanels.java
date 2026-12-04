@@ -1,46 +1,37 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
-import io.github.jxt159753.blockspaceprogram.assembly.ShipSolarPanel.Exposure;
 import io.github.jxt159753.blockspaceprogram.assembly.SolarPanelDeployment.Status;
-import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout.Cell;
 import java.util.BitSet;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Consumer;
-import java.util.function.DoubleFunction;
-import net.minecraft.core.BlockPos;
+import java.util.function.Supplier;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniondc;
-import org.joml.Vector3d;
-import org.joml.Vector3dc;
 
 /** Persistent targets and breakage with one transient deployment timeline per wing. */
 final class ShipSolarPanels {
+    private static final int REFRESH_TICKS = 20;
     private final List<ShipSolarPanel> mounts;
     private final int[] offsets;
-    private final Exposure[] exposure;
     private final double[] progress;
     private final BitSet deployed = new BitSet();
     private final BitSet broken = new BitSet();
+    private final SolarPanelPower rated = new SolarPanelPower();
+    private boolean powerChanged = true;
+    private long refreshAt = Long.MIN_VALUE;
+    private double generation;
 
-    ShipSolarPanels(ShipDesign design, Map<BlockPos, Cell> cells) {
+    ShipSolarPanels(ShipDesign design) {
         mounts = ShipSolarPanel.mounts(design);
         offsets = new int[design.nodes().size() + 1];
         for (int node = 0; node < design.nodes().size(); node++) {
             offsets[node + 1] = offsets[node] + design.nodes().get(node).solarPanels().size();
         }
-        exposure = new Exposure[mounts.size()];
         progress = new double[mounts.size()];
-        if (!mounts.isEmpty()) {
-            var grid = ShipSolarPanel.depth(design, cells);
-            for (var panel : mounts) {
-                exposure[panel.index()] = panel.exposure(grid);
-            }
-        }
     }
 
     void restore(BitSet savedDeployed, BitSet savedBroken) {
+        invalidatePower();
         broken.or(savedBroken.get(0, mounts.size()));
         for (var panel : mounts) {
             if (!broken.get(panel.index()) && savedDeployed.get(panel.node())) {
@@ -51,6 +42,7 @@ final class ShipSolarPanels {
     }
 
     void copyNode(ShipSolarPanels source, int from, int to) {
+        invalidatePower();
         int start = offsets[to];
         int count = offsets[to + 1] - start;
         int sourceStart = source.offsets[from];
@@ -80,6 +72,9 @@ final class ShipSolarPanels {
                 targets.set(panel.node());
                 if (deployed.get(panel.node()) != deploy) {
                     sound.accept(panel);
+                    if (progress[panel.index()] == 1) {
+                        invalidatePower();
+                    }
                 }
             }
         }
@@ -102,13 +97,18 @@ final class ShipSolarPanels {
             if ((target || progress[index] > 0) && pressure > panel.performance().maxDynamicPressure()) {
                 broken.set(index);
                 progress[index] = 0;
+                invalidatePower();
                 onBreak.accept(panel);
                 changed = true;
                 if (broken.nextClearBit(offsets[panel.node()]) >= offsets[panel.node() + 1]) {
                     deployed.clear(panel.node());
                 }
             } else {
-                progress[index] = SolarPanelDeployment.progress(progress[index], target, seconds, panel.performance().deployTime());
+                double before = progress[index];
+                progress[index] = SolarPanelDeployment.progress(before, target, seconds, panel.performance().deployTime());
+                if (before < 1 && progress[index] == 1) {
+                    invalidatePower();
+                }
             }
         }
         return changed;
@@ -128,55 +128,31 @@ final class ShipSolarPanels {
         return extended ? Status.DEPLOYED : Status.RETRACTED;
     }
 
-    boolean producing(BitSet damage) {
-        for (var panel : mounts) {
-            if (producing(panel, damage)) {
-                return true;
+    void invalidatePower() {
+        powerChanged = true;
+    }
+
+    boolean refreshDue(long tick) {
+        return !mounts.isEmpty() && (powerChanged || tick >= refreshAt);
+    }
+
+    void refresh(long tick, Quaterniondc orientation, BitSet damage, Supplier<Vec3> sunlight) {
+        if (powerChanged) {
+            rated.clear();
+            for (var panel : mounts) {
+                if (producing(panel, damage)) {
+                    rated.add(panel.normal().getAxis().ordinal(), panel.performance().power());
+                }
             }
+            powerChanged = false;
         }
-        return false;
+        Vec3 sun = rated.total() > 0 ? sunlight.get() : null;
+        generation = sun == null ? 0 : rated.fromSun(sun.x, sun.y, sun.z, orientation);
+        refreshAt = tick + REFRESH_TICKS;
     }
 
-    double power(@Nullable Vec3 sun, Quaterniondc orientation, BitSet damage) {
-        if (sun == null) {
-            return 0;
-        }
-        var local = orientation.transformInverse(new Vector3d(sun.x, sun.y, sun.z));
-        double power = 0;
-        for (var panel : mounts) {
-            if (producing(panel, damage)) {
-                var side = exposure[panel.index()];
-                double dot = normalComponent(panel, local);
-                power += panel.performance().power() * (dot < 0 ? -dot * side.negative() : dot * side.positive());
-            }
-        }
-        return power;
-    }
-
-    double averagePower(double from, double to, DoubleFunction<Vec3> sunlight, Quaterniondc orientation, BitSet damage) {
-        if (!producing(damage)) {
-            return 0;
-        }
-        var faces = new double[6];
-        for (var panel : mounts) {
-            if (producing(panel, damage)) {
-                exposure[panel.index()].addPower(panel, faces);
-            }
-        }
-        var local = new Vector3d();
-        return SolarPanelDeployment.averagePower(from, to, seconds -> directionalPower(faces, sunlight.apply(seconds), orientation, local));
-    }
-
-    private static double directionalPower(double[] faces, @Nullable Vec3 sun, Quaterniondc orientation, Vector3d local) {
-        if (sun == null) {
-            return 0;
-        }
-        orientation.transformInverse(local.set(sun.x, sun.y, sun.z));
-        return axisPower(faces, 0, local.x) + axisPower(faces, 1, local.y) + axisPower(faces, 2, local.z);
-    }
-
-    private static double axisPower(double[] faces, int axis, double component) {
-        return Math.abs(component) * faces[AeroProjection.Side.of(axis, component).ordinal()];
+    double generation() {
+        return generation;
     }
 
     private boolean working(ShipSolarPanel panel, BitSet damage) {
@@ -187,8 +163,4 @@ final class ShipSolarPanels {
         return deployed.get(panel.node()) && progress[panel.index()] == 1 && working(panel, damage);
     }
 
-    private static double normalComponent(ShipSolarPanel panel, Vector3dc sun) {
-        var normal = panel.normal();
-        return sun.get(normal.getAxis().ordinal()) * normal.getAxisDirection().getStep();
-    }
 }

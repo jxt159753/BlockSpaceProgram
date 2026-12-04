@@ -9,31 +9,37 @@ final class AssemblyHistory {
     private final Deque<Step> undo = new ArrayDeque<>();
     private final Deque<Step> redo = new ArrayDeque<>();
 
-    boolean record(ShipDesign before, ShipDesign after, String operation) {
-        if (before.equals(after)) {
-            return false;
+    @Nullable
+    AssemblyDesignPatch record(ShipDesign before, ShipDesign after, AssemblyDraft.Editor beforeEditor,
+            AssemblyDraft.Editor afterEditor, String operation) {
+        if (before.equals(after) && beforeEditor.equals(afterEditor)) {
+            return null;
         }
         if (undo.size() == MAX_STEPS) {
             undo.removeFirst();
         }
-        undo.addLast(new Step(before, after, operation));
+        var forward = AssemblyDesignPatch.between(before, after);
+        var backward = AssemblyDesignPatch.between(after, before);
+        undo.addLast(new Step(new Change(backward, beforeEditor), new Change(forward, afterEditor), operation));
         redo.clear();
-        return true;
+        return forward;
     }
 
-    ShipDesign undo(ShipDesign current) {
+    @Nullable
+    Change undo() {
         Step step = undo.pollLast();
         if (step == null) {
-            return current;
+            return null;
         }
         redo.addLast(step);
         return step.before();
     }
 
-    ShipDesign redo(ShipDesign current) {
+    @Nullable
+    Change redo() {
         Step step = redo.pollLast();
         if (step == null) {
-            return current;
+            return null;
         }
         undo.addLast(step);
         return step.after();
@@ -56,5 +62,7 @@ final class AssemblyHistory {
         return step == null ? "" : step.operation();
     }
 
-    private record Step(ShipDesign before, ShipDesign after, String operation) {}
+    record Change(AssemblyDesignPatch patch, AssemblyDraft.Editor editor) {}
+
+    private record Step(Change before, Change after, String operation) {}
 }

@@ -8,6 +8,7 @@ import com.mojang.serialization.Decoder;
 import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout.PartBox;
+import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
 import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import io.github.jxt159753.blockspaceprogram.part.Part;
@@ -45,7 +46,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.connection.ConnectionType;
 import org.jetbrains.annotations.Nullable;
 
-/** Blueprints start at their root command node. Flight layouts may also describe detached parts. */
+/** A ship layout, including blueprints and detached flight segments. */
 public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nullable SourceNodes sourceNodes) {
     // Keep the original blueprint part limit. Hull nodes have their own limit.
     public static final int MAX_PARTS = 36;
@@ -86,7 +87,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
     }
 
     public static final Codec<ShipDesign> CODEC = FLIGHT_CODEC.validate(design ->
-            design.withinAssemblyLimits() && design.hasBlueprintRoot() ? DataResult.success(design)
+            design.withinAssemblyLimits() && design.hasBlueprintOrigin() ? DataResult.success(design)
                     : DataResult.error(() -> "Invalid ship blueprint"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ShipDesign> STREAM_CODEC = streamCodec(MAX_PARTS, MAX_LINKS, MAX_STAGES);
@@ -183,7 +184,9 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
     }
 
     int flightLayoutBytes(RegistryAccess registries) {
-        var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), registries, ConnectionType.NEOFORGE);
+        // Each hull cell stores a long position and an int palette index.
+        int capacity = (int) Math.min(MAX_FLIGHT_LAYOUT_BYTES, 1024L + 12L * hullBlockCount());
+        var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(capacity), registries, ConnectionType.NEOFORGE);
         try {
             FLIGHT_STREAM_CODEC.encode(buffer, this);
             return buffer.readableBytes();
@@ -491,7 +494,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
 
     public record Link(Endpoint first, Endpoint second, boolean surface, boolean separable, int separationStage,
                        List<CutFace> cutFaces) {
-        private static final Codec<Link> FLIGHT_CODEC = RecordCodecBuilder.create(instance -> instance.group(
+        static final Codec<Link> FLIGHT_CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Endpoint.CODEC.fieldOf("first").forGetter(Link::first),
                 Endpoint.CODEC.fieldOf("second").forGetter(Link::second),
                 Codec.BOOL.optionalFieldOf("surface", false).forGetter(Link::surface),
@@ -588,12 +591,16 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
     }
 
     public boolean isValid() {
-        return withinAssemblyLimits() && hasBlueprintRoot() && isValidLayout();
+        return (hasHull() ? hasCommandNode() : !nodes.isEmpty() && nodes.getFirst().isCommandNode()) && isSaveableBlueprint();
+    }
+
+    public boolean isSaveableBlueprint() {
+        return withinAssemblyLimits() && hasBlueprintOrigin() && isValidLayout();
     }
 
     boolean withinAssemblyLimits() {
         boolean hasHull = hasHull();
-        return nodes.size() <= MAX_ASSEMBLY_NODES && partCount() <= MAX_PARTS && hullNodeCount() <= MAX_HULL_NODES
+        return nodes.size() <= MAX_ASSEMBLY_NODES && partCount() <= MAX_PARTS
                 && stageCount <= MAX_STAGES && links.size() <= (hasHull ? MAX_ASSEMBLY_NODE_LINKS : MAX_LINKS)
                 && (hasHull || nodes.stream().allMatch(node -> node.pose().valid()));
     }
@@ -602,16 +609,13 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
         return hasHull() ? MAX_MERGED_NODE_LINKS : MAX_MERGED_PART_LINKS;
     }
 
-    boolean hasCommandNode() {
+    public boolean hasCommandNode() {
         return nodes.stream().anyMatch(Node::isCommandNode);
     }
 
-    private boolean hasBlueprintRoot() {
-        if (hasHull()) {
-            // Hull layouts retain their whole-block origin and may include docking links.
-            return hasCommandNode();
-        }
-        return !nodes.isEmpty() && nodes.getFirst().pose().equals(PartPose.ROOT) && nodes.getFirst().isCommandNode()
+    private boolean hasBlueprintOrigin() {
+        // Hull layouts retain their whole-block origin and may include docking links.
+        return hasHull() || !nodes.isEmpty() && nodes.getFirst().pose().equals(PartPose.ROOT)
                 && links.stream().noneMatch(Link::docking);
     }
 
@@ -622,7 +626,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
                 || links.size() > maxFlightLinks() || stageCount < 1 || stageCount > MAX_MERGED_STAGES) {
             return false;
         }
-        Map<BlockPos, Node> hullCells = new HashMap<>();
+        Map<BlockPos, Node> hullCells = hulls == 1 && parts == 0 && links.isEmpty() ? null : new HashMap<>();
         for (Node node : nodes) {
             if (!node.hasGeometry() || !validStage(node.engineStage(), node.hasType(PartType.ENGINE))
                     || !validStage(node.parachuteStage(), node.hasType(PartType.PARACHUTE))) {
@@ -632,6 +636,9 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
                 if (node.pose().rotation() != PartPose.ROOT.rotation()
                         || !node.pose().position().equals(Vec3.atLowerCornerOf(node.hullOrigin()))) {
                     return false;
+                }
+                if (hullCells == null) {
+                    continue;
                 }
                 int before = hullCells.size();
                 BlockPos origin = node.hullOrigin();
@@ -650,7 +657,10 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
                 continue;
             }
             if (hulls != 0) {
-                for (BlockPos pos : PartBox.fromPart(node.part(), node.pose().origin(), node.pose().rotation()).coveredCells()) {
+                var occupied = node.part().proceduralTank().isPresent()
+                        ? ShipCollisionLayout.rasterize(node.part(), node.pose().origin(), node.pose().rotation()).keySet()
+                        : PartBox.fromPart(node.part(), node.pose().origin(), node.pose().rotation()).coveredCells();
+                for (BlockPos pos : occupied) {
                     if (hullCells.containsKey(pos)) {
                         return false;
                     }

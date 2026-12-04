@@ -90,9 +90,22 @@ public final class PartMeshRenderer {
         renderMesh(getMesh(part), poses, buffers, light);
     }
 
-    static void renderBlocks(PartBlockView blocks, PoseStack poses, MultiBufferSource buffers, int light) {
-        var mesh = getMesh(blocks, blocks.blocks().size(), (cutout, translucent) -> bakeBlocks(blocks, blocks.blocks(), cutout, translucent));
+    static void renderBlocks(PartBlockView blocks, Object meshKey, int blockCount, PoseStack poses,
+            MultiBufferSource buffers, int light) {
+        var mesh = getMesh(meshKey, blockCount, (cutout, translucent) -> bakeBlocks(blocks, blocks.blocks(), cutout, translucent));
         renderMesh(mesh, poses, buffers, light);
+    }
+
+    static boolean renderBlockPreview(BlockState state, PoseStack poses, MultiBufferSource buffers, int tint) {
+        var mesh = getMesh(state, 1, (cutout, translucent) -> {
+            var blocks = List.of(new HullBlock(BlockPos.ZERO, state));
+            bakeBlocks(new PartBlockView(blocks, 0, 1), blocks, cutout, translucent);
+        });
+        drawBuffered(mesh.cutout(), PLACEMENT_PREVIEW, poses.last(), buffers, LightTexture.FULL_BRIGHT,
+                OverlayTexture.NO_OVERLAY, tint);
+        drawBuffered(mesh.translucent(), PLACEMENT_PREVIEW, poses.last(), buffers, LightTexture.FULL_BRIGHT,
+                OverlayTexture.NO_OVERLAY, tint);
+        return mesh.cutout().length != 0 || mesh.translucent().length != 0;
     }
 
     static void renderHull(ShipDesign design, PoseStack poses, MultiBufferSource buffers, int light) {
@@ -113,13 +126,39 @@ public final class PartMeshRenderer {
     static void renderFairing(ShipDesign.Node node, PoseStack poses, MultiBufferSource buffers, int light) {
         var slices = node.fairingSlices();
         if (!slices.isEmpty()) {
-            var mesh = getMesh(slices, 0, (cutout, translucent) -> SmoothFairingMesh.bake(slices, cutout));
+            var mesh = fairingMesh(slices);
             var origin = node.pose().position();
             poses.pushPose();
             poses.translate(origin.x, origin.y, origin.z);
             renderMesh(mesh, poses, buffers, light);
             poses.popPose();
         }
+    }
+
+    static void renderHullPreview(ShipDesign design, PoseStack poses, MultiBufferSource buffers, int tint) {
+        var appearance = hullAppearance(design);
+        drawPreview(hullMesh(design, appearance.covered()), poses, buffers, tint);
+        for (var tank : appearance.tanks().shells()) {
+            var shell = tank.shell();
+            poses.pushPose();
+            poses.translate(shell.axis().x(), shell.baseY(), shell.axis().z());
+            drawPreview(smoothTankMesh(shell), poses, buffers, tint);
+            poses.popPose();
+        }
+        for (var node : design.nodes()) {
+            var slices = node.fairingSlices();
+            if (!slices.isEmpty()) {
+                var origin = node.pose().position();
+                poses.pushPose();
+                poses.translate(origin.x, origin.y, origin.z);
+                drawPreview(fairingMesh(slices), poses, buffers, tint);
+                poses.popPose();
+            }
+        }
+    }
+
+    private static Mesh fairingMesh(List<SmoothFairingHulls.Slice> slices) {
+        return getMesh(slices, 0, (cutout, translucent) -> SmoothFairingMesh.bake(slices, cutout));
     }
 
     static void renderSmoothTanks(SmoothTankHulls.Layout tanks, PoseStack poses, MultiBufferSource buffers,
@@ -135,8 +174,11 @@ public final class PartMeshRenderer {
 
     static void renderSmoothTank(Shell shell, PoseStack poses, MultiBufferSource buffers, int light) {
         // The tank sprites are opaque. This path writes depth and keeps the Iris entity lightmap.
-        var mesh = getMesh(shell, 0, (cutout, translucent) -> SmoothTankMesh.bake(shell, cutout));
-        renderMesh(mesh, poses, buffers, light);
+        renderMesh(smoothTankMesh(shell), poses, buffers, light);
+    }
+
+    private static Mesh smoothTankMesh(Shell shell) {
+        return getMesh(shell, 0, (cutout, translucent) -> SmoothTankMesh.bake(shell, cutout));
     }
 
     static HandoffHull bakeHandoffHull(ShipDesign design) {
@@ -195,8 +237,15 @@ public final class PartMeshRenderer {
     record HullAppearance(SmoothTankHulls.Layout tanks, Set<BlockPos> covered, @Nullable AABB fairingBounds) {}
 
     static void renderShell(RevolvedShell shell, PoseStack poses, MultiBufferSource buffers, int light) {
-        var mesh = getMesh(shell, 0, (cutout, translucent) -> ShellMesh.bake(shell, cutout));
-        renderMesh(mesh, poses, buffers, light);
+        renderMesh(shellMesh(shell), poses, buffers, light);
+    }
+
+    static void renderShellPreview(RevolvedShell shell, PoseStack poses, MultiBufferSource buffers, int tint) {
+        drawPreview(shellMesh(shell), poses, buffers, tint);
+    }
+
+    private static Mesh shellMesh(RevolvedShell shell) {
+        return getMesh(shell, 0, (cutout, translucent) -> ShellMesh.bake(shell, cutout));
     }
 
     private static void renderMesh(Mesh mesh, PoseStack poses, MultiBufferSource buffers, int light) {

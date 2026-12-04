@@ -2,7 +2,6 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.function.DoubleUnaryOperator;
 
 /** Shared timeline and accordion geometry in a wing's extension/normal plane. */
 public final class SolarPanelDeployment {
@@ -40,23 +39,6 @@ public final class SolarPanelDeployment {
     private static double ease(double progress) {
         double t = Math.clamp(progress, 0, 1);
         return t * t * (3 - 2 * t);
-    }
-
-    public static double averagePower(double from, double to, DoubleUnaryOperator sample) {
-        int count = sampleCount(from, to);
-        double average = 0;
-        for (int i = 0; i < count; i++) {
-            average += sample.applyAsDouble(sampleTime(from, to, i, count)) / count;
-        }
-        return average;
-    }
-
-    public static int sampleCount(double from, double to) {
-        return to > from ? Math.clamp((int) Math.ceil((to - from) / 10), 1, 64) : 0;
-    }
-
-    public static double sampleTime(double from, double to, int index, int count) {
-        return from + (index + 0.5) * ((to - from) / count);
     }
 
     public record Section(double along, double normal, double angle, double length) {}

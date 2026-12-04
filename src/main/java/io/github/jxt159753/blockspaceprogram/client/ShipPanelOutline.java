@@ -14,12 +14,12 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Quaternionf;
 
 /** Renders the selected node bounds in the moving Sable plot. */
-final class FuelTransferOutline {
-    private FuelTransferOutline() {}
+final class ShipPanelOutline {
+    private ShipPanelOutline() {}
 
-    static void render(RenderLevelStageEvent event, FuelTransferScreen screen) {
+    static void render(RenderLevelStageEvent event, ShipPanelScreen screen) {
         var game = Minecraft.getInstance();
-        var ship = screen.ship();
+        var ship = screen.ship;
         var design = ship.design();
         if (design == null || !screen.hasCurrentDesign() || game.player == null || game.player.getVehicle() != ship) {
             return;
@@ -29,7 +29,7 @@ final class FuelTransferOutline {
         if (plot == null || !(plot.getSubLevel() instanceof ClientSubLevel subLevel)) {
             return;
         }
-        var source = screen.sourceNodes();
+        var source = screen.highlightedNodes();
         var target = screen.targetNodes();
         if (source.isEmpty() && target.isEmpty()) {
             return;

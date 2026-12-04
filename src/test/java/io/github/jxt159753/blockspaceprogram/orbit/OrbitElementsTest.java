@@ -30,7 +30,7 @@ public class OrbitElementsTest {
                 var position = orbit.stateAt(mu, time).position();
                 String name = fixture.get("name").getAsString();
                 assertEquals(name, 0, position.distanceTo(point), 0.01);
-                assertEquals(name, 0, orbit.positionSampler(mu).apply(time).distanceTo(point), 0.01);
+                assertEquals(name, 0, orbit.positionAt(mu, time).distanceTo(point), 0.01);
             }
         }
     }

@@ -1,31 +1,76 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
+import io.github.jxt159753.blockspaceprogram.part.Part;
+import io.github.jxt159753.blockspaceprogram.part.PartFixtures;
 import io.github.jxt159753.blockspaceprogram.part.PartSolarPanel;
+import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
+import net.minecraft.SharedConstants;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.Bootstrap;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.loading.LoadingModList;
+import org.joml.Quaterniond;
+import org.junit.BeforeClass;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public class SolarPanelTest {
     private static final double EPS = 1e-9;
     private static final PartSolarPanel.Performance DEFAULT = new PartSolarPanel.Performance(300, 3, 3, 2_000);
 
+    @BeforeClass
+    public static void bootstrap() {
+        SharedConstants.tryDetectVersion();
+        LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
+        Bootstrap.bootStrap();
+    }
+
     @Test
-    public void depthGridSeparatesTheTwoFacesAndWeightsPartialCells() {
-        var grid = new AeroProjection.Grid();
-        // A tank half a block wide shades the upper side of the first metre of the wing.
-        grid.addBox(0, 4, 0, 4, 4, 2, 0, 0);
-        var panel = new ShipSolarPanel(0, 0, new Vec3(0, 0.5, 0.5), Direction.EAST, Direction.UP, DEFAULT);
-        var exposure = panel.exposure(grid);
-        assertEquals(5.0 / 6, exposure.positive(), EPS);
-        assertEquals(1, exposure.negative(), EPS);
-        double[] power = new double[6];
-        exposure.addPower(panel, power);
-        assertEquals(250, power[AeroProjection.Side.POS_Y.ordinal()], EPS);
-        assertEquals(300, power[AeroProjection.Side.NEG_Y.ordinal()], EPS);
+    public void bothFacesProduceByIncidenceAndTheTankDoesNotShadeTheWing() {
+        var tankAbove = boxAt(new BlockPos(1, 1, 0));
+        for (var design : List.of(designWithWing(), designWithWing(tankAbove))) {
+            var panels = new ShipSolarPanels(design);
+            var deployed = new BitSet();
+            deployed.set(0);
+            panels.restore(deployed, new BitSet());
+            var damage = new BitSet();
+            var attitude = new Quaterniond();
+            panels.refresh(0, attitude, damage, () -> new Vec3(0, 1, 0));
+            assertEquals(300, panels.generation(), EPS);
+            panels.refresh(20, attitude, damage, () -> new Vec3(0, -1, 0));
+            assertEquals(300, panels.generation(), EPS);
+            panels.refresh(40, attitude, damage, () -> new Vec3(Math.sqrt(3) / 2, 0.5, 0));
+            assertEquals(150, panels.generation(), EPS);
+            panels.refresh(60, attitude, damage, () -> new Vec3(1, 0, 0));
+            assertEquals(0, panels.generation(), EPS);
+        }
+    }
+
+    @Test
+    public void previewChecksTheDeployedWingAndUsesUnobstructedRatings() {
+        var tankAbove = ShipSolarPanel.preview(designWithWing(boxAt(new BlockPos(1, 1, 0))));
+        assertTrue(tankAbove.conflicts().isEmpty());
+        assertEquals(300, tankAbove.bestPower(), EPS);
+
+        var tankInTheWing = ShipSolarPanel.preview(designWithWing(boxAt(new BlockPos(2, 0, 0))));
+        assertTrue(tankInTheWing.conflicts().get(0));
+        assertEquals(300, tankInTheWing.ratedPower(), EPS);
+        assertEquals(300, tankInTheWing.bestPower(), EPS);
+
+        var opposingWing = wingAt(new BlockPos(4, 0, 0), Direction.WEST);
+        var overlap = ShipSolarPanel.preview(designWithWing(opposingWing));
+        assertEquals(2, overlap.conflicts().cardinality());
+        assertEquals(600, overlap.bestPower(), EPS);
     }
 
     @Test
@@ -48,22 +93,64 @@ public class SolarPanelTest {
     }
 
     @Test
-    public void orbitPowerSamplesMidpointsAndCapsTheCount() {
+    public void refreshesOncePerSecondAndWhenWingsStartOrStopProducing() {
+        var panels = new ShipSolarPanels(designWithWing());
+        var damage = new BitSet();
+        var attitude = new Quaterniond();
         var calls = new AtomicInteger();
-        assertEquals(100.025, SolarPanelDeployment.averagePower(100, 100.05, seconds -> {
+        Supplier<Vec3> light = () -> {
             calls.incrementAndGet();
-            return seconds;
-        }), EPS);
-        assertEquals(1, calls.getAndSet(0));
-        assertEquals(50, SolarPanelDeployment.averagePower(0, 100, seconds -> {
-            calls.incrementAndGet();
-            return seconds;
-        }), EPS);
-        assertEquals(10, calls.getAndSet(0));
-        assertEquals(2_500, SolarPanelDeployment.averagePower(0, 5_000, seconds -> {
-            calls.incrementAndGet();
-            return seconds;
-        }), EPS);
-        assertEquals(64, calls.get());
+            return new Vec3(0, 1, 0);
+        };
+        panels.refresh(0, attitude, damage, light);
+        panels.request(true, damage, panel -> {});
+        panels.step(2.95, 0, damage, panel -> {});
+        assertFalse(panels.refreshDue(10));
+        assertEquals(0, panels.generation(), EPS);
+        panels.step(0.05, 0, damage, panel -> {});
+        assertTrue(panels.refreshDue(10));
+        panels.refresh(10, attitude, damage, light);
+        assertEquals(300, panels.generation(), EPS);
+        assertEquals(1, calls.get());
+        assertFalse(panels.refreshDue(29));
+        assertTrue(panels.refreshDue(30));
+        panels.refresh(30, attitude, damage, light);
+
+        panels.request(false, damage, panel -> {});
+        assertTrue(panels.refreshDue(30));
+        panels.refresh(30, attitude, damage, light);
+        assertEquals(0, panels.generation(), EPS);
+        assertEquals(2, calls.get());
+
+        panels.request(true, damage, panel -> {});
+        panels.refresh(30, attitude, damage, light);
+        assertEquals(300, panels.generation(), EPS);
+        assertTrue(panels.step(0.05, 2_001, damage, panel -> {}));
+        assertTrue(panels.refreshDue(31));
+        panels.refresh(31, attitude, damage, light);
+        assertEquals(0, panels.generation(), EPS);
+        assertEquals(3, calls.get());
+    }
+
+    private static ShipDesign designWithWing(ShipDesign.Node... extras) {
+        var nodes = new ArrayList<ShipDesign.Node>();
+        nodes.add(wingAt(BlockPos.ZERO, Direction.EAST));
+        nodes.addAll(List.of(extras));
+        return new ShipDesign(nodes, List.of(), 1);
+    }
+
+    private static ShipDesign.Node wingAt(BlockPos position, Direction facing) {
+        var box = PartFixtures.box(new BlockPos(1, 1, 1));
+        var mount = new PartSolarPanel(new Vec3(0.5 + 0.5 * facing.getStepX(), 0.5, 0.5),
+                facing, Direction.Axis.Y, DEFAULT);
+        var part = new Part(box.size(), box.properties(), box.centerOfMass(), box.inertia(), box.types(),
+                List.of(), List.of(), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(),
+                List.of(mount), Optional.empty());
+        return new ShipDesign.Node(part, new PartPose(position.multiply(4), PartPose.ROOT.rotation()), -1);
+    }
+
+    private static ShipDesign.Node boxAt(BlockPos position) {
+        return new ShipDesign.Node(PartFixtures.box(new BlockPos(1, 1, 1)),
+                new PartPose(position.multiply(4), PartPose.ROOT.rotation()), -1);
     }
 }

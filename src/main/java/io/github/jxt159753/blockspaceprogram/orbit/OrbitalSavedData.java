@@ -261,7 +261,6 @@ public final class OrbitalSavedData extends SavedData {
         }
         checkCharge.clear();
         var candidates = activeShips.iterator();
-        var previousConics = new HashMap<UUID, Orbit>();
         while (candidates.hasNext()) {
             UUID id = candidates.next();
             OrbitingShip ship = ships.get(id);
@@ -277,9 +276,6 @@ public final class OrbitalSavedData extends SavedData {
                 Orbit next = system.advance(ship.orbit(), from, to, (before, after) ->
                         crossings.add(ShipOrbitEvent.soiChanged(ship, registries, before, after)));
                 advanced = next == ship.orbit() ? ship : ship.withOrbit(next);
-                if (advanced != ship && charging.containsKey(id)) {
-                    previousConics.put(id, ship.orbit());
-                }
             }
             if (advanced != ship) {
                 ships.put(id, advanced);
@@ -291,21 +287,12 @@ public final class OrbitalSavedData extends SavedData {
         }
         double seconds = ticks / (double) TICKS_PER_SECOND;
         boolean publishCharge = fromTick / TICKS_PER_SECOND != orbitTicks / TICKS_PER_SECOND;
-        OrbitalSunlight.Samples sunlight = null;
         var batteries = charging.entrySet().iterator();
         while (seconds > 0 && batteries.hasNext()) {
             var entry = batteries.next();
             var ship = ships.get(entry.getKey());
             var snapshot = entry.getValue();
-            double solar = 0;
-            if (snapshot.hasSolarPower()) {
-                if (sunlight == null) {
-                    sunlight = new OrbitalSunlight.Samples(system, from, to);
-                }
-                var previous = previousConics.get(ship.id());
-                solar = previous == null ? sunlight.averagePower(snapshot, ship)
-                        : sunlight.averagePower(snapshot, ship, system.forecast(previous, from, to));
-            }
+            double solar = OrbitalSunlight.powerAt(system, ship, snapshot, to);
             if (solar == 0 && snapshot.propulsion().generation() == 0) {
                 continue;
             }
@@ -330,8 +317,7 @@ public final class OrbitalSavedData extends SavedData {
         var snapshot = OrbitalShipPropulsion.read(registries, shipData);
         double from = fromTick / (double) TICKS_PER_SECOND;
         double to = orbitSeconds();
-        double solar = snapshot != null && snapshot.hasSolarPower()
-                ? OrbitalSunlight.averagePower(system, snapshot, ship, from, to, system.forecast(ship.orbit(), from, to)) : 0;
+        double solar = snapshot == null ? 0 : OrbitalSunlight.maneuverPower(system, ship, snapshot, from, to);
         var burn = snapshot == null ? null : snapshot.startBurn(solar);
         BiConsumer<Orbit, Orbit> onCrossing = (before, after) -> {
             var remaining = burn == null ? new Propellant(0, 0) : new Propellant(burn.remainingFuel(), burn.remainingElectric());

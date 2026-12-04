@@ -55,8 +55,9 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
 
     static Optional<PartSummary> calculateHull(List<HullBlock> blocks,
             Function<BlockState, PartRcsThruster.Performance> rcsProfiles, Function<BlockState, TankWallProperties> tankWalls) {
+        var materialProperties = new HashMap<BlockState, BlockPartProperties>();
         List<BlockPartProperties> contributions = blocks.stream()
-                .map(block -> BlockPartProperties.get(block.state())).toList();
+                .map(block -> materialProperties.computeIfAbsent(block.state(), BlockPartProperties::get)).toList();
         boolean hasChamber = blocks.stream().anyMatch(block -> ModularEngines.isChamber(block.state()));
 
         double mass = 0;
@@ -116,11 +117,15 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
             return Optional.empty();
         }
 
-        Vec3 center = Vec3.ZERO;
+        double centerX = 0, centerY = 0, centerZ = 0;
         for (int i = 0; i < blocks.size(); i++) {
+            var pos = blocks.get(i).pos();
             double weight = mass == 0 ? 1.0 / blocks.size() : contributions.get(i).mass() / mass;
-            center = center.add(Vec3.atCenterOf(blocks.get(i).pos()).scale(weight));
+            centerX += (pos.getX() + 0.5) * weight;
+            centerY += (pos.getY() + 0.5) * weight;
+            centerZ += (pos.getZ() + 0.5) * weight;
         }
+        var center = new Vec3(centerX, centerY, centerZ);
 
         double xx = 0;
         double yy = 0;
@@ -130,10 +135,10 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
         double yz = 0;
         for (int i = 0; i < blocks.size(); i++) {
             double blockMass = contributions.get(i).mass();
-            Vec3 offset = Vec3.atCenterOf(blocks.get(i).pos()).subtract(center);
-            double x = offset.x;
-            double y = offset.y;
-            double z = offset.z;
+            var pos = blocks.get(i).pos();
+            double x = pos.getX() + 0.5 - centerX;
+            double y = pos.getY() + 0.5 - centerY;
+            double z = pos.getZ() + 0.5 - centerZ;
             // Each block contributes its unit-cube inertia plus the parallel-axis terms.
             xx += blockMass * (1.0 / 6.0 + y * y + z * z);
             yy += blockMass * (1.0 / 6.0 + x * x + z * z);

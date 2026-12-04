@@ -2,7 +2,6 @@ package io.github.jxt159753.blockspaceprogram.orbit;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import java.util.function.DoubleFunction;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -149,12 +148,9 @@ public record OrbitElements(double semiLatusRectum, double eccentricity, double 
                 axes.transform(-speed * (point.y() / radius), speed * (eccentricity + point.x() / radius)));
     }
 
-    DoubleFunction<Vec3> positionSampler(double mu) {
-        var axes = axes();
-        return seconds -> {
-            var point = planePosition(mu, seconds);
-            return axes.transform(point.x(), point.y());
-        };
+    Vec3 positionAt(double mu, double seconds) {
+        var point = planePosition(mu, seconds);
+        return axes().transform(point.x(), point.y());
     }
 
     private PlanePosition planePosition(double mu, double seconds) {

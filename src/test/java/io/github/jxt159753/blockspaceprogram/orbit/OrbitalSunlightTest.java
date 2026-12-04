@@ -1,6 +1,5 @@
 package io.github.jxt159753.blockspaceprogram.orbit;
 
-import io.github.jxt159753.blockspaceprogram.assembly.SolarPanelDeployment;
 import net.minecraft.world.phys.Vec3;
 import org.junit.Test;
 
@@ -39,7 +38,7 @@ public class OrbitalSunlightTest {
         int steps = (int) Math.ceil(PERIOD * 20);
         for (int i = 0; i < steps; i++) {
             double time = (i + 0.5) * PERIOD / steps;
-            if (OrbitalSunlight.inShadow(SYSTEM, SYSTEM.absoluteState(orbit, time).position(), time)) {
+            if (OrbitalSunlight.inShadow(SYSTEM, orbit, time)) {
                 dark++;
             }
         }
@@ -53,29 +52,35 @@ public class OrbitalSunlightTest {
     }
 
     @Test
-    public void theMoonCanCastAnEclipseOutsideItsOwnOrbit() {
+    public void onlyTheCenterOfTheOrbitCastsAnEclipse() {
         var system = OrbitalSystem.legacy();
-        var moon = system.bodyState(OrbitalSystem.MOON, 0).position();
-        assertTrue(OrbitalSunlight.inShadow(system, moon.add(0, -20_000, 0), 0));
-        assertFalse(OrbitalSunlight.inShadow(system, moon.add(0, 20_000, 0), 0));
+        var moon = system.body(OrbitalSystem.MOON);
+        var behindMoon = new Vec3(0, -100_000, 0);
+        var earthRelative = system.bodyState(moon.id(), 0).position().add(behindMoon);
+        var velocity = new Vec3(200, 0, 0);
+        var earthOrbit = new Orbit(EARTH.id(),
+                OrbitElements.fromState(EARTH.gravitationalParameter(), new OrbitalState(earthRelative, velocity), 0));
+        var moonOrbit = new Orbit(moon.id(),
+                OrbitElements.fromState(moon.gravitationalParameter(), new OrbitalState(behindMoon, velocity), 0));
+        assertFalse(OrbitalSunlight.inShadow(system, earthOrbit, 0));
+        assertTrue(OrbitalSunlight.inShadow(system, moonOrbit, 0));
     }
 
     @Test
-    public void highestWarpKeepsFleetChargeWithinFivePercentOfOneSecondSteps() {
+    public void endOfTickSamplingAtAHundredTimesWarpMatchesOneSecondSteps() {
         double reference = 0;
         double sampled = 0;
         double maximum = 0;
         for (int ship = 0; ship < 50; ship++) {
             var orbit = circular(ship * 2 * Math.PI / 50);
             double full = 0;
-            // A midpoint per second is the reference integration for a fixed 300 W orientation.
-            for (int second = 0; second < 7_200; second++) {
-                full += watts(orbit, second + 0.5);
+            for (int second = 1; second <= 7_200; second++) {
+                full += watts(orbit, second);
             }
             double warped = 0;
-            for (int from = 0; from < 7_200; from += 5_000) {
-                int to = Math.min(from + 5_000, 7_200);
-                warped += SolarPanelDeployment.averagePower(from, to, time -> watts(orbit, time)) * (to - from);
+            // At 100×, each real tick advances five orbital seconds.
+            for (int to = 5; to <= 7_200; to += 5) {
+                warped += watts(orbit, to) * 5;
             }
             reference += full;
             sampled += warped;
@@ -83,7 +88,7 @@ public class OrbitalSunlightTest {
         }
         System.out.printf("Fleet charge: %.4f%% aggregate error, %.4f%% max ship error%n",
                 100 * Math.abs(sampled - reference) / reference, 100 * maximum);
-        assertEquals(reference, sampled, reference * 0.05);
+        assertTrue(maximum <= 0.05);
     }
 
     private static Orbit circular(double phase) {
@@ -91,6 +96,6 @@ public class OrbitalSunlightTest {
     }
 
     private static double watts(Orbit orbit, double seconds) {
-        return OrbitalSunlight.inShadow(SYSTEM, SYSTEM.absoluteState(orbit, seconds).position(), seconds) ? 0 : 300;
+        return OrbitalSunlight.inShadow(SYSTEM, orbit, seconds) ? 0 : 300;
     }
 }

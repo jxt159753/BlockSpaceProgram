@@ -1,9 +1,12 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor;
+import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor.Operation;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyMenu;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.Action;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking;
+import io.github.jxt159753.blockspaceprogram.assembly.BlueprintInsertion;
 import io.github.jxt159753.blockspaceprogram.assembly.HullFairings;
 import io.github.jxt159753.blockspaceprogram.assembly.Interstage;
 import io.github.jxt159753.blockspaceprogram.assembly.PartPose;
@@ -14,6 +17,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipServerConfig;
 import io.github.jxt159753.blockspaceprogram.assembly.StagePerformance;
 import io.github.jxt159753.blockspaceprogram.facility.Facility;
 import io.github.jxt159753.blockspaceprogram.part.ParachutePerformance;
+import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
 import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartTooltips;
 import java.util.ArrayList;
@@ -33,6 +37,8 @@ import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -65,6 +71,21 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     private int hullRevision;
     private boolean canToggleFairings;
     private boolean canToggleInterstages;
+    private boolean canEditHull;
+    private boolean hullTools = true;
+    private Operation blockOperation = Operation.PLACE;
+    private Scope blockScope = Scope.SINGLE;
+    private Direction blockDirection = Direction.NORTH;
+    private DyeColor blockColor = DyeColor.WHITE;
+    @Nullable private AssemblyHullEditor.Request previewRequest;
+    @Nullable private AssemblyHullEditor.Plan previewPlan;
+    private int previewRevision = -1;
+    private ItemStack previewBrush = ItemStack.EMPTY;
+    private boolean inserting;
+    private Direction insertionFace = Direction.UP;
+    @Nullable private Component messageBeforeInsertion;
+    @Nullable private BlueprintInsertion.Source insertionSource;
+    @Nullable private CheckedInsertion checkedInsertion;
     private int inventoryTop;
     private int stageScroll;
     private int selectedSlot = -1;
@@ -81,6 +102,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     private Button removeStage;
     private Button save;
     private Button load;
+    @Nullable private Button insert;
     private Button undo;
     private Button redo;
     @Nullable
@@ -128,12 +150,14 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         }
         addStage = button(width - LEFT - 39, TOOLS_Y, 18, "plus", "add_stage", () -> edit(Action.ADD_STAGE, -1, -1));
         removeStage = button(width - LEFT - 19, TOOLS_Y, 19, "minus", "remove_stage", () -> edit(Action.REMOVE_STAGE, -1, -1));
+        var connection = minecraft.getConnection();
+        canEditHull = !menu.isWorldAssembly() && connection != null
+                && NetworkRegistry.hasChannel(connection, AssemblyNetworking.HullEdit.TYPE.id());
+        canToggleFairings = (menu.isHullPreview() || canEditHull) && connection != null
+                && NetworkRegistry.hasChannel(connection, AssemblyNetworking.ToggleFairing.TYPE.id());
+        canToggleInterstages = (menu.isHullPreview() || canEditHull) && connection != null
+                && NetworkRegistry.hasChannel(connection, AssemblyNetworking.ToggleInterstage.TYPE.id());
         if (menu.isWorldAssembly()) {
-            var connection = minecraft.getConnection();
-            canToggleFairings = menu.isHullPreview() && connection != null
-                    && NetworkRegistry.hasChannel(connection, AssemblyNetworking.ToggleFairing.TYPE.id());
-            canToggleInterstages = menu.isHullPreview() && connection != null
-                    && NetworkRegistry.hasChannel(connection, AssemblyNetworking.ToggleInterstage.TYPE.id());
             assemble = button(LEFT, height - LEFT - 20, viewWidth, "world_assemble", "world_assemble_tip",
                     this::assemble);
             assemble.active = !menu.design().nodes().isEmpty();
@@ -141,25 +165,66 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         }
 
         int toolWidth = (viewWidth - 6) / 4;
-        modeButton = button(LEFT, TOOLS_Y, toolWidth, "stack", "mode_tip", () -> {
-            stackMode = !stackMode;
-            sourceIndex = 0;
+        boolean blockTools = usesHullTools();
+        modeButton = button(LEFT, TOOLS_Y, toolWidth, "stack", blockTools ? "hull_mode_tip" : "mode_tip", () -> {
+            if (inserting) {
+                stopInsertion();
+            } else if (usesHullTools()) {
+                blockOperation = Operation.values()[(blockOperation.ordinal() + 1) % Operation.values().length];
+            } else {
+                stackMode = !stackMode;
+                sourceIndex = 0;
+            }
         });
-        sourceButton = button(LEFT + toolWidth + 2, TOOLS_Y, toolWidth, "source_button", "source_tip", () -> sourceIndex++);
-        turnButton = button(LEFT + (toolWidth + 2) * 2, TOOLS_Y, toolWidth, "turn_button", "turn_tip", () -> turns = (turns + 1) % 4);
+        sourceButton = button(LEFT + toolWidth + 2, TOOLS_Y, toolWidth, "source_button",
+                blockTools ? "hull_scope_tip" : "source_tip", () -> {
+                    if (inserting) {
+                        insertionFace = Direction.values()[(insertionFace.ordinal() + 1) % Direction.values().length];
+                    } else if (usesHullTools()) {
+                        blockScope = Scope.values()[(blockScope.ordinal() + 1) % Scope.values().length];
+                    } else {
+                        sourceIndex++;
+                    }
+                });
+        turnButton = button(LEFT + (toolWidth + 2) * 2, TOOLS_Y, toolWidth, "turn_button",
+                blockTools ? "hull_direction_tip" : "turn_tip", () -> {
+                    if (inserting || !usesHullTools()) {
+                        turns = (turns + 1) % 4;
+                    } else if (blockOperation == Operation.PAINT) {
+                        blockColor = DyeColor.byId((blockColor.getId() + 1) % DyeColor.values().length);
+                    } else {
+                        blockDirection = Direction.values()[(blockDirection.ordinal() + 1) % Direction.values().length];
+                    }
+                });
         symmetryButton = button(LEFT + (toolWidth + 2) * 3, TOOLS_Y, toolWidth, "symmetry_button", "symmetry_tip",
                 () -> symmetry = symmetry == 4 ? 1 : symmetry * 2);
         int blueprintX = Math.max(LEFT + INVENTORY_COLUMNS * SLOT + 8, stageLeft);
         int blueprintWidth = width - LEFT - blueprintX;
-        var connection = minecraft.getConnection();
         boolean canGenerateTank = connection != null
                 && NetworkRegistry.hasChannel(connection, AssemblyNetworking.GenerateTank.TYPE.id());
-        save = button(blueprintX, inventoryTop, blueprintWidth, "save", "save_tip", () -> edit(Action.SAVE, selectedSlot, -1));
-        load = button(blueprintX, inventoryTop + (canGenerateTank ? 18 : 24), blueprintWidth, "load", "load_tip",
-                () -> edit(Action.LOAD, selectedSlot, -1));
+        boolean canInsert = connection != null
+                && NetworkRegistry.hasChannel(connection, AssemblyNetworking.BlueprintInsert.TYPE.id());
+        save = button(blueprintX, inventoryTop, blueprintWidth, "save", "save_tip",
+                () -> {
+                    stopInsertion();
+                    edit(menu.confirmingOverwrite(selectedSlot) ? Action.OVERWRITE : Action.SAVE, selectedSlot, -1);
+                });
+        int loadWidth = canInsert ? (blueprintWidth - 2) / 2 : blueprintWidth;
+        int loadY = inventoryTop + (canGenerateTank ? 18 : 24);
+        load = button(blueprintX, loadY, loadWidth, "load", "load_tip", () -> {
+            stopInsertion();
+            edit(Action.LOAD, selectedSlot, -1);
+        });
+        if (canInsert) {
+            insert = button(blueprintX + loadWidth + 2, loadY, blueprintWidth - loadWidth - 2, "insert", "insert_tip",
+                    this::startInsertion);
+        }
         if (canGenerateTank) {
             save.setHeight(16);
             load.setHeight(16);
+            if (insert != null) {
+                insert.setHeight(16);
+            }
             button(blueprintX, inventoryTop + 36, blueprintWidth, "procedural_tank", "procedural_tank_tip",
                     () -> minecraft.setScreen(new ProceduralTankScreen(this))).setHeight(16);
         }
@@ -191,30 +256,41 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         ShipDesign design = menu.design();
-        if (hullRevision != menu.revision()) {
-            viewport.showHull(design, menu.isHullPreview(), menu.noseObstructions());
-            hullRevision = menu.revision();
-        }
+        refreshHull(design);
         if (design != shownDesign) {
             updateStages(design);
         }
-        Part part = selectedPart();
+        var blueprint = selectedInsertion();
+        boolean blockTools = !inserting && usesHullTools();
+        Part part = inserting || blockTools ? null : selectedPart();
         var source = source(part);
         boolean world = menu.isWorldAssembly();
         var frame = viewport.frame(design);
         var hover = viewport.pick(frame, design, mouseX, mouseY);
-        boolean showPorts = !world && stackMode;
+        boolean showPorts = !world && !inserting && !blockTools && stackMode;
         int marker = showPorts && hover != null ? viewport.stackMarker(design, hover, frame) : -1;
-        var request = world ? null : request(design, hover, source, marker);
+        var request = world || inserting || blockTools ? null : request(design, hover, source, marker);
         var preview = request == null || part == null ? null : ShipPlacement.place(design, part, request);
         List<ShipDesign.Node> incoming = previewNodes(design, part, preview);
-        String placementError = preview == null ? null : preview.error();
-        if (!world && hover != null && request == null) {
+        Component placementError = preview == null || preview.error() == null ? null : text(preview.error());
+        var blockRequest = blockTools && viewport.contains(mouseX, mouseY) ? blockRequest(design, hover) : null;
+        var blockPlan = blockRequest == null || !showsBlockPreview() ? null : blockPreview(blockRequest);
+        if (blockPlan != null && blockPlan.error() != null) {
+            placementError = blockPlan.error();
+        }
+        if (!world && !inserting && !blockTools && hover != null && request == null) {
             if (stackMode && design.nodes().get(hover.node()).hull() != null) {
-                placementError = "hull_no_stack";
+                placementError = text("hull_no_stack");
             } else if (part != null) {
-                placementError = source == null ? "source" : "target";
+                placementError = text(source == null ? "source" : "target");
             }
+        }
+        InsertionAim aim = blueprint == null || !viewport.contains(mouseX, mouseY) ? null
+                : insertionAim(design, hover, frame, mouseX, mouseY);
+        var ghost = aim == null ? null : checkInsertion(blueprint, aim);
+        if (blueprint != null) {
+            placementError = !blueprint.design().hasHull() ? text("insert_requires_hull")
+                    : ghost == null ? null : ghost.preview().error();
         }
 
         graphics.fill(0, 0, width, height, 0xF4111721);
@@ -235,7 +311,8 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             graphics.drawString(font, hullCount, width - LEFT - font.width(hullCount), 13, hullOverLimit ? OVER_LIMIT : MUTED);
         }
         graphics.drawString(font, text("stages"), stageLeft + 1, TOOLS_Y + 6, WHITE);
-        viewport.render(graphics, frame, design, incoming, placementError == null, hover, showPorts, marker, !world && !stackMode);
+        viewport.render(graphics, frame, design, incoming, placementError == null, hover, showPorts, marker,
+                !world && (inserting ? aim != null && aim.onHull() : blockTools || !stackMode), blockPlan, ghost);
         drawStages(graphics, mouseX, mouseY);
         if (world) {
             double maximumMass = menu.maximumMass();
@@ -256,19 +333,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             }
         } else {
             drawInventory(graphics, mouseX, mouseY);
-            modeButton.setMessage(text(stackMode ? "stack" : "surface"));
-            if (source == null) {
-                sourceButton.setMessage(text("no_source"));
-            } else {
-                var direction = Component.translatable("direction.blockspaceprogram.short." + source.normal().getName());
-                if (source.marker() >= 0) {
-                    direction.append(" #" + (source.marker() + 1));
-                }
-                sourceButton.setMessage(direction);
-            }
-            sourceButton.active = source != null;
-            turnButton.setMessage(Component.literal(turns * 90 + "°"));
-            symmetryButton.setMessage(Component.literal(symmetry + "×"));
+            updatePlacementTools(blockTools, source);
             updateBlueprintButtons();
             updateHistoryButtons();
             if (clear != null) {
@@ -277,7 +342,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         }
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, AssemblyViewport.OVERLAY_Z);
-        drawViewportHints(graphics, design, hover, part, request, !incoming.isEmpty());
+        drawViewportHints(graphics, design, hover, part, request, !incoming.isEmpty() || blockPlan != null && !blockPlan.blocks().isEmpty());
         drawHullLegend(graphics);
         drawStatus(graphics, placementError);
         graphics.pose().popPose();
@@ -302,6 +367,13 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         }
     }
 
+    private void refreshHull(ShipDesign design) {
+        if (hullRevision != menu.revision()) {
+            viewport.showHull(design, menu.isHullPreview(), menu.noseObstructions());
+            hullRevision = menu.revision();
+        }
+    }
+
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {}
 
@@ -321,7 +393,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         int right = stageLeft - 6;
         int maxWidth = right - LEFT - 10;
         if (design.nodes().isEmpty() && !menu.isWorldAssembly() && !hasPreview) {
-            var lines = font.split(text("first_part"), maxWidth);
+            var lines = font.split(text(canEditHull ? "first_block" : "first_part"), maxWidth);
             int y = (viewTop + viewBottom - lines.size() * font.lineHeight) / 2;
             for (var line : lines) {
                 graphics.drawString(font, line, (LEFT + right - font.width(line)) / 2, y, WHITE);
@@ -381,19 +453,22 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         }
     }
 
-    private void drawStatus(GuiGraphics graphics, @Nullable String placementError) {
+    private void drawStatus(GuiGraphics graphics, @Nullable Component placementError) {
         Component status = menu.message();
         int color = MUTED;
         if (placementError != null) {
-            status = text(placementError);
+            status = placementError;
             color = 0xFFFFC28A;
+        } else if (inserting && (status == null || status == messageBeforeInsertion)) {
+            status = text("insert_controls");
         }
         if (!viewport.solar(shownDesign).conflicts().isEmpty()) {
             var warning = text("solar_panel_obstructed").copy().withColor(0xFFC28A);
             status = status == null ? warning : status.copy().append(" ").append(warning);
         }
         if (status == null) {
-            status = text(menu.isWorldAssembly() ? "world_camera_tip" : "camera_tip");
+            status = menu.isWorldAssembly() ? text("world_camera_tip")
+                    : usesHullTools() ? text("hull_controls", blockOperationName()) : text("camera_tip");
         }
         var lines = font.split(status, width - 2 * LEFT);
         int lineHeight = font.lineHeight;
@@ -667,8 +742,70 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         ItemStack selected = selectedStack();
         boolean blueprint = selected.is(BlockSpaceProgram.SHIP_BLUEPRINT.get());
         boolean saved = blueprint && selected.has(BlockSpaceProgram.SHIP_DESIGN);
-        save.active = blueprint && !saved && !menu.design().nodes().isEmpty();
-        load.active = saved;
+        boolean overwrite = saved && canEditHull;
+        boolean confirm = overwrite && menu.confirmingOverwrite(selectedSlot);
+        save.setMessage(text(confirm ? "confirm_overwrite" : overwrite ? "overwrite" : "save"));
+        save.setTooltip(Tooltip.create(text(overwrite ? "overwrite_tip" : "save_tip")));
+        save.active = blueprint && (!saved || overwrite) && !menu.design().nodes().isEmpty() && !menu.hullUpdatePending();
+        load.active = saved && !menu.hullUpdatePending();
+        if (insert != null) {
+            insert.active = load.active;
+        }
+    }
+
+    private void startInsertion() {
+        if (menu.design().nodes().isEmpty()) {
+            edit(Action.LOAD, selectedSlot, -1);
+        } else {
+            inserting = true;
+            insertionFace = Direction.UP;
+            turns = 0;
+            messageBeforeInsertion = menu.message();
+        }
+    }
+
+    private void stopInsertion() {
+        inserting = false;
+        insertionSource = null;
+        checkedInsertion = null;
+        messageBeforeInsertion = null;
+    }
+
+    @Nullable
+    private BlueprintInsertion.Source selectedInsertion() {
+        if (!inserting) {
+            return null;
+        }
+        var blueprint = selectedStack().get(BlockSpaceProgram.SHIP_DESIGN);
+        if (blueprint == null || menu.design().nodes().isEmpty()) {
+            stopInsertion();
+            return null;
+        }
+        if (insertionSource == null || insertionSource.design() != blueprint) {
+            insertionSource = new BlueprintInsertion.Source(blueprint);
+            checkedInsertion = null;
+        }
+        return insertionSource;
+    }
+
+    private InsertionAim insertionAim(ShipDesign design, @Nullable AssemblyViewport.Hit hit, AssemblyViewport.Frame frame,
+            double mouseX, double mouseY) {
+        boolean onHull = hit != null && design.nodes().get(hit.node()).hull() != null;
+        var face = onHull ? hit.normal() : insertionFace.getOpposite();
+        var target = onHull ? hit.block() : BlockPos.containing(viewport.mousePoint(frame, mouseX, mouseY)).relative(face.getOpposite());
+        return new InsertionAim(new BlueprintInsertion.Request(target, face, insertionFace, turns, symmetry), onHull);
+    }
+
+    private AssemblyViewport.Insertion checkInsertion(BlueprintInsertion.Source source, InsertionAim aim) {
+        int limit = BlockSpaceProgram.maxHullBlocks();
+        int revision = menu.revision();
+        if (checkedInsertion == null || checkedInsertion.revision() != revision || checkedInsertion.limit() != limit
+                || !checkedInsertion.aim().equals(aim)) {
+            var preview = BlueprintInsertion.preview(menu.hullGrid(), source, aim.request(), aim.onHull(), limit,
+                    minecraft.level.registryAccess());
+            checkedInsertion = new CheckedInsertion(revision, limit, aim, new AssemblyViewport.Insertion(source.design(), preview));
+        }
+        return checkedInsertion.ghost();
     }
 
     private void updateHistoryButtons() {
@@ -704,6 +841,86 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         return sources.isEmpty() ? null : sources.get(Math.floorMod(sourceIndex, sources.size()));
     }
 
+    private boolean usesHullTools() {
+        return canEditHull && hullTools;
+    }
+
+    private Component blockOperationName() {
+        return text("hull_tool_" + blockOperation.name().toLowerCase(Locale.ROOT));
+    }
+
+    private void updatePlacementTools(boolean blockTools, @Nullable ShipPlacement.Source source) {
+        if (inserting) {
+            modeButton.setMessage(text("cancel_insert"));
+            modeButton.setTooltip(Tooltip.create(text("cancel_insert_tip")));
+            sourceButton.setMessage(Component.translatable("direction.blockspaceprogram.short." + insertionFace.getName()));
+            sourceButton.setTooltip(Tooltip.create(text("insert_face_tip")));
+            sourceButton.active = true;
+            turnButton.setMessage(Component.literal(turns * 90 + "°"));
+            turnButton.setTooltip(Tooltip.create(text("insert_turn_tip")));
+            turnButton.active = true;
+            symmetryButton.active = true;
+        } else if (blockTools) {
+            boolean paint = blockOperation == Operation.PAINT;
+            boolean direction = blockOperation == Operation.ROTATE || blockOperation == Operation.PLACE || blockOperation == Operation.REPLACE;
+            modeButton.setMessage(blockOperationName());
+            modeButton.setTooltip(Tooltip.create(text("hull_mode_tip")));
+            sourceButton.setMessage(blockScope.label());
+            sourceButton.setTooltip(Tooltip.create(text("hull_scope_tip")));
+            sourceButton.active = paint || blockOperation == Operation.ROTATE || blockOperation == Operation.SHAPE;
+            turnButton.setMessage(paint ? Component.translatable("color.minecraft." + blockColor.getName())
+                    : Component.translatable("direction.blockspaceprogram.short." + blockDirection.getName()));
+            turnButton.setTooltip(Tooltip.create(text(paint ? "hull_color_tip" : "hull_direction_tip")));
+            turnButton.active = paint || direction;
+            symmetryButton.active = blockOperation == Operation.PLACE || blockOperation == Operation.REPLACE;
+        } else {
+            modeButton.setMessage(text(stackMode ? "stack" : "surface"));
+            modeButton.setTooltip(Tooltip.create(text("mode_tip")));
+            if (source == null) {
+                sourceButton.setMessage(text("no_source"));
+            } else {
+                var direction = Component.translatable("direction.blockspaceprogram.short." + source.normal().getName());
+                if (source.marker() >= 0) {
+                    direction.append(" #" + (source.marker() + 1));
+                }
+                sourceButton.setMessage(direction);
+            }
+            sourceButton.setTooltip(Tooltip.create(text("source_tip")));
+            sourceButton.active = source != null;
+            turnButton.setMessage(Component.literal(turns * 90 + "°"));
+            turnButton.setTooltip(Tooltip.create(text("turn_tip")));
+            turnButton.active = true;
+            symmetryButton.active = true;
+        }
+        symmetryButton.setMessage(Component.literal(symmetry + "×"));
+    }
+
+    @Nullable
+    private AssemblyHullEditor.Request blockRequest(ShipDesign design, @Nullable AssemblyViewport.Hit hit) {
+        if (hit == null || design.nodes().get(hit.node()).hull() == null) {
+            return design.nodes().isEmpty() && blockOperation == Operation.PLACE
+                    ? new AssemblyHullEditor.Request(blockOperation, BlockPos.ZERO, Direction.UP, blockDirection,
+                            blockScope, blockColor, symmetry) : null;
+        }
+        return new AssemblyHullEditor.Request(blockOperation, hit.block(), hit.normal(), blockDirection, blockScope, blockColor, symmetry);
+    }
+
+    private boolean showsBlockPreview() {
+        return blockOperation == Operation.PLACE || blockOperation == Operation.REPLACE || blockOperation == Operation.EXTRUDE;
+    }
+
+    private AssemblyHullEditor.Plan blockPreview(AssemblyHullEditor.Request request) {
+        var brush = selectedStack();
+        if (previewPlan == null || previewRevision != menu.revision() || !request.equals(previewRequest)
+                || !ItemStack.isSameItemSameComponents(previewBrush, brush)) {
+            previewRequest = request;
+            previewRevision = menu.revision();
+            previewBrush = brush.copy();
+            previewPlan = menu.hullGrid().plan(request, brush, BlockSpaceProgram.maxHullBlocks());
+        }
+        return previewPlan;
+    }
+
     @Nullable
     private ShipPlacement.Request request(ShipDesign design, @Nullable AssemblyViewport.Hit hit,
             @Nullable ShipPlacement.Source source, int marker) {
@@ -723,6 +940,10 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (inserting && keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            stopInsertion();
+            return true;
+        }
         if (undo != null && (modifiers & GLFW.GLFW_MOD_CONTROL) != 0
                 && (keyCode == GLFW.GLFW_KEY_Z || keyCode == GLFW.GLFW_KEY_Y)) {
             updateHistoryButtons();
@@ -731,6 +952,12 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             if (button.active) {
                 button.onPress();
             }
+            return true;
+        }
+        if (canEditHull && modifiers == 0 && keyCode >= GLFW.GLFW_KEY_1 && keyCode <= GLFW.GLFW_KEY_7) {
+            stopInsertion();
+            blockOperation = Operation.values()[keyCode - GLFW.GLFW_KEY_1];
+            hullTools = true;
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
@@ -744,12 +971,17 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             int slot = slotAt(x, y);
             if (slot >= 0) {
+                stopInsertion();
                 selectedSlot = slot;
                 sourceIndex = 0;
                 turns = 0;
                 Part part = selectedPart();
                 if (part != null) {
+                    hullTools = false;
                     stackMode = part.connectors().stream().anyMatch(connector -> connector.kind().isStack());
+                } else if (selectedStack().getItem() instanceof BlockItem) {
+                    hullTools = true;
+                    blockOperation = Operation.PLACE;
                 }
                 updateBlueprintButtons();
                 return true;
@@ -784,11 +1016,23 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             }
             if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && !menu.isWorldAssembly()) {
                 ShipDesign design = menu.design();
+                refreshHull(design);
                 var frame = viewport.frame(design);
                 var hit = viewport.pick(frame, design, x, y);
-                if (hasShiftDown()) {
+                var blueprint = selectedInsertion();
+                if (blueprint != null) {
+                    var aim = insertionAim(design, hit, frame, x, y);
+                    if (!menu.hullUpdatePending() && checkInsertion(blueprint, aim).preview().error() == null) {
+                        menu.requestBlueprintInsertion(selectedSlot, aim.request());
+                    }
+                } else if (hasShiftDown()) {
                     if (hit != null) {
                         edit(Action.REMOVE, hit.node(), -1);
+                    }
+                } else if (usesHullTools()) {
+                    var request = blockRequest(design, hit);
+                    if (request != null) {
+                        menu.requestHullEdit(selectedSlot, request);
                     }
                 } else {
                     Part part = selectedPart();
@@ -885,7 +1129,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     private void edit(Action action, int index, int stage) {
         if (menu.isHullPreview()) {
             menu.editHullStages(action, index, stage);
-        } else {
+        } else if (!menu.hullUpdatePending()) {
             PacketDistributor.sendToServer(new AssemblyNetworking.Edit(menu.containerId, menu.revision(), action, index, stage));
         }
     }
@@ -907,6 +1151,10 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     private static String value(double value, int digits) {
         return Double.isFinite(value) ? String.format(Locale.ROOT, digits == 1 ? "%.1f" : "%.2f", value) : "—";
     }
+
+    private record InsertionAim(BlueprintInsertion.Request request, boolean onHull) {}
+
+    private record CheckedInsertion(int revision, int limit, InsertionAim aim, AssemblyViewport.Insertion ghost) {}
 
     private record StageAction(Action action, int index, int stage, Component label, @Nullable BlockPos fairing,
             @Nullable Axis direction) {

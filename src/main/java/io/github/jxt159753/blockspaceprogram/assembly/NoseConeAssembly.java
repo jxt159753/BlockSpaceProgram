@@ -25,6 +25,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -74,7 +75,8 @@ public final class NoseConeAssembly {
     }
 
     static Result attach(ShipDesign design, Map<BlockPos, BlockState> structure, Map<BlockPos, Integer> owners,
-            Set<BlockPos> absorbedNoses, int hullOffset, ServerLevel level, BlockPos origin) {
+            Set<BlockPos> absorbedNoses, int hullOffset, BlockPos origin, int maxHeight,
+            UnaryOperator<BlockPos> displayPosition, Obstructions obstructions) {
         var markers = structure.keySet().stream().filter(pos -> NoseConeBlock.isMarker(structure.get(pos))
                         && !absorbedNoses.contains(pos))
                 .collect(Collectors.toCollection(LinkedHashSet::new));
@@ -88,10 +90,9 @@ public final class NoseConeAssembly {
         var blocked = new HashSet<BlockPos>();
         Component error = null;
         Component warning = null;
-        var wrapping = WorldWrapping.in(level);
         for (var pos : markers) {
             var placement = new Placement(fits.get(pos).fit(), NoseConeBlock.appearance(structure.get(pos)));
-            var marker = wrapping.fold(pos).toShortString();
+            var marker = displayPosition.apply(pos).toShortString();
             Integer owner = owners.get(pos.below());
             if (owner == null || placement.fit().issue() == Issue.NO_SUPPORT) {
                 error = message("no_support", marker);
@@ -101,7 +102,7 @@ public final class NoseConeAssembly {
                 error = message("node_limit", ShipDesign.MAX_ASSEMBLY_NODES);
                 break;
             }
-            var shell = placement.shell(settings, level.getHeight());
+            var shell = placement.shell(settings, maxHeight);
             if (shell == null) {
                 error = message("size", marker);
                 continue;
@@ -112,7 +113,7 @@ public final class NoseConeAssembly {
                 warning = warning(placement.fit(), marker);
             }
             var cells = cells(node);
-            findObstructions(level, origin, wrapping, pos, node, cells, blocked);
+            obstructions.find(pos, node, cells, blocked);
             var parent = new Endpoint(hullOffset + owner, -1, Direction.UP,
                     nodes.get(hullOffset + owner).pose().localPoint(axis));
             links.add(new Link(parent, new Endpoint(nodes.size(), -1, Direction.DOWN, Vec3.ZERO), true, false, -1));
@@ -125,7 +126,7 @@ public final class NoseConeAssembly {
                 blocked.stream().sorted().limit(MAX_HIGHLIGHTS).toList(), error, warning);
     }
 
-    private static void findObstructions(ServerLevel level, BlockPos origin, WorldWrapping.XAxis wrapping,
+    static void findWorldObstructions(ServerLevel level, BlockPos origin, WorldWrapping.XAxis wrapping,
             BlockPos marker, Node node, Set<BlockPos> cells, Set<BlockPos> blocked) {
         if (cells.isEmpty()) {
             return;
@@ -200,6 +201,11 @@ public final class NoseConeAssembly {
 
     private static Component message(String key, Object... arguments) {
         return Component.translatable("nose_cones.blockspaceprogram." + key, arguments);
+    }
+
+    @FunctionalInterface
+    interface Obstructions {
+        void find(BlockPos marker, Node node, Set<BlockPos> cells, Set<BlockPos> blocked);
     }
 
     record Result(ShipDesign design, List<BlockPos> blocked, @Nullable Component error, @Nullable Component warning) {}

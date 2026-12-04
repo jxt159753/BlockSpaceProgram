@@ -71,6 +71,21 @@ public class ShipDockingTest {
     }
 
     @Test
+    public void mapsControlReferenceThroughDockingAndAReorderedSplit() {
+        int pilot = ShipControlReference.PILOT_SEAT;
+        int reference = ShipControlReference.merge(pilot, 2, 70);
+        assertEquals(72, reference);
+        assertEquals(5, ShipControlReference.merge(5, 2, 70));
+        assertEquals(pilot, ShipControlReference.merge(pilot, pilot, 70));
+
+        var retained = ShipDesign.indices(74, List.of(73, 70, 71, 72));
+        var detached = ShipDesign.indices(74, List.of(2, 0, 1));
+        assertEquals(3, ShipControlReference.remap(reference, retained));
+        assertEquals(pilot, ShipControlReference.remap(reference, detached));
+        assertEquals(pilot, ShipControlReference.remap(pilot, retained));
+    }
+
+    @Test
     public void capturesOnlyMatchingPortsWithinDistanceSpeedAndAngleLimits() {
         Port a = port(new Vec3(2, 1, 1), Direction.EAST, 8);
         Port b = port(new Vec3(0, 1, 1), Direction.WEST, 8);
@@ -325,13 +340,13 @@ public class ShipDockingTest {
         var a = new ShipFlightState(chain(65, 1), ShipPropellantData.EMPTY, bits(1, 63, 64, 200), 0);
         var b = new ShipFlightState(chain(67, 1), ShipPropellantData.EMPTY, bits(0, 64, 65), 0);
         var layout = chain(132, 2);
-        var merged = a.docked(layout, b, a.dockedDamage(b));
+        var merged = a.docked(layout, b, a.dockedDamage(b), ShipDockingState.EMPTY);
         assertEquals(bits(1, 63, 64, 65, 129, 130), merged.damagedParts());
         assertFalse(merged.isDamaged(2));
 
         var members = IntStream.iterate(131, node -> node >= 63, node -> node - 1).boxed().toList();
         var fragment = layout.subset(members, Set.of(), new BlockPos(131, 0, 0));
-        var separated = merged.fragment(fragment, members, ShipDesign.indices(132, members), 0);
+        var separated = merged.fragment(fragment, members, ShipDesign.indices(132, members), 0, ShipDockingState.EMPTY);
         assertEquals(bits(1, 2, 66, 67, 68), separated.damagedParts());
 
         var saved = new CompoundTag();
@@ -360,11 +375,12 @@ public class ShipDockingTest {
         state.updateHeating(new Vector3d(0, -1, 0), 1, 960, 2, 0.025);
         assertEquals(List.of(new ShipFlightState.DamagedNode(65, 0, null)), state.applyDamage());
         assertEquals(bits(65), state.damagedParts());
-        assertEquals(bits(65), state.withGraph(layout, 0).damagedParts());
+        assertEquals(bits(65), state.withGraph(layout, 0, ShipDockingState.EMPTY).damagedParts());
 
         var members = List.of(64, 65);
         var fragment = layout.subset(members, Set.of(), new BlockPos(64, 0, 0));
-        assertEquals(bits(1), state.fragment(fragment, members, ShipDesign.indices(nodes.size(), members), 0).damagedParts());
+        var fragmentState = state.fragment(fragment, members, ShipDesign.indices(nodes.size(), members), 0, ShipDockingState.EMPTY);
+        assertEquals(bits(1), fragmentState.damagedParts());
     }
 
     @Test

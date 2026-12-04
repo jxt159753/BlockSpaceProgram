@@ -2,7 +2,7 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 
 import static io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock.separationNormal;
 
-import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.part.FairingBaseBlock;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Endpoint;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Link;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
@@ -186,7 +186,7 @@ final class EnvelopeFairings {
     }
 
     private static boolean isBase(@Nullable BlockState state) {
-        return state != null && state.is(BlockSpaceProgram.FAIRING_BASE.get());
+        return state != null && state.getBlock() instanceof FairingBaseBlock;
     }
 
     static List<HullFairings.Group> groups(ShipDesign design) {

@@ -1,5 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
+import io.github.jxt159753.blockspaceprogram.part.PartEngine;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -43,7 +44,7 @@ public record StagePerformance(double deltaV, double thrustToWeight, double burn
                     parachuteArea += parachute.performance().dragArea();
                 }
                 charge += electric[index];
-                if (ShipFlightState.hasIgnited(node.engineStage(), stage)) {
+                if (ShipEngineIgnition.hasIgnited(index, node.engineStage(), stage, ShipDockingState.EMPTY)) {
                     addVacuumEngines(engines, tankGroup, node);
                 }
             }
@@ -106,11 +107,29 @@ public record StagePerformance(double deltaV, double thrustToWeight, double burn
 
     static void addVacuumEngines(VacuumPropulsion.Builder engines, int group, ShipDesign.Node node) {
         for (var engine : node.engines()) {
-            var direction = node.thrustDirection(engine);
-            var rating = engine.performance();
-            var thrust = new Vector3d(direction.x, direction.y, direction.z).mul(rating.thrust());
-            engines.addEngine(group, thrust, fuelFlow(rating.thrust(), rating.vacuumSpecificImpulse()), engine.electricPower());
+            addVacuumEngine(engines, group, node, engine, 1);
         }
+    }
+
+    static void addControlledVacuumEngines(VacuumPropulsion.Builder engines, int group, ShipDesign.Node node,
+            int index, boolean ignited, boolean damaged, ShipEngineSettings settings) {
+        var specs = node.engines();
+        for (int i = 0; i < specs.size(); i++) {
+            var setting = settings.get(index, i);
+            // The vacuum simulation tracks fuel and electricity depletion across the burn.
+            if (ShipEngineIgnition.status(ignited, damaged, setting, true, true, true) == ShipEngineControl.Status.WORKING) {
+                addVacuumEngine(engines, group, node, specs.get(i), setting.opening());
+            }
+        }
+    }
+
+    private static void addVacuumEngine(VacuumPropulsion.Builder engines, int group, ShipDesign.Node node,
+            PartEngine engine, double opening) {
+        var direction = node.thrustDirection(engine);
+        var rating = engine.performance();
+        double force = rating.thrust() * opening;
+        var thrust = new Vector3d(direction.x, direction.y, direction.z).mul(force);
+        engines.addEngine(group, thrust, fuelFlow(force, rating.vacuumSpecificImpulse()), engine.electricPower() * opening);
     }
 
     static double fuelCapacity(ShipDesign.Node node) {

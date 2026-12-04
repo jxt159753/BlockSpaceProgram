@@ -495,8 +495,11 @@ public final class OrbitalRegion {
         if (region == null) {
             return null;
         }
-        Vec3 absolute = system.absoluteState(region.reference, seconds).position().add(toInertial(position.subtract(region.origin)));
-        return OrbitalSunlight.inShadow(system, absolute, seconds) ? null : toLocal(OrbitalSunlight.SUN_DIRECTION);
+        var reference = region.reference;
+        var center = system.body(reference.center());
+        var relative = reference.elements().positionAt(center.gravitationalParameter(), seconds)
+                .add(toInertial(position.subtract(region.origin)));
+        return OrbitalSunlight.inShadow(center, relative) ? null : toLocal(OrbitalSunlight.SUN_DIRECTION);
     }
 
     private void track(Region region, Entity entity, boolean independent) {

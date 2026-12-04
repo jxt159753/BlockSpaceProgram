@@ -477,8 +477,7 @@ public final class OrbitalTimeWarp {
             if (node != null && node.seconds() < until) {
                 // The thrust path can bring the ship into the descent shell or the local physics region.
                 var propulsion = OrbitalShipPropulsion.read(server.registryAccess(), ship.shipData());
-                double solar = propulsion != null && propulsion.hasSolarPower()
-                        ? OrbitalSunlight.averagePower(system, propulsion, ship, from, until, system.forecast(ship.orbit(), from, until)) : 0;
+                double solar = propulsion == null ? 0 : OrbitalSunlight.maneuverPower(system, ship, propulsion, from, until);
                 var burn = propulsion == null ? null : propulsion.startBurn(solar);
                 long lastTick = Math.min(toTick, (long) Math.ceil(until * OrbitalSavedData.TICKS_PER_SECOND));
                 ManeuverBurn.advance(system, ship, node, burn, data.orbitTicks(), lastTick, forecast::advance);

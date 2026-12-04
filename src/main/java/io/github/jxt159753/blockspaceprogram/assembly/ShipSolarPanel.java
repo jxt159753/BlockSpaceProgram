@@ -1,7 +1,5 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
-import io.github.jxt159753.blockspaceprogram.assembly.AeroProjection.Grid;
-import io.github.jxt159753.blockspaceprogram.assembly.AeroProjection.Side;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout.Cell;
 import io.github.jxt159753.blockspaceprogram.part.PartSolarPanel;
@@ -18,8 +16,6 @@ import net.minecraft.world.phys.Vec3;
 /** A mount in ship coordinates. Its index is stable within one layout. */
 public record ShipSolarPanel(int node, int index, Vec3 root, Direction facing, Direction normal,
                              PartSolarPanel.Performance performance) {
-    private static final int SWEEP_STEPS = 24;
-
     public static List<ShipSolarPanel> mounts(ShipDesign design) {
         var mounts = new ArrayList<ShipSolarPanel>();
         for (int i = 0; i < design.nodes().size(); i++) {
@@ -51,39 +47,12 @@ public record ShipSolarPanel(int node, int index, Vec3 root, Direction facing, D
         return new AABB(root, tip).inflate(Math.abs(across.x), Math.abs(across.y), Math.abs(across.z));
     }
 
-    Exposure exposure(Grid depth) {
-        var positive = Side.of(normal.getAxis().ordinal(), normal.getAxisDirection().getStep());
-        var bounds = extendedBounds();
-        double plane = component(root, positive.axis);
-        double u0 = minimum(bounds, positive.uAxis);
-        double v0 = minimum(bounds, positive.vAxis);
-        double u1 = maximum(bounds, positive.uAxis);
-        double v1 = maximum(bounds, positive.vAxis);
-        var negative = Side.of(positive.axis, -positive.sign);
-        return new Exposure(depth.visibleFraction(positive, plane, u0, v0, u1, v1),
-                depth.visibleFraction(negative, plane, u0, v0, u1, v1));
+    private AABB deployedCollisionBounds() {
+        Vec3 thickness = normalVector().scale(SolarPanelDeployment.THICKNESS / 2);
+        return extendedBounds().inflate(Math.abs(thickness.x), Math.abs(thickness.y), Math.abs(thickness.z));
     }
 
-    static Grid depth(ShipDesign design, Map<BlockPos, Cell> collisionCells) {
-        var grid = new Grid();
-        for (var node : design.nodes()) {
-            if (node.hull() != null) {
-                var origin = node.hullOrigin();
-                node.hull().forEach((pos, material) -> {
-                    var cell = origin.offset(pos).multiply(4);
-                    grid.addBlock(cell.getX(), cell.getY(), cell.getZ(), 4, 0, 0);
-                });
-            }
-        }
-        collisionCells.forEach((pos, cell) -> {
-            var min = pos.multiply(4).offset(cell.min());
-            var span = cell.max().subtract(cell.min());
-            grid.addBox(min.getX(), min.getY(), min.getZ(), span.getX(), span.getY(), span.getZ(), 0, 0);
-        });
-        return grid;
-    }
-
-    static Map<BlockPos, Cell> collisionCells(ShipDesign design) {
+    private static Map<BlockPos, Cell> collisionCells(ShipDesign design) {
         var cells = new LinkedHashMap<BlockPos, Cell>();
         for (var node : design.nodes()) {
             if (node.part() != null) {
@@ -103,114 +72,33 @@ public record ShipSolarPanel(int node, int index, Vec3 root, Direction facing, D
         if (mounts.isEmpty()) {
             return new Preview(mounts, conflicts, 0, 0);
         }
-        var cells = collisionCells(design);
-        var grid = depth(design, cells);
         var solids = new ArrayList<AABB>();
         for (var node : design.nodes()) {
             if (node.hull() != null) {
                 node.hull().forEach((pos, material) -> solids.add(new AABB(node.hullOrigin().offset(pos))));
             }
         }
-        cells.forEach((pos, cell) -> solids.add(new AABB(
+        collisionCells(design).forEach((pos, cell) -> solids.add(new AABB(
                 Vec3.atLowerCornerOf(pos).add(Vec3.atLowerCornerOf(cell.min()).scale(0.25)),
                 Vec3.atLowerCornerOf(pos).add(Vec3.atLowerCornerOf(cell.max()).scale(0.25)))));
-        var sweeps = mounts.stream().map(ShipSolarPanel::sweep).toList();
-        double rated = 0;
-        var faces = new double[6];
+        var wings = mounts.stream().map(ShipSolarPanel::deployedCollisionBounds).toList();
+        var rated = new SolarPanelPower();
         for (var panel : mounts) {
             int index = panel.index();
-            var sweep = sweeps.get(index);
-            var mountCenter = panel.root().relative(panel.facing().getOpposite(), 0.5);
-            for (var solid : solids) {
-                if (sweep.bounds().intersects(solid) && !solid.contains(mountCenter)
-                        && sweep.sections().stream().anyMatch(section -> section.intersects(solid))) {
-                    conflicts.set(index);
-                    break;
-                }
+            var wing = wings.get(index);
+            if (solids.stream().anyMatch(wing::intersects)) {
+                conflicts.set(index);
             }
             for (int other = 0; other < index; other++) {
-                var neighbor = sweeps.get(other);
-                if (sweep.bounds().intersects(neighbor.bounds()) && overlap(sweep.sections(), neighbor.sections())) {
+                if (wing.intersects(wings.get(other))) {
                     conflicts.set(index);
                     conflicts.set(other);
                 }
             }
-            rated += panel.performance().power();
-            panel.exposure(grid).addPower(panel, faces);
+            rated.add(panel.normal().getAxis().ordinal(), panel.performance().power());
         }
-        double best = 0;
-        for (double power : faces) {
-            best = Math.max(best, power);
-        }
-        return new Preview(mounts, conflicts, rated, best);
+        return new Preview(mounts, conflicts, rated.total(), rated.best());
     }
-
-    private static boolean overlap(List<AABB> first, List<AABB> second) {
-        for (var section : first) {
-            for (var other : second) {
-                if (section.intersects(other)) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    private Sweep sweep() {
-        var sections = new ArrayList<AABB>();
-        var bounds = new AABB(root, root);
-        Vec3 forward = extension();
-        Vec3 up = normalVector();
-        Vec3 across = forward.cross(up).scale(0.5 - 1e-7);
-        for (int sample = 0; sample <= SWEEP_STEPS; sample++) {
-            for (var section : SolarPanelDeployment.sections(sample / (double) SWEEP_STEPS, length())) {
-                Vec3 center = root.add(forward.scale(section.along())).add(up.scale(section.normal()));
-                Vec3 axis = forward.scale(Math.cos(section.angle())).add(up.scale(Math.sin(section.angle())));
-                Vec3 longEdge = axis.scale(section.length() / 2);
-                Vec3 thick = axis.cross(across.normalize()).scale(SolarPanelDeployment.THICKNESS / 2);
-                var box = new AABB(center.subtract(longEdge), center.add(longEdge)).inflate(
-                        Math.abs(thick.x) + Math.abs(across.x), Math.abs(thick.y) + Math.abs(across.y),
-                        Math.abs(thick.z) + Math.abs(across.z));
-                sections.add(box);
-                bounds = bounds.minmax(box);
-            }
-        }
-        return new Sweep(bounds, sections);
-    }
-
-    private static double minimum(AABB box, int axis) {
-        return switch (axis) {
-            case 0 -> box.minX;
-            case 1 -> box.minY;
-            default -> box.minZ;
-        };
-    }
-
-    private static double maximum(AABB box, int axis) {
-        return switch (axis) {
-            case 0 -> box.maxX;
-            case 1 -> box.maxY;
-            default -> box.maxZ;
-        };
-    }
-
-    private static double component(Vec3 v, int axis) {
-        return switch (axis) {
-            case 0 -> v.x;
-            case 1 -> v.y;
-            default -> v.z;
-        };
-    }
-
-    record Exposure(double positive, double negative) {
-        void addPower(ShipSolarPanel panel, double[] faces) {
-            var side = Side.of(panel.normal().getAxis().ordinal(), panel.normal().getAxisDirection().getStep());
-            faces[side.ordinal()] += panel.performance().power() * positive;
-            faces[Side.of(side.axis, -side.sign).ordinal()] += panel.performance().power() * negative;
-        }
-    }
-
-    private record Sweep(AABB bounds, List<AABB> sections) {}
 
     public record Preview(List<ShipSolarPanel> mounts, BitSet conflicts, double ratedPower, double bestPower) {}
 }

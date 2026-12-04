@@ -58,6 +58,7 @@ public final class AssembledShipEntity extends Entity {
     private static final String AIR_DENSITY = "density";
     private static final String DYNAMIC_PRESSURE = "dynamic_pressure";
     private static final String NET_POWER = "net_power";
+    private static final String IGNITION = "nodes";
     public static final String SAVED_OWNER_TAG = "ShipOwner";
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int NO_SAVED_STAGE = -2;
@@ -65,6 +66,8 @@ public final class AssembledShipEntity extends Entity {
     private static final String SEATS = BlockSpaceProgram.MOD_ID + ":seats";
     private static final String LAST_SEAT = BlockSpaceProgram.MOD_ID + ":last_seat";
     private static final String DAMAGE = "DamagedParts";
+    private static final String SAVED_CONTROL_REFERENCE = "ControlReference";
+    private static final int CONTROL_REFERENCE_NOTICE_DELAY_TICKS = 2;
     private static final String RELEASED_PORTS = "released_docking_ports";
     private static final String TARGET_ATTITUDE = "target_attitude";
     private static final String ORBITAL_ATTITUDE = "orbital_attitude";
@@ -104,6 +107,12 @@ public final class AssembledShipEntity extends Entity {
             AssembledShipEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> ENGINES_ON = SynchedEntityData.defineId(
             AssembledShipEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<CompoundTag> IGNITED_NODES = SynchedEntityData.defineId(
+            AssembledShipEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    private static final EntityDataAccessor<CompoundTag> ENGINE_SETTINGS = SynchedEntityData.defineId(
+            AssembledShipEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    private static final EntityDataAccessor<Integer> CONTROL_REFERENCE = SynchedEntityData.defineId(
+            AssembledShipEntity.class, EntityDataSerializers.INT);
     private static final String MANEUVER_THROTTLE = "maneuver_throttle";
 
     private final ShipFlightControls flightControls = new ShipFlightControls();
@@ -117,6 +126,8 @@ public final class AssembledShipEntity extends Entity {
     private UUID bodyId;
     private ShipPropellantData savedPropellant = ShipPropellantData.EMPTY;
     private ShipDockingState docking = ShipDockingState.EMPTY;
+    @Nullable private CompoundTag engineSettingsTag;
+    private ShipEngineSettings engineSettings = ShipEngineSettings.EMPTY;
     @Nullable private ShipDesign portDesign;
     @Nullable private CompoundTag portStatus;
     private List<ShipDocking.Port> openPorts = List.of();
@@ -125,6 +136,7 @@ public final class AssembledShipEntity extends Entity {
     private long debrisSince = -1;
     private boolean triedFlight;
     private boolean transferringBlueprint;
+    private long controlReferenceNoticeAt = -1;
 
     public AssembledShipEntity(EntityType<? extends AssembledShipEntity> type, Level level) {
         super(type, level);
@@ -147,6 +159,9 @@ public final class AssembledShipEntity extends Entity {
         builder.define(FLIGHT_EFFECTS, new CompoundTag());
         builder.define(RCS_ENABLED, false);
         builder.define(ENGINES_ON, true);
+        builder.define(IGNITED_NODES, new CompoundTag());
+        builder.define(ENGINE_SETTINGS, new CompoundTag());
+        builder.define(CONTROL_REFERENCE, ShipControlReference.PILOT_SEAT);
     }
 
     @Nullable
@@ -292,16 +307,16 @@ public final class AssembledShipEntity extends Entity {
         }
     }
 
-    static Set<ShipDocking.PortKey> readReleasedPorts(HolderLookup.Provider registries, CompoundTag shipData,
+    static ShipDockingState readSavedDockingState(HolderLookup.Provider registries, CompoundTag shipData,
             @Nullable ShipDesign.SourceNodes source) {
         var saved = shipData.getCompound("NeoForgeData").get(DOCKING);
         if (saved == null) {
-            return Set.of();
+            return ShipDockingState.EMPTY;
         }
         var ops = registries.createSerializationContext(NbtOps.INSTANCE);
         var state = ShipDockingState.Serialization.CODEC.parse(ops, saved).resultOrPartial(error ->
                 LOGGER.warn("Ignoring invalid docking state in orbit: {}", error)).orElse(ShipDockingState.EMPTY);
-        return (source == null ? state : state.remap(source)).released();
+        return source == null ? state : state.remap(source);
     }
 
     public List<ShipDocking.Port> dockingPorts() {
@@ -503,6 +518,42 @@ public final class AssembledShipEntity extends Entity {
 
     public int activeStage() {
         return entityData.get(ACTIVE_STAGE);
+    }
+
+    static int readFlightStage(CompoundTag shipData) {
+        return shipData.contains("FlightStage") ? shipData.getInt("FlightStage") : NO_SAVED_STAGE;
+    }
+
+    /** Returns the synced stage-based ignition bits in design node order. */
+    public BitSet ignitedNodes() {
+        return BitSet.valueOf(entityData.get(IGNITED_NODES).getByteArray(IGNITION));
+    }
+
+    void setIgnitedNodes(BitSet ignited) {
+        var status = new CompoundTag();
+        if (!ignited.isEmpty()) {
+            status.putByteArray(IGNITION, ignited.toByteArray());
+        }
+        entityData.set(IGNITED_NODES, status);
+    }
+
+    public ShipEngineSettings engineSettings() {
+        var tag = entityData.get(ENGINE_SETTINGS);
+        if (tag != engineSettingsTag) {
+            engineSettings = ShipEngineSettings.read(tag, null);
+            engineSettingsTag = tag;
+        }
+        return engineSettings;
+    }
+
+    void setEngineSettings(ShipEngineSettings settings) {
+        if (settings != engineSettings()) {
+            var tag = new CompoundTag();
+            settings.write(tag);
+            entityData.set(ENGINE_SETTINGS, tag);
+            engineSettingsTag = entityData.get(ENGINE_SETTINGS);
+            engineSettings = settings;
+        }
     }
 
     public boolean isDebris() {
@@ -821,9 +872,13 @@ public final class AssembledShipEntity extends Entity {
     }
 
     void acceptFlightMode(ServerPlayer pilot, ShipFlightModeSelect selection) {
-        if (flight != null && isPilot(pilot) && (!isProbePilot(pilot) || flight.hasProbeControlPower())) {
+        if (flight != null && canSelectFlightMode(pilot, flight)) {
             flight.selectFlightMode(pilot, selection);
         }
+    }
+
+    boolean canSelectFlightMode(ServerPlayer pilot, SableShipFlight active) {
+        return isPilot(pilot) && (!isProbePilot(pilot) || active.hasProbeControlPower());
     }
 
     void acceptManeuverGuidance(ServerPlayer pilot, @Nullable ManeuverThrottle.Guidance guidance) {
@@ -1168,15 +1223,69 @@ public final class AssembledShipEntity extends Entity {
                 && canPilotFrom(assignedSeat(player)) && (!isProbePilot(player) || !hasPhysicalPilot());
     }
 
-    /** Rotates pilot axes (right, up, back) into ship axes. */
+    /** The selected node index, or -1 for the pilot's seat. */
+    public int controlReference() {
+        int node = entityData.get(CONTROL_REFERENCE);
+        return node >= 0 && ShipControlReference.isCandidate(design(), damagedParts(), node)
+                ? node : ShipControlReference.PILOT_SEAT;
+    }
+
+    boolean setControlReference(int node) {
+        if (node != ShipControlReference.PILOT_SEAT && !ShipControlReference.isCandidate(design(), damagedParts(), node)) {
+            return false;
+        }
+        // HOLD stores a target in ship axes. Changing the input axes leaves that target intact.
+        entityData.set(CONTROL_REFERENCE, node);
+        if (node != ShipControlReference.PILOT_SEAT) {
+            controlReferenceNoticeAt = -1;
+        }
+        return true;
+    }
+
+    void clearInvalidControlReference() {
+        if (entityData.get(CONTROL_REFERENCE) != ShipControlReference.PILOT_SEAT
+                && controlReference() == ShipControlReference.PILOT_SEAT) {
+            setControlReference(ShipControlReference.PILOT_SEAT);
+            queueControlReferenceLost();
+        }
+    }
+
+    void queueControlReferenceLost() {
+        // Passenger updates during a split display the vanilla mount prompt on the client.
+        controlReferenceNoticeAt = level().getGameTime() + CONTROL_REFERENCE_NOTICE_DELAY_TICKS;
+    }
+
+    private void notifyControlReferenceLost(ServerLevel server) {
+        var message = Component.translatable("flight.blockspaceprogram.control_reference_lost");
+        for (var player : server.players()) {
+            if (player.getRootVehicle() == this || flight != null && flight.carries(player)) {
+                player.displayClientMessage(message, true);
+            }
+        }
+    }
+
+    @Nullable
+    private ShipSeat pilotSeat() {
+        return getFirstPassenger() instanceof Player player && isPilot(player) ? assignedSeat(player) : null;
+    }
+
+    public int pilotSeatNode() {
+        var seat = pilotSeat();
+        return seat == null ? -1 : seat.node();
+    }
+
+    /** Rotates control axes (right, up, back) into ship axes. */
     public Quaterniond pilotToShipRotation() {
         var layout = design();
         if (layout == null) {
             return new Quaterniond();
         }
-        var seat = getFirstPassenger() instanceof Player player && isPilot(player)
-                ? assignedSeat(player) : closestAvailableSeat(null);
-        return seat == null ? new Quaterniond() : seat.rotationInShip(layout);
+        int reference = controlReference();
+        var seat = pilotSeat();
+        if (seat == null && reference == ShipControlReference.PILOT_SEAT) {
+            seat = closestAvailableSeat(null);
+        }
+        return ShipControlReference.rotation(layout, reference, seat);
     }
 
     boolean canPilotFrom(ShipSeat seat) {
@@ -1292,6 +1401,10 @@ public final class AssembledShipEntity extends Entity {
             if (flight != null) {
                 flight.tickControls();
             }
+            if (controlReferenceNoticeAt >= 0 && server.getGameTime() >= controlReferenceNoticeAt) {
+                controlReferenceNoticeAt = -1;
+                notifyControlReferenceLost(server);
+            }
         }
     }
 
@@ -1356,6 +1469,7 @@ public final class AssembledShipEntity extends Entity {
             });
         }
         setBlueprint(blueprint);
+        setEngineSettings(layout == null ? ShipEngineSettings.EMPTY : ShipEngineSettings.read(tag, layout));
         if (layout == null && tag.contains("Blueprint", Tag.TAG_COMPOUND)) {
             LOGGER.warn("Discarding ship {} with an invalid saved layout", getUUID());
         }
@@ -1378,7 +1492,12 @@ public final class AssembledShipEntity extends Entity {
             savedPropellant = ShipPropellantData.read(tag, source);
             milestones = ShipMilestoneProgress.read(tag);
             entityData.set(FLYING, true);
-            entityData.set(ACTIVE_STAGE, tag.contains("FlightStage") ? tag.getInt("FlightStage") : NO_SAVED_STAGE);
+            int savedStage = readFlightStage(tag);
+            entityData.set(ACTIVE_STAGE, savedStage);
+            if (layout != null) {
+                int stage = ShipFlightState.restoredStage(layout, savedStage);
+                setIgnitedNodes(ShipEngineIgnition.ignitedNodes(layout, stage, docking));
+            }
             var damage = readDamagedParts(tag);
             setDamagedParts(source == null ? damage : source.remap(damage));
             setRetractedLandingLegs(readRetractedLandingLegs(tag, source));
@@ -1386,6 +1505,16 @@ public final class AssembledShipEntity extends Entity {
                 setSolarPanels(readDeployedSolarPanels(tag, source), readBrokenSolarPanels(tag, layout));
             }
             debrisSince = tag.contains("DebrisSince") ? tag.getLong("DebrisSince") : -1;
+        }
+        if (tag.contains(SAVED_CONTROL_REFERENCE, Tag.TAG_INT)) {
+            int savedNode = tag.getInt(SAVED_CONTROL_REFERENCE);
+            int node = source == null ? savedNode : source.index(savedNode);
+            if (node < 0 || !setControlReference(node)) {
+                LOGGER.warn("Ignoring unavailable control reference node {} for ship {}", savedNode, getUUID());
+                queueControlReferenceLost();
+            }
+        } else if (tag.contains(SAVED_CONTROL_REFERENCE)) {
+            LOGGER.warn("Ignoring invalid control reference for ship {}", getUUID());
         }
     }
 
@@ -1398,9 +1527,14 @@ public final class AssembledShipEntity extends Entity {
         if (owner != null) {
             tag.putUUID(SAVED_OWNER_TAG, owner);
         }
+        int reference = controlReference();
+        if (reference != ShipControlReference.PILOT_SEAT) {
+            tag.putInt(SAVED_CONTROL_REFERENCE, reference);
+        }
         if (bodyId != null) {
             tag.putUUID("FlightBody", bodyId);
             (flight == null ? savedPropellant : flight.savePropellant()).write(tag);
+            engineSettings().write(tag);
             milestones.write(tag);
             tag.putLongArray(DAMAGE, entityData.get(DAMAGED_PARTS).getLongArray(DAMAGE));
             tag.putLongArray(RETRACTED_LEGS, entityData.get(FLIGHT_EFFECTS).getLongArray(RETRACTED_LEGS));

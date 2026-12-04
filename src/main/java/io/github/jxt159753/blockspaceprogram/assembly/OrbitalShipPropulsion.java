@@ -1,5 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
+import io.github.jxt159753.blockspaceprogram.part.PartSolarPanel;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Set;
@@ -29,10 +30,10 @@ public final class OrbitalShipPropulsion {
     private final BitSet damage;
     private final BitSet deployedPanels;
     private final BitSet brokenPanels;
-    private final boolean hasSolarPower;
-    private @Nullable ShipSolarPanels solarPanels;
+    private final SolarPanelPower solar = new SolarPanelPower();
 
-    private OrbitalShipPropulsion(CompoundTag shipData, ShipDesign design, int stage, ShipPropellantData saved, BitSet damage) {
+    private OrbitalShipPropulsion(CompoundTag shipData, ShipDesign design, int stage, ShipPropellantData saved,
+            BitSet damage, ShipDockingState docking) {
         this.shipData = shipData;
         this.design = design;
         this.damage = damage;
@@ -41,15 +42,17 @@ public final class OrbitalShipPropulsion {
         landingLegs = ShipLandingLegs.savedStatus(design, AssembledShipEntity.readRetractedLandingLegs(shipData, sourceNodes), damage);
         deployedPanels = AssembledShipEntity.readDeployedSolarPanels(shipData, sourceNodes);
         brokenPanels = AssembledShipEntity.readBrokenSolarPanels(shipData, design);
-        boolean solar = false;
         int panel = 0;
         for (int node = 0; node < design.nodes().size(); node++) {
-            for (var wing : design.nodes().get(node).solarPanels()) {
-                solar |= wing.performance().power() > 0 && deployedPanels.get(node) && !damage.get(node) && !brokenPanels.get(panel);
+            var part = design.nodes().get(node);
+            for (var wing : part.solarPanels()) {
+                if (deployedPanels.get(node) && !damage.get(node) && !brokenPanels.get(panel)) {
+                    var normal = part.pose().rotation().rotate(PartSolarPanel.positive(wing.axis()));
+                    solar.add(normal.getAxis().ordinal(), wing.performance().power());
+                }
                 panel++;
             }
         }
-        hasSolarPower = solar;
         int count = design.nodes().size();
         partFuel = new double[count];
         partElectric = new double[count];
@@ -58,6 +61,7 @@ public final class OrbitalShipPropulsion {
         double[] groupFuel = new double[count];
         var engines = new VacuumPropulsion.Builder(count);
         boolean hasCommand = design.hasCommandNode();
+        var settings = ShipEngineSettings.read(shipData, design);
         double dryMass = 0;
         double generation = 0;
         for (ShipDesign.Branch branch : design.tree(Set.of())) {
@@ -73,8 +77,9 @@ public final class OrbitalShipPropulsion {
             dryMass += node.dryMass();
             if (!damaged) {
                 generation += node.generatorPower();
-                if (hasCommand && ShipFlightState.hasIgnited(node.engineStage(), stage)) {
-                    StagePerformance.addVacuumEngines(engines, group, node);
+                if (hasCommand) {
+                    boolean ignited = ShipEngineIgnition.hasIgnited(index, node.engineStage(), stage, docking);
+                    StagePerformance.addControlledVacuumEngines(engines, group, node, index, ignited, false, settings);
                 }
             }
         }
@@ -106,14 +111,12 @@ public final class OrbitalShipPropulsion {
         if (design == null) {
             return null;
         }
-        int stage = shipData.contains("FlightStage") ? Math.min(shipData.getInt("FlightStage"), design.stageCount() - 1) : -2;
-        if (stage < -1) {
-            stage = ShipFlightState.initialStage(design);
-        }
+        int stage = ShipFlightState.restoredStage(design, AssembledShipEntity.readFlightStage(shipData));
         var source = design.sourceNodes();
         var damage = AssembledShipEntity.readDamagedParts(shipData);
+        var docking = AssembledShipEntity.readSavedDockingState(registries, shipData, source);
         return new OrbitalShipPropulsion(shipData, design, stage, ShipPropellantData.read(shipData, source),
-                source == null ? damage : source.remap(damage));
+                source == null ? damage : source.remap(damage), docking);
     }
 
     public VacuumPropulsion propulsion() {
@@ -129,7 +132,8 @@ public final class OrbitalShipPropulsion {
         }
         var groups = StagePerformance.tankGroups(design);
         var damage = ship.damagedParts();
-        int stage = ship.activeStage();
+        var ignited = ship.ignitedNodes();
+        var settings = ship.engineSettings();
         var engineGroups = new VacuumPropulsion.Builder(groups.length);
         double[] groupFuel = new double[groups.length];
         double dryMass = 0;
@@ -143,9 +147,8 @@ public final class OrbitalShipPropulsion {
                 double tank = StagePerformance.fuelCapacity(node);
                 groupFuel[groups[index]] += tank;
                 capacity += tank;
-                if (ShipFlightState.hasIgnited(node.engineStage(), stage)) {
-                    StagePerformance.addVacuumEngines(engineGroups, groups[index], node);
-                }
+                StagePerformance.addControlledVacuumEngines(engineGroups, groups[index], node, index, ignited.get(index),
+                        false, settings);
             }
         }
         if (!readFuelGroups(groupFuel, reading)) {
@@ -200,18 +203,11 @@ public final class OrbitalShipPropulsion {
     }
 
     public boolean hasSolarPower() {
-        return hasSolarPower;
+        return solar.total() > 0;
     }
 
     public double solarPower(@Nullable Vec3 sun, Quaterniondc orientation) {
-        if (!hasSolarPower || sun == null) {
-            return 0;
-        }
-        if (solarPanels == null) {
-            solarPanels = new ShipSolarPanels(design, ShipSolarPanel.collisionCells(design));
-            solarPanels.restore(deployedPanels, brokenPanels);
-        }
-        return solarPanels.power(sun, orientation, damage);
+        return sun == null ? 0 : solar.fromSun(sun.x, sun.y, sun.z, orientation);
     }
 
     public ShipFlightControl.Power power(double demand, double solarPower) {
@@ -225,7 +221,7 @@ public final class OrbitalShipPropulsion {
     }
 
     public boolean canCharge() {
-        if (propulsion.generation() > 0 || hasSolarPower) {
+        if (propulsion.generation() > 0 || hasSolarPower()) {
             for (int index = 0; index < partElectric.length; index++) {
                 if (partElectric[index] < electricCapacity[index]) {
                     return true;

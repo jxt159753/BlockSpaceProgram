@@ -272,6 +272,8 @@ public final class SableShipFlight implements ShipFlightControl {
             return;
         }
         ship.setDamagedParts(state.damagedParts());
+        ship.clearInvalidControlReference();
+        refreshSolarPower(ship.level().getGameTime());
 
         // Several Sable substeps can damage nodes in a single game tick.
         var batch = flights.explosions.computeIfAbsent(ship, ignored -> new ShipExplosionBatch());
@@ -337,7 +339,7 @@ public final class SableShipFlight implements ShipFlightControl {
             throw new IllegalArgumentException("A flying ship needs positive dry mass");
         }
         var state = new ShipFlightState(design, ShipPropellantData.EMPTY, new BitSet(), ShipFlightState.initialStage(design),
-                ShipLandingLegs.nodes(design));
+                ship.dockingState(), ShipLandingLegs.nodes(design));
         var origin = new Vector3d(ship.getX(), ship.getY(), ship.getZ());
         var rotation = new Quaterniond(PartPose.orientation(ship.launchRotation())).normalize();
         var flight = spawn(ship, level, design, state, origin, rotation);
@@ -484,8 +486,9 @@ public final class SableShipFlight implements ShipFlightControl {
 
     private static ShipFlightState savedState(AssembledShipEntity ship, ShipDesign design, ShipPropellantData savedPropellant,
             int savedStage) {
-        int stage = savedStage < -1 ? ShipFlightState.initialStage(design) : Math.min(savedStage, design.stageCount() - 1);
-        var state = new ShipFlightState(design, savedPropellant, ship.damagedParts(), stage, ship.retractedLandingLegs());
+        int stage = ShipFlightState.restoredStage(design, savedStage);
+        var state = new ShipFlightState(design, savedPropellant, ship.damagedParts(), stage, ship.dockingState(),
+                ship.retractedLandingLegs(), ship.engineSettings());
         state.solarPanels().restore(ship.deployedSolarPanels(), ship.brokenSolarPanels());
         return state;
     }
@@ -648,14 +651,11 @@ public final class SableShipFlight implements ShipFlightControl {
     /** Account for orbital time that passed while the Sable solver was paused. */
     public static void chargePausedPhysics(ServerLevel level, double from, double to) {
         var flights = LEVELS.get(level);
-        if (flights != null) {
+        if (flights != null && to > from) {
             for (var flight : flights.active.values()) {
                 if (flight.isActive()) {
-                    var pose = flight.body.subLevel().logicalPose();
-                    var center = vec(pose.position());
                     var state = flight.state;
-                    state.setSolarGeneration(state.solarPanels().averagePower(from, to,
-                            seconds -> sunlight.direction(flight.ship, center, seconds), pose.orientation(), state.damagedParts()));
+                    flight.sampleSolarPower(level.getGameTime(), to);
                     state.charge(state.generation(), to - from);
                     flight.syncStatus(false);
                 }
@@ -1491,7 +1491,8 @@ public final class SableShipFlight implements ShipFlightControl {
         if (source != null) {
             damage = source.remap(damage);
         }
-        var ports = ShipDocking.openPorts(design, damage, AssembledShipEntity.readReleasedPorts(registries, shipData, source));
+        var docking = AssembledShipEntity.readSavedDockingState(registries, shipData, source);
+        var ports = ShipDocking.openPorts(design, damage, docking.released());
         if (ports.isEmpty()) {
             return null;
         }
@@ -1655,7 +1656,49 @@ public final class SableShipFlight implements ShipFlightControl {
 
     @Override
     public FuelTransfer.Reading fuelStatus() {
-        return state.fuelTransfer().reading(state.remainingDeltaV(ship.design(), mass()));
+        return state.fuelTransfer().reading(state.remainingDeltaV(mass()));
+    }
+
+    @Override
+    public ShipEngineControl.Reading engineReading() {
+        var subLevel = body.subLevel();
+        var massData = subLevel.getMassTracker();
+        var origin = body.plotOrigin();
+        var center = new Vector3d(massData.getCenterOfMass()).sub(origin.getX(), origin.getY(), origin.getZ());
+        var level = subLevel.getLevel();
+        double control = probePower();
+        var jets = controls.rcsEnabled() && !dampsUnattended(state.wheelTorque())
+                ? state.attitudeRcs(level.getServer().getTickCount(), center, control) : AttitudeRateController.JetTorque.NONE;
+        double gravity = gravityAt(PlanetFlightProperties.in(level), subLevel.logicalPose().position()).length();
+        return state.engineReading(controls.enginesOn(), control, massData.getMass(), gravity, center, ship.pilotToShipRotation(), jets);
+    }
+
+    @Override
+    public boolean setEngine(int number, @Nullable Boolean enabled, @Nullable Integer limit) {
+        return configureEngines(state.fuelTransfer().layout(),
+                List.of(new ShipEngineControl.Change(ShipEngineControl.Target.ENGINE, number, enabled, limit)));
+    }
+
+    boolean configureEngines(long layout, List<ShipEngineControl.Change> changes) {
+        if (!isActive() || !state.configureEngines(layout, changes)) {
+            return false;
+        }
+        ship.setEngineSettings(state.engineSettings());
+        return true;
+    }
+
+    @Override
+    public int getControlReference() {
+        return ship.controlReference() + 1;
+    }
+
+    @Override
+    public boolean setControlReference(int number) {
+        return isActive() && number >= 0 && ship.setControlReference(number - 1);
+    }
+
+    boolean configureControlReference(long layout, int number) {
+        return layout == state.fuelTransfer().layout() && setControlReference(number);
     }
 
     @Override
@@ -2034,6 +2077,9 @@ public final class SableShipFlight implements ShipFlightControl {
         boolean damp = dampsUnattended(state.wheelTorque());
         var mode = controls.effectiveAttitudeMode(damp);
         var power = state.power();
+        if (newFlightState || ship.activeStage() != state.stage()) {
+            ship.setIgnitedNodes(state.ignitedNodes());
+        }
         ship.setFlightStatus((float) state.remainingFuel(), power.stored(), state.stage(),
                 controls.rcsEnabled() && !damp, mode);
         ship.setNetPower(power.net());
@@ -2041,6 +2087,7 @@ public final class SableShipFlight implements ShipFlightControl {
         if (newFlightState) {
             ship.setRetractedLandingLegs(state.landingLegs().retracted());
             syncSolarPanels();
+            ship.setEngineSettings(state.engineSettings());
         }
         long tick = ship.level().getGameTime();
         ship.setDockingFlightStatus(mode, rendezvousTarget, aligningPorts,
@@ -2164,8 +2211,21 @@ public final class SableShipFlight implements ShipFlightControl {
         if (!isActive() || !state.solarPanels().request(deployed, state.damagedParts(), panel -> solarPanelSound(panel, sound))) {
             return false;
         }
+        refreshSolarPower(ship.level().getGameTime());
         syncSolarPanels();
         return true;
+    }
+
+    private void refreshSolarPower(long tick) {
+        if (state.solarPanels().refreshDue(tick)) {
+            sampleSolarPower(tick, orbitClock.applyAsLong(body.subLevel().getLevel().getServer()) / 20.0);
+        }
+    }
+
+    private void sampleSolarPower(long tick, double orbitSeconds) {
+        var pose = body.subLevel().logicalPose();
+        state.solarPanels().refresh(tick, pose.orientation(), state.damagedParts(),
+                () -> sunlight.direction(ship, vec(pose.position()), orbitSeconds));
     }
 
     private void syncSolarPanels() {
@@ -2558,8 +2618,8 @@ public final class SableShipFlight implements ShipFlightControl {
         var level = body.subLevel().getLevel();
         int offset = primary.layout.nodes().size();
         var layout = plan.layout;
-        var next = spawn(ship, level, layout, state.docked(layout, other.state, plan.damage), vector(worldPoint(Vec3.ZERO)),
-                primary.motion.orientation());
+        var next = spawn(ship, level, layout, state.docked(layout, other.state, plan.damage, plan.docking),
+                vector(worldPoint(Vec3.ZERO)), primary.motion.orientation());
         try {
             var subLevel = next.body.subLevel();
             var center = subLevel.logicalPose().position();
@@ -2589,8 +2649,10 @@ public final class SableShipFlight implements ShipFlightControl {
         var existing = riders();
         var standing = hullRiders(primary.layout);
         var incomingStanding = other.hullRiders(incoming.layout);
+        int reference = ShipControlReference.merge(ship.controlReference(), other.ship.controlReference(), offset);
         ship.useFlightFragment(layout, next);
         ship.setDockingState(plan.docking);
+        ship.setControlReference(reference);
         ship.milestones().merge(other.ship.milestones());
         detach();
         next.attach();
@@ -2663,7 +2725,7 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     private void updateGraph(ShipDesign updated, int stage, ShipDockingState docking) {
-        state = state.withGraph(updated, stage);
+        state = state.withGraph(updated, stage, docking);
         ship.setFlightDesign(updated);
         ship.setDockingState(docking);
         syncStatus(true);
@@ -2687,7 +2749,7 @@ public final class SableShipFlight implements ShipFlightControl {
         }
         List<UUID> separatedShipIds = List.of();
         if (cuts.isEmpty()) {
-            state.setStage(stage);
+            state.setStage(stage, ship.dockingState());
             syncStatus(false);
         } else {
             var level = body.subLevel().getLevel();
@@ -2714,6 +2776,7 @@ public final class SableShipFlight implements ShipFlightControl {
         var angular = vector(previous.angularVelocity());
         var riders = riders();
         var standing = hullRiders(design);
+        int reference = ship.controlReference();
         int[] componentForPart = new int[design.nodes().size()];
         Arrays.fill(componentForPart, -1);
         List<Fragment> fragments = new ArrayList<>(components.size());
@@ -2753,8 +2816,8 @@ public final class SableShipFlight implements ShipFlightControl {
                 var layout = design.subset(members, cuts, frame, projection.stageCount(), projection::mapStage);
                 var orientation = new Quaterniond(previous.orientation())
                         .mul(new Quaterniond(PartPose.orientation(frame.rotation()))).normalize();
-                var next = spawn(owner, level, layout, state.fragment(layout, members, indices, projection.stage()),
-                        vector(worldPoint(frame.position())), orientation);
+                var fragmentState = state.fragment(layout, members, indices, projection.stage(), projection.state());
+                var next = spawn(owner, level, layout, fragmentState, vector(worldPoint(frame.position())), orientation);
                 next.airborne = airborne;
                 next.wrenchProtectionUntil = wrenchProtectionUntil;
                 fragments.add(new Fragment(next, layout, indices, projection.state(), frame));
@@ -2789,6 +2852,7 @@ public final class SableShipFlight implements ShipFlightControl {
                 var owner = fragment.flight.ship;
                 owner.useFlightFragment(fragment.layout, fragment.flight);
                 owner.setDockingState(fragment.docking);
+                owner.setControlReference(ShipControlReference.remap(reference, fragment.indices));
                 if (!level.addFreshEntity(owner)) {
                     throw new IllegalStateException("Unable to spawn separated ship");
                 }
@@ -2818,6 +2882,7 @@ public final class SableShipFlight implements ShipFlightControl {
         primary.flight.landed = landed;
         ship.useFlightFragment(primary.layout, primary.flight);
         ship.setDockingState(primary.docking);
+        ship.setControlReference(ShipControlReference.remap(reference, primary.indices));
         detach();
         primary.flight.attach();
         for (var rider : riders) {
@@ -2835,6 +2900,13 @@ public final class SableShipFlight implements ShipFlightControl {
             }
         }
         removeBodyNow();
+        if (reference != ShipControlReference.PILOT_SEAT) {
+            for (var fragment : fragments) {
+                if (fragment.flight.ship.controlReference() == ShipControlReference.PILOT_SEAT) {
+                    fragment.flight.ship.queueControlReferenceLost();
+                }
+            }
+        }
         cleanupDebris(level);
         return fragments.subList(1, fragments.size()).stream().map(fragment -> fragment.flight.ship.getUUID()).toList();
     }
@@ -3018,14 +3090,12 @@ public final class SableShipFlight implements ShipFlightControl {
             syncSolarPanels();
             ship.setPropulsionEffects(state.firingEngines(), state.rcsOpenings(), relativeAirDensity, dynamicPressure, true);
         }
-        state.setSolarGeneration(panels.producing(damage)
-                ? panels.power(sunlight.direction(ship, vec(pose.position()), orbitClock.applyAsLong(subLevel.getLevel().getServer()) / 20.0),
-                        orientation, damage) : 0);
+        long gameTick = subLevel.getLevel().getGameTime();
+        refreshSolarPower(gameTick);
         double generation = state.generation();
         double controlPower = probePower();
         updateProbePower(generation, controlPower);
         int throttleKeys = keys | (pressedKeys & CUTOFF);
-        long gameTick = subLevel.getLevel().getGameTime();
         if ((rendezvousTarget != null || controls.attitudeMode().needsTarget()) && lastRendezvousTick != gameTick) {
             lastRendezvousTick = gameTick;
             updateRendezvous();

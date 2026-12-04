@@ -5,11 +5,13 @@ import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.ParachuteDeployment;
 import io.github.jxt159753.blockspaceprogram.assembly.ParachuteDeployment.Phase;
 import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.LandingLegStatus;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.ThrottleMode;
 import io.github.jxt159753.blockspaceprogram.assembly.SolarPanelDeployment;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniondc;
 
@@ -28,7 +30,7 @@ record FlightInstrumentSnapshot(ShipAttitudeHud.TrackingFrame tracking, boolean 
                 ship.reentryHeatRatio(), ship.damagedPartCount(), SableLandingLegRenderer.status(ship, design),
                 Parachutes.from(ship.parachuteStates()),
                 panels == null ? null : panels.status(ship.damagedParts(), SableSolarPanelRenderer.time()),
-                !ship.brokenSolarPanels().isEmpty());
+                !ship.brokenSolarPanels().isEmpty(), engineCount(ship, design));
         var pilot = isPilot ? pilot(ship, partialTick) : null;
         var rendezvous = ClientRendezvous.hudReading(ship, partialTick);
         boolean orbital = level.dimension().equals(BlockSpaceProgram.ORBITAL_SPACE);
@@ -38,14 +40,16 @@ record FlightInstrumentSnapshot(ShipAttitudeHud.TrackingFrame tracking, boolean 
 
     FlightInstrumentSnapshot withMotion(ShipAttitudeHud.TrackingFrame frame, boolean inOrbit, double altitude,
             Quaterniondc orientation) {
-        var movingPilot = pilot == null ? null : new Pilot(pilot.mode(), orientation,
+        var movingPilot = pilot == null ? null : new Pilot(pilot.mode(), pilot.reference(), orientation,
                 pilot.maneuver() == null ? null : pilot.maneuver().withOrientation(orientation));
         return new FlightInstrumentSnapshot(frame, inOrbit, altitude, apsides, resources, status, movingPilot, rendezvous);
     }
 
     private static Pilot pilot(AssembledShipEntity ship, float partialTick) {
         var orientation = SableShipCamera.pilotOrientation(ship, partialTick);
-        return new Pilot(ship.attitudeMode(), orientation, ClientManeuver.hudReading(ship, partialTick, orientation));
+        int node = ship.controlReference();
+        var reference = node < 0 ? null : ShipPanelScreen.nodeName(ship.design(), node);
+        return new Pilot(ship.attitudeMode(), reference, orientation, ClientManeuver.hudReading(ship, partialTick, orientation));
     }
 
     static double altitude(AssembledShipEntity ship, ClientLevel level, boolean orbital, float partialTick) {
@@ -74,13 +78,35 @@ record FlightInstrumentSnapshot(ShipAttitudeHud.TrackingFrame tracking, boolean 
                 : live.apsides(ClientOrbitalState.system().body(live.center()).radius());
     }
 
+    private static @Nullable String engineCount(AssembledShipEntity ship, @Nullable ShipDesign design) {
+        if (design == null) {
+            return null;
+        }
+        var ignited = ship.ignitedNodes();
+        ignited.andNot(ship.damagedParts());
+        var settings = ship.engineSettings();
+        int enabled = 0;
+        int total = 0;
+        for (int node = ignited.nextSetBit(0); node >= 0 && node < design.nodes().size(); node = ignited.nextSetBit(node + 1)) {
+            int count = design.nodes().get(node).engines().size();
+            total += count;
+            for (int engine = 0; engine < count; engine++) {
+                if (settings.get(node, engine).enabled()) {
+                    enabled++;
+                }
+            }
+        }
+        return enabled < total ? enabled + "/" + total : null;
+    }
+
     record Resources(double throttle, double fuel, double electric, double netPower) {}
 
     record Status(ThrottleMode throttleMode, boolean engines, boolean rcs, int stage, float heat, int damaged,
                   @Nullable LandingLegStatus legs, @Nullable Parachutes parachutes,
-                  @Nullable SolarPanelDeployment.Status solarPanels, boolean brokenSolarPanels) {}
+                  @Nullable SolarPanelDeployment.Status solarPanels, boolean brokenSolarPanels, @Nullable String engineCount) {}
 
-    record Pilot(AttitudeMode mode, @Nullable Quaterniondc orientation, @Nullable ClientManeuver.HudReading maneuver) {}
+    record Pilot(AttitudeMode mode, @Nullable Component reference, @Nullable Quaterniondc orientation,
+                 @Nullable ClientManeuver.HudReading maneuver) {}
 
     record Parachutes(Phase fastest, boolean mixed) {
         static @Nullable Parachutes from(byte[] states) {
