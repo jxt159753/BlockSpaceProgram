@@ -32,7 +32,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
@@ -51,6 +53,8 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class ShipDockingTest {
+    private static final String SAVED_DOCKING = "blockspaceprogram:docking";
+
     @BeforeClass
     public static void bootstrap() throws ReflectiveOperationException {
         SharedConstants.tryDetectVersion();
@@ -336,6 +340,51 @@ public class ShipDockingTest {
     }
 
     @Test
+    public void savedDockingStateRoundTripsAndRemapsInBothLoaders() {
+        var first = new Identity(UUID.randomUUID(), Optional.empty(), Optional.of(Component.literal("Primary")));
+        var second = new Identity(UUID.randomUUID(), Optional.of(UUID.randomUUID()), Optional.empty());
+        var state = new ShipDockingState(List.of(
+                new StageBlock(bits(0, 1), 1, 2, 0, Optional.of(first)),
+                new StageBlock(bits(2), 2, 3, 1, Optional.of(second))), Set.of(new PortKey(1, 3), new PortKey(2, 4)));
+        var persistentData = saveDockingState(state);
+        var snapshot = shipSnapshot(persistentData);
+
+        assertEquals(state, AssembledShipEntity.readEntityDockingState(RegistryAccess.EMPTY, persistentData, null, first.id()));
+        assertEquals(state, AssembledShipEntity.readSavedDockingState(RegistryAccess.EMPTY, snapshot, null));
+
+        var source = new ShipDesign.SourceNodes(3, List.of(2, 0));
+        var remapped = new ShipDockingState(List.of(
+                new StageBlock(bits(1), -1, 2, 0, Optional.empty()),
+                new StageBlock(bits(0), 0, 3, 1, Optional.of(second))), Set.of(new PortKey(0, 4)));
+        assertEquals(remapped, AssembledShipEntity.readEntityDockingState(RegistryAccess.EMPTY, persistentData, source, first.id()));
+        assertEquals(remapped, AssembledShipEntity.readSavedDockingState(RegistryAccess.EMPTY, snapshot, source));
+    }
+
+    @Test
+    public void partialDockingRecordIsDiscardedInBothLoaders() {
+        var state = new ShipDockingState(List.of(new StageBlock(bits(0), 0, 1, 0, Optional.empty())), Set.of());
+        var persistentData = saveDockingState(state);
+        var saved = persistentData.getCompound(SAVED_DOCKING);
+        var origins = saved.getList("origins", Tag.TAG_COMPOUND);
+        var invalidOrigin = origins.getCompound(0).copy();
+        invalidOrigin.putInt("count", 0);
+        origins.add(invalidOrigin);
+        var snapshot = shipSnapshot(persistentData);
+
+        var ops = RegistryAccess.EMPTY.createSerializationContext(NbtOps.INSTANCE);
+        var result = ShipDockingState.Serialization.CODEC.parse(ops, saved);
+        assertTrue(result.error().isPresent());
+        assertEquals(state, result.resultOrPartial().orElseThrow());
+
+        var source = new ShipDesign.SourceNodes(2, List.of(0));
+        assertSame(ShipDockingState.EMPTY,
+                AssembledShipEntity.readEntityDockingState(RegistryAccess.EMPTY, persistentData, source, UUID.randomUUID()));
+        assertSame(ShipDockingState.EMPTY, AssembledShipEntity.readSavedDockingState(RegistryAccess.EMPTY, snapshot, source));
+        assertFalse(persistentData.contains(SAVED_DOCKING));
+        assertEquals(saved, snapshot.getCompound("NeoForgeData").get(SAVED_DOCKING));
+    }
+
+    @Test
     public void damageFollowsHighNodeIndicesThroughDockingAndSeparation() {
         var a = new ShipFlightState(chain(65, 1), ShipPropellantData.EMPTY, bits(1, 63, 64, 200), 0);
         var b = new ShipFlightState(chain(67, 1), ShipPropellantData.EMPTY, bits(0, 64, 65), 0);
@@ -418,6 +467,19 @@ public class ShipDockingTest {
             bits.set(index);
         }
         return bits;
+    }
+
+    private static CompoundTag saveDockingState(ShipDockingState state) {
+        var ops = RegistryAccess.EMPTY.createSerializationContext(NbtOps.INSTANCE);
+        var persistentData = new CompoundTag();
+        persistentData.put(SAVED_DOCKING, ShipDockingState.Serialization.CODEC.encodeStart(ops, state).getOrThrow());
+        return persistentData;
+    }
+
+    private static CompoundTag shipSnapshot(CompoundTag persistentData) {
+        var snapshot = new CompoundTag();
+        snapshot.put("NeoForgeData", persistentData.copy());
+        return snapshot;
     }
 
     private static ShipDesign chain(int count, int stages) {

@@ -313,10 +313,21 @@ public final class AssembledShipEntity extends Entity {
         if (saved == null) {
             return ShipDockingState.EMPTY;
         }
-        var ops = registries.createSerializationContext(NbtOps.INSTANCE);
-        var state = ShipDockingState.Serialization.CODEC.parse(ops, saved).resultOrPartial(error ->
-                LOGGER.warn("Ignoring invalid docking state in orbit: {}", error)).orElse(ShipDockingState.EMPTY);
-        return source == null ? state : state.remap(source);
+        return ShipDockingState.Serialization.decode(saved, registries, source,
+                error -> LOGGER.warn("Ignoring invalid docking state in orbit: {}", error));
+    }
+
+    @Nullable
+    static ShipDockingState readEntityDockingState(HolderLookup.Provider registries, CompoundTag persistentData,
+            @Nullable ShipDesign.SourceNodes source, UUID shipId) {
+        var saved = persistentData.get(DOCKING);
+        if (saved == null) {
+            return null;
+        }
+        return ShipDockingState.Serialization.decode(saved, registries, source, error -> {
+            LOGGER.warn("Ignoring invalid docking state for ship {}: {}", shipId, error);
+            persistentData.remove(DOCKING);
+        });
     }
 
     public List<ShipDocking.Port> dockingPorts() {
@@ -1474,17 +1485,11 @@ public final class AssembledShipEntity extends Entity {
             LOGGER.warn("Discarding ship {} with an invalid saved layout", getUUID());
         }
         owner = tag.hasUUID(SAVED_OWNER_TAG) ? tag.getUUID(SAVED_OWNER_TAG) : null;
-        Tag savedDocking = getPersistentData().get(DOCKING);
+        var savedDocking = readEntityDockingState(registryAccess(), getPersistentData(), source, getUUID());
         if (savedDocking != null) {
-            var ops = registryAccess().createSerializationContext(NbtOps.INSTANCE);
-            var saved = ShipDockingState.Serialization.CODEC.parse(ops, savedDocking);
-            docking = saved.result().orElse(ShipDockingState.EMPTY);
-            saved.error().ifPresent(error -> {
-                LOGGER.warn("Ignoring invalid docking state for ship {}: {}", getUUID(), error.message());
-                getPersistentData().remove(DOCKING);
-            });
+            docking = savedDocking;
             if (source != null) {
-                setDockingState(docking.remap(source));
+                setDockingState(docking);
             }
         }
         if (tag.hasUUID("FlightBody")) {
