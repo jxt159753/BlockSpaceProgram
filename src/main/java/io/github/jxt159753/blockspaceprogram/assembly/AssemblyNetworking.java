@@ -179,6 +179,14 @@ public final class AssemblyNetworking {
                 }
             }
         });
+        registrar.optional().playToServer(BlueprintInsert.TYPE, BlueprintInsert.CODEC, (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player) {
+                var menu = activeMenu(player, payload.container(), payload.revision());
+                if (menu != null) {
+                    menu.insertBlueprint(player, payload.slot(), payload.request());
+                }
+            }
+        });
         registrar.optional().playToClient(TableState.TYPE, TableState.CODEC, (payload, context) -> {
             if (context.player().containerMenu instanceof AssemblyMenu menu
                     && menu.containerId == payload.state().container() && !menu.isWorldAssembly()) {
@@ -588,6 +596,29 @@ public final class AssemblyNetworking {
 
         @Override
         public Type<HullEdit> type() {
+            return TYPE;
+        }
+    }
+
+    public record BlueprintInsert(int container, int revision, int slot, BlueprintInsertion.Request request)
+            implements CustomPacketPayload {
+        public static final Type<BlueprintInsert> TYPE = payloadType("assembly_blueprint_insert");
+        private static final StreamCodec<FriendlyByteBuf, BlueprintInsert> CODEC = StreamCodec.of((buffer, payload) -> {
+            buffer.writeVarInt(payload.container());
+            buffer.writeVarInt(payload.revision());
+            buffer.writeVarInt(payload.slot());
+            var request = payload.request();
+            buffer.writeBlockPos(request.target());
+            buffer.writeEnum(request.face());
+            buffer.writeEnum(request.sourceFace());
+            buffer.writeByte(request.turns());
+            buffer.writeByte(request.symmetry());
+        }, buffer -> new BlueprintInsert(buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(),
+                new BlueprintInsertion.Request(buffer.readBlockPos(), buffer.readEnum(Direction.class),
+                        buffer.readEnum(Direction.class), buffer.readUnsignedByte(), buffer.readUnsignedByte())));
+
+        @Override
+        public Type<BlueprintInsert> type() {
             return TYPE;
         }
     }
