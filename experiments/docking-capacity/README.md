@@ -1,5 +1,14 @@
 # 对接合并容量原型
 
+补丁与当前 `main` 的飞船设计源码失配。在固定提交 `584ae48b70ccbdc5ce8cc363d4d2862a61ecabe7` 上检查补丁并构建原型。 [固定版本](https://github.com/jxt159753/BlockSpaceProgram/tree/584ae48b70ccbdc5ce8cc363d4d2862a61ecabe7/experiments/docking-capacity)
+
+```sh
+git worktree add --detach ../bsp-docking-capacity 584ae48b70ccbdc5ce8cc363d4d2862a61ecabe7
+cd ../bsp-docking-capacity
+git apply --check --directory=src/main/java experiments/docking-capacity/integration.patch
+./gradlew -PdockingCapacity prepareDockingCapacitySources build
+```
+
 样船覆盖 36、72、144、288 个零件，27、54、108 个船体节点，以及每个船体节点 1,024、4,096、8,192 格。原型使用真实的 `flight_layout` 实体同步、飞行状态和 Sable 刚体。 [设计决策 #140](https://github.com/jxt159753/BlockSpaceProgram/issues/140)
 
 ## 测量方法

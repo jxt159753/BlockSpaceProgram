@@ -19,7 +19,7 @@ public class OrbitalPlannerTest {
     @Test
     public void plansAWindowAndFindsTheMoonEncounterAfterPatchingTheOrbit() {
         var moon = SYSTEM.body(OrbitalSystem.MOON);
-        var window = OrbitalPlanner.hohmann(SYSTEM, LOW_ORBIT, moon.orbit(), 0);
+        var window = OrbitalPlanner.hohmann(SYSTEM, LOW_ORBIT, moon.orbit(), 0, OrbitalPlanner.NODE_LEAD_SECONDS);
         assertNotNull(window);
         assertEquals(0, window.currentPhase(), 0);
         assertEquals(97, Math.toDegrees(window.departurePhase()), 1);
@@ -110,7 +110,7 @@ public class OrbitalPlannerTest {
         var source = orbit(sourceRadius, 0, 0, 0, 0, sourceMean);
         for (double targetRadius : new double[]{80_000, 159_999, 160_001, 360_000}) {
             var target = orbit(targetRadius, 0, 0, 0, 0, targetMean);
-            var window = OrbitalPlanner.hohmann(SYSTEM, source, target, now);
+            var window = OrbitalPlanner.hohmann(SYSTEM, source, target, now, earliest);
             assertNotNull(window);
 
             double transferAxis = (sourceRadius + targetRadius) / 2;

@@ -1,5 +1,14 @@
 # RCS 推力分配原型
 
+补丁与当前 `main` 的飞控源码失配。在固定提交 `53ddbb64c1983bdeb2e8d6540e4d6469e466b30f` 上检查补丁并运行算例。 [固定版本](https://github.com/jxt159753/BlockSpaceProgram/tree/53ddbb64c1983bdeb2e8d6540e4d6469e466b30f/experiments/rcs-allocation)
+
+```sh
+git worktree add --detach ../bsp-rcs-allocation 53ddbb64c1983bdeb2e8d6540e4d6469e466b30f
+cd ../bsp-rcs-allocation
+git apply --check --directory=src/main/java experiments/rcs-allocation/integration.patch
+./gradlew -PrcsAllocation prepareRcsTrialSources test --tests '*RcsAllocationTest'
+```
+
 原型在 Sable 轨道局部物理区比较 A 投影法和 B 带界最小二乘法。Gradle 收到 `-PrcsAllocation` 时，将 `integration.patch` 应用到构建目录里的源码副本。两组使用同一飞船布局、挂点和飞控。 [设计决策 #138](https://github.com/jxt159753/BlockSpaceProgram/issues/138)
 
 ## 原型规则

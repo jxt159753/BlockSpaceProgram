@@ -4,6 +4,7 @@ sourceSets {
     propellantElectric {
         java.srcDirs = ["${experiment}/java"]
     }
+    test.java.srcDir "${experiment}/test"
 }
 
 neoForge.addModdingDependenciesTo(sourceSets.propellantElectric)

@@ -1656,7 +1656,7 @@ public final class SableShipFlight implements ShipFlightControl {
 
     @Override
     public FuelTransfer.Reading fuelStatus() {
-        return state.fuelTransfer().reading(state.remainingDeltaV(mass()));
+        return state.fuelTransfer().reading(state.availableDeltaV(mass()));
     }
 
     @Override
