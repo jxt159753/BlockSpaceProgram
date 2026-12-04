@@ -456,7 +456,8 @@ public final class AssemblyHullEditor {
             return Result.rejected(settings, message("hull_node_limit", ShipDesign.MAX_ASSEMBLY_NODES));
         }
         var applied = new Settings(settings.anchor(), layout.seams(), disabled);
-        return new Result(preview.design(), applied, layout.interstages(), layout.noseObstructions(),
+        var design = layout.error() == null ? preview.design() : NoseConeAssembly.withUnsupportedPreviews(preview.design(), blocks);
+        return new Result(design, applied, layout.interstages(), layout.noseObstructions(),
                 layout.error(), layout.noseWarning());
     }
 

@@ -281,6 +281,12 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         if (design.hasHull() && editor.settings().anchor() == null) {
             editor = AssemblyDraft.Editor.fromBlueprint(hullGrid());
         }
+        if (editor.layoutError() != null) {
+            var preview = NoseConeAssembly.withUnsupportedPreviews(design, hullGrid().blocks());
+            if (preview != design && !exceedsHullLayoutBudget(player, preview)) {
+                design = preview;
+            }
+        }
         hullGrid().faceConnected();
         refreshTableOptions();
         if (draft.loadFailed()) {
@@ -290,7 +296,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
             if (!design.equals(ShipDesign.EMPTY)) {
                 revision++;
             }
-            sync(player, "", 0);
+            sync(player, editor.layoutError());
         }
     }
 
