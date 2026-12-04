@@ -126,6 +126,7 @@ public final class SableShipFlight implements ShipFlightControl {
     private static final Map<ServerLevel, Flights> LEVELS = new IdentityHashMap<>();
     private static ToLongFunction<MinecraftServer> orbitClock = MinecraftServer::getTickCount;
     private static BiFunction<AssembledShipEntity, UUID, RendezvousTarget> orbitalTarget = (ship, id) -> null;
+    private static ShipSunlight sunlight = (ship, center, seconds) -> null;
 
     private final AssembledShipEntity ship;
     private final ShipCollisionBody body;
@@ -261,6 +262,10 @@ public final class SableShipFlight implements ShipFlightControl {
         orbitalTarget = resolver;
     }
 
+    public static void setSunlightResolver(ShipSunlight resolver) {
+        sunlight = resolver;
+    }
+
     private void applyDamage() {
         var hits = state.applyDamage();
         if (hits.isEmpty()) {
@@ -268,6 +273,7 @@ public final class SableShipFlight implements ShipFlightControl {
         }
         ship.setDamagedParts(state.damagedParts());
         ship.clearInvalidControlReference();
+        refreshSolarPower(ship.level().getGameTime());
 
         // Several Sable substeps can damage nodes in a single game tick.
         var batch = flights.explosions.computeIfAbsent(ship, ignored -> new ShipExplosionBatch());
@@ -481,8 +487,10 @@ public final class SableShipFlight implements ShipFlightControl {
     private static ShipFlightState savedState(AssembledShipEntity ship, ShipDesign design, ShipPropellantData savedPropellant,
             int savedStage) {
         int stage = ShipFlightState.restoredStage(design, savedStage);
-        return new ShipFlightState(design, savedPropellant, ship.damagedParts(), stage, ship.dockingState(),
+        var state = new ShipFlightState(design, savedPropellant, ship.damagedParts(), stage, ship.dockingState(),
                 ship.retractedLandingLegs(), ship.engineSettings());
+        state.solarPanels().restore(ship.deployedSolarPanels(), ship.brokenSolarPanels());
+        return state;
     }
 
     void attach() {
@@ -641,12 +649,14 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     /** Account for orbital time that passed while the Sable solver was paused. */
-    public static void chargePausedPhysics(ServerLevel level, double seconds) {
+    public static void chargePausedPhysics(ServerLevel level, double from, double to) {
         var flights = LEVELS.get(level);
-        if (flights != null) {
+        if (flights != null && to > from) {
             for (var flight : flights.active.values()) {
                 if (flight.isActive()) {
-                    flight.state.charge(flight.state.generation(), seconds);
+                    var state = flight.state;
+                    flight.sampleSolarPower(level.getGameTime(), to);
+                    state.charge(state.generation(), to - from);
                     flight.syncStatus(false);
                 }
             }
@@ -864,6 +874,9 @@ public final class SableShipFlight implements ShipFlightControl {
         next.throttleDownPresses = throttleDownPresses;
         next.stageRequested = stageRequested;
         next.probePowerLost = probePowerLost;
+        for (int node = 0; node < ship.design().nodes().size(); node++) {
+            next.state.solarPanels().copyNode(state.solarPanels(), node, node);
+        }
         try {
             next.inheritHandoffControls(controls, rotation, after.orientation());
         } catch (RuntimeException error) {
@@ -2003,6 +2016,9 @@ public final class SableShipFlight implements ShipFlightControl {
         if ((pressedKeys & TOGGLE_LANDING_LEGS) != 0) {
             setLandingLegs(!state.landingLegs().deploying(state.damagedParts()));
         }
+        if ((pressedKeys & TOGGLE_SOLAR_PANELS) != 0) {
+            setSolarPanels(!state.solarPanels().deploying(state.damagedParts()));
+        }
         if (((keys | pressedKeys) & CUTOFF) != 0) {
             maneuver.cancel();
         }
@@ -2070,6 +2086,7 @@ public final class SableShipFlight implements ShipFlightControl {
         ship.setParachuteStates(state.parachutes().snapshot());
         if (newFlightState) {
             ship.setRetractedLandingLegs(state.landingLegs().retracted());
+            syncSolarPanels();
             ship.setEngineSettings(state.engineSettings());
         }
         long tick = ship.level().getGameTime();
@@ -2104,7 +2121,8 @@ public final class SableShipFlight implements ShipFlightControl {
                 gravity > 0 ? thrust / (mass * gravity) : 0, controls.throttle(), controls.enginesOn(), state.stage(),
                 controls.effectiveAttitudeMode(damp), controls.throttleMode(), vec(controls.axes()), landed, planet, motion.velocity().y,
                 !damp && controls.rcsEnabled(), damp ? Vec3.ZERO : vec(controls.resolveTranslation(keys)),
-                state.landingLegs().status(state.damagedParts()));
+                state.landingLegs().status(state.damagedParts()), state.solarPanels().status(state.damagedParts()),
+                state.solarPanels().broken().cardinality());
     }
 
     @Override
@@ -2185,6 +2203,38 @@ public final class SableShipFlight implements ShipFlightControl {
         legs.request(deployed, damaged);
         ship.setRetractedLandingLegs(legs.retracted());
         return true;
+    }
+
+    @Override
+    public boolean setSolarPanels(boolean deployed) {
+        var sound = deployed ? BlockSpaceProgram.SOLAR_PANEL_DEPLOY : BlockSpaceProgram.SOLAR_PANEL_RETRACT;
+        if (!isActive() || !state.solarPanels().request(deployed, state.damagedParts(), panel -> solarPanelSound(panel, sound))) {
+            return false;
+        }
+        refreshSolarPower(ship.level().getGameTime());
+        syncSolarPanels();
+        return true;
+    }
+
+    private void refreshSolarPower(long tick) {
+        if (state.solarPanels().refreshDue(tick)) {
+            sampleSolarPower(tick, orbitClock.applyAsLong(body.subLevel().getLevel().getServer()) / 20.0);
+        }
+    }
+
+    private void sampleSolarPower(long tick, double orbitSeconds) {
+        var pose = body.subLevel().logicalPose();
+        state.solarPanels().refresh(tick, pose.orientation(), state.damagedParts(),
+                () -> sunlight.direction(ship, vec(pose.position()), orbitSeconds));
+    }
+
+    private void syncSolarPanels() {
+        var panels = state.solarPanels();
+        ship.setSolarPanels(panels.deployed(), panels.broken());
+    }
+
+    private void solarPanelSound(ShipSolarPanel panel, Holder<SoundEvent> sound) {
+        playShipSound(body.subLevel().getLevel(), sound, worldPoint(panel.root()), 0.8F, this::carries);
     }
 
     @Override
@@ -2976,11 +3026,25 @@ public final class SableShipFlight implements ShipFlightControl {
         var pose = subLevel.logicalPose();
         var orientation = pose.orientation();
         checkRemoteControl();
+        var profile = PlanetFlightProperties.profile(subLevel.getLevel().dimension().location());
+        var planet = profile == null ? null : profile.flight();
+        double pressure = relativeDensity(subLevel.getLevel(), planet, pose.position());
+        relativeAirDensity = (float) pressure;
+        double density = pressure * (planet == null ? STANDARD_AIR_DENSITY : planet.seaLevelDensity());
+        var linearVelocity = pipeline.getLinearVelocity(subLevel, new Vector3d());
+        dynamicPressure = (float) (0.5 * density * linearVelocity.lengthSquared());
+        var panels = state.solarPanels();
+        var damage = state.damagedParts();
+        if (panels.step(seconds, dynamicPressure, damage, panel -> solarPanelSound(panel, BlockSpaceProgram.SOLAR_PANEL_BREAK))) {
+            syncSolarPanels();
+            ship.setPropulsionEffects(state.firingEngines(), state.rcsOpenings(), relativeAirDensity, dynamicPressure, true);
+        }
+        long gameTick = subLevel.getLevel().getGameTime();
+        refreshSolarPower(gameTick);
         double generation = state.generation();
         double controlPower = probePower();
         updateProbePower(generation, controlPower);
         int throttleKeys = keys | (pressedKeys & CUTOFF);
-        long gameTick = subLevel.getLevel().getGameTime();
         if ((rendezvousTarget != null || controls.attitudeMode().needsTarget()) && lastRendezvousTick != gameTick) {
             lastRendezvousTick = gameTick;
             updateRendezvous();
@@ -2989,21 +3053,14 @@ public final class SableShipFlight implements ShipFlightControl {
             // Resolve the maneuver before the first impulse of this tick.
             tickManeuver(seatedPilot(), gameTick);
         }
-        var profile = PlanetFlightProperties.profile(subLevel.getLevel().dimension().location());
-        var planet = profile == null ? null : profile.flight();
-        double pressure = relativeDensity(subLevel.getLevel(), planet, pose.position());
-        relativeAirDensity = (float) pressure;
-        double density = pressure * (planet == null ? STANDARD_AIR_DENSITY : planet.seaLevelDensity());
         var gravityVector = gravityAt(planet, pose.position());
         double gravity = gravityVector.length();
         double mass = subLevel.getMassTracker().getMass();
-        var linearVelocity = pipeline.getLinearVelocity(subLevel, new Vector3d());
         var angularVelocity = pipeline.getAngularVelocity(subLevel, new Vector3d());
         settledSeconds = stationary(linearVelocity.lengthSquared(), angularVelocity.lengthSquared())
                 ? Math.min(1, settledSeconds + seconds) : 0;
         if (wrenchCarry != null) {
             state.charge(generation, seconds);
-            dynamicPressure = (float) (0.5 * density * linearVelocity.lengthSquared());
             stepWrenchCarry(wrenchCarry, linearVelocity, angularVelocity, gravityVector, seconds);
             return;
         }
@@ -3017,7 +3074,6 @@ public final class SableShipFlight implements ShipFlightControl {
             double force = state.aerodynamics().dragForce(windward, density, speed, mass * speed / seconds);
             drag.set(windward).mul(-force);
         }
-        dynamicPressure = (float) (0.5 * density * speed * speed);
         if (airborne && linearVelocity.y < 0 && supportAt < subLevel.getLevel().getGameTime() - LANDING_CONTACT_TICKS
                 && (approachSpeed == 0 || linearVelocity.lengthSquared() > LANDING_SPEED_SQUARED)) {
             // Retain an approach sample before the solver stops a body with no collision-cell callback.

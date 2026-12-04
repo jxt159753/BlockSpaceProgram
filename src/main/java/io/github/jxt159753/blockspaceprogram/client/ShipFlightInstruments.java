@@ -45,6 +45,9 @@ final class ShipFlightInstruments {
     private static final String[] CHUTE_ICON = {
             "   xxx", " xxxxxxx", "xxxxxxxxx", "x   x   x", " x  x  x", "  x x x", "   xxx", "    x", "   xxx"
     };
+    private static final String[] SOLAR_ICON = {
+            "         ", " xxxxxxx ", " x x x x ", " xxxxxxx ", " x x x x ", " xxxxxxx ", "    x    ", "   xxx   ", "         "
+    };
     private static final String[] HEAT_ICON = {
             "    x", "    xx", "  x xx", "  xxxx x", " xxxxxxx", " xx xxxx", " xx x xx", "  x   x", "   xxx"
     };
@@ -250,6 +253,17 @@ final class ShipFlightInstruments {
             icon(CHUTE_ICON, 38 + engineCountWidth, y, color);
             if (status.parachutes().mixed()) {
                 g.fill(45 + engineCountWidth, y + 7, 47 + engineCountWidth, y + 9, MAIN);
+            }
+        }
+        if (status.solarPanels() != null) {
+            int color = switch (status.solarPanels()) {
+                case RETRACTED -> 0x66E6F0FF;
+                case MOVING -> AMBER;
+                case DEPLOYED -> GREEN;
+            };
+            icon(SOLAR_ICON, 49, y, color);
+            if (status.brokenSolarPanels()) {
+                g.fill(56, y + 7, 58, y + 9, WARNING);
             }
         }
         var stage = status.stage() < 0 ? text("stage_waiting")

@@ -4,6 +4,7 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
 import io.github.jxt159753.blockspaceprogram.part.SeparatorTankBlock;
+import io.github.jxt159753.blockspaceprogram.part.SolarPanelBlock;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -98,6 +99,9 @@ public final class ShipWrenchRotation {
 
     @Nullable
     static BlockState orient(BlockState state, Direction direction) {
+        if (state.getBlock() instanceof SolarPanelBlock) {
+            return SolarPanelBlock.withFacing(state, direction);
+        }
         var definition = state.getBlock().getStateDefinition();
         var facing = definition.getProperty("facing");
         if (facing != null && facing.getValueClass() == Direction.class) {

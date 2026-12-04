@@ -1,0 +1,69 @@
+{
+	"format_version": "1.21.1",
+	"credit": "Made with Blockbench",
+	"parent": "minecraft:block/block",
+	"textures": {
+		"cells": "blockspaceprogram:block/solar_panel_cells",
+		"back": "blockspaceprogram:block/solar_panel_back",
+		"edge": "blockspaceprogram:block/solar_panel_edge",
+		"particle": "blockspaceprogram:block/solar_panel_hinge",
+		"hinge": "blockspaceprogram:block/solar_panel_hinge"
+	},
+	"elements": [
+		{
+			"name": "Panel 1",
+			"from": [0, 5, 0],
+			"to": [16, 7, 16],
+			"rotation": {"angle": 0, "axis": "y", "origin": [8, 8, 8]},
+			"faces": {
+				"north": {"uv": [0, 0, 16, 16], "texture": "#edge"},
+				"east": {"uv": [0, 0, 16, 16], "texture": "#edge"},
+				"south": {"uv": [0, 0, 16, 16], "texture": "#edge"},
+				"west": {"uv": [0, 0, 16, 16], "texture": "#edge"},
+				"up": {"uv": [0, 0, 16, 16], "texture": "#cells"},
+				"down": {"uv": [0, 0, 16, 16], "texture": "#back"}
+			}
+		},
+		{
+			"name": "Panel 2",
+			"from": [0, 7, 0],
+			"to": [16, 9, 16],
+			"rotation": {"angle": 0, "axis": "y", "origin": [8, 8, 8]},
+			"faces": {
+				"east": {"uv": [0, 0, 16, 16], "texture": "#edge"},
+				"south": {"uv": [0, 0, 16, 16], "texture": "#edge"},
+				"west": {"uv": [0, 0, 16, 16], "texture": "#edge"},
+				"up": {"uv": [0, 0, 16, 16], "texture": "#cells"},
+				"down": {"uv": [0, 0, 16, 16], "texture": "#back"}
+			}
+		},
+		{
+			"name": "Panel 3",
+			"from": [0, 9, 0],
+			"to": [16, 11, 16],
+			"rotation": {"angle": 0, "axis": "y", "origin": [8, 8, 8]},
+			"faces": {
+				"north": {"uv": [0, 0, 16, 16], "texture": "#edge"},
+				"east": {"uv": [0, 0, 16, 16], "texture": "#edge"},
+				"south": {"uv": [0, 0, 16, 16], "texture": "#edge"},
+				"west": {"uv": [0, 0, 16, 16], "texture": "#edge"},
+				"up": {"uv": [0, 0, 16, 16], "texture": "#cells"},
+				"down": {"uv": [0, 0, 16, 16], "texture": "#back"}
+			}
+		},
+		{
+			"name": "Hinge",
+			"from": [0, 7, 0],
+			"to": [16, 9, 2],
+			"rotation": {"angle": 0, "axis": "y", "origin": [8, 8, 8]},
+			"faces": {
+				"north": {"uv": [0, 0, 16, 16], "texture": "#hinge"},
+				"east": {"uv": [0, 0, 16, 16], "texture": "#hinge"},
+				"south": {"uv": [0, 0, 16, 16], "texture": "#hinge"},
+				"west": {"uv": [0, 0, 16, 16], "texture": "#hinge"},
+				"up": {"uv": [0, 0, 16, 16], "texture": "#hinge"},
+				"down": {"uv": [0, 0, 16, 16], "texture": "#hinge"}
+			}
+		}
+	]
+}

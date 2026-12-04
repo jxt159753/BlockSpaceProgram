@@ -291,10 +291,15 @@ public final class OrbitalSavedData extends SavedData {
         while (seconds > 0 && batteries.hasNext()) {
             var entry = batteries.next();
             var ship = ships.get(entry.getKey());
+            var snapshot = entry.getValue();
+            double solar = OrbitalSunlight.powerAt(system, ship, snapshot, to);
+            if (solar == 0 && snapshot.propulsion().generation() == 0) {
+                continue;
+            }
             var updated = ship.shipData();
-            entry.getValue().charge(updated, seconds);
+            snapshot.charge(updated, seconds, solar);
             ships.put(ship.id(), ship.withShipData(updated));
-            boolean full = !entry.getValue().canCharge();
+            boolean full = !snapshot.canCharge();
             if (full || publishCharge) {
                 changes.add(ship.id());
             }
@@ -310,7 +315,10 @@ public final class OrbitalSavedData extends SavedData {
             long fromTick, List<ShipOrbitEvent> crossings, List<ManeuverFailure> failures) {
         var shipData = ship.shipData();
         var snapshot = OrbitalShipPropulsion.read(registries, shipData);
-        var burn = snapshot == null ? null : snapshot.startBurn();
+        double from = fromTick / (double) TICKS_PER_SECOND;
+        double to = orbitSeconds();
+        double solar = snapshot == null ? 0 : OrbitalSunlight.maneuverPower(system, ship, snapshot, from, to);
+        var burn = snapshot == null ? null : snapshot.startBurn(solar);
         BiConsumer<Orbit, Orbit> onCrossing = (before, after) -> {
             var remaining = burn == null ? new Propellant(0, 0) : new Propellant(burn.remainingFuel(), burn.remainingElectric());
             crossings.add(ShipOrbitEvent.soiChanged(ship.id(), ship.ownerId(), before, after, remaining));

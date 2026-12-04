@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -149,12 +150,41 @@ public class PartTemplateTest {
     }
 
     @Test
+    public void snapshotsTemplateSolarPanelsOnDiskAndWire() {
+        var part = decode("""
+                {
+                  "name": "Solar Wing", "size": [2, 1, 1], "connectors": [], "engines": [],
+                  "properties": {"mass": 20},
+                  "solar_panels": [
+                    {"root": [2, 0.5, 0.5], "facing": "east", "axis": "y",
+                     "performance": {"power": 240, "length": 4, "deploy_time": 2, "max_dynamic_pressure": 1800}}
+                  ]
+                }
+                """).createPart().getOrThrow();
+        var mount = new PartSolarPanel(new Vec3(2, 0.5, 0.5), Direction.EAST, Direction.Axis.Y,
+                new PartSolarPanel.Performance(240, 4, 2, 1_800));
+        assertEquals(List.of(mount), part.solarPanels());
+        var nbt = Part.CODEC.encodeStart(NbtOps.INSTANCE, part).getOrThrow();
+        assertEquals(part, Part.CODEC.parse(NbtOps.INSTANCE, nbt).getOrThrow());
+        var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
+        try {
+            Part.STREAM_CODEC.encode(buffer, part);
+            buffer.writeInt(123);
+            assertEquals(List.of(mount), Part.STREAM_CODEC.decode(buffer).solarPanels());
+            assertEquals(123, buffer.readInt());
+        } finally {
+            buffer.release();
+        }
+    }
+
+    @Test
     public void rejectsOldBlockGeometryAndScaleWithoutPartialParts() {
         var part = decode("""
                 {"name": "Panel", "size": [2, 1, 2], "connectors": [], "engines": [], "properties": {}}
                 """).createPart().getOrThrow();
         var saved = Part.CODEC.encodeStart(JsonOps.INSTANCE, part).getOrThrow().getAsJsonObject();
         assertTrue(saved.has("size"));
+        assertFalse(saved.has("solar_panels"));
         assertFalse(saved.has("scale"));
         assertFalse(saved.has("blocks"));
 

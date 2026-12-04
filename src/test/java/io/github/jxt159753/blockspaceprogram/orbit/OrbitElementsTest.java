@@ -24,9 +24,13 @@ public class OrbitElementsTest {
                 var fixture = entry.getAsJsonObject();
                 var orbit = gson.fromJson(fixture.get("orbit"), OrbitElements.class);
                 double[] expected = gson.fromJson(fixture.get("position"), double[].class);
-                var position = orbit.stateAt(fixture.get("mu").getAsDouble(), fixture.get("seconds").getAsDouble()).position();
-                assertEquals(fixture.get("name").getAsString(), 0,
-                        position.distanceTo(new Vec3(expected[0], expected[1], expected[2])), 0.01);
+                var point = new Vec3(expected[0], expected[1], expected[2]);
+                double mu = fixture.get("mu").getAsDouble();
+                double time = fixture.get("seconds").getAsDouble();
+                var position = orbit.stateAt(mu, time).position();
+                String name = fixture.get("name").getAsString();
+                assertEquals(name, 0, position.distanceTo(point), 0.01);
+                assertEquals(name, 0, orbit.positionAt(mu, time).distanceTo(point), 0.01);
             }
         }
     }

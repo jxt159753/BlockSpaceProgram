@@ -40,6 +40,7 @@ public record Part(
         List<PartParachute> parachutes,
         List<PartRcsThruster> rcs,
         List<PartLandingLeg> landingLegs,
+        List<PartSolarPanel> solarPanels,
         Optional<ProceduralTank> proceduralTank) {
 
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -62,7 +63,8 @@ public record Part(
             ComponentSerialization.CODEC.optionalFieldOf("name").forGetter(Part::name),
             PartParachute.CODEC.listOf(0, MAX_FEATURES).optionalFieldOf("parachutes", List.of()).forGetter(Part::parachutes),
             PartRcsThruster.CODEC.listOf(0, MAX_FEATURES).optionalFieldOf("rcs", List.of()).forGetter(Part::rcs),
-            PartLandingLeg.CODEC.listOf(0, MAX_FEATURES).optionalFieldOf("landing_legs", List.of()).forGetter(Part::landingLegs)
+            PartLandingLeg.CODEC.listOf(0, MAX_FEATURES).optionalFieldOf("landing_legs", List.of()).forGetter(Part::landingLegs),
+            PartSolarPanel.CODEC.listOf(0, MAX_FEATURES).optionalFieldOf("solar_panels", List.of()).forGetter(Part::solarPanels)
     ).apply(instance, Part::new));
     private static final Codec<Part> TANK_CODEC = RecordCodecBuilder.create(instance -> instance.group(
             ProceduralTank.CODEC.fieldOf("procedural_tank").forGetter(part -> part.proceduralTank().orElseThrow()),
@@ -96,6 +98,8 @@ public record Part(
             PartRcsThruster.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_FEATURES));
     private static final StreamCodec<FriendlyByteBuf, List<PartLandingLeg>> LANDING_LEG_STREAM =
             PartLandingLeg.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_FEATURES));
+    private static final StreamCodec<FriendlyByteBuf, List<PartSolarPanel>> SOLAR_PANEL_STREAM =
+            PartSolarPanel.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_FEATURES));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, Part> STREAM_CODEC = StreamCodec.of((buffer, part) -> {
         buffer.writeBoolean(part.proceduralTank().isPresent());
@@ -120,6 +124,7 @@ public record Part(
         PARACHUTE_STREAM.encode(buffer, part.parachutes());
         RCS_STREAM.encode(buffer, part.rcs());
         LANDING_LEG_STREAM.encode(buffer, part.landingLegs());
+        SOLAR_PANEL_STREAM.encode(buffer, part.solarPanels());
     }, buffer -> {
         if (buffer.readBoolean()) {
             return tank(PROCEDURAL_TANK_STREAM.decode(buffer), PROPERTIES_STREAM.decode(buffer));
@@ -133,7 +138,8 @@ public record Part(
                         buffer.readDouble(), buffer.readDouble(), buffer.readDouble()),
                 buffer.readEnumSet(PartType.class), CONNECTOR_STREAM.decode(buffer), ENGINE_STREAM.decode(buffer),
                 DISPLAY_MODEL_STREAM.decode(buffer), ComponentSerialization.OPTIONAL_STREAM_CODEC.decode(buffer),
-                PARACHUTE_STREAM.decode(buffer), RCS_STREAM.decode(buffer), LANDING_LEG_STREAM.decode(buffer));
+                PARACHUTE_STREAM.decode(buffer), RCS_STREAM.decode(buffer), LANDING_LEG_STREAM.decode(buffer),
+                SOLAR_PANEL_STREAM.decode(buffer));
     });
 
     public Part {
@@ -147,6 +153,15 @@ public record Part(
         parachutes = List.copyOf(parachutes);
         rcs = List.copyOf(rcs);
         landingLegs = List.copyOf(landingLegs);
+        solarPanels = List.copyOf(solarPanels);
+    }
+
+    public Part(BlockPos size, BlockPartProperties properties, Vec3 centerOfMass, InertiaTensor inertia,
+            Set<PartType> types, List<PartConnector> connectors, List<PartEngine> engines,
+            Optional<ResourceLocation> displayModel, Optional<Component> name, List<PartParachute> parachutes,
+            List<PartRcsThruster> rcs, List<PartLandingLeg> landingLegs, List<PartSolarPanel> solarPanels) {
+        this(size, properties, centerOfMass, inertia, types, connectors, engines, displayModel, name,
+                parachutes, rcs, landingLegs, solarPanels, Optional.empty());
     }
 
     public Part(BlockPos size, BlockPartProperties properties, Vec3 centerOfMass, InertiaTensor inertia,
@@ -154,14 +169,14 @@ public record Part(
             Optional<ResourceLocation> displayModel, Optional<Component> name, List<PartParachute> parachutes,
             List<PartRcsThruster> rcs, List<PartLandingLeg> landingLegs) {
         this(size, properties, centerOfMass, inertia, types, connectors, engines, displayModel, name,
-                parachutes, rcs, landingLegs, Optional.empty());
+                parachutes, rcs, landingLegs, List.of());
     }
 
     static Part tank(ProceduralTank tank, BlockPartProperties properties) {
         // Flight computes the tank's mass distribution from the collision cells at its installed pose.
         return new Part(BlockPos.ZERO, properties, tank.centerOfVolume(),
                 new InertiaTensor(0, 0, 0, 0, 0, 0), Set.of(PartType.FUEL_TANK), List.of(), List.of(),
-                Optional.empty(), Optional.of(tank.name()), List.of(), List.of(), List.of(), Optional.of(tank));
+                Optional.empty(), Optional.of(tank.name()), List.of(), List.of(), List.of(), List.of(), Optional.of(tank));
     }
 
     static boolean validSize(BlockPos size) {

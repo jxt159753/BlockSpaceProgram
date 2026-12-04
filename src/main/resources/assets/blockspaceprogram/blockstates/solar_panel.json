@@ -1,0 +1,77 @@
+{
+  "variants": {
+    "axis=x,facing=down": {
+      "model": "blockspaceprogram:block/solar_panel_side",
+      "x": 90
+    },
+    "axis=y,facing=down": {
+      "model": "blockspaceprogram:block/solar_panel_side",
+      "x": 90,
+      "y": 90
+    },
+    "axis=z,facing=down": {
+      "model": "blockspaceprogram:block/solar_panel_side",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,facing=east": {
+      "model": "blockspaceprogram:block/solar_panel",
+      "y": 90
+    },
+    "axis=y,facing=east": {
+      "model": "blockspaceprogram:block/solar_panel",
+      "y": 90
+    },
+    "axis=z,facing=east": {
+      "model": "blockspaceprogram:block/solar_panel_side",
+      "y": 90
+    },
+    "axis=x,facing=north": {
+      "model": "blockspaceprogram:block/solar_panel_side"
+    },
+    "axis=y,facing=north": {
+      "model": "blockspaceprogram:block/solar_panel"
+    },
+    "axis=z,facing=north": {
+      "model": "blockspaceprogram:block/solar_panel_side"
+    },
+    "axis=x,facing=south": {
+      "model": "blockspaceprogram:block/solar_panel_side",
+      "y": 180
+    },
+    "axis=y,facing=south": {
+      "model": "blockspaceprogram:block/solar_panel",
+      "y": 180
+    },
+    "axis=z,facing=south": {
+      "model": "blockspaceprogram:block/solar_panel_side",
+      "y": 180
+    },
+    "axis=x,facing=up": {
+      "model": "blockspaceprogram:block/solar_panel_side",
+      "x": 270
+    },
+    "axis=y,facing=up": {
+      "model": "blockspaceprogram:block/solar_panel_side",
+      "x": 270,
+      "y": 90
+    },
+    "axis=z,facing=up": {
+      "model": "blockspaceprogram:block/solar_panel_side",
+      "x": 270,
+      "y": 90
+    },
+    "axis=x,facing=west": {
+      "model": "blockspaceprogram:block/solar_panel",
+      "y": 270
+    },
+    "axis=y,facing=west": {
+      "model": "blockspaceprogram:block/solar_panel",
+      "y": 270
+    },
+    "axis=z,facing=west": {
+      "model": "blockspaceprogram:block/solar_panel_side",
+      "y": 270
+    }
+  }
+}

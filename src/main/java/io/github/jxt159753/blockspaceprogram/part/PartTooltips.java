@@ -33,7 +33,11 @@ public final class PartTooltips {
             return false;
         }
         for (int line = 1; line <= usageLines; line++) {
-            tooltip.add(text(path + ".usage." + line));
+            String key = path + ".usage." + line;
+            tooltip.add(path.equals("solar_panel") && line == 2
+                    ? Component.translatable(PREFIX + key, Component.keybind("key.blockspaceprogram.toggle_solar_panels"))
+                            .withStyle(ChatFormatting.GRAY)
+                    : text(key));
         }
         return true;
     }
@@ -91,6 +95,12 @@ public final class PartTooltips {
         if (leg != null) {
             tooltip.add(stat("landing_leg_travel", number(leg.travel(), "m")));
             tooltip.add(stat("landing_leg_touchdown_speed", number(leg.maxTouchdownSpeed(), "m/s")));
+        }
+        var solar = PartSolarPanel.lookup(state);
+        if (solar != null) {
+            tooltip.add(stat("solar_panel_power", number(solar.power(), "W")));
+            tooltip.add(stat("solar_panel_length", number(solar.length(), "m")));
+            tooltip.add(stat("solar_panel_pressure", number(solar.maxDynamicPressure(), "Pa")));
         }
         var wall = TankWallProperties.lookup(state);
         if (wall != null) {

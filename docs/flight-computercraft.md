@@ -13,7 +13,7 @@
 
 | 方法 | 行为 |
 | --- | --- |
-| `getTelemetry()` | 返回当前飞行数据和可用的轨道遥测 |
+| `getTelemetry()`、`getStatus()` | 返回同一份飞行状态和可用的轨道遥测 |
 | `getPower()` | 返回完好设备的剩余电量、总容量、发电和当刻耗电 |
 | `getFuelTransfer()` | 返回已加载实体飞船的燃料段、输送状态与当前级剩余真空 Δv |
 | `startFuelTransfer(layout, source, target)` | 启动段间输送。服务端接受时返回 `true` |
@@ -34,6 +34,7 @@
 | `holdAttitude(pitch, yaw, roll)` | 保持指定姿态，角度单位为度，按 Y、X、Z 顺序表示旋转 |
 | `stage()` | 请求进入下一级。有后续级时返回 `true`。用分级事件确认已执行 |
 | `setLandingLegs(deployed)` | 对已加载的实体飞船发送收放指令。`true` 展开，`false` 收起。指令被接受时返回 `true`。任一支腿接地时拒绝收起并返回 `false` |
+| `setSolarPanels(deployed)` | 收放已加载实体飞船上的完好太阳能板。`true` 展开，`false` 收起。有可用翼面并接受指令时返回 `true` |
 | `releaseControl()` | 主动交还控制权，关闭节流、清除电脑的平移指令并保持当前姿态。交还成功时返回 `true` |
 
 `setAxes`、`setTranslation`、`holdAttitude` 和各姿态模式使用当前驾驶坐标系。例如 `setAxes(1, 0, 0)` 和默认按键 `S` 都绕驾驶坐标系的 +X 轴俯仰。 [驾驶坐标系](flight.md#控制参考)
@@ -53,9 +54,11 @@
 | `rcs`、`translation` | RCS 开关状态和仲裁后的平移输入。平移表键为 `x`、`y`、`z`。RCS 关闭时各分量为 0 |
 | `stage`、`attitudeMode`、`throttleMode`、`landed` | 当前级（从 1 开始，待分级为 0）、模式 ID、着陆状态。`attitudeMode` 和 `throttleMode` 都可读到 `maneuver`。节点节流由驾驶员或载人节点的自动点火选用。外设的节流命令对应 `direct`、`vertical_speed`、`thrust_to_weight` |
 | `landing_legs` | 有完好的支腿正在收放时为 `moving`。收放完成后，至少一条完好的支腿展开时为 `deployed`，其余情况为 `retracted` |
+| `solar_panels` | 有完好的翼面正在收放时为 `moving`。收放完成后，至少一块完好的太阳能板展开时为 `deployed`，其余情况为 `retracted` |
+| `solar_panels_broken` | 已折断的太阳能板块数 |
 | `planet` | 当前天体的 `seaLevel`、`radius`、`surfaceGravity`、`seaLevelDensity`、`atmosphereTop`、`scaleHeight`。维度没有配置时为 `nil` |
 
-`getPower()` 返回表。`stored` 和 `capacity` 分别是剩余电量和容量，单位为 J。`generation` 和 `demand` 分别是发电功率和实际耗电功率，单位为 W。按轨道数据传播时仍可查询。 [电力结算](flight.md#电力)
+`getPower()` 返回表。`stored` 和 `capacity` 分别是剩余电量和容量，单位为 J。`generation` 和 `demand` 分别是发电功率和实际耗电功率，单位为 W。近地飞行的太阳能读数取最近一次结算所用的功率。按轨道数据传播时仍可查询。 [电力结算](flight.md#电力) · [太阳能板](flight.md#太阳能板)
 
 电脑可用 `os.pullEvent()` 读取 `bsp_ship_fuel_depleted`、`bsp_ship_electric_depleted`、`bsp_ship_landed` 或 `bsp_ship_stage`。参数依次为事件名、外设连接名、飞船 UUID 和当前级。燃料事件表示正在供油的组耗尽。电量事件对应 `ShipFlightEvent.Kind.ELECTRIC_DEPLETED`，在实体飞船的储电降到零时发出。
 

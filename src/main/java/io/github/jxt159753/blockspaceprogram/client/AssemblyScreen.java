@@ -116,6 +116,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     private double electricCapacity;
     private double generation;
     private double wheelPower;
+    private int powerCardHeight;
     private List<StageCard> cards = List.of();
     private int stageContentHeight;
     private int rcsCardTop;
@@ -460,7 +461,12 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             color = 0xFFFFC28A;
         } else if (inserting && (status == null || status == messageBeforeInsertion)) {
             status = text("insert_controls");
-        } else if (status == null) {
+        }
+        if (!viewport.solar(shownDesign).conflicts().isEmpty()) {
+            var warning = text("solar_panel_obstructed").copy().withColor(0xFFC28A);
+            status = status == null ? warning : status.copy().append(" ").append(warning);
+        }
+        if (status == null) {
             status = menu.isWorldAssembly() ? text("world_camera_tip")
                     : usesHullTools() ? text("hull_controls", blockOperationName()) : text("camera_tip");
         }
@@ -488,6 +494,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         generation = design.nodes().stream().mapToDouble(ShipDesign.Node::generatorPower).sum();
         double seatPower = ShipServerConfig.COMMAND_POD_WHEEL_POWER.get();
         wheelPower = design.nodes().stream().mapToDouble(node -> node.wheelPower(seatPower)).sum();
+        powerCardHeight = POWER_CARD_HEIGHT + (viewport.solar(design).mounts().isEmpty() ? 0 : 20);
         var metrics = StagePerformance.calculate(design);
         List<List<StageAction>> actions = new ArrayList<>();
         for (int i = 0; i < design.stageCount(); i++) {
@@ -528,7 +535,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             }
         }
         List<StageCard> updated = new ArrayList<>();
-        int y = POWER_CARD_HEIGHT + 4;
+        int y = powerCardHeight + 4;
         for (int stage = 0; stage < design.stageCount(); stage++) {
             var performance = metrics.get(stage);
             var stageActions = actions.get(stage);
@@ -566,10 +573,15 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         graphics.fill(stageLeft, viewTop, right, viewBottom, 0xFF101925);
         graphics.enableScissor(stageLeft, viewTop, right, viewBottom);
         int powerY = viewTop - stageScroll;
-        graphics.fill(stageLeft, powerY, right, powerY + POWER_CARD_HEIGHT, 0xFF24354B);
+        graphics.fill(stageLeft, powerY, right, powerY + powerCardHeight, 0xFF24354B);
         graphics.drawString(font, text("electric_capacity", value(electricCapacity / 1_000, 1)), stageLeft + 5, powerY + 4, WHITE);
         graphics.drawString(font, text("generator_power", value(generation, 1)), stageLeft + 5, powerY + 14, MUTED);
         graphics.drawString(font, text("wheel_power", value(wheelPower, 1)), stageLeft + 5, powerY + 24, MUTED);
+        var solar = viewport.solar(shownDesign);
+        if (!solar.mounts().isEmpty()) {
+            graphics.drawString(font, text("solar_panel_power", value(solar.ratedPower(), 1)), stageLeft + 5, powerY + 34, MUTED);
+            graphics.drawString(font, text("solar_panel_best", value(solar.bestPower(), 1)), stageLeft + 5, powerY + 44, MUTED);
+        }
         for (StageCard card : cards) {
             int y = viewTop + card.top() - stageScroll;
             boolean target = dragged != null && mouseY >= Math.max(viewTop, y) && mouseY < Math.min(viewBottom, y + card.height());

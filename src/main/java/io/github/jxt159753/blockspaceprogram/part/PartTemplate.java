@@ -38,7 +38,7 @@ import org.slf4j.Logger;
 /** Data pack definition of a factory-made part in local block coordinates. */
 public record PartTemplate(Component name, BlockPos size, List<PartConnector> connectors, List<PartEngine> engines,
                            BlockPartProperties properties, Optional<ResourceLocation> displayModel, List<PartRcsThruster> rcs,
-                           List<PartLandingLeg> landingLegs) {
+                           List<PartLandingLeg> landingLegs, List<PartSolarPanel> solarPanels) {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String DIRECTORY = "part_template";
     private static final String LARGE_ENGINE_RESOURCE = "/data/blockspaceprogram/part_template/large_engine.json";
@@ -53,7 +53,9 @@ public record PartTemplate(Component name, BlockPos size, List<PartConnector> co
             ResourceLocation.CODEC.optionalFieldOf("display_model").forGetter(PartTemplate::displayModel),
             PartRcsThruster.CODEC.listOf(0, Part.MAX_FEATURES).optionalFieldOf("rcs", List.of()).forGetter(PartTemplate::rcs),
             PartLandingLeg.CODEC.listOf(0, Part.MAX_FEATURES).optionalFieldOf("landing_legs", List.of())
-                    .forGetter(PartTemplate::landingLegs)
+                    .forGetter(PartTemplate::landingLegs),
+            PartSolarPanel.CODEC.listOf(0, Part.MAX_FEATURES).optionalFieldOf("solar_panels", List.of())
+                    .forGetter(PartTemplate::solarPanels)
     ).apply(instance, PartTemplate::new));
 
     public static void register(AddReloadListenerEvent event) {
@@ -132,6 +134,12 @@ public record PartTemplate(Component name, BlockPos size, List<PartConnector> co
                 return DataResult.error(() -> "A landing leg mount must be within the part bounds");
             }
         }
+        for (PartSolarPanel panel : solarPanels) {
+            Vec3 root = panel.root();
+            if (!(root.x >= 0 && root.x <= max.x && root.y >= 0 && root.y <= max.y && root.z >= 0 && root.z <= max.z)) {
+                return DataResult.error(() -> "A solar panel root must be within the part bounds");
+            }
+        }
 
         var rating = EnginePerformance.combine(engines.stream().map(PartEngine::performance).toList());
         double power = engines.stream().mapToDouble(PartEngine::electricPower).sum();
@@ -150,7 +158,7 @@ public record PartTemplate(Component name, BlockPos size, List<PartConnector> co
                 properties.wheelTorque(), 0, properties.generatorPower(), properties.wheelPower());
         var inertia = new Part.InertiaTensor(xx, yy, zz, 0, 0, 0);
         return DataResult.success(new Part(size, partProperties, max.scale(0.5), inertia,
-                types(), connectors, engines, displayModel, Optional.of(name), List.of(), rcs, landingLegs));
+                types(), connectors, engines, displayModel, Optional.of(name), List.of(), rcs, landingLegs, solarPanels));
     }
 
     private Set<PartType> types() {

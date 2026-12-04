@@ -3,6 +3,7 @@
   "values": [
     "blockspaceprogram:command_seat",
     "blockspaceprogram:battery",
+    "blockspaceprogram:solar_panel",
     "blockspaceprogram:separation_interface",
     "blockspaceprogram:fairing_base",
     "blockspaceprogram:docking_interface",

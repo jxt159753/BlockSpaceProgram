@@ -164,7 +164,7 @@ public final class PartMeshRenderer {
             if (end > start) {
                 var nodeBlocks = blocks.subList(start, end);
                 var mesh = bake(nodeBlocks.size(), (cutout, translucent) ->
-                        bakeBlocks(view, nodeBlocks, cutout, translucent), false);
+                        bakeBlocks(view, nodeBlocks, BlockPos.ZERO, 1.0F, true, cutout, translucent), false);
                 meshes.add(new HandoffHullNode(index, mesh.cutout(), mesh.translucent()));
             }
             start = end;
@@ -230,7 +230,7 @@ public final class PartMeshRenderer {
                 .map(entry -> new HullBlock(entry.getKey(), entry.getValue())).toList();
         // Offset the surface of the ghost so it is visible over the original block.
         var mesh = bake(blocks.size(), (cutout, translucent) ->
-                bakeBlocks(view, blocks, origin, 1.004F, cutout, translucent), false);
+                bakeBlocks(view, blocks, origin, 1.004F, false, cutout, translucent), false);
         return new BlockPreview(origin, mesh);
     }
 
@@ -329,11 +329,11 @@ public final class PartMeshRenderer {
 
     private static void bakeBlocks(PartBlockView view, List<HullBlock> blocks,
             VertexConsumer cutout, VertexConsumer translucent) {
-        bakeBlocks(view, blocks, BlockPos.ZERO, 1.0F, cutout, translucent);
+        bakeBlocks(view, blocks, BlockPos.ZERO, 1.0F, false, cutout, translucent);
     }
 
     private static void bakeBlocks(BlockAndTintGetter view, List<HullBlock> blocks, BlockPos origin, float scale,
-            VertexConsumer cutout, VertexConsumer translucent) {
+            boolean animatedPanels, VertexConsumer cutout, VertexConsumer translucent) {
         var dispatcher = Minecraft.getInstance().getBlockRenderer();
         PoseStack poses = new PoseStack();
         RandomSource random = RandomSource.create();
@@ -345,7 +345,8 @@ public final class PartMeshRenderer {
             }
             var pos = block.pos();
             var model = dispatcher.getBlockModel(state);
-            var data = model.getModelData(view, pos, state, ModelData.EMPTY);
+            var data = animatedPanels && model instanceof SolarPanelBlockModel ? SolarPanelBlockModel.ANIMATED_PANEL
+                    : model.getModelData(view, pos, state, ModelData.EMPTY);
             random.setSeed(state.getSeed(pos));
             poses.pushPose();
             poses.translate(pos.getX() - origin.getX() + offset, pos.getY() - origin.getY() + offset, pos.getZ() - origin.getZ() + offset);
