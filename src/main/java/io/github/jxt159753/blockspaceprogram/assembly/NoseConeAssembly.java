@@ -32,6 +32,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -106,16 +107,53 @@ public final class NoseConeAssembly {
             }
             var cells = cells(node);
             obstructions.find(pos, node, cells, blocked);
-            var parent = new Endpoint(hullOffset + owner, -1, Direction.UP,
-                    nodes.get(hullOffset + owner).pose().localPoint(axis));
-            links.add(new Link(parent, new Endpoint(nodes.size(), -1, Direction.DOWN, Vec3.ZERO), true, false, -1));
-            nodes.add(node);
+            appendNose(nodes, links, hullOffset + owner, node);
         }
         if (!blocked.isEmpty()) {
             error = message("blocked", blocked.size());
         }
         return new Result(new ShipDesign(nodes, links, design.stageCount()),
                 blocked.stream().sorted().limit(MAX_HIGHLIGHTS).toList(), error, warning);
+    }
+
+    /** Keeps unsupported markers visible in an invalid assembly table draft. */
+    static ShipDesign withUnsupportedPreviews(ShipDesign design, Map<BlockPos, BlockState> blocks) {
+        var nodes = new ArrayList<>(design.nodes());
+        var links = new ArrayList<>(design.links());
+        var previewed = design.nodes().stream().filter(NoseConeAssembly::isNose)
+                .map(node -> node.pose().position()).collect(Collectors.toSet());
+        var settings = NoseConeStyles.server();
+        for (int index = 0; index < design.nodes().size() && nodes.size() < ShipDesign.MAX_ASSEMBLY_NODES; index++) {
+            var hull = design.nodes().get(index);
+            if (hull.hull() == null) {
+                continue;
+            }
+            int owner = index;
+            var origin = hull.hullOrigin();
+            hull.hull().forEachBlock((local, state) -> {
+                if (!NoseConeBlock.isMarker(state) || nodes.size() >= ShipDesign.MAX_ASSEMBLY_NODES) {
+                    return;
+                }
+                var marker = origin.offset(local);
+                var fit = fallback(marker, Issue.NO_SUPPORT);
+                var placement = new Placement(fit, NoseConeBlock.appearance(state));
+                if (HullAssembly.noseConeSupport(blocks.get(marker.below())) || previewed.contains(placement.axis())) {
+                    return;
+                }
+                var shell = placement.shell(settings, DimensionType.Y_SIZE);
+                if (shell != null) {
+                    appendNose(nodes, links, owner, Node.shell(shell, placement.axis()));
+                }
+            });
+        }
+        return nodes.size() == design.nodes().size() ? design
+                : new ShipDesign(nodes, links, design.stageCount(), design.sourceNodes());
+    }
+
+    private static void appendNose(List<Node> nodes, List<Link> links, int owner, Node nose) {
+        var parent = new Endpoint(owner, -1, Direction.UP, nodes.get(owner).pose().localPoint(nose.pose().position()));
+        links.add(new Link(parent, new Endpoint(nodes.size(), -1, Direction.DOWN, Vec3.ZERO), true, false, -1));
+        nodes.add(nose);
     }
 
     static void findWorldObstructions(ServerLevel level, BlockPos origin, WorldWrapping.XAxis wrapping,

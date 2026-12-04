@@ -12,6 +12,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor.Request
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor.Settings;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
 import io.github.jxt159753.blockspaceprogram.part.EnginePerformance;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartEngine;
 import io.github.jxt159753.blockspaceprogram.part.PartFixtures;
@@ -57,6 +58,7 @@ public class AssemblyHullEditorTest {
     private static MappedRegistry<Block> registry;
     private static Map<TagKey<Block>, List<Holder<Block>>> originalTags;
     private static BlockState separator;
+    private static BlockState noseCone;
 
     @BeforeClass
     public static void bootstrap() {
@@ -69,6 +71,10 @@ public class AssemblyHullEditorTest {
             separator = Registry.register(registry, "bsp_test:editor_separator",
                     new SeparatorTankBlock(BlockBehaviour.Properties.of())).defaultBlockState()
                     .setValue(BlockStateProperties.FACING, Direction.UP);
+            noseCone = Registry.register(registry, "bsp_test:editor_nose_cone",
+                    new NoseConeBlock(BlockBehaviour.Properties.of())).defaultBlockState()
+                    .setValue(NoseConeBlock.STYLE, NoseConeBlock.Style.DOME)
+                    .setValue(NoseConeBlock.COLOR, DyeColor.CYAN);
         } finally {
             registry.freeze();
         }
@@ -111,6 +117,35 @@ public class AssemblyHullEditorTest {
         assertEquals(draft, AssemblyDraft.SERIALIZER.read(holder, saved, RegistryAccess.EMPTY));
         assertEquals(ShipDesign.EMPTY, build(replacedAgain.design(), replacedAgain.settings(),
                 Map.of(BlockPos.ZERO, Blocks.AIR.defaultBlockState())).design());
+    }
+
+    @Test
+    public void keepsTheNoseInThePreviewWhenItsSupportIsRemoved() {
+        var support = BlockPos.ZERO.above();
+        var marker = support.above();
+        var stone = Blocks.STONE.defaultBlockState();
+        var initial = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(
+                BlockPos.ZERO, Blocks.IRON_BLOCK.defaultBlockState(), support, stone, marker, noseCone,
+                BlockPos.ZERO.east(), stone, support.east(), stone, marker.east(), stone));
+
+        var edited = AssemblyHullEditor.apply(new Grid(initial.design()), initial.settings(),
+                Map.of(support, Blocks.AIR.defaultBlockState()), 16);
+        assertNotNull(edited.error());
+        assertEquals("nose_cones.blockspaceprogram.no_support", ((TranslatableContents) edited.error().getContents()).getKey());
+        var preview = edited.design();
+        assertNotNull(preview);
+        assertTrue(preview.isValidLayout());
+        assertEquals(preview, roundTrip(AssemblyDesignPatch.between(initial.design(), preview), initial.design()));
+        var nose = preview.nodes().getLast();
+        assertTrue(NoseConeAssembly.isNose(nose));
+        assertEquals(Vec3.atBottomCenterOf(marker), nose.pose().position());
+        assertEquals(0.5, nose.shell().profile().radius(), 0);
+        assertEquals(NoseConeBlock.appearance(noseCone), nose.shell().nose().orElseThrow());
+
+        var legacy = preview.remove(preview.nodes().size() - 1);
+        assertEquals(preview, NoseConeAssembly.withUnsupportedPreviews(legacy, new Grid(legacy).blocks()));
+        assertEquals(preview, NoseConeAssembly.withUnsupportedPreviews(preview, new Grid(preview).blocks()));
+        assertEquals(initial.design(), build(preview, edited.settings(), Map.of(support, stone)).design());
     }
 
     @Test
