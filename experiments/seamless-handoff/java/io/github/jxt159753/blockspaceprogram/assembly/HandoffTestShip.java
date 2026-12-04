@@ -87,7 +87,7 @@ public final class HandoffTestShip {
             var panels = new LinkedHashMap<BlockPos, BlockState>();
             for (int y = 0; y < 4; y++) {
                 for (int z = 0; z < 11; z++) {
-                    panels.put(origin.offset(0, y, z), BlockSpaceProgram.FAIRING_PANEL.get().defaultBlockState());
+                    panels.put(origin.offset(0, y, z), Blocks.WHITE_CONCRETE.defaultBlockState());
                 }
             }
             addHull(nodes, panels, origin);

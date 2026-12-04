@@ -7,7 +7,6 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Link;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
 import io.github.jxt159753.blockspaceprogram.part.ChamberSquare;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
-import io.github.jxt159753.blockspaceprogram.part.InterstageShroudBlock;
 import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
 import io.github.jxt159753.blockspaceprogram.part.NozzleSegmentBlock;
 import io.github.jxt159753.blockspaceprogram.part.NozzleSquare;
@@ -20,7 +19,6 @@ import io.github.jxt159753.blockspaceprogram.part.SmoothTankLayout.Layer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -50,7 +48,7 @@ public final class Interstage {
             if (!link.separable() || link.cutFaces().isEmpty()) {
                 continue;
             }
-            var cut = verticalCut(design, link, blocks, origin);
+            var cut = verticalCut(design, link);
             if (cut == null) {
                 continue;
             }
@@ -72,8 +70,8 @@ public final class Interstage {
             if (!Double.isFinite(outlet)) {
                 continue;
             }
-            if (lower.coverAt(plane) || upper.coverAt(plane) || fairings.stream().anyMatch(fairing ->
-                    fairing.valid() && (fairing.support() == cut.lower() || fairing.support() == cut.upper())
+            if (fairings.stream().anyMatch(fairing ->
+                    (fairing.support() == cut.lower() || fairing.support() == cut.upper())
                             && fairing.axis().getAxis() == Direction.Axis.Y
                             && fairing.base().y >= base && fairing.base().y <= plane)) {
                 result.add(new Option(i, cut.block(), cut.lower(), Status.OCCUPIED, null, null));
@@ -107,18 +105,15 @@ public final class Interstage {
     }
 
     @Nullable
-    private static Cut verticalCut(ShipDesign design, Link link, Map<BlockPos, BlockState> blocks, BlockPos origin) {
+    private static Cut verticalCut(ShipDesign design, Link link) {
         var first = design.nodes().get(link.first().node());
         for (var face : link.cutFaces()) {
             if (face.normal().getAxis() != Direction.Axis.Y) {
                 continue;
             }
             var a = first.hullOrigin().offset(face.block());
-            var b = a.relative(face.normal());
-            if (!isCover(blocks.get(origin.offset(a))) && !isCover(blocks.get(origin.offset(b)))) {
-                return face.normal() == Direction.UP ? new Cut(a, link.first().node(), link.second().node())
-                        : new Cut(b, link.second().node(), link.first().node());
-            }
+            return face.normal() == Direction.UP ? new Cut(a, link.first().node(), link.second().node())
+                    : new Cut(a.below(), link.second().node(), link.first().node());
         }
         return null;
     }
@@ -221,10 +216,6 @@ public final class Interstage {
         return chosen;
     }
 
-    private static boolean isCover(@Nullable BlockState state) {
-        return state != null && (HullFairings.isPanel(state) || InterstageShroudBlock.supportFace(state) != null);
-    }
-
     static Preview preview(ShipDesign design, List<Option> options, Set<BlockPos> disabled) {
         var nodes = new ArrayList<>(design.nodes());
         var links = new ArrayList<>(design.links());
@@ -292,30 +283,21 @@ public final class Interstage {
         }
     }
 
-    private record Sections(TreeMap<Integer, List<BlockPos>> layers, Set<Integer> covers,
+    private record Sections(TreeMap<Integer, List<BlockPos>> layers,
                             Map<BlockPos, Layer> smoothTanks) {
         static Sections of(Node node) {
             var layers = new TreeMap<Integer, List<BlockPos>>();
-            var covers = new HashSet<Integer>();
             var origin = node.hullOrigin();
             node.hull().forEachBlock((pos, state) -> {
                 var cell = origin.offset(pos);
-                if (isCover(state)) {
-                    covers.add(cell.getY());
-                } else {
-                    layers.computeIfAbsent(cell.getY(), y -> new ArrayList<>()).add(cell);
-                }
+                layers.computeIfAbsent(cell.getY(), y -> new ArrayList<>()).add(cell);
             });
             layers.values().forEach(layer -> layer.sort(Comparator.naturalOrder()));
             var smoothTanks = new HashMap<BlockPos, Layer>();
             for (var shell : SmoothTankHulls.nodeShells(node)) {
                 SmoothTankHulls.forEachCovered(shell, pos -> smoothTanks.put(pos, shell.layers().get(pos.getY() - shell.baseY())));
             }
-            return new Sections(layers, covers, smoothTanks);
-        }
-
-        boolean coverAt(int plane) {
-            return covers.contains(plane) || covers.contains(plane - 1);
+            return new Sections(layers, smoothTanks);
         }
 
         @Nullable

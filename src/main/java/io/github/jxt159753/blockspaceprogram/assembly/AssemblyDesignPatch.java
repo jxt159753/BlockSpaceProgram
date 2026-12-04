@@ -121,8 +121,7 @@ record AssemblyDesignPatch(List<NodeEdit> nodes, @Nullable List<Link> links, Lis
             if (node.hull() != null && sameHull) {
                 reusedHulls++;
             }
-            Geometry geometry = old == null || !sameHull || !node.fairingSlices().equals(old.fairingSlices())
-                    ? Geometry.of(node) : null;
+            Geometry geometry = sameHull ? null : Geometry.of(node);
             if (geometry != null && old != null && geometry.equals(Geometry.of(old))) {
                 geometry = null;
             }
@@ -312,7 +311,7 @@ record AssemblyDesignPatch(List<NodeEdit> nodes, @Nullable List<Link> links, Lis
                 hull = HullRegion.restore(local, geometry.hull().orElseThrow());
             }
             rebuilt.add(new Node(geometry.part().orElse(null), geometry.pose(), edit.engine(), edit.parachute(),
-                    hull, geometry.shell().orElse(null), geometry.slices()));
+                    hull, geometry.shell().orElse(null)));
         }
         return new ShipDesign(rebuilt, links == null ? before.links() : links, stageCount);
     }
@@ -340,19 +339,17 @@ record AssemblyDesignPatch(List<NodeEdit> nodes, @Nullable List<Link> links, Lis
 
     record CellEdit(BlockPos pos, int owner, @Nullable HullRegion.Material material) {}
 
-    record Geometry(PartPose pose, Optional<Part> part, Optional<HullRegion.Header> hull, Optional<RevolvedShell> shell,
-                    List<SmoothFairingHulls.Slice> slices) {
+    record Geometry(PartPose pose, Optional<Part> part, Optional<HullRegion.Header> hull, Optional<RevolvedShell> shell) {
         static final Codec<Geometry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 PartPose.CODEC.fieldOf("pose").forGetter(Geometry::pose),
                 Part.CODEC.optionalFieldOf("part").forGetter(Geometry::part),
                 HullRegion.Header.CODEC.optionalFieldOf("hull").forGetter(Geometry::hull),
-                RevolvedShell.CODEC.optionalFieldOf("shell").forGetter(Geometry::shell),
-                SmoothFairingHulls.Slice.CODEC.listOf().optionalFieldOf("fairing_slices", List.of()).forGetter(Geometry::slices)
+                RevolvedShell.CODEC.optionalFieldOf("shell").forGetter(Geometry::shell)
         ).apply(instance, Geometry::new));
 
         static Geometry of(Node node) {
             return new Geometry(node.pose(), Optional.ofNullable(node.part()), Optional.ofNullable(node.hull()).map(HullRegion::header),
-                    Optional.ofNullable(node.shell()), node.fairingSlices());
+                    Optional.ofNullable(node.shell()));
         }
     }
 }

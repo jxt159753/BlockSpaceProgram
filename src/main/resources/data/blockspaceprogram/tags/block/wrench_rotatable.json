@@ -10,7 +10,6 @@
     "blockspaceprogram:nozzle_segment",
     "blockspaceprogram:landing_leg",
     "blockspaceprogram:rcs_quad",
-    "blockspaceprogram:separator_tank",
-    "blockspaceprogram:interstage_shroud"
+    "blockspaceprogram:separator_tank"
   ]
 }

@@ -1,4 +1,4 @@
-"""Regenerate tank and interstage shroud assets and fairing paint with Python 3.10+."""
+"""Regenerate fuel and separator tank assets with Python 3.10+."""
 
 from pathlib import Path
 import json
@@ -11,7 +11,6 @@ ROOT = Path(__file__).resolve().parents[2] / "src/main/resources/assets/blockspa
 SIDES = ("north", "east", "south", "west")
 SQUARE = [(0, 0), (1, 0), (1, 1), (0, 1)]
 EPS = 1e-7
-THICKNESS = 1 / 16
 
 
 def write(path, content):
@@ -43,13 +42,6 @@ def texture(name, pixel):
 
 def brushed(x, z):
     return 2 * math.cos(math.tau * x) + 4 * math.sin(math.tau * z * 23) + 2 * math.sin(math.tau * z * 7)
-
-
-def composite(x, z):
-    # Periodic diagonal twill with a finer cross-weave and no border.
-    return (213 + 6 * math.cos(math.tau * (6 * x + 6 * z))
-            + 3 * math.cos(math.tau * (12 * x - 12 * z))
-            + 2 * math.cos(math.tau * 24 * x) * math.cos(math.tau * 24 * z))
 
 
 def plate(x, z):
@@ -211,43 +203,6 @@ def cap(obj, points, profile, top, material):
                  [(0, 1 if top else -1, 0)] * len(facet), material)
 
 
-def inset(point, mask, profile):
-    if profile:
-        cx, cz, radius = profile
-        return mix((cx, cz), point, 1 - THICKNESS / radius)
-    x, z = point
-    if x == 0 and not mask & 8:
-        x += THICKNESS
-    if x == 1 and not mask & 2:
-        x -= THICKNESS
-    if z == 0 and not mask & 1:
-        z += THICKNESS
-    if z == 1 and not mask & 4:
-        z -= THICKNESS
-    return x, z
-
-
-def shroud(obj, segments, profile, mask, key):
-    # Share the tank's outer section. Inset only the cavity wall so adjacent panels meet at the seam.
-    panels = [(a, b, inset(a, mask, profile), inset(b, mask, profile), side, u1, u2)
-              for a, b, side, u1, u2 in segments]
-    obj.group(f"shroud_wall_{key}")
-    for a, b, inner_a, inner_b, side, u1, u2 in panels:
-        normals = wall_normals(a, b, side, profile)
-        wall(obj, a, b, 0, 1, u1, u2, normals, "paint")
-        inward = [(-x, -y, -z) for x, y, z in reversed(normals)]
-        wall(obj, inner_b, inner_a, 0, 1, u2, u1, inward, "inner")
-    for side in ("up", "down"):
-        obj.group(f"shroud_rim_{key}_{side}")
-        top = side == "up"
-        for a, b, inner_a, inner_b, _, u1, u2 in panels:
-            points = (a, inner_a, inner_b, b)
-            uv = ((u1, 0), (u1, THICKNESS), (u2, THICKNESS), (u2, 0))
-            if not top:
-                points, uv = points[::-1], uv[::-1]
-            obj.face([(x, int(top), z) for x, z in points], uv, [(0, 1 if top else -1, 0)] * 4, "inner")
-
-
 def tank_item(name, textures, paint):
     elements = []
     for low, high, material in ((0, 2, "band"), (2, 14, paint), (14, 16, "band")):
@@ -262,7 +217,7 @@ def tank_item(name, textures, paint):
 
 def build():
     textures = {name: f"blockspaceprogram:block/fuel_tank_{name}"
-                for name in ("paint", "band", "cap", "marked_paint", "marked_cap", "inner")}
+                for name in ("paint", "band", "cap", "marked_paint", "marked_cap")}
     texture("fuel_tank_paint", lambda x, z: 216 + brushed(x, z))
     texture("fuel_tank_band", lambda x, z: 76 + brushed(x, z))
     texture("fuel_tank_rim", lambda x, z: 241 + brushed(x, z))
@@ -270,8 +225,6 @@ def build():
     texture("fuel_tank_marked_paint", lambda x, z: (73 if abs(z - 0.5) < 1 / 64 else 216) + brushed(x, z))
     texture("fuel_tank_marked_cap", lambda x, z: 53 + brushed(x, z)
             if abs(math.hypot(x - 0.5, z - 0.5) - 0.30) < 0.019 else plate(x, z))
-    texture("fuel_tank_inner", lambda x, z: 51 + brushed(x, z))
-    texture("fairing_panel", composite)
     write("models/block/fuel_tank.mtl", "\n\n".join(
         f"newmtl {name}\nmap_Kd {sprite}" + ("\nneoforge_TintIndex 0" if name in ("paint", "marked_paint") else "")
         for name, sprite in textures.items()))
@@ -292,7 +245,6 @@ def build():
                     walls(obj, segments, profile, bands, "paint")
                     obj.group(f"wall_{key}_{bands}_marked")
                     walls(obj, segments, profile, bands, "marked_paint")
-                shroud(obj, segments, profile, mask, key)
         for side in ("up", "down"):
             obj.group(f"cap_{profile_id:x}_{side}")
             cap(obj, points, profile, side == "up", "cap")
@@ -306,22 +258,12 @@ def build():
         "emissive_ambient": False,
         "textures": {"particle": textures["paint"]},
     })
-    for name in ("fuel_tank", "separator_tank", "interstage_shroud"):
+    for name in ("fuel_tank", "separator_tank"):
         model(f"blockstates/{name}", {"variants": {"": {"model": "blockspaceprogram:block/fuel_tank"}}})
     tank_textures = {name: textures[name] for name in ("paint", "band", "cap")}
     tank_item("fuel_tank", {"particle": textures["paint"], **tank_textures}, "paint")
     tank_item("separator_tank", {"particle": textures["paint"], **tank_textures,
                                "marked_paint": textures["marked_paint"]}, "marked_paint")
-    item = Obj()
-    shroud(item, list(edge_segments(SQUARE, 0, False)), None, 0, "0")
-    write("models/block/interstage_shroud_item.obj", "\n".join(item.lines))
-    model("models/item/interstage_shroud", {
-        "parent": "minecraft:block/block",
-        "loader": "neoforge:obj",
-        "model": "blockspaceprogram:models/block/interstage_shroud_item.obj",
-        "emissive_ambient": False,
-        "textures": {"particle": textures["paint"]},
-    })
 
 
 if __name__ == "__main__":
