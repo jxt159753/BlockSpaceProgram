@@ -152,10 +152,6 @@ if (providers.gradleProperty('physicsDrop').isPresent()) {
     apply from: 'experiments/physics-drop/physics-drop.gradle'
 }
 
-if (providers.gradleProperty('shipRigidBody').isPresent()) {
-    apply from: 'experiments/ship-rigidbody/ship-rigidbody.gradle'
-}
-
 if (providers.gradleProperty('highAltitudeChunks').isPresent()) {
     apply from: 'experiments/high-altitude-chunks/high-altitude-chunks.gradle'
 }
@@ -168,28 +164,12 @@ if (providers.gradleProperty('reentryHeating').isPresent()) {
     apply from: 'experiments/reentry-heating/reentry-heating.gradle'
 }
 
-if (providers.gradleProperty('rcsAllocation').isPresent()) {
-    apply from: 'experiments/rcs-allocation/rcs-allocation.gradle'
-}
-
-if (providers.gradleProperty('dockingCapacity').isPresent()) {
-    apply from: 'experiments/docking-capacity/docking-capacity.gradle'
-}
-
 if (providers.gradleProperty('propellantElectric').isPresent()) {
     apply from: 'experiments/propellant-electric/propellant-electric.gradle'
-} else {
-    tasks.named('compileTestJava', JavaCompile) {
-        source 'experiments/propellant-electric/java/io/github/jxt159753/blockspaceprogram/experiment/propellant/PropellantBurn.java'
-    }
 }
 
 if (providers.gradleProperty('candidateDimensions').isPresent()) {
     apply from: 'experiments/candidate-dimensions/candidate-dimensions.gradle'
-}
-
-if (providers.gradleProperty('surfaceColorMap').isPresent()) {
-    apply from: 'experiments/surface-color-map/surface-color-map.gradle'
 }
 
 if (providers.gradleProperty('functionBlockModels').isPresent()) {
@@ -202,14 +182,6 @@ if (providers.gradleProperty('fuelTank').isPresent()) {
 
 if (providers.gradleProperty('fuelTransfer').isPresent()) {
     apply from: 'experiments/fuel-transfer/fuel-transfer.gradle'
-}
-
-if (providers.gradleProperty('orbitMap3d').isPresent()) {
-    apply from: 'experiments/orbit-map-3d/orbit-map-3d.gradle'
-}
-
-if (providers.gradleProperty('seamlessHandoff').isPresent()) {
-    apply from: 'experiments/seamless-handoff/seamless-handoff.gradle'
 }
 
 if (providers.gradleProperty('ascentHitches').isPresent()) {

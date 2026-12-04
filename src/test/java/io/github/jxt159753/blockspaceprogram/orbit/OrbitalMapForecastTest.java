@@ -15,31 +15,49 @@ import org.junit.Test;
 
 public class OrbitalMapForecastTest {
     @Test
-    public void remainingDeltaVTracksAProgradeBurnOnACircularOrbit() {
+    public void remainingVelocityTracksAProgradeBurnOnACircularOrbit() {
         var conic = new OrbitalMapOrbits(OrbitalSystem.legacy(), homeOrbit(69_000, 0, 0, 0));
+        double mu = conic.body().gravitationalParameter();
         double nodeTime = 50;
         var node = new Burn(nodeTime, new OrbitVector(40, 0, 0));
         var execution = OrbitalMapForecast.execution(conic, node, 2);
         assertNotNull(execution);
-        var before = conic.relative(nodeTime).velocity();
-        assertEquals(0, before.normalize().subtract(execution.direction()).length(), 1e-12);
-        assertEquals(40, execution.remainingDeltaV(nodeTime, before), 1e-9);
-        assertEquals(15, execution.remainingDeltaV(nodeTime, before.add(execution.direction().scale(25))), 1e-9);
-        assertEquals(0, execution.remainingDeltaV(nodeTime, before.add(execution.direction().scale(40))), 1e-9);
+        var before = conic.absolute(nodeTime);
+        var prograde = conic.relative(nodeTime).velocity().normalize();
+        assertEquals(0, prograde.subtract(execution.direction()).length(), 1e-12);
+
+        var remainingBefore = execution.remainingVelocity(nodeTime, before, mu);
+        assertEquals(40, remainingBefore.length(), 1e-9);
+        assertEquals(0, remainingBefore.normalize().subtract(prograde).length(), 1e-12);
+
+        var partialBurn = new Motion(before.position(), before.velocity().add(prograde.scale(25)));
+        var remainingAfterPartialBurn = execution.remainingVelocity(nodeTime, partialBurn, mu);
+        assertEquals(15, remainingAfterPartialBurn.length(), 1e-9);
+        assertEquals(0, remainingAfterPartialBurn.normalize().subtract(prograde).length(), 1e-12);
+
+        var fullBurn = new Motion(before.position(), before.velocity().add(prograde.scale(40)));
+        assertEquals(0, execution.remainingVelocity(nodeTime, fullBurn, mu).length(), 1e-9);
     }
 
     @Test
-    public void remainingDeltaVPropagatesANormalBurnBeforeAndAfterTheNode() {
+    public void remainingVelocityPropagatesANormalBurnBeforeAndAfterTheNode() {
         var conic = new OrbitalMapOrbits(OrbitalSystem.legacy(), homeOrbit(69_000, 0, 0, 0));
+        double mu = conic.body().gravitationalParameter();
         double nodeTime = 50;
         var node = new Burn(nodeTime, new OrbitVector(0, 35, 0));
         var execution = OrbitalMapForecast.execution(conic, node, 2);
         assertNotNull(execution);
         assertEquals(0, execution.direction().subtract(OrbitVector.NORTH).length(), 1e-12);
-        assertEquals(35, execution.remainingDeltaV(nodeTime, conic.relative(nodeTime).velocity()), 1e-9);
+
+        var remaining = execution.remainingVelocity(nodeTime, conic.absolute(nodeTime), mu);
+        assertEquals(35, remaining.length(), 1e-9);
+        assertEquals(0, remaining.normalize().subtract(OrbitVector.NORTH).length(), 1e-12);
+
+        var burned = conic.burn(node);
+        assertNotNull(burned);
         for (double sampleTime : new double[] { nodeTime - 8, nodeTime + 8 }) {
-            var actual = conic.burn(node).relative(sampleTime).velocity();
-            assertEquals(0, execution.remainingDeltaV(sampleTime, actual), 1e-9);
+            var actual = burned.absolute(sampleTime);
+            assertEquals(0, execution.remainingVelocity(sampleTime, actual, mu).length(), 1e-9);
         }
         assertNull(OrbitalMapForecast.execution(conic, node, nodeTime + 1));
     }
@@ -239,7 +257,7 @@ public class OrbitalMapForecastTest {
         var sameRadius = homeOrbit(70_000, 0, 0, 0.6);
         assertEquals(0.3, OrbitalPlanner.transferPhase(system, source.orbit(), target.orbit(), 0), 1e-12);
         assertNull(OrbitalPlanner.transferPhase(system, source.orbit(), sameRadius, 0));
-        assertNull(OrbitalPlanner.hohmann(system, source.orbit(), sameRadius, 0));
+        assertNull(OrbitalPlanner.hohmann(system, source.orbit(), sameRadius, 0, OrbitalPlanner.NODE_LEAD_SECONDS));
     }
 
     private static Orbit homeOrbit(double radius, double eccentricity, double inclination, double anomaly) {

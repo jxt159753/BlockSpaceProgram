@@ -1,5 +1,13 @@
 # 天体地表颜色图原型
 
+当前 `main` 上的天空着色器接口已与原型的资源生成任务失配。使用固定提交 `e4e4e504be6ea8b708fb23514f804dfd77b6bf1f` 生成着色器并构建原型。 [固定版本](https://github.com/jxt159753/BlockSpaceProgram/tree/e4e4e504be6ea8b708fb23514f804dfd77b6bf1f/experiments/surface-color-map)
+
+```sh
+git worktree add --detach ../bsp-surface-color-map e4e4e504be6ea8b708fb23514f804dfd77b6bf1f
+cd ../bsp-surface-color-map
+./gradlew -PsurfaceColorMap surfaceColorMapClasses build
+```
+
 服务端从已加载天体维度的区块生成器取得 `BiomeSource` 和 `RandomState`。后台线程按 #4 的等距圆柱投影采样格心。地图用生物群系 ID 调色板和每格一个字节的索引表示。SHA-256 覆盖格式版本、分辨率、调色板和网格。 [设计决策 #89](https://github.com/jxt159753/BlockSpaceProgram/issues/89)
 
 玩家登录时收到当前清单。每张图完成后，服务端再次发送清单。客户端按维度请求缺少的图，服务端核对清单条目，同一连接每个维度最多发一张。着色器用天体的本初子午线和北极方向确定纹理坐标。地图到达前使用程序化配色。内置卫星只有一个生物群系，传输这张网格用于测量，渲染使用月面程序化配色。

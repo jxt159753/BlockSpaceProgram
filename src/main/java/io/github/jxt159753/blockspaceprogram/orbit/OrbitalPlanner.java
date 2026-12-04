@@ -97,11 +97,6 @@ public final class OrbitalPlanner {
         AVAILABLE, DIFFERENT_CENTER, SHIP_ECCENTRICITY, TARGET_ECCENTRICITY, INCLINATION, AXIS_SEPARATION
     }
 
-    @Nullable
-    public static TransferWindow hohmann(OrbitalSystem system, Orbit from, Orbit target, double now) {
-        return hohmann(system, from, target, now, now + NODE_LEAD_SECONDS);
-    }
-
     /** A prograde-only half-turn transfer from the first available departure time. */
     @Nullable
     public static TransferWindow hohmann(OrbitalSystem system, Orbit from, Orbit target, double now, double earliest) {

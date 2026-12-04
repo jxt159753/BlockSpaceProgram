@@ -1,6 +1,14 @@
 # 实时维度交接原型
 
-本页保留 #314 的原型与实测。复现原型时请使用固定提交。当前分支的 `-PseamlessHandoff` 构建复用同一批测试飞船，`handoffMode=baseline` 选择停帧过渡，`handoffMode=live` 选择 #326 的实时交接。停包用例可以用 `-PhandoffStallMillis=6000` 延迟换维度后的服务端步骤。逐帧数据写入客户端运行目录的 `handoff326-*.csv`。 [#314 原型版本](https://github.com/jxt159753/BlockSpaceProgram/tree/523bd94eb53e9621d4c8a917e0fc20a967c92ce7/experiments/seamless-handoff)
+原型的样船和客户端探针引用 `BakedPart`、`ShipFlightClient.visibleHud` 等旧接口。使用固定提交 `98263e53888895c928b5473fc99fa98ddab72f69` 构建。 [固定版本](https://github.com/jxt159753/BlockSpaceProgram/tree/98263e53888895c928b5473fc99fa98ddab72f69/experiments/seamless-handoff)
+
+```sh
+git worktree add --detach ../bsp-seamless-handoff 98263e53888895c928b5473fc99fa98ddab72f69
+cd ../bsp-seamless-handoff
+./gradlew -PseamlessHandoff build
+```
+
+本页保留 #314 的原型与实测。复测用的 `-PseamlessHandoff` 构建复用同一批测试飞船，`handoffMode=baseline` 选择停帧过渡，`handoffMode=live` 选择 #326 的实时交接。停包用例可以用 `-PhandoffStallMillis=6000` 延迟换维度后的服务端步骤。逐帧数据写入客户端运行目录的 `handoff326-*.csv`。 [#314 原型版本](https://github.com/jxt159753/BlockSpaceProgram/tree/523bd94eb53e9621d4c8a917e0fc20a967c92ce7/experiments/seamless-handoff)
 
 建议继续验证方案 A。原版渲染器在 12 区块视距下，区块缓冲按需分配后，`LevelRenderer.setLevel` 从 511–683 ms 降到 8–18 ms。部分场景的最长帧达到 100 ms 目标。Iris 仍有 550–992 ms 的最长帧，大船下降时替身与真实船体也有可见差异。建议暂缓将原型用于正式版本。方案 C 可以去掉加载文字，停帧仍会保留。 [Issue #314](https://github.com/jxt159753/BlockSpaceProgram/issues/314)
 

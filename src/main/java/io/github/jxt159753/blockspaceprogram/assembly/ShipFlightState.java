@@ -685,7 +685,7 @@ final class ShipFlightState {
         return new ShipFlightControl.Propellant(addedFuel, addedElectric);
     }
 
-    double remainingDeltaV(double mass) {
+    double availableDeltaV(double mass) {
         collectGroupFuel();
         var propulsion = new VacuumPropulsion.Builder(fuel.length);
         for (int index = ignitedNodes.nextSetBit(0); index >= 0; index = ignitedNodes.nextSetBit(index + 1)) {

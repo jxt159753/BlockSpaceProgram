@@ -1,5 +1,13 @@
 # 整船刚体原型
 
+太阳能板合入后，原型中的样件与 `PartTemplate` 的构造器失配。使用合入前的固定提交 `0f2e7dc8fea8274fe1a0131fe11f8286debee52e` 准备并编译原型。 [固定版本](https://github.com/jxt159753/BlockSpaceProgram/tree/0f2e7dc8fea8274fe1a0131fe11f8286debee52e/experiments/ship-rigidbody)
+
+```sh
+git worktree add --detach ../bsp-ship-rigidbody 0f2e7dc8fea8274fe1a0131fe11f8286debee52e
+cd ../bsp-ship-rigidbody
+./gradlew -PshipRigidBody prepareShipRigidBodyRun shipRigidBodyClasses
+```
+
 暂定方案 A，由一个 Sable 子层级承载整船。原型接收已变换到船体坐标系的零件包围盒，以 1/4 格为单位切入方块格。每轴有 10 种非空区间，组合成 1000 个隐形碰撞格状态。多个零件占用同一格时，取格内子盒的包围盒，因此凹角近似限制在该格内。 [设计决策 #33](https://github.com/jxt159753/BlockSpaceProgram/issues/33)
 
 Sable 2.0.6 的公开物性接口按方块汇总整船数据，整船质量、质心和惯量的直接写入位于内部 Rapier 接口。原型将各零件的质量均摊给它覆盖的碰撞格，同格累加。每格质心取格内碰撞盒中心，惯量按均匀长方体计算，再由 Sable 汇总。 [公开物理接口](https://github.com/ryanhcode/sable/blob/ad8b4d377741fbd923f4d863b2cf9e462daff9a6/common/src/main/java/dev/ryanhcode/sable/api/physics/PhysicsPipeline.java) · [方块物性汇总](https://github.com/ryanhcode/sable/blob/ad8b4d377741fbd923f4d863b2cf9e462daff9a6/common/src/main/java/dev/ryanhcode/sable/api/physics/mass/MassTracker.java)

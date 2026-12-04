@@ -1,5 +1,13 @@
 # 三维轨道地图原型
 
+原型引用的 `PlanetSkyProjection.SUN_DIRECTION` 已从当前 `main` 移除。使用固定提交 `9f100c040c59aba73927d0939ffc2ff8eb400326` 编译原型并运行测试。 [固定版本](https://github.com/jxt159753/BlockSpaceProgram/tree/9f100c040c59aba73927d0939ffc2ff8eb400326/experiments/orbit-map-3d)
+
+```sh
+git worktree add --detach ../bsp-orbit-map-3d 9f100c040c59aba73927d0939ffc2ff8eb400326
+cd ../bsp-orbit-map-3d
+./gradlew -PorbitMap3d orbitMap3dClasses build
+```
+
 先在 Minecraft 的 `Screen` 内试验方案 A。左侧三维视图使用独立的颜色和深度缓冲。球体与轨道条带使用同一套透视投影，天体背后的轨道线保留 30% 的亮度，只把颜色复制到主缓冲。右侧的飞行计划、按钮和提示继续用 Minecraft 的 GUI 绘制。[设计决策 #274](https://github.com/jxt159753/BlockSpaceProgram/issues/274)
 
 原型有三个固定工况。卫星转移采用拼接圆锥。轨道和节点工况可测试拾取与拖动。负载工况显示 3 个天体、20 艘飞船和 8 个节点。原型内的编辑只影响当前示例的预测。

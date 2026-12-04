@@ -33,6 +33,8 @@ abstract class PrepareAeroOcclusionSources extends DefaultTask {
         }
         files.sync {
             from archives.zipTree(archive)
+            // The propellant prototype supplies its tests through its own Gradle property.
+            exclude 'src/test/java/**/experiment/propellant/PropellantBurnTest.java'
             into patchedSources
         }
         File output = patchedSources.get().asFile

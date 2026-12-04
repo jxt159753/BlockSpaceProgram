@@ -316,10 +316,6 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
     public record Motion(OrbitVector position, OrbitVector velocity) {}
     public record Burn(double seconds, OrbitVector deltaV) {}
     public record Execution(Conic<?> planned, OrbitVector direction) {
-        public double remainingDeltaV(double now, OrbitVector actualVelocity) {
-            return planned.absolute(now).velocity().subtract(actualVelocity).length();
-        }
-
         /** Account for the potential energy at the actual radius during a finite burn. */
         public OrbitVector remainingVelocity(double now, Motion actual, double gravitationalParameter) {
             var expected = planned.absolute(now);

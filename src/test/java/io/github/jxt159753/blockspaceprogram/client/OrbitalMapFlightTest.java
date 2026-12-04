@@ -67,7 +67,8 @@ public class OrbitalMapFlightTest {
         assertNull(prediction.coast().impact());
         assertNotNull(OrbitalMapForecast.closest(prediction.coast(),
                 t -> OrbitalMapOrbits.motion(SYSTEM.bodyState(MOON.id(), t)), MOON.radius()));
-        var window = OrbitalPlanner.hohmann(SYSTEM, flight.orbit(), MOON.orbit(), NOW);
+        var window = OrbitalPlanner.hohmann(SYSTEM, flight.orbit(), MOON.orbit(), NOW,
+                NOW + OrbitalPlanner.NODE_LEAD_SECONDS);
         assertNotNull(window);
         assertTrue(window.node().seconds() > NOW);
     }
