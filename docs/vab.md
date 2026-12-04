@@ -203,6 +203,8 @@
 
 蓝图会保存罩的剖面、罩头样式、质量和分瓣方向。落地拆回后，底座保留罩头样式。下次组装按载荷重新生成罩壳，抛离方向恢复为南北。未安装 Sable 时，发射台生成的静态飞船也会显示整流罩。
 
+读取飞船存档或蓝图时，0.3.0 及更早版本保存的包络整流罩会被丢弃。其余有效节点照常读取。
+
 罩壳的面密度和耐热温度取自 `data/blockspaceprogram/shell_material/fairing.json`。默认面密度为 10 kg/m²，耐热温度使用服务器默认值。包络整流罩和鼻锥的长径比 `length_ratio` 与阻力系数 `drag_coefficient` 均取自所选样式的 `data/blockspaceprogram/nose_cone_style/<样式>.json`。`shell_material` 中的 `drag_coefficient` 只对级间段和程序化储箱生效。执行 `/reload` 后，新组装的罩使用新参数。罩超温损坏后会消失，并露出载荷。
 
 ### 太阳能板

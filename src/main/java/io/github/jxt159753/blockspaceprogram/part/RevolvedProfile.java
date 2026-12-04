@@ -116,26 +116,29 @@ public record RevolvedProfile(List<Ring> rings) {
         return floor;
     }
 
+    boolean isFairingControlProfile() {
+        if (rings.size() < 3 || rings.size() > MAX_RINGS
+                || rings.getFirst().y() != FAIRING_SKIRT_BOTTOM || rings.get(1).y() != 0) {
+            return false;
+        }
+        var shoulder = rings.get(rings.size() - 2);
+        var tip = rings.getLast();
+        return shoulder.radius() > 0 && tip.radius() == 0 && tip.y() > shoulder.y();
+    }
+
     RevolvedProfile tessellateFairing(NoseConeProfile style) {
         int shoulderIndex = rings.size() - 2;
-        var shoulder = rings.get(shoulderIndex);
-        var tip = rings.getLast();
-        if (rings.size() > MAX_RINGS || tip.radius() != 0 || shoulder.radius() == 0 || tip.y() <= shoulder.y()) {
-            return this;
-        }
         var points = new ArrayList<Ring>();
         points.add(rings.getFirst());
         for (int i = 1; i <= shoulderIndex; i++) {
             var ring = rings.get(i);
-            // Legacy controls start at y=0 and retain their straight flare.
-            if (i == 2 && rings.getFirst().y() == FAIRING_SKIRT_BOTTOM && rings.get(1).y() == 0
-                    && ring.radius() > rings.get(1).radius()) {
+            if (i == 2 && ring.radius() > rings.get(1).radius()) {
                 appendFairingFlare(points, ring);
             } else {
                 points.add(ring);
             }
         }
-        style.appendNose(points, tip);
+        style.appendNose(points, rings.getLast());
         return new RevolvedProfile(points);
     }
 

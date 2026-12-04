@@ -25,13 +25,13 @@ public record RevolvedShell(Kind kind, RevolvedProfile profile, double mass, dou
     public static final Codec<RevolvedShell> CODEC = RecordCodecBuilder.<RevolvedShell>create(instance -> instance.group(
             Kind.CODEC.fieldOf("kind").forGetter(RevolvedShell::kind),
             PROFILE_CODEC.fieldOf("profile").forGetter(RevolvedShell::profile),
-            ShellMaterial.NONNEGATIVE.optionalFieldOf("mass").forGetter(shell -> Optional.of(shell.mass())),
+            ShellMaterial.NONNEGATIVE.fieldOf("mass").forGetter(RevolvedShell::mass),
             ShellMaterial.NONNEGATIVE.optionalFieldOf("heat_resistance", 0.0).forGetter(RevolvedShell::heatResistance),
             ShellMaterial.NONNEGATIVE.optionalFieldOf("drag_coefficient", 1.0).forGetter(RevolvedShell::dragCoefficient),
             Appearance.CODEC.optionalFieldOf("nose").forGetter(RevolvedShell::nose),
             Style.CODEC.optionalFieldOf("fairing_style").forGetter(RevolvedShell::fairingStyle),
             DyeColor.CODEC.optionalFieldOf("color").forGetter(RevolvedShell::color)
-    ).apply(instance, RevolvedShell::decode))
+    ).apply(instance, RevolvedShell::new))
             .validate(RevolvedShell::validate);
 
     public RevolvedShell(Kind kind, RevolvedProfile profile, double mass, double heatResistance, double dragCoefficient) {
@@ -43,17 +43,7 @@ public record RevolvedShell(Kind kind, RevolvedProfile profile, double mass, dou
         this(kind, profile, mass, heatResistance, dragCoefficient, nose, Optional.empty(), Optional.empty());
     }
 
-    private static RevolvedShell decode(Kind kind, RevolvedProfile profile, Optional<Double> mass,
-            double heatResistance, double dragCoefficient, Optional<Appearance> nose, Optional<Style> fairingStyle,
-            Optional<DyeColor> color) {
-        double dryMass = mass.orElseGet(() -> kind.defaults().mass(kind, geometry(kind, profile, nose, fairingStyle)));
-        return new RevolvedShell(kind, profile, dryMass, heatResistance, dragCoefficient, nose, fairingStyle, color);
-    }
-
     private static DataResult<RevolvedShell> validate(RevolvedShell shell) {
-        if (!Double.isFinite(shell.mass())) {
-            return DataResult.error(() -> "Non-finite shell mass");
-        }
         if (shell.kind() == Kind.NOSE_CONE) {
             if (shell.nose().isEmpty() || !isNoseProfile(shell.profile())) {
                 return DataResult.error(() -> "Invalid nose cone control profile or appearance");
@@ -61,7 +51,14 @@ public record RevolvedShell(Kind kind, RevolvedProfile profile, double mass, dou
         } else if (shell.nose().isPresent()) {
             return DataResult.error(() -> "Nose cone appearance on a different shell kind");
         }
-        if (shell.kind() != Kind.FAIRING && shell.fairingStyle().isPresent()) {
+        if (shell.kind() == Kind.FAIRING) {
+            if (shell.fairingStyle().isEmpty()) {
+                return DataResult.error(() -> "Missing fairing_style");
+            }
+            if (!shell.profile().isFairingControlProfile()) {
+                return DataResult.error(() -> "Invalid fairing control profile");
+            }
+        } else if (shell.fairingStyle().isPresent()) {
             return DataResult.error(() -> "Fairing style on a different shell kind");
         }
         if (shell.kind() != Kind.INTERSTAGE && shell.color().isPresent()) {
@@ -126,7 +123,7 @@ public record RevolvedShell(Kind kind, RevolvedProfile profile, double mass, dou
         return switch (kind) {
             case NOSE_CONE -> nose.isPresent() && isNoseProfile(profile)
                     ? nose.get().style().silhouette().tessellate(profile) : profile;
-            case FAIRING -> profile.tessellateFairing(fairingStyle.orElse(Style.OGIVE).silhouette());
+            case FAIRING -> profile.tessellateFairing(fairingStyle.orElseThrow().silhouette());
             default -> profile;
         };
     }

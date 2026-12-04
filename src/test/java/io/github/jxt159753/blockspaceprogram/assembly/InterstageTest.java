@@ -14,13 +14,17 @@ import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.EnginePerformance;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock.Shape;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock.Style;
 import io.github.jxt159753.blockspaceprogram.part.NozzleSegmentBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
 import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartEngine;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
+import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Ring;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedShell;
+import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
+import io.github.jxt159753.blockspaceprogram.part.ShellMaterial.Kind;
 import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.BitSet;
@@ -240,6 +244,47 @@ public class InterstageTest {
         var expected = new BitSet();
         expected.set(1);
         assertEquals(expected, recovered.sourceNodes().remap(damage));
+    }
+
+    @Test
+    public void dropsThreeInvalidShellsAndRetainsStagesAndFlightState() {
+        var expected = rocket(3, 3, false, false).preview(Set.of()).design();
+        var interstage = expected.nodes().getLast();
+        var fairingProfile = RevolvedProfile.fairing(2, List.of(), 1).profile();
+        var fairing = RevolvedShell.fairing(fairingProfile, ShellMaterial.get(Kind.FAIRING), Style.OGIVE, 1);
+        var root = expected.nodes().getFirst();
+        var fairingNode = Node.shell(fairing, root.pose().position());
+        var nodes = List.of(root, interstage, expected.nodes().get(1), fairingNode, fairingNode, interstage);
+
+        int[] savedIndices = {0, 2, 5};
+        var links = new ArrayList<>(ShipDesign.remapLinks(expected.links(), savedIndices, Set.of()));
+        var interstageLink = links.getLast();
+        links.add(interstageLink.withNodes(interstageLink.first().node(), 1));
+        var hullAnchor = new Endpoint(0, -1, Direction.UP, Vec3.ZERO);
+        for (int index : new int[]{3, 4}) {
+            links.add(new Link(hullAnchor, new Endpoint(index, -1, Direction.DOWN, Vec3.ZERO), true, true, 0));
+        }
+        var saved = new ShipDesign(nodes, links, expected.stageCount());
+        var encoded = (CompoundTag) ShipDesign.CODEC.encodeStart(NbtOps.INSTANCE, saved).getOrThrow();
+        var savedNodes = encoded.getList("nodes", Tag.TAG_COMPOUND);
+        savedNodes.getCompound(1).getCompound("shell").remove("mass");
+        savedNodes.getCompound(3).getCompound("shell").remove("fairing_style");
+        savedNodes.getCompound(4).getCompound("shell").getList("profile", Tag.TAG_COMPOUND).remove(0);
+
+        var recovered = ShipDesign.FLIGHT_CODEC.parse(NbtOps.INSTANCE, encoded).getOrThrow();
+        assertEquals(recovered, ShipDesign.CODEC.parse(NbtOps.INSTANCE, encoded).getOrThrow());
+        assertEquals(expected.nodes(), recovered.nodes());
+        assertEquals(expected.links(), recovered.links());
+        assertEquals(expected.stageCount(), recovered.stageCount());
+        var source = recovered.sourceNodes();
+        assertNotNull(source);
+        assertEquals(List.of(0, 2, 5), source.retained());
+
+        var flightState = new CompoundTag();
+        flightState.putLongArray("DamagedParts", new long[]{(1L << 1) | (1L << 4) | (1L << 5)});
+        flightState.putLongArray("RetractedLandingLegs", new long[]{1L << 2});
+        assertEquals(BitSet.valueOf(new long[]{1L << 2}), source.remap(AssembledShipEntity.readDamagedParts(flightState)));
+        assertEquals(BitSet.valueOf(new long[]{1L << 1}), AssembledShipEntity.readRetractedLandingLegs(flightState, source));
     }
 
     private static void assertProfile(Fixture fixture, double lower, double upper) {
