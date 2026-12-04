@@ -67,6 +67,7 @@ public final class AssembledShipEntity extends Entity {
     private static final String LAST_SEAT = BlockSpaceProgram.MOD_ID + ":last_seat";
     private static final String DAMAGE = "DamagedParts";
     private static final String SAVED_CONTROL_REFERENCE = "ControlReference";
+    private static final int CONTROL_REFERENCE_NOTICE_DELAY_TICKS = 2;
     private static final String RELEASED_PORTS = "released_docking_ports";
     private static final String TARGET_ATTITUDE = "target_attitude";
     private static final String ORBITAL_ATTITUDE = "orbital_attitude";
@@ -133,7 +134,7 @@ public final class AssembledShipEntity extends Entity {
     private long debrisSince = -1;
     private boolean triedFlight;
     private boolean transferringBlueprint;
-    private boolean controlReferenceLostOnLoad;
+    private long controlReferenceNoticeAt = -1;
 
     public AssembledShipEntity(EntityType<? extends AssembledShipEntity> type, Level level) {
         super(type, level);
@@ -1194,6 +1195,9 @@ public final class AssembledShipEntity extends Entity {
         }
         // HOLD stores a target in ship axes. Changing the input axes leaves that target intact.
         entityData.set(CONTROL_REFERENCE, node);
+        if (node != ShipControlReference.PILOT_SEAT) {
+            controlReferenceNoticeAt = -1;
+        }
         return true;
     }
 
@@ -1201,17 +1205,20 @@ public final class AssembledShipEntity extends Entity {
         if (entityData.get(CONTROL_REFERENCE) != ShipControlReference.PILOT_SEAT
                 && controlReference() == ShipControlReference.PILOT_SEAT) {
             setControlReference(ShipControlReference.PILOT_SEAT);
-            notifyControlReferenceLost();
+            queueControlReferenceLost();
         }
     }
 
-    void notifyControlReferenceLost() {
-        if (level() instanceof ServerLevel server) {
-            var message = Component.translatable("flight.blockspaceprogram.control_reference_lost");
-            for (var player : server.players()) {
-                if (player.getRootVehicle() == this || flight != null && flight.carries(player)) {
-                    player.displayClientMessage(message, true);
-                }
+    void queueControlReferenceLost() {
+        // Passenger updates during a split display the vanilla mount prompt on the client.
+        controlReferenceNoticeAt = level().getGameTime() + CONTROL_REFERENCE_NOTICE_DELAY_TICKS;
+    }
+
+    private void notifyControlReferenceLost(ServerLevel server) {
+        var message = Component.translatable("flight.blockspaceprogram.control_reference_lost");
+        for (var player : server.players()) {
+            if (player.getRootVehicle() == this || flight != null && flight.carries(player)) {
+                player.displayClientMessage(message, true);
             }
         }
     }
@@ -1353,9 +1360,9 @@ public final class AssembledShipEntity extends Entity {
             if (flight != null) {
                 flight.tickControls();
             }
-            if (controlReferenceLostOnLoad) {
-                controlReferenceLostOnLoad = false;
-                notifyControlReferenceLost();
+            if (controlReferenceNoticeAt >= 0 && server.getGameTime() >= controlReferenceNoticeAt) {
+                controlReferenceNoticeAt = -1;
+                notifyControlReferenceLost(server);
             }
         }
     }
@@ -1458,9 +1465,9 @@ public final class AssembledShipEntity extends Entity {
         if (tag.contains(SAVED_CONTROL_REFERENCE, Tag.TAG_INT)) {
             int savedNode = tag.getInt(SAVED_CONTROL_REFERENCE);
             int node = source == null ? savedNode : source.index(savedNode);
-            controlReferenceLostOnLoad = node < 0 || !setControlReference(node);
-            if (controlReferenceLostOnLoad) {
+            if (node < 0 || !setControlReference(node)) {
                 LOGGER.warn("Ignoring unavailable control reference node {} for ship {}", savedNode, getUUID());
+                queueControlReferenceLost();
             }
         } else if (tag.contains(SAVED_CONTROL_REFERENCE)) {
             LOGGER.warn("Ignoring invalid control reference for ship {}", getUUID());

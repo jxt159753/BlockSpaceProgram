@@ -2853,7 +2853,7 @@ public final class SableShipFlight implements ShipFlightControl {
         if (reference != ShipControlReference.PILOT_SEAT) {
             for (var fragment : fragments) {
                 if (fragment.flight.ship.controlReference() == ShipControlReference.PILOT_SEAT) {
-                    fragment.flight.ship.notifyControlReferenceLost();
+                    fragment.flight.ship.queueControlReferenceLost();
                 }
             }
         }
