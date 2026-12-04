@@ -11,8 +11,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.stream.LongStream;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
 import org.jetbrains.annotations.Nullable;
@@ -214,6 +218,13 @@ record ShipDockingState(List<StageBlock> stages, Set<PortKey> released) {
                 PORT.listOf().xmap(Set::copyOf, List::copyOf)
                         .optionalFieldOf("released", Set.of()).forGetter(ShipDockingState::released)
         ).apply(instance, ShipDockingState::new));
+
+        static ShipDockingState decode(Tag saved, HolderLookup.Provider registries,
+                @Nullable ShipDesign.SourceNodes source, Consumer<String> warn) {
+            var result = CODEC.parse(registries.createSerializationContext(NbtOps.INSTANCE), saved);
+            result.error().ifPresent(error -> warn.accept(error.message()));
+            return result.result().map(state -> source == null ? state : state.remap(source)).orElse(EMPTY);
+        }
 
         private Serialization() {}
     }
