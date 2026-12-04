@@ -7,10 +7,10 @@ import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock.Style;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.PayloadExtent;
-import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Ring;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial.Kind;
 import java.util.List;
 import java.util.Optional;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import org.junit.Test;
 
@@ -40,7 +40,27 @@ public class RevolvedShellTest {
     }
 
     @Test
-    public void legacyFairingUsesOgiveAtItsSavedHeightAndKeepsItsStraightFlare() {
+    public void interstageWithoutMassFailsToDecode() {
+        var encoded = JsonParser.parseString("""
+                {
+                  "kind": "interstage",
+                  "profile": [{"height": 0, "radius": 2}, {"height": 1, "radius": 2}]
+                }
+                """);
+        assertTrue(RevolvedShell.CODEC.parse(JsonOps.INSTANCE, encoded).error().isPresent());
+    }
+
+    @Test
+    public void fairingWithoutStyleFailsToDecode() {
+        var profile = RevolvedProfile.fairing(2, List.of(), Style.OGIVE.silhouette().lengthRatio()).profile();
+        var shell = RevolvedShell.fairing(profile, Kind.FAIRING.defaults(), Style.OGIVE, 1.1);
+        var encoded = (CompoundTag) RevolvedShell.CODEC.encodeStart(NbtOps.INSTANCE, shell).getOrThrow();
+        encoded.remove("fairing_style");
+        assertTrue(RevolvedShell.CODEC.parse(NbtOps.INSTANCE, encoded).error().isPresent());
+    }
+
+    @Test
+    public void legacyFairingControlRingsFailToDecode() {
         var encoded = JsonParser.parseString("""
                 {
                   "kind": "fairing",
@@ -54,14 +74,8 @@ public class RevolvedShellTest {
                   "drag_coefficient": 1.1
                 }
                 """);
-        var loaded = RevolvedShell.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow();
-        var ogive = NoseConeProfile.OGIVE.tessellate(NoseConeProfile.control(6, 0.75));
-        var geometry = loaded.geometry();
-        assertEquals(new Ring(0, 2), geometry.rings().getFirst());
-        assertEquals(new Ring(1, 3), geometry.rings().get(1));
-        assertEquals(new Ring(8.5, 0), geometry.rings().getLast());
-        assertEquals(ogive.rings().get(1).radius(), geometry.rings().get(3).radius(), 1e-9);
-        assertEquals(85, loaded.mass(), 0);
-        assertEquals(1.1, loaded.dragCoefficient(), 0);
+        assertTrue(RevolvedShell.CODEC.parse(JsonOps.INSTANCE, encoded).error().isPresent());
+        encoded.getAsJsonObject().addProperty("fairing_style", "ogive");
+        assertTrue(RevolvedShell.CODEC.parse(JsonOps.INSTANCE, encoded).error().isPresent());
     }
 }

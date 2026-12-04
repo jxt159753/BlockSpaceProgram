@@ -376,10 +376,22 @@ public final class OrbitalSavedData extends SavedData {
     }
 
     private static OrbitalSavedData load(CompoundTag tag, HolderLookup.Provider registries) {
-        var storedSystem = tag.get("star_system");
-        var starSystem = storedSystem == null ? StarSystem.LEGACY
-                : StarSystem.CODEC.parse(NbtOps.INSTANCE, storedSystem).getOrThrow();
-        var data = new OrbitalSavedData(starSystem);
+        OrbitalSavedData data;
+        try {
+            var storedSystem = tag.get("star_system");
+            if (storedSystem == null) {
+                throw new IllegalArgumentException("Missing star_system");
+            }
+            var starSystem = StarSystem.CODEC.parse(NbtOps.INSTANCE, storedSystem)
+                    .getOrThrow(IllegalArgumentException::new);
+            data = new OrbitalSavedData(starSystem);
+        } catch (IllegalArgumentException exception) {
+            LOGGER.warn("Discarding saved orbital ships and clock and restoring the M3 moon orbit after an invalid star_system ({})",
+                    exception.getMessage());
+            data = new OrbitalSavedData(StarSystem.LEGACY);
+            data.setDirty();
+            return data;
+        }
         data.orbitTicks = tag.getLong("orbit_ticks");
         for (OrbitingShip ship : SHIPS_CODEC.parse(NbtOps.INSTANCE, tag.get("ships")).getOrThrow()) {
             var shipData = ship.shipData();
@@ -390,9 +402,6 @@ public final class OrbitalSavedData extends SavedData {
             } else {
                 data.index(ship);
             }
-        }
-        if (storedSystem == null) {
-            data.setDirty();
         }
         return data;
     }

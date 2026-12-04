@@ -70,23 +70,48 @@ public class OrbitalSavedDataTest {
     }
 
     @Test
-    public void migratesOldDataToM3WithoutChangingTheShipOrbitOrClock() {
+    public void missingStarSystemResetsShipsAndClockAndWritesBackM3() {
+        var tag = savedOrbitData();
+        tag.remove("star_system");
+        assertResetToM3(tag);
+    }
+
+    @Test
+    public void malformedStarSystemResetsShipsAndClockAndWritesBackM3() {
+        var tag = savedOrbitData();
+        tag.putString("star_system", "invalid");
+        assertResetToM3(tag);
+
+        tag = savedOrbitData();
+        tag.getCompound("star_system").putString("orbit_shape", "invalid");
+        assertResetToM3(tag);
+
+        tag = savedOrbitData();
+        tag.getCompound("star_system").getCompound("moon_orbit").putDouble("eccentricity", 1.0);
+        assertResetToM3(tag);
+    }
+
+    private static CompoundTag savedOrbitData() {
         var orbit = new Orbit(OrbitalSystem.MOON, OrbitElements.fromSemiMajorAxis(15_000, 0, 0.2, 0.1, 0, 1, 20));
         var ship = new OrbitingShip(UUID.randomUUID(), orbit, new Quaterniond(), Vec3.ZERO, new CompoundTag());
         var tag = new CompoundTag();
         tag.putLong("orbit_ticks", 2_000);
         tag.put("ships", OrbitingShip.CODEC.listOf().encodeStart(NbtOps.INSTANCE, List.of(ship)).getOrThrow());
+        tag.put("star_system", StarSystem.CODEC.encodeStart(NbtOps.INSTANCE, StarSystem.LEGACY).getOrThrow());
+        return tag;
+    }
 
-        var migrated = OrbitalSavedData.FACTORY.deserializer().apply(tag, REGISTRIES);
-        assertTrue(migrated.isDirty());
-        assertEquals(StarSystem.Spacing.MEDIUM, migrated.starSystem().spacing());
-        assertEquals(StarSystem.Shape.REGULAR, migrated.starSystem().shape());
-        var moon = migrated.system().body(OrbitalSystem.MOON).orbit().elements();
+    private static void assertResetToM3(CompoundTag tag) {
+        var reset = OrbitalSavedData.FACTORY.deserializer().apply(tag, REGISTRIES);
+        assertTrue(reset.isDirty());
+        assertEquals(StarSystem.LEGACY, reset.starSystem());
+        var moon = reset.system().body(OrbitalSystem.MOON).orbit().elements();
         assertEquals(360_000, moon.semiMajorAxis(), 0);
         assertEquals(0, moon.meanAnomalyAtEpoch(), 0);
-        assertEquals(2_000, migrated.orbitTicks());
-        assertEquals(ship, migrated.ship(ship.id()));
-        assertTrue(migrated.save(new CompoundTag(), REGISTRIES).contains("star_system"));
+        assertEquals(0, reset.orbitTicks());
+        assertTrue(reset.ships().isEmpty());
+        var saved = reset.save(new CompoundTag(), REGISTRIES);
+        assertEquals(StarSystem.LEGACY, StarSystem.CODEC.parse(NbtOps.INSTANCE, saved.get("star_system")).getOrThrow());
     }
 
     @Test
