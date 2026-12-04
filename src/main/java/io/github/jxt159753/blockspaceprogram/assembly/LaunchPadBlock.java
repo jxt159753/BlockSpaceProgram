@@ -41,6 +41,9 @@ public final class LaunchPadBlock extends Block {
 
     private static boolean launch(ServerLevel level, BlockPos pad, ServerPlayer player, ItemStack blueprint) {
         ShipDesign design = blueprint.get(BlockSpaceProgram.SHIP_DESIGN);
+        if (design != null && !design.hasCommandNode()) {
+            return reject(player, "command_required");
+        }
         if (design == null || !design.isValid()) {
             return reject(player, "blueprint");
         }

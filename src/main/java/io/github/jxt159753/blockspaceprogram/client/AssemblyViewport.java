@@ -6,6 +6,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor;
+import io.github.jxt159753.blockspaceprogram.assembly.BlueprintInsertion;
 import io.github.jxt159753.blockspaceprogram.assembly.PartPose;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
@@ -97,11 +98,7 @@ final class AssemblyViewport {
     }
 
     Frame frame(ShipDesign design) {
-        AABB bounds = design.bounds();
-        var fairing = PartMeshRenderer.hullAppearance(design).fairingBounds();
-        if (fairing != null) {
-            bounds = bounds.minmax(fairing);
-        }
+        AABB bounds = renderBounds(design);
         Quaternionf view = new Quaternionf().rotationX(pitch).rotateY(yaw);
         var matrix = new Matrix3f().rotation(view);
         double projectedWidth = Math.abs(matrix.m00()) * bounds.getXsize() + Math.abs(matrix.m10()) * bounds.getYsize()
@@ -110,6 +107,19 @@ final class AssemblyViewport {
                 + Math.abs(matrix.m21()) * bounds.getZsize();
         float fit = (float) Math.min((width - 16) / Math.max(1, projectedWidth), (height - 16) / Math.max(1, projectedHeight));
         return new Frame(bounds, view, Math.min(45, fit) * zoomFactor);
+    }
+
+    private static AABB renderBounds(ShipDesign design) {
+        var bounds = design.bounds();
+        var fairing = PartMeshRenderer.hullAppearance(design).fairingBounds();
+        return fairing == null ? bounds : bounds.minmax(fairing);
+    }
+
+    Vec3 mousePoint(Frame frame, double mouseX, double mouseY) {
+        float rayX = (float) ((mouseX - (x + width / 2.0)) / frame.zoom());
+        float rayY = (float) (((y + height / 2.0) - mouseY) / frame.zoom());
+        var inverse = new Quaternionf(frame.view()).conjugate();
+        return frame.center().add(new Vec3(inverse.transform(new Vector3f(rayX, rayY, 0))));
     }
 
     @Nullable
@@ -163,7 +173,7 @@ final class AssemblyViewport {
 
     void render(GuiGraphics graphics, Frame frame, ShipDesign design, List<ShipDesign.Node> incoming, boolean valid,
             @Nullable Hit hover, boolean showPorts, int targetMarker, boolean showSurface,
-            @Nullable AssemblyHullEditor.Plan blockPreview) {
+            @Nullable AssemblyHullEditor.Plan blockPreview, @Nullable Insertion insertion) {
         graphics.fill(x, y, x + width, y + height, 0xFF131D2B);
         graphics.renderOutline(x, y, width, height, 0xFF3B4A60);
         graphics.enableScissor(x + 1, y + 1, x + width - 1, y + height - 1);
@@ -176,6 +186,12 @@ final class AssemblyViewport {
         if (blockPreview != null) {
             for (var pos : blockPreview.blocks().keySet()) {
                 bounds = bounds.minmax(new AABB(pos));
+            }
+        }
+        if (insertion != null) {
+            var sourceBounds = renderBounds(insertion.design());
+            for (var copy : insertion.preview().copies()) {
+                bounds = bounds.minmax(PartPose.rotateBounds(copy.rotation(), sourceBounds).move(copy.position()));
             }
         }
         double depthRadius = new Vec3(
@@ -242,7 +258,7 @@ final class AssemblyViewport {
         int previewColor = valid ? VALID_PREVIEW : INVALID_PREVIEW;
         for (ShipDesign.Node node : incoming) {
             pose.pushPose();
-            applyPartPose(node, pose);
+            applyPose(node.pose(), pose);
             PartMeshRenderer.renderPreview(node.part(), pose, buffers, FastColor.ARGB32.color(144, previewColor));
             pose.popPose();
         }
@@ -259,6 +275,9 @@ final class AssemblyViewport {
                 pose.popPose();
             });
         }
+        if (insertion != null) {
+            renderInsertion(insertion, pose, buffers, FastColor.ARGB32.color(144, previewColor));
+        }
         buffers.endBatch();
         var overlay = buffers.getBuffer(PREVIEW_LINES);
         if (blockPreview != null) {
@@ -274,6 +293,14 @@ final class AssemblyViewport {
                 renderConnector(pose, overlay, node, connector, PORT_COLOR);
             }
         }
+        if (insertion != null && !valid) {
+            for (var copy : insertion.preview().copies()) {
+                pose.pushPose();
+                applyPose(copy, pose);
+                renderBox(pose, overlay, renderBounds(insertion.design()).inflate(0.008), previewColor);
+                pose.popPose();
+            }
+        }
         if (hover != null) {
             var node = design.nodes().get(hover.node());
             if (targetMarker >= 0) {
@@ -287,6 +314,28 @@ final class AssemblyViewport {
         Lighting.setupFor3DItems();
         pose.popPose();
         graphics.disableScissor();
+    }
+
+    private static void renderInsertion(Insertion insertion, PoseStack pose, MultiBufferSource buffers, int tint) {
+        var blueprint = insertion.design();
+        for (var copy : insertion.preview().copies()) {
+            pose.pushPose();
+            applyPose(copy, pose);
+            PartMeshRenderer.renderHullPreview(blueprint, pose, buffers, tint);
+            for (var node : blueprint.nodes()) {
+                if (node.part() != null || node.shell() != null) {
+                    pose.pushPose();
+                    applyPose(node.pose(), pose);
+                    if (node.part() != null) {
+                        PartMeshRenderer.renderPreview(node.part(), pose, buffers, tint);
+                    } else {
+                        PartMeshRenderer.renderShellPreview(node.shell(), pose, buffers, tint);
+                    }
+                    pose.popPose();
+                }
+            }
+            pose.popPose();
+        }
     }
 
     private static void fillPreviewCell(PoseStack pose, VertexConsumer vertices, int tint) {
@@ -328,7 +377,7 @@ final class AssemblyViewport {
 
     static void renderPart(ShipDesign.Node node, PoseStack pose, MultiBufferSource buffers, int light) {
         pose.pushPose();
-        applyPartPose(node, pose);
+        applyPose(node.pose(), pose);
         if (node.shell() != null) {
             PartMeshRenderer.renderShell(node.shell(), pose, buffers, light);
         } else {
@@ -337,11 +386,13 @@ final class AssemblyViewport {
         pose.popPose();
     }
 
-    private static void applyPartPose(ShipDesign.Node node, PoseStack pose) {
-        Vec3 origin = node.pose().position();
+    private static void applyPose(PartPose part, PoseStack pose) {
+        Vec3 origin = part.position();
         pose.translate(origin.x, origin.y, origin.z);
-        pose.mulPose(PartPose.orientation(node.pose().rotation()));
+        pose.mulPose(PartPose.orientation(part.rotation()));
     }
+
+    record Insertion(ShipDesign design, BlueprintInsertion.Preview preview) {}
 
     record Frame(AABB bounds, Quaternionf view, float zoom) {
         Vec3 center() {

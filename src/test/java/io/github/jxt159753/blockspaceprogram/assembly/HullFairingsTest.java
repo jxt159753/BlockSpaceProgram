@@ -35,6 +35,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.Registry;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.Bootstrap;
@@ -123,6 +124,21 @@ public class HullFairingsTest {
         var switchedDesign = design(HullAssembly.split(structure, BlockPos.ZERO, Map.of(new BlockPos(0, 2, 0), Axis.Z)));
         assertFairingDirection(defaultDesign, Direction.UP, Axis.Z);
         assertFairingDirection(switchedDesign, Direction.UP, Axis.X);
+    }
+
+    @Test
+    public void blueprintInsertionRotatesTheSavedFairingSeam() {
+        var original = design(HullAssembly.split(rocket(6, 2), BlockPos.ZERO, Map.of(new BlockPos(0, 2, 0), Axis.Z)));
+        assertFairingDirection(original, Direction.UP, Axis.X);
+        var current = AssemblyHullEditor.apply(new AssemblyHullEditor.Grid(ShipDesign.EMPTY), AssemblyHullEditor.Settings.EMPTY,
+                Map.of(BlockPos.ZERO, core), 1024);
+        var request = new BlueprintInsertion.Request(BlockPos.ZERO, Direction.UP, Direction.DOWN, 1, 1);
+        var result = BlueprintInsertion.insert(new AssemblyHullEditor.Grid(current.design()), current.settings(),
+                new BlueprintInsertion.Source(original), request, 1024, RegistryAccess.EMPTY);
+        assertNull(result.error());
+        assertFairingDirection(result.design(), Direction.UP, Axis.Z);
+        var fairing = HullFairings.groups(result.design()).getFirst();
+        assertTrue(fairing.links().stream().allMatch(link -> result.design().links().get(link).separationStage() == 0));
     }
 
     @Test

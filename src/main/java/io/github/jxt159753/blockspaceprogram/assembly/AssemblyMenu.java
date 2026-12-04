@@ -393,6 +393,13 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         }
     }
 
+    public void requestBlueprintInsertion(int slot, BlueprintInsertion.Request request) {
+        if (!hullUpdatePending) {
+            hullUpdatePending = true;
+            PacketDistributor.sendToServer(new AssemblyNetworking.BlueprintInsert(containerId, revision, slot, request));
+        }
+    }
+
     public boolean confirmingOverwrite(int slot) {
         return slot >= 0 && clientOverwriteSlot == slot && System.nanoTime() - clientOverwriteDeadline < 0;
     }
@@ -527,9 +534,35 @@ public final class AssemblyMenu extends AbstractContainerMenu {
             sync(player, "hull_layout_limit", 0);
             return;
         }
+        applyHullResult(player, result, action);
+    }
+
+    void insertBlueprint(ServerPlayer player, int slot, BlueprintInsertion.Request request) {
+        if (history == null) {
+            return;
+        }
+        if (design.nodes().isEmpty()) {
+            edit(player, new AssemblyNetworking.Edit(containerId, revision, Action.LOAD, slot, -1));
+            return;
+        }
+        var blueprint = blueprintInSlot(slot);
+        if (blueprint == null || !blueprint.isSaveableBlueprint()) {
+            sync(player, "load_requires_blueprint", 0);
+            return;
+        }
+        var result = BlueprintInsertion.insert(hullGrid(), editor.settings(), new BlueprintInsertion.Source(blueprint),
+                request, ShipServerConfig.MAX_HULL_BLOCKS.get(), player.registryAccess());
+        if (result.design() == null) {
+            sync(player, result.error());
+            return;
+        }
+        applyHullResult(player, result, "insert");
+    }
+
+    private void applyHullResult(ServerPlayer player, AssemblyHullEditor.Result result, String action) {
         var before = design;
         var beforeEditor = editor;
-        design = rebuilt;
+        design = result.design();
         editor = new AssemblyDraft.Editor(result.settings(), result.error(), result.noseObstructions());
         refreshTableOptions(result.interstages());
         recordEdit(player, before, beforeEditor, action);
@@ -618,9 +651,8 @@ public final class AssemblyMenu extends AbstractContainerMenu {
                 return;
             }
             case LOAD -> {
-                ItemStack stack = inventorySlot(index);
-                var blueprint = stack.is(BlockSpaceProgram.SHIP_BLUEPRINT.get()) ? stack.get(BlockSpaceProgram.SHIP_DESIGN) : null;
-                if (blueprint != null && blueprint.isValid()) {
+                var blueprint = blueprintInSlot(index);
+                if (blueprint != null && blueprint.isSaveableBlueprint()) {
                     if (exceedsHullLayoutBudget(player, blueprint)) {
                         sync(player, "hull_layout_limit", 0);
                         return;
@@ -699,15 +731,11 @@ public final class AssemblyMenu extends AbstractContainerMenu {
             return;
         }
         overwrite = null;
-        if (!design.hasCommandNode()) {
-            sync(player, "hull_root", 0);
-            return;
-        }
         if (editor.layoutError() != null) {
             sync(player, editor.layoutError());
             return;
         }
-        if (!design.isValid()) {
+        if (!design.isSaveableBlueprint()) {
             sync(player, "save_invalid_layout", 0);
             return;
         }
@@ -967,6 +995,12 @@ public final class AssemblyMenu extends AbstractContainerMenu {
 
     private ItemStack inventorySlot(int index) {
         return index >= 0 && index < slots.size() ? getSlot(index).getItem() : ItemStack.EMPTY;
+    }
+
+    @Nullable
+    private ShipDesign blueprintInSlot(int index) {
+        var stack = inventorySlot(index);
+        return stack.is(BlockSpaceProgram.SHIP_BLUEPRINT.get()) ? stack.get(BlockSpaceProgram.SHIP_DESIGN) : null;
     }
 
     private void sync(ServerPlayer player, String feedback, int count) {

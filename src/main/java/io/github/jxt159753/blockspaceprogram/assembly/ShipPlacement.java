@@ -43,9 +43,6 @@ public final class ShipPlacement {
 
     public static Result place(ShipDesign design, Part part, Request request) {
         if (design.nodes().isEmpty()) {
-            if (!PartType.hasCommandNode(part.types())) {
-                return rejected(design, "root");
-            }
             Node root = Node.placed(part, PartPose.ROOT);
             return new Result(new ShipDesign(List.of(root), List.of(), design.stageCount()), null, 0, List.of(root));
         }

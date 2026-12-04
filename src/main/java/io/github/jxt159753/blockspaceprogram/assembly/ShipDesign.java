@@ -45,7 +45,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.connection.ConnectionType;
 import org.jetbrains.annotations.Nullable;
 
-/** Blueprints start at their root command node. Flight layouts may also describe detached parts. */
+/** A ship layout, including blueprints and detached flight segments. */
 public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nullable SourceNodes sourceNodes) {
     // Keep the original blueprint part limit. Hull nodes have their own limit.
     public static final int MAX_PARTS = 36;
@@ -86,7 +86,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
     }
 
     public static final Codec<ShipDesign> CODEC = FLIGHT_CODEC.validate(design ->
-            design.withinAssemblyLimits() && design.hasBlueprintRoot() ? DataResult.success(design)
+            design.withinAssemblyLimits() && design.hasBlueprintOrigin() ? DataResult.success(design)
                     : DataResult.error(() -> "Invalid ship blueprint"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ShipDesign> STREAM_CODEC = streamCodec(MAX_PARTS, MAX_LINKS, MAX_STAGES);
@@ -585,7 +585,11 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
     }
 
     public boolean isValid() {
-        return withinAssemblyLimits() && hasBlueprintRoot() && isValidLayout();
+        return (hasHull() ? hasCommandNode() : !nodes.isEmpty() && nodes.getFirst().isCommandNode()) && isSaveableBlueprint();
+    }
+
+    public boolean isSaveableBlueprint() {
+        return withinAssemblyLimits() && hasBlueprintOrigin() && isValidLayout();
     }
 
     boolean withinAssemblyLimits() {
@@ -599,16 +603,13 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
         return hasHull() ? MAX_MERGED_NODE_LINKS : MAX_MERGED_PART_LINKS;
     }
 
-    boolean hasCommandNode() {
+    public boolean hasCommandNode() {
         return nodes.stream().anyMatch(Node::isCommandNode);
     }
 
-    private boolean hasBlueprintRoot() {
-        if (hasHull()) {
-            // Hull layouts retain their whole-block origin and may include docking links.
-            return hasCommandNode();
-        }
-        return !nodes.isEmpty() && nodes.getFirst().pose().equals(PartPose.ROOT) && nodes.getFirst().isCommandNode()
+    private boolean hasBlueprintOrigin() {
+        // Hull layouts retain their whole-block origin and may include docking links.
+        return hasHull() || !nodes.isEmpty() && nodes.getFirst().pose().equals(PartPose.ROOT)
                 && links.stream().noneMatch(Link::docking);
     }
 

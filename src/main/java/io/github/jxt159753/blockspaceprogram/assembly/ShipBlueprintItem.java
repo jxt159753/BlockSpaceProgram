@@ -15,15 +15,20 @@ public final class ShipBlueprintItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        if (!PartTooltips.appendDescription(tooltip, "ship_blueprint", 2)) {
+        ShipDesign design = stack.get(BlockSpaceProgram.SHIP_DESIGN);
+        boolean component = design != null && !design.hasCommandNode();
+        if (component) {
+            tooltip.add(Component.translatable("item.blockspaceprogram.ship_blueprint.component"));
+        }
+        if (!PartTooltips.appendDescription(tooltip, component ? "component_blueprint" : "ship_blueprint", component ? 1 : 2)) {
             return;
         }
-        ShipDesign design = stack.get(BlockSpaceProgram.SHIP_DESIGN);
         if (design == null) {
             tooltip.add(Component.translatable("item.blockspaceprogram.ship_blueprint.blank"));
             return;
         }
-        tooltip.add(Component.translatable("item.blockspaceprogram.ship_blueprint.summary", design.partCount(), design.stageCount()));
+        String summary = component ? "counts" : "summary";
+        tooltip.add(Component.translatable("item.blockspaceprogram.ship_blueprint." + summary, design.partCount(), design.stageCount()));
         int hullBlocks = design.hullBlockCount();
         if (hullBlocks > 0) {
             tooltip.add(Component.translatable("item.blockspaceprogram.ship_blueprint.hull_blocks", hullBlocks));
