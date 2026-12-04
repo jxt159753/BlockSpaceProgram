@@ -212,10 +212,6 @@ if (providers.gradleProperty('seamlessHandoff').isPresent()) {
     apply from: 'experiments/seamless-handoff/seamless-handoff.gradle'
 }
 
-if (providers.gradleProperty('fairingShapes').isPresent()) {
-    apply from: 'experiments/fairing-shapes/fairing-shapes.gradle'
-}
-
 if (providers.gradleProperty('ascentHitches').isPresent()) {
     apply from: 'experiments/ascent-hitches/ascent-hitches.gradle'
 }

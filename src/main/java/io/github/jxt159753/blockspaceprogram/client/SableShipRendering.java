@@ -60,10 +60,6 @@ final class SableShipRendering {
         if (isVisible(frustum, pose, ship.getBoundingBoxForCulling())) {
             return true;
         }
-        var fairing = PartMeshRenderer.hullAppearance(design).fairingBounds();
-        if (fairing != null && isVisible(frustum, pose, fairing.move(ship.position()))) {
-            return true;
-        }
         var plumes = EnginePlumeRenderer.extendCullingBounds(ship, design, hull);
         var reentry = ReentryFlameRenderer.cullingBounds(ship, hull);
         var panels = SableSolarPanelRenderer.cullingBounds(ship, design, hull);

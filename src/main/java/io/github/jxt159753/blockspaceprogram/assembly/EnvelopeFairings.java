@@ -8,7 +8,6 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Link;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
 import io.github.jxt159753.blockspaceprogram.part.HullLayerRadius.Cell;
 import io.github.jxt159753.blockspaceprogram.part.HullLayerRadius;
-import io.github.jxt159753.blockspaceprogram.part.InterstageShroudBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeStyles;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.PayloadExtent;
@@ -161,13 +160,11 @@ final class EnvelopeFairings {
         var below = new ArrayList<Cell>();
         var origin = support.hullOrigin();
         support.hull().forEachBlock((pos, state) -> {
-            if (!HullFairings.isPanel(state) && InterstageShroudBlock.supportFace(state) == null) {
-                var cell = origin.offset(pos);
-                if (cell.getY() == base.getY()) {
-                    top.add(new Cell(cell.getX(), cell.getZ()));
-                } else if (cell.getY() == base.getY() - 1) {
-                    below.add(new Cell(cell.getX(), cell.getZ()));
-                }
+            var cell = origin.offset(pos);
+            if (cell.getY() == base.getY()) {
+                top.add(new Cell(cell.getX(), cell.getZ()));
+            } else if (cell.getY() == base.getY() - 1) {
+                below.add(new Cell(cell.getX(), cell.getZ()));
             }
         });
         // A base attached from the side can still use its own layer as the deck.
@@ -206,8 +203,7 @@ final class EnvelopeFairings {
                 var parent = design.nodes().get(support.node());
                 var axis = parent.pose().rotation().rotate(support.normal());
                 var members = links.stream().map(i -> design.links().get(i).other(support.node())).toList();
-                groups.add(new HullFairings.Group(members, links, support.node(), axis, parent.point(support.anchor()),
-                        null, List.of()));
+                groups.add(new HullFairings.Group(members, links, support.node(), axis, parent.point(support.anchor())));
             }
         });
         return groups;

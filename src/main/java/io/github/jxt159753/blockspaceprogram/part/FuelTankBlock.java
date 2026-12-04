@@ -48,7 +48,7 @@ public class FuelTankBlock extends ConnectedHullBlock {
 
     @Override
     public Component selectionStatus(Collection<BlockState> tanks) {
-        double capacity = tanks.stream().filter(tank -> !(tank.getBlock() instanceof InterstageShroudBlock))
+        double capacity = tanks.stream()
                 .flatMap(tank -> BlockPartProperties.get(tank).fuelCapacity().values().stream())
                 .mapToDouble(Double::doubleValue).sum();
         return Component.translatable("tank.blockspaceprogram.capacity", tanks.size(), capacity);

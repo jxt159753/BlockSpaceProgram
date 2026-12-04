@@ -11,7 +11,6 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.CutFace;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.SolidBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock.Shape;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
-import io.github.jxt159753.blockspaceprogram.part.InterstageShroudBlock;
 import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
 import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
@@ -29,7 +28,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -45,7 +46,6 @@ public class PlaneSeparationTest {
     private static BlockState marker;
     private static BlockState tank;
     private static BlockState separatorTank;
-    private static BlockState shroud;
 
     @BeforeClass
     public static void bootstrap() {
@@ -61,8 +61,6 @@ public class PlaneSeparationTest {
                     new FuelTankBlock(BlockBehaviour.Properties.of())).defaultBlockState();
             separatorTank = Registry.register(registry, "bsp_test:separator_tank",
                     new SeparatorTankBlock(BlockBehaviour.Properties.of())).defaultBlockState();
-            shroud = Registry.register(registry, "bsp_test:interstage_shroud",
-                    new InterstageShroudBlock(BlockBehaviour.Properties.of())).defaultBlockState();
         } finally {
             registry.freeze();
         }
@@ -118,34 +116,6 @@ public class PlaneSeparationTest {
         assertTrue(partition.cuts().isEmpty());
         assertEquals(BlockPos.ZERO, partition.bypass());
         assertEquals(25, warnings(structure, partition).size());
-    }
-
-    @Test
-    public void bayShroudsStayWithLowerTankAndShareItsCut() {
-        var structure = engineBay(marker);
-        var partition = HullAssembly.split(structure);
-        assertEquals(2, partition.regions().size());
-        assertEquals(1, partition.cuts().size());
-        assertNull(partition.bypass());
-        var lower = partition.owners().get(new BlockPos(0, 2, 0));
-        var shells = structure.entrySet().stream().filter(entry -> entry.getValue() == shroud).toList();
-        assertEquals(24, shells.size());
-        shells.forEach(shell -> assertEquals(lower, partition.owners().get(shell.getKey())));
-        var faces = partition.cuts().values().iterator().next();
-        assertEquals(17, faces.size());
-        assertTrue(faces.contains(new CutFace(new BlockPos(-1, 5, -1), Direction.UP)));
-        assertTrue(faces.contains(new CutFace(new BlockPos(1, 4, 0), Direction.WEST)));
-        assertTrue(warnings(structure, partition).isEmpty());
-    }
-
-    @Test
-    public void bypassReportsTheUnstagedEngineBayContacts() {
-        var structure = engineBay(Blocks.IRON_BLOCK.defaultBlockState());
-        var partition = HullAssembly.split(structure);
-        assertEquals(1, partition.regions().size());
-        assertTrue(partition.cuts().isEmpty());
-        assertNotNull(partition.bypass());
-        assertEquals(20, warnings(structure, partition).size());
     }
 
     @Test
@@ -213,18 +183,6 @@ public class PlaneSeparationTest {
     }
 
     @Test
-    public void stagedShroudStillWarnsAtAnUnlinkedThirdStage() {
-        var base = BlockPos.ZERO;
-        var structure = Map.of(base, marker, base.above(), marker, base.above(2), tank,
-                base.east(), shroud.setValue(BlockStateProperties.FACING, Direction.EAST),
-                base.east().above(), shroud, base.east().above(2), shroud);
-        var partition = HullAssembly.split(structure);
-        assertEquals(3, partition.regions().size());
-        assertEquals(List.of(1, 2), partition.cuts().values().stream().map(Set::size).sorted().toList());
-        assertEquals(List.of(new CutFace(base.east().above(2), Direction.WEST)), warnings(structure, partition));
-    }
-
-    @Test
     public void blueprintAndFlightCodecsPreserveTheSavedFaces() {
         var partition = HullAssembly.split(plane(false, false));
         var bottom = ShipDesign.Node.hull(HullRegion.capture(partition.regions().getFirst(), BlockPos.ZERO), BlockPos.ZERO);
@@ -249,9 +207,28 @@ public class PlaneSeparationTest {
         }
     }
 
+    @Test
+    public void missingHullMaterialRejectsTheEntireSavedDesign() {
+        var layout = HullAssembly.build(Map.of(BlockPos.ZERO, marker, BlockPos.ZERO.above(), tank),
+                BlockPos.ZERO, Vec3.atCenterOf(BlockPos.ZERO), HullAssembly.AttachedParts.EMPTY, Map.of(),
+                384, ShipDesign.MAX_HULL_NODES, false, true, pos -> pos, (marker, node, cells, blocked) -> {});
+        assertNull(layout.error());
+        var design = layout.design();
+        for (var codec : List.of(ShipDesign.CODEC, ShipDesign.FLIGHT_CODEC)) {
+            var saved = (CompoundTag) codec.encodeStart(NbtOps.INSTANCE, design).getOrThrow();
+            assertEquals(design, codec.parse(NbtOps.INSTANCE, saved).getOrThrow());
+            saved.getList("nodes", Tag.TAG_COMPOUND).getCompound(1).getCompound("hull")
+                    .getList("palette", Tag.TAG_COMPOUND).getCompound(0).getCompound("state")
+                    .putString("Name", "bsp_test:missing_hull_material");
+
+            var decoded = codec.parse(NbtOps.INSTANCE, saved);
+            assertTrue(decoded.error().isPresent());
+            assertTrue(decoded.resultOrPartial().isEmpty());
+        }
+    }
+
     private static List<CutFace> warnings(Map<BlockPos, BlockState> structure, HullAssembly.Partition partition) {
-        var faces = partition.cuts().values().stream().flatMap(Set::stream).toList();
-        return HullAssembly.bypassedFaces(structure, partition.owners(), faces);
+        return HullAssembly.bypassedFaces(structure, partition.owners());
     }
 
     private static Map<BlockPos, BlockState> plane(boolean moat, boolean allMarked) {
@@ -278,26 +255,6 @@ public class PlaneSeparationTest {
                 structure.put(new BlockPos(x, 2, 0), hull);
             }
         }
-        return structure;
-    }
-
-    private static Map<BlockPos, BlockState> engineBay(BlockState divider) {
-        var structure = new LinkedHashMap<BlockPos, BlockState>();
-        var engine = Blocks.IRON_BLOCK.defaultBlockState();
-        for (int x = -1; x <= 1; x++) {
-            for (int z = -1; z <= 1; z++) {
-                structure.put(new BlockPos(x, 2, z), tank);
-                structure.put(new BlockPos(x, 6, z), tank);
-                if (x != 0 || z != 0) {
-                    for (int y = 3; y <= 5; y++) {
-                        structure.put(new BlockPos(x, y, z), shroud);
-                    }
-                }
-            }
-        }
-        structure.put(new BlockPos(0, 3, 0), divider);
-        structure.put(new BlockPos(0, 4, 0), engine);
-        structure.put(new BlockPos(0, 5, 0), engine);
         return structure;
     }
 

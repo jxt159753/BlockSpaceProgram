@@ -14,6 +14,3 @@ neoforge_TintIndex 0
 
 newmtl marked_cap
 map_Kd blockspaceprogram:block/fuel_tank_marked_cap
-
-newmtl inner
-map_Kd blockspaceprogram:block/fuel_tank_inner

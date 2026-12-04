@@ -58,7 +58,7 @@
 | 木板 | 450 K |
 | 指令舱座椅、降落伞 | 650 K |
 | 储箱观察窗 | 600 K |
-| 铁块、粗铁块、铁矿石、空炼药锅、连接接口、整流罩板、储箱壁、无人控制核心、电池 | 800 K |
+| 铁块、粗铁块、铁矿石、空炼药锅、连接接口、储箱壁、无人控制核心、电池 | 800 K |
 | 燃烧室 | 900 K |
 | 喷管段 | 1,000 K |
 | 核电池 | 1,200 K |
@@ -71,7 +71,6 @@
 | 方块 | 耐冲击速度 |
 | --- | ---: |
 | 整块燃料储箱 `fuel_tank`、分离储箱 `separator_tank`、储箱壁 `tank_wall`、储箱观察窗 `tank_window` | 4 m/s |
-| 整流罩板 `fairing_panel`、级间遮罩 `interstage_shroud` | 4 m/s |
 | 燃烧室 `combustion_chamber`、喷管段 `nozzle_segment`、四向 RCS `rcs_quad`、降落伞 `parachute` | 6 m/s |
 | 指令舱座椅 `command_seat`、无人控制核心 `probe_core` | 7 m/s |
 | 着陆支架 `landing_leg`、隔热罩 `heat_shield` | 10 m/s |
@@ -117,10 +116,6 @@
 `blockspaceprogram:fuel_tank` 和 `blockspaceprogram:separator_tank` 在 `part_properties.json` 中的默认值为 `mass: 15`、`fuel_capacity: {"blockspaceprogram:fuel": 50}` 和 `heat_resistance: 800`，单位分别为 kg、kg 和 K。船体在组装时逐块累加燃料容量。发射时装满，飞行中只在各自的分离段内供给燃料。
 
 方形、圆角和光滑三档外形均按方块计算容量、质量、碰撞、气动和耐热。用造船扳手可按单块、一层或整组查看容量、换形和涂装。整组操作与空手查看整组共用服务端 `[hull] maxBlocks` 上限，默认 8,192 块。跨区块时请先加载所选范围所在的区块。 [造船扳手](vab.md#造船扳手)
-
-## 整流罩板
-
-`blockspaceprogram:fairing_panel` 的默认干质量为 10 kg，迎风阻力系数为 0.30，耐热温度为 800 K。空手右击显示整组质量，造船扳手的「查看」模式显示所选范围的质量。两种读数都按当前数据映射逐块累加。方形、圆角、斜面和染色是显示效果。碰撞和气动投影按整格计算。Sable 将 `#blockspaceprogram:fairings` 方块的接触摩擦设为 0，让抛离的罩瓣沿所贴段滑开。 [整流罩搭法](vab.md#直接用方块搭整流罩)
 
 ## 空腔燃料舱
 

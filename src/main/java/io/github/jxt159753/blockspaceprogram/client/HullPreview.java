@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.HullAssembly;
 import io.github.jxt159753.blockspaceprogram.assembly.HullFairings;
+import io.github.jxt159753.blockspaceprogram.assembly.SmoothTankHulls;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
@@ -37,8 +38,7 @@ final class HullPreview {
     private static final int SECTION_SIZE = 8;
     private static final int MODEL_NEIGHBOR_RANGE = 2;
     private final List<Section> sections;
-    private final PartMeshRenderer.HullAppearance appearance;
-    private final List<ShipDesign.Node> fairingNodes;
+    private final SmoothTankHulls.Layout tanks;
     private final List<List<AABB>> nodeBounds = new ArrayList<>();
     private final List<Edge> outlines;
     private final List<AABB> separations = new ArrayList<>();
@@ -49,14 +49,10 @@ final class HullPreview {
     private final boolean fairingError;
     private final List<BlockPos> noseObstructions;
 
-    HullPreview(ShipDesign design, boolean diagnoseFairings, List<BlockPos> noseObstructions) {
-        this(design, diagnoseFairings, noseObstructions, null);
-    }
-
-    HullPreview(ShipDesign design, boolean diagnoseFairings, List<BlockPos> noseObstructions, @Nullable HullPreview previous) {
+    HullPreview(ShipDesign design, boolean diagnoseFairings, boolean showFairingArrows, List<BlockPos> noseObstructions,
+            @Nullable HullPreview previous) {
         this.noseObstructions = noseObstructions;
-        appearance = PartMeshRenderer.hullAppearance(design);
-        fairingNodes = design.nodes().stream().filter(node -> !node.fairingSlices().isEmpty()).toList();
+        tanks = PartMeshRenderer.smoothTanks(design);
         var states = new ArrayList<HullBlock>();
         var structure = new LinkedHashMap<BlockPos, BlockState>();
         var owners = new HashMap<BlockPos, Integer>();
@@ -75,7 +71,7 @@ final class HullPreview {
                 BlockPos cell = origin.offset(pos);
                 owners.put(cell, owner);
                 structure.put(cell, state);
-                if (!appearance.covered().contains(cell)) {
+                if (!tanks.covered().contains(cell)) {
                     states.add(new HullBlock(cell, state));
                 }
                 bounds.add(new AABB(cell));
@@ -84,7 +80,6 @@ final class HullPreview {
         }
         sections = sections(states, previous == null ? List.of() : previous.sections);
         this.outlines = outlineEdges(owners);
-        var staged = new ArrayList<ShipDesign.CutFace>();
         for (var link : design.links()) {
             if (!link.separable()) {
                 continue;
@@ -93,25 +88,20 @@ final class HullPreview {
                 var origin = BlockPos.containing(design.nodes().get(link.first().node()).pose().position());
                 for (var face : link.cutFaces()) {
                     var block = origin.offset(face.block());
-                    staged.add(new ShipDesign.CutFace(block, face.normal()));
                     separations.add(AssemblyViewport.surfaceFace(new AABB(block), face.normal()));
                 }
             } else if (!addConnectorFace(design, link.first())) {
                 addConnectorFace(design, link.second());
             }
         }
-        for (var face : HullAssembly.bypassedFaces(structure, owners, staged)) {
+        for (var face : HullAssembly.bypassedFaces(structure, owners)) {
             bypasses.add(AssemblyViewport.surfaceFace(new AABB(face.block()), face.normal()));
         }
         fairings = HullFairings.groups(design);
         boolean missingEnvelope = false;
         if (diagnoseFairings) {
             var coveredBases = new HashSet<BlockPos>();
-            for (var fairing : fairings) {
-                if (fairing.isEnvelope(design)) {
-                    coveredBases.add(fairing.id(design));
-                }
-            }
+            fairings.forEach(fairing -> coveredBases.add(fairing.id()));
             for (var block : structure.entrySet()) {
                 if (block.getValue().is(BlockSpaceProgram.FAIRING_BASE.get()) && !coveredBases.contains(block.getKey())) {
                     missingEnvelope = true;
@@ -120,25 +110,19 @@ final class HullPreview {
                 }
             }
         }
-        fairingError = diagnoseFairings && (missingEnvelope || fairings.stream().anyMatch(group -> !group.valid()));
+        fairingError = missingEnvelope;
         for (var fairing : fairings) {
-            if (fairing.valid()) {
-                fairing.assignLobes(design, lobeSides);
-                if (diagnoseFairings) {
-                    var axis = fairing.axis();
-                    var span = Vec3.atLowerCornerOf(axis.getNormal());
-                    var box = fairing.nodes().stream().map(index -> design.nodes().get(index).bounds())
-                            .reduce(AABB::minmax).orElseThrow();
-                    double width = Math.max(box.getXsize() * (1 - Math.abs(span.x)),
-                            Math.max(box.getYsize() * (1 - Math.abs(span.y)), box.getZsize() * (1 - Math.abs(span.z))));
-                    double length = Math.max(1, width * 0.38);
-                    for (var ejection : fairing.ejections(design)) {
-                        arrows.add(new Arrow(ejection, span, length));
-                    }
-                }
-            } else if (fairingError) {
-                for (var face : fairing.warnings()) {
-                    bypasses.add(AssemblyViewport.surfaceFace(new AABB(face.block()), face.normal()));
+            fairing.assignLobes(lobeSides);
+            if (showFairingArrows) {
+                var axis = fairing.axis();
+                var span = Vec3.atLowerCornerOf(axis.getNormal());
+                var box = fairing.nodes().stream().map(index -> design.nodes().get(index).bounds())
+                        .reduce(AABB::minmax).orElseThrow();
+                double width = Math.max(box.getXsize() * (1 - Math.abs(span.x)),
+                        Math.max(box.getYsize() * (1 - Math.abs(span.y)), box.getZsize() * (1 - Math.abs(span.z))));
+                double length = Math.max(1, width * 0.38);
+                for (var ejection : fairing.ejections(design)) {
+                    arrows.add(new Arrow(ejection, span, length));
                 }
             }
         }
@@ -286,10 +270,7 @@ final class HullPreview {
             PartMeshRenderer.renderBlocks(section.view(), key, key.blocks.size() + key.neighbors.size(), pose,
                     buffers, LightTexture.FULL_BRIGHT);
         }
-        PartMeshRenderer.renderSmoothTanks(appearance.tanks(), pose, buffers, node -> LightTexture.FULL_BRIGHT);
-        for (var node : fairingNodes) {
-            PartMeshRenderer.renderFairing(node, pose, buffers, LightTexture.FULL_BRIGHT);
-        }
+        PartMeshRenderer.renderSmoothTanks(tanks, pose, buffers, node -> LightTexture.FULL_BRIGHT);
     }
 
     void renderOutlines(PoseStack pose, VertexConsumer lines) {

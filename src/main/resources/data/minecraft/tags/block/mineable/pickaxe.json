@@ -12,7 +12,6 @@
     "blockspaceprogram:combustion_chamber",
     "blockspaceprogram:nozzle_segment",
     "blockspaceprogram:parachute",
-    "blockspaceprogram:fairing_panel",
     "blockspaceprogram:fairing_base",
     "blockspaceprogram:heat_shield",
     "blockspaceprogram:rcs_quad",
@@ -20,7 +19,6 @@
     "blockspaceprogram:fuel_tank",
     "blockspaceprogram:nose_cone",
     "blockspaceprogram:separator_tank",
-    "blockspaceprogram:interstage_shroud",
     "blockspaceprogram:tank_wall"
   ]
 }

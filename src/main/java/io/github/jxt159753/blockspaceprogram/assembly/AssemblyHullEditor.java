@@ -294,18 +294,12 @@ public final class AssemblyHullEditor {
             }
             var seams = new HashMap<BlockPos, Axis>();
             for (var group : HullFairings.groups(design)) {
-                if (!group.valid()) {
-                    continue;
-                }
                 var axis = group.axis();
                 var alternate = HullFairings.ejectionAxis(axis, null);
-                Axis ejection = group.isEnvelope(design)
-                        ? design.nodes().get(group.nodes().getFirst()).pose().rotation().rotate(Direction.SOUTH).getAxis()
-                        : group.links().stream().map(design.links()::get)
-                                .filter(link -> group.nodes().contains(link.first().node()) && group.nodes().contains(link.second().node()))
-                                .flatMap(link -> link.cutFaces().stream()).map(face -> face.normal().getAxis()).findFirst().orElse(null);
+                Axis ejection = design.nodes().get(group.nodes().getFirst()).pose().rotation()
+                        .rotate(Direction.SOUTH).getAxis();
                 if (ejection == HullFairings.seam(axis, null)) {
-                    seams.put(group.id(design), alternate);
+                    seams.put(group.id(), alternate);
                 }
             }
             var disabled = new HashSet<BlockPos>();
@@ -397,35 +391,14 @@ public final class AssemblyHullEditor {
         for (var frame : copies) {
             sources.add(new StageSource(incoming, frame, 0));
             for (var fairing : HullFairings.groups(incoming.design)) {
-                if (fairing.valid()) {
-                    var seam = HullFairings.seam(fairing.axis(), incomingSettings.seams().get(fairing.id(incoming.design)));
-                    seams.putIfAbsent(transformedFairingId(incoming.design, fairing, frame),
-                            BlueprintInsertion.rotateAxis(frame.rotation(), seam));
-                }
+                var seam = HullFairings.seam(fairing.axis(), incomingSettings.seams().get(fairing.id()));
+                seams.putIfAbsent(BlueprintInsertion.cell(frame, fairing.id()), BlueprintInsertion.rotateAxis(frame.rotation(), seam));
             }
             addDisabledCuts(incoming, incomingSettings, frame, disabledCuts);
         }
         var anchor = settings.anchor() == null ? anchor(current) : settings.anchor();
         return rebuild(blocks, new Settings(anchor, seams, Set.of()), sources, incomingStages, stages, disabledCuts, limit,
                 current.faceConnected() && incoming.faceConnected());
-    }
-
-    private static BlockPos transformedFairingId(ShipDesign design, HullFairings.Group group, PartPose frame) {
-        if (group.isEnvelope(design) || frame.equals(PartPose.ROOT)) {
-            return BlueprintInsertion.cell(frame, group.id(design));
-        }
-        // The minimum corner used as a panel group's ID can move to a different panel after rotation.
-        var panels = new ArrayList<BlockPos>();
-        for (int index : group.nodes()) {
-            var node = design.nodes().get(index);
-            var origin = node.hullOrigin();
-            node.hull().forEachBlock((pos, state) -> {
-                if (HullFairings.isPanel(state)) {
-                    panels.add(BlueprintInsertion.cell(frame, origin.offset(pos)));
-                }
-            });
-        }
-        return panels.stream().min(BlockPos::compareTo).orElseThrow();
     }
 
     private static void addDisabledCuts(Grid grid, Settings settings, PartPose frame, Set<CutFace> disabledCuts) {
@@ -607,10 +580,8 @@ public final class AssemblyHullEditor {
                 }
             }
             for (var group : HullFairings.groups(old)) {
-                if (group.valid() && group.isEnvelope(old)) {
-                    envelopes.put(BlueprintInsertion.cell(frame, group.id(old)),
-                            old.links().get(group.links().getFirst()).separationStage() + offset);
-                }
+                envelopes.put(BlueprintInsertion.cell(frame, group.id()),
+                        old.links().get(group.links().getFirst()).separationStage() + offset);
             }
         }
 
@@ -625,7 +596,6 @@ public final class AssemblyHullEditor {
             nodes.add(node);
         }
         var links = new ArrayList<Link>(rebuilt.links().size());
-        var retained = new HashSet<Integer>();
         var junctionFaces = new HashMap<Integer, Set<CutFace>>();
         var junctionStages = new HashMap<CutFace, Integer>();
         for (var link : rebuilt.links()) {
@@ -658,7 +628,6 @@ public final class AssemblyHullEditor {
                 best = connections.getOrDefault(partConnection(rebuilt, link, PartPose.ROOT), -1);
             }
             if (best >= 0) {
-                retained.add(links.size());
                 links.add(link.withStage(best));
             } else {
                 // A new junction uses the default stage, after the incoming blueprint's own actions.
@@ -675,13 +644,9 @@ public final class AssemblyHullEditor {
                 faces.stream().mapToInt(junctionStages::get).min().orElseThrow())));
         var staged = new ShipDesign(nodes, links, Math.max(stageCount, rebuilt.stageCount()));
         for (var fairing : HullFairings.groups(staged)) {
-            if (fairing.valid()) {
-                int stage = fairing.isEnvelope(staged) ? envelopes.getOrDefault(fairing.id(staged), -1)
-                        : fairing.links().stream().filter(retained::contains).mapToInt(i -> links.get(i).separationStage())
-                                .findFirst().orElse(-1);
-                if (stage >= 0) {
-                    fairing.links().forEach(index -> links.set(index, links.get(index).withStage(stage)));
-                }
+            int stage = envelopes.getOrDefault(fairing.id(), -1);
+            if (stage >= 0) {
+                fairing.links().forEach(index -> links.set(index, links.get(index).withStage(stage)));
             }
         }
         return new ShipDesign(nodes, links, staged.stageCount());

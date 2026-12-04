@@ -13,41 +13,18 @@ public class FairingSeparationTest {
     @Test
     public void symmetricLobesMoveOppositeWaysAndOpenAtTheTop() {
         var axis = new Vector3d(0, 1, 0);
-        var lobes = FairingSeparation.radials(axis, List.of(body(0, 2, 3, 680), body(0, 2, -3, 680)));
-        var kicks = FairingSeparation.kicks(lobes, 3000, 2);
-        assertVector(new Vector3d(0, 0, 1360), kicks.getFirst().impulse());
-        assertVector(new Vector3d(0, 0, -1360), kicks.getLast().impulse());
-        assertVector(new Vector3d(0.5, 0, 0), kicks.getFirst().spin());
-        assertVector(new Vector3d(-0.5, 0, 0), kicks.getLast().spin());
+        var radials = FairingSeparation.radials(axis, List.of(body(0, 2, 3, 680), body(0, 2, -3, 680)));
+        assertVector(new Vector3d(0, 0, 1), radials.getFirst());
+        assertVector(new Vector3d(0, 0, -1), radials.getLast());
+        assertVector(new Vector3d(0.5, 0, 0), FairingSeparation.spin(axis, radials.getFirst(), 2, 2));
+        assertVector(new Vector3d(-0.5, 0, 0), FairingSeparation.spin(axis, radials.getLast(), 2, 2));
     }
 
     @Test
-    public void asymmetricLobesEachGainTwoMetersPerSecondRelativeToRecoilingSupport() {
-        var axis = new Vector3d(-1, 0, 0);
-        var lobes = FairingSeparation.radials(axis, List.of(body(-0.1, 3, 0, 100), body(-3, -1, -3, 400),
-                body(-2, -1, 4, 250)));
-        double supportMass = 760;
-        var kicks = FairingSeparation.kicks(lobes, supportMass, 2);
-        var supportVelocity = new Vector3d();
-        kicks.forEach(kick -> supportVelocity.sub(kick.impulse()));
-        supportVelocity.div(supportMass);
-        for (int i = 0; i < lobes.size(); i++) {
-            var lobe = lobes.get(i);
-            var kick = kicks.get(i);
-            var velocity = kick.impulse().div(lobe.mass(), new Vector3d());
-            assertEquals(2, velocity.sub(supportVelocity, new Vector3d()).dot(lobe.radial()), EPSILON);
-            assertEquals(0, velocity.dot(axis), EPSILON);
-            var spinTowardsRadial = kick.spin().cross(axis, new Vector3d()).dot(lobe.radial());
-            assertEquals(velocity.dot(lobe.radial()) / (2 * lobe.height()), spinTowardsRadial, EPSILON);
-        }
-        assertEquals(0.5, lobes.getFirst().height(), EPSILON);
-    }
-
-    @Test
-    public void centersOnTheCombinedAxisNeedTheStandardSeparationPath() {
+    public void centersOnTheCombinedAxisHaveNoRadialDirection() {
         var lobes = FairingSeparation.radials(new Vector3d(0, 1, 0), List.of(body(2, 1, 0, 10), body(2, 3, 0, 30)));
         for (var lobe : lobes) {
-            assertVector(new Vector3d(), lobe.radial());
+            assertVector(new Vector3d(), lobe);
         }
     }
 

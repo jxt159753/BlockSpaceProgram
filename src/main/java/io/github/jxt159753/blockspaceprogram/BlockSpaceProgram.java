@@ -43,9 +43,7 @@ import io.github.jxt159753.blockspaceprogram.part.CombustionChamberBlock;
 import io.github.jxt159753.blockspaceprogram.part.CommandSeatBlock;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.FairingBaseBlock;
-import io.github.jxt159753.blockspaceprogram.part.FairingPanelBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
-import io.github.jxt159753.blockspaceprogram.part.InterstageShroudBlock;
 import io.github.jxt159753.blockspaceprogram.part.LandingLegBlock;
 import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
@@ -210,8 +208,6 @@ public final class BlockSpaceProgram {
     public static final DeferredBlock<RcsQuadBlock> RCS_QUAD = BLOCKS.registerBlock(
             "rcs_quad", RcsQuadBlock::new,
             BlockBehaviour.Properties.of().strength(3.0F, 6.0F).requiresCorrectToolForDrops().noOcclusion());
-    public static final DeferredBlock<FairingPanelBlock> FAIRING_PANEL = BLOCKS.registerBlock(
-            "fairing_panel", FairingPanelBlock::new, BlockBehaviour.Properties.of().strength(2.0F));
     public static final DeferredBlock<Block> HEAT_SHIELD = BLOCKS.registerSimpleBlock(
             "heat_shield", BlockBehaviour.Properties.of().strength(3.0F, 6.0F).requiresCorrectToolForDrops());
     public static final DeferredBlock<FuelTankBlock> FUEL_TANK = BLOCKS.registerBlock(
@@ -223,9 +219,6 @@ public final class BlockSpaceProgram {
     public static final DeferredBlock<SeparatorTankBlock> SEPARATOR_TANK = BLOCKS.registerBlock(
             "separator_tank", SeparatorTankBlock::new,
             BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
-    public static final DeferredBlock<InterstageShroudBlock> INTERSTAGE_SHROUD = BLOCKS.registerBlock(
-            "interstage_shroud", InterstageShroudBlock::new,
-            BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion());
     public static final DeferredBlock<Block> TANK_WALL = BLOCKS.registerSimpleBlock(
             "tank_wall", BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
     public static final DeferredBlock<TransparentBlock> TANK_WINDOW = BLOCKS.registerBlock(
@@ -293,12 +286,10 @@ public final class BlockSpaceProgram {
         registerPartBlockItem(LANDING_LEG, 3);
         registerPartBlockItem(RCS_QUAD, 2);
         registerPartBlockItem(FAIRING_BASE, 3);
-        registerPartBlockItem(FAIRING_PANEL, 2);
         registerPartBlockItem(HEAT_SHIELD, 2);
         registerPartBlockItem(FUEL_TANK, 2);
         registerPartBlockItem(NOSE_CONE, 2);
         registerPartBlockItem(SEPARATOR_TANK, 2);
-        registerPartBlockItem(INTERSTAGE_SHROUD, 2);
         registerPartBlockItem(TANK_WALL, 2);
         registerPartBlockItem(TANK_WINDOW, 1);
         CREATIVE_TABS.register("main", () -> CreativeModeTab.builder()
@@ -317,13 +308,11 @@ public final class BlockSpaceProgram {
                     output.accept(PARACHUTE);
                     output.accept(LANDING_LEG);
                     output.accept(RCS_QUAD);
-                    output.accept(FAIRING_PANEL);
                     output.accept(FAIRING_BASE);
                     output.accept(HEAT_SHIELD);
                     output.accept(FUEL_TANK);
                     output.accept(NOSE_CONE);
                     output.accept(SEPARATOR_TANK);
-                    output.accept(INTERSTAGE_SHROUD);
                     output.accept(TANK_WALL);
                     output.accept(TANK_WINDOW);
                     ItemStack largeEngine = PartTemplate.creativeLargeEngine(parameters.holders());

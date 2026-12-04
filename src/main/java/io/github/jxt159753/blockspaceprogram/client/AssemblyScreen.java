@@ -369,7 +369,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
 
     private void refreshHull(ShipDesign design) {
         if (hullRevision != menu.revision()) {
-            viewport.showHull(design, menu.isHullPreview(), menu.noseObstructions());
+            viewport.showHull(design, menu.isHullPreview(), menu.isHullPreview() || canToggleFairings, menu.noseObstructions());
             hullRevision = menu.revision();
         }
     }
@@ -504,16 +504,12 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         var hull = viewport.hull();
         if (hull != null) {
             for (var fairing : hull.fairings()) {
-                if (fairing.valid()) {
-                    int link = fairing.links().getFirst();
-                    int stage = design.links().get(link).separationStage();
-                    var id = canToggleFairings ? fairing.id(design) : null;
-                    var direction = id == null ? null : HullFairings.ejectionAxis(fairing.axis(), menu.fairingSeams().get(id));
-                    actions.get(stage).add(new StageAction(Action.MOVE_SEPARATOR, link, stage, text("fairing_action"), id, direction));
-                }
-                if (fairing.valid() || hull.hasFairingError()) {
-                    fairing.links().forEach(fairingLinks::set);
-                }
+                int link = fairing.links().getFirst();
+                int stage = design.links().get(link).separationStage();
+                var id = canToggleFairings ? fairing.id() : null;
+                var direction = id == null ? null : HullFairings.ejectionAxis(fairing.axis(), menu.fairingSeams().get(id));
+                actions.get(stage).add(new StageAction(Action.MOVE_SEPARATOR, link, stage, text("fairing_action"), id, direction));
+                fairing.links().forEach(fairingLinks::set);
             }
         }
         for (int link = 0; link < design.links().size(); link++) {

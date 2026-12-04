@@ -251,7 +251,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
     }
 
     public record Node(@Nullable Part part, PartPose pose, int engineStage, int parachuteStage, @Nullable HullRegion hull,
-                       @Nullable RevolvedShell shell, List<SmoothFairingHulls.Slice> fairingSlices) {
+                       @Nullable RevolvedShell shell) {
         private static final Node INVALID_SHELL = new Node(null, PartPose.ROOT, -1, -1, null, null);
         private static final Codec<Node> STORAGE = RecordCodecBuilder.<Node>create(instance -> instance.group(
                 Part.CODEC.optionalFieldOf("part").forGetter(node -> Optional.ofNullable(node.part())),
@@ -259,25 +259,15 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
                 StageCodecs.FLIGHT.optionalFieldOf("engine_stage", -1).forGetter(Node::engineStage),
                 StageCodecs.FLIGHT.optionalFieldOf("parachute_stage", -1).forGetter(Node::parachuteStage),
                 HullRegion.CODEC.optionalFieldOf("hull").forGetter(node -> Optional.ofNullable(node.hull())),
-                RevolvedShell.CODEC.optionalFieldOf("shell").forGetter(node -> Optional.ofNullable(node.shell())),
-                SmoothFairingHulls.Slice.CODEC.listOf().optionalFieldOf("fairing_slices", List.of())
-                        .forGetter(Node::fairingSlices)
-        ).apply(instance, (part, pose, engine, parachute, hull, shell, fairingSlices) ->
-                new Node(part.orElse(null), pose, engine, parachute, hull.orElse(null), shell.orElse(null), fairingSlices)))
+                RevolvedShell.CODEC.optionalFieldOf("shell").forGetter(node -> Optional.ofNullable(node.shell()))
+        ).apply(instance, (part, pose, engine, parachute, hull, shell) ->
+                new Node(part.orElse(null), pose, engine, parachute, hull.orElse(null), shell.orElse(null))))
                 .validate(node -> node.hasGeometry() ? DataResult.success(node)
-                        : DataResult.error(() -> "A ship node needs one geometry type and only hulls can carry fairing skins"));
+                        : DataResult.error(() -> "A ship node needs one geometry type"));
         private static final Codec<Node> CODEC = new Codec<>() {
             @Override
             public <T> DataResult<Pair<Node, T>> decode(DynamicOps<T> ops, T input) {
                 var decoded = STORAGE.decode(ops, input);
-                if (decoded.error().isPresent() && ops.get(input, "fairing_slices").result().isPresent()) {
-                    var restored = STORAGE.decode(ops, ops.remove(input, "fairing_slices"));
-                    if (restored.isSuccess()) {
-                        LogUtils.getLogger().warn("Discarding invalid smooth fairing skin: {}",
-                                decoded.error().orElseThrow().message());
-                        return restored;
-                    }
-                }
                 if (decoded.error().isPresent() && ops.get(input, "shell").result().isPresent()
                         && ops.get(input, "part").result().isEmpty() && ops.get(input, "hull").result().isEmpty()) {
                     LogUtils.getLogger().warn("Discarding invalid ship shell: {}", decoded.error().orElseThrow().message());
@@ -306,15 +296,6 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
             return new Node(part, pose, engine, parachute);
         });
 
-        public Node {
-            fairingSlices = List.copyOf(fairingSlices);
-        }
-
-        public Node(@Nullable Part part, PartPose pose, int engineStage, int parachuteStage,
-                @Nullable HullRegion hull, @Nullable RevolvedShell shell) {
-            this(part, pose, engineStage, parachuteStage, hull, shell, List.of());
-        }
-
         public Node(Part part, PartPose pose, int engineStage) {
             this(part, pose, engineStage, -1);
         }
@@ -342,20 +323,15 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
 
         Node reframe(PartPose pose, IntUnaryOperator stageMap) {
             return new Node(part, pose, engineStage < 0 ? -1 : stageMap.applyAsInt(engineStage),
-                    parachuteStage < 0 ? -1 : stageMap.applyAsInt(parachuteStage), hull, shell, fairingSlices);
+                    parachuteStage < 0 ? -1 : stageMap.applyAsInt(parachuteStage), hull, shell);
         }
 
         Node withStages(int engine, int parachute) {
-            return new Node(part, pose, engine, parachute, hull, shell, fairingSlices);
-        }
-
-        Node withFairingSlices(List<SmoothFairingHulls.Slice> slices) {
-            return new Node(part, pose, engineStage, parachuteStage, hull, shell, slices);
+            return new Node(part, pose, engine, parachute, hull, shell);
         }
 
         private boolean hasGeometry() {
-            return (part != null ? 1 : 0) + (hull != null ? 1 : 0) + (shell != null ? 1 : 0) == 1
-                    && (fairingSlices.isEmpty() || hull != null);
+            return (part != null ? 1 : 0) + (hull != null ? 1 : 0) + (shell != null ? 1 : 0) == 1;
         }
 
         boolean isCommandNode() {
@@ -870,7 +846,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
 
     ShipDesign moveSeparator(int index, int stage) {
         var updated = new ArrayList<>(links);
-        var fairing = HullFairings.groups(this).stream().filter(group -> group.valid() && group.links().contains(index))
+        var fairing = HullFairings.groups(this).stream().filter(group -> group.links().contains(index))
                 .findFirst().orElse(null);
         for (int member : fairing == null ? List.of(index) : fairing.links()) {
             updated.set(member, links.get(member).withStage(stage));
