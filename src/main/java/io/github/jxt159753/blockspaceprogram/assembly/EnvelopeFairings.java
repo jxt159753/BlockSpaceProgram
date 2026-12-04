@@ -20,7 +20,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction.Axis;
 import net.minecraft.core.Direction;
@@ -104,7 +103,9 @@ final class EnvelopeFairings {
     private static Problem fit(ShipDesign design, Joint joint, BlockPos base, @Nullable Axis seam,
             List<Node> nodes, List<Link> links, ShellMaterial material, NoseConeBlock.Style style,
             NoseConeStyles.Values values) {
-        var payload = design.components(Set.of(joint.link())).stream().filter(group -> group.contains(joint.payload()))
+        var cuts = ShipJoints.activeLinks(design);
+        cuts.add(joint.link());
+        var payload = design.components(cuts).stream().filter(group -> group.contains(joint.payload()))
                 .findFirst().orElseThrow();
         if (payload.contains(joint.support())) {
             return new Problem("hull_envelope_bypass", base);

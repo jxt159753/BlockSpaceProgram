@@ -34,6 +34,8 @@ public final class ShipServerConfig {
     public static final ModConfigSpec.BooleanValue ALLOW_RETURN_HOME;
     public static final ModConfigSpec.BooleanValue ALLOW_REMOTE_CONTROL;
     public static final ModConfigSpec.IntValue MAX_HULL_BLOCKS;
+    static final int DEFAULT_MAX_JOINTS = 16;
+    static final ModConfigSpec.IntValue MAX_JOINTS;
     static final ModConfigSpec.DoubleValue AERO_TORQUE_MULTIPLIER;
     static final ModConfigSpec.DoubleValue DEFAULT_HEAT_RESISTANCE;
     static final ModConfigSpec.BooleanValue EXPLOSION_DAMAGE_ENTITIES;
@@ -113,6 +115,10 @@ public final class ShipServerConfig {
         builder.push("hull");
         MAX_HULL_BLOCKS = builder.comment("Maximum blocks in a connected hull or fuel tank group.")
                 .defineInRange("maxBlocks", 8192, 1, Integer.MAX_VALUE);
+        builder.pop();
+        builder.push("joints");
+        MAX_JOINTS = builder.comment("Maximum active connections per ship, after combining coaxial joints.")
+                .defineInRange("max_joints", DEFAULT_MAX_JOINTS, 0, ShipDesign.MAX_MERGED_HULL_NODES - 1);
         builder.pop();
         builder.push("aerodynamics");
         AERO_TORQUE_MULTIPLIER = builder.comment("Scale drag torque from the center of pressure.")
