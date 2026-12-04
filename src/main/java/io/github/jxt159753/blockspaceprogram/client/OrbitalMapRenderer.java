@@ -86,7 +86,8 @@ final class OrbitalMapRenderer implements AutoCloseable {
                 // The sky shader has premultiplied alpha and no depth output.
                 for (var globe : globes.stream().sorted(Comparator.comparingDouble(
                         (Globe body) -> body.sphere().center().subtract(view.eye()).lengthSquared()).reversed()).toList()) {
-                    PlanetSkyClient.drawMapBody(globe.id(), OrbitalMapOrbits.minecraftVector(globe.sphere().center().subtract(view.eye())),
+                    PlanetSkyClient.drawMapBody(globe.dimension(),
+                            OrbitalMapOrbits.minecraftVector(globe.sphere().center().subtract(view.eye())),
                             globe.sphere().radius(), globe.prime());
                 }
             }
@@ -206,7 +207,7 @@ final class OrbitalMapRenderer implements AutoCloseable {
 
     record PixelRect(int left, int top, int width, int height) {}
 
-    record Globe(ResourceLocation id, OrbitalMapViewport.Sphere sphere, Vec3 prime) {}
+    record Globe(ResourceLocation id, ResourceLocation dimension, OrbitalMapViewport.Sphere sphere, Vec3 prime) {}
 
     record Stroke(OrbitalMapViewport.Segment segment, int color, float width) {}
 }

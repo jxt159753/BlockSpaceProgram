@@ -163,10 +163,10 @@ public final class ShipServerConfig {
                 .defineInRange("batchBuildMinHullBlocks", 3_000, 0, Integer.MAX_VALUE);
         builder.pop();
         FACILITY = new FacilityConfig(builder);
-        builder.comment("Star system settings only apply when creating a world.").push("star_system");
-        STAR_SYSTEM_SPACING = builder.comment("The Moon's orbital spacing: near, medium, or far.")
+        builder.comment("Saved when creating a world and reused to generate orbits for added celestial bodies.").push("star_system");
+        STAR_SYSTEM_SPACING = builder.comment("The semi-major axis range selected for each orbiting body: near, medium, or far.")
                 .define("orbit_spacing", "medium", value -> "near".equals(value) || "medium".equals(value) || "far".equals(value));
-        STAR_SYSTEM_SHAPE = builder.comment("The Moon's orbit shape: regular or natural.")
+        STAR_SYSTEM_SHAPE = builder.comment("The generated orbit shape for each orbiting body: regular or natural.")
                 .define("orbit_shape", "regular", value -> "regular".equals(value) || "natural".equals(value));
         STAR_SYSTEM_SEED = builder.comment("A signed 64-bit decimal seed. Leave blank to derive it from the world seed.")
                 .define("seed", "", ShipServerConfig::validStarSystemSeed);

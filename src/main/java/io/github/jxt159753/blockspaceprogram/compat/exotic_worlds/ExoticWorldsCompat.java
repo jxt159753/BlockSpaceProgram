@@ -6,10 +6,12 @@ import com.exoticworlds.api.v1.net.PacketRewriters;
 import com.mojang.logging.LogUtils;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.WorldPlace;
 import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSavedData;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSystem;
 import io.github.jxt159753.blockspaceprogram.orbit.PlanetFrame;
 import java.util.Optional;
 import net.minecraft.core.Direction.Axis;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
@@ -29,7 +31,10 @@ public final class ExoticWorldsCompat implements WorldWrapping {
 
     @Override
     public XAxis xAxis(Level level) {
-        var body = OrbitalSystem.legacy().findBody(level.dimension().location());
+        var system = level.isClientSide() ? ExoticWorldsClientCompat.system()
+                : level instanceof ServerLevel serverLevel && serverLevel.getServer().overworld() != null
+                        ? OrbitalSavedData.get(serverLevel.getServer()).system() : OrbitalSystem.legacy();
+        var body = system.bodyInDimension(level.dimension().location());
         if (body == null) {
             return XAxis.NONE;
         }
@@ -45,9 +50,11 @@ public final class ExoticWorldsCompat implements WorldWrapping {
     }
 
     private static void logShapes(ServerStartedEvent event) {
-        for (var level : event.getServer().getAllLevels()) {
+        var server = event.getServer();
+        var system = OrbitalSavedData.get(server).system();
+        for (var level : server.getAllLevels()) {
             var id = level.dimension().location();
-            var body = OrbitalSystem.legacy().findBody(id);
+            var body = system.bodyInDimension(id);
             Optional<ToroidalShape> found = ExoticWorldsApi.shapeOf(level);
             if (found.isEmpty()) {
                 LOGGER.info("Exotic Worlds geometry for {}: unwrapped", id);

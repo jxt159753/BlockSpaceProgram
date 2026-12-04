@@ -67,15 +67,19 @@ final class ShipOrbitCommands {
     private static int showSystem(CommandSourceStack source) {
         var data = OrbitalSavedData.get(source.getServer());
         var profile = data.starSystem();
-        var orbit = profile.moonOrbit();
         source.sendSuccess(() -> Component.translatable("orbit.blockspaceprogram.star_system.profile",
                 profile.spacing().id(), profile.shape().id(), Long.toString(profile.seed())), false);
+        var moon = data.system().findBody(OrbitalSystem.MOON);
+        if (moon == null || moon.orbit() == null) {
+            return 1;
+        }
+        var orbit = moon.orbit().elements();
         source.sendSuccess(() -> Component.translatable("orbit.blockspaceprogram.star_system.elements",
                 orbit.semiMajorAxis(), orbit.semiLatusRectum(), orbit.eccentricity(), orbit.inclination(),
                 orbit.longitudeOfAscendingNode(), orbit.argumentOfPeriapsis(), orbit.meanAnomalyAtEpoch(),
                 orbit.epochSeconds()), false);
         source.sendSuccess(() -> Component.translatable("orbit.blockspaceprogram.star_system.transfer",
-                String.format(Locale.ROOT, "%.2f", profile.hohmannSeconds(data.system()) / 60)), false);
+                String.format(Locale.ROOT, "%.2f", StarSystem.hohmannSeconds(data.system(), moon.orbit()) / 60)), false);
         return 1;
     }
 

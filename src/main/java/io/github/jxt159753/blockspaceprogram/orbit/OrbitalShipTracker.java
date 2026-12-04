@@ -45,7 +45,7 @@ final class OrbitalShipTracker {
         }
     }
 
-    record Interest(UUID player, ResourceLocation center, boolean showAll) {
+    record Interest(UUID player, @Nullable ResourceLocation center, boolean showAll) {
         boolean includes(OrbitingShip ship) {
             return showAll || ship.orbit().center().equals(center) || player.equals(ship.ownerId());
         }

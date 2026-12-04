@@ -34,7 +34,7 @@ public final class OrbitalSunlight {
         if (dimension.equals(BlockSpaceProgram.ORBITAL_SPACE)) {
             return OrbitalRegion.get(server).solarDirection(ship, system, position, seconds);
         }
-        var body = system.findBody(dimension.location());
+        var body = system.bodyInDimension(dimension.location());
         if (body == null) {
             return null;
         }

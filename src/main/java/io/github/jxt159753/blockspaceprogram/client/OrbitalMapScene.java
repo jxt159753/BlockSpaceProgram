@@ -159,7 +159,7 @@ final class OrbitalMapScene implements AutoCloseable {
         background.clear();
         bodyColors.clear();
         satellites.clear();
-        extent = next.body(OrbitalSystem.MOTHER_PLANET).radius() * 2;
+        extent = next.root().radius() * 2;
         var extents = new HashMap<ResourceLocation, Double>();
         for (var body : next.bodies()) {
             bodyColors.put(body.id(), BODY_COLORS[bodyColors.size() % BODY_COLORS.length]);
@@ -199,7 +199,7 @@ final class OrbitalMapScene implements AutoCloseable {
             captureView = capture != null;
             resetZoom = true;
         }
-        var root = system.body(OrbitalSystem.MOTHER_PLANET);
+        var root = system.root();
         double halfAngle = Math.atan(OrbitalMapViewport.TAN_HALF_FOV * Math.min(1, area.width() / (double) area.height()));
         double overview = 1.08 * extent / Math.sin(halfAngle);
         minDistance = focusShip == null ? 1.06 * (focusBody == null ? root.radius() : focusBody.radius()) : 40;
@@ -245,7 +245,7 @@ final class OrbitalMapScene implements AutoCloseable {
         var next = new Frame(view, area, bounds, sx, sy, bodyFrame);
         for (int i = 0; i < bodies.size(); i++) {
             var body = bodies.get(i);
-            next.globes.add(new Globe(body.id(), view.spheres().get(i),
+            next.globes.add(new Globe(body.id(), body.dimension(), view.spheres().get(i),
                     PlanetFrame.primeMeridian(system, body, body == focusBody || captureView ? focusTime : now)));
         }
         boolean fullSystem = !satellites.isEmpty();

@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:overworld",
+  "radius": 12000,
+  "gravitational_parameter": 230400000,
+  "rotation": {
+    "tidally_locked": true
+  },
+  "orbit": {
+    "semi_major_axis": {
+      "near": [220000, 260000],
+      "medium": [330000, 390000],
+      "far": [480000, 600000]
+    }
+  }
+}

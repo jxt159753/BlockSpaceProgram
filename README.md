@@ -12,7 +12,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 
 在世界中用方块搭船体，再在装配台载入蓝图、接合零件并查看每级 Δv。发射台可按蓝图和备好的船体方块、零件生成飞船。服务器可以按玩家或 FTB Teams 队伍设置设施等级和制造上限。 [装配与发射](docs/vab.md) · [零件数据与碰撞格](docs/engines.md#零件数据与碰撞格) · [设施等级与上限](docs/facility.md)
 
-新存档可以选择卫星间距和轨道形状。天空和轨道地图随该存档的卫星位置推进。 [天体与新存档](docs/orbit.md#天体与新存档) · [生成原型复测](experiments/star-system/README.md)
+新存档可以选择卫星间距和轨道形状。整合包可以用数据包定义天体，天空和轨道地图随存档中的天体位置推进。 [天体与新存档](docs/orbit.md#天体与新存档) · [天体数据包](docs/celestial-bodies.md) · [生成原型复测](experiments/star-system/README.md)
 
 安装 Exotic Worlds 后，可用母星预设创建东西无缝环绕的新存档。 [Exotic Worlds 联动](docs/exotic-worlds.md)
 

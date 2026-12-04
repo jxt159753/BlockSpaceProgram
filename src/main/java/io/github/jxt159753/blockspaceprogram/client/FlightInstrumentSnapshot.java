@@ -59,13 +59,13 @@ record FlightInstrumentSnapshot(ShipAttitudeHud.TrackingFrame tracking, boolean 
         }
         var live = ClientOrbitalState.liveShip();
         var sample = live == null ? null : live.sample();
+        var system = ClientOrbitalState.system();
+        var body = system.bodyInDimension(level.dimension().location());
         if (sample != null && sample.ship().equals(ship.getUUID())
-                && sample.center().equals(level.dimension().location())) {
+                && body != null && sample.center().equals(body.id())) {
             // The trajectory was sampled at the center of mass, before camera interpolation.
-            var system = ClientOrbitalState.system();
-            double radius = system.body(sample.center()).radius();
             var center = system.bodyState(sample.center(), sample.seconds()).position();
-            return sample.state().position().distanceTo(center) - radius;
+            return sample.state().position().distanceTo(center) - body.radius();
         }
         var center = SableShipCamera.shipCenter(ship, partialTick);
         var planet = PlanetFlightProperties.clientIn(level.dimension().location());

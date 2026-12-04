@@ -5,20 +5,67 @@ import static org.junit.Assert.assertTrue;
 
 import io.github.jxt159753.blockspaceprogram.orbit.StarSystem.Shape;
 import io.github.jxt159753.blockspaceprogram.orbit.StarSystem.Spacing;
+import java.util.List;
+import java.util.Map;
 import org.junit.Test;
 
 public class StarSystemTest {
+    private static final long[] BASELINE_SEEDS = {0, 53, Long.MIN_VALUE};
+    // Captured on main at 51681fef, in spacing, shape and seed order.
+    private static final List<OrbitElements> BASELINE = List.of(
+            new OrbitElements(0x1.f2b237568ab28p17, 0, 0, 0, 0, 0x1.5b0e2f2ebb7f5p1, 0),
+            new OrbitElements(0x1.ead5d85313d5ep17, 0, 0, 0, 0, 0x1.413aac2c5800bp-6, 0),
+            new OrbitElements(0x1.c3b2628975f22p17, 0, 0, 0, 0, 0x1.348fa7a167482p2, 0),
+            new OrbitElements(0x1.f2b1fe3f0642fp17, 0x1.5a7904e6684p-10, 0x1.5b090f00d4d32p-4,
+                    0x1.561dc83c45316p-1, 0x1.0740417e41b42p1, 0x1.5b0e2f2ebb7f5p1, 0),
+            new OrbitElements(0x1.eab09a8245515p17, 0x1.1a1003cf31365p-6, 0x1.6b35b888f5dp-5,
+                    0x1.1bfcc22f38123p2, 0x1.57e1367ebd429p1, 0x1.413aac2c5800bp-6, 0),
+            new OrbitElements(0x1.c38852848a68cp17, 0x1.387b4665b354dp-6, 0x1.f2139d33e2d56p-6,
+                    0x1.3afe9700a11c1p-2, 0x1.e6e86f79ab749p0, 0x1.348fa7a167482p2, 0),
+            new OrbitElements(0x1.7605a980e805ep18, 0, 0, 0, 0, 0x1.5b0e2f2ebb7f5p1, 0),
+            new OrbitElements(0x1.7020623e4ee07p18, 0, 0, 0, 0, 0x1.413aac2c5800bp-6, 0),
+            new OrbitElements(0x1.52c5c9e718759p18, 0, 0, 0, 0, 0x1.348fa7a167482p2, 0),
+            new OrbitElements(0x1.76057eaf44b24p18, 0x1.5a7904e6684p-10, 0x1.5b090f00d4d32p-4,
+                    0x1.561dc83c45316p-1, 0x1.0740417e41b42p1, 0x1.5b0e2f2ebb7f5p1, 0),
+            new OrbitElements(0x1.700473e1b3fdp18, 0x1.1a1003cf31365p-6, 0x1.6b35b888f5dp-5,
+                    0x1.1bfcc22f38123p2, 0x1.57e1367ebd429p1, 0x1.413aac2c5800bp-6, 0),
+            new OrbitElements(0x1.52a63de367ce9p18, 0x1.387b4665b354dp-6, 0x1.f2139d33e2d56p-6,
+                    0x1.3afe9700a11c1p-2, 0x1.e6e86f79ab749p0, 0x1.348fa7a167482p2, 0),
+            new OrbitElements(0x1.1e21a980e805ep19, 0, 0, 0, 0, 0x1.5b0e2f2ebb7f5p1, 0),
+            new OrbitElements(0x1.183c623e4ee07p19, 0, 0, 0, 0, 0x1.413aac2c5800bp-6, 0),
+            new OrbitElements(0x1.f5c393ce30eb3p18, 0, 0, 0, 0, 0x1.348fa7a167482p2, 0),
+            new OrbitElements(0x1.1e2188bf1e87dp19, 0x1.5a7904e6684p-10, 0x1.5b090f00d4d32p-4,
+                    0x1.561dc83c45316p-1, 0x1.0740417e41b42p1, 0x1.5b0e2f2ebb7f5p1, 0),
+            new OrbitElements(0x1.18271f09eae7dp19, 0x1.1a1003cf31365p-6, 0x1.6b35b888f5dp-5,
+                    0x1.1bfcc22f38123p2, 0x1.57e1367ebd429p1, 0x1.413aac2c5800bp-6, 0),
+            new OrbitElements(0x1.f594da3baf9fap18, 0x1.387b4665b354dp-6, 0x1.f2139d33e2d56p-6,
+                    0x1.3afe9700a11c1p-2, 0x1.e6e86f79ab749p0, 0x1.348fa7a167482p2, 0));
+
+    @Test
+    public void reproducesMainMoonOrbitsExactly() {
+        int index = 0;
+        for (var spacing : Spacing.values()) {
+            for (var shape : Shape.values()) {
+                for (long seed : BASELINE_SEEDS) {
+                    var actual = generate(spacing, shape, seed).body(OrbitalSystem.MOON).orbit().elements();
+                    assertEquals(spacing + " " + shape + " " + seed, BASELINE.get(index++), actual);
+                }
+            }
+        }
+    }
+
     @Test
     public void samplesAllPresets() {
         for (Spacing spacing : Spacing.values()) {
+            var range = CelestialBodyDefinition.builtIn().getLast().ranges().range(spacing);
             for (Shape shape : Shape.values()) {
                 for (long seed = 0; seed < 1_000; seed++) {
-                    var profile = StarSystem.generate(spacing, shape, seed);
-                    var orbit = profile.moonOrbit();
-                    var system = OrbitalSystem.withMoonOrbit(orbit);
-                    assertEquals(profile, StarSystem.generate(spacing, shape, seed));
+                    var system = generate(spacing, shape, seed);
+                    var moon = system.body(OrbitalSystem.MOON).orbit();
+                    var orbit = moon.elements();
+                    assertEquals(moon, generate(spacing, shape, seed).body(OrbitalSystem.MOON).orbit());
                     assertTrue(system.sphereOfInfluence(OrbitalSystem.MOON) > 12_000);
-                    assertTrue(orbit.semiMajorAxis() >= spacing.minAxis && orbit.semiMajorAxis() <= spacing.maxAxis);
+                    assertTrue(orbit.semiMajorAxis() >= range.min() && orbit.semiMajorAxis() <= range.max());
                     assertTrue(orbit.meanAnomalyAtEpoch() >= 0 && orbit.meanAnomalyAtEpoch() < 2 * Math.PI);
                     if (shape == Shape.REGULAR) {
                         assertEquals(0, orbit.eccentricity(), 0);
@@ -29,7 +76,7 @@ public class StarSystemTest {
                         assertTrue(orbit.longitudeOfAscendingNode() >= 0 && orbit.longitudeOfAscendingNode() < 2 * Math.PI);
                         assertTrue(orbit.argumentOfPeriapsis() >= 0 && orbit.argumentOfPeriapsis() < 2 * Math.PI);
                     }
-                    long minutes = Math.round(profile.hohmannSeconds(system) / 60);
+                    long minutes = Math.round(StarSystem.hohmannSeconds(system, moon) / 60);
                     assertTrue(switch (spacing) {
                         case NEAR -> minutes >= 15 && minutes <= 19;
                         case MEDIUM -> minutes >= 25 && minutes <= 31;
@@ -46,6 +93,10 @@ public class StarSystemTest {
         assertEquals(-3_468_122_787_463_884_361L, seed);
         var expected = new OrbitElements(228476.2611270153, 0.0202712073756173, 0.047587784961617176,
                 1.7175573403196582, 1.2254123308558649, 3.536671299755473, 0.0);
-        assertEquals(expected, StarSystem.generate(Spacing.NEAR, Shape.NATURAL, seed).moonOrbit());
+        assertEquals(expected, generate(Spacing.NEAR, Shape.NATURAL, seed).body(OrbitalSystem.MOON).orbit().elements());
+    }
+
+    private static OrbitalSystem generate(Spacing spacing, Shape shape, long seed) {
+        return new StarSystem(spacing, shape, seed, Map.of()).createSystem(CelestialBodyDefinition.builtIn());
     }
 }

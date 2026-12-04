@@ -233,7 +233,7 @@ public final class PlanetSkyClient {
         var dimension = level.dimension().location();
         var properties = PlanetFlightProperties.clientIn(dimension);
         var system = ClientOrbitalState.system();
-        var body = system.findBody(dimension);
+        var body = system.bodyInDimension(dimension);
         if (properties == null || body == null) {
             return null;
         }
@@ -321,7 +321,7 @@ public final class PlanetSkyClient {
 
         Vec3 position = camera.getPosition();
         var system = ClientOrbitalState.system();
-        var home = planet == null ? null : system.findBody(dimension);
+        var home = planet == null ? null : system.bodyInDimension(dimension);
         double seconds = ClientOrbitalState.orbitSeconds(partialTick);
         PlanetSkyProjection.Observer observer = null;
         if (ClientOrbitalState.hasClock()) {
@@ -465,7 +465,7 @@ public final class PlanetSkyClient {
             return;
         }
         var properties = PlanetFlightProperties.clientIn(dimension);
-        boolean atmospheric = properties == null ? dimension.equals(OrbitalSystem.MOTHER_PLANET) : properties.hasAtmosphere();
+        boolean atmospheric = properties != null && properties.hasAtmosphere();
         int mode = atmospheric ? ATMOSPHERIC_BODY : ROCKY_BODY;
         drawBody(new Disc(mode, displacement.scale(1 / distance), primeMeridian, radius, distance, distance - radius,
                 dimension, properties, 0), false);
@@ -475,15 +475,15 @@ public final class PlanetSkyClient {
                                      @Nullable ResourceLocation localDimension, float globeOpacity, float nadirOpacity, float horizon) {
         var visible = new ArrayList<Disc>();
         for (var body : system.bodies()) {
-            boolean local = body.id().equals(localDimension);
+            boolean local = body.dimension().equals(localDimension);
             if (local && globeOpacity == 0) {
                 continue;
             }
             Vec3 center = system.bodyState(body.id(), seconds).position();
             Vec3 displacement = center.subtract(observer.position());
             double distance = displacement.length();
-            var properties = PlanetFlightProperties.clientIn(body.id());
-            boolean atmospheric = properties == null ? body.id().equals(OrbitalSystem.MOTHER_PLANET) : properties.hasAtmosphere();
+            var properties = PlanetFlightProperties.clientIn(body.dimension());
+            boolean atmospheric = properties != null && properties.hasAtmosphere();
             boolean localAirless = local && !atmospheric;
             // An observer at or below sea level is projected onto the body's surface.
             if (distance > body.radius() || localAirless) {
@@ -493,7 +493,7 @@ public final class PlanetSkyClient {
                 Vec3 primeMeridian = observer.toLocal(PlanetFrame.primeMeridian(system, body, seconds));
                 double altitude = (eye == observer.position() ? distance : eye.distanceTo(center)) - body.radius();
                 double globeDistance = localAirless ? Math.max(distance, body.radius()) : distance;
-                visible.add(new Disc(mode, direction, primeMeridian, body.radius(), globeDistance, altitude, body.id(),
+                visible.add(new Disc(mode, direction, primeMeridian, body.radius(), globeDistance, altitude, body.dimension(),
                         properties, local || localDimension == null ? PlanetFrame.worldWidth(body) : 0));
             }
         }

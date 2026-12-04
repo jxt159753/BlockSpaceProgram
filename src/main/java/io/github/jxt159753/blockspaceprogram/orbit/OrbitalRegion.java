@@ -240,7 +240,7 @@ public final class OrbitalRegion {
 
     boolean enterBenchmark(ServerPlayer player, ServerLevel space, Vec3 position, float yaw, float pitch) {
         var data = OrbitalSavedData.get(space.getServer());
-        var body = data.system().body(Level.OVERWORLD.location());
+        var body = data.system().root();
         double epoch = data.orbitSeconds();
         var orbit = new Orbit(body.id(), new OrbitElements(body.radius() + 10_000, 0, 0, 0, 0, 0, epoch));
         data.timeWarp().reset(space.getServer());
@@ -966,7 +966,11 @@ public final class OrbitalRegion {
         }
         var point = new ReturnOrbit(Orbit.CODEC.parse(NbtOps.INSTANCE, saved.get("orbit")).getOrThrow(),
                 saved.getDouble("seconds"));
-        if (restorePlayerLocation(player, data, space, point, player.getYRot(), player.getXRot(), false)) {
+        if (data.system().findBody(point.orbit().center()) == null) {
+            LOGGER.warn("Discarding orbital return for player {} around missing celestial body {}",
+                    player.getUUID(), point.orbit().center());
+            clearSavedPassenger(player);
+        } else if (restorePlayerLocation(player, data, space, point, player.getYRot(), player.getXRot(), false)) {
             clearSavedPassenger(player);
         }
     }
