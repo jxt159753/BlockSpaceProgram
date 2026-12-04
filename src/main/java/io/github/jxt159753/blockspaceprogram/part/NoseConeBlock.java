@@ -4,7 +4,6 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import java.util.Locale;
-import java.util.function.BiPredicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -22,16 +21,13 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
-import net.minecraft.world.level.chunk.LevelChunk;
-import net.neoforged.neoforge.event.level.ChunkEvent;
 import org.jetbrains.annotations.Nullable;
 
 /** The stored block provides the anchor and paint for a generated nose cone. */
-public final class NoseConeBlock extends Block {
+public final class NoseConeBlock extends Block implements HiddenHullBlock {
     public static final EnumProperty<Style> STYLE = EnumProperty.create("style", Style.class);
     public static final EnumProperty<DyeColor> COLOR = ConnectedHullBlock.COLOR;
     public static final BooleanProperty HIDDEN = BooleanProperty.create("hidden");
-    private static BiPredicate<Level, BlockPos> inSubLevel = (level, pos) -> false;
 
     public NoseConeBlock(Properties properties) {
         super(properties);
@@ -55,18 +51,14 @@ public final class NoseConeBlock extends Block {
         return isHidden(state) ? state.setValue(HIDDEN, false) : state;
     }
 
-    public static void setSubLevelLookup(BiPredicate<Level, BlockPos> lookup) {
-        inSubLevel = lookup;
+    @Override
+    public boolean isHiddenState(BlockState state) {
+        return isHidden(state);
     }
 
-    public static void chunkLoaded(ChunkEvent.Load event) {
-        if (event.getLevel() instanceof ServerLevel level && event.getChunk() instanceof LevelChunk chunk) {
-            chunk.findBlocks(NoseConeBlock::isHidden, (pos, state) -> {
-                if (!inSubLevel.test(level, pos)) {
-                    level.scheduleTick(pos, state.getBlock(), 1);
-                }
-            });
-        }
+    @Override
+    public BlockState visibleHullState(BlockState state) {
+        return visibleState(state);
     }
 
     public static Appearance appearance(BlockState state) {
@@ -95,16 +87,12 @@ public final class NoseConeBlock extends Block {
 
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState previous, boolean moving) {
-        if (level instanceof ServerLevel && isHidden(state) && !inSubLevel.test(level, pos)) {
-            level.scheduleTick(pos, this, 1);
-        }
+        HiddenHullRecovery.schedule(state, level, pos);
     }
 
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-        if (isHidden(state) && !inSubLevel.test(level, pos)) {
-            level.setBlock(pos, visibleState(state), UPDATE_CLIENTS);
-        }
+        HiddenHullRecovery.restore(state, level, pos);
     }
 
     @Override

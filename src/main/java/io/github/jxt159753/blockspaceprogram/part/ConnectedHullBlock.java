@@ -8,7 +8,6 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
@@ -43,16 +42,14 @@ import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.phys.BlockHitResult;
-import net.neoforged.neoforge.event.level.ChunkEvent;
 import org.jetbrains.annotations.Nullable;
 
-public abstract class ConnectedHullBlock extends Block {
+public abstract class ConnectedHullBlock extends Block implements HiddenHullBlock {
     public static final EnumProperty<Shape> SHAPE = EnumProperty.create("shape", Shape.class, Shape.SQUARE, Shape.ROUNDED);
     public static final EnumProperty<Shape> SMOOTH_SHAPE = EnumProperty.create("shape", Shape.class);
     public static final EnumProperty<DyeColor> COLOR = EnumProperty.create("color", DyeColor.class);
     private static final Direction[] DIRECTIONS = Direction.values();
     private static final Direction[] HORIZONTAL = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
-    private static BiPredicate<Level, BlockPos> inSubLevel = (level, pos) -> false;
 
     private final String messagePrefix;
 
@@ -75,10 +72,6 @@ public abstract class ConnectedHullBlock extends Block {
         return state.getValue(((ConnectedHullBlock) state.getBlock()).shapeProperty());
     }
 
-    public static void setSubLevelLookup(BiPredicate<Level, BlockPos> lookup) {
-        inSubLevel = lookup;
-    }
-
     public static boolean isHidden(BlockState state) {
         return state.getBlock() instanceof ConnectedHullBlock && shape(state) == Shape.HIDDEN;
     }
@@ -87,14 +80,14 @@ public abstract class ConnectedHullBlock extends Block {
         return isHidden(state) ? state.setValue(SMOOTH_SHAPE, Shape.SMOOTH) : state;
     }
 
-    public static void chunkLoaded(ChunkEvent.Load event) {
-        if (event.getLevel() instanceof ServerLevel level && event.getChunk() instanceof LevelChunk chunk) {
-            chunk.findBlocks(ConnectedHullBlock::isHidden, (pos, state) -> {
-                if (!inSubLevel.test(level, pos)) {
-                    level.scheduleTick(pos, state.getBlock(), 1);
-                }
-            });
-        }
+    @Override
+    public boolean isHiddenState(BlockState state) {
+        return isHidden(state);
+    }
+
+    @Override
+    public BlockState visibleHullState(BlockState state) {
+        return visibleState(state);
     }
 
     @Override
@@ -104,17 +97,12 @@ public abstract class ConnectedHullBlock extends Block {
 
     @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState previous, boolean moving) {
-        if (level instanceof ServerLevel && isHidden(state) && !inSubLevel.test(level, pos)) {
-            // Recheck once the plot has finished registering its blocks.
-            level.scheduleTick(pos, this, 1);
-        }
+        HiddenHullRecovery.schedule(state, level, pos);
     }
 
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-        if (isHidden(state) && !inSubLevel.test(level, pos)) {
-            level.setBlock(pos, visibleState(state), UPDATE_CLIENTS);
-        }
+        HiddenHullRecovery.restore(state, level, pos);
     }
 
     @Override
