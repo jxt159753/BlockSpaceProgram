@@ -1,22 +1,29 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
 import com.mojang.blaze3d.platform.Lighting;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor;
 import io.github.jxt159753.blockspaceprogram.assembly.BlueprintInsertion;
+import io.github.jxt159753.blockspaceprogram.assembly.HullFairings;
 import io.github.jxt159753.blockspaceprogram.assembly.PartPose;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipSolarPanel;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
+import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Point;
+import java.util.BitSet;
+import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.Set;
+import java.util.function.IntUnaryOperator;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
@@ -27,6 +34,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Intersectiond;
 import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -35,20 +43,11 @@ final class AssemblyViewport {
     private static final float SCENE_Z = 120.0F;
     private static final float SCENE_DEPTH = 96.0F;
     static final int OVERLAY_Z = 256;
-    private static final int PORT_COLOR = 0xFF4DD4FF;
-    private static final int TARGET_COLOR = 0xFFFFD15C;
-    private static final int VALID_PREVIEW = 0xFF6BFF8F;
-    private static final int INVALID_PREVIEW = 0xFFFF6672;
-    private static final RenderType PREVIEW_LINES = RenderType.create("bsp_assembly_preview_lines",
-            DefaultVertexFormat.POSITION_COLOR_NORMAL, VertexFormat.Mode.LINES, 1536,
-            RenderType.CompositeState.builder()
-                    .setShaderState(RenderStateShard.RENDERTYPE_LINES_SHADER)
-                    .setLineState(new RenderStateShard.LineStateShard(OptionalDouble.empty()))
-                    .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
-                    .setDepthTestState(RenderStateShard.NO_DEPTH_TEST)
-                    .setWriteMaskState(RenderStateShard.COLOR_WRITE)
-                    .setCullState(RenderStateShard.NO_CULL)
-                    .createCompositeState(false));
+    private static final RenderType PREVIEW_LINES = overlayLines("bsp_assembly_preview_lines", 1);
+    private static final RenderType SEPARATION_LINES = overlayLines("bsp_assembly_separation_lines", 2);
+    private static final RenderType FOCUSED_SEPARATION_LINES = overlayLines("bsp_assembly_focused_separation_lines", 2.5F);
+    // The viewport shader reads RGB in the low 24 bits and dims nodes with this flag.
+    private static final int DIMMED_STYLE = 0x1000000;
 
     private static final RenderType PREVIEW_FILL = RenderType.create("bsp_assembly_block_preview_fill",
             DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1536, false, true,
@@ -59,6 +58,8 @@ final class AssemblyViewport {
                     .setCullState(RenderStateShard.NO_CULL)
                     .createCompositeState(false));
 
+    private static View view = View.APPEARANCE;
+
     private final int x;
     private final int y;
     private final int width;
@@ -68,6 +69,9 @@ final class AssemblyViewport {
     private float zoomFactor = 1;
     @Nullable
     private HullPreview hull;
+    private List<AssemblySeparations.Outline> separations = List.of();
+    private int[] segmentColors = {};
+    private final Map<Integer, List<ShellFace>> shellFaces = new HashMap<>();
     @Nullable private ShipDesign solarLayout;
     private ShipSolarPanel.Preview solar;
 
@@ -91,8 +95,36 @@ final class AssemblyViewport {
         zoomFactor = Mth.clamp(zoomFactor * (float) Math.pow(1.2, amount), 0.45F, 6.0F);
     }
 
-    void showHull(ShipDesign design, boolean diagnoseFairings, boolean showFairingArrows, List<BlockPos> noseObstructions) {
-        hull = design.hasHull() ? new HullPreview(design, diagnoseFairings, showFairingArrows, noseObstructions, hull) : null;
+    void showDesign(ShipDesign design, boolean diagnoseFairings, List<BlockPos> noseObstructions) {
+        var fairings = HullFairings.groups(design);
+        hull = design.hasHull() ? new HullPreview(design, fairings, diagnoseFairings, noseObstructions, hull) : null;
+        separations = AssemblySeparations.outlines(design, fairings);
+        segmentColors = AssemblyColors.segmentColors(design);
+        shellFaces.clear();
+        for (int index = 0; index < design.nodes().size(); index++) {
+            var node = design.nodes().get(index);
+            if (node.shell() != null) {
+                shellFaces.put(index, node.shell().mesh().stream().map(quad -> new ShellFace(
+                        point(node, quad.a().position()), point(node, quad.b().position()),
+                        point(node, quad.c().position()), point(node, quad.d().position()))).toList());
+            }
+        }
+    }
+
+    private static Vec3 point(ShipDesign.Node node, Point point) {
+        return node.point(new Vec3(point.x(), point.y(), point.z()));
+    }
+
+    static View view() {
+        return view;
+    }
+
+    static void setView(View chosen) {
+        view = chosen;
+    }
+
+    int segmentColor(int node) {
+        return segmentColors[node];
     }
 
     @Nullable
@@ -132,6 +164,11 @@ final class AssemblyViewport {
 
     @Nullable
     Hit pick(Frame frame, ShipDesign design, double mouseX, double mouseY) {
+        return pick(frame, design, mouseX, mouseY, false);
+    }
+
+    @Nullable
+    Hit pick(Frame frame, ShipDesign design, double mouseX, double mouseY, boolean includeShells) {
         if (!contains(mouseX, mouseY)) {
             return null;
         }
@@ -146,11 +183,28 @@ final class AssemblyViewport {
         Hit closest = null;
         double distance = Double.POSITIVE_INFINITY;
         for (ShipDesign.Branch branch : design.tree(Set.of())) {
-            var boxes = hull == null ? List.of(design.nodes().get(branch.node()).bounds()) : hull.bounds(branch.node());
+            var node = design.nodes().get(branch.node());
+            if (node.shell() != null) {
+                if (includeShells && node.bounds().clip(start, end).isPresent()) {
+                    for (var face : shellFaces.getOrDefault(branch.node(), List.of())) {
+                        var offset = face.intersect(start, end);
+                        if (offset >= 0 && offset <= 1) {
+                            Vec3 point = start.lerp(end, offset);
+                            double length = start.distanceToSqr(point);
+                            if (length < distance) {
+                                distance = length;
+                                closest = new Hit(branch.node(), face.normal(), point, face);
+                            }
+                        }
+                    }
+                }
+                continue;
+            }
+            var boxes = hull == null ? List.of(node.bounds()) : hull.bounds(branch.node());
             var hit = AABB.clip(boxes, start, end, BlockPos.ZERO);
             if (hit != null && start.distanceToSqr(hit.getLocation()) < distance) {
                 distance = start.distanceToSqr(hit.getLocation());
-                closest = new Hit(branch.node(), hit.getDirection(), hit.getLocation());
+                closest = new Hit(branch.node(), hit.getDirection(), hit.getLocation(), null);
             }
         }
         return closest;
@@ -179,9 +233,9 @@ final class AssemblyViewport {
         return index;
     }
 
-    void render(GuiGraphics graphics, Frame frame, ShipDesign design, List<ShipDesign.Node> incoming, boolean valid,
-            @Nullable Hit hover, boolean showPorts, int targetMarker, boolean showSurface,
-            @Nullable AssemblyHullEditor.Plan blockPreview, @Nullable Insertion insertion) {
+    Map<Marker, Integer> render(GuiGraphics graphics, Frame frame, ShipDesign design, List<ShipDesign.Node> incoming,
+            boolean valid, @Nullable Hit hover, int targetMarker,
+            @Nullable AssemblyHullEditor.Plan blockPreview, @Nullable Insertion insertion, @Nullable Focus focus) {
         graphics.fill(x, y, x + width, y + height, 0xFF131D2B);
         graphics.renderOutline(x, y, width, height, 0xFF3B4A60);
         graphics.enableScissor(x + 1, y + 1, x + width - 1, y + height - 1);
@@ -220,57 +274,45 @@ final class AssemblyViewport {
         Lighting.setupForEntityInInventory();
         var buffers = graphics.bufferSource();
         var tree = design.tree(Set.of());
-        if (hull != null) {
-            hull.renderBlocks(pose, buffers);
+        if (view == View.SEGMENTS || focus != null) {
+            IntUnaryOperator style = node -> {
+                int color = view == View.SEGMENTS ? segmentColor(node) & 0xFFFFFF : 0;
+                return focus != null && !focus.nodes().get(node) ? color | DIMMED_STYLE : color;
+            };
+            renderModels(pose, buffers, design, tree, style, PartMeshRenderer.ViewportPass.CUTOUT);
+            renderModels(pose, buffers, design, tree, style, PartMeshRenderer.ViewportPass.TRANSLUCENT);
+        } else {
+            renderModels(pose, buffers, design, tree, node -> 0, PartMeshRenderer.ViewportPass.NORMAL);
         }
-        for (ShipDesign.Branch branch : tree) {
-            var node = design.nodes().get(branch.node());
-            if (node.part() != null || node.shell() != null) {
-                renderPart(node, pose, buffers, LightTexture.FULL_BRIGHT);
-            }
+        var legend = new EnumMap<Marker, Integer>(Marker.class);
+        if (view == View.SEGMENTS) {
+            count(legend, Marker.SEGMENTS, tree.size());
         }
-        buffers.endBatch();
         var lines = buffers.getBuffer(RenderType.lines());
-        if (hull != null) {
-            hull.renderOutlines(pose, lines);
-        }
-        for (ShipDesign.Branch branch : tree) {
-            ShipDesign.Node node = design.nodes().get(branch.node());
-            if (node.shell() != null) {
+        for (var branch : tree) {
+            var node = design.nodes().get(branch.node());
+            if (node.part() == null) {
                 continue;
             }
-            if (node.hull() != null) {
-                if (hull == null) {
-                    LevelRenderer.renderLineBox(pose, lines, node.bounds(), 0.45F, 0.65F, 0.82F, 1);
-                }
-                continue;
-            }
-            if (hull != null) {
-                renderBox(pose, lines, node.bounds(), hull.color(branch.node()));
-            }
-            if (showPorts) {
-                for (int marker = 0; marker < node.part().connectors().size(); marker++) {
-                    PartConnector connector = node.part().connectors().get(marker);
-                    boolean selected = hover != null && hover.node() == branch.node() && marker == targetMarker;
-                    if (!selected && connector.kind().isStack() && !design.isMarkerUsed(branch.node(), marker)) {
-                        renderConnector(pose, lines, node, connector, PORT_COLOR);
-                    }
+            for (int marker = 0; marker < node.part().connectors().size(); marker++) {
+                PartConnector connector = node.part().connectors().get(marker);
+                boolean selected = hover != null && hover.node() == branch.node() && marker == targetMarker;
+                if (!selected && connector.kind().isStack() && !design.isMarkerUsed(branch.node(), marker)) {
+                    renderConnector(pose, lines, node, connector, AssemblyColors.NEUTRAL, false);
+                    count(legend, Marker.FREE_PORT, 1);
                 }
             }
-        }
-        if ((hull == null || showPorts) && hover != null && targetMarker < 0 && !showSurface
-                && design.nodes().get(hover.node()).part() != null) {
-            renderBox(pose, lines, design.nodes().get(hover.node()).bounds().inflate(0.008), TARGET_COLOR);
         }
         buffers.endBatch();
-        int previewColor = valid ? VALID_PREVIEW : INVALID_PREVIEW;
+        int previewColor = valid ? AssemblyColors.PLACEMENT : AssemblyColors.ERROR;
         for (ShipDesign.Node node : incoming) {
             pose.pushPose();
             applyPose(node.pose(), pose);
             PartMeshRenderer.renderPreview(node.part(), pose, buffers, FastColor.ARGB32.color(144, previewColor));
             pose.popPose();
         }
-        int blockColor = blockPreview == null || blockPreview.error() == null ? VALID_PREVIEW : INVALID_PREVIEW;
+        boolean canPlaceBlocks = blockPreview == null || blockPreview.error() == null;
+        int blockColor = canPlaceBlocks ? AssemblyColors.PLACEMENT : AssemblyColors.ERROR;
         if (blockPreview != null) {
             int tint = FastColor.ARGB32.color(144, blockColor);
             blockPreview.blocks().forEach((pos, state) -> {
@@ -287,24 +329,31 @@ final class AssemblyViewport {
             renderInsertion(insertion, pose, buffers, FastColor.ARGB32.color(144, previewColor));
         }
         buffers.endBatch();
+        count(legend, valid ? Marker.CAN_PLACE : Marker.CANNOT_PLACE,
+                incoming.size() + (insertion == null ? 0 : insertion.preview().copies().size()));
+        renderSeparations(pose, buffers, focus == null ? -1 : focus.separation());
+        count(legend, Marker.SEPARATION, separations.size());
         var overlay = buffers.getBuffer(PREVIEW_LINES);
         if (blockPreview != null) {
             blockPreview.blocks().keySet().forEach(pos -> renderBox(pose, overlay, new AABB(pos).inflate(0.009), blockColor));
+            count(legend, canPlaceBlocks ? Marker.CAN_PLACE : Marker.CANNOT_PLACE, blockPreview.blocks().size());
         }
         if (hull != null) {
-            hull.renderCuts(pose, overlay);
-            hull.renderArrows(pose, overlay);
+            hull.renderDiagnostics(pose, overlay);
+            hull.renderArrows(pose, overlay, focus == null ? null : focus.nodes());
+            count(legend, Marker.BYPASS, hull.bypassCount());
+            count(legend, Marker.ERROR, hull.errorCount());
+            count(legend, Marker.FAIRING_ARROW, hull.arrowCount());
         }
         var panels = solar(design);
         for (var panel : panels.mounts()) {
-            int color = panels.conflicts().get(panel.index()) ? 0xD9FFAD55 : 0xB055CAFF;
+            boolean overlaps = panels.conflicts().get(panel.index());
+            int color = overlaps ? AssemblyColors.WARNING : FastColor.ARGB32.color(160, AssemblyColors.NEUTRAL);
             renderBox(pose, overlay, panel.extendedBounds().inflate(0.008), color);
+            count(legend, overlaps ? Marker.WING_OVERLAP : Marker.WING_RANGE, 1);
         }
         for (ShipDesign.Node node : incoming) {
             renderBox(pose, overlay, node.bounds().inflate(0.008), previewColor);
-            for (PartConnector connector : node.part().connectors()) {
-                renderConnector(pose, overlay, node, connector, PORT_COLOR);
-            }
         }
         if (insertion != null && !valid) {
             for (var copy : insertion.preview().copies()) {
@@ -316,17 +365,65 @@ final class AssemblyViewport {
         }
         if (hover != null) {
             var node = design.nodes().get(hover.node());
+            boolean placing = !incoming.isEmpty() || blockPreview != null && !blockPreview.blocks().isEmpty()
+                    || insertion != null && !insertion.preview().copies().isEmpty();
             if (targetMarker >= 0) {
-                renderConnector(pose, overlay, node, node.part().connectors().get(targetMarker), TARGET_COLOR);
-            } else if (showSurface) {
+                renderConnector(pose, overlay, node, node.part().connectors().get(targetMarker), AssemblyColors.TARGET, placing);
+            } else if (hover.shellFace() != null) {
+                hover.shellFace().render(pose, overlay);
+            } else {
                 AABB boundsOnHit = node.hull() == null ? node.bounds() : new AABB(hover.block());
-                renderBox(pose, overlay, surfaceFace(boundsOnHit, hover.normal()).inflate(0.002), TARGET_COLOR);
+                AABB face = surfaceFace(boundsOnHit, hover.normal());
+                renderFace(pose, overlay, placing ? insetFace(face) : face, hover.normal(), AssemblyColors.TARGET);
             }
+            count(legend, Marker.TARGET, 1);
         }
         buffers.endBatch();
         Lighting.setupFor3DItems();
         pose.popPose();
         graphics.disableScissor();
+        return legend;
+    }
+
+    private void renderModels(PoseStack pose, MultiBufferSource.BufferSource buffers, ShipDesign design,
+            List<ShipDesign.Branch> tree, IntUnaryOperator style, PartMeshRenderer.ViewportPass pass) {
+        if (hull != null) {
+            hull.renderBlocks(pose, buffers, style, pass);
+        }
+        for (var branch : tree) {
+            var node = design.nodes().get(branch.node());
+            if (node.part() != null || node.shell() != null) {
+                pose.pushPose();
+                applyPose(node.pose(), pose);
+                PartMeshRenderer.renderViewportPart(node, pose, buffers, style.applyAsInt(branch.node()), pass);
+                pose.popPose();
+            }
+        }
+        buffers.endBatch();
+    }
+
+    private void renderSeparations(PoseStack pose, MultiBufferSource.BufferSource buffers, int selected) {
+        var lines = buffers.getBuffer(SEPARATION_LINES);
+        AssemblySeparations.Outline focused = null;
+        for (var outline : separations) {
+            if (outline.link() == selected) {
+                focused = outline;
+            } else {
+                int alpha = selected < 0 ? 255 : 150;
+                renderEdges(pose, lines, outline.edges(), FastColor.ARGB32.color(alpha, AssemblyColors.SEPARATION));
+            }
+        }
+        buffers.endBatch();
+        if (focused != null) {
+            renderEdges(pose, buffers.getBuffer(FOCUSED_SEPARATION_LINES), focused.edges(), AssemblyColors.SEPARATION);
+            buffers.endBatch();
+        }
+    }
+
+    private static void count(Map<Marker, Integer> legend, Marker marker, int amount) {
+        if (amount > 0) {
+            legend.merge(marker, amount, Integer::sum);
+        }
     }
 
     private static void renderInsertion(Insertion insertion, PoseStack pose, MultiBufferSource buffers, int tint) {
@@ -376,11 +473,56 @@ final class AssemblyViewport {
         };
     }
 
-    private static void renderConnector(PoseStack pose, VertexConsumer lines, ShipDesign.Node node, PartConnector connector, int color) {
+    private static void renderConnector(PoseStack pose, VertexConsumer lines, ShipDesign.Node node, PartConnector connector,
+            int color, boolean inset) {
         Direction normal = node.pose().rotation().rotate(connector.normal());
         AABB face = node.transform(connector.modelFace())
                 .move(Vec3.atLowerCornerOf(normal.getNormal()).scale(0.012));
-        renderBox(pose, lines, face.inflate(0.002), color);
+        renderFace(pose, lines, inset ? insetFace(face) : face, normal, color);
+    }
+
+    private static AABB insetFace(AABB face) {
+        // Leave room for the placement outline when looking straight at the contact.
+        Vec3 center = face.getCenter();
+        return new AABB(center.lerp(new Vec3(face.minX, face.minY, face.minZ), 0.75),
+                center.lerp(new Vec3(face.maxX, face.maxY, face.maxZ), 0.75));
+    }
+
+    private static void renderFace(PoseStack pose, VertexConsumer lines, AABB face, Direction normal, int color) {
+        renderEdges(pose, lines, AssemblySeparations.rectangle(face, normal), color);
+    }
+
+    private static void renderEdges(PoseStack pose, VertexConsumer lines, List<AssemblySeparations.Edge> edges, int color) {
+        for (var edge : edges) {
+            renderLine(pose, lines, edge.start(), edge.end(), color);
+        }
+    }
+
+    static void renderLine(PoseStack pose, VertexConsumer lines, Vec3 start, Vec3 end, int color) {
+        var normal = end.subtract(start).normalize();
+        lines.addVertex(pose.last(), (float) start.x, (float) start.y, (float) start.z).setColor(color)
+                .setNormal(pose.last(), (float) normal.x, (float) normal.y, (float) normal.z);
+        lines.addVertex(pose.last(), (float) end.x, (float) end.y, (float) end.z).setColor(color)
+                .setNormal(pose.last(), (float) normal.x, (float) normal.y, (float) normal.z);
+    }
+
+    private static RenderType overlayLines(String name, float scale) {
+        var width = new RenderStateShard.LineStateShard(OptionalDouble.empty()) {
+            @Override
+            public void setupRenderState() {
+                super.setupRenderState();
+                RenderSystem.lineWidth(RenderSystem.getShaderLineWidth() * scale);
+            }
+        };
+        return RenderType.create(name, DefaultVertexFormat.POSITION_COLOR_NORMAL, VertexFormat.Mode.LINES, 1536,
+                RenderType.CompositeState.builder()
+                        .setShaderState(RenderStateShard.RENDERTYPE_LINES_SHADER)
+                        .setLineState(width)
+                        .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
+                        .setDepthTestState(RenderStateShard.NO_DEPTH_TEST)
+                        .setWriteMaskState(RenderStateShard.COLOR_WRITE)
+                        .setCullState(RenderStateShard.NO_CULL)
+                        .createCompositeState(false));
     }
 
     static void renderBox(PoseStack pose, VertexConsumer lines, AABB box, int color) {
@@ -408,14 +550,66 @@ final class AssemblyViewport {
 
     record Insertion(ShipDesign design, BlueprintInsertion.Preview preview) {}
 
+    enum View { APPEARANCE, SEGMENTS }
+
+    enum Marker {
+        SEPARATION("hull_separation_faces", AssemblyColors.SEPARATION),
+        BYPASS("hull_bypassed_faces", AssemblyColors.WARNING),
+        WING_OVERLAP("legend_wing_overlap", AssemblyColors.WARNING),
+        ERROR("legend_errors", AssemblyColors.ERROR),
+        WARNING("legend_warnings", AssemblyColors.WARNING),
+        TARGET("legend_target", AssemblyColors.TARGET),
+        CAN_PLACE("legend_can_place", AssemblyColors.PLACEMENT),
+        CANNOT_PLACE("legend_cannot_place", AssemblyColors.ERROR),
+        FREE_PORT("legend_free_port", AssemblyColors.NEUTRAL),
+        FAIRING_ARROW("legend_fairing_arrow", AssemblyColors.NEUTRAL),
+        WING_RANGE("legend_wing_range", AssemblyColors.NEUTRAL),
+        SEGMENTS("legend_segments", 0);
+
+        final String label;
+        final int color;
+
+        Marker(String label, int color) {
+            this.label = label;
+            this.color = color;
+        }
+    }
+
+    record Focus(BitSet nodes, int separation) {}
+
     record Frame(AABB bounds, Quaternionf view, float zoom) {
         Vec3 center() {
             return bounds.getCenter();
         }
     }
-    record Hit(int node, Direction normal, Vec3 position) {
+    record Hit(int node, Direction normal, Vec3 position, @Nullable ShellFace shellFace) {
         BlockPos block() {
             return BlockPos.containing(position.relative(normal, -0.5));
+        }
+    }
+
+    private record ShellFace(Vec3 a, Vec3 b, Vec3 c, Vec3 d) {
+        double intersect(Vec3 start, Vec3 end) {
+            var ray = end.subtract(start);
+            double first = triangle(start, ray, a, b, c);
+            return first >= 0 ? first : triangle(start, ray, a, c, d);
+        }
+
+        private static double triangle(Vec3 start, Vec3 ray, Vec3 a, Vec3 b, Vec3 c) {
+            return Intersectiond.intersectRayTriangle(start.x, start.y, start.z, ray.x, ray.y, ray.z,
+                    a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, 1.0E-8);
+        }
+
+        Direction normal() {
+            var normal = b.subtract(a).cross(d.subtract(a));
+            return Direction.getNearest(normal.x, normal.y, normal.z);
+        }
+
+        void render(PoseStack pose, VertexConsumer lines) {
+            renderLine(pose, lines, a, b, AssemblyColors.TARGET);
+            renderLine(pose, lines, b, c, AssemblyColors.TARGET);
+            renderLine(pose, lines, c, d, AssemblyColors.TARGET);
+            renderLine(pose, lines, d, a, AssemblyColors.TARGET);
         }
     }
 }

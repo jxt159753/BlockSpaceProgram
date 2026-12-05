@@ -245,7 +245,6 @@
   "assembly.blockspaceprogram.hull_node_label": "船體節點 #%1$s · %2$s 個方塊",
   "assembly.blockspaceprogram.hull_separation_faces": "分離面 %s",
   "assembly.blockspaceprogram.hull_bypassed_faces": "旁路分離面 %s",
-  "assembly.blockspaceprogram.hull_problem_faces": "問題接觸面 %s",
   "assembly.blockspaceprogram.hull_structure_changed": "結構已變更。請查看更新後的預覽。",
   "assembly.blockspaceprogram.hull_invalid_stages": "分級設定無效。",
   "assembly.blockspaceprogram.hull_mass": "船體的飛行參數無效。請檢查方塊屬性。",

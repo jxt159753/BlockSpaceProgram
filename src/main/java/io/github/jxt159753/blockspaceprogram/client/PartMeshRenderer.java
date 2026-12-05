@@ -49,6 +49,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 public final class PartMeshRenderer {
@@ -72,12 +74,17 @@ public final class PartMeshRenderer {
                     .setOverlayState(RenderStateShard.OVERLAY)
                     .setWriteMaskState(RenderStateShard.COLOR_WRITE)
                     .createCompositeState(false));
+    private static final RenderType VIEWPORT_CUTOUT = viewportType("bsp_assembly_cutout", false);
+    private static final RenderType VIEWPORT_TRANSLUCENT = viewportType("bsp_assembly_translucent", true);
+    private static final Matrix4f IDENTITY_POSE = new Matrix4f();
+    private static final Matrix3f IDENTITY_NORMAL = new Matrix3f();
 
     private static final Map<Object, Mesh> MESHES = new LinkedHashMap<>(16, 0.75F, true);
     private static final Map<ShipDesign, SmoothTankHulls.Layout> TANK_LAYOUTS =
             CacheBuilder.newBuilder().weakKeys().<ShipDesign, SmoothTankHulls.Layout>build().asMap();
     private static long cachedBytes;
     private static ShaderInstance cutoutShader;
+    private static ShaderInstance viewportShader;
 
     private PartMeshRenderer() {
     }
@@ -87,10 +94,16 @@ public final class PartMeshRenderer {
         renderMesh(getMesh(part), poses, buffers, light);
     }
 
-    static void renderBlocks(PartBlockView blocks, Object meshKey, int blockCount, PoseStack poses,
-            MultiBufferSource buffers, int light) {
-        var mesh = getMesh(meshKey, blockCount, (cutout, translucent) -> bakeBlocks(blocks, blocks.blocks(), cutout, translucent));
-        renderMesh(mesh, poses, buffers, light);
+    static void renderViewportBlocks(PartBlockView view, List<HullBlock> blocks, Object meshKey, PoseStack poses,
+            MultiBufferSource buffers, int style, ViewportPass pass) {
+        var mesh = getMesh(meshKey, blocks.size(), (cutout, translucent) -> bakeBlocks(view, blocks, cutout, translucent));
+        renderViewportMesh(mesh, poses, buffers, LightTexture.FULL_BRIGHT, style, pass);
+    }
+
+    static void renderViewportPart(ShipDesign.Node node, PoseStack poses, MultiBufferSource buffers, int style,
+            ViewportPass pass) {
+        var mesh = node.shell() == null ? getMesh(node.part()) : shellMesh(node.shell());
+        renderViewportMesh(mesh, poses, buffers, LightTexture.FULL_BRIGHT, style, pass);
     }
 
     static boolean renderBlockPreview(BlockState state, PoseStack poses, MultiBufferSource buffers, int tint) {
@@ -129,11 +142,22 @@ public final class PartMeshRenderer {
 
     static void renderSmoothTanks(SmoothTankHulls.Layout tanks, PoseStack poses, MultiBufferSource buffers,
             IntUnaryOperator light) {
+        renderSmoothTanks(tanks, poses, buffers, light, node -> 0, ViewportPass.NORMAL);
+    }
+
+    static void renderViewportSmoothTanks(SmoothTankHulls.Layout tanks, PoseStack poses, MultiBufferSource buffers,
+            IntUnaryOperator style, ViewportPass pass) {
+        renderSmoothTanks(tanks, poses, buffers, node -> LightTexture.FULL_BRIGHT, style, pass);
+    }
+
+    private static void renderSmoothTanks(SmoothTankHulls.Layout tanks, PoseStack poses, MultiBufferSource buffers,
+            IntUnaryOperator light, IntUnaryOperator style, ViewportPass pass) {
         for (var tank : tanks.shells()) {
             var shell = tank.shell();
             poses.pushPose();
             poses.translate(shell.axis().x(), shell.baseY(), shell.axis().z());
-            renderSmoothTank(shell, poses, buffers, light.applyAsInt(tank.node()));
+            renderViewportMesh(smoothTankMesh(shell), poses, buffers, light.applyAsInt(tank.node()),
+                    style.applyAsInt(tank.node()), pass);
             poses.popPose();
         }
     }
@@ -214,12 +238,52 @@ public final class PartMeshRenderer {
 
     private static void renderMesh(Mesh mesh, PoseStack poses, MultiBufferSource buffers, int light) {
         if (mesh.cutoutBuffer() != null && !BlockSpaceProgram.isIrisShaderPackInUse()) {
-            drawCutout(mesh.cutoutBuffer(), poses.last(), light);
+            drawCutout(mesh.cutoutBuffer(), poses.last(), light, cutoutShader);
         } else {
             drawBuffered(mesh.cutout(), Sheets.cutoutBlockSheet(), poses.last(), buffers, light, OverlayTexture.NO_OVERLAY, -1);
         }
         drawBuffered(mesh.translucent(), Sheets.translucentCullBlockSheet(), poses.last(), buffers, light, OverlayTexture.NO_OVERLAY, -1);
     }
+
+    private static void renderViewportMesh(Mesh mesh, PoseStack poses, MultiBufferSource buffers, int light,
+            int style, ViewportPass pass) {
+        switch (pass) {
+            case NORMAL -> renderMesh(mesh, poses, buffers, light);
+            case CUTOUT -> {
+                if (mesh.cutoutBuffer() != null && !BlockSpaceProgram.isIrisShaderPackInUse()) {
+                    viewportShader.safeGetUniform("PartViewportStyle").set(style);
+                    drawCutout(mesh.cutoutBuffer(), poses.last(), light, viewportShader);
+                } else {
+                    drawBuffered(mesh.cutout(), VIEWPORT_CUTOUT, poses.last(), buffers, light, style, -1);
+                }
+            }
+            case TRANSLUCENT -> drawBuffered(mesh.translucent(), VIEWPORT_TRANSLUCENT, poses.last(), buffers, light, style, -1);
+        }
+    }
+
+    private static RenderType viewportType(String name, boolean translucent) {
+        return RenderType.create(name, FORMAT, VertexFormat.Mode.QUADS, 1536, false, translucent,
+                RenderType.CompositeState.builder()
+                        .setShaderState(new RenderStateShard.ShaderStateShard(PartMeshRenderer::bufferedViewportShader))
+                        .setTextureState(RenderStateShard.BLOCK_SHEET)
+                        .setLightmapState(RenderStateShard.LIGHTMAP)
+                        .setTransparencyState(translucent ? RenderStateShard.TRANSLUCENT_TRANSPARENCY
+                                : RenderStateShard.NO_TRANSPARENCY)
+                        .setCullState(translucent ? RenderStateShard.CULL : RenderStateShard.NO_CULL)
+                        .setWriteMaskState(translucent ? RenderStateShard.COLOR_WRITE : RenderStateShard.COLOR_DEPTH_WRITE)
+                        .createCompositeState(false));
+    }
+
+    private static ShaderInstance bufferedViewportShader() {
+        // The buffered path has already applied the pose and light and carries the style in UV1.
+        viewportShader.safeGetUniform("PartPose").set(IDENTITY_POSE);
+        viewportShader.safeGetUniform("PartNormal").set(IDENTITY_NORMAL);
+        viewportShader.safeGetUniform("PartLight").set(0, 0);
+        viewportShader.safeGetUniform("PartViewportStyle").set(-1);
+        return viewportShader;
+    }
+
+    enum ViewportPass { NORMAL, CUTOUT, TRANSLUCENT }
 
     static void renderPreview(Part part, PoseStack poses, MultiBufferSource buffers, int tint) {
         drawPreview(getMesh(part), poses, buffers, tint);
@@ -253,6 +317,10 @@ public final class PartMeshRenderer {
 
     static void setCutoutShader(ShaderInstance shader) {
         cutoutShader = shader;
+    }
+
+    static void setViewportShader(ShaderInstance shader) {
+        viewportShader = shader;
     }
 
     static void clear() {
@@ -390,15 +458,15 @@ public final class PartMeshRenderer {
         return vertices;
     }
 
-    private static void drawCutout(VertexBuffer buffer, PoseStack.Pose pose, int light) {
+    private static void drawCutout(VertexBuffer buffer, PoseStack.Pose pose, int light, ShaderInstance shader) {
         RenderType type = Sheets.cutoutBlockSheet();
         type.setupRenderState();
         try {
-            cutoutShader.safeGetUniform("PartPose").set(pose.pose());
-            cutoutShader.safeGetUniform("PartNormal").set(pose.normal());
-            cutoutShader.safeGetUniform("PartLight").set(light & 0xFFFF, light >>> 16);
+            shader.safeGetUniform("PartPose").set(pose.pose());
+            shader.safeGetUniform("PartNormal").set(pose.normal());
+            shader.safeGetUniform("PartLight").set(light & 0xFFFF, light >>> 16);
             buffer.bind();
-            buffer.drawWithShader(RenderSystem.getModelViewMatrix(), RenderSystem.getProjectionMatrix(), cutoutShader);
+            buffer.drawWithShader(RenderSystem.getModelViewMatrix(), RenderSystem.getProjectionMatrix(), shader);
         } finally {
             VertexBuffer.unbind();
             type.clearRenderState();
