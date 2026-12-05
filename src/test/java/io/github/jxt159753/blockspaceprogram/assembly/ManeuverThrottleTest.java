@@ -156,6 +156,8 @@ public class ManeuverThrottleTest {
     @Test
     public void unavailableThrustReplacesReadyAndAlignmentWithoutCancellingTheBurn() {
         var controller = new ManeuverThrottle();
+        controller.accept(new Guidance(UP, new Vector3d(UP).mul(60), 1_199, Double.NaN, 65, 60, true), 1_199);
+        assertEquals(Phase.NO_THRUST, update(controller, 1_199, false, 0, 0, 0).phase());
         controller.accept(sample(1_200, 60, 60, true), 1_200);
         var unavailable = update(controller, 1_200, false, 0, 10, 0);
         assertEquals(Phase.NO_THRUST, unavailable.phase());

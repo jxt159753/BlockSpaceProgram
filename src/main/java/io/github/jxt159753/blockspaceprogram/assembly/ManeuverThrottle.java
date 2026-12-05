@@ -205,14 +205,14 @@ public final class ManeuverThrottle {
         if (now >= guidance.nodeSeconds() || crossedInWarp && now >= guidance.ignitionSeconds()) {
             return Phase.MISSED;
         }
+        if (fresh && enginesOn && !(maxAcceleration > 0)) {
+            return Phase.NO_THRUST;
+        }
         if (!(now >= guidance.ignitionSeconds()) || !fresh) {
             return Phase.WAITING;
         }
         if (!enginesOn) {
             return Phase.ENGINES_OFF;
-        }
-        if (!(maxAcceleration > 0)) {
-            return Phase.NO_THRUST;
         }
         return angle <= ignitionAngle ? Phase.BURNING : Phase.ALIGNING;
     }
