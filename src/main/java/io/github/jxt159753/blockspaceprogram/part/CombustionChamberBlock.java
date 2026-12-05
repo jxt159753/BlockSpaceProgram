@@ -22,7 +22,18 @@ public final class CombustionChamberBlock extends Block {
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return defaultBlockState().setValue(BlockStateProperties.FACING, context.getNearestLookingDirection().getOpposite());
+        if (!context.replacingClickedOnBlock()) {
+            Direction clickedFace = context.getClickedFace();
+            var clickedPos = context.getClickedPos().relative(clickedFace.getOpposite());
+            BlockState clicked = context.getLevel().getBlockState(clickedPos);
+            if (clicked.is(this)) {
+                Direction facing = clicked.getValue(BlockStateProperties.FACING);
+                if (facing.getAxis() != clickedFace.getAxis()) {
+                    return defaultBlockState().setValue(BlockStateProperties.FACING, facing);
+                }
+            }
+        }
+        return defaultBlockState();
     }
 
     @Override

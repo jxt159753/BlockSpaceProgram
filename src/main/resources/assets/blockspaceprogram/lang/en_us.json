@@ -129,7 +129,7 @@
   "tooltip.blockspaceprogram.radioisotope_generator.usage.1": "Install it in the hull.",
   "tooltip.blockspaceprogram.radioisotope_generator.usage.2": "Add a battery to store surplus power.",
   "tooltip.blockspaceprogram.combustion_chamber": "Provides thrust for a modular engine with nozzle segments.",
-  "tooltip.blockspaceprogram.combustion_chamber.usage.1": "The outlet faces you as you place the chamber.",
+  "tooltip.blockspaceprogram.combustion_chamber.usage.1": "The outlet faces down by default. Use a Ship Wrench to rotate it.",
   "tooltip.blockspaceprogram.combustion_chamber.usage.2": "Attach a nozzle segment directly to the outlet.",
   "tooltip.blockspaceprogram.nozzle_segment": "Extends an engine nozzle for higher vacuum efficiency.",
   "tooltip.blockspaceprogram.nozzle_segment.usage.1": "Place the first segment against the chamber outlet.",
