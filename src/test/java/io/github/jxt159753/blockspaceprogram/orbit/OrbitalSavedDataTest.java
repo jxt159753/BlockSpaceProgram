@@ -70,6 +70,33 @@ public class OrbitalSavedDataTest {
     }
 
     @Test
+    public void nearRadialShipRestoresItsPositionAfterReopeningWorldData() {
+        var storage = openStorage();
+        var data = new OrbitalSavedData(StarSystem.LEGACY);
+        storage.set(OrbitalSavedData.STORAGE_ID, data);
+        data.advanceTicks(REGISTRIES, 840);
+        double now = data.orbitSeconds();
+        var moon = data.system().body(OrbitalSystem.MOON);
+        var direction = new Vec3(1, 2, 3).normalize();
+        var tangent = direction.cross(new Vec3(1, 0, 0)).normalize();
+
+        for (double horizontalSpeed : List.of(0.0, 0.001)) {
+            var relative = new OrbitalState(direction.scale(13_600), direction.scale(-12).add(tangent.scale(horizontalSpeed)));
+            var orbit = ShipOrbitHandoff.fitWithRadialFallback(moon, relative, now);
+            var id = UUID.randomUUID();
+            data.put(new OrbitingShip(id, orbit, new Quaterniond(), Vec3.ZERO, new CompoundTag()));
+            storage.save();
+            IOUtilities.waitUntilIOWorkerComplete();
+
+            var loaded = openStorage().computeIfAbsent(OrbitalSavedData.FACTORY, OrbitalSavedData.STORAGE_ID);
+            var restored = loaded.remove(id);
+            var state = loaded.system().relativeState(restored.orbit(), loaded.orbitSeconds());
+            assertEquals(0, state.position().distanceTo(relative.position()), 1);
+            assertEquals(0, state.velocity().distanceTo(relative.velocity()), 0.001);
+        }
+    }
+
+    @Test
     public void missingStarSystemResetsShipsAndClockAndWritesBackM3() {
         var tag = savedOrbitData();
         tag.remove("star_system");

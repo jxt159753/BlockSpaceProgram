@@ -15,6 +15,7 @@ public record OrbitElements(double semiLatusRectum, double eccentricity, double 
     private static final double TWO_PI = 2 * Math.PI;
     private static final double ANGLE_TOLERANCE = 1e-13;
     private static final double DEGENERATE_TOLERANCE = 1e-14;
+    private static final double NEAR_PARABOLIC_ECCENTRICITY = 1e-4;
     private static final Codec<Double> FINITE = Codec.doubleRange(-Double.MAX_VALUE, Double.MAX_VALUE);
     public static final Codec<OrbitElements> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.doubleRange(Double.MIN_VALUE, Double.MAX_VALUE).fieldOf("semi_latus_rectum").forGetter(OrbitElements::semiLatusRectum),
@@ -228,6 +229,27 @@ public record OrbitElements(double semiLatusRectum, double eccentricity, double 
                 ? new Vec3(-normal.y / nodeLength, normal.x / nodeLength, 0) : new Vec3(1, 0, 0);
         double i = Math.atan2(nodeLength, normal.z);
         double ascendingNode = Math.atan2(node.y, node.x);
+        double radialMomentum = r.dot(v);
+        if (Math.abs(1 - e) < NEAR_PARABOLIC_ECCENTRICITY) {
+            double inverseAxis = -2 * state.specificEnergy(mu) / mu;
+            if (Math.abs(inverseAxis * radius) > DEGENERATE_TOLERANCE) {
+                // Near e = 1, rounding e can change p / (1 - e²) by metres.
+                // Preserve the energy-derived axis and use the closest representable eccentricity.
+                double deficit = p * inverseAxis;
+                e = 1 - deficit / (1 + Math.sqrt(1 - deficit));
+                if (e == 1) {
+                    e = inverseAxis > 0 ? Math.nextDown(1.0) : Math.nextUp(1.0);
+                }
+                p = (1 - e) * (1 + e) / inverseAxis;
+                double a = 1 / Math.abs(inverseAxis);
+                boolean hyperbolic = inverseAxis < 0;
+                double sine = radialMomentum / (e * Math.sqrt(mu * a));
+                double anomaly = hyperbolic ? asinh(sine) : Math.atan2(sine, (1 - radius / a) / e);
+                double trueAnomaly = Math.atan2(radialMomentum / radius * Math.sqrt(p / mu), p / radius - 1);
+                double argument = directedAngle(node, radial, normal) - trueAnomaly;
+                return new OrbitElements(p, e, i, ascendingNode, argument, kepler(anomaly, e, hyperbolic), epochSeconds);
+            }
+        }
         Vec3 periapsis = e > DEGENERATE_TOLERANCE ? eccentricityVector.scale(1 / e) : node;
         double periapsisArgument = directedAngle(node, periapsis, normal);
         double trueAnomaly = directedAngle(periapsis, radial, normal);
@@ -237,14 +259,14 @@ public record OrbitElements(double semiLatusRectum, double eccentricity, double 
             mean = trueAnomaly;
         } else if (Math.abs(e - 1) <= DEGENERATE_TOLERANCE) {
             e = 1;
-            double d = r.dot(v) / Math.sqrt(mu * p);
+            double d = radialMomentum / Math.sqrt(mu * p);
             mean = d * (1 + d * d / 3);
         } else if (e < 1) {
             double anomaly = Math.atan2(Math.sqrt((1 - e) * (1 + e)) * Math.sin(trueAnomaly), e + Math.cos(trueAnomaly));
             mean = kepler(anomaly, e, false);
         } else {
             double a = p / ((e - 1) * (1 + e));
-            double anomaly = asinh(r.dot(v) / (e * Math.sqrt(mu * a)));
+            double anomaly = asinh(radialMomentum / (e * Math.sqrt(mu * a)));
             mean = kepler(anomaly, e, true);
         }
         return new OrbitElements(p, e, i, ascendingNode, periapsisArgument, mean, epochSeconds);

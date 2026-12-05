@@ -774,8 +774,13 @@ public final class SableShipFlight implements ShipFlightControl {
         }
         var design = ship.design();
         var seat = ship.assignedSeat(player);
-        var seatBlock = seat.existsIn(design) ? seat.hullBlock(design) : null;
+        boolean validSeat = seat.existsIn(design);
+        var seatBlock = validSeat ? seat.hullBlock(design) : null;
         Vec3 position = ship.getPassengerRidingPosition(player);
+        Vec3 seatVelocity = null;
+        if (isInSpace()) {
+            seatVelocity = velocityAt(validSeat ? seatPosition(player, seat) : worldPosition(player));
+        }
         Vec3 exterior = null;
         if (seatBlock != null) {
             var bounds = HullDismount.blockBounds(design.bounds());
@@ -798,12 +803,17 @@ public final class SableShipFlight implements ShipFlightControl {
         } finally {
             dismount = null;
         }
-        if (exterior != null && player.getVehicle() != ship) {
+        if (player.getVehicle() == ship) {
+            return true;
+        }
+        if (exterior != null) {
             // Sable restores the seat position when the client receives the passenger update.
             player.connection.send(new ClientboundSetPassengersPacket(ship));
-            movePlayer(player, player.serverLevel(), exterior, player.getKnownMovement().scale(20),
-                    player.getYRot(), player.getXRot());
+            Vec3 velocity = seatVelocity == null ? player.getKnownMovement().scale(20) : seatVelocity;
+            movePlayer(player, player.serverLevel(), exterior, velocity, player.getYRot(), player.getXRot());
             player.resetFallDistance();
+        } else if (seatVelocity != null) {
+            setPlayerVelocity(player, seatVelocity.scale(1.0 / 20));
         }
         return true;
     }
@@ -819,7 +829,8 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     public void inheritDismountVelocity(ServerPlayer player) {
-        if (isInSpace()) {
+        // tryDismount sends the captured seat velocity after vanilla finishes moving the player.
+        if (isInSpace() && (dismount == null || dismount.player() != player)) {
             setPlayerVelocity(player, velocityAt(worldPosition(player)).scale(1.0 / 20));
         }
     }

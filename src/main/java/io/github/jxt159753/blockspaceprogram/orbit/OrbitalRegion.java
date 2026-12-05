@@ -580,9 +580,8 @@ public final class OrbitalRegion {
                 var state = sample.states().get(member.getUUID());
                 Orbit orbit;
                 try {
-                    orbit = fit(data.system(), state, data.orbitSeconds());
+                    orbit = fitReference(data.system(), state, data.orbitSeconds());
                 } catch (IllegalArgumentException error) {
-                    // A radial trajectory cannot serve as a Kepler reference.
                     continue;
                 }
                 var target = allocate(space);
@@ -716,7 +715,7 @@ public final class OrbitalRegion {
         var frame = region.frame(data);
         Orbit next;
         try {
-            next = fit(data.system(), frame.absolute(local), frame.seconds());
+            next = fitReference(data.system(), frame.absolute(local), frame.seconds());
         } catch (IllegalArgumentException error) {
             LOGGER.debug("Could not fit an orbital reference for {}", entity.getUUID(), error);
             return;
@@ -802,7 +801,7 @@ public final class OrbitalRegion {
     private boolean store(Region region, AssembledShipEntity ship, OrbitalSavedData data, OrbitalState absolute) {
         try {
             var motion = ship.activeFlight().motion();
-            var orbit = fit(data.system(), absolute, data.orbitSeconds());
+            var orbit = fitReference(data.system(), absolute, data.orbitSeconds());
             ShipOrbitHandoff.storeFlight(data, ship, motion, orbit, toInertialRotation());
             region.members.remove(ship.getUUID());
             assignments.remove(ship.getUUID());
@@ -1088,6 +1087,11 @@ public final class OrbitalRegion {
     private static Orbit fit(OrbitalSystem system, OrbitalState absolute, double seconds) {
         var body = system.centerAt(absolute.position(), seconds);
         return ShipOrbitHandoff.fit(body, absolute.subtract(system.bodyState(body.id(), seconds)), seconds);
+    }
+
+    private static Orbit fitReference(OrbitalSystem system, OrbitalState absolute, double seconds) {
+        var body = system.centerAt(absolute.position(), seconds);
+        return ShipOrbitHandoff.fitWithRadialFallback(body, absolute.subtract(system.bodyState(body.id(), seconds)), seconds);
     }
 
     public record View(Vec3 origin, Orbit reference) {}
