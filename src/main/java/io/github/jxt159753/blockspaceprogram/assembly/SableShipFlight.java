@@ -10,6 +10,7 @@ import dev.ryanhcode.sable.companion.math.Pose3d;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
 import dev.ryanhcode.sable.mixinterface.clip_overwrite.ClipContextExtension;
 import dev.ryanhcode.sable.mixinterface.entity.entity_sublevel_collision.EntityMovementExtension;
+import dev.ryanhcode.sable.mixinterface.player_freezing.PlayerFreezeExtension;
 import dev.ryanhcode.sable.neoforge.event.ForgeSablePostPhysicsTickEvent;
 import dev.ryanhcode.sable.neoforge.event.ForgeSablePrePhysicsTickEvent;
 import dev.ryanhcode.sable.neoforge.event.ForgeSableSubLevelContainerReadyEvent;
@@ -734,6 +735,10 @@ public final class SableShipFlight implements ShipFlightControl {
 
     public static void clearTracking(ServerPlayer player) {
         ((EntityMovementExtension) player).sable$setTrackingSubLevel(null);
+    }
+
+    public static void clearPendingPlotTeleport(ServerPlayer player) {
+        ((PlayerFreezeExtension) player).sable$freezeTo(null, null);
     }
 
     private Vec3 seatPosition(ServerPlayer player, ShipSeat seat) {

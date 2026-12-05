@@ -196,6 +196,10 @@ public final class RemoteControlSession {
         if (!active(player)) {
             return false;
         }
+        if (ModList.get().isLoaded("sable")) {
+            // The remote return takes precedence over Sable's saved plot login point.
+            SableShipFlight.clearPendingPlotTeleport(player);
+        }
         finish(player, text("returned"));
         return true;
     }
