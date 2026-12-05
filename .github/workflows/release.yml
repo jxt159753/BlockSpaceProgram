@@ -39,6 +39,17 @@ jobs:
             exit 1
           fi
 
+          curseforge_project_id=$(sed -n 's/^curseforge_project_id=//p' gradle.properties)
+          if [[ ! "$curseforge_project_id" =~ ^[0-9]+$ ]]; then
+            echo "::error::Set curseforge_project_id in gradle.properties before tagging a release."
+            exit 1
+          fi
+
+          title="$GITHUB_REF_NAME"
+          if [[ "$release_type" != release ]]; then
+            title="$title ($release_type)"
+          fi
+
           notes="$RUNNER_TEMP/release-notes.md"
           awk -v heading="## $version" '
             $0 == heading { found = 1; next }
@@ -54,7 +65,9 @@ jobs:
           {
             echo "version=$version"
             echo "type=$release_type"
+            echo "title=$title"
             echo "project_id=$project_id"
+            echo "curseforge_project_id=$curseforge_project_id"
             echo "jar=build/libs/$mod_id-$version.jar"
           } >> "$GITHUB_OUTPUT"
 
@@ -67,31 +80,27 @@ jobs:
       - name: Build with Gradle
         run: ./gradlew build --no-daemon
 
-      - name: Publish the JAR to Modrinth and GitHub Releases
+      - name: Prepare the GitHub Release draft
+        id: github_release
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
-          MODRINTH_PROJECT_ID: ${{ steps.release.outputs.project_id }}
-          VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_TITLE: ${{ steps.release.outputs.title }}
           RELEASE_TYPE: ${{ steps.release.outputs.type }}
           JAR: ${{ steps.release.outputs.jar }}
         run: |
-          if [[ -z "$MODRINTH_TOKEN" || ! -s "$JAR" ]]; then
-            echo "::error::Publishing requires MODRINTH_TOKEN and the built JAR at $JAR."
+          if [[ ! -s "$JAR" ]]; then
+            echo "::error::Missing built JAR at $JAR."
             exit 1
           fi
 
           notes="$RUNNER_TEMP/release-notes.md"
           filename=$(basename "$JAR")
-          title="$GITHUB_REF_NAME"
           prerelease=()
           if [[ "$RELEASE_TYPE" != release ]]; then
-            title="$title ($RELEASE_TYPE)"
             prerelease=(--prerelease)
           fi
 
-          # Keep the GitHub release private until Modrinth has the same JAR.
           if draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null); then
             gh release download "$GITHUB_REF_NAME" --pattern "$filename" --output "$RUNNER_TEMP/github.jar"
             if ! cmp -s "$JAR" "$RUNNER_TEMP/github.jar"; then
@@ -100,9 +109,29 @@ jobs:
             fi
           else
             gh release create "$GITHUB_REF_NAME" "$JAR" --verify-tag --draft \
-              --title "$title" --notes-file "$notes" "${prerelease[@]}"
+              --title "$RELEASE_TITLE" --notes-file "$notes" "${prerelease[@]}"
             draft=true
           fi
+          echo "draft=$draft" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the JAR to Modrinth
+        id: modrinth
+        shell: bash
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          MODRINTH_PROJECT_ID: ${{ steps.release.outputs.project_id }}
+          VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_TITLE: ${{ steps.release.outputs.title }}
+          RELEASE_TYPE: ${{ steps.release.outputs.type }}
+          JAR: ${{ steps.release.outputs.jar }}
+        run: |
+          if [[ -z "$MODRINTH_TOKEN" ]]; then
+            echo "::error::Publishing to Modrinth requires the MODRINTH_TOKEN secret."
+            exit 1
+          fi
+
+          notes="$RUNNER_TEMP/release-notes.md"
+          filename=$(basename "$JAR")
 
           modrinth_api() {
             curl --silent --show-error --user-agent "$GITHUB_REPOSITORY (GitHub Actions)" \
@@ -124,7 +153,7 @@ jobs:
               ;;
             404)
               payload="$RUNNER_TEMP/modrinth-upload.json"
-              jq -n --arg project "$MODRINTH_PROJECT_ID" --arg name "$title" --arg version "$VERSION" \
+              jq -n --arg project "$MODRINTH_PROJECT_ID" --arg name "$RELEASE_TITLE" --arg version "$VERSION" \
                 --arg type "$RELEASE_TYPE" --rawfile changelog "$notes" '{
                   project_id: $project,
                   name: $name,
@@ -151,6 +180,61 @@ jobs:
           esac
           jq -er '"Modrinth version ID: " + .id' "$response"
 
-          if [[ "$draft" == true ]]; then
-            gh release edit "$GITHUB_REF_NAME" --draft=false
+      - name: Upload the JAR to CurseForge
+        if: ${{ !cancelled() && steps.github_release.outcome == 'success' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN || secrets.CURSEFORGE_API_TOKEN }}
+          CURSEFORGE_PROJECT_ID: ${{ steps.release.outputs.curseforge_project_id }}
+          RELEASE_TITLE: ${{ steps.release.outputs.title }}
+          RELEASE_TYPE: ${{ steps.release.outputs.type }}
+          JAR: ${{ steps.release.outputs.jar }}
+        run: |
+          github_notes="$RUNNER_TEMP/github-release-notes.md"
+          gh release view "$GITHUB_REF_NAME" --json body --jq .body > "$github_notes"
+          existing_id=$(sed -nE 's/^<!-- CurseForge file ID: ([0-9]+) -->$/\1/p' "$github_notes")
+          if [[ -n "$existing_id" ]]; then
+            echo "CurseForge file ID: $existing_id"
+            exit 0
           fi
+
+          if [[ -z "$CURSEFORGE_TOKEN" ]]; then
+            echo "::error::Publishing to CurseForge requires the CURSEFORGE_TOKEN author upload secret."
+            exit 1
+          fi
+
+          metadata="$RUNNER_TEMP/curseforge-upload.json"
+          jq -n --arg name "$RELEASE_TITLE" --arg type "$RELEASE_TYPE" \
+            --rawfile changelog "$RUNNER_TEMP/release-notes.md" '{
+              displayName: $name,
+              releaseType: $type,
+              changelog: $changelog,
+              changelogType: "markdown",
+              gameVersionNames: ["1.21.1", "NeoForge"],
+              relations: {projects: [
+                {slug: "sable", type: "optionalDependency"},
+                {slug: "cc-tweaked", type: "optionalDependency"},
+                {slug: "ftb-teams-forge", type: "optionalDependency"},
+                {slug: "exotic-worlds", type: "optionalDependency"}
+              ]}
+            }' > "$metadata"
+
+          response="$RUNNER_TEMP/curseforge-file.json"
+          if ! curl --silent --show-error --fail-with-body --connect-timeout 15 --max-time 120 \
+            --header "X-Api-Token: $CURSEFORGE_TOKEN" --form "metadata=<$metadata" \
+            --form "file=@$JAR" --output "$response" \
+            "https://minecraft.curseforge.com/api/projects/$CURSEFORGE_PROJECT_ID/upload-file"; then
+            jq -r '.errorMessage // .message // empty' "$response" >&2 || true
+            exit 1
+          fi
+          file_id=$(jq -er '.id | select(type == "number" and . > 0)' "$response")
+          echo "CurseForge file ID: $file_id"
+          printf '\n<!-- CurseForge file ID: %s -->\n' "$file_id" >> "$github_notes"
+          gh release edit "$GITHUB_REF_NAME" --notes-file "$github_notes"
+
+      - name: Publish the GitHub Release
+        if: ${{ !cancelled() && steps.modrinth.outcome == 'success' && steps.github_release.outputs.draft == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false

@@ -9,6 +9,7 @@
    - 将 `docs/modrinth.md` 的英中正文粘贴到项目描述。在编辑器预览中检查七张图和「简体中文」折叠。如果 GitHub 原图地址无法显示，用对应的 Gallery 图片地址替换。编辑器若不支持折叠，让中文在英文后照常展开。 [项目正文](modrinth.md)
 2. 从 Modrinth 项目设置复制项目 ID，将它写入 `gradle.properties` 的 `modrinth_project_id`。
 3. 由有权上传该项目版本的账号创建 Modrinth 访问令牌，授予创建版本的权限 `VERSION_CREATE`，并确保它能读取该项目的版本。在 GitHub 仓库的 **Settings → Secrets and variables → Actions** 中保存为仓库 secret `MODRINTH_TOKEN`。 [Modrinth 访问令牌](https://modrinth.com/settings/pats) · [版本上传 API](https://docs.modrinth.com/api/operations/createversion/)
+4. 核对 `gradle.properties` 的 `curseforge_project_id`。由有权上传文件的 CurseForge 作者账号创建上传令牌，在同一处保存为仓库 secret `CURSEFORGE_TOKEN`。 [CurseForge 项目](https://www.curseforge.com/minecraft/mc-mods/blockspaceprogram) · [上传 API](https://support.curseforge.com/support/solutions/articles/9000197321-curseforge-upload-api)
 
 ## 每个版本
 
@@ -23,14 +24,14 @@ git tag -a v0.1.0 -m "BlockSpaceProgram 0.1.0 alpha"
 git push origin refs/tags/v0.1.0
 ```
 
-推送 `v<版本>` 标签触发 GitHub Actions 的 **Release** 工作流。标签必须等于 `v` 加 `mod_version`。工作流运行 `./gradlew build`，将同一个 JAR 附到 GitHub Release 草稿和 Modrinth 版本。Modrinth 上传成功后，工作流公开 GitHub Release。GitHub 将 alpha 和 beta 标为预发行版。
+推送 `v<版本>` 标签触发 GitHub Actions 的 **Release** 工作流。标签必须等于 `v` 加 `mod_version`。工作流运行 `./gradlew build`，把同一个 JAR 附到 GitHub Release 草稿，并分别上传到 Modrinth 和 CurseForge。Modrinth 上传成功后，工作流公开 GitHub Release。GitHub 将 alpha 和 beta 标为预发行版。CurseForge 接收文件后可能还需要审核。
 
-如果发布中断，先查看 Actions 日志和两边的版本。修复令牌或临时服务问题后，可重新运行相同标签的工作流。工作流会核对已上传的 JAR 再继续。遇到文件不一致时，核对该标签和已有资产的来源。
+如果发布中断，先查看 Actions 日志和各平台版本。重新运行相同标签的工作流时，会核对已有的 GitHub 和 Modrinth 文件，并跳过已记录文件 ID 的 CurseForge 上传。如果 CurseForge 上传超时或返回了文件 ID 但记录失败，先在作者后台核对该文件，再决定是否重试。
 
 ## 发布后核对
 
-- 两个平台各有一个对应版本。首版需要将 Modrinth 项目送审，页面通过审核后再核对公开下载。
-- 两边的更新说明都来自同一个 `CHANGELOG.md` 小节，发布类型与 `release_type` 对应。
-- 从两个平台下载 JAR，确认 SHA-256 一致。在 Windows 上用 `Get-FileHash -Algorithm SHA256 <文件路径>`，在 Linux 上用 `sha256sum <文件路径>`。
+- 三个平台各有一个对应版本。首版需要将 Modrinth 项目送审，页面通过审核后再核对公开下载。
+- 更新说明都来自同一个 `CHANGELOG.md` 小节，发布类型与 `release_type` 对应。
+- 从各平台下载 JAR，确认 SHA-256 一致。在 Windows 上用 `Get-FileHash -Algorithm SHA256 <文件路径>`，在 Linux 上用 `sha256sum <文件路径>`。
 - Modrinth 版本显示 Minecraft 1.21.1 和 NeoForge。可选依赖为 Sable 2.0.6、CC:Tweaked 和 Exotic Worlds 1.4.6+mc1.21.1。
 - 用 Modrinth 下载的 JAR 启动 Minecraft 1.21.1、NeoForge 21.1.267 专用服和客户端。模组列表显示图标。只装本模组时，装配台和发射台可用，发射台生成静态飞船。两侧加装 Sable 2.0.6 后，从发射台起飞，到母星海拔 6 km 后进入轨道层。

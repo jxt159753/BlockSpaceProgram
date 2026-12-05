@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.4.1
+
+### English
+
+- The flight HUD now has an attitude sphere with heading, pitch and roll. It also shows height above terrain, orbital speed, dynamic pressure and reentry heating when relevant. [#551](https://github.com/jxt159753/BlockSpaceProgram/pull/551)
+- See the remaining delta-v and burn time for upcoming stages in the flight HUD. The fuel bars show the fuel remaining in each section separated by staging. [#550](https://github.com/jxt159753/BlockSpaceProgram/pull/550)
+- Hohmann transfers to a moon now aim for a flyby with a configurable periapsis. The orbital map draws the moon and its sphere of influence at the predicted encounter. [#552](https://github.com/jxt159753/BlockSpaceProgram/pull/552)
+- After an automatic manoeuvre burn is interrupted, you can resume thrust manually. The HUD shows when the current stage has no available thrust, and automatic burns can continue after staging. [#553](https://github.com/jxt159753/BlockSpaceProgram/pull/553)
+- Right-click the hull of a nearby uncrewed ship with a working Probe Core to pilot it remotely. Sneak to end the session and return to where you started. [#546](https://github.com/jxt159753/BlockSpaceProgram/pull/546)
+- Creative-mode players can launch a blueprint without supplying materials. Combustion chambers and nozzle segments now default to pointing down when placed on their own. [#541](https://github.com/jxt159753/BlockSpaceProgram/pull/541) · [#545](https://github.com/jxt159753/BlockSpaceProgram/pull/545)
+- Nose cones display in the Assembly Table preview. Nose cones and fairings retain correct lighting after booster separation or fairing jettison. [#534](https://github.com/jxt159753/BlockSpaceProgram/pull/534) · [#533](https://github.com/jxt159753/BlockSpaceProgram/pull/533)
+
+### 简体中文
+
+- 飞行仪表新增姿态球和航向、俯仰、滚转读数。在相应飞行阶段可查看离地高度、轨道速度、动压和再入加热。 [#551](https://github.com/jxt159753/BlockSpaceProgram/pull/551)
+- 飞行时可在分级面板查看各级剩余 Δv 和预计燃烧时间。燃料条分别显示各分离段的燃料余量。 [#550](https://github.com/jxt159753/BlockSpaceProgram/pull/550)
+- 以卫星为目标的霍曼转移现在瞄准一个近点高度可配置的飞掠轨道。轨道地图会标出预计相遇时的卫星轮廓和影响球。 [#552](https://github.com/jxt159753/BlockSpaceProgram/pull/552)
+- 自动机动点火中断后可以手动恢复推力。当前级没有可用推力时，仪表会提示。分级后如果恢复推力，自动点火可继续。 [#553](https://github.com/jxt159753/BlockSpaceProgram/pull/553)
+- 右击附近带完好无人控制核心的无人飞船船身，即可远程驾驶。按潜行键结束遥控并返回开始遥控的位置。 [#546](https://github.com/jxt159753/BlockSpaceProgram/pull/546)
+- 创造模式从蓝图发射飞船时无需提供材料。单独放置燃烧室和喷管段时，喷口默认朝下。 [#541](https://github.com/jxt159753/BlockSpaceProgram/pull/541) · [#545](https://github.com/jxt159753/BlockSpaceProgram/pull/545)
+- 修复装配台预览不显示鼻锥的问题。助推器分离或整流罩抛离后，鼻锥和整流罩的光照正常。 [#534](https://github.com/jxt159753/BlockSpaceProgram/pull/534) · [#533](https://github.com/jxt159753/BlockSpaceProgram/pull/533)
+
 ## 0.4.0
 
 ### English
