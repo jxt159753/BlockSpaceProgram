@@ -62,6 +62,7 @@ import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.navigation.ScreenDirection;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -105,6 +106,7 @@ final class OrbitalMapScreen extends Screen {
     @Nullable private OrbitalMapShip lastLiveShip;
     @Nullable private RegionContacts lastContacts;
     @Nullable private OrbitalSystem lastSystem;
+    @Nullable private ClientLevel lastLevel;
     private double lastForecast = Double.NEGATIVE_INFINITY;
     private Rect mapBounds;
     private int panelLeft;
@@ -327,6 +329,12 @@ final class OrbitalMapScreen extends Screen {
         var system = ClientOrbitalState.system();
         var stored = ClientOrbitalState.ships();
         var live = ClientOrbitalState.liveShip();
+        // The last sample from the departure level can still be visible when the level changes.
+        var sampleLevel = live == null ? minecraft.level : ClientOrbitalState.liveShipLevel();
+        if (lastLevel != sampleLevel) {
+            scene.resetShipMotion();
+            lastLevel = sampleLevel;
+        }
         var contacts = OrbitalRegionClient.contacts(minecraft.level);
         boolean remoteControl = RemoteControlClient.supported();
         boolean shipsChanged = !lastShips.equals(stored) || lastLiveShip != live || lastContacts != contacts;

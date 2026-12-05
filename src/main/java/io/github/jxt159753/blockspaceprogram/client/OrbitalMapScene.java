@@ -20,6 +20,7 @@ import io.github.jxt159753.blockspaceprogram.client.OrbitalMapViewport.Pan;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapViewport.Point;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapViewport.Segment;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapViewport.Sphere;
+import io.github.jxt159753.blockspaceprogram.orbit.FlightTrajectory;
 import io.github.jxt159753.blockspaceprogram.orbit.Orbit;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitVector;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast;
@@ -65,6 +66,8 @@ final class OrbitalMapScene implements AutoCloseable {
     private static final int[] AXIS_COLORS = {0xff68e593, 0xffbf9cff, 0xff69dff7};
 
     private final OrbitalMapRenderer renderer = new OrbitalMapRenderer();
+    private final OrbitalMapClock animationClock = new OrbitalMapClock();
+    private final Map<UUID, ShipMarker> shipMarkers = new HashMap<>();
     private final Map<UUID, Background> background = new HashMap<>();
     private final List<Satellite> satellites = new ArrayList<>();
     private final Map<ResourceLocation, Integer> bodyColors = new HashMap<>();
@@ -153,11 +156,38 @@ final class OrbitalMapScene implements AutoCloseable {
         desiredDistance = Math.clamp(desiredDistance * Math.exp(-wheel * 0.24), minDistance, maxDistance);
     }
 
+    void resetShipMotion() {
+        animationClock.reset();
+        shipMarkers.clear();
+    }
+
+    private OrbitVector shipPosition(UUID id, OrbitalMapShip ship, OrbitalSystem system, double now,
+                                     double frameSeconds, boolean normalSpeed) {
+        var sample = ship.markerSample();
+        if (sample == null) {
+            shipMarkers.remove(id);
+            return vector(ship.position(system, now));
+        }
+        if (!normalSpeed) {
+            return sample.position(now);
+        }
+        var marker = shipMarkers.get(id);
+        if (marker == null) {
+            marker = new ShipMarker(ship.sample(), new OrbitalMapMarker(sample));
+            shipMarkers.put(id, marker);
+        } else if (!marker.sample().equals(ship.sample())) {
+            shipMarkers.put(id, new ShipMarker(ship.sample(), marker.motion()));
+            return marker.motion().retarget(sample, now, frameSeconds);
+        }
+        return marker.motion().position(now, frameSeconds);
+    }
+
     private void updateSystem(OrbitalSystem next) {
         if (system == next) {
             return;
         }
         system = next;
+        resetShipMotion();
         background.clear();
         bodyColors.clear();
         satellites.clear();
@@ -188,15 +218,22 @@ final class OrbitalMapScene implements AutoCloseable {
             return null;
         }
         updateSystem(system);
+        double frameSeconds = System.nanoTime() / 1e9;
+        boolean normalSpeed = OrbitalTimeWarpHud.rate() == 1;
+        double positionTime = animationClock.update(now, frameSeconds, normalSpeed);
+        if (!normalSpeed) {
+            shipMarkers.clear();
+        }
+        shipMarkers.keySet().retainAll(ships.keySet());
         var positions = new HashMap<UUID, OrbitVector>();
-        ships.forEach((id, ship) -> positions.put(id, vector(ship.position(system, now))));
+        ships.forEach((id, ship) -> positions.put(id, shipPosition(id, ship, system, positionTime, frameSeconds, normalSpeed)));
         background.keySet().retainAll(ships.keySet());
 
         var focusBody = focus == null || focus.body() == null ? null : system.findBody(focus.body());
         var focusShip = focus == null ? null : positions.get(focus.ship());
         var flyby = focusedApproach(focusBody == null ? null : focusBody.id(), data);
         var capture = focusBody != null && focusBody.orbit() != null ? capturedOrbit(focusBody.id(), data) : null;
-        double focusTime = capture != null ? capture.from() : flyby == null ? now : flyby.seconds();
+        double focusTime = capture != null ? capture.from() : flyby == null ? positionTime : flyby.seconds();
         if (captureView != (capture != null) || flybyView != (flyby != null)) {
             captureView = capture != null;
             flybyView = flyby != null;
@@ -320,16 +357,16 @@ final class OrbitalMapScene implements AutoCloseable {
         }
         positions.forEach((id, point) -> {
             if (!id.equals(data.selected()) && !id.equals(targetShip)) {
-                next.ship(next.positionAt(point, now), id, false, false);
+                next.ship(next.positionAt(point, positionTime), id, false, false);
             }
         });
         var targetPosition = positions.get(targetShip);
         if (targetPosition != null) {
-            next.ship(next.positionAt(targetPosition, now), targetShip, false, true);
+            next.ship(next.positionAt(targetPosition, positionTime), targetShip, false, true);
         }
         var selectedPosition = positions.get(data.selected());
         if (selectedPosition != null) {
-            next.ship(next.positionAt(selectedPosition, now), data.selected(), true, false);
+            next.ship(next.positionAt(selectedPosition, positionTime), data.selected(), true, false);
         }
         var hoveredManeuver = next.maneuverAt(mouseX, mouseY);
         var hoveredShip = hoveredManeuver == null ? next.shipAt(mouseX, mouseY) : null;
@@ -340,7 +377,7 @@ final class OrbitalMapScene implements AutoCloseable {
         if (hoveredMark == null && hoveredBody != null) {
             next.drawSoi(hoveredBody, system.sphereOfInfluence(hoveredBody));
         }
-        renderer.render(gui, area, view, next.globes, next.strokes, now,
+        renderer.render(gui, area, view, next.globes, next.strokes, positionTime,
                 ShipClientConfig.NIGHT_SIDE_BRIGHTNESS.get().floatValue());
         next.overlay(gui, font, hoveredManeuver);
         if (next.contains(mouseX, mouseY)) {
@@ -590,6 +627,8 @@ final class OrbitalMapScene implements AutoCloseable {
             return (index % 2 == 0 ? 1 : -1) * (dx * x + dy * y);
         }
     }
+
+    private record ShipMarker(FlightTrajectory sample, OrbitalMapMarker motion) {}
 
     private record Satellite(ResourceLocation body, ResourceLocation parent, List<OrbitalMapForecast.Point> points) {}
     private record Background(Orbit orbit, double seconds, Track<ResourceLocation> track) {}
