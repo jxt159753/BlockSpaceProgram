@@ -2,16 +2,21 @@ package io.github.jxt159753.blockspaceprogram.client;
 
 import org.joml.Vector3dc;
 
-/** Projects a pilot-space direction onto a disk centered on the pilot's +Y axis. */
-record AttitudeProjection(double x, double y, double angle) {
+/** Orthographic projection along the pilot's +Y axis, with −Z at the top of the screen. */
+record AttitudeProjection(double x, double y, double depth) {
     static AttitudeProjection project(Vector3dc direction, double radius) {
         double sideways = Math.hypot(direction.x(), direction.z());
-        double angle = Math.atan2(sideways, direction.y());
-        double distance = radius * angle / Math.PI;
-        if (sideways <= 1e-12 * Math.abs(direction.y())) {
-            // An exactly opposite direction has no azimuth. Put it at the bottom of the rim.
-            return new AttitudeProjection(0, distance, angle);
+        double length = Math.hypot(sideways, direction.y());
+        double depth = direction.y() / length;
+        if (depth < 0 && sideways <= 1e-12 * length) {
+            // An exactly opposite direction has no azimuth. Point down at the rim.
+            return new AttitudeProjection(0, radius, depth);
         }
-        return new AttitudeProjection(distance * (direction.x() / sideways), distance * (direction.z() / sideways), angle);
+        double scale = radius / (depth < 0 ? sideways : length);
+        return new AttitudeProjection(direction.x() * scale, direction.z() * scale, depth);
+    }
+
+    boolean visible() {
+        return depth >= -1e-12;
     }
 }

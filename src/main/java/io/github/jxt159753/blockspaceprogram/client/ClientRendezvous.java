@@ -50,7 +50,7 @@ public final class ClientRendezvous {
     private static final int CONTACT_GRACE_TICKS = 6;
     private static final Map<UUID, Contact> TARGETS = new HashMap<>();
     private static final Map<UUID, AssembledShipEntity> LOCAL_SHIPS = new HashMap<>();
-    private static final RendezvousVelocityFit VELOCITIES = new RendezvousVelocityFit();
+    private static final VelocityFit VELOCITIES = new VelocityFit();
     private static final ArrayDeque<Double> ROUND_TRIPS = new ArrayDeque<>(LATENCY_SAMPLES);
     private static final AtomicReference<Pong> PENDING_PONG = new AtomicReference<>();
     @Nullable private static Pong pong;

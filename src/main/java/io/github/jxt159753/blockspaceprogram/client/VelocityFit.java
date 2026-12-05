@@ -5,25 +5,26 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
-/** Fits the recent velocity vectors and evaluates the fit at the newest sample. */
-final class RendezvousVelocityFit {
+/** Fits recent velocity vectors, returning the intercept at the newest sample and the slope. */
+final class VelocityFit {
     private static final int WINDOW = 5;
 
     private final ArrayDeque<Sample> samples = new ArrayDeque<>(WINDOW);
     private final Vector3d fitted = new Vector3d();
+    private final Vector3d slope = new Vector3d();
 
     void clear() {
         samples.clear();
     }
 
-    void add(double tick, Vector3dc velocity) {
-        if (!samples.isEmpty() && tick <= samples.getLast().tick()) {
+    void add(double time, Vector3dc velocity) {
+        if (!samples.isEmpty() && time <= samples.getLast().time()) {
             samples.clear();
         }
         if (samples.size() == WINDOW) {
             samples.removeFirst();
         }
-        samples.addLast(new Sample(tick, new Vector3d(velocity)));
+        samples.addLast(new Sample(time, new Vector3d(velocity)));
         if (samples.size() == 1) {
             fitted.set(velocity);
             return;
@@ -35,14 +36,15 @@ final class RendezvousVelocityFit {
         var velocitySum = new Vector3d();
         var timeVelocitySum = new Vector3d();
         for (var sample : samples) {
-            double time = sample.tick() - tick;
-            timeSum += time;
-            timeSquaredSum += time * time;
+            double elapsed = sample.time() - time;
+            timeSum += elapsed;
+            timeSquaredSum += elapsed * elapsed;
             velocitySum.add(sample.velocity());
-            timeVelocitySum.fma(time, sample.velocity());
+            timeVelocitySum.fma(elapsed, sample.velocity());
         }
         double denominator = samples.size() * timeSquaredSum - timeSum * timeSum;
         fitted.set(velocitySum).mul(timeSquaredSum).fma(-timeSum, timeVelocitySum).div(denominator);
+        slope.set(timeVelocitySum).mul(samples.size()).fma(-timeSum, velocitySum).div(denominator);
     }
 
     @Nullable
@@ -50,5 +52,10 @@ final class RendezvousVelocityFit {
         return samples.isEmpty() ? null : fitted;
     }
 
-    private record Sample(double tick, Vector3dc velocity) {}
+    @Nullable
+    Vector3dc acceleration() {
+        return samples.size() < 2 ? null : slope;
+    }
+
+    private record Sample(double time, Vector3dc velocity) {}
 }

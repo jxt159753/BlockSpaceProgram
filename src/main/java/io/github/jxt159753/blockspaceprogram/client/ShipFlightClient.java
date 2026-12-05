@@ -126,15 +126,22 @@ public final class ShipFlightClient {
             alignManeuver = false;
         }
         if (LiveShipHandoff.proxyActive()) {
+            FlightAcceleration.tick(null);
             return;
         }
         if (game.player == null || !(game.player.getVehicle() instanceof AssembledShipEntity ship) || !ship.isFlyingShip()) {
             cancelHandoffStage();
             ClientManeuver.tick(game, null);
             ClientRendezvous.tick(game, null, 0);
+            FlightAcceleration.tick(null);
             FuelTransferClient.clearReading();
             FlightStagingReadouts.clear();
             return;
+        }
+        if (ModList.get().isLoaded("sable") && ShipClientConfig.FLIGHT_INSTRUMENTS.getAsBoolean()) {
+            FlightAcceleration.tick(ship);
+        } else {
+            FlightAcceleration.tick(null);
         }
         ClientManeuver.tick(game, ship.isPilot(game.player) ? ship : null);
         ClientRendezvous.tick(game, ship, cycleTarget);

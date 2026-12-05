@@ -7,6 +7,7 @@ import dev.ryanhcode.sable.mixinhelpers.camera.camera_rotation.EntitySubLevelRot
 import dev.ryanhcode.sable.mixinhelpers.camera.new_camera_types.SableCameraTypes;
 import dev.ryanhcode.sable.mixinterface.camera.camera_zoom.CameraZoomExtension;
 import dev.ryanhcode.sable.mixinterface.player_freezing.PlayerFreezeExtension;
+import dev.ryanhcode.sable.physics.config.dimension_physics.DimensionPhysicsData;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking;
@@ -19,10 +20,13 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.gui.screens.ReceivingLevelScreen;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
@@ -31,6 +35,7 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3d;
+import org.joml.Vector3dc;
 import org.joml.Quaterniond;
 import org.joml.Quaternionf;
 import org.lwjgl.glfw.GLFW;
@@ -230,6 +235,28 @@ public final class SableShipCamera {
     static Vec3 shipCenter(AssembledShipEntity ship, float partialTick) {
         return Sable.HELPER.getContaining(ship) instanceof ClientSubLevel plot && plot.isFinalized()
                 ? vec(plot.renderPose(partialTick).position()) : null;
+    }
+
+    static double heightAboveGround(ClientLevel level, AssembledShipEntity ship, float partialTick) {
+        var bounds = ship.localRenderBounds();
+        if (bounds == null || !(Sable.HELPER.getContaining(ship) instanceof ClientSubLevel plot) || !plot.isFinalized()) {
+            return Double.NaN;
+        }
+        var pose = plot.renderPose(partialTick);
+        var column = BlockPos.containing(WorldWrapping.in(level).fold(vec(pose.position())));
+        var chunk = level.getChunkSource().getChunk(column.getX() >> 4, column.getZ() >> 4, ChunkStatus.FULL, false);
+        if (chunk == null) {
+            return Double.NaN;
+        }
+        int ground = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, column.getX() & 15, column.getZ() & 15) + 1;
+        double originY = pose.transformPosition(ship.getPosition(partialTick)).y;
+        var up = pose.orientation().transformInverse(new Vector3d(0, 1, 0));
+        return FlightInstrumentReadouts.heightAboveGround(originY,
+                new Vector3d(bounds.minX, bounds.minY, bounds.minZ), new Vector3d(bounds.maxX, bounds.maxY, bounds.maxZ), up, ground);
+    }
+
+    static Vector3dc dimensionGravity(ClientLevel level) {
+        return DimensionPhysicsData.getGravity(level);
     }
 
     static double rendezvousTick(ClientLevel level, float partialTick) {

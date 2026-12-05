@@ -482,7 +482,7 @@ public final class LiveShipHandoff {
             // The real HUD and the proxy converge on the same trajectory sample before the swap.
             var measured = ShipAttitudeHud.trackingFrame(target, ship, partialTick);
             tracking = new ShipAttitudeHud.TrackingFrame(tracking.position().lerp(measured.position(), matchWeight),
-                    tracking.velocity().lerp(measured.velocity(), matchWeight));
+                    tracking.velocity().lerp(measured.velocity(), matchWeight), tracking.northPole());
             double measuredAltitude = FlightInstrumentSnapshot.altitude(ship, target, orbital, partialTick);
             if (Double.isFinite(measuredAltitude)) {
                 altitude = Mth.lerp(matchWeight, altitude, measuredAltitude);
@@ -492,7 +492,7 @@ public final class LiveShipHandoff {
         // Guidance and rendezvous directions in the snapshot still use the source world's axes.
         var toSource = new Quaterniond(payload.marker().rotation()).conjugate();
         var motion = new ShipAttitudeHud.TrackingFrame(position(toSource.transform(vector(tracking.position()))),
-                position(toSource.transform(vector(tracking.velocity()))));
+                position(toSource.transform(vector(tracking.velocity()))), position(toSource.transform(vector(tracking.northPole()))));
         var orientation = toSource.mul(pose.orientation()).mul(pilotToShip);
         return source.withMotion(motion, orbital, altitude, orientation);
     }
