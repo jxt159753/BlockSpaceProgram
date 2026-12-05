@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.SplittableRandom;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.junit.Test;
 
@@ -15,6 +16,7 @@ public class OrbitalPlannerTest {
     private static final double TAU = 2 * Math.PI;
     private static final Orbit LOW_ORBIT = new Orbit(OrbitalSystem.MOTHER_PLANET,
             OrbitElements.fromSemiMajorAxis(70_000, 0, 0, 0, 0, 0, 0));
+    private static final double ENCOUNTER_ALTITUDE = 3_000;
 
     @Test
     public void plansAWindowAndFindsTheMoonEncounterAfterPatchingTheOrbit() {
@@ -43,6 +45,82 @@ public class OrbitalPlannerTest {
                 node.seconds(), closest, moon.radius());
         assertEquals(moon.radius(), surface.distance(), 0.001);
         assertTrue(surface.seconds() < closest.seconds());
+    }
+
+    @Test
+    public void targetsAnInnerProgradeFlybyAtEachMoonSpacing() {
+        for (double axis : new double[]{220_000, 360_000, 600_000}) {
+            assertMoonTransfer(OrbitalSystem.withMoonOrbit(OrbitElements.fromSemiMajorAxis(axis, 0, 0, 0, 0, 0, 0)), 0);
+        }
+    }
+
+    @Test
+    public void targetsAnInnerProgradeFlybyOfAnInclinedEccentricMoon() {
+        assertMoonTransfer(OrbitalSystem.withMoonOrbit(
+                OrbitElements.fromSemiMajorAxis(360_000, 0.05, Math.toRadians(0.8), 0.9, 1.2, 2, 0)), 0);
+    }
+
+    @Test
+    public void usesTheNextWindowWhenTheAdjustedDepartureFallsBeforeTheLeadTime() {
+        var system = OrbitalSystem.withMoonOrbit(OrbitElements.fromSemiMajorAxis(
+                600_000, 0.048436, 0.016327, 3.387757, 0.823255, 0.5012, 0));
+        assertMoonTransfer(system, 11_896.98);
+    }
+
+    @Test
+    public void aOnePercentUnderburnStillClearsTheMoon() {
+        var moon = SYSTEM.body(OrbitalSystem.MOON);
+        var window = OrbitalPlanner.hohmann(SYSTEM, LOW_ORBIT, moon, moon.radius() + ENCOUNTER_ALTITUDE, 0, 3);
+        assertNotNull(window);
+        var node = window.node();
+        var reduced = new ManeuverNode(node.seconds(), node.deltaV().scale(0.99));
+        var preview = previewMoonTransfer(SYSTEM, reduced, 0);
+        assertTrue(moonPeriapsis(preview).altitude() >= ENCOUNTER_ALTITUDE);
+        assertNull(preview.impact());
+    }
+
+    @Test
+    public void rejectsPeriapsisOutsideTheSphereOfInfluence() {
+        var moon = SYSTEM.body(OrbitalSystem.MOON);
+        assertNull(OrbitalPlanner.hohmann(SYSTEM, LOW_ORBIT, moon, SYSTEM.sphereOfInfluence(moon.id()), 0, 3));
+    }
+
+    private static void assertMoonTransfer(OrbitalSystem system, double now) {
+        var moon = system.body(OrbitalSystem.MOON);
+        double earliest = now + OrbitalPlanner.NODE_LEAD_SECONDS;
+        var window = OrbitalPlanner.hohmann(system, LOW_ORBIT, moon, moon.radius() + ENCOUNTER_ALTITUDE, now, earliest);
+        assertNotNull(window);
+        var node = window.node();
+        assertTrue(node.seconds() >= earliest);
+        assertTrue(node.deltaV().x > 0);
+        assertEquals(0, node.deltaV().y, 0);
+        assertEquals(0, node.deltaV().z, 0);
+
+        var preview = previewMoonTransfer(system, node, now);
+        assertTrue(preview.markers().stream().anyMatch(marker -> marker.kind() == OrbitalMapForecast.Kind.ENTRY
+                && marker.body().equals(moon.id())));
+        assertNull(preview.impact());
+        var periapsis = moonPeriapsis(preview);
+        assertEquals(ENCOUNTER_ALTITUDE, periapsis.altitude(), ENCOUNTER_ALTITUDE * 0.05);
+        var moonState = system.relativeState(moon.orbit(), periapsis.seconds());
+        var shipState = preview.legs().get(periapsis.leg()).conic().relative(periapsis.seconds());
+        var lunarRadius = OrbitalMapOrbits.vector(moonState.position());
+        var lunarMotion = lunarRadius.cross(OrbitalMapOrbits.vector(moonState.velocity()));
+        assertTrue(shipState.position().cross(shipState.velocity()).dot(lunarMotion) > 0);
+        assertTrue(shipState.position().dot(lunarRadius) < 0);
+    }
+
+    private static OrbitalMapForecast.Track<ResourceLocation> previewMoonTransfer(
+            OrbitalSystem system, ManeuverNode node, double now) {
+        var preview = OrbitalMapForecast.calculate(new OrbitalMapOrbits(system, LOW_ORBIT), false,
+                OrbitalMapOrbits.maneuver(node), null, now).preview();
+        assertNotNull(preview);
+        return preview;
+    }
+
+    private static OrbitalMapForecast.Marker<ResourceLocation> moonPeriapsis(OrbitalMapForecast.Track<ResourceLocation> preview) {
+        return preview.markers().stream().filter(marker -> marker.kind() == OrbitalMapForecast.Kind.PERIAPSIS
+                && marker.body().equals(OrbitalSystem.MOON)).findFirst().orElseThrow();
     }
 
     @Test
