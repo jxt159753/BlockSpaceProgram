@@ -543,7 +543,7 @@ final class OrbitalMapScreen extends Screen {
                 : OrbitalMapForecast.calculate(destination, targetShip.isLive(),
                         OrbitalMapOrbits.maneuver(targetShip.maneuver().orElse(null)),
                         current == null ? OrbitVector.NORTH : current.normal(), now);
-        updatePlanning(system, selectedOrbit, targetOrbit, now);
+        updatePlanning(system, selectedOrbit, targetOrbit, targetBody, now);
         if (forecast == null) {
             approach = coastApproach = null;
         } else {
@@ -570,7 +570,8 @@ final class OrbitalMapScreen extends Screen {
         return null;
     }
 
-    private void updatePlanning(OrbitalSystem system, @Nullable Orbit from, @Nullable Orbit targetOrbit, double now) {
+    private void updatePlanning(OrbitalSystem system, @Nullable Orbit from, @Nullable Orbit targetOrbit,
+                                @Nullable CelestialBody targetBody, double now) {
         planeChange = null;
         window = null;
         phase = null;
@@ -617,10 +618,20 @@ final class OrbitalMapScreen extends Screen {
             case AVAILABLE -> null;
         };
         if (transferBlocked == null) {
-            window = OrbitalPlanner.hohmann(system, from, targetOrbit, planningTime, earliest);
+            if (targetBody == null) {
+                window = OrbitalPlanner.hohmann(system, from, targetOrbit, planningTime, earliest);
+                transferBlocked = window == null ? text("hohmann_no_window") : null;
+            } else {
+                double altitude = targetBody.radius() * ShipClientConfig.ENCOUNTER_PERIAPSIS_RATIO.get();
+                double periapsis = targetBody.radius() + altitude;
+                window = OrbitalPlanner.hohmann(system, from, targetBody, periapsis, planningTime, earliest);
+                if (window == null) {
+                    transferBlocked = text(periapsis >= system.sphereOfInfluence(targetBody.id())
+                            ? "hohmann_periapsis_outside_soi" : "hohmann_no_encounter", distance(altitude));
+                }
+            }
             if (window == null) {
                 phase = OrbitalPlanner.transferPhase(system, from, targetOrbit, planningTime);
-                transferBlocked = text("hohmann_no_window");
             }
         }
     }
