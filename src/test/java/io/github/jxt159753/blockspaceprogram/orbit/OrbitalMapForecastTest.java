@@ -176,6 +176,10 @@ public class OrbitalMapForecastTest {
         assertEquals(OrbitalSystem.MOON, closed.conic().center());
         assertEquals(periapsis, incoming.to(), 0);
         assertEquals(periapsis, closed.from(), 0);
+        assertEquals(incoming.from(), incoming.centerFrom(), 0);
+        assertEquals(incoming.from(), second.centerFrom(), 0);
+        assertEquals(incoming.from(), closed.centerFrom(), 0);
+        assertEquals(OrbitalSystem.MOON, second.center());
         assertEquals(0, incoming.points().getLast().position().subtract(second.position()).length(), 1e-6);
         assertEquals(0, closed.points().getFirst().position().subtract(second.position()).length(), 1e-6);
         var atBurn = incoming.conic().relative(periapsis);
