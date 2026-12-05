@@ -7,12 +7,20 @@
 - Switch between Appearance and Segments in the Assembly Table and hull assembly preview. The Segments view colours ship sections, and hovering over a staging action highlights the affected sections. [#559](https://github.com/jxt159753/BlockSpaceProgram/pull/559)
 - Assembly diagnostics mark affected blocks and faces in the viewport. Cycle through issues and use Locate to focus the camera. If a fairing needs more clearance, the preview shows how many blocks to raise the payload. [#560](https://github.com/jxt159753/BlockSpaceProgram/pull/560)
 - All six built-in engine templates are now available in the BlockSpaceProgram Creative tab. [#558](https://github.com/jxt159753/BlockSpaceProgram/pull/558)
+- Fix ships passing through terrain on high-speed impact. If a ship falls below the world, its crew is moved to a safe location. [#565](https://github.com/jxt159753/BlockSpaceProgram/pull/565)
+- Ship markers move more smoothly on the orbital map, including when the camera is focused on a ship. [#566](https://github.com/jxt159753/BlockSpaceProgram/pull/566)
+- Fix orbital reference frame changes on near-radial trajectories. Players leaving a seat in orbit inherit the velocity at the seat. [#567](https://github.com/jxt159753/BlockSpaceProgram/pull/567)
+- Orbital tracks around a moon stay aligned with the moon on the map. Predicted encounter tracks line up with the moon's outline at the encounter. [#570](https://github.com/jxt159753/BlockSpaceProgram/pull/570)
 
 ### 简体中文
 
 - 装配台和船体组装预览可切换「外观」和「分段」视图。分段视图为各船段着色。将鼠标移到分级动作上可高亮受影响的船段。 [#559](https://github.com/jxt159753/BlockSpaceProgram/pull/559)
 - 组装诊断会在视口标出涉及的方块和面。可以切换诊断，并用「定位」将镜头移到问题位置。整流罩空间不足时，预览会提示载荷需要抬高多少格。 [#560](https://github.com/jxt159753/BlockSpaceProgram/pull/560)
 - BlockSpaceProgram 创造标签页现在提供全部六款内置发动机模板。 [#558](https://github.com/jxt159753/BlockSpaceProgram/pull/558)
+- 修复飞船高速撞击时穿过地形的问题。飞船掉出维度下界时，乘员会被送到安全位置。 [#565](https://github.com/jxt159753/BlockSpaceProgram/pull/565)
+- 轨道地图上的飞船标记移动更平滑。聚焦飞船时，镜头也会平滑跟随。 [#566](https://github.com/jxt159753/BlockSpaceProgram/pull/566)
+- 修复近径向飞行时的轨道参考系切换。在轨离座时，乘员继承座位所在位置的飞船速度。 [#567](https://github.com/jxt159753/BlockSpaceProgram/pull/567)
+- 绕卫星的当前轨迹与地图上的卫星对齐。预计相遇的轨迹段与相遇时的卫星轮廓对齐。 [#570](https://github.com/jxt159753/BlockSpaceProgram/pull/570)
 
 ## 0.4.1
 
