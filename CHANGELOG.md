@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.2
+
+### English
+
+- Switch between Appearance and Segments in the Assembly Table and hull assembly preview. The Segments view colours ship sections, and hovering over a staging action highlights the affected sections. [#559](https://github.com/jxt159753/BlockSpaceProgram/pull/559)
+- Assembly diagnostics mark affected blocks and faces in the viewport. Cycle through issues and use Locate to focus the camera. If a fairing needs more clearance, the preview shows how many blocks to raise the payload. [#560](https://github.com/jxt159753/BlockSpaceProgram/pull/560)
+- All six built-in engine templates are now available in the BlockSpaceProgram Creative tab. [#558](https://github.com/jxt159753/BlockSpaceProgram/pull/558)
+
+### 简体中文
+
+- 装配台和船体组装预览可切换「外观」和「分段」视图。分段视图为各船段着色。将鼠标移到分级动作上可高亮受影响的船段。 [#559](https://github.com/jxt159753/BlockSpaceProgram/pull/559)
+- 组装诊断会在视口标出涉及的方块和面。可以切换诊断，并用「定位」将镜头移到问题位置。整流罩空间不足时，预览会提示载荷需要抬高多少格。 [#560](https://github.com/jxt159753/BlockSpaceProgram/pull/560)
+- BlockSpaceProgram 创造标签页现在提供全部六款内置发动机模板。 [#558](https://github.com/jxt159753/BlockSpaceProgram/pull/558)
+
 ## 0.4.1
 
 ### English
