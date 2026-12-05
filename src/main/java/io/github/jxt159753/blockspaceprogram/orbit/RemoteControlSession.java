@@ -19,6 +19,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.network.protocol.game.ClientboundSetPassengersPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -241,8 +242,13 @@ public final class RemoteControlSession {
     }
 
     private static void finish(ServerPlayer player, Component message) {
+        var vehicle = player.getVehicle();
         if (!detach(player)) {
             return;
+        }
+        if (vehicle instanceof AssembledShipEntity ship) {
+            // Sable restores the seat position on dismount, so update passengers before teleporting.
+            player.connection.send(new ClientboundSetPassengersPacket(ship));
         }
         OrbitalRegion.clearSavedPassenger(player);
         var server = player.getServer();
