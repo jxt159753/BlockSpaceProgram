@@ -18,6 +18,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -32,6 +33,7 @@ public final class ClientOrbitalState {
     private static final Map<UUID, ManeuverPlan> PLANS = new HashMap<>();
     private static OrbitalSystem system = OrbitalSystem.legacy();
     @Nullable private static OrbitalMapShip liveShip;
+    @Nullable private static ClientLevel liveShipLevel;
     private static long orbitTicks;
     private static boolean hasClock;
     private static int elapsedTicks;
@@ -79,6 +81,11 @@ public final class ClientOrbitalState {
         return liveShip;
     }
 
+    @Nullable
+    static ClientLevel liveShipLevel() {
+        return liveShipLevel;
+    }
+
     static ManeuverPlan maneuverPlan(UUID ship) {
         return PLANS.computeIfAbsent(ship, ignored -> new ManeuverPlan());
     }
@@ -97,6 +104,8 @@ public final class ClientOrbitalState {
         }
         var body = flight == null ? null : system.findBody(flight.center());
         liveShip = body == null ? null : OrbitalMapShip.live(system, body, flight);
+        var game = Minecraft.getInstance();
+        liveShipLevel = game == null || liveShip == null ? null : game.level;
     }
 
     public static void receiveClock(long ticks) {
@@ -131,6 +140,7 @@ public final class ClientOrbitalState {
         SHIPS.clear();
         PLANS.clear();
         liveShip = null;
+        liveShipLevel = null;
         system = OrbitalSystem.legacy();
         orbitTicks = 0;
         hasClock = false;

@@ -326,13 +326,15 @@ final class OrbitalMapScreen extends Screen {
     }
 
     private void refresh(boolean changed) {
-        if (lastLevel != minecraft.level) {
-            scene.resetShipMotion();
-            lastLevel = minecraft.level;
-        }
         var system = ClientOrbitalState.system();
         var stored = ClientOrbitalState.ships();
         var live = ClientOrbitalState.liveShip();
+        // The last sample from the departure level can still be visible when the level changes.
+        var sampleLevel = live == null ? minecraft.level : ClientOrbitalState.liveShipLevel();
+        if (lastLevel != sampleLevel) {
+            scene.resetShipMotion();
+            lastLevel = sampleLevel;
+        }
         var contacts = OrbitalRegionClient.contacts(minecraft.level);
         boolean remoteControl = RemoteControlClient.supported();
         boolean shipsChanged = !lastShips.equals(stored) || lastLiveShip != live || lastContacts != contacts;
