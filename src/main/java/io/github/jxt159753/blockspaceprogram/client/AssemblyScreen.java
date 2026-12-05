@@ -968,6 +968,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             int slot = slotAt(x, y);
             if (slot >= 0) {
                 stopInsertion();
+                var previousItem = selectedStack().getItem();
                 selectedSlot = slot;
                 sourceIndex = 0;
                 turns = 0;
@@ -975,9 +976,14 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                 if (part != null) {
                     hullTools = false;
                     stackMode = part.connectors().stream().anyMatch(connector -> connector.kind().isStack());
-                } else if (selectedStack().getItem() instanceof BlockItem) {
+                } else if (selectedStack().getItem() instanceof BlockItem blockItem) {
                     hullTools = true;
                     blockOperation = Operation.PLACE;
+                    var block = blockItem.getBlock();
+                    if (blockItem != previousItem && (block == BlockSpaceProgram.COMBUSTION_CHAMBER.get()
+                            || block == BlockSpaceProgram.NOZZLE_SEGMENT.get())) {
+                        blockDirection = Direction.DOWN;
+                    }
                 }
                 updateBlueprintButtons();
                 return true;
