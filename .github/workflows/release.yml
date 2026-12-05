@@ -118,6 +118,7 @@ jobs:
         id: modrinth
         shell: bash
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
           MODRINTH_PROJECT_ID: ${{ steps.release.outputs.project_id }}
           VERSION: ${{ steps.release.outputs.version }}
@@ -132,6 +133,10 @@ jobs:
 
           notes="$RUNNER_TEMP/release-notes.md"
           filename=$(basename "$JAR")
+          hash=$(sha512sum "$JAR" | cut -d ' ' -f 1)
+          github_notes="$RUNNER_TEMP/modrinth-github-notes.md"
+          gh release view "$GITHUB_REF_NAME" --json body --jq .body > "$github_notes"
+          existing_id=$(sed -nE 's/^<!-- Modrinth version ID: ([A-Za-z0-9]{8}) -->$/\1/p' "$github_notes")
 
           modrinth_api() {
             curl --silent --show-error --user-agent "$GITHUB_REPOSITORY (GitHub Actions)" \
@@ -140,18 +145,23 @@ jobs:
 
           api=https://api.modrinth.com/v2
           response="$RUNNER_TEMP/modrinth-version.json"
-          status=$(modrinth_api --output "$response" --write-out '%{http_code}' \
-            "$api/project/$MODRINTH_PROJECT_ID/version/$VERSION")
+          version_url="$api/project/$MODRINTH_PROJECT_ID/version/$VERSION"
+          if [[ -n "$existing_id" ]]; then
+            version_url="$api/version/$existing_id"
+          fi
+          status=$(modrinth_api --output "$response" --write-out '%{http_code}' "$version_url")
+          if [[ "$status" == 404 && -z "$existing_id" ]]; then
+            # The project lookup can return 404 for a version that exists.
+            status=$(modrinth_api --output "$response" --write-out '%{http_code}' \
+              "$api/version_file/$hash?algorithm=sha512")
+          fi
           case "$status" in
-            200)
-              hash=$(sha512sum "$JAR" | cut -d ' ' -f 1)
-              if ! jq -e --arg hash "$hash" --arg filename "$filename" \
-                'any(.files[]; .primary and .filename == $filename and .hashes.sha512 == $hash)' "$response" >/dev/null; then
-                echo "::error::The existing Modrinth version contains a different JAR."
+            200) ;;
+            404)
+              if [[ -n "$existing_id" ]]; then
+                echo "::error::The recorded Modrinth version $existing_id is unavailable."
                 exit 1
               fi
-              ;;
-            404)
               payload="$RUNNER_TEMP/modrinth-upload.json"
               jq -n --arg project "$MODRINTH_PROJECT_ID" --arg name "$RELEASE_TITLE" --arg version "$VERSION" \
                 --arg type "$RELEASE_TYPE" --rawfile changelog "$notes" '{
@@ -178,7 +188,20 @@ jobs:
               ;;
             *) echo "::error::Reading the Modrinth version failed (HTTP $status)."; exit 1 ;;
           esac
-          jq -er '"Modrinth version ID: " + .id' "$response"
+          if ! jq -e --arg project "$MODRINTH_PROJECT_ID" --arg version "$VERSION" \
+            --arg type "$RELEASE_TYPE" --arg hash "$hash" --arg filename "$filename" '
+              .project_id == $project and .version_number == $version and .version_type == $type
+              and any(.files[]; .primary and .filename == $filename and .hashes.sha512 == $hash)
+            ' "$response" >/dev/null; then
+            echo "::error::The Modrinth version or JAR does not match this release."
+            exit 1
+          fi
+          version_id=$(jq -er '.id | select(test("^[A-Za-z0-9]{8}$"))' "$response")
+          echo "Modrinth version ID: $version_id"
+          if [[ -z "$existing_id" ]]; then
+            printf '\n<!-- Modrinth version ID: %s -->\n' "$version_id" >> "$github_notes"
+            gh release edit "$GITHUB_REF_NAME" --notes-file "$github_notes"
+          fi
 
       - name: Upload the JAR to CurseForge
         if: ${{ !cancelled() && steps.github_release.outcome == 'success' }}

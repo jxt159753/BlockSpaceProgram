@@ -26,7 +26,7 @@ git push origin refs/tags/v0.1.0
 
 推送 `v<版本>` 标签触发 GitHub Actions 的 **Release** 工作流。标签必须等于 `v` 加 `mod_version`。工作流运行 `./gradlew build`，把同一个 JAR 附到 GitHub Release 草稿，并分别上传到 Modrinth 和 CurseForge。Modrinth 上传成功后，工作流公开 GitHub Release。GitHub 将 alpha 和 beta 标为预发行版。CurseForge 接收文件后可能还需要审核。
 
-如果发布中断，先查看 Actions 日志和各平台版本。重新运行相同标签的工作流时，会核对已有的 GitHub 和 Modrinth 文件，并跳过已记录文件 ID 的 CurseForge 上传。如果 CurseForge 上传超时或返回了文件 ID 但记录失败，先在作者后台核对该文件，再决定是否重试。
+如果发布中断，先查看 Actions 日志和各平台版本。重新运行相同标签的工作流时，会用记录的版本 ID 或 JAR 哈希核对 Modrinth 版本，并跳过已记录文件 ID 的 CurseForge 上传。如果 CurseForge 上传超时或返回了文件 ID 但记录失败，先在作者后台核对该文件，再决定是否重试。
 
 ## 发布后核对
 
