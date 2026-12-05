@@ -48,7 +48,9 @@ void main() {
         float elevation = clamp(dot(direction, PilotUp), -1.0, 1.0);
 
         float upLength = length(PilotUp.xz);
-        background = elevation >= 0.0 ? SKY : GROUND;
+        if (elevation < 0.0) {
+            background = GROUND;
+        }
         if (upLength > 0.0001) {
             // In axes aligned to the projected up vector, the horizon is half an ellipse.
             vec2 axis = PilotUp.xz / upLength;
@@ -62,18 +64,24 @@ void main() {
             vec2 heading = vec2(dot(direction, PilotNorth), dot(direction, PilotEast));
             if (dot(heading, heading) > 0.000001 && abs(distance) < 3.0) {
                 float tick = round(atan(heading.y, heading.x) / TEN_DEGREES);
-                float length = mod(tick, 3.0) == 0.0 ? 2.5 : 1.5;
+                float halfLength = 1.5;
+                if (mod(tick, 3.0) == 0.0) {
+                    halfLength = 2.5;
+                }
                 grid = 0.5 * stroke(meridianDistance(tick * TEN_DEGREES, direction, disk, depth))
-                        * (1.0 - smoothstep(length - 0.5, length + 0.5, abs(distance)));
+                        * (1.0 - smoothstep(halfLength - 0.5, halfLength + 0.5, abs(distance)));
             }
         }
 
         float latitude = round(asin(elevation) / TEN_DEGREES);
         if (latitude != 0.0 && abs(latitude) < 9.0) {
-            bool major = mod(latitude, 3.0) == 0.0;
             float distance = gridDistance(PilotUp, direction, disk, depth, sin(latitude * TEN_DEGREES));
-            float opacity = major ? 0.5 : 0.25;
-            grid = max(grid, opacity * stroke(distance * (major ? 0.85 : 1.0)));
+            float opacity = 0.25;
+            if (mod(latitude, 3.0) == 0.0) {
+                opacity = 0.5;
+                distance *= 0.85;
+            }
+            grid = max(grid, opacity * stroke(distance));
         }
         vec2 heading = vec2(dot(direction, PilotNorth), dot(direction, PilotEast));
         if (dot(heading, heading) > 0.000001) {
