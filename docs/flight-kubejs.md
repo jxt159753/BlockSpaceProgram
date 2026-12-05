@@ -107,9 +107,9 @@ NativeEvents.onEvent(BspShipRemoteControlEvent, event => {
 
 ## 飞船删除事件
 
-扳手和轨道地图确认删除后，或管理员执行 `/bsp_ship remove` 时，服务端主线程在移除飞船前发出 `assembly.ShipRemoveEvent`。`shipId()` 返回飞船 UUID。`operator()` 返回操作的 `ServerPlayer`，控制台等非玩家来源返回 `null`。`source()` 返回 `WRENCH`、`MAP` 或 `COMMAND`。
+扳手和轨道地图确认删除后，或管理员执行 `/bsp_ship remove` 时，服务端主线程在移除飞船前发出 `assembly.ShipRemoveEvent`。飞船掉出世界时，服务端先救出乘员，再发出此事件。`shipId()` 返回飞船 UUID。`operator()` 返回操作的 `ServerPlayer`，控制台和自动移除返回 `null`。`source()` 返回 `WRENCH`、`MAP`、`COMMAND` 或 `OUT_OF_WORLD`。
 
-调用 `setCanceled(true)` 可以保留飞船、轨道记录和排队的机动。操作者会看到删除已取消的提示。下例用玩家标签限制删除。
+调用 `setCanceled(true)` 可以保留飞船、轨道记录和排队的机动。坠毁时已经救出的乘员留在安全位置。有操作者时，操作者会看到删除已取消的提示。下例用玩家标签限制删除。
 
 ```js
 const BspShipRemoveEvent = Java.loadClass('io.github.jxt159753.blockspaceprogram.assembly.ShipRemoveEvent')

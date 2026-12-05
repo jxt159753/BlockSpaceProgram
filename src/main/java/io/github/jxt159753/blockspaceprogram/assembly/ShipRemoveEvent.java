@@ -22,7 +22,7 @@ public final class ShipRemoveEvent extends Event implements ICancellableEvent {
         return shipId;
     }
 
-    /** Null for console and other non-player command sources. */
+    /** Null for console and automatic removals. */
     @Nullable
     public ServerPlayer operator() {
         return operator;
@@ -33,6 +33,6 @@ public final class ShipRemoveEvent extends Event implements ICancellableEvent {
     }
 
     public enum Source {
-        WRENCH, MAP, COMMAND
+        WRENCH, MAP, COMMAND, OUT_OF_WORLD
     }
 }

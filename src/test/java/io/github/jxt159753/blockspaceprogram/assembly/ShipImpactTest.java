@@ -110,4 +110,54 @@ public class ShipImpactTest {
         var obstacle = new Box(0.62, -1, 0.62, 1, 0, 1);
         assertNull(probe.nearestFace(obstacle, List.of(obstacle)));
     }
+
+    @Test
+    public void sweepFindsAThinFloorEvenWhenBothEndPosesAreClear() {
+        var sweep = new ShipImpact.Sweep(new Vector3d(0, 2, 0), new Quaterniond(), new Vector3d(0, -10, 0));
+        var slab = new Box(0, -0.5, 0, 1, 0, 1);
+        assertTrue(sweep.select(CELL).intersects(slab));
+        var hit = sweep.hit(slab, 1);
+        assertNotNull(hit);
+        assertEquals(0.2, hit.time(), 1e-9);
+        assertEquals(0, hit.contact().point().y(), 1e-9);
+        assertEquals(1, hit.contact().normal().y(), 1e-9);
+        assertNull(sweep.hit(slab, 0.19));
+    }
+
+    @Test
+    public void sweepPreservesTangentialMotionAcrossFlatTerrain() {
+        var sweep = new ShipImpact.Sweep(new Vector3d(0, -0.002, 0), new Quaterniond(), new Vector3d(4, 0, 0));
+        var nextFloor = new Box(1, -1, 0, 2, 0, 1);
+        sweep.select(CELL);
+        assertNull(sweep.hit(nextFloor, 1));
+        var step = new Box(2, 0, 0, 3, 0.5, 1);
+        var hit = sweep.hit(step, 1);
+        assertNotNull(hit);
+        assertEquals(0.25, hit.time(), 1e-9);
+        assertEquals(-1, hit.contact().normal().x(), 1e-9);
+    }
+
+    @Test
+    public void sweepRejectsTerrainInTheEmptyCornerOfARotatedCollisionBox() {
+        var sweep = new ShipImpact.Sweep(new Vector3d(0, 2, 0), new Quaterniond().rotateY(Math.PI / 4),
+                new Vector3d(0, -4, 0));
+        var obstacle = new Box(0.62, -1, 0.62, 1, 0, 1);
+        assertTrue(sweep.select(new Box(-0.5, 0, -0.5, 0.5, 1, 0.5)).intersects(obstacle));
+        assertNull(sweep.hit(obstacle, 1));
+        assertNotNull(sweep.hit(new Box(0.3, -1, 0.3, 1, 0, 1), 1));
+    }
+
+    @Test
+    public void aSlightStartingOverlapOnlyStopsMotionIntoTheSurface() {
+        var start = new Vector3d(0, -0.002, 0);
+        var down = new ShipImpact.Sweep(start, new Quaterniond(), new Vector3d(0, -1, 0));
+        down.select(CELL);
+        var hit = down.hit(FLOOR, 1);
+        assertNotNull(hit);
+        assertEquals(0, hit.time(), 1e-9);
+        assertEquals(0.002, hit.initialOverlap(), 1e-9);
+        var up = new ShipImpact.Sweep(start, new Quaterniond(), new Vector3d(0, 1, 0));
+        up.select(CELL);
+        assertNull(up.hit(FLOOR, 1));
+    }
 }

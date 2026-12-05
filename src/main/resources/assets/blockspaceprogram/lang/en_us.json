@@ -525,6 +525,7 @@
   "flight.blockspaceprogram.no_free_seat": "No free seat is available on this ship.",
   "flight.blockspaceprogram.control_reference_lost": "Control reference lost. The pilot's seat now controls the flight axes.",
   "flight.blockspaceprogram.no_safe_exit": "No safe place to dismount within 8 blocks of the hull.",
+  "flight.blockspaceprogram.ship_crashed": "Your ship crashed. You were moved to safety.",
   "assembly.blockspaceprogram.disassemble_confirm": "Right-click the ship again within 3 seconds to dismantle it.",
   "assembly.blockspaceprogram.disassemble_dimension": "Disassembly is available on celestial bodies only.",
   "assembly.blockspaceprogram.disassemble_staging": "Wait for the current staging action to finish.",

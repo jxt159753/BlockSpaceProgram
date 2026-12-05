@@ -525,6 +525,7 @@
   "flight.blockspaceprogram.no_free_seat": "这艘飞船没有可用的空座。",
   "flight.blockspaceprogram.control_reference_lost": "控制参考已失效，已恢复使用驾驶员的座椅。",
   "flight.blockspaceprogram.no_safe_exit": "船体外 8 格内没有安全的离座位置。",
+  "flight.blockspaceprogram.ship_crashed": "飞船坠毁，已将你转移到安全位置。",
   "assembly.blockspaceprogram.disassemble_confirm": "在 3 秒内再次右击同一艘飞船确认拆回。",
   "assembly.blockspaceprogram.disassemble_dimension": "只能在天体维度内拆回飞船。",
   "assembly.blockspaceprogram.disassemble_staging": "请等当前分级动作完成。",
