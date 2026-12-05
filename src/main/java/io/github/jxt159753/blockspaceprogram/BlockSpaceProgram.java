@@ -273,7 +273,7 @@ public final class BlockSpaceProgram {
 
     static {
         registerPartBlockItem(COMMAND_SEAT, 2);
-        registerPartBlockItem(PROBE_CORE, 3);
+        registerPartBlockItem(PROBE_CORE, 4);
         registerPartBlockItem(BATTERY, 2);
         registerPartBlockItem(SOLAR_PANEL, 2);
         registerPartBlockItem(RADIOISOTOPE_GENERATOR, 2);

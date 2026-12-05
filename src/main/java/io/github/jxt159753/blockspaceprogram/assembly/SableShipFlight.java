@@ -10,6 +10,7 @@ import dev.ryanhcode.sable.companion.math.Pose3d;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
 import dev.ryanhcode.sable.mixinterface.clip_overwrite.ClipContextExtension;
 import dev.ryanhcode.sable.mixinterface.entity.entity_sublevel_collision.EntityMovementExtension;
+import dev.ryanhcode.sable.mixinterface.player_freezing.PlayerFreezeExtension;
 import dev.ryanhcode.sable.neoforge.event.ForgeSablePostPhysicsTickEvent;
 import dev.ryanhcode.sable.neoforge.event.ForgeSablePrePhysicsTickEvent;
 import dev.ryanhcode.sable.neoforge.event.ForgeSableSubLevelContainerReadyEvent;
@@ -127,6 +128,7 @@ public final class SableShipFlight implements ShipFlightControl {
     private static ToLongFunction<MinecraftServer> orbitClock = MinecraftServer::getTickCount;
     private static BiFunction<AssembledShipEntity, UUID, RendezvousTarget> orbitalTarget = (ship, id) -> null;
     private static ShipSunlight sunlight = (ship, center, seconds) -> null;
+    @Nullable private static ProbeControlRequest probeControlRequest;
 
     private final AssembledShipEntity ship;
     private final ShipCollisionBody body;
@@ -264,6 +266,15 @@ public final class SableShipFlight implements ShipFlightControl {
 
     public static void setSunlightResolver(ShipSunlight resolver) {
         sunlight = resolver;
+    }
+
+    public static void setProbeControlRequest(ProbeControlRequest request) {
+        probeControlRequest = request;
+    }
+
+    @FunctionalInterface
+    public interface ProbeControlRequest {
+        void request(ServerPlayer player, AssembledShipEntity ship, BlockPos clickedHull);
     }
 
     private void applyDamage() {
@@ -460,10 +471,21 @@ public final class SableShipFlight implements ShipFlightControl {
             seat = ship.closestAvailableSeat(hit.getLocation().subtract(plotPosition()));
         }
         if (seat == null) {
-            player.displayClientMessage(Component.translatable("flight.blockspaceprogram.no_free_seat"), true);
+            var design = ship.design();
+            if (probeControlRequest != null && design != null && design.hasWorkingProbeCore(ship.damagedParts())) {
+                probeControlRequest.request(player, ship, pos);
+            } else {
+                player.displayClientMessage(Component.translatable("flight.blockspaceprogram.no_free_seat"), true);
+            }
             return InteractionResult.CONSUME;
         }
         return ship.boardSeat(player, seat, true);
+    }
+
+    public boolean canReachHull(ServerPlayer player, BlockPos pos) {
+        // Sable handles the plot transformation in the vanilla block reach check.
+        return player.serverLevel() == ship.level() && state.hull().containsKey(pos.subtract(body.plotOrigin()))
+                && player.canInteractWithBlock(pos, 0);
     }
 
     static void discardSavedBody(ServerLevel level, UUID bodyId, UUID shipId) {
@@ -713,6 +735,10 @@ public final class SableShipFlight implements ShipFlightControl {
 
     public static void clearTracking(ServerPlayer player) {
         ((EntityMovementExtension) player).sable$setTrackingSubLevel(null);
+    }
+
+    public static void clearPendingPlotTeleport(ServerPlayer player) {
+        ((PlayerFreezeExtension) player).sable$freezeTo(null, null);
     }
 
     private Vec3 seatPosition(ServerPlayer player, ShipSeat seat) {
