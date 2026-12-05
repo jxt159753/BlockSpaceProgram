@@ -62,6 +62,7 @@ import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.navigation.ScreenDirection;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -105,6 +106,7 @@ final class OrbitalMapScreen extends Screen {
     @Nullable private OrbitalMapShip lastLiveShip;
     @Nullable private RegionContacts lastContacts;
     @Nullable private OrbitalSystem lastSystem;
+    @Nullable private ClientLevel lastLevel;
     private double lastForecast = Double.NEGATIVE_INFINITY;
     private Rect mapBounds;
     private int panelLeft;
@@ -324,6 +326,10 @@ final class OrbitalMapScreen extends Screen {
     }
 
     private void refresh(boolean changed) {
+        if (lastLevel != minecraft.level) {
+            scene.resetShipMotion();
+            lastLevel = minecraft.level;
+        }
         var system = ClientOrbitalState.system();
         var stored = ClientOrbitalState.ships();
         var live = ClientOrbitalState.liveShip();
