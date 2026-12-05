@@ -205,13 +205,14 @@ jobs:
           fi
 
           metadata="$RUNNER_TEMP/curseforge-upload.json"
+          # CurseForge IDs for Minecraft 1.21.1, NeoForge, Client and Server.
           jq -n --arg name "$RELEASE_TITLE" --arg type "$RELEASE_TYPE" \
             --rawfile changelog "$RUNNER_TEMP/release-notes.md" '{
               displayName: $name,
               releaseType: $type,
               changelog: $changelog,
               changelogType: "markdown",
-              gameVersionNames: ["1.21.1", "NeoForge"],
+              gameVersions: [11779, 10150, 9638, 9639],
               relations: {projects: [
                 {slug: "sable", type: "optionalDependency"},
                 {slug: "cc-tweaked", type: "optionalDependency"},
