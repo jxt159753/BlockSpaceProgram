@@ -129,7 +129,7 @@
   "tooltip.blockspaceprogram.radioisotope_generator.usage.1": "装在船体上。",
   "tooltip.blockspaceprogram.radioisotope_generator.usage.2": "加装电池可储存多余的电量。",
   "tooltip.blockspaceprogram.combustion_chamber": "接上喷管段，为拼装发动机提供推力。",
-  "tooltip.blockspaceprogram.combustion_chamber.usage.1": "放置时燃烧室的喷口朝向你。",
+  "tooltip.blockspaceprogram.combustion_chamber.usage.1": "放置时喷口默认朝下。用造船扳手可以旋转喷口。",
   "tooltip.blockspaceprogram.combustion_chamber.usage.2": "将第一段喷管紧贴燃烧室的喷口。",
   "tooltip.blockspaceprogram.nozzle_segment": "为发动机拼出喷口，段数增加可提高真空比冲。",
   "tooltip.blockspaceprogram.nozzle_segment.usage.1": "将第一段喷管紧贴燃烧室的喷口。",
