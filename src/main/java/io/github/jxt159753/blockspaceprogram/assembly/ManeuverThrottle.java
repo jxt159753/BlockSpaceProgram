@@ -54,6 +54,7 @@ public final class ManeuverThrottle {
 
     void clearGuidance() {
         guidance = null;
+        takeManualControl();
     }
 
     void cancel() {
@@ -61,8 +62,20 @@ public final class ManeuverThrottle {
             outcome = Phase.CANCELLED;
             usedAutomaticIgnition = true;
         }
+        takeManualControl();
+    }
+
+    void takeManualControl() {
         automaticBurn = false;
         waitingForAlignment = false;
+    }
+
+    boolean cancelAutomaticBurn() {
+        if (!automaticBurn) {
+            return false;
+        }
+        cancel();
+        return true;
     }
 
     void record(long endTick, Vector3dc deltaV) {
@@ -81,8 +94,8 @@ public final class ManeuverThrottle {
         return remaining;
     }
 
-    boolean needsThrustEstimate(boolean selected, double requested) {
-        return selected && requested > 0 || guidance != null && guidance.automatic() && !usedAutomaticIgnition;
+    boolean needsThrustEstimate(boolean selected) {
+        return selected && outcome != Phase.COMPLETE || guidance != null && guidance.automatic() && !usedAutomaticIgnition;
     }
 
     Decision update(long gameTick, long orbitTick, boolean warping, boolean pilotPresent, boolean selected,
@@ -99,10 +112,10 @@ public final class ManeuverThrottle {
         boolean fresh = pilotPresent && guidance != null && gameTick - receivedAt < TICKS_PER_SECOND
                 && orbitTick - guidance.sampleTick() <= TICKS_PER_SECOND;
         boolean manualRequest = selected && requested > 0 && enginesOn;
-        if (!fresh && selected && (manualRequest || automaticBurn)) {
+        if (selected && (guidance == null || !fresh && (manualRequest || automaticBurn || outcome == Phase.INTERRUPTED))) {
             outcome = Phase.INTERRUPTED;
             usedAutomaticIgnition = true;
-            automaticBurn = false;
+            takeManualControl();
             return Decision.stop(outcome);
         }
         if (guidance == null) {
@@ -139,7 +152,7 @@ public final class ManeuverThrottle {
         }
         if (!selected || warping || requested <= 0 || !enginesOn || !fresh) {
             if (phase == Phase.NONE && selected) {
-                phase = Phase.READY;
+                phase = !enginesOn ? Phase.ENGINES_OFF : maxAcceleration > 0 ? Phase.READY : Phase.NO_THRUST;
             }
             if (automaticBurn && !enginesOn) {
                 phase = Phase.ENGINES_OFF;
@@ -155,6 +168,9 @@ public final class ManeuverThrottle {
         }
         outcome = Phase.NONE;
         if (automaticBurn && residual.length() > tolerance(guidance.nodeDeltaV())) {
+            if (!(maxAcceleration > 0)) {
+                return Decision.coast(Phase.NO_THRUST);
+            }
             waitingForAlignment = angle > (waitingForAlignment ? ignitionAngle : burnAngle);
             if (waitingForAlignment) {
                 return Decision.coast(Phase.ALIGNING);
@@ -189,11 +205,14 @@ public final class ManeuverThrottle {
         if (now >= guidance.nodeSeconds() || crossedInWarp && now >= guidance.ignitionSeconds()) {
             return Phase.MISSED;
         }
-        if (!(now >= guidance.ignitionSeconds()) || !fresh || !(maxAcceleration > 0)) {
+        if (!(now >= guidance.ignitionSeconds()) || !fresh) {
             return Phase.WAITING;
         }
         if (!enginesOn) {
             return Phase.ENGINES_OFF;
+        }
+        if (!(maxAcceleration > 0)) {
+            return Phase.NO_THRUST;
         }
         return angle <= ignitionAngle ? Phase.BURNING : Phase.ALIGNING;
     }
@@ -204,7 +223,7 @@ public final class ManeuverThrottle {
             return new Burn(0, Phase.COMPLETE);
         }
         if (!(maxAcceleration > 0)) {
-            return new Burn(0, Phase.READY);
+            return new Burn(0, Phase.NO_THRUST);
         }
         double taperDeltaV = maxAcceleration * TAPER_SECONDS;
         // Aim below the cutoff so the throttle reaches it instead of approaching it asymptotically.
@@ -228,7 +247,8 @@ public final class ManeuverThrottle {
     }
 
     public enum Phase {
-        NONE, READY, WAITING, ALIGNING, ENGINES_OFF, BURNING, TAPERING, COMPLETE, INTERRUPTED, MISSED, CANCELLED;
+        NONE, READY, WAITING, ALIGNING, ENGINES_OFF, BURNING, TAPERING, COMPLETE, INTERRUPTED, MISSED, CANCELLED,
+        NO_THRUST;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);

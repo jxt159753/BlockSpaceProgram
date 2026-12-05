@@ -2,6 +2,7 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.assembly.ManeuverThrottle.Guidance;
 import io.github.jxt159753.blockspaceprogram.assembly.ManeuverThrottle.Phase;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.ThrottleMode;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.junit.Test;
@@ -73,6 +74,130 @@ public class ManeuverThrottleTest {
                 offAxis, ACCELERATION, IGNITION_ANGLE, BURN_ANGLE);
         assertEquals(Phase.INTERRUPTED, expired.phase());
         assertTrue(expired.clearThrottle());
+        var controls = new ShipFlightControls();
+        controls.engageManeuverThrottle(0.3);
+        assertTrue(controls.applyManeuverThrottle(expired));
+        assertEquals(ThrottleMode.MANUAL, controls.throttleMode());
+        assertEquals(0, controls.pilotThrottle(), 0);
+    }
+
+    @Test
+    public void clearingGuidanceReleasesManeuverModeAtZeroAndLetsThePilotAddThrottle() {
+        var controller = new ManeuverThrottle();
+        var controls = new ShipFlightControls();
+        controller.accept(sample(1_200, 60, 60, true), 1_200);
+        controls.applyManeuverThrottle(update(controller, 1_200, false, 0, 0));
+
+        controller.clearGuidance();
+        assertNull(controller.direction());
+        assertTrue(controls.releaseManeuverThrottle());
+        assertEquals(ThrottleMode.MANUAL, controls.throttleMode());
+        assertEquals(0, controls.throttle(), 0);
+        assertEquals(0, controls.pilotThrottle(), 0);
+        assertFalse(controls.releaseManeuverThrottle());
+
+        controls.tickPilot(0, 1, 0, 0.05, 0.01, 0.25, 0.5);
+        assertEquals(0.01, controls.resolveThrottle(0, 0, 0, 0, 0), 0);
+        assertFalse(update(controller, 1_201, false, 0.01, 0).ignite());
+    }
+
+    @Test
+    public void selectedManeuverWithoutGuidanceDisengagesEvenAtZeroThrottle() {
+        var controller = new ManeuverThrottle();
+        var controls = new ShipFlightControls();
+        controls.engageManeuverThrottle(0);
+        assertTrue(controls.applyManeuverThrottle(update(controller, 1_200, true, 0, 0)));
+        assertEquals(ThrottleMode.MANUAL, controls.throttleMode());
+    }
+
+    @Test
+    public void pilotThrottleTakesOverAlignmentButKeepsTaperAndCutoff() {
+        for (double request : new double[] {1, 0.25}) {
+            var controller = new ManeuverThrottle();
+            controller.accept(sample(1_200, 60, 60, true), 1_200);
+            assertTrue(update(controller, 1_200, false, 0, 0).ignite());
+            assertEquals(Phase.ALIGNING, update(controller, 1_201, true, 1, 10).phase());
+
+            controller.takeManualControl();
+            var burning = update(controller, 1_202, true, request, 10);
+            assertEquals(Phase.BURNING, burning.phase());
+            assertEquals(request, burning.throttle(), 0);
+            var near = 0.6 + request * 0.5;
+            controller.accept(sample(1_203, 60, near, false), 1_203);
+            var tapering = update(controller, 1_203, true, request, 10);
+            assertEquals(Phase.TAPERING, tapering.phase());
+            assertTrue(tapering.throttle() < request);
+            controller.accept(sample(1_204, 60, 0.5, false), 1_204);
+            var complete = update(controller, 1_204, true, request, 10);
+            assertEquals(Phase.COMPLETE, complete.phase());
+            assertTrue(complete.clearThrottle());
+        }
+    }
+
+    @Test
+    public void attitudeCancellationStopsAutomaticThrustAndLetsThePilotResume() {
+        var controller = new ManeuverThrottle();
+        var controls = new ShipFlightControls();
+        controller.accept(sample(1_200, 60, 60, true), 1_200);
+        controls.applyManeuverThrottle(update(controller, 1_200, false, 0, 0));
+        controls.cancelAutomaticManeuver(controller);
+        assertEquals(ThrottleMode.MANEUVER, controls.throttleMode());
+        assertEquals(0, controls.pilotThrottle(), 0);
+        assertEquals(0, controls.throttle(), 0);
+        assertEquals(Phase.CANCELLED, update(controller, 1_201, true, 0, 10).phase());
+
+        controls.tickPilot(0, 1, 0, 0.05, 0.01, 0.25, 0.5);
+        var resumed = update(controller, 1_202, true, controls.pilotThrottle(), 10);
+        assertEquals(Phase.BURNING, resumed.phase());
+        assertEquals(0.01, resumed.throttle(), 0);
+        assertFalse(resumed.ignite());
+    }
+
+    @Test
+    public void unavailableThrustReplacesReadyAndAlignmentWithoutCancellingTheBurn() {
+        var controller = new ManeuverThrottle();
+        controller.accept(sample(1_200, 60, 60, true), 1_200);
+        var unavailable = update(controller, 1_200, false, 0, 10, 0);
+        assertEquals(Phase.NO_THRUST, unavailable.phase());
+        assertFalse(unavailable.ignite());
+        assertTrue(update(controller, 1_201, false, 0, 0).ignite());
+        assertEquals(Phase.NO_THRUST, update(controller, 1_202, true, 1, 10, 0).phase());
+        assertEquals(Phase.BURNING, update(controller, 1_203, true, 1, 0).phase());
+
+        var manual = new ManeuverThrottle();
+        manual.accept(sample(1_200, 60, 60, false), 1_200);
+        assertEquals(Phase.NO_THRUST, update(manual, 1_200, true, 0, 0, 0).phase());
+        var requested = update(manual, 1_201, true, 1, 0, 0);
+        assertEquals(Phase.NO_THRUST, requested.phase());
+        assertEquals(0, requested.throttle(), 0);
+        assertFalse(requested.clearThrottle());
+    }
+
+    @Test
+    public void automaticBurnResumesAfterStagingWithThePreviousImpulseHistory() {
+        var controller = new ManeuverThrottle();
+        var before = new ShipFlightControls();
+        controller.accept(new Guidance(UP, new Vector3d(UP).mul(60), 1_200, 60, 60.05, 60, true), 1_200);
+        before.applyManeuverThrottle(update(controller, 1_200, false, 0, 0));
+        controller.record(1_201, new Vector3d(UP).mul(30));
+        var dry = update(controller, 1_201, true, before.pilotThrottle(), 0, 0);
+        before.applyManeuverThrottle(dry);
+        assertEquals(Phase.NO_THRUST, dry.phase());
+        assertEquals(30, controller.remaining(), 0);
+
+        var after = new ShipFlightControls();
+        after.inheritManeuverThrottle(before);
+        assertEquals(ThrottleMode.MANEUVER, after.throttleMode());
+        assertEquals(1, after.pilotThrottle(), 0);
+        var resumed = update(controller, 1_202, true, after.pilotThrottle(), 0);
+        after.applyManeuverThrottle(resumed);
+        assertEquals(Phase.BURNING, resumed.phase());
+        assertFalse(resumed.ignite());
+        assertEquals(30, controller.remaining(), 0);
+        controller.record(1_203, new Vector3d(UP).mul(29.5));
+        var complete = update(controller, 1_203, true, after.pilotThrottle(), 0);
+        assertEquals(Phase.COMPLETE, complete.phase());
+        assertEquals(0.5, controller.remaining(), 0);
     }
 
     @Test
@@ -156,8 +281,13 @@ public class ManeuverThrottleTest {
 
     private static ManeuverThrottle.Decision update(ManeuverThrottle controller, int tick, boolean selected,
             double requested, double degrees) {
+        return update(controller, tick, selected, requested, degrees, ACCELERATION);
+    }
+
+    private static ManeuverThrottle.Decision update(ManeuverThrottle controller, int tick, boolean selected,
+            double requested, double degrees, double acceleration) {
         double angle = Math.toRadians(degrees);
         return controller.update(tick, tick, false, true, selected, requested, true, false,
-                new Vector3d(Math.sin(angle), Math.cos(angle), 0), ACCELERATION, IGNITION_ANGLE, BURN_ANGLE);
+                new Vector3d(Math.sin(angle), Math.cos(angle), 0), acceleration, IGNITION_ANGLE, BURN_ANGLE);
     }
 }
