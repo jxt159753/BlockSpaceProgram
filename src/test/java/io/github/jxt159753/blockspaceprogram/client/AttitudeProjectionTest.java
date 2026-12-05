@@ -10,31 +10,34 @@ public class AttitudeProjectionTest {
 
     @Test
     public void projectsSeatForwardAndBackToTheTopAndBottom() {
-        assertProjection(new Vector3d(0, 0, -5), 0, -20, Math.PI / 2);
-        assertProjection(new Vector3d(0, 0, 5), 0, 20, Math.PI / 2);
+        assertProjection(new Vector3d(0, 0, -5), 0, -40, 0, true);
+        assertProjection(new Vector3d(0, 0, 5), 0, 40, 0, true);
     }
 
     @Test
-    public void projectsSeatRightAndLeftToTheHalfRadiusRing() {
-        assertProjection(new Vector3d(1, 0, 0), 20, 0, Math.PI / 2);
-        assertProjection(new Vector3d(-1, 0, 0), -20, 0, Math.PI / 2);
+    public void projectsSeatRightAndLeftToTheLimb() {
+        assertProjection(new Vector3d(1, 0, 0), 40, 0, 0, true);
+        assertProjection(new Vector3d(-1, 0, 0), -40, 0, 0, true);
     }
 
     @Test
     public void projectsTheNoseToTheCenterAndItsOppositeToTheRim() {
-        assertProjection(new Vector3d(0, 1, 0), 0, 0, 0);
-        assertProjection(new Vector3d(0, -1, 0), 0, 40, Math.PI);
+        assertProjection(new Vector3d(0, 1, 0), 0, 0, 1, true);
+        assertProjection(new Vector3d(0, -1, 0), 0, 40, -1, false);
     }
 
     @Test
-    public void movingTheNoseTowardSeatForwardMovesTheMarkerInward() {
-        assertProjection(new Vector3d(0, 1, -1), 0, -10, Math.PI / 4);
+    public void projectsVisibleMarkersOrthographicallyAndRearArrowsToTheNearestRim() {
+        double diagonal = 1 / Math.sqrt(2);
+        assertProjection(new Vector3d(0, 1, -1), 0, -40 * diagonal, diagonal, true);
+        assertProjection(new Vector3d(0, -1, -1), 0, -40, -diagonal, false);
     }
 
-    private static void assertProjection(Vector3d direction, double x, double y, double angle) {
+    private static void assertProjection(Vector3d direction, double x, double y, double depth, boolean visible) {
         var point = AttitudeProjection.project(direction, RADIUS);
         assertEquals(x, point.x(), 1e-9);
         assertEquals(y, point.y(), 1e-9);
-        assertEquals(angle, point.angle(), 1e-9);
+        assertEquals(depth, point.depth(), 1e-9);
+        assertEquals(visible, point.visible());
     }
 }

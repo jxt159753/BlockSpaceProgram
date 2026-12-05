@@ -4,12 +4,15 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.jxt159753.blockspaceprogram.assembly.ManeuverThrottle.Phase;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.LandingLegStatus;
 import io.github.jxt159753.blockspaceprogram.client.FlightInstrumentSnapshot.Status;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
 import static io.github.jxt159753.blockspaceprogram.client.FlightInstrumentReadouts.*;
@@ -24,7 +27,8 @@ final class ShipFlightInstruments {
     private static final int DIAL_Y = 58;
     private static final int BAR_TOP = 53;
     private static final int BAR_HEIGHT = 36;
-    private static final int LEFT_VALUE = 39;
+    private static final int COLUMN_GAP = 4;
+    private static final int COLUMN_WIDTH = (WIDTH - 2 * PAD - COLUMN_GAP) / 2;
     private static final int BACKGROUND = 0xBF142033;
     private static final int TRACK = 0xFF1B2B42;
     private static final int RCS = 0xFF69DFF7;
@@ -72,8 +76,12 @@ final class ShipFlightInstruments {
         var pilot = data.pilot();
         var maneuver = pilot == null ? null : pilot.maneuver();
         var rendezvous = data.rendezvous();
+        var navigation = navigationRows(data);
+        // Keep the ball and the flight controls anchored to the panel's lower edge as rows appear.
+        int navigationOffset = 2 * PAD + navigation.stream().mapToInt(NavigationRow::height).sum()
+                - (DIAL_Y - ShipAttitudeHud.RADIUS);
         int referenceHeight = pilot != null && pilot.reference() != null ? ROW : 0;
-        int mainHeight = BASE_HEIGHT + referenceHeight + (maneuver == null ? 0 : MANEUVER_HEIGHT);
+        int mainHeight = navigationOffset + BASE_HEIGHT + referenceHeight + (maneuver == null ? 0 : MANEUVER_HEIGHT);
         int targetHeight = rendezvous == null ? 0
                 : PAD * 2 + ROW * (1 + (rendezvous.target() == null ? 0 : 1) + (rendezvous.docking() == null ? 0 : 2));
         int mainTop = targetHeight == 0 ? 0 : targetHeight + PANEL_GAP;
@@ -91,16 +99,19 @@ final class ShipFlightInstruments {
         }
         stack.translate(0, mainTop, 0);
         panel(mainHeight);
+        drawNavigation(navigation);
+        stack.translate(0, navigationOffset, 0);
         long now = Util.getMillis();
-        drawNavigation(data);
         drawAlerts(status, 36, now);
         drawBars(data);
         drawStatus(status, 111, 124 + referenceHeight, now);
         if (pilot != null) {
             var target = rendezvous == null ? null : rendezvous.target();
-            var guidance = maneuver == null ? null : maneuver.guidance();
-            ShipAttitudeHud.render(g, DIAL_X, DIAL_Y, data.tracking(), pilot.orientation(),
-                    target, guidance == null ? null : guidance.direction());
+            var angles = ShipAttitudeHud.render(g, font, DIAL_X, DIAL_Y, data.tracking(), pilot, target);
+            if (angles != null) {
+                centered(text("attitude_values", heading(angles.heading()), signedAngle(angles.pitch()), signedAngle(angles.roll())),
+                        DIAL_X, DIAL_Y + ShipAttitudeHud.RADIUS + 4, 82, 0.74F, MAIN);
+            }
             drawPilotMode(pilot, 116);
         }
         if (maneuver != null) {
@@ -110,35 +121,74 @@ final class ShipFlightInstruments {
         stack.popPose();
     }
 
-    private void drawNavigation(FlightInstrumentSnapshot data) {
-        left(text("speed"), PAD, 6, 13, 0.72F, MUTED);
-        right(scalar(speed(data.tracking().velocity().length())), LEFT_VALUE, 5, 21, 1, MAIN);
-        left(text("meters_per_second"), LEFT_VALUE + 2, 7, 11, 0.68F, MUTED);
-        left(text(data.orbital() ? "orbital" : "surface"), PAD, 14, 45, 0.68F, MUTED);
-
-        drawDistance(text("altitude"), data.altitude(), PAD, LEFT_VALUE, 22, 21);
-        double verticalSpeed = data.tracking().verticalSpeed();
-        right(scalar(verticalSpeed(verticalSpeed)), LEFT_VALUE, 30, 34, 0.76F, MAIN);
-        if (Double.isFinite(verticalSpeed)) {
-            left(text("meters_per_second"), LEFT_VALUE + 2, 31, 11, 0.68F, MUTED);
+    private static List<NavigationRow> navigationRows(FlightInstrumentSnapshot data) {
+        var navigation = data.navigation();
+        var rows = new ArrayList<NavigationRow>(6);
+        rows.add(new NavigationRow(new Readout(text(navigation.orbital() ? "orbital_speed" : "surface_speed"),
+                speed(data.tracking().velocity().length()), "meters_per_second", null),
+                Double.isFinite(navigation.horizontalSpeed())
+                        ? new Readout(text("horizontal_speed"), speed(navigation.horizontalSpeed()), "meters_per_second", null) : null));
+        if (Double.isFinite(navigation.altitude()) || Double.isFinite(navigation.heightAboveGround())) {
+            rows.add(new NavigationRow(distanceReadout(text("altitude"), navigation.altitude(), Double.POSITIVE_INFINITY),
+                    Double.isFinite(navigation.heightAboveGround())
+                            ? distanceReadout(text("height_above_ground"), navigation.heightAboveGround(), Double.POSITIVE_INFINITY) : null));
         }
-        var apsides = data.apsides();
-        if (apsides != null) {
-            if (Double.isFinite(apsides.apoapsis())) {
-                drawDistance(Component.translatable("map.blockspaceprogram.marker_short.ap"), apsides.apoapsis(), 54, 80, 4, 16);
+        double vertical = data.tracking().verticalSpeed();
+        double acceleration = navigation.acceleration();
+        rows.add(new NavigationRow(new Readout(text("vertical_speed"), verticalSpeed(vertical),
+                Double.isFinite(vertical) ? "meters_per_second" : null, null),
+                new Readout(text("acceleration"), Double.isFinite(acceleration) ? decimal(acceleration) : "—", "g", null)));
+
+        var orbit = navigation.orbit();
+        if (orbit != null) {
+            var apoapsis = Double.isFinite(orbit.apoapsis())
+                    ? distanceReadout(Component.translatable("map.blockspaceprogram.marker_short.ap"), orbit.apoapsis(), orbit.times().apoapsis())
+                    : null;
+            var periapsis = distanceReadout(Component.translatable("map.blockspaceprogram.marker_short.pe"),
+                    orbit.periapsis(), orbit.times().periapsis());
+            rows.add(new NavigationRow(apoapsis, periapsis));
+            if (Double.isFinite(orbit.period())) {
+                rows.add(new NavigationRow(new Readout(text("inclination"), inclination(orbit.inclination()), "degrees", null),
+                        new Readout(text("period"), OrbitalMapScreen.duration(orbit.period()), null, null)));
             }
-            if (Double.isFinite(apsides.periapsis())) {
-                drawDistance(Component.translatable("map.blockspaceprogram.marker_short.pe"), apsides.periapsis(), 96, 121, 4, 16);
-            }
+        }
+        if (Double.isFinite(navigation.dynamicPressure())) {
+            rows.add(new NavigationRow(new Readout(text("dynamic_pressure"), decimal(navigation.dynamicPressure()), "kilopascals", null), null));
+        }
+        return rows;
+    }
+
+    private static Readout distanceReadout(Component label, double meters, double remaining) {
+        var value = distance(meters);
+        String unit = !Double.isFinite(meters) ? null : value.kilometers() ? "kilometers" : "meters";
+        return new Readout(label, value.number(), unit, Double.isFinite(remaining) ? apsisCountdown(remaining) : null);
+    }
+
+    private void drawNavigation(List<NavigationRow> rows) {
+        int y = PAD;
+        for (var row : rows) {
+            drawReadout(row.left(), PAD, y);
+            drawReadout(row.right(), PAD + COLUMN_WIDTH + COLUMN_GAP, y);
+            y += row.height();
         }
     }
 
-    private void drawDistance(Component label, double meters, int x, int anchor, int y, int width) {
-        var value = distance(meters);
-        left(label, x, y + 1, 13, 0.72F, MUTED);
-        right(scalar(value.number()), anchor, y, width, 0.9F, MAIN);
-        if (Double.isFinite(meters)) {
-            left(text(value.kilometers() ? "kilometers" : "meters"), anchor + 2, y + 2, 10, 0.68F, MUTED);
+    private void drawReadout(@Nullable Readout readout, int x, int y) {
+        if (readout == null) {
+            return;
+        }
+        float labelWidth = Math.min(32, font.width(readout.label()) * 0.7F);
+        left(readout.label(), x, y + 1, labelWidth, 0.7F, MUTED);
+        float valueRight = x + COLUMN_WIDTH;
+        if (readout.unit() != null) {
+            var unit = text(readout.unit());
+            float unitWidth = font.width(unit) * 0.65F;
+            valueRight -= unitWidth + 1;
+            left(unit, valueRight + 1, y + 2, unitWidth, 0.65F, MUTED);
+        }
+        right(scalar(readout.number()), valueRight, y, valueRight - x - labelWidth - 2, 0.9F, MAIN);
+        if (readout.countdown() != null) {
+            right(scalar(readout.countdown()), x + COLUMN_WIDTH, y + ROW, COLUMN_WIDTH, 0.78F, MUTED);
         }
     }
 
@@ -400,4 +450,12 @@ final class ShipFlightInstruments {
     }
 
     private record Point(float x, float y) {}
+
+    private record Readout(Component label, String number, @Nullable String unit, @Nullable String countdown) {}
+
+    private record NavigationRow(@Nullable Readout left, @Nullable Readout right) {
+        int height() {
+            return (left != null && left.countdown() != null || right != null && right.countdown() != null) ? 2 * ROW : ROW;
+        }
+    }
 }

@@ -1,6 +1,8 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
+import io.github.jxt159753.blockspaceprogram.assembly.VacuumPropulsion;
 import java.util.Locale;
+import org.joml.Vector3dc;
 
 final class FlightInstrumentReadouts {
     static final int MAIN = 0xFFE6F0FF;
@@ -31,6 +33,40 @@ final class FlightInstrumentReadouts {
             return "—";
         }
         return (metersPerSecond < 0 ? "↓" : "↑") + speed(Math.abs(metersPerSecond));
+    }
+
+    static String heading(double degrees) {
+        return String.format(Locale.ROOT, "%03d°", Math.floorMod(Math.round(degrees), 360));
+    }
+
+    static String signedAngle(double degrees) {
+        long rounded = Math.round(Math.abs(degrees));
+        return (degrees < 0 && rounded != 0 ? "−" : "+") + rounded + "°";
+    }
+
+    static String inclination(double radians) {
+        return decimal(Math.toDegrees(radians));
+    }
+
+    static String apsisCountdown(double seconds) {
+        long time = (long) seconds;
+        if (time < 3600) {
+            return String.format(Locale.ROOT, "T−%d:%02d", time / 60, time % 60);
+        }
+        String withinDay = String.format(Locale.ROOT, "%d:%02d:%02d", time / 3600 % 24, time / 60 % 60, time % 60);
+        return time < 86_400 ? "T−" + withinDay : "T−" + time / 86_400 + "d " + withinDay;
+    }
+
+    static double heightAboveGround(double originY, Vector3dc lower, Vector3dc upper, Vector3dc localUp, double groundY) {
+        // A linear function attains its minimum on a box at the corner opposite the world up vector.
+        double minX = localUp.x() >= 0 ? lower.x() : upper.x();
+        double minY = localUp.y() >= 0 ? lower.y() : upper.y();
+        double minZ = localUp.z() >= 0 ? lower.z() : upper.z();
+        return originY + localUp.dot(minX, minY, minZ) - groundY;
+    }
+
+    static double specificForce(Vector3dc acceleration, Vector3dc gravity) {
+        return acceleration.distance(gravity) / VacuumPropulsion.STANDARD_GRAVITY;
     }
 
     static String decimal(double value) {

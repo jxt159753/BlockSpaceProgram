@@ -12,11 +12,13 @@ import io.github.jxt159753.blockspaceprogram.orbit.OrbitalRegion;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalState;
 import io.github.jxt159753.blockspaceprogram.orbit.PlanetFrame;
 import java.io.IOException;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -33,6 +35,9 @@ import org.joml.Vector3dc;
 final class ShipAttitudeHud {
     static final int RADIUS = 40;
     private static final Vec3 SURFACE_UP = new Vec3(0, 1, 0);
+    private static final Vec3 SURFACE_NORTH = new Vec3(0, 0, -1);
+    private static final String[] CARDINALS = {"north", "east", "south", "west"};
+    private static final float LABEL_SCALE = 0.6F;
     private static ShaderInstance dialShader;
     private static final RenderType DIAL = RenderType.create("bsp_attitude_dial", DefaultVertexFormat.POSITION_TEX,
             VertexFormat.Mode.QUADS, 256, RenderType.CompositeState.builder()
@@ -52,12 +57,16 @@ final class ShipAttitudeHud {
                 DefaultVertexFormat.POSITION_TEX), shader -> dialShader = shader);
     }
 
-    static void render(GuiGraphics graphics, int x, int y, TrackingFrame frame, @Nullable Quaterniondc pilot,
-            @Nullable ClientRendezvous.Reading target, @Nullable Vec3 maneuver) {
+    static @Nullable AttitudeSphereFrame.Angles render(GuiGraphics graphics, Font font, int x, int y,
+            TrackingFrame tracking, FlightInstrumentSnapshot.Pilot pilot, @Nullable ClientRendezvous.Reading target) {
+        var orientation = pilot.orientation();
+        var frame = orientation == null ? null
+                : AttitudeSphereFrame.from(vector(tracking.position()), vector(tracking.northPole()), orientation);
         var matrix = graphics.pose().last().pose();
-        Vector3d localUp = pilot == null ? new Vector3d(0, 1, 0) : localDirection(pilot, frame.position().normalize());
         var dial = graphics.bufferSource().getBuffer(DIAL);
-        dialShader.safeGetUniform("PilotUp").set((float) localUp.x, (float) localUp.y, (float) localUp.z);
+        setAxis("PilotUp", frame == null ? null : frame.up());
+        setAxis("PilotNorth", frame == null ? null : frame.north());
+        setAxis("PilotEast", frame == null ? null : frame.east());
         int inset = RADIUS + 1;
         dial.addVertex(matrix, x - inset, y - inset, 0).setUv(0, 0);
         dial.addVertex(matrix, x - inset, y + inset, 0).setUv(0, 1);
@@ -65,74 +74,177 @@ final class ShipAttitudeHud {
         dial.addVertex(matrix, x + inset, y - inset, 0).setUv(1, 0);
         graphics.flush();
 
-        var icons = graphics.bufferSource().getBuffer(RenderType.gui());
-        FlightAttitudeMarkers.cross(icons, matrix, x, y, 4, FlightInstrumentReadouts.MAIN);
-        if (pilot != null) {
-            drawMarkers(icons, matrix, x, y, frame, pilot, target, maneuver);
+        var angles = frame == null ? null : frame.angles();
+        if (frame != null) {
+            drawLabels(graphics, font, x, y, frame, angles.heading());
+            graphics.flush();
         }
+        var icons = graphics.bufferSource().getBuffer(RenderType.gui());
+        if (frame != null) {
+            drawPole(icons, matrix, x, y, frame.up(), true);
+            drawPole(icons, matrix, x, y, frame.up().negate(new Vector3d()), false);
+        }
+        if (orientation != null) {
+            drawMarkers(icons, matrix, x, y, tracking, orientation, pilot, target);
+        }
+        int reticle = FlightInstrumentReadouts.AMBER;
+        graphics.fill(x - 14, y, x - 5, y + 1, reticle);
+        graphics.fill(x + 5, y, x + 14, y + 1, reticle);
+        graphics.fill(x - 1, y - 1, x + 1, y + 1, reticle);
         graphics.flush();
+        return angles;
+    }
+
+    private static void setAxis(String name, @Nullable Vector3dc axis) {
+        var uniform = dialShader.safeGetUniform(name);
+        if (axis == null) {
+            uniform.set(0F, 0F, 0F);
+        } else {
+            uniform.set((float) axis.x(), (float) axis.y(), (float) axis.z());
+        }
+    }
+
+    private static void drawLabels(GuiGraphics graphics, Font font, int x, int y, AttitudeSphereFrame frame, double heading) {
+        for (int bearing = 0; bearing < 360; bearing += 30) {
+            var label = bearing % 90 == 0
+                    ? Component.translatable("flight.blockspaceprogram.instruments.compass." + CARDINALS[bearing / 90])
+                    : Component.literal(Integer.toString(bearing));
+            var direction = frame.direction(Math.toRadians(bearing), Math.toRadians(-9));
+            drawLabel(graphics, font, x, y, direction, label, 0);
+        }
+        for (int pitch = -60; pitch <= 60; pitch += 30) {
+            if (pitch == 0) {
+                continue;
+            }
+            var label = Component.literal(pitch < 0 ? "−" + -pitch : Integer.toString(pitch));
+            var direction = frame.direction(Math.toRadians(heading), Math.toRadians(pitch));
+            drawLabel(graphics, font, x, y, direction, label, 3 + font.width(label) * LABEL_SCALE / 2);
+        }
+    }
+
+    private static void drawLabel(GuiGraphics graphics, Font font, int x, int y, Vector3dc direction, Component label,
+            float offsetX) {
+        var point = AttitudeProjection.project(direction, RADIUS);
+        int alpha = (int) Math.round(point.depth() * 255);
+        float halfWidth = font.width(label) * LABEL_SCALE / 2;
+        float halfHeight = font.lineHeight * LABEL_SCALE / 2;
+        double labelX = point.x() + offsetX;
+        // Keep the glyphs inside the circle. Very small alphas are interpreted as opaque by Font.
+        if (alpha < 4 || Math.hypot(Math.abs(labelX) + halfWidth, Math.abs(point.y()) + halfHeight) > RADIUS) {
+            return;
+        }
+        var stack = graphics.pose();
+        stack.pushPose();
+        stack.translate(x + labelX - halfWidth, y + point.y() - halfHeight, 0);
+        stack.scale(LABEL_SCALE, LABEL_SCALE, 1);
+        graphics.drawString(font, label, 0, 0, alpha << 24 | (FlightInstrumentReadouts.MAIN & 0xFFFFFF), false);
+        stack.popPose();
+    }
+
+    private static void drawPole(VertexConsumer icons, Matrix4f matrix, int x, int y, Vector3dc direction, boolean zenith) {
+        var point = AttitudeProjection.project(direction, RADIUS);
+        if (!point.visible()) {
+            return;
+        }
+        double px = x + point.x();
+        double py = y + point.y();
+        int color = withOpacity(FlightInstrumentReadouts.MAIN, 0.85 * Math.max(0, point.depth()));
+        if (zenith) {
+            FlightAttitudeMarkers.ring(icons, matrix, px, py, 2.5, color);
+        } else {
+            FlightAttitudeMarkers.line(icons, matrix, px - 2, py - 2, px + 2, py + 2, color);
+            FlightAttitudeMarkers.line(icons, matrix, px + 2, py - 2, px - 2, py + 2, color);
+        }
     }
 
     private static void drawMarkers(VertexConsumer icons, Matrix4f matrix, int x, int y, TrackingFrame frame,
-            Quaterniondc pilot, @Nullable ClientRendezvous.Reading target, @Nullable Vec3 maneuver) {
+            Quaterniondc orientation, FlightInstrumentSnapshot.Pilot pilot, @Nullable ClientRendezvous.Reading target) {
+        var mode = pilot.mode();
         var velocity = frame.velocity();
         if (velocity.lengthSqr() >= ShipFlightControls.MIN_TRACKING_SPEED_SQUARED) {
-            var local = localDirection(pilot, velocity);
-            marker(icons, matrix, x, y, local, AttitudeMode.PROGRADE, FlightAttitudeMarkers.color(AttitudeMode.PROGRADE));
-            marker(icons, matrix, x, y, local.negate(), AttitudeMode.RETROGRADE, FlightAttitudeMarkers.color(AttitudeMode.RETROGRADE));
+            var local = localDirection(orientation, velocity);
+            marker(icons, matrix, x, y, local, AttitudeMode.PROGRADE, mode);
+            marker(icons, matrix, x, y, local.negate(), AttitudeMode.RETROGRADE, mode);
         }
-        var position = frame.position();
-        var directions = FlightAttitudeDirections.from(new Vector3d(position.x, position.y, position.z),
-                new Vector3d(velocity.x, velocity.y, velocity.z));
+        var directions = FlightAttitudeDirections.from(vector(frame.position()), vector(velocity));
         if (directions != null) {
-            orbitalMarker(icons, matrix, x, y, pilot, directions.normal(), AttitudeMode.NORMAL);
-            orbitalMarker(icons, matrix, x, y, pilot, directions.antiNormal(), AttitudeMode.ANTI_NORMAL);
-            orbitalMarker(icons, matrix, x, y, pilot, directions.radialOut(), AttitudeMode.RADIAL_OUT);
-            orbitalMarker(icons, matrix, x, y, pilot, directions.radialIn(), AttitudeMode.RADIAL_IN);
+            marker(icons, matrix, x, y, orientation.transformInverse(directions.normal(), new Vector3d()), AttitudeMode.NORMAL, mode);
+            marker(icons, matrix, x, y, orientation.transformInverse(directions.antiNormal(), new Vector3d()), AttitudeMode.ANTI_NORMAL, mode);
+            marker(icons, matrix, x, y, orientation.transformInverse(directions.radialOut(), new Vector3d()), AttitudeMode.RADIAL_OUT, mode);
+            marker(icons, matrix, x, y, orientation.transformInverse(directions.radialIn(), new Vector3d()), AttitudeMode.RADIAL_IN, mode);
         }
         if (target != null) {
             var relative = target.velocity();
             if (relative.lengthSqr() >= ShipFlightControls.MIN_TRACKING_SPEED_SQUARED) {
-                var local = localDirection(pilot, relative);
-                marker(icons, matrix, x, y, local, AttitudeMode.PROGRADE, FlightAttitudeMarkers.RELATIVE);
-                marker(icons, matrix, x, y, local.negate(), AttitudeMode.TARGET_RETROGRADE, FlightAttitudeMarkers.RELATIVE);
+                var local = localDirection(orientation, relative);
+                marker(icons, matrix, x, y, AttitudeProjection.project(local, RADIUS),
+                        AttitudeMode.PROGRADE, FlightAttitudeMarkers.RELATIVE, false);
+                marker(icons, matrix, x, y, local.negate(), AttitudeMode.TARGET_RETROGRADE, mode);
             }
-            var offset = target.separation();
-            if (offset.lengthSqr() > 1e-12) {
-                var mode = AttitudeMode.POINT_AT_TARGET;
-                marker(icons, matrix, x, y, localDirection(pilot, offset), mode, FlightAttitudeMarkers.color(mode));
+            if (target.separation().lengthSqr() > 1e-12) {
+                marker(icons, matrix, x, y, localDirection(orientation, target.separation()), AttitudeMode.POINT_AT_TARGET, mode);
             }
         }
-        if (maneuver != null) {
-            var projection = AttitudeProjection.project(localDirection(pilot, maneuver), RADIUS);
-            int color = projection.angle() < Math.toRadians(5) ? FlightAttitudeMarkers.ALIGNED : FlightAttitudeMarkers.MANEUVER;
-            FlightAttitudeMarkers.draw(icons, matrix, AttitudeMode.MANEUVER, x + projection.x(), y + projection.y(), color);
+        if (pilot.dockingDirection() != null) {
+            marker(icons, matrix, x, y, localDirection(orientation, pilot.dockingDirection()), AttitudeMode.ALIGN_DOCKING_PORT, mode);
+        }
+        var guidance = pilot.maneuver() == null ? null : pilot.maneuver().guidance();
+        if (guidance != null && guidance.direction().lengthSqr() > 1e-12) {
+            var point = AttitudeProjection.project(localDirection(orientation, guidance.direction()), RADIUS);
+            int color = point.depth() > Math.cos(Math.toRadians(5)) ? FlightAttitudeMarkers.ALIGNED : FlightAttitudeMarkers.MANEUVER;
+            marker(icons, matrix, x, y, point, AttitudeMode.MANEUVER, color, true);
         }
     }
 
-    private static void orbitalMarker(VertexConsumer icons, Matrix4f matrix, int x, int y, Quaterniondc pilot,
-            Vector3dc direction, AttitudeMode mode) {
-        marker(icons, matrix, x, y, pilot.transformInverse(direction, new Vector3d()), mode, FlightAttitudeMarkers.color(mode));
+    private static void marker(VertexConsumer icons, Matrix4f matrix, int x, int y, Vector3dc direction,
+            AttitudeMode symbol, AttitudeMode active) {
+        marker(icons, matrix, x, y, AttitudeProjection.project(direction, RADIUS), symbol,
+                FlightAttitudeMarkers.color(symbol), symbol == active);
     }
 
-    private static void marker(VertexConsumer icons, Matrix4f matrix, int x, int y, Vector3d local,
-            AttitudeMode mode, int color) {
-        var projection = AttitudeProjection.project(local, RADIUS);
-        FlightAttitudeMarkers.draw(icons, matrix, mode, x + projection.x(), y + projection.y(), color);
+    private static void marker(VertexConsumer icons, Matrix4f matrix, int x, int y, AttitudeProjection point,
+            AttitudeMode symbol, int color, boolean arrowBehind) {
+        double px = x + point.x();
+        double py = y + point.y();
+        if (point.visible()) {
+            FlightAttitudeMarkers.draw(icons, matrix, symbol, px, py, color);
+        } else if (arrowBehind) {
+            double dx = point.x() / RADIUS;
+            double dy = point.y() / RADIUS;
+            int arrow = withOpacity(color, 0.6);
+            FlightAttitudeMarkers.line(icons, matrix, px - 5 * dx - 3 * dy, py - 5 * dy + 3 * dx, px, py, arrow);
+            FlightAttitudeMarkers.line(icons, matrix, px - 5 * dx + 3 * dy, py - 5 * dy - 3 * dx, px, py, arrow);
+        }
+    }
+
+    private static int withOpacity(int color, double opacity) {
+        return (int) Math.round(255 * opacity) << 24 | (color & 0xFFFFFF);
     }
 
     private static Vector3d localDirection(Quaterniondc pilot, Vec3 direction) {
-        return pilot.transformInverse(new Vector3d(direction.x, direction.y, direction.z));
+        return pilot.transformInverse(vector(direction));
     }
 
-    record TrackingFrame(Vec3 position, Vec3 velocity) {
+    private static Vector3d vector(Vec3 direction) {
+        return new Vector3d(direction.x, direction.y, direction.z);
+    }
+
+    record TrackingFrame(Vec3 position, Vec3 velocity, Vec3 northPole) {
         static TrackingFrame onSurface(Vec3 velocity) {
-            return new TrackingFrame(SURFACE_UP, velocity);
+            return new TrackingFrame(SURFACE_UP, velocity, SURFACE_NORTH);
         }
 
         static TrackingFrame inOrbit(OrbitalState reference, @Nullable Vec3 offset, Vec3 velocity) {
             var position = offset == null ? Vec3.ZERO : OrbitalRegion.toLocal(reference.position()).add(offset);
-            return new TrackingFrame(position, velocity.add(OrbitalRegion.toLocal(reference.velocity())));
+            return inOrbit(position, velocity.add(OrbitalRegion.toLocal(reference.velocity())));
+        }
+
+        static TrackingFrame inOrbit(Vec3 position, Vec3 velocity) {
+            return new TrackingFrame(position, velocity, SURFACE_UP);
+        }
+
+        double horizontalSpeed() {
+            return velocity.subtract(position.normalize().scale(verticalSpeed())).length();
         }
 
         double verticalSpeed() {
@@ -142,11 +254,8 @@ final class ShipAttitudeHud {
 
     static TrackingFrame trackingFrame(ClientLevel level, AssembledShipEntity ship, float partialTick) {
         var system = ClientOrbitalState.system();
-        var live = ClientOrbitalState.liveShip();
+        var live = FlightInstrumentSnapshot.liveShip(ship);
         var sample = live == null ? null : live.sample();
-        if (sample != null && !sample.ship().equals(ship.getUUID())) {
-            sample = null;
-        }
         if (level.dimension().equals(BlockSpaceProgram.ORBITAL_SPACE)) {
             var view = PlanetSkyClient.orbitalViewIn(level);
             var reference = view == null ? null : view.reference().orElse(null);
@@ -154,11 +263,11 @@ final class ShipAttitudeHud {
                 // The trajectory sample is inertial. Flight control uses the region's central body as its origin.
                 var center = reference == null ? sample.center() : reference.center();
                 var relative = sample.state().subtract(system.bodyState(center, sample.seconds()));
-                return new TrackingFrame(OrbitalRegion.toLocal(relative.position()), OrbitalRegion.toLocal(relative.velocity()));
+                return TrackingFrame.inOrbit(OrbitalRegion.toLocal(relative.position()), OrbitalRegion.toLocal(relative.velocity()));
             }
             var velocity = SableShipCamera.linearVelocity(ship);
             if (reference == null) {
-                return new TrackingFrame(Vec3.ZERO, velocity);
+                return TrackingFrame.inOrbit(Vec3.ZERO, velocity);
             }
             var origin = system.relativeState(reference, ClientOrbitalState.orbitSeconds(partialTick));
             var center = SableShipCamera.shipCenter(ship, partialTick);

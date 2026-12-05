@@ -11,7 +11,7 @@ import org.joml.Vector3dc;
 
 /** Wet mass, remaining propellant and the independently fueled engine groups. */
 public record VacuumPropulsion(double wetMass, double fuel, double electric, List<Group> groups, double generation) {
-    static final double STANDARD_GRAVITY = 9.80665;
+    public static final double STANDARD_GRAVITY = 9.80665;
 
     public VacuumPropulsion {
         groups = List.copyOf(groups);

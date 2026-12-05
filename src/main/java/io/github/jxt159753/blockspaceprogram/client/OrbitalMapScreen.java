@@ -774,6 +774,9 @@ final class OrbitalMapScreen extends Screen {
             } else {
                 layout.line(period, WHITE);
             }
+            if (elements.eccentricity() < 1) {
+                layout.line(text("inclination", FlightInstrumentReadouts.inclination(elements.inclination())), WHITE);
+            }
         }
         if (propulsion != null) {
             layout.line(text("propellant", number(propulsion.fuel(), 1), energy(propulsion.electric()),
