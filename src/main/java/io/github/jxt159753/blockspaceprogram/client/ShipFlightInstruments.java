@@ -45,6 +45,12 @@ final class ShipFlightInstruments {
     private static final String[] CHUTE_ICON = {
             "   xxx", " xxxxxxx", "xxxxxxxxx", "x   x   x", " x  x  x", "  x x x", "   xxx", "    x", "   xxx"
     };
+    private static final String[] SEPARATION_ICON = {
+            "    x    ", "   xxx   ", "    x    ", " xxxxxxx ", "         ", " xxxxxxx ", "    x    ", "   xxx   ", "    x    "
+    };
+    private static final String[] FAIRING_ICON = {
+            "   x x   ", "  xx xx  ", " x x x x ", " x x x x ", "xx x x xx", "x  x x  x", "x  x x  x", "xxxx xxxx", "         "
+    };
     private static final String[] SOLAR_ICON = {
             "         ", " xxxxxxx ", " x x x x ", " xxxxxxx ", " x x x x ", " xxxxxxx ", "    x    ", "   xxx   ", "         "
     };
@@ -63,8 +69,13 @@ final class ShipFlightInstruments {
         this.font = font;
     }
 
-    static void render(GuiGraphics graphics, Font font, FlightInstrumentSnapshot data, int subtitleRows, int usableHeight) {
-        new ShipFlightInstruments(graphics, font).draw(data, subtitleRows, usableHeight);
+    static void render(GuiGraphics graphics, Font font, FlightInstrumentSnapshot data, int subtitleRows, int usableHeight,
+            int chatHeight) {
+        var instruments = new ShipFlightInstruments(graphics, font);
+        if (data.staging() != null) {
+            instruments.drawStaging(data.staging(), chatHeight);
+        }
+        instruments.draw(data, subtitleRows, usableHeight);
     }
 
     private void draw(FlightInstrumentSnapshot data, int subtitleRows, int usableHeight) {
@@ -90,7 +101,7 @@ final class ShipFlightInstruments {
             drawRendezvous(rendezvous, targetHeight);
         }
         stack.translate(0, mainTop, 0);
-        panel(mainHeight);
+        panel(WIDTH, mainHeight);
         long now = Util.getMillis();
         drawNavigation(data);
         drawAlerts(status, 36, now);
@@ -108,6 +119,101 @@ final class ShipFlightInstruments {
         }
         g.flush();
         stack.popPose();
+    }
+
+    private void drawStaging(FlightStagingReadouts data, int chatHeight) {
+        int width = FlightStagingLayout.WIDTH;
+        var stages = data.stages();
+        boolean hasFuel = Double.isFinite(data.totalFuel());
+        boolean hasCurrentFuel = Double.isFinite(data.currentFuel());
+        int header = FlightStagingLayout.HEADER_HEIGHT + (hasFuel ? FlightStagingLayout.READOUT_HEIGHT : 0);
+        int[] rows = new int[stages.size()];
+        for (int i = 0; i < rows.length; i++) {
+            rows[i] = FlightStagingLayout.ACTION_HEIGHT
+                    + (stages.get(i).hasReadouts() ? FlightStagingLayout.READOUT_HEIGHT : 0)
+                    + (i == 0 && hasCurrentFuel ? FlightStagingLayout.READOUT_HEIGHT : 0);
+        }
+        var layout = FlightStagingLayout.place(g.guiWidth(), g.guiHeight(), chatHeight, header, rows);
+        if (layout.height() == 0) {
+            return;
+        }
+
+        var stack = g.pose();
+        stack.pushPose();
+        stack.translate(FlightStagingLayout.X, FlightStagingLayout.Y, 0);
+        panel(width, layout.height());
+        left(text("staging.title"), PAD, PAD, 37, 0.89F, MAIN);
+        if (hasFuel) {
+            right(text("delta_v", rounded(data.totalDeltaV())), width - PAD, PAD, 56, 0.82F, MAIN);
+            left(text("staging.fuel", rounded(data.totalFuel())), PAD, 14, width - 2 * PAD, 0.78F, MUTED);
+        }
+
+        int y = header;
+        for (int i = 0; i < layout.shown(); i++) {
+            var stage = stages.get(i);
+            if (i == 0) {
+                g.fill(3, y, width - 3, y + rows[i] - 1, INACTIVE);
+                g.fill(3, y, 5, y + rows[i] - 1, MAIN);
+            } else {
+                g.fill(3, y, width - 3, y + 1, TRACK);
+            }
+            drawStageActions(stage, y, stage.index() == data.nextStage());
+            int readoutY = y + FlightStagingLayout.ACTION_HEIGHT - 1;
+            if (stage.hasReadouts()) {
+                drawStageReadouts(stage, readoutY, data.gravity(), stage.index() == data.firstIgnitionStage());
+                readoutY += FlightStagingLayout.READOUT_HEIGHT;
+            }
+            if (i == 0 && hasCurrentFuel) {
+                left(text("staging.segment_fuel", rounded(data.currentFuel())), 7, readoutY, width - 14, 0.76F, MUTED);
+            }
+            y += rows[i];
+        }
+        if (layout.shown() < stages.size()) {
+            left(text("staging.more", stages.size() - layout.shown()), PAD, y + 3, width - 2 * PAD, 0.78F, MUTED);
+        }
+        stack.popPose();
+    }
+
+    private void drawStageActions(FlightStagingReadouts.Stage stage, int y, boolean next) {
+        int right = FlightStagingLayout.WIDTH - PAD;
+        int iconWidth = 11;
+        var count = text("staging.engine_count", stage.ignitions());
+        int countWidth = (int) Math.ceil(font.width(count) * 0.74F);
+        int actionsWidth = (stage.fairing() ? iconWidth : 0) + (stage.separation() ? iconWidth : 0)
+                + (stage.ignitions() > 0 ? iconWidth + countWidth : 0) + (stage.parachute() ? iconWidth : 0);
+        int x = right - actionsWidth;
+        var label = Component.translatable("flight.blockspaceprogram.stage", stage.index() + 1);
+        float labelSpace = x - 10;
+        float labelWidth = Math.min(font.width(label) * 0.85F, next ? labelSpace * 0.66F : labelSpace);
+        left(label, 7, y + 3, labelWidth, 0.85F, MAIN);
+        if (next) {
+            left(Component.keybind("key.jump"), 10 + labelWidth, y + 4, labelSpace - labelWidth, 0.68F, MUTED);
+        }
+        if (stage.fairing()) {
+            icon(FAIRING_ICON, x, y + 2, MAIN);
+            x += iconWidth;
+        }
+        if (stage.separation()) {
+            icon(SEPARATION_ICON, x, y + 2, MAIN);
+            x += iconWidth;
+        }
+        if (stage.ignitions() > 0) {
+            icon(ENGINE_ICON, x, y + 2, MAIN);
+            left(count, x + 9, y + 3, countWidth, 0.74F, MUTED);
+            x += iconWidth + countWidth;
+        }
+        if (stage.parachute()) {
+            icon(CHUTE_ICON, x, y + 2, MAIN);
+        }
+    }
+
+    private void drawStageReadouts(FlightStagingReadouts.Stage stage, int y, double gravity, boolean firstIgnition) {
+        var performance = stage.performance();
+        double ratio = performance.thrustToWeight(gravity);
+        left(text("delta_v", rounded(performance.deltaV())), 7, y, 38, 0.73F, MAIN);
+        centered(scalar(burnDuration(performance.burnTime())), 56, y, 21, 0.73F, MAIN);
+        right(text("staging.thrust_to_weight", thrustToWeight(ratio)), FlightStagingLayout.WIDTH - PAD, y, 31, 0.73F,
+                firstIgnition && ratio < 1 ? WARNING : MAIN);
     }
 
     private void drawNavigation(FlightInstrumentSnapshot data) {
@@ -272,7 +378,7 @@ final class ShipFlightInstruments {
     }
 
     private void drawRendezvous(ClientRendezvous.HudReading data, int height) {
-        panel(height);
+        panel(WIDTH, height);
         int y = PAD;
         var target = data.target();
         if (target != null) {
@@ -329,22 +435,22 @@ final class ShipFlightInstruments {
         }
     }
 
-    private void panel(int height) {
+    private void panel(int width, int height) {
         var vertices = g.bufferSource().getBuffer(RenderType.gui());
         var matrix = g.pose().last().pose();
         int steps = 5;
         int segments = 4 * steps;
         for (int i = 0; i < segments; i++) {
             int next = (i + 1) % segments;
-            var outerA = corner(i, steps, height, 3);
-            var outerB = corner(next, steps, height, 3);
-            var innerA = corner(i, steps, height, 2);
-            var innerB = corner(next, steps, height, 2);
+            var outerA = corner(i, steps, width, height, 3);
+            var outerB = corner(next, steps, width, height, 3);
+            var innerA = corner(i, steps, width, height, 2);
+            var innerB = corner(next, steps, width, height, 2);
             vertex(vertices, matrix, outerB, INACTIVE);
             vertex(vertices, matrix, outerA, INACTIVE);
             vertex(vertices, matrix, innerA, INACTIVE);
             vertex(vertices, matrix, innerB, INACTIVE);
-            var center = new Point(WIDTH / 2F, height / 2F);
+            var center = new Point(width / 2F, height / 2F);
             vertex(vertices, matrix, innerB, BACKGROUND);
             vertex(vertices, matrix, innerA, BACKGROUND);
             vertex(vertices, matrix, center, BACKGROUND);
@@ -353,10 +459,10 @@ final class ShipFlightInstruments {
         g.flush();
     }
 
-    private static Point corner(int vertex, int steps, int height, int radius) {
+    private static Point corner(int vertex, int steps, int width, int height, int radius) {
         int corner = vertex / steps;
         double angle = Math.PI + (corner + (vertex % steps) / (double) (steps - 1)) * Math.PI / 2;
-        int x = corner == 0 || corner == 3 ? 3 : WIDTH - 3;
+        int x = corner == 0 || corner == 3 ? 3 : width - 3;
         int y = corner <= 1 ? 3 : height - 3;
         return new Point((float) (x + radius * Math.cos(angle)), (float) (y + radius * Math.sin(angle)));
     }
