@@ -14,6 +14,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipPlacement;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipRcs;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipServerConfig;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipStageActions;
 import io.github.jxt159753.blockspaceprogram.assembly.StagePerformance;
 import io.github.jxt159753.blockspaceprogram.facility.Facility;
 import io.github.jxt159753.blockspaceprogram.part.ParachutePerformance;
@@ -21,7 +22,6 @@ import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
 import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartTooltips;
 import java.util.ArrayList;
-import java.util.BitSet;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphics;
@@ -496,52 +496,16 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         wheelPower = design.nodes().stream().mapToDouble(node -> node.wheelPower(seatPower)).sum();
         powerCardHeight = POWER_CARD_HEIGHT + (viewport.solar(design).mounts().isEmpty() ? 0 : 20);
         var metrics = StagePerformance.calculate(design);
-        List<List<StageAction>> actions = new ArrayList<>();
-        for (int i = 0; i < design.stageCount(); i++) {
-            actions.add(new ArrayList<>());
-        }
-        var fairingLinks = new BitSet(design.links().size());
-        var hull = viewport.hull();
-        if (hull != null) {
-            for (var fairing : hull.fairings()) {
-                int link = fairing.links().getFirst();
-                int stage = design.links().get(link).separationStage();
-                var id = canToggleFairings ? fairing.id() : null;
-                var direction = id == null ? null : HullFairings.ejectionAxis(fairing.axis(), menu.fairingSeams().get(id));
-                actions.get(stage).add(new StageAction(Action.MOVE_SEPARATOR, link, stage, text("fairing_action"), id, direction));
-                fairing.links().forEach(fairingLinks::set);
-            }
-        }
-        for (int link = 0; link < design.links().size(); link++) {
-            var edge = design.links().get(link);
-            if (edge.separationStage() >= 0 && !fairingLinks.get(link)) {
-                int stage = edge.separationStage();
-                var key = menu.interstageStatus(link) == null ? "separator_action" : "interstage_action";
-                actions.get(stage).add(new StageAction(Action.MOVE_SEPARATOR, link, stage, text(key, edge.second().node() + 1)));
-            }
-        }
-        int firstIgnitionStage = design.stageCount();
-        for (int node = 0; node < design.nodes().size(); node++) {
-            int stage = design.nodes().get(node).engineStage();
-            if (stage >= 0) {
-                firstIgnitionStage = Math.min(firstIgnitionStage, stage);
-                actions.get(stage).add(new StageAction(Action.MOVE_ENGINE, node, stage, text("engine_action", node + 1)));
-            }
-        }
-        for (int node = 0; node < design.nodes().size(); node++) {
-            int stage = design.nodes().get(node).parachuteStage();
-            if (stage >= 0) {
-                actions.get(stage).add(new StageAction(Action.MOVE_PARACHUTE, node, stage, text("parachute_action", node + 1)));
-            }
-        }
+        var actions = ShipStageActions.calculate(design);
         List<StageCard> updated = new ArrayList<>();
         int y = powerCardHeight + 4;
         for (int stage = 0; stage < design.stageCount(); stage++) {
             var performance = metrics.get(stage);
-            var stageActions = actions.get(stage);
+            int stageIndex = stage;
+            var stageActions = actions.stages().get(stage).stream().map(action -> assemblyAction(design, stageIndex, action)).toList();
             var descent = stageActions.stream().anyMatch(action -> action.action() == Action.MOVE_PARACHUTE)
                     ? parachuteDescent(performance) : null;
-            boolean lowLaunchTwr = stage == firstIgnitionStage && performance.thrustToWeight() < 1;
+            boolean lowLaunchTwr = stage == actions.firstIgnitionStage() && performance.thrustToWeight() < 1;
             var card = new StageCard(stage, y, performance, descent, stageActions, lowLaunchTwr);
             updated.add(card);
             y += card.height() + 4;
@@ -553,6 +517,24 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         }
         stageContentHeight = y + (rcsForces.length == 0 ? 0 : RCS_CARD_HEIGHT);
         stageScroll = Mth.clamp(stageScroll, 0, maxScroll());
+    }
+
+    private StageAction assemblyAction(ShipDesign design, int stage, ShipStageActions.Action action) {
+        int index = action.index();
+        return switch (action.kind()) {
+            case FAIRING -> {
+                var fairing = action.fairing();
+                var id = canToggleFairings ? fairing.id() : null;
+                var direction = id == null ? null : HullFairings.ejectionAxis(fairing.axis(), menu.fairingSeams().get(id));
+                yield new StageAction(Action.MOVE_SEPARATOR, index, stage, text("fairing_action"), id, direction);
+            }
+            case SEPARATION -> {
+                var key = menu.interstageStatus(index) == null ? "separator_action" : "interstage_action";
+                yield new StageAction(Action.MOVE_SEPARATOR, index, stage, text(key, design.links().get(index).second().node() + 1));
+            }
+            case IGNITION -> new StageAction(Action.MOVE_ENGINE, index, stage, text("engine_action", index + 1));
+            case PARACHUTE -> new StageAction(Action.MOVE_PARACHUTE, index, stage, text("parachute_action", index + 1));
+        };
     }
 
     private Component parachuteDescent(StagePerformance performance) {

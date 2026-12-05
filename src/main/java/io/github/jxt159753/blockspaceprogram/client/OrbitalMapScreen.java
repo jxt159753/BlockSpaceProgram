@@ -148,8 +148,6 @@ final class OrbitalMapScreen extends Screen {
     private List<Burn> burns = List.of();
     @Nullable private VacuumPropulsion propulsion;
     @Nullable private ManeuverBudget budget;
-    @Nullable private FuelTransferNetworking.Snapshot fuel;
-    private int fuelRequestDelay;
     private int liveStage = -1;
     @Nullable private OrbitalMapForecast<ResourceLocation> forecast;
     @Nullable private OrbitalMapForecast<ResourceLocation> targetForecast;
@@ -319,9 +317,6 @@ final class OrbitalMapScreen extends Screen {
 
     @Override
     public void tick() {
-        if (fuelRequestDelay > 0) {
-            fuelRequestDelay--;
-        }
         if (remoteQueryDelay > 0) {
             remoteQueryDelay--;
         }
@@ -522,13 +517,9 @@ final class OrbitalMapScreen extends Screen {
         if (selected.isLive()) {
             var ship = liveEntity(selected);
             if (ship != null) {
-                if (fuelRequestDelay == 0 && minecraft.player != null && minecraft.player.getVehicle() == ship) {
-                    FuelTransferClient.requestReading(ship);
-                    fuelRequestDelay = 20;
-                }
+                FuelTransferClient.requestReading(ship);
                 liveStage = ship.activeStage();
-                var reading = fuel != null && fuel.shipId() == ship.getId() ? fuel.reading() : null;
-                propulsion = OrbitalShipPropulsion.estimateLive(ship, reading);
+                propulsion = OrbitalShipPropulsion.estimateLive(ship, FuelTransferClient.reading(ship));
             }
         }
         if (propulsion != null) {
@@ -1262,8 +1253,6 @@ final class OrbitalMapScreen extends Screen {
         draft = null;
         burns = List.of();
         selectedBurn = null;
-        fuel = null;
-        fuelRequestDelay = 0;
         dragPath = null;
         draggingHandle = null;
         feedback = null;
@@ -1490,7 +1479,6 @@ final class OrbitalMapScreen extends Screen {
     void receiveFuel(FuelTransferNetworking.Snapshot snapshot) {
         if (minecraft.player != null && minecraft.player.getVehicle() instanceof AssembledShipEntity ship
                 && snapshot.shipId() == ship.getId() && selectedShipEquals(ship.getUUID())) {
-            fuel = snapshot;
             updateBudget(selectedView(), ClientOrbitalState.orbitSeconds(0));
         }
     }

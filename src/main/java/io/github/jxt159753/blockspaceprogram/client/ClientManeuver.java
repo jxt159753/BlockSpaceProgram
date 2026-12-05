@@ -4,7 +4,6 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.ManeuverGuidance;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.ManeuverStatus;
-import io.github.jxt159753.blockspaceprogram.assembly.FuelTransfer;
 import io.github.jxt159753.blockspaceprogram.assembly.FuelTransferNetworking;
 import io.github.jxt159753.blockspaceprogram.assembly.ManeuverThrottle;
 import io.github.jxt159753.blockspaceprogram.assembly.ManeuverThrottle.Phase;
@@ -45,7 +44,6 @@ public final class ClientManeuver {
     @Nullable private Burn node;
     @Nullable private Execution execution;
     @Nullable private OrbitalMapShip plannedFrom;
-    @Nullable private FuelTransfer.Reading fuel;
     @Nullable private Vec3 direction;
     @Nullable private ManeuverStatus status;
     @Nullable private ManeuverStatus report;
@@ -85,7 +83,6 @@ public final class ClientManeuver {
 
     static void receiveFuel(FuelTransferNetworking.Snapshot snapshot) {
         if (active != null && active.ship.getId() == snapshot.shipId()) {
-            active.fuel = snapshot.reading();
             active.plannedFrom = null;
         }
     }
@@ -187,7 +184,7 @@ public final class ClientManeuver {
         execution = orbit == null ? null : OrbitalMapForecast.execution(
                 new OrbitalMapOrbits(ClientOrbitalState.system(), orbit), node, now);
         if (execution != null) {
-            var propulsion = OrbitalShipPropulsion.estimateLive(ship, fuel);
+            var propulsion = OrbitalShipPropulsion.estimateLive(ship, FuelTransferClient.reading(ship));
             var budget = propulsion == null ? null : ManeuverBudget.estimate(propulsion, List.of(node), node, now);
             ignition = budget == null || budget.seconds() <= 0 ? Double.NaN : budget.ignitionSeconds(node);
         }
