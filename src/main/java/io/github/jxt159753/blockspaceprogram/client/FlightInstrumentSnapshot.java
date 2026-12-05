@@ -20,12 +20,15 @@ import org.joml.Quaterniondc;
 import org.joml.Vector3d;
 
 record FlightInstrumentSnapshot(ShipAttitudeHud.TrackingFrame tracking, Navigation navigation, Resources resources, Status status,
-                                @Nullable Pilot pilot, @Nullable ClientRendezvous.HudReading rendezvous) {
+                                @Nullable Pilot pilot, @Nullable ClientRendezvous.HudReading rendezvous,
+                                @Nullable FlightStagingReadouts staging) {
     static FlightInstrumentSnapshot capture(AssembledShipEntity ship, ClientLevel level, boolean isPilot, float partialTick) {
         var tracking = ShipAttitudeHud.trackingFrame(level, ship, partialTick);
         var design = ship.design();
-        var resources = new Resources(ship.throttle() / 100.0,
-                design == null ? Double.NaN : FlightInstrumentReadouts.fraction(ship.fuel(), design.fuelCapacity()),
+        var staging = FlightStagingReadouts.capture(ship, level);
+        double fuel = staging != null && Double.isFinite(staging.fuelFraction()) ? staging.fuelFraction()
+                : design == null ? Double.NaN : FlightInstrumentReadouts.fraction(ship.fuel(), design.fuelCapacity());
+        var resources = new Resources(ship.throttle() / 100.0, fuel,
                 design == null ? Double.NaN : FlightInstrumentReadouts.fraction(ship.electric(), design.electricCapacity(ship.damagedParts())),
                 ship.netPower());
         var panels = design == null ? null : SableSolarPanelRenderer.visuals(ship, design, partialTick);
@@ -44,7 +47,7 @@ record FlightInstrumentSnapshot(ShipAttitudeHud.TrackingFrame tracking, Navigati
                 celestialSurface ? SableShipCamera.heightAboveGround(level, ship, partialTick) : Double.NaN,
                 FlightAcceleration.read(ship), ship.relativeAirDensity() > 0 ? ship.dynamicPressure() / 1000.0 : Double.NaN,
                 orbitReadings(ship, partialTick));
-        return new FlightInstrumentSnapshot(tracking, navigation, resources, status, pilot, rendezvous);
+        return new FlightInstrumentSnapshot(tracking, navigation, resources, status, pilot, rendezvous, staging);
     }
 
     FlightInstrumentSnapshot withMotion(ShipAttitudeHud.TrackingFrame frame, boolean inOrbit, double altitude,
@@ -53,7 +56,7 @@ record FlightInstrumentSnapshot(ShipAttitudeHud.TrackingFrame tracking, Navigati
                 pilot.maneuver() == null ? null : pilot.maneuver().withOrientation(orientation));
         var motion = new Navigation(inOrbit, altitude, inOrbit ? Double.NaN : frame.horizontalSpeed(), Double.NaN,
                 navigation.acceleration(), inOrbit ? Double.NaN : navigation.dynamicPressure(), navigation.orbit());
-        return new FlightInstrumentSnapshot(frame, motion, resources, status, movingPilot, rendezvous);
+        return new FlightInstrumentSnapshot(frame, motion, resources, status, movingPilot, rendezvous, staging);
     }
 
     private static Pilot pilot(AssembledShipEntity ship, @Nullable ClientRendezvous.Reading target, float partialTick) {

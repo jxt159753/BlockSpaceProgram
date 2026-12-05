@@ -15,6 +15,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
@@ -133,6 +134,8 @@ public final class ShipFlightClient {
             ClientManeuver.tick(game, null);
             ClientRendezvous.tick(game, null, 0);
             FlightAcceleration.tick(null);
+            FuelTransferClient.clearReading();
+            FlightStagingReadouts.clear();
             return;
         }
         if (ModList.get().isLoaded("sable") && ShipClientConfig.FLIGHT_INSTRUMENTS.getAsBoolean()) {
@@ -276,6 +279,8 @@ public final class ShipFlightClient {
     public static void disconnect(ClientPlayerNetworkEvent.LoggingOut event) {
         cancelHandoffStage();
         ClientRendezvous.disconnect();
+        FuelTransferClient.disconnect();
+        FlightStagingReadouts.clear();
     }
 
     private static int flag(KeyMapping mapping, int key) {
@@ -362,6 +367,7 @@ public final class ShipFlightClient {
         }
         var hud = LiveShipHandoff.hud(partialTick);
         if (hud == null && game.player.getVehicle() instanceof AssembledShipEntity ship && ship.isFlyingShip()) {
+            FuelTransferClient.requestReading(ship);
             hud = FlightInstrumentSnapshot.capture(ship, game.level, ship.isPilot(game.player), partialTick);
         }
         if (hud != null) {
@@ -370,7 +376,9 @@ public final class ShipFlightClient {
             if (game.screen instanceof ChatScreen) {
                 usableHeight -= FlightInstrumentLayout.CHAT_INPUT_HEIGHT;
             }
-            ShipFlightInstruments.render(graphics, game.font, hud, subtitleRows, usableHeight);
+            int chatHeight = (int) Math.ceil(ChatComponent.getHeight(game.options.chatHeightUnfocused().get())
+                    * game.gui.getChat().getScale());
+            ShipFlightInstruments.render(graphics, game.font, hud, subtitleRows, usableHeight, chatHeight);
         }
     }
 

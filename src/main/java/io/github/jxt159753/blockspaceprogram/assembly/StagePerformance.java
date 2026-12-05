@@ -2,14 +2,16 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.part.PartEngine;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.BitSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
-/** Vacuum estimates with full tanks at launch and no fuel flow across a separable link. */
-public record StagePerformance(double deltaV, double thrustToWeight, double burnTime, Vector3dc thrust,
+/** Vacuum estimates with no fuel flow across a separable link. */
+public record StagePerformance(double deltaV, double burnTime, Vector3dc thrust, double wetMass,
         double fullMass, double parachuteArea) {
     public static List<StagePerformance> calculate(ShipDesign design) {
         int count = design.nodes().size();
@@ -20,14 +22,77 @@ public record StagePerformance(double deltaV, double thrustToWeight, double burn
             fuel[i] = fuelCapacity(node);
             electric[i] = electricCapacity(node);
         }
+        return simulate(design, -1, tankGroups(design), fuel.clone(), fuel, electric,
+                new BitSet(), new BitSet(), ShipEngineSettings.EMPTY);
+    }
 
-        double[] fullTanks = fuel.clone();
+    /**
+     * Estimates stages starting at max(0, currentStage). The graph is already cut through the current stage.
+     * Synced ignition bits include progress carried over from docked ships. An empty result means the
+     * segment snapshot no longer matches the graph or damage state.
+     */
+    public static List<StagePerformance> calculateRemaining(ShipDesign design, int currentStage,
+            List<FuelTransfer.Segment> segments, double charge, BitSet damaged, BitSet ignited,
+            ShipEngineSettings settings) {
+        int count = design.nodes().size();
+        int[] groups = tankGroups(design);
+        double[] fullTanks = new double[count];
+        double[] groupCapacity = new double[count];
+        double[] electric = new double[count];
+        for (int i = damaged.nextClearBit(0); i < count; i = damaged.nextClearBit(i + 1)) {
+            var node = design.nodes().get(i);
+            fullTanks[i] = fuelCapacity(node);
+            groupCapacity[groups[i]] += fullTanks[i];
+            electric[i] = electricCapacity(node);
+        }
+
+        double[] fills = new double[count];
+        var members = new BitSet(count);
+        var seenGroups = new BitSet(count);
+        for (var segment : segments) {
+            int group = segment.id() - 1;
+            if (group < 0 || group >= count || groups[group] != group || seenGroups.get(group)
+                    || segment.nodes().isEmpty() || !Double.isFinite(segment.capacity()) || !Double.isFinite(segment.fuel())
+                    || Math.abs(segment.capacity() - groupCapacity[group]) > 1e-6
+                    || segment.fuel() < 0 || segment.fuel() > segment.capacity() + 1e-6) {
+                return List.of();
+            }
+            seenGroups.set(group);
+            for (int node : segment.nodes()) {
+                if (node < 0 || node >= count || groups[node] != group || members.get(node)) {
+                    return List.of();
+                }
+                members.set(node);
+            }
+            fills[group] = groupCapacity[group] == 0 ? 0 : Math.min(1, segment.fuel() / groupCapacity[group]);
+        }
+        if (members.cardinality() != count) {
+            return List.of();
+        }
+
+        double[] fuel = new double[count];
+        double electricCapacity = Arrays.stream(electric).sum();
+        // Only total charge is synced. Allocate it by capacity for future splits.
+        double electricFill = electricCapacity == 0 ? 0 : Math.clamp(charge / electricCapacity, 0, 1);
+        for (int i = 0; i < count; i++) {
+            fuel[i] = fullTanks[i] * fills[groups[i]];
+            electric[i] *= electricFill;
+        }
+        return simulate(design, currentStage, groups, fullTanks, fuel, electric, damaged, ignited, settings);
+    }
+
+    private static List<StagePerformance> simulate(ShipDesign design, int currentStage, int[] group, double[] fullTanks,
+            double[] fuel, double[] electric, BitSet damaged, BitSet ignited, ShipEngineSettings settings) {
+        int count = design.nodes().size();
         Set<Integer> detached = new HashSet<>();
-        int[] group = tankGroups(design);
-        List<StagePerformance> performance = new ArrayList<>(design.stageCount());
-        var attached = afterSeparation(design, detached, 0);
-        for (int stage = 0; stage < design.stageCount(); stage++) {
-            double[] capacity = new double[count];
+        int start = Math.max(0, currentStage);
+        List<StagePerformance> performance = new ArrayList<>();
+        var attached = design.tree(detached);
+        if (currentStage < 0) {
+            attached = afterSeparation(design, detached, attached, start);
+        }
+        for (int stage = start; stage < design.stageCount(); stage++) {
+            double[] groupFuel = new double[count];
             var engines = new VacuumPropulsion.Builder(count);
             double wetMass = 0;
             double fullMass = 0;
@@ -37,34 +102,41 @@ public record StagePerformance(double deltaV, double thrustToWeight, double burn
                 int index = branch.node();
                 var node = design.nodes().get(index);
                 int tankGroup = group[index];
-                capacity[tankGroup] += fuel[index];
+                groupFuel[tankGroup] += fuel[index];
                 wetMass += node.dryMass() + fuel[index];
                 fullMass += node.dryMass() + fullTanks[index];
-                for (var parachute : node.parachutes()) {
-                    parachuteArea += parachute.performance().dragArea();
+                if (!damaged.get(index)) {
+                    for (var parachute : node.parachutes()) {
+                        parachuteArea += parachute.performance().dragArea();
+                    }
                 }
                 charge += electric[index];
-                if (ShipEngineIgnition.hasIgnited(index, node.engineStage(), stage, ShipDockingState.EMPTY)) {
-                    addVacuumEngines(engines, tankGroup, node);
-                }
+                boolean hasIgnited = ignited.get(index)
+                        || ShipEngineIgnition.hasIgnited(index, node.engineStage(), stage, ShipDockingState.EMPTY);
+                addControlledVacuumEngines(engines, tankGroup, node, index, hasIgnited, damaged.get(index), settings);
             }
 
-            var next = afterSeparation(design, detached, stage + 1);
+            var next = afterSeparation(design, detached, attached, stage + 1);
             boolean[] retained = new boolean[count];
             for (var branch : next) {
                 retained[branch.node()] = true;
             }
             boolean[] separatingGroups = new boolean[count];
+            boolean drainedBeforeSeparation = false;
             for (var branch : attached) {
-                if (!retained[branch.node()]) {
-                    separatingGroups[group[branch.node()]] = true;
+                int i = branch.node();
+                int tankGroup = group[i];
+                if (!retained[i]) {
+                    separatingGroups[tankGroup] = true;
+                    // An already-drained booster leaves the core's remaining burn to the next stage.
+                    drainedBeforeSeparation |= stage == currentStage && fullTanks[i] > 0
+                            && groupFuel[tankGroup] == 0 && engines.hasEngine(tankGroup);
                 }
             }
-            var propulsion = engines.build(wetMass, capacity, charge);
-            var burn = propulsion.burnStage(separatingGroups);
-            var thrust = propulsion.thrustVector();
-            double thrustToWeight = wetMass > 0 ? thrust.length() / (wetMass * VacuumPropulsion.STANDARD_GRAVITY) : 0;
-            performance.add(new StagePerformance(burn.deltaV(), thrustToWeight, burn.seconds(), thrust, fullMass, parachuteArea));
+            var propulsion = engines.build(wetMass, groupFuel, charge);
+            var burn = propulsion.burnStage(separatingGroups, drainedBeforeSeparation);
+            performance.add(new StagePerformance(burn.deltaV(), burn.seconds(), propulsion.thrustVector(),
+                    wetMass, fullMass, parachuteArea));
             double electricFraction = burn.electricFraction(charge);
             for (var branch : next) {
                 int i = branch.node();
@@ -76,13 +148,23 @@ public record StagePerformance(double deltaV, double thrustToWeight, double burn
         return List.copyOf(performance);
     }
 
-    private static List<ShipDesign.Branch> afterSeparation(ShipDesign design, Set<Integer> detached, int stage) {
+    public double thrustToWeight() {
+        return thrustToWeight(VacuumPropulsion.STANDARD_GRAVITY);
+    }
+
+    public double thrustToWeight(double gravity) {
+        return wetMass > 0 ? thrust.length() / (wetMass * gravity) : 0;
+    }
+
+    private static List<ShipDesign.Branch> afterSeparation(ShipDesign design, Set<Integer> detached,
+            List<ShipDesign.Branch> attached, int stage) {
+        boolean cut = false;
         for (int i = 0; i < design.links().size(); i++) {
             if (design.links().get(i).separationStage() == stage) {
-                detached.add(i);
+                cut |= detached.add(i);
             }
         }
-        return design.tree(detached);
+        return cut ? design.tree(detached) : attached;
     }
 
     static int[] tankGroups(ShipDesign design) {
@@ -106,18 +188,19 @@ public record StagePerformance(double deltaV, double thrustToWeight, double burn
     }
 
     static void addVacuumEngines(VacuumPropulsion.Builder engines, int group, ShipDesign.Node node) {
-        for (var engine : node.engines()) {
-            addVacuumEngine(engines, group, node, engine, 1);
-        }
+        addControlledVacuumEngines(engines, group, node, 0, true, false, ShipEngineSettings.EMPTY);
     }
 
     static void addControlledVacuumEngines(VacuumPropulsion.Builder engines, int group, ShipDesign.Node node,
             int index, boolean ignited, boolean damaged, ShipEngineSettings settings) {
+        if (!ignited || damaged) {
+            return;
+        }
         var specs = node.engines();
         for (int i = 0; i < specs.size(); i++) {
             var setting = settings.get(index, i);
             // The vacuum simulation tracks fuel and electricity depletion across the burn.
-            if (ShipEngineIgnition.status(ignited, damaged, setting, true, true, true) == ShipEngineControl.Status.WORKING) {
+            if (setting.opening() > 0) {
                 addVacuumEngine(engines, group, node, specs.get(i), setting.opening());
             }
         }

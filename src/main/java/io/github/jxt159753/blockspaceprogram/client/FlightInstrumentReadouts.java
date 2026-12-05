@@ -17,7 +17,22 @@ final class FlightInstrumentReadouts {
     private FlightInstrumentReadouts() {}
 
     static String speed(double metersPerSecond) {
-        return Double.isFinite(metersPerSecond) ? String.format(Locale.ROOT, "%,d", Math.round(metersPerSecond)) : "—";
+        return rounded(metersPerSecond);
+    }
+
+    static String rounded(double value) {
+        return Double.isFinite(value) ? String.format(Locale.ROOT, "%,d", Math.round(value)) : "—";
+    }
+
+    static String burnDuration(double seconds) {
+        long total = Math.round(seconds);
+        long minutes = total / 60;
+        return minutes < 60 ? String.format(Locale.ROOT, "%d:%02d", minutes, total % 60)
+                : String.format(Locale.ROOT, "%d:%02d:%02d", minutes / 60, minutes % 60, total % 60);
+    }
+
+    static String thrustToWeight(double ratio) {
+        return Double.isFinite(ratio) ? String.format(Locale.ROOT, "%.2f", ratio) : "—";
     }
 
     static Distance distance(double meters) {
