@@ -22,8 +22,10 @@ import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
 import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartTooltips;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -59,9 +61,9 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     private static final int POWER_CARD_HEIGHT = 36;
     private static final int STATS = 46;
     private static final int STAGE_STATS_Y = 25;
-    private static final int WHITE = 0xFFF1F5FB;
+    private static final int WHITE = AssemblyColors.NEUTRAL;
     private static final int MUTED = 0xFFAEBECF;
-    private static final int OVER_LIMIT = 0xFFFF7D7D;
+    private static final int OVER_LIMIT = AssemblyColors.ERROR;
 
     private final AssemblyMenu menu;
     private AssemblyViewport viewport;
@@ -94,6 +96,8 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     private int sourceIndex;
     private int turns;
     private int symmetry = 1;
+    private Button appearance;
+    private Button segments;
     private Button modeButton;
     private Button sourceButton;
     private Button turnButton;
@@ -145,6 +149,12 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         viewport = new AssemblyViewport(LEFT, viewTop, viewWidth, viewBottom - viewTop);
         hullRevision = -1;
         shownDesign = null;
+        int segmentsWidth = font.width(text("view_segments")) + 12;
+        int appearanceWidth = font.width(text("view_appearance")) + 12;
+        int segmentsX = LEFT + viewWidth - 5 - segmentsWidth;
+        appearance = viewButton(segmentsX - 2 - appearanceWidth, appearanceWidth, "view_appearance",
+                AssemblyViewport.View.APPEARANCE);
+        segments = viewButton(segmentsX, segmentsWidth, "view_segments", AssemblyViewport.View.SEGMENTS);
         if (menu.readOnly()) {
             return;
         }
@@ -253,6 +263,16 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                 .tooltip(Tooltip.create(text(tooltip))).build());
     }
 
+    private Button viewButton(int x, int width, String label, AssemblyViewport.View view) {
+        // The viewport's models are in front of the ordinary widget layer.
+        return addWidget(Button.builder(text(label), button -> AssemblyViewport.setView(view))
+                .bounds(x, viewTop + 5, width, 16).build());
+    }
+
+    private boolean overViewport(double x, double y) {
+        return viewport.contains(x, y) && !appearance.isMouseOver(x, y) && !segments.isMouseOver(x, y);
+    }
+
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         ShipDesign design = menu.design();
@@ -266,14 +286,17 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         var source = source(part);
         boolean world = menu.isWorldAssembly();
         var frame = viewport.frame(design);
-        var hover = viewport.pick(frame, design, mouseX, mouseY);
-        boolean showPorts = !world && !inserting && !blockTools && stackMode;
-        int marker = showPorts && hover != null ? viewport.stackMarker(design, hover, frame) : -1;
+        boolean inspectShells = world || !inserting && !hasShiftDown() && part == null
+                && (!blockTools || blockOperation == Operation.PLACE && !(selectedStack().getItem() instanceof BlockItem));
+        boolean overViewport = overViewport(mouseX, mouseY);
+        var hover = overViewport ? viewport.pick(frame, design, mouseX, mouseY, inspectShells) : null;
+        boolean stackTarget = !world && !inserting && !blockTools && stackMode;
+        int marker = stackTarget && hover != null ? viewport.stackMarker(design, hover, frame) : -1;
         var request = world || inserting || blockTools ? null : request(design, hover, source, marker);
         var preview = request == null || part == null ? null : ShipPlacement.place(design, part, request);
         List<ShipDesign.Node> incoming = previewNodes(design, part, preview);
         Component placementError = preview == null || preview.error() == null ? null : text(preview.error());
-        var blockRequest = blockTools && viewport.contains(mouseX, mouseY) ? blockRequest(design, hover) : null;
+        var blockRequest = blockTools && overViewport ? blockRequest(design, hover) : null;
         var blockPlan = blockRequest == null || !showsBlockPreview() ? null : blockPreview(blockRequest);
         if (blockPlan != null && blockPlan.error() != null) {
             placementError = blockPlan.error();
@@ -285,7 +308,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                 placementError = text(source == null ? "source" : "target");
             }
         }
-        InsertionAim aim = blueprint == null || !viewport.contains(mouseX, mouseY) ? null
+        InsertionAim aim = blueprint == null || !overViewport ? null
                 : insertionAim(design, hover, frame, mouseX, mouseY);
         var ghost = aim == null ? null : checkInsertion(blueprint, aim);
         if (blueprint != null) {
@@ -311,9 +334,11 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             graphics.drawString(font, hullCount, width - LEFT - font.width(hullCount), 13, hullOverLimit ? OVER_LIMIT : MUTED);
         }
         graphics.drawString(font, text("stages"), stageLeft + 1, TOOLS_Y + 6, WHITE);
-        viewport.render(graphics, frame, design, incoming, placementError == null, hover, showPorts, marker,
-                !world && (inserting ? aim != null && aim.onHull() : blockTools || !stackMode), blockPlan, ghost);
-        drawStages(graphics, mouseX, mouseY);
+        var stage = stageAt(mouseX, mouseY);
+        var hoveredAction = stage == null || dragged != null ? null : stageActionAt(stage, mouseY);
+        var markers = viewport.render(graphics, frame, design, incoming, placementError == null, hover, marker,
+                blockPlan, ghost, hoveredAction == null ? null : hoveredAction.focus());
+        drawStages(graphics, mouseX, mouseY, hover == null ? -1 : hover.node());
         if (world) {
             double maximumMass = menu.maximumMass();
             boolean massOverLimit = maximumMass > 0 && wetMass > maximumMass;
@@ -343,8 +368,9 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, AssemblyViewport.OVERLAY_Z);
         drawViewportHints(graphics, design, hover, part, request, !incoming.isEmpty() || blockPlan != null && !blockPlan.blocks().isEmpty());
-        drawHullLegend(graphics);
+        drawLegend(graphics, markers);
         drawStatus(graphics, placementError);
+        drawViewButtons(graphics, mouseX, mouseY, partialTick);
         graphics.pose().popPose();
         if (!menu.readOnly()) {
             addStage.active = !menu.hullUpdatePending() && (!world || !design.nodes().isEmpty())
@@ -369,7 +395,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
 
     private void refreshHull(ShipDesign design) {
         if (hullRevision != menu.revision()) {
-            viewport.showHull(design, menu.isHullPreview(), menu.isHullPreview() || canToggleFairings, menu.noseObstructions());
+            viewport.showDesign(design, menu.isHullPreview(), menu.noseObstructions());
             hullRevision = menu.revision();
         }
     }
@@ -403,10 +429,22 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         if (hit == null) {
             return;
         }
+        boolean segmentView = AssemblyViewport.view() == AssemblyViewport.View.SEGMENTS;
+        int swatchWidth = segmentView ? 11 : 0;
+        int y = viewTop + 5;
+        int widthBesideButtons = appearance.getX() - LEFT - 10 - swatchWidth;
+        if (widthBesideButtons < 80) {
+            y = appearance.getBottom() + 4;
+        } else {
+            maxWidth = widthBesideButtons;
+        }
         var node = design.nodes().get(hit.node());
         List<FormattedCharSequence> labels = new ArrayList<>();
         if (node.hull() != null) {
             labels.addAll(font.split(text("hull_node_label", hit.node() + 1, node.hull().size()), maxWidth));
+        } else if (node.shell() != null) {
+            var kind = node.shell().kind().name().toLowerCase(Locale.ROOT);
+            labels.addAll(font.split(text("part_label", text("part_number", hit.node() + 1), text("shell_" + kind)), maxWidth));
         } else {
             Part part = node.part();
             Component name = part.name().orElseGet(() -> Component.translatable(BlockSpaceProgram.PART.get().getDescriptionId()));
@@ -425,45 +463,54 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             labels.addAll(font.split(PartTooltips.wheelTorque(torque), maxWidth));
         }
         int x = LEFT + 5;
-        int y = viewTop + 5;
         int labelWidth = labels.stream().mapToInt(font::width).max().orElse(0);
-        graphics.fill(x - 2, y - 2, x + labelWidth + 2, y + labels.size() * font.lineHeight + 1, 0xDE131D2B);
+        graphics.fill(x - 2, y - 2, x + swatchWidth + labelWidth + 2, y + labels.size() * font.lineHeight + 1, 0xDE131D2B);
+        if (segmentView) {
+            graphics.fill(x, y + 1, x + 7, y + 8, viewport.segmentColor(hit.node()));
+        }
         for (var line : labels) {
-            graphics.drawString(font, line, x, y, viewport.hull() != null ? viewport.hull().color(hit.node()) : WHITE);
+            graphics.drawString(font, line, x + swatchWidth, y, WHITE);
             y += font.lineHeight;
         }
     }
 
-    private void drawHullLegend(GuiGraphics graphics) {
-        var hull = viewport.hull();
-        if (hull == null) {
+    private void drawLegend(GuiGraphics graphics, Map<AssemblyViewport.Marker, Integer> markers) {
+        if (markers.isEmpty()) {
             return;
         }
         int x = LEFT + 5;
-        int y = viewBottom - font.lineHeight - 5;
-        var separations = text("hull_separation_faces", hull.separationCount());
-        var bypasses = text(hull.hasFairingError() ? "hull_problem_faces" : "hull_bypassed_faces", hull.bypassCount());
-        boolean hasBypasses = hull.bypassCount() > 0;
-        int top = hasBypasses ? y - font.lineHeight : y;
-        int labelWidth = hasBypasses ? Math.max(font.width(separations), font.width(bypasses)) : font.width(separations);
-        graphics.fill(x - 2, top - 2, x + labelWidth + 2, y + font.lineHeight + 1, 0xDE131D2B);
-        graphics.drawString(font, separations, x, top, HullPreview.SEPARATION_COLOR);
-        if (hasBypasses) {
-            graphics.drawString(font, bypasses, x, y, HullPreview.BYPASS_COLOR);
+        int bottom = viewBottom - 4;
+        int y = bottom - markers.size() * font.lineHeight;
+        int labelWidth = markers.entrySet().stream()
+                .mapToInt(entry -> font.width(text(entry.getKey().label, entry.getValue()))).max().orElse(0);
+        graphics.fill(x - 2, y - 2, x + 11 + labelWidth + 2, bottom + 1, 0xDE131D2B);
+        for (var entry : markers.entrySet()) {
+            var marker = entry.getKey();
+            if (marker.color != 0) {
+                graphics.fill(x, y + 1, x + 7, y + 8, marker.color);
+            }
+            graphics.drawString(font, text(marker.label, entry.getValue()), x + (marker.color == 0 ? 0 : 11), y, WHITE);
+            y += font.lineHeight;
         }
     }
 
+    private void drawViewButtons(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        appearance.render(graphics, mouseX, mouseY, partialTick);
+        segments.render(graphics, mouseX, mouseY, partialTick);
+        var selected = AssemblyViewport.view() == AssemblyViewport.View.SEGMENTS ? segments : appearance;
+        graphics.renderOutline(selected.getX(), selected.getY(), selected.getWidth(), selected.getHeight(), WHITE);
+    }
     private void drawStatus(GuiGraphics graphics, @Nullable Component placementError) {
         Component status = menu.message();
         int color = MUTED;
         if (placementError != null) {
             status = placementError;
-            color = 0xFFFFC28A;
+            color = AssemblyColors.ERROR;
         } else if (inserting && (status == null || status == messageBeforeInsertion)) {
             status = text("insert_controls");
         }
         if (!viewport.solar(shownDesign).conflicts().isEmpty()) {
-            var warning = text("solar_panel_obstructed").copy().withColor(0xFFC28A);
+            var warning = text("solar_panel_obstructed").copy().withColor(AssemblyColors.WARNING & 0xFFFFFF);
             status = status == null ? warning : status.copy().append(" ").append(warning);
         }
         if (status == null) {
@@ -502,7 +549,18 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         for (int stage = 0; stage < design.stageCount(); stage++) {
             var performance = metrics.get(stage);
             int stageIndex = stage;
-            var stageActions = actions.stages().get(stage).stream().map(action -> assemblyAction(design, stageIndex, action)).toList();
+            var assigned = actions.stages().get(stage);
+            var ignition = new BitSet();
+            var parachutes = new BitSet();
+            for (var action : assigned) {
+                switch (action.kind()) {
+                    case IGNITION -> ignition.set(action.index());
+                    case PARACHUTE -> parachutes.set(action.index());
+                    default -> {}
+                }
+            }
+            var stageActions = assigned.stream()
+                    .map(action -> assemblyAction(design, stageIndex, action, ignition, parachutes)).toList();
             var descent = stageActions.stream().anyMatch(action -> action.action() == Action.MOVE_PARACHUTE)
                     ? parachuteDescent(performance) : null;
             boolean lowLaunchTwr = stage == actions.firstIgnitionStage() && performance.thrustToWeight() < 1;
@@ -519,21 +577,40 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         stageScroll = Mth.clamp(stageScroll, 0, maxScroll());
     }
 
-    private StageAction assemblyAction(ShipDesign design, int stage, ShipStageActions.Action action) {
+    private StageAction assemblyAction(ShipDesign design, int stage, ShipStageActions.Action action,
+            BitSet ignition, BitSet parachutes) {
         int index = action.index();
+        var related = new BitSet();
         return switch (action.kind()) {
             case FAIRING -> {
                 var fairing = action.fairing();
                 var id = canToggleFairings ? fairing.id() : null;
                 var direction = id == null ? null : HullFairings.ejectionAxis(fairing.axis(), menu.fairingSeams().get(id));
-                yield new StageAction(Action.MOVE_SEPARATOR, index, stage, text("fairing_action"), id, direction);
+                var lobes = new BitSet();
+                fairing.nodes().forEach(lobes::set);
+                related.or(lobes);
+                related.set(fairing.support());
+                yield new StageAction(Action.MOVE_SEPARATOR, index, stage, text("fairing_action"), id, direction,
+                        related, new AssemblyViewport.Focus(lobes, -1));
             }
             case SEPARATION -> {
                 var key = menu.interstageStatus(index) == null ? "separator_action" : "interstage_action";
-                yield new StageAction(Action.MOVE_SEPARATOR, index, stage, text(key, design.links().get(index).second().node() + 1));
+                var link = design.links().get(index);
+                related.set(link.first().node());
+                related.set(link.second().node());
+                yield new StageAction(Action.MOVE_SEPARATOR, index, stage, text(key, link.second().node() + 1), related,
+                        new AssemblyViewport.Focus(AssemblySeparations.detachedNodes(design, index), index));
             }
-            case IGNITION -> new StageAction(Action.MOVE_ENGINE, index, stage, text("engine_action", index + 1));
-            case PARACHUTE -> new StageAction(Action.MOVE_PARACHUTE, index, stage, text("parachute_action", index + 1));
+            case IGNITION -> {
+                related.set(index);
+                yield new StageAction(Action.MOVE_ENGINE, index, stage, text("engine_action", index + 1), related,
+                        new AssemblyViewport.Focus(ignition, -1));
+            }
+            case PARACHUTE -> {
+                related.set(index);
+                yield new StageAction(Action.MOVE_PARACHUTE, index, stage, text("parachute_action", index + 1), related,
+                        new AssemblyViewport.Focus(parachutes, -1));
+            }
         };
     }
 
@@ -550,7 +627,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         return text("parachute_descent", value(speed, 2));
     }
 
-    private void drawStages(GuiGraphics graphics, int mouseX, int mouseY) {
+    private void drawStages(GuiGraphics graphics, int mouseX, int mouseY, int hoveredNode) {
         int right = width - LEFT;
         graphics.fill(stageLeft, viewTop, right, viewBottom, 0xFF101925);
         graphics.enableScissor(stageLeft, viewTop, right, viewBottom);
@@ -593,6 +670,9 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                 int actionRight = hasButton ? stageButtonLeft() - 2 : right - 3;
                 graphics.fill(stageLeft + 3, y, actionRight, y + CHIP - 2, background);
                 graphics.drawString(font, action.label(), stageLeft + 7, y + 2, WHITE);
+                if (hoveredNode >= 0 && action.related().get(hoveredNode)) {
+                    graphics.renderOutline(stageLeft + 3, y, actionRight - stageLeft - 3, CHIP - 2, AssemblyColors.TARGET);
+                }
                 if (hasButton) {
                     int left = stageButtonLeft();
                     boolean hovered = overStageButton(mouseX) && mouseY >= Math.max(y, viewTop)
@@ -993,7 +1073,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                 return true;
             }
         }
-        if (viewport.contains(x, y)) {
+        if (overViewport(x, y)) {
             if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
                 orbiting = true;
                 return true;
@@ -1066,7 +1146,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             stageScroll = Mth.clamp(stageScroll - (int) (dy * 24), 0, maxScroll());
             return true;
         }
-        if (viewport.contains(x, y)) {
+        if (overViewport(x, y)) {
             viewport.zoom(dy);
             return true;
         }
@@ -1141,9 +1221,9 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     private record CheckedInsertion(int revision, int limit, InsertionAim aim, AssemblyViewport.Insertion ghost) {}
 
     private record StageAction(Action action, int index, int stage, Component label, @Nullable BlockPos fairing,
-            @Nullable Axis direction) {
-        StageAction(Action action, int index, int stage, Component label) {
-            this(action, index, stage, label, null, null);
+            @Nullable Axis direction, BitSet related, AssemblyViewport.Focus focus) {
+        StageAction(Action action, int index, int stage, Component label, BitSet related, AssemblyViewport.Focus focus) {
+            this(action, index, stage, label, null, null, related, focus);
         }
     }
 

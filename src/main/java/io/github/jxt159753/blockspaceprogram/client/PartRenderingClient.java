@@ -57,6 +57,9 @@ public final class PartRenderingClient {
         var id = ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "part_cutout");
         event.registerShader(new ShaderInstance(event.getResourceProvider(), id, DefaultVertexFormat.NEW_ENTITY),
                 PartMeshRenderer::setCutoutShader);
+        var viewport = ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "assembly_viewport");
+        event.registerShader(new ShaderInstance(event.getResourceProvider(), viewport, DefaultVertexFormat.NEW_ENTITY),
+                PartMeshRenderer::setViewportShader);
     }
 
     @SubscribeEvent
