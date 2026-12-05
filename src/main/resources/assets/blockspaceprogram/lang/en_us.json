@@ -122,6 +122,7 @@
   "tooltip.blockspaceprogram.probe_core.usage.1": "Install it in the hull.",
   "tooltip.blockspaceprogram.probe_core.usage.2": "Use a flight terminal with CC:Tweaked to pilot and stage an uncrewed ship.",
   "tooltip.blockspaceprogram.probe_core.usage.3": "Select the ship on the orbital map and choose Remote Pilot.",
+  "tooltip.blockspaceprogram.probe_core.usage.4": "Right-click the hull to start remote piloting.",
   "tooltip.blockspaceprogram.battery": "Stores electrical energy for the ship.",
   "tooltip.blockspaceprogram.battery.usage.1": "Install it in the hull.",
   "tooltip.blockspaceprogram.battery.usage.2": "Power is shared with the ship's intact equipment until separation.",
