@@ -57,21 +57,24 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
         var markers = new ArrayList<Marker<B>>();
         for (int index = 0; index < future.size() && !arrival.stopped(); index++) {
             var burn = future.get(index);
+            B center = arrival.conic().center();
+            double centerFrom = arrival.centerFrom();
             var relative = arrival.conic().relative(burn.seconds());
             var frame = ManeuverFrame.from(relative.position(), relative.velocity());
             var position = arrival.conic().absolute(burn.seconds()).position();
             var changed = arrival.conic().burn(burn);
             if (changed == null) {
-                nodes.add(new Node<>(burn, position, frame, null));
+                nodes.add(new Node<>(burn, position, frame, null, center, centerFrom));
                 break;
             }
             boolean last = index + 1 == future.size();
             double until = last ? Double.POSITIVE_INFINITY : future.get(index + 1).seconds();
+            // A burn splits the conic without entering a new sphere of influence.
             arrival = trace(changed, false, burn.seconds(), until, last, MAX_PATCHES - patches,
-                    referenceNormal, Detail.MARKERS);
+                    referenceNormal, Detail.MARKERS, centerFrom);
             patches += arrival.patches();
             var after = arrival.track();
-            nodes.add(new Node<>(burn, position, frame, after));
+            nodes.add(new Node<>(burn, position, frame, after, center, centerFrom));
             for (var marker : after.markers()) {
                 markers.add(new Marker<>(marker.kind(), marker.seconds(), marker.position(), marker.body(),
                         marker.altitude(), legs.size() + marker.leg()));
@@ -136,6 +139,11 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
 
     private static <B> Trace<B> trace(Conic<B> conic, boolean live, double from, double until, boolean fullRevolution,
                                      int patchLimit, @Nullable OrbitVector reference, Detail detail) {
+        return trace(conic, live, from, until, fullRevolution, patchLimit, reference, detail, from);
+    }
+
+    private static <B> Trace<B> trace(Conic<B> conic, boolean live, double from, double until, boolean fullRevolution,
+                                     int patchLimit, @Nullable OrbitVector reference, Detail detail, double centerFrom) {
         var legs = new ArrayList<Leg<B>>();
         var markers = new ArrayList<Marker<B>>();
         boolean annotate = detail == Detail.MARKERS;
@@ -151,9 +159,10 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
                 double exit = motion.position().dot(motion.velocity()) > 0 ? conic.surfaceCrossing(from, false)
                         : Double.POSITIVE_INFINITY;
                 if (exit >= horizon) {
-                    return new Trace<>(new Track<>(List.of(), List.of(), horizon, horizon), conic, patches, true);
+                    return new Trace<>(new Track<>(List.of(), List.of(), horizon, horizon), conic, patches, true, centerFrom);
                 }
                 from = exit;
+                centerFrom = exit;
                 impact = impact(conic, from);
             }
             live = false;
@@ -172,7 +181,7 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
                         : Math.clamp((int) Math.ceil(SEGMENTS * (end - from) / conic.period()), 16, SEGMENTS);
                 var points = detail == Detail.STATES ? List.<Point>of()
                         : sample(t -> leg.absolute(t).position(), from, end, times, segments);
-                legs.add(new Leg<>(leg, from, end, points));
+                legs.add(new Leg<>(leg, from, end, points, centerFrom));
             }
             if (patch == null || patches == patchLimit) {
                 stopped = patch != null || impact <= horizon;
@@ -189,9 +198,11 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
             patches++;
             conic = patch.next();
             from = end;
+            centerFrom = end;
         }
         double start = legs.isEmpty() ? from : legs.getFirst().from();
-        return new Trace<>(new Track<>(List.copyOf(legs), List.copyOf(markers), start, end), conic, patches, stopped);
+        return new Trace<>(new Track<>(List.copyOf(legs), List.copyOf(markers), start, end), conic, patches, stopped,
+                centerFrom);
     }
 
     private static double span(Conic<?> conic) {
@@ -336,10 +347,12 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
             return remaining.add(relative.velocity().scale((targetSpeed - speed) / speed));
         }
     }
-    public record Node<B>(Burn burn, OrbitVector position, ManeuverFrame frame, @Nullable Track<B> after) {}
+    public record Node<B>(Burn burn, OrbitVector position, ManeuverFrame frame, @Nullable Track<B> after,
+                          B center, double centerFrom) {}
     public record Patch<B>(double seconds, B body, boolean entry, Conic<B> next) {}
     public record Point(double seconds, OrbitVector position) {}
-    public record Leg<B>(Conic<B> conic, double from, double to, List<Point> points) {}
+    /** The passage about the center can start before this conic leg when a burn splits the track. */
+    public record Leg<B>(Conic<B> conic, double from, double to, List<Point> points, double centerFrom) {}
     public record Marker<B>(Kind kind, double seconds, OrbitVector position, B body, double altitude, int leg) {}
     public record Track<B>(List<Leg<B>> legs, List<Marker<B>> markers, double from, double to) {
         @Nullable
@@ -356,7 +369,7 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
         }
     }
 
-    private record Trace<B>(Track<B> track, Conic<B> conic, int patches, boolean stopped) {}
+    private record Trace<B>(Track<B> track, Conic<B> conic, int patches, boolean stopped, double centerFrom) {}
 
     private enum Detail { STATES, GEOMETRY, MARKERS }
 }
