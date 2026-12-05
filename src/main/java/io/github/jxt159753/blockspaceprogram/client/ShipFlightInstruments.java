@@ -110,7 +110,7 @@ final class ShipFlightInstruments {
             var angles = ShipAttitudeHud.render(g, font, DIAL_X, DIAL_Y, data.tracking(), pilot, target);
             if (angles != null) {
                 centered(text("attitude_values", heading(angles.heading()), signedAngle(angles.pitch()), signedAngle(angles.roll())),
-                        DIAL_X, DIAL_Y + ShipAttitudeHud.RADIUS + 4, 82, 0.74F, MAIN);
+                        DIAL_X, DIAL_Y + ShipAttitudeHud.RADIUS + 4, 78, 0.74F, MAIN);
             }
             drawPilotMode(pilot, 116);
         }

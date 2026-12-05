@@ -18,8 +18,8 @@ vec4 over(vec4 bottom, vec3 top, float alpha) {
     return vec4(mix(bottom.rgb, top, alpha / max(total, 0.00001)), total);
 }
 
-float stroke(float distance, float halfCore) {
-    return 1.0 - smoothstep(halfCore, halfCore + 1.0, abs(distance));
+float stroke(float distance) {
+    return 1.0 - smoothstep(0.0, 1.0, abs(distance));
 }
 
 // Distance in GUI pixels to a level set of dot(normal, direction).
@@ -57,13 +57,13 @@ void main() {
             float slope = PilotUp.y * across / span;
             float distance = RADIUS * (dot(disk, axis) + PilotUp.y * span) / sqrt(1.0 + slope * slope);
             background = mix(GROUND, SKY, smoothstep(-0.5, 0.5, distance));
-            horizon = 0.6 * stroke(distance, 0.0);
+            horizon = 0.6 * stroke(distance);
 
             vec2 heading = vec2(dot(direction, PilotNorth), dot(direction, PilotEast));
             if (dot(heading, heading) > 0.000001 && abs(distance) < 3.0) {
                 float tick = round(atan(heading.y, heading.x) / TEN_DEGREES);
                 float length = mod(tick, 3.0) == 0.0 ? 2.5 : 1.5;
-                grid = 0.5 * stroke(meridianDistance(tick * TEN_DEGREES, direction, disk, depth), 0.0)
+                grid = 0.5 * stroke(meridianDistance(tick * TEN_DEGREES, direction, disk, depth))
                         * (1.0 - smoothstep(length - 0.5, length + 0.5, abs(distance)));
             }
         }
@@ -71,14 +71,15 @@ void main() {
         float latitude = round(asin(elevation) / TEN_DEGREES);
         if (latitude != 0.0 && abs(latitude) < 9.0) {
             bool major = mod(latitude, 3.0) == 0.0;
-            grid = max(grid, (major ? 0.5 : 0.25)
-                    * stroke(gridDistance(PilotUp, direction, disk, depth, sin(latitude * TEN_DEGREES)), major ? 0.15 : 0.0));
+            float distance = gridDistance(PilotUp, direction, disk, depth, sin(latitude * TEN_DEGREES));
+            float opacity = major ? 0.5 : 0.25;
+            grid = max(grid, opacity * stroke(distance * (major ? 0.85 : 1.0)));
         }
         vec2 heading = vec2(dot(direction, PilotNorth), dot(direction, PilotEast));
         if (dot(heading, heading) > 0.000001) {
             float step = 3.0 * TEN_DEGREES;
             float bearing = round(atan(heading.y, heading.x) / step) * step;
-            grid = max(grid, 0.25 * stroke(meridianDistance(bearing, direction, disk, depth), 0.0));
+            grid = max(grid, 0.25 * stroke(meridianDistance(bearing, direction, disk, depth)));
         }
         grid *= depth;
     }
@@ -87,5 +88,5 @@ void main() {
     ball = over(ball, GRID, grid);
     ball = over(ball, HORIZON, horizon);
     ball.a *= coverage;
-    fragColor = over(ball, GRID, 0.6 * stroke(r - RADIUS, 0.0));
+    fragColor = over(ball, GRID, 0.6 * stroke(r - RADIUS));
 }
