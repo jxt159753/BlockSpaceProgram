@@ -228,7 +228,32 @@ public final class ShipFlightControls {
         releaseThrottle();
     }
 
-    void applyManeuverThrottle(ManeuverThrottle.Decision decision) {
+    boolean releaseManeuverThrottle() {
+        if (throttleMode != ThrottleMode.MANEUVER) {
+            return false;
+        }
+        cutThrottle();
+        return true;
+    }
+
+    void cancelAutomaticManeuver(ManeuverThrottle maneuver) {
+        if (maneuver.cancelAutomaticBurn() && throttleMode == ThrottleMode.MANEUVER) {
+            engageManeuverThrottle(0);
+        }
+    }
+
+    void inheritManeuverThrottle(ShipFlightControls source) {
+        if (source.throttleMode == ThrottleMode.MANEUVER) {
+            engageManeuverThrottle(source.pilotThrottle);
+            throttle = source.throttle;
+            enginesOn = source.enginesOn;
+        }
+    }
+
+    boolean applyManeuverThrottle(ManeuverThrottle.Decision decision) {
+        if (decision.clearThrottle() && decision.phase() == ManeuverThrottle.Phase.INTERRUPTED) {
+            return releaseManeuverThrottle();
+        }
         if (decision.ignite()) {
             engageManeuverThrottle(1);
         }
@@ -238,6 +263,7 @@ public final class ShipFlightControls {
             }
             throttle = decision.throttle();
         }
+        return false;
     }
 
     boolean needsThrustEstimate() {

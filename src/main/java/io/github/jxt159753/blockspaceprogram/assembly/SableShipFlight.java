@@ -1907,9 +1907,9 @@ public final class SableShipFlight implements ShipFlightControl {
     private void stopProbeControls() {
         clearInput();
         clearRendezvous();
+        clearManeuverGuidance(seatedPilot());
         controls.holdAtZeroThrottle(shipOrientation());
         controls.setRcs(false);
-        clearManeuverGuidance();
         stageRequested = false;
     }
 
@@ -1933,14 +1933,14 @@ public final class SableShipFlight implements ShipFlightControl {
 
     void updateManeuverGuidance(ServerPlayer pilot, @Nullable ManeuverThrottle.Guidance guidance) {
         if (guidance == null) {
-            clearManeuverGuidance();
+            clearManeuverGuidance(pilot);
             return;
         }
         if (guidance.sampleTick() > orbitClock.applyAsLong(pilot.getServer())) {
             return;
         }
         if (maneuverPilot != null && !maneuverPilot.equals(pilot.getUUID())) {
-            clearManeuverGuidance();
+            clearManeuverGuidance(pilot);
             maneuver = new ManeuverThrottle();
             lastManeuverStatus = null;
         }
@@ -1954,17 +1954,23 @@ public final class SableShipFlight implements ShipFlightControl {
         controls.setManeuverDirection(maneuver.direction());
     }
 
-    private void clearManeuverGuidance() {
+    private void clearManeuverGuidance(@Nullable ServerPlayer pilot) {
         maneuver.clearGuidance();
         controls.setManeuverDirection(null);
-        if (controls.attitudeMode() == AttitudeMode.MANEUVER) {
+        boolean holdsHeading = controls.attitudeMode() == AttitudeMode.MANEUVER;
+        if (holdsHeading) {
             selectAttitudeMode(AttitudeMode.HOLD);
-            if (maneuverPilot != null) {
-                var pilot = body.subLevel().getLevel().getServer().getPlayerList().getPlayer(maneuverPilot);
-                if (pilot != null) {
-                    pilot.displayClientMessage(Component.translatable("flight.blockspaceprogram.maneuver_lost"), true);
-                }
-            }
+        }
+        if (controls.releaseManeuverThrottle()) {
+            notifyManeuverThrottleReleased(pilot);
+        } else if (holdsHeading && pilot != null) {
+            pilot.displayClientMessage(Component.translatable("flight.blockspaceprogram.maneuver_lost"), true);
+        }
+    }
+
+    private static void notifyManeuverThrottleReleased(@Nullable ServerPlayer pilot) {
+        if (pilot != null) {
+            pilot.displayClientMessage(Component.translatable("flight.blockspaceprogram.maneuver.throttle_released"), true);
         }
     }
 
@@ -1982,7 +1988,7 @@ public final class SableShipFlight implements ShipFlightControl {
         var seated = seatedPilot();
         if (controls.hasManeuverDirection() && (now >= maneuverExpiresAt
                 || seated != null && !seated.getUUID().equals(maneuverPilot))) {
-            clearManeuverGuidance();
+            clearManeuverGuidance(seated);
         }
         if (handoffPilot == null || seated == handoffPilot) {
             if (seated == null || probePowerLost && ship.isProbePilot(seated)) {
@@ -2047,6 +2053,8 @@ public final class SableShipFlight implements ShipFlightControl {
         }
         if (((keys | pressedKeys) & CUTOFF) != 0) {
             maneuver.cancel();
+        } else if ((pressedKeys & THROTTLE_HELD) != 0 || throttleUpPresses > 0 || throttleDownPresses > 0) {
+            maneuver.takeManualControl();
         }
         controls.tickPilot(keys | (pressedKeys & CUTOFF), throttleUpPresses, throttleDownPresses, GAME_TICK_SECONDS,
                 ShipServerConfig.THROTTLE_TAP_STEP.get(), ShipServerConfig.THROTTLE_HOLD_DELAY_SECONDS.get(),
@@ -2070,7 +2078,7 @@ public final class SableShipFlight implements ShipFlightControl {
         var orientation = subLevel.logicalPose().orientation();
         var thrustAxis = new Quaterniond(orientation).mul(ship.pilotToShipRotation()).transformPositiveY(new Vector3d());
         double requested = controls.pilotThrottle();
-        double maxAcceleration = maneuver.needsThrustEstimate(selected, requested)
+        double maxAcceleration = maneuver.needsThrustEstimate(selected)
                 ? state.availableThrust(probePower()).length() / subLevel.getMassTracker().getMass() : 0;
         double ignitionAngle = Math.toRadians(ShipServerConfig.MANEUVER_IGNITION_DEGREES.get());
         double burnAngle = Math.max(ignitionAngle, Math.toRadians(ShipServerConfig.MANEUVER_BURN_DEGREES.get()));
@@ -2080,7 +2088,9 @@ public final class SableShipFlight implements ShipFlightControl {
                 flights.frozenForWarp, guidedPilot, selected, requested, controls.enginesOn(), trackingThrust,
                 thrustAxis, maxAcceleration, ignitionAngle, burnAngle);
         controls.setManeuverDirection(maneuver.direction());
-        controls.applyManeuverThrottle(decision);
+        if (controls.applyManeuverThrottle(decision)) {
+            notifyManeuverThrottleReleased(pilot);
+        }
         if (!guidedPilot) {
             return;
         }
@@ -2166,7 +2176,9 @@ public final class SableShipFlight implements ShipFlightControl {
 
     @Override
     public void setAxes(double pitch, double yaw, double roll) {
+        var previous = controls.attitudeMode();
         controls.setAxes(pitch, yaw, roll);
+        stopManeuverAfterAttitudeChange(previous);
         controls.useComputerAttitude();
         clearRendezvous();
     }
@@ -2191,17 +2203,28 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     private void selectAttitudeMode(AttitudeMode mode) {
+        selectAttitudeMode(mode, shipOrientation());
+    }
+
+    private void selectAttitudeMode(AttitudeMode mode, Quaterniondc orientation) {
+        var previous = controls.attitudeMode();
         rendezvousTarget = null;
         aligningPorts = null;
-        controls.setAttitudeMode(mode, shipOrientation());
+        controls.setAttitudeMode(mode, orientation);
+        stopManeuverAfterAttitudeChange(previous);
+    }
+
+    private void stopManeuverAfterAttitudeChange(AttitudeMode previous) {
+        if (previous == AttitudeMode.MANEUVER && controls.attitudeMode() != AttitudeMode.MANEUVER) {
+            controls.cancelAutomaticManeuver(maneuver);
+        }
     }
 
     @Override
     public void holdAttitude(double pitch, double yaw, double roll) {
         var target = ShipFlightControls.heading(pitch, yaw, roll).div(ship.pilotToShipRotation());
         controls.useComputerAttitude();
-        clearRendezvous();
-        controls.setAttitudeMode(AttitudeMode.HOLD, target);
+        selectAttitudeMode(AttitudeMode.HOLD, target);
     }
 
     @Override
@@ -2800,6 +2823,7 @@ public final class SableShipFlight implements ShipFlightControl {
         var level = body.subLevel().getLevel();
         var previous = motion();
         var angular = vector(previous.angularVelocity());
+        var pilot = seatedPilot();
         var riders = riders();
         var standing = hullRiders(design);
         int reference = ship.controlReference();
@@ -2902,6 +2926,13 @@ public final class SableShipFlight implements ShipFlightControl {
         primary.flight.keys = keys;
         primary.flight.inputExpiresAt = inputExpiresAt;
         primary.flight.landed = landed;
+        if (pilot != null && (maneuverPilot == null || maneuverPilot.equals(pilot.getUUID()))) {
+            var pilotFlight = fragments.get(componentForPart[ship.assignedSeat(pilot).node()]).flight;
+            pilotFlight.inheritManeuverAfterSeparation(this);
+            if (pilotFlight != primary.flight) {
+                primary.flight.clearManeuverGuidance(null);
+            }
+        }
         ship.useFlightFragment(primary.layout, primary.flight);
         ship.setDockingState(primary.docking);
         ship.setControlReference(ShipControlReference.remap(reference, primary.indices));
@@ -2931,6 +2962,19 @@ public final class SableShipFlight implements ShipFlightControl {
         }
         cleanupDebris(level);
         return fragments.subList(1, fragments.size()).stream().map(fragment -> fragment.flight.ship.getUUID()).toList();
+    }
+
+    private void inheritManeuverAfterSeparation(SableShipFlight source) {
+        maneuver = source.maneuver;
+        maneuverPilot = source.maneuverPilot;
+        maneuverExpiresAt = source.maneuverExpiresAt;
+        controls.setManeuverDirection(maneuver.direction());
+        if (controls != source.controls) {
+            controls.inheritManeuverThrottle(source.controls);
+            if (source.controls.attitudeMode() == AttitudeMode.MANEUVER && maneuver.direction() != null) {
+                selectAttitudeMode(AttitudeMode.MANEUVER);
+            }
+        }
     }
 
     private void ejectShell(ServerLevel level, ShipDesign.Node node, Motion previous) {

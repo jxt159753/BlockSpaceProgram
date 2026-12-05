@@ -83,6 +83,13 @@ public final class ClientOrbitalState {
         return PLANS.computeIfAbsent(ship, ignored -> new ManeuverPlan());
     }
 
+    static void moveManeuverPlan(UUID from, UUID to) {
+        var plan = PLANS.remove(from);
+        if (plan != null) {
+            PLANS.put(to, plan);
+        }
+    }
+
     public static void receiveTrajectory(Optional<FlightTrajectory> sample) {
         var flight = sample.orElse(null);
         if (flight != null) {

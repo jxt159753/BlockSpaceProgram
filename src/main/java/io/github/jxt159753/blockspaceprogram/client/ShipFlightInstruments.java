@@ -308,7 +308,7 @@ final class ShipFlightInstruments {
         var phase = maneuver.phase();
         int color = switch (phase) {
             case BURNING, COMPLETE -> GREEN;
-            case TAPERING, ENGINES_OFF -> ORANGE;
+            case TAPERING, ENGINES_OFF, NO_THRUST -> ORANGE;
             case INTERRUPTED, MISSED, CANCELLED -> WARNING;
             case WAITING, ALIGNING -> AMBER;
             default -> FlightAttitudeMarkers.MANEUVER;
