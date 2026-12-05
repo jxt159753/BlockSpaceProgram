@@ -458,7 +458,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
 
     /** A separating block face in the first hull node's local coordinates, pointing at the second hull node. */
     public record CutFace(BlockPos block, Direction normal) {
-        private static final Codec<CutFace> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+        static final Codec<CutFace> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 BlockPos.CODEC.fieldOf("block").forGetter(CutFace::block),
                 Direction.CODEC.fieldOf("normal").forGetter(CutFace::normal)
         ).apply(instance, CutFace::new));
@@ -520,7 +520,11 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
     public record Branch(int node, int parent, int link) {}
 
     public List<Branch> tree(Set<Integer> detachedLinks) {
-        return nodes.isEmpty() ? List.of() : tree(links, 0, detachedLinks, new boolean[nodes.size()]);
+        return nodes.isEmpty() ? List.of() : tree(0, detachedLinks);
+    }
+
+    List<Branch> tree(int root, Set<Integer> detachedLinks) {
+        return tree(links, root, detachedLinks, new boolean[nodes.size()]);
     }
 
     private static List<Branch> tree(List<Link> links, int root, Set<Integer> detachedLinks, boolean[] visited) {

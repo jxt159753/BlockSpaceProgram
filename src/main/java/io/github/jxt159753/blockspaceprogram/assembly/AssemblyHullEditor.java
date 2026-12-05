@@ -23,12 +23,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
@@ -361,7 +359,7 @@ public final class AssemblyHullEditor {
             }
         }
         if (anchor == null || !blocks.containsKey(anchor)) {
-            return new Result(ShipDesign.EMPTY, Settings.EMPTY, List.of(), List.of(), null, null);
+            return new Result(ShipDesign.EMPTY, Settings.EMPTY, List.of(), List.of());
         }
         if (removed) {
             keepConnected(blocks, anchor);
@@ -427,7 +425,7 @@ public final class AssemblyHullEditor {
             collisions.addAll(ShipCollisionLayout.rasterize(part.part(), part.pose().origin(), part.pose().rotation()).keySet());
         }
         var layout = HullAssembly.build(blocks, BlockPos.ZERO, Vec3.atCenterOf(settings.anchor()), parts, settings.seams(),
-                DimensionType.Y_SIZE, ShipDesign.MAX_ASSEMBLY_NODES, false, faceConnected, UnaryOperator.identity(),
+                DimensionType.Y_SIZE, ShipDesign.MAX_ASSEMBLY_NODES, false, faceConnected,
                 (marker, shell, cells, blocked) -> {
                     for (var pos : cells) {
                         if (collisions.contains(pos) || !pos.equals(marker) && blocks.containsKey(pos)) {
@@ -436,7 +434,7 @@ public final class AssemblyHullEditor {
                     }
                 });
         if (layout.design() == null) {
-            return Result.rejected(settings, layout.error());
+            return Result.rejected(settings, layout.diagnostics());
         }
         var staged = retainStages(sources, layout.design(), stages, incomingStages);
         var disabled = new HashSet<BlockPos>();
@@ -449,16 +447,21 @@ public final class AssemblyHullEditor {
             }
         }
         var preview = layout.withInterstages(staged, disabled);
-        boolean envelopeLimit = layout.error() != null && layout.error().getContents() instanceof TranslatableContents translated
-                && translated.getKey().equals("assembly.blockspaceprogram.hull_envelope_node_limit");
-        if (preview.statuses().containsValue(Interstage.Status.NODE_LIMIT) || envelopeLimit
-                || layout.error() != null && preview.design().nodes().size() >= ShipDesign.MAX_ASSEMBLY_NODES) {
+        if (preview.statuses().containsValue(Interstage.Status.NODE_LIMIT) && layout.error() == null) {
             return Result.rejected(settings, message("hull_node_limit", ShipDesign.MAX_ASSEMBLY_NODES));
         }
         var applied = new Settings(settings.anchor(), layout.seams(), disabled);
         var design = layout.error() == null ? preview.design() : NoseConeAssembly.withUnsupportedPreviews(preview.design(), blocks);
-        return new Result(design, applied, layout.interstages(), layout.noseObstructions(),
-                layout.error(), layout.noseWarning());
+        return new Result(design, applied, layout.interstages(), layout.diagnostics());
+    }
+
+    static List<AssemblyDiagnostic> diagnose(Grid grid, Settings settings) {
+        if (!grid.design().hasHull()) {
+            return List.of();
+        }
+        var applied = settings.anchor() == null ? Settings.fromBlueprint(grid) : settings;
+        return rebuild(grid.blocks(), applied, List.of(new StageSource(grid, PartPose.ROOT, 0)),
+                0, grid.design().stageCount(), Set.of(), Integer.MAX_VALUE, grid.faceConnected()).diagnostics();
     }
 
     private static void keepConnected(Map<BlockPos, BlockState> blocks, BlockPos anchor) {
@@ -706,9 +709,17 @@ public final class AssemblyHullEditor {
     private record PartConnection(Vec3 point, Direction normal, boolean firstPart, boolean secondPart) {}
 
     record Result(@Nullable ShipDesign design, Settings settings, List<Interstage.Option> interstages,
-                  List<BlockPos> noseObstructions, @Nullable Component error, @Nullable Component warning) {
+                  List<AssemblyDiagnostic> diagnostics) {
         static Result rejected(Settings settings, Component error) {
-            return new Result(null, settings, List.of(), List.of(), error, null);
+            return rejected(settings, List.of(AssemblyDiagnostic.error(error)));
+        }
+
+        static Result rejected(Settings settings, List<AssemblyDiagnostic> diagnostics) {
+            return new Result(null, settings, List.of(), diagnostics);
+        }
+
+        @Nullable Component error() {
+            return AssemblyDiagnostic.firstError(diagnostics);
         }
     }
 

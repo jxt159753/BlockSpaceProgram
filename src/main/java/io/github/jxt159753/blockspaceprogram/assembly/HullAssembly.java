@@ -11,8 +11,10 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
 import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeStyles;
 import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
+import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -26,7 +28,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.UnaryOperator;
 import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction.Axis;
@@ -114,7 +115,7 @@ public final class HullAssembly {
         var parts = groups.values().stream().flatMap(List::stream).toList();
         var attached = worldParts(parts, contacts, groups, origin, wrapping);
         var layout = build(structure, start, click, attached, seams, level.getHeight(), ShipDesign.MAX_HULL_NODES, true, true,
-                wrapping::fold, (marker, shell, cells, blocked) ->
+                (marker, shell, cells, blocked) ->
                         NoseConeAssembly.findWorldObstructions(level, start, wrapping, marker, shell, cells, blocked));
         var design = layout.design();
         if (design == null) {
@@ -124,14 +125,13 @@ public final class HullAssembly {
             return Inspection.rejected("hull_layout_limit");
         }
         return new Inspection(new Snapshot(design, structure, groups, parts, attached.design().nodes(),
-                layout.partition().bypass(), layout.seams(), layout.interstages(), layout.noseObstructions(),
-                layout.noseWarning()), layout.error());
+                layout.partition().bypass(), layout.seams(), layout.interstages(), layout.diagnostics()), layout.error());
     }
 
     /** Builds the same hull graph for a surveyed world and for an assembly table. */
     static Layout build(Map<BlockPos, BlockState> structure, BlockPos origin, Vec3 selection,
             AttachedParts parts, Map<BlockPos, Axis> seams, int maxHeight, int maxHullNodes, boolean requireCommand,
-            boolean faceConnected, UnaryOperator<BlockPos> displayPosition, NoseConeAssembly.Obstructions obstructions) {
+            boolean faceConnected, NoseConeAssembly.Obstructions obstructions) {
         var partition = split(structure, faceConnected);
         if (partition.regions().size() > maxHullNodes
                 || parts.design().nodes().size() + partition.regions().size() > ShipDesign.MAX_ASSEMBLY_NODES) {
@@ -147,20 +147,18 @@ public final class HullAssembly {
         } catch (IllegalStateException error) {
             return Layout.rejected(message("hull_mass"));
         }
-        var envelopes = EnvelopeFairings.attach(design(regions, partition, origin, parts), structure, origin, seams);
+        var envelopes = EnvelopeFairings.attach(design(regions, partition, origin, parts), structure, origin, seams, partition,
+                ShellMaterial.get(ShellMaterial.Kind.FAIRING), NoseConeStyles.server());
         var noses = NoseConeAssembly.attach(envelopes.design(), structure, partition.owners(),
-                parts.design().nodes().size(), origin, maxHeight, displayPosition, obstructions);
+                parts.design().nodes().size(), origin, maxHeight, obstructions);
         var raw = noses.design();
         var fairings = HullFairings.groups(raw);
-        var problem = envelopes.problem();
-        Component layoutRejection = noses.error();
-        if (problem != null) {
-            var position = displayPosition.apply(origin.offset(problem.block())).toShortString();
-            layoutRejection = problem.lift() > 0 ? message(problem.key(), position, problem.lift()) : message(problem.key(), position);
-        }
+        var diagnostics = new ArrayList<>(envelopes.diagnostics());
+        diagnostics.addAll(noses.diagnostics());
+        diagnostics.addAll(bypassDiagnostics(structure, origin, partition));
         int root = closestCommandNode(raw.nodes(), selection.subtract(Vec3.atLowerCornerOf(origin)));
         if (root < 0) {
-            if (requireCommand && layoutRejection == null) {
+            if (requireCommand && AssemblyDiagnostic.firstError(diagnostics) == null) {
                 return Layout.rejected(message("hull_root"));
             }
             var anchorRegion = partition.owners().get(BlockPos.containing(selection));
@@ -174,26 +172,35 @@ public final class HullAssembly {
             order.addFirst(root);
         }
         if (order.isEmpty()) {
-            return Layout.rejected(layoutRejection == null ? message("hull_start") : layoutRejection);
+            return Layout.rejected(message("hull_start"));
         }
-        var design = defaultStages(raw.subset(order, Set.of(), BlockPos.ZERO));
+        var ordered = raw.subset(order, Set.of(), BlockPos.ZERO);
+        var reachable = ordered.tree(Set.of());
+        if (reachable.size() != ordered.nodes().size()) {
+            var connected = new BitSet(order.size());
+            reachable.forEach(branch -> connected.set(branch.node()));
+            for (int index = connected.nextClearBit(0); index < order.size(); index = connected.nextClearBit(index + 1)) {
+                var hull = ordered.nodes().get(index).hull();
+                if (hull != null) {
+                    var cells = new ArrayList<BlockPos>();
+                    var offset = ordered.nodes().get(index).hullOrigin();
+                    hull.forEachBlock((cell, state) -> {
+                        if (cells.size() < NoseConeAssembly.MAX_HIGHLIGHTS) {
+                            cells.add(cell.offset(offset));
+                        }
+                    });
+                    diagnostics.add(new AssemblyDiagnostic(AssemblyDiagnostic.Severity.ERROR,
+                            message("hull_disconnected"), cells, List.of()));
+                }
+            }
+            return Layout.rejected(diagnostics, message("world_group"));
+        }
+        var design = defaultStages(ordered);
         if (design.stageCount() > ShipDesign.MAX_STAGES) {
             return Layout.rejected(message("hull_invalid_stages"));
         }
         if (!design.isValidLayout()) {
-            if (layoutRejection != null) {
-                return Layout.rejected(layoutRejection);
-            }
-            var reachable = new BitSet(order.size());
-            design.tree(Set.of()).forEach(branch -> reachable.set(branch.node()));
-            for (int node = reachable.nextClearBit(0); node < order.size(); node = reachable.nextClearBit(node + 1)) {
-                int region = order.get(node) - parts.design().nodes().size();
-                if (region >= 0 && region < partition.regions().size()) {
-                    var block = partition.regions().get(region).keySet().iterator().next();
-                    return Layout.rejected(message("hull_disconnected", displayPosition.apply(block).toShortString()));
-                }
-            }
-            return Layout.rejected(message("world_group"));
+            return Layout.rejected(diagnostics, message("world_group"));
         }
         var appliedSeams = new HashMap<BlockPos, Axis>();
         for (var fairing : fairings) {
@@ -203,8 +210,8 @@ public final class HullAssembly {
                 appliedSeams.put(id, alternate);
             }
         }
-        return new Layout(design, partition, Interstage.find(design, structure, origin), noses.blocked(),
-                noses.warning(), layoutRejection, Map.copyOf(appliedSeams));
+        return new Layout(design, partition, Interstage.find(design, structure, origin),
+                AssemblyDiagnostic.limited(diagnostics), Map.copyOf(appliedSeams));
     }
 
     record HullContact(BlockPos block, Vec3 point, Direction normal, int marker) {}
@@ -214,10 +221,20 @@ public final class HullAssembly {
     }
 
     record Layout(@Nullable ShipDesign design, @Nullable Partition partition, List<Interstage.Option> interstages,
-                  List<BlockPos> noseObstructions, @Nullable Component noseWarning, @Nullable Component error,
-                  Map<BlockPos, Axis> seams) {
+                  List<AssemblyDiagnostic> diagnostics, Map<BlockPos, Axis> seams) {
         static Layout rejected(Component error) {
-            return new Layout(null, null, List.of(), List.of(), null, error, Map.of());
+            return new Layout(null, null, List.of(), List.of(AssemblyDiagnostic.error(error)), Map.of());
+        }
+
+        private static Layout rejected(List<AssemblyDiagnostic> diagnostics, Component fallback) {
+            if (AssemblyDiagnostic.firstError(diagnostics) == null) {
+                diagnostics.add(AssemblyDiagnostic.error(fallback));
+            }
+            return new Layout(null, null, List.of(), AssemblyDiagnostic.limited(diagnostics), Map.of());
+        }
+
+        @Nullable Component error() {
+            return AssemblyDiagnostic.firstError(diagnostics);
         }
 
         Interstage.Preview withInterstages(ShipDesign staged, Set<BlockPos> disabled) {
@@ -451,7 +468,7 @@ public final class HullAssembly {
         if (rigidHull && faceConnected && !structure.isEmpty()) {
             var owners = HashMap.<BlockPos, Integer>newHashMap(structure.size());
             structure.keySet().forEach(pos -> owners.put(pos, 0));
-            return new Partition(List.of(structure), owners, Map.of(), null);
+            return new Partition(List.of(structure), owners, Map.of(), Set.of());
         }
         var cells = indexCells(structure);
         var faces = rigidHull ? List.<PlaneFace>of() : planeFaces(structure, cells);
@@ -486,17 +503,15 @@ public final class HullAssembly {
         }
 
         if (rigidHull) {
-            return new Partition(regions, owners, Map.of(), null);
+            return new Partition(regions, owners, Map.of(), Set.of());
         }
         var cuts = new LinkedHashMap<RegionPair, Set<CutFace>>();
-        BlockPos bypass = null;
+        var bypasses = new LinkedHashSet<CutFace>();
         for (var face : faces) {
             int first = face.from().owner;
             int second = face.to().owner;
             if (first == second) {
-                if (bypass == null) {
-                    bypass = face.from().pos;
-                }
+                bypasses.add(new CutFace(face.from().pos, face.normal()));
                 continue;
             }
             var pair = new RegionPair(Math.min(first, second), Math.max(first, second));
@@ -504,7 +519,7 @@ public final class HullAssembly {
                     : new CutFace(face.to().pos, face.normal().getOpposite());
             cuts.computeIfAbsent(pair, key -> new LinkedHashSet<>()).add(cut);
         }
-        return new Partition(regions, owners, cuts, bypass);
+        return new Partition(regions, owners, cuts, bypasses);
     }
 
     private static Long2ObjectOpenHashMap<Cell> indexCells(Map<BlockPos, BlockState> structure) {
@@ -594,15 +609,96 @@ public final class HullAssembly {
         return state != null && !state.isAir();
     }
 
-    /** Build preview warnings using the layout's saved node ownership. */
-    public static List<CutFace> bypassedFaces(Map<BlockPos, BlockState> structure, Map<BlockPos, Integer> owners) {
-        var warnings = new ArrayList<CutFace>();
-        for (var face : planeFaces(structure, indexCells(structure))) {
-            if (owners.get(face.from().pos).equals(owners.get(face.to().pos))) {
-                warnings.add(new CutFace(face.from().pos, face.normal()));
+    private static List<AssemblyDiagnostic> bypassDiagnostics(Map<BlockPos, BlockState> structure, BlockPos origin,
+            Partition partition) {
+        if (partition.bypasses().isEmpty()) {
+            return List.of();
+        }
+        var diagnostics = new ArrayList<AssemblyDiagnostic>();
+        var patches = new HashMap<CutFace, List<CutFace>>();
+        for (var entry : structure.entrySet()) {
+            var normal = separationNormal(entry.getValue());
+            if (normal == null || EnvelopeFairings.isBase(entry.getValue())) {
+                continue;
+            }
+            var cut = canonicalFace(entry.getKey(), normal);
+            if (!partition.bypasses().contains(cut)) {
+                continue;
+            }
+            var faces = patches.get(cut);
+            if (faces == null) {
+                faces = bypassPatch(partition, cut);
+                var local = faces.stream().limit(NoseConeAssembly.MAX_HIGHLIGHTS)
+                        .map(face -> new CutFace(face.block().subtract(origin), face.normal())).toList();
+                faces.forEach(face -> patches.put(face, local));
+                faces = local;
+            }
+            var path = shortestBypass(partition, cut.block(), cut.block().relative(cut.normal()));
+            var cells = path.stream().limit(NoseConeAssembly.MAX_HIGHLIGHTS).map(pos -> pos.subtract(origin)).toList();
+            diagnostics.add(new AssemblyDiagnostic(AssemblyDiagnostic.Severity.WARNING,
+                    message("hull_bypass_warning"), cells, faces));
+            if (diagnostics.size() == AssemblyDiagnostic.MAX_ENTRIES) {
+                break;
             }
         }
-        return warnings;
+        return diagnostics;
+    }
+
+    private static List<CutFace> bypassPatch(Partition partition, CutFace seed) {
+        var faces = new ArrayList<CutFace>();
+        var visited = new HashSet<CutFace>();
+        var normal = seed.normal();
+        int owner = partition.owners().get(seed.block());
+        faces.add(seed);
+        visited.add(seed);
+        for (int index = 0; index < faces.size(); index++) {
+            for (var side : SIDES) {
+                if (side.getAxis() == normal.getAxis()) {
+                    continue;
+                }
+                var next = new CutFace(faces.get(index).block().relative(side), normal);
+                if (partition.bypasses().contains(next) && partition.owners().get(next.block()) == owner && visited.add(next)) {
+                    faces.add(next);
+                }
+            }
+        }
+        return faces;
+    }
+
+    private static CutFace canonicalFace(BlockPos pos, Direction normal) {
+        return normal.getAxisDirection() == Direction.AxisDirection.POSITIVE ? new CutFace(pos, normal)
+                : new CutFace(pos.relative(normal), normal.getOpposite());
+    }
+
+    /** Finds the shortest block path in a region, following the same open faces used to split the hull. */
+    static List<BlockPos> shortestBypass(Partition partition, BlockPos start, BlockPos end) {
+        var owner = partition.owners().get(start);
+        if (owner == null || !owner.equals(partition.owners().get(end))) {
+            return List.of();
+        }
+        var parents = new HashMap<BlockPos, BlockPos>();
+        var pending = new ArrayDeque<BlockPos>();
+        parents.put(start, start);
+        pending.add(start);
+        while (!pending.isEmpty()) {
+            var current = pending.remove();
+            if (current.equals(end)) {
+                var path = new ArrayList<BlockPos>();
+                for (var cell = end; !cell.equals(start); cell = parents.get(cell)) {
+                    path.add(cell);
+                }
+                path.add(start);
+                return path.reversed();
+            }
+            for (var side : SIDES) {
+                var next = current.relative(side);
+                if (owner.equals(partition.owners().get(next)) && !partition.bypasses().contains(canonicalFace(current, side))
+                        && parents.putIfAbsent(next, current) == null) {
+                    pending.add(next);
+                }
+            }
+        }
+        return List.of();
     }
 
     private static boolean canRemoveBlock(ServerLevel level, ServerPlayer player, BlockPos pos, BlockState state) {
@@ -759,7 +855,7 @@ public final class HullAssembly {
     record Snapshot(ShipDesign design, Map<BlockPos, BlockState> blocks,
                     Map<WorldAssembly.Group, List<PlacedPartEntity>> groups, List<PlacedPartEntity> parts,
                     List<Node> partNodes, @Nullable BlockPos bypass, Map<BlockPos, Axis> fairingSeams,
-                    List<Interstage.Option> interstages, List<BlockPos> noseObstructions, @Nullable Component noseWarning) {}
+                    List<Interstage.Option> interstages, List<AssemblyDiagnostic> diagnostics) {}
 
     private static final class Cell {
         private final BlockPos pos;
@@ -780,5 +876,9 @@ public final class HullAssembly {
     record RegionPair(int first, int second) {}
 
     record Partition(List<Map<BlockPos, BlockState>> regions, Map<BlockPos, Integer> owners,
-                     Map<RegionPair, Set<CutFace>> cuts, @Nullable BlockPos bypass) {}
+                     Map<RegionPair, Set<CutFace>> cuts, Set<CutFace> bypasses) {
+        @Nullable BlockPos bypass() {
+            return bypasses.isEmpty() ? null : bypasses.iterator().next().block();
+        }
+    }
 }

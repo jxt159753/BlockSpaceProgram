@@ -6,6 +6,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import io.github.jxt159753.blockspaceprogram.assembly.AssemblyDiagnostic;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor;
 import io.github.jxt159753.blockspaceprogram.assembly.BlueprintInsertion;
 import io.github.jxt159753.blockspaceprogram.assembly.HullFairings;
@@ -22,6 +23,7 @@ import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.function.IntUnaryOperator;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -54,6 +56,7 @@ final class AssemblyViewport {
             RenderType.CompositeState.builder()
                     .setShaderState(RenderStateShard.POSITION_COLOR_SHADER)
                     .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
+                    .setDepthTestState(RenderStateShard.LEQUAL_DEPTH_TEST)
                     .setWriteMaskState(RenderStateShard.COLOR_WRITE)
                     .setCullState(RenderStateShard.NO_CULL)
                     .createCompositeState(false));
@@ -70,6 +73,11 @@ final class AssemblyViewport {
     @Nullable
     private HullPreview hull;
     private List<AssemblySeparations.Outline> separations = List.of();
+    private List<AssemblyDiagnostic> diagnostics = List.of();
+    private List<AssemblyDiagnosticMarkers> diagnosticMarkers = List.of();
+    @Nullable private AABB diagnosticBounds;
+    private int selectedDiagnostic;
+    private boolean locating;
     private int[] segmentColors = {};
     private final Map<Integer, List<ShellFace>> shellFaces = new HashMap<>();
     @Nullable private ShipDesign solarLayout;
@@ -95,9 +103,9 @@ final class AssemblyViewport {
         zoomFactor = Mth.clamp(zoomFactor * (float) Math.pow(1.2, amount), 0.45F, 6.0F);
     }
 
-    void showDesign(ShipDesign design, boolean diagnoseFairings, List<BlockPos> noseObstructions) {
+    void showDesign(ShipDesign design) {
         var fairings = HullFairings.groups(design);
-        hull = design.hasHull() ? new HullPreview(design, fairings, diagnoseFairings, noseObstructions, hull) : null;
+        hull = design.hasHull() ? new HullPreview(design, fairings, hull) : null;
         separations = AssemblySeparations.outlines(design, fairings);
         segmentColors = AssemblyColors.segmentColors(design);
         shellFaces.clear();
@@ -109,6 +117,40 @@ final class AssemblyViewport {
                         point(node, quad.c().position()), point(node, quad.d().position()))).toList());
             }
         }
+    }
+
+    void showDiagnostics(List<AssemblyDiagnostic> entries, int selected) {
+        if (!diagnostics.equals(entries)) {
+            diagnostics = entries;
+            diagnosticMarkers = entries.stream().map(AssemblyDiagnosticMarkers::new).toList();
+            diagnosticBounds = diagnosticMarkers.stream().map(AssemblyDiagnosticMarkers::bounds)
+                    .filter(java.util.Objects::nonNull).reduce(AABB::minmax).orElse(null);
+        }
+        if (locating && selectedDiagnostic != selected) {
+            zoomFactor = 1;
+        }
+        selectedDiagnostic = selected;
+        if (locating && !canLocate()) {
+            resetView();
+        }
+    }
+
+    boolean canLocate() {
+        return !diagnosticMarkers.isEmpty() && diagnosticMarkers.get(selectedDiagnostic).bounds() != null;
+    }
+
+    boolean locating() {
+        return locating;
+    }
+
+    void toggleLocation() {
+        locating = canLocate() && !locating;
+        zoomFactor = 1;
+    }
+
+    void resetView() {
+        locating = false;
+        zoomFactor = 1;
     }
 
     private static Vec3 point(ShipDesign.Node node, Point point) {
@@ -141,9 +183,14 @@ final class AssemblyViewport {
     }
 
     Frame frame(ShipDesign design) {
-        AABB bounds = design.bounds();
-        for (var panel : solar(design).mounts()) {
-            bounds = bounds.minmax(panel.extendedBounds());
+        AABB bounds;
+        if (locating) {
+            bounds = diagnosticMarkers.get(selectedDiagnostic).bounds();
+        } else {
+            bounds = diagnosticBounds == null ? design.bounds() : design.bounds().minmax(diagnosticBounds);
+            for (var panel : solar(design).mounts()) {
+                bounds = bounds.minmax(panel.extendedBounds());
+            }
         }
         Quaternionf view = new Quaternionf().rotationX(pitch).rotateY(yaw);
         var matrix = new Matrix3f().rotation(view);
@@ -151,8 +198,10 @@ final class AssemblyViewport {
                 + Math.abs(matrix.m20()) * bounds.getZsize();
         double projectedHeight = Math.abs(matrix.m01()) * bounds.getXsize() + Math.abs(matrix.m11()) * bounds.getYsize()
                 + Math.abs(matrix.m21()) * bounds.getZsize();
-        float fit = (float) Math.min((width - 16) / Math.max(1, projectedWidth), (height - 16) / Math.max(1, projectedHeight));
-        return new Frame(bounds, view, Math.min(45, fit) * zoomFactor);
+        int margin = locating ? 28 : 16;
+        float fit = (float) Math.min(Math.max(1, width - margin) / Math.max(1, projectedWidth),
+                Math.max(1, height - margin) / Math.max(1, projectedHeight));
+        return new Frame(bounds, view, (locating ? fit : Math.min(45, fit)) * zoomFactor);
     }
 
     Vec3 mousePoint(Frame frame, double mouseX, double mouseY) {
@@ -235,13 +284,20 @@ final class AssemblyViewport {
 
     Map<Marker, Integer> render(GuiGraphics graphics, Frame frame, ShipDesign design, List<ShipDesign.Node> incoming,
             boolean valid, @Nullable Hit hover, int targetMarker,
-            @Nullable AssemblyHullEditor.Plan blockPreview, @Nullable Insertion insertion, @Nullable Focus focus) {
+            @Nullable AssemblyHullEditor.Plan blockPreview, @Nullable Insertion insertion, @Nullable Focus focus,
+            @Nullable BlockPos interstageFallback) {
         graphics.fill(x, y, x + width, y + height, 0xFF131D2B);
         graphics.renderOutline(x, y, width, height, 0xFF3B4A60);
         graphics.enableScissor(x + 1, y + 1, x + width - 1, y + height - 1);
         var pose = graphics.pose();
         Vec3 center = frame.center();
-        AABB bounds = frame.bounds();
+        AABB bounds = frame.bounds().minmax(design.bounds());
+        if (diagnosticBounds != null) {
+            bounds = bounds.minmax(diagnosticBounds);
+        }
+        for (var panel : solar(design).mounts()) {
+            bounds = bounds.minmax(panel.extendedBounds());
+        }
         for (ShipDesign.Node node : incoming) {
             bounds = bounds.minmax(node.bounds());
         }
@@ -329,6 +385,7 @@ final class AssemblyViewport {
             renderInsertion(insertion, pose, buffers, FastColor.ARGB32.color(144, previewColor));
         }
         buffers.endBatch();
+        renderDiagnosticFills(pose, buffers, frame, interstageFallback);
         count(legend, valid ? Marker.CAN_PLACE : Marker.CANNOT_PLACE,
                 incoming.size() + (insertion == null ? 0 : insertion.preview().copies().size()));
         renderSeparations(pose, buffers, focus == null ? -1 : focus.separation());
@@ -339,10 +396,7 @@ final class AssemblyViewport {
             count(legend, canPlaceBlocks ? Marker.CAN_PLACE : Marker.CANNOT_PLACE, blockPreview.blocks().size());
         }
         if (hull != null) {
-            hull.renderDiagnostics(pose, overlay);
             hull.renderArrows(pose, overlay, focus == null ? null : focus.nodes());
-            count(legend, Marker.BYPASS, hull.bypassCount());
-            count(legend, Marker.ERROR, hull.errorCount());
             count(legend, Marker.FAIRING_ARROW, hull.arrowCount());
         }
         var panels = solar(design);
@@ -378,11 +432,81 @@ final class AssemblyViewport {
             }
             count(legend, Marker.TARGET, 1);
         }
+        renderDiagnosticOutlines(pose, overlay, interstageFallback);
+        int errors = (int) diagnostics.stream().filter(AssemblyDiagnostic::isError).count();
+        count(legend, Marker.ERROR, errors);
+        count(legend, Marker.WARNING, diagnostics.size() - errors);
         buffers.endBatch();
         Lighting.setupFor3DItems();
         pose.popPose();
+        drawDiagnosticLabels(graphics, frame);
         graphics.disableScissor();
         return legend;
+    }
+
+    private void renderDiagnosticFills(PoseStack pose, MultiBufferSource.BufferSource buffers, Frame frame,
+            @Nullable BlockPos interstageFallback) {
+        if (diagnosticMarkers.isEmpty() && interstageFallback == null) {
+            return;
+        }
+        var towardViewer = new Vec3(new Quaternionf(frame.view()).conjugate().transform(new Vector3f(0, 0, 1)));
+        if (!diagnosticMarkers.isEmpty()) {
+            var ghosts = buffers.getBuffer(PREVIEW_FILL);
+            for (int index = 0; index < diagnosticMarkers.size(); index++) {
+                if (index != selectedDiagnostic) {
+                    diagnosticMarkers.get(index).renderGhost(pose, ghosts, towardViewer, false);
+                }
+            }
+            diagnosticMarkers.get(selectedDiagnostic).renderGhost(pose, ghosts, towardViewer, true);
+            buffers.endBatch(PREVIEW_FILL);
+        }
+        var fills = buffers.getBuffer(PREVIEW_FILL);
+        if (interstageFallback != null) {
+            AssemblyDiagnosticMarkers.fillCell(pose, fills, towardViewer, new AABB(interstageFallback).inflate(AssemblyDiagnosticMarkers.OUTSET),
+                    FastColor.ARGB32.color(115, AssemblyColors.WARNING));
+        }
+        for (int index = 0; index < diagnosticMarkers.size(); index++) {
+            if (index != selectedDiagnostic) {
+                diagnosticMarkers.get(index).fill(pose, fills, towardViewer, false);
+            }
+        }
+        if (!diagnosticMarkers.isEmpty()) {
+            diagnosticMarkers.get(selectedDiagnostic).fill(pose, fills, towardViewer, true);
+        }
+        buffers.endBatch(PREVIEW_FILL);
+    }
+
+    private void renderDiagnosticOutlines(PoseStack pose, VertexConsumer lines, @Nullable BlockPos interstageFallback) {
+        if (interstageFallback != null) {
+            renderBox(pose, lines, new AABB(interstageFallback).inflate(AssemblyDiagnosticMarkers.OUTSET), AssemblyColors.WARNING);
+        }
+        for (int index = 0; index < diagnosticMarkers.size(); index++) {
+            if (index != selectedDiagnostic) {
+                diagnosticMarkers.get(index).outline(pose, lines, false);
+            }
+        }
+        if (!diagnosticMarkers.isEmpty()) {
+            diagnosticMarkers.get(selectedDiagnostic).outline(pose, lines, true);
+        }
+    }
+
+    private void drawDiagnosticLabels(GuiGraphics graphics, Frame frame) {
+        for (int index = 0; index < diagnosticMarkers.size(); index++) {
+            var markers = diagnosticMarkers.get(index);
+            var label = markers.liftLabel();
+            if (label == null) {
+                continue;
+            }
+            var tip = markers.tip().subtract(frame.center());
+            var offset = frame.view().transform(new Vector3f((float) tip.x, (float) tip.y, (float) tip.z));
+            int labelX = (int) Math.round(x + width / 2.0 + offset.x * frame.zoom()) + 4;
+            int labelY = (int) Math.round(y + height / 2.0 - offset.y * frame.zoom()) - 4;
+            graphics.pose().pushPose();
+            graphics.pose().translate(0, 0, OVERLAY_Z);
+            graphics.drawString(Minecraft.getInstance().font, label, labelX, labelY,
+                    AssemblyDiagnosticMarkers.tint(255, AssemblyColors.NEUTRAL, index == selectedDiagnostic));
+            graphics.pose().popPose();
+        }
     }
 
     private void renderModels(PoseStack pose, MultiBufferSource.BufferSource buffers, ShipDesign design,
@@ -488,7 +612,7 @@ final class AssemblyViewport {
                 center.lerp(new Vec3(face.maxX, face.maxY, face.maxZ), 0.75));
     }
 
-    private static void renderFace(PoseStack pose, VertexConsumer lines, AABB face, Direction normal, int color) {
+    static void renderFace(PoseStack pose, VertexConsumer lines, AABB face, Direction normal, int color) {
         renderEdges(pose, lines, AssemblySeparations.rectangle(face, normal), color);
     }
 
@@ -554,7 +678,6 @@ final class AssemblyViewport {
 
     enum Marker {
         SEPARATION("hull_separation_faces", AssemblyColors.SEPARATION),
-        BYPASS("hull_bypassed_faces", AssemblyColors.WARNING),
         WING_OVERLAP("legend_wing_overlap", AssemblyColors.WARNING),
         ERROR("legend_errors", AssemblyColors.ERROR),
         WARNING("legend_warnings", AssemblyColors.WARNING),

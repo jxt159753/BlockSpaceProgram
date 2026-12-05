@@ -4,7 +4,6 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.client.ClientManeuver;
 import io.github.jxt159753.blockspaceprogram.client.FlightCaptionClient;
 import io.github.jxt159753.blockspaceprogram.client.ClientRendezvous;
-import io.netty.buffer.ByteBuf;
 import io.github.jxt159753.blockspaceprogram.client.HandoffTransition;
 import io.github.jxt159753.blockspaceprogram.client.LiveShipHandoff;
 import io.github.jxt159753.blockspaceprogram.client.SeatedPlayerRotation;
@@ -26,6 +25,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -187,7 +187,7 @@ public final class AssemblyNetworking {
                 }
             }
         });
-        registrar.optional().playToClient(TableState.TYPE, TableState.CODEC, (payload, context) -> {
+        registrar.optional().versioned("3").playToClient(TableState.TYPE, TableState.CODEC, (payload, context) -> {
             if (context.player().containerMenu instanceof AssemblyMenu menu
                     && menu.containerId == payload.state().container() && !menu.isWorldAssembly()) {
                 menu.receive(payload);
@@ -234,7 +234,7 @@ public final class AssemblyNetworking {
                 WorldPartPlacement.placeAttached(player, part, payload.hand(), payload.hit(), payload.options());
             }
         });
-        registrar.versioned("4").playToClient(State.TYPE, State.CODEC, (payload, context) -> {
+        registrar.versioned("5").playToClient(State.TYPE, State.CODEC, (payload, context) -> {
             if (context.player().containerMenu instanceof AssemblyMenu menu && menu.containerId == payload.container()) {
                 menu.receive(payload);
             }
@@ -780,11 +780,13 @@ public final class AssemblyNetworking {
 
     public record State(int container, int revision, ShipDesign design, String message, int count,
             @Nullable Component notice, double seaLevelDensity, double surfaceGravity, Map<BlockPos, Axis> fairingSeams,
-            Map<Integer, Interstage.Status> interstages, List<BlockPos> noseObstructions,
+            Map<Integer, Interstage.Status> interstages, List<AssemblyDiagnostic> diagnostics,
             Map<Integer, BlockPos> interstageFallbacks)
             implements CustomPacketPayload {
-        private static final StreamCodec<ByteBuf, List<BlockPos>> NOSE_OBSTRUCTIONS_CODEC =
-                BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list(NoseConeAssembly.MAX_HIGHLIGHTS));
+        // NBT charges Java objects and field names as well as the bytes sent for each face.
+        private static final StreamCodec<RegistryFriendlyByteBuf, List<AssemblyDiagnostic>> DIAGNOSTICS_CODEC =
+                ByteBufCodecs.fromCodecWithRegistries(AssemblyDiagnostic.LIST_CODEC,
+                        () -> NbtAccounter.create(512L * NoseConeAssembly.MAX_HIGHLIGHTS));
         public State(int container, int revision, ShipDesign design, String message, int count,
                 @Nullable Component notice, double seaLevelDensity, double surfaceGravity, Map<BlockPos, Axis> fairingSeams,
                 Map<Integer, Interstage.Status> interstages) {
@@ -800,8 +802,8 @@ public final class AssemblyNetworking {
             buffer.writeUtf(payload.message(), 64);
             buffer.writeVarInt(payload.count());
             boolean hasFallbacks = !payload.interstageFallbacks().isEmpty();
-            boolean hasObstructions = !payload.noseObstructions().isEmpty() || hasFallbacks;
-            boolean hasInterstages = !payload.interstages().isEmpty() || hasObstructions;
+            boolean hasDiagnostics = !payload.diagnostics().isEmpty() || hasFallbacks;
+            boolean hasInterstages = !payload.interstages().isEmpty() || hasDiagnostics;
             boolean hasSeams = !payload.fairingSeams().isEmpty() || hasInterstages;
             if (payload.notice() != null || payload.seaLevelDensity() > 0 || hasSeams) {
                 ComponentSerialization.STREAM_CODEC.encode(buffer, payload.notice() == null ? Component.empty() : payload.notice());
@@ -816,8 +818,8 @@ public final class AssemblyNetworking {
             if (hasInterstages) {
                 INTERSTAGES_CODEC.encode(buffer, payload.interstages());
             }
-            if (hasObstructions) {
-                NOSE_OBSTRUCTIONS_CODEC.encode(buffer, payload.noseObstructions());
+            if (hasDiagnostics) {
+                DIAGNOSTICS_CODEC.encode(buffer, payload.diagnostics());
             }
             if (hasFallbacks) {
                 INTERSTAGE_FALLBACKS_CODEC.encode(buffer, payload.interstageFallbacks());
@@ -834,7 +836,7 @@ public final class AssemblyNetworking {
             return new State(container, revision, design, message, count, Component.empty().equals(notice) ? null : notice,
                     density, gravity, buffer.isReadable() ? Map.copyOf(FAIRING_SEAMS_CODEC.decode(buffer)) : Map.of(),
                     buffer.isReadable() ? Map.copyOf(INTERSTAGES_CODEC.decode(buffer)) : Map.of(),
-                    buffer.isReadable() ? List.copyOf(NOSE_OBSTRUCTIONS_CODEC.decode(buffer)) : List.of(),
+                    buffer.isReadable() ? List.copyOf(DIAGNOSTICS_CODEC.decode(buffer)) : List.of(),
                     buffer.isReadable() ? Map.copyOf(INTERSTAGE_FALLBACKS_CODEC.decode(buffer)) : Map.of());
         });
 

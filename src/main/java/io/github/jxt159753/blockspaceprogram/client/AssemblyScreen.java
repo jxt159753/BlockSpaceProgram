@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.assembly.AssemblyDiagnostic;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor.Operation;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyMenu;
@@ -98,6 +99,11 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     private int symmetry = 1;
     private Button appearance;
     private Button segments;
+    private Button previousDiagnostic;
+    private Button nextDiagnostic;
+    private Button locateDiagnostic;
+    private List<AssemblyDiagnostic> diagnostics = List.of();
+    private int selectedDiagnostic;
     private Button modeButton;
     private Button sourceButton;
     private Button turnButton;
@@ -155,6 +161,10 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         appearance = viewButton(segmentsX - 2 - appearanceWidth, appearanceWidth, "view_appearance",
                 AssemblyViewport.View.APPEARANCE);
         segments = viewButton(segmentsX, segmentsWidth, "view_segments", AssemblyViewport.View.SEGMENTS);
+        previousDiagnostic = diagnosticButton(Component.literal("‹"), 16, () -> selectDiagnostic(-1));
+        nextDiagnostic = diagnosticButton(Component.literal("›"), 16, () -> selectDiagnostic(1));
+        locateDiagnostic = diagnosticButton(text("diagnostic_locate"), font.width(text("diagnostic_locate")) + 10,
+                viewport::toggleLocation);
         if (menu.readOnly()) {
             return;
         }
@@ -336,8 +346,10 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         graphics.drawString(font, text("stages"), stageLeft + 1, TOOLS_Y + 6, WHITE);
         var stage = stageAt(mouseX, mouseY);
         var hoveredAction = stage == null || dragged != null ? null : stageActionAt(stage, mouseY);
+        var wideBlock = hoveredAction != null && overStageButton(mouseX) && interstage(hoveredAction) == Interstage.Status.OFF
+                ? menu.interstageFallback(hoveredAction.index()) : null;
         var markers = viewport.render(graphics, frame, design, incoming, placementError == null, hover, marker,
-                blockPlan, ghost, hoveredAction == null ? null : hoveredAction.focus());
+                blockPlan, ghost, hoveredAction == null ? null : hoveredAction.focus(), wideBlock);
         drawStages(graphics, mouseX, mouseY, hover == null ? -1 : hover.node());
         if (world) {
             double maximumMass = menu.maximumMass();
@@ -354,7 +366,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                     LEFT, viewTop - 12, WHITE);
             if (!menu.readOnly()) {
                 assemble.active = !menu.hullUpdatePending() && !design.nodes().isEmpty()
-                        && (viewport.hull() == null || !viewport.hull().hasFairingError());
+                        && !menu.hasAssemblyErrors();
             }
         } else {
             drawInventory(graphics, mouseX, mouseY);
@@ -368,8 +380,8 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, AssemblyViewport.OVERLAY_Z);
         drawViewportHints(graphics, design, hover, part, request, !incoming.isEmpty() || blockPlan != null && !blockPlan.blocks().isEmpty());
-        drawLegend(graphics, markers);
-        drawStatus(graphics, placementError);
+        int statusTop = drawStatus(graphics, placementError, mouseX, mouseY, partialTick);
+        drawLegend(graphics, markers, statusTop);
         drawViewButtons(graphics, mouseX, mouseY, partialTick);
         graphics.pose().popPose();
         if (!menu.readOnly()) {
@@ -395,8 +407,28 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
 
     private void refreshHull(ShipDesign design) {
         if (hullRevision != menu.revision()) {
-            viewport.showDesign(design, menu.isHullPreview(), menu.noseObstructions());
+            viewport.showDesign(design);
             hullRevision = menu.revision();
+        }
+        var entries = menu.diagnostics();
+        if (!diagnostics.equals(entries)) {
+            int retained = diagnostics.isEmpty() ? -1 : entries.indexOf(diagnostics.get(selectedDiagnostic));
+            selectedDiagnostic = Math.max(0, retained);
+            diagnostics = entries;
+        }
+        viewport.showDiagnostics(diagnostics, selectedDiagnostic);
+    }
+
+    private Button diagnosticButton(Component label, int width, Runnable action) {
+        var button = Button.builder(label, ignored -> action.run()).bounds(0, 0, width, 16).build();
+        button.visible = false;
+        return addWidget(button);
+    }
+
+    private void selectDiagnostic(int step) {
+        if (diagnostics.size() > 1) {
+            selectedDiagnostic = Math.floorMod(selectedDiagnostic + step, diagnostics.size());
+            viewport.showDiagnostics(diagnostics, selectedDiagnostic);
         }
     }
 
@@ -474,12 +506,12 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         }
     }
 
-    private void drawLegend(GuiGraphics graphics, Map<AssemblyViewport.Marker, Integer> markers) {
+    private void drawLegend(GuiGraphics graphics, Map<AssemblyViewport.Marker, Integer> markers, int statusTop) {
         if (markers.isEmpty()) {
             return;
         }
         int x = LEFT + 5;
-        int bottom = viewBottom - 4;
+        int bottom = Math.min(viewBottom - 4, statusTop - 4);
         int y = bottom - markers.size() * font.lineHeight;
         int labelWidth = markers.entrySet().stream()
                 .mapToInt(entry -> font.width(text(entry.getKey().label, entry.getValue()))).max().orElse(0);
@@ -500,7 +532,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         var selected = AssemblyViewport.view() == AssemblyViewport.View.SEGMENTS ? segments : appearance;
         graphics.renderOutline(selected.getX(), selected.getY(), selected.getWidth(), selected.getHeight(), WHITE);
     }
-    private void drawStatus(GuiGraphics graphics, @Nullable Component placementError) {
+    private int drawStatus(GuiGraphics graphics, @Nullable Component placementError, int mouseX, int mouseY, float partialTick) {
         Component status = menu.message();
         int color = MUTED;
         if (placementError != null) {
@@ -513,14 +545,33 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             var warning = text("solar_panel_obstructed").copy().withColor(AssemblyColors.WARNING & 0xFFFFFF);
             status = status == null ? warning : status.copy().append(" ").append(warning);
         }
+        var diagnostic = diagnostics.isEmpty() ? null : diagnostics.get(selectedDiagnostic);
+        if (diagnostic != null) {
+            var message = diagnostic.message().copy().withColor((diagnostic.isError()
+                    ? AssemblyColors.ERROR : AssemblyColors.WARNING) & 0xFFFFFF);
+            if (status != null && !status.equals(diagnostic.message())) {
+                message.append(" ").append(status.copy().withColor(color & 0xFFFFFF));
+            }
+            status = message;
+        }
         if (status == null) {
             status = menu.isWorldAssembly() ? text("world_camera_tip")
                     : usesHullTools() ? text("hull_controls", blockOperationName()) : text("camera_tip");
         }
-        var lines = font.split(status, width - 2 * LEFT);
+        previousDiagnostic.visible = nextDiagnostic.visible = diagnostics.size() > 1;
+        locateDiagnostic.visible = viewport.canLocate();
+        String position = previousDiagnostic.visible ? (selectedDiagnostic + 1) + "/" + diagnostics.size() : "";
+        int countWidth = font.width(position);
+        int controls = previousDiagnostic.visible ? previousDiagnostic.getWidth() + countWidth + nextDiagnostic.getWidth() + 12 : 0;
+        if (locateDiagnostic.visible) {
+            controls += locateDiagnostic.getWidth() + 4;
+        }
+        var lines = font.split(status, Math.max(40, width - 2 * LEFT - controls));
         int lineHeight = font.lineHeight;
         int statusBottom = menu.isWorldAssembly() ? height - LEFT - 21 : inventoryTop - 1;
-        int y = Math.min(viewBottom + 2, statusBottom - lines.size() * lineHeight);
+        int statusHeight = Math.max(lines.size() * lineHeight, controls == 0 ? 0 : locateDiagnostic.getHeight());
+        int top = Math.min(viewBottom + 2, statusBottom - statusHeight);
+        int y = top;
         if (y <= viewBottom) {
             graphics.fill(LEFT, y - 1, width - LEFT, statusBottom, 0xF4111721);
         }
@@ -528,9 +579,34 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             graphics.drawString(font, line, LEFT, y, color);
             y += lineHeight;
         }
+        if (controls != 0) {
+            int x = width - LEFT - controls + 4;
+            if (previousDiagnostic.visible) {
+                drawDiagnosticButton(previousDiagnostic, graphics, x, top, mouseX, mouseY, partialTick);
+                x += previousDiagnostic.getWidth() + 4;
+                graphics.drawString(font, position, x, top + 4, WHITE);
+                x += countWidth + 4;
+                drawDiagnosticButton(nextDiagnostic, graphics, x, top, mouseX, mouseY, partialTick);
+                x += nextDiagnostic.getWidth() + 4;
+            }
+            if (locateDiagnostic.visible) {
+                drawDiagnosticButton(locateDiagnostic, graphics, x, top, mouseX, mouseY, partialTick);
+                if (viewport.locating()) {
+                    graphics.renderOutline(x, top, locateDiagnostic.getWidth(), locateDiagnostic.getHeight(), WHITE);
+                }
+            }
+        }
         if (!menu.isWorldAssembly() && y <= inventoryTop - 11) {
             graphics.drawString(font, text("inventory"), LEFT, inventoryTop - 11, MUTED);
         }
+        return top;
+    }
+
+    private static void drawDiagnosticButton(Button button, GuiGraphics graphics, int x, int y, int mouseX, int mouseY,
+            float partialTick) {
+        button.setX(x);
+        button.setY(y);
+        button.render(graphics, mouseX, mouseY, partialTick);
     }
 
     private void updateStages(ShipDesign design) {
@@ -710,8 +786,8 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                 var lines = new ArrayList<>(font.split(
                         text("interstage_" + interstage.name().toLowerCase(Locale.ROOT) + "_tip"), wrapWidth));
                 var fallback = menu.interstageFallback(action.index());
-                if (fallback != null) {
-                    lines.addAll(font.split(text("interstage_wide_tip", fallback.toShortString()), wrapWidth));
+                if (fallback != null && interstage == Interstage.Status.OFF) {
+                    lines.addAll(font.split(text("interstage_wide_tip"), wrapWidth));
                 }
                 graphics.renderTooltip(font, lines, mouseX, mouseY);
                 return;
@@ -804,7 +880,8 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         boolean confirm = overwrite && menu.confirmingOverwrite(selectedSlot);
         save.setMessage(text(confirm ? "confirm_overwrite" : overwrite ? "overwrite" : "save"));
         save.setTooltip(Tooltip.create(text(overwrite ? "overwrite_tip" : "save_tip")));
-        save.active = blueprint && (!saved || overwrite) && !menu.design().nodes().isEmpty() && !menu.hullUpdatePending();
+        save.active = blueprint && (!saved || overwrite) && !menu.design().nodes().isEmpty() && !menu.hullUpdatePending()
+                && !menu.hasAssemblyErrors();
         load.active = saved && !menu.hullUpdatePending();
         if (insert != null) {
             insert.active = load.active;
@@ -998,6 +1075,10 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == GLFW.GLFW_KEY_HOME) {
+            viewport.resetView();
+            return true;
+        }
         if (inserting && keyCode == GLFW.GLFW_KEY_ESCAPE) {
             stopInsertion();
             return true;

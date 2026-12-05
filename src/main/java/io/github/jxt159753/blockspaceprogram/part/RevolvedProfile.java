@@ -63,13 +63,18 @@ public record RevolvedProfile(List<Ring> rings) {
         controls.add(new Ring(FAIRING_SKIRT_BOTTOM, baseRadius));
         controls.add(skirtTop);
         double lift = 0;
+        var blockers = new ArrayList<Integer>();
         if (rise > 0) {
             var flareTop = new Ring(rise, radius);
             controls.add(flareTop);
             var flare = new ArrayList<>(List.of(skirtTop));
             appendFairingFlare(flare, flareTop);
             for (int i = 0; i < payload.size(); i++) {
-                lift = Math.max(lift, fairingPayloadFloor(flare, requiredRadii[i]) - payload.get(i).bottom());
+                double clearance = fairingPayloadFloor(flare, requiredRadii[i]) - payload.get(i).bottom();
+                if (clearance > 1.0e-9) {
+                    blockers.add(i);
+                    lift = Math.max(lift, clearance);
+                }
             }
         }
         double shoulder = Math.max(top + FAIRING_CLEARANCE, rise);
@@ -81,7 +86,8 @@ public record RevolvedProfile(List<Ring> rings) {
             throw new IllegalArgumentException("A fairing nose needs positive height");
         }
         controls.add(new Ring(tip, 0));
-        return new FairingFit(new RevolvedProfile(controls), (int) Math.ceil(Math.max(0, lift - 1.0e-9)));
+        return new FairingFit(new RevolvedProfile(controls), (int) Math.ceil(Math.max(0, lift - 1.0e-9)),
+                List.copyOf(blockers));
     }
 
     private static void appendFairingFlare(List<Ring> points, Ring end) {
@@ -116,7 +122,7 @@ public record RevolvedProfile(List<Ring> rings) {
         return floor;
     }
 
-    boolean isFairingControlProfile() {
+    public boolean isFairingControlProfile() {
         if (rings.size() < 3 || rings.size() > MAX_RINGS
                 || rings.getFirst().y() != FAIRING_SKIRT_BOTTOM || rings.get(1).y() != 0) {
             return false;
@@ -126,7 +132,7 @@ public record RevolvedProfile(List<Ring> rings) {
         return shoulder.radius() > 0 && tip.radius() == 0 && tip.y() > shoulder.y();
     }
 
-    RevolvedProfile tessellateFairing(NoseConeProfile style) {
+    public RevolvedProfile tessellateFairing(NoseConeProfile style) {
         int shoulderIndex = rings.size() - 2;
         var points = new ArrayList<Ring>();
         points.add(rings.getFirst());
@@ -300,7 +306,7 @@ public record RevolvedProfile(List<Ring> rings) {
     public record Vertex(Point position, Point normal) {}
     public record Quad(Vertex a, Vertex b, Vertex c, Vertex d) {}
     public record Sample(Point position, double weight) {}
-    public record FairingFit(RevolvedProfile profile, int lift) {}
+    public record FairingFit(RevolvedProfile profile, int lift, List<Integer> blockers) {}
 
     public record PayloadExtent(double bottom, double top, double minX, double minZ, double maxX, double maxZ) {
         double requiredRadius() {
