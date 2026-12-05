@@ -25,6 +25,7 @@ import io.github.jxt159753.blockspaceprogram.orbit.OrbitVector;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Approach;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Burn;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Kind;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Leg;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Node;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Track;
@@ -76,6 +77,7 @@ final class OrbitalMapScene implements AutoCloseable {
     private double extent;
     private boolean resetZoom = true;
     private boolean captureView;
+    private boolean flybyView;
     private OrbitVector centerOffset = OrbitVector.ZERO;
     @Nullable private Pan pan;
     private boolean panReleased;
@@ -195,10 +197,12 @@ final class OrbitalMapScene implements AutoCloseable {
         var flyby = focusedApproach(focusBody == null ? null : focusBody.id(), data);
         var capture = focusBody != null && focusBody.orbit() != null ? capturedOrbit(focusBody.id(), data) : null;
         double focusTime = capture != null ? capture.from() : flyby == null ? now : flyby.seconds();
-        if (captureView != (capture != null)) {
+        if (captureView != (capture != null) || flybyView != (flyby != null)) {
             captureView = capture != null;
+            flybyView = flyby != null;
             resetZoom = true;
         }
+        boolean bodyRelative = captureView || flybyView;
         var root = system.body(OrbitalSystem.MOTHER_PLANET);
         double halfAngle = Math.atan(OrbitalMapViewport.TAN_HALF_FOV * Math.min(1, area.width() / (double) area.height()));
         double overview = 1.08 * extent / Math.sin(halfAngle);
@@ -220,7 +224,7 @@ final class OrbitalMapScene implements AutoCloseable {
         var focusPosition = focusShip != null ? focusShip : focusBody == null ? OrbitVector.ZERO
                 : vector(system.bodyState(focusBody.id(), focusTime).position());
 
-        var bodyFrame = capture == null ? null : new BodyFrame(system, focusBody.id(), focusPosition);
+        var bodyFrame = bodyRelative ? new BodyFrame(system, focusBody.id(), focusPosition) : null;
         if (pan == null) {
             var point = centeredPosition(data, bodyFrame, now);
             if (point == null) {
@@ -232,7 +236,7 @@ final class OrbitalMapScene implements AutoCloseable {
         var center = pan == null ? focusPosition.add(centerOffset) : focusPosition;
         var bodies = List.copyOf(system.bodies());
         var spheres = bodies.stream().map(body -> new Sphere(
-                vector(system.bodyState(body.id(), body == focusBody || captureView ? focusTime : now).position()),
+                vector(system.bodyState(body.id(), focusTime).position()),
                 body.radius())).toList();
         var view = OrbitalMapViewport.lookingAt(area.width(), area.height(), center, distance, yaw, pitch, spheres,
                 4 * Math.max(sx, sy), pan, maxDistance);
@@ -246,15 +250,15 @@ final class OrbitalMapScene implements AutoCloseable {
         for (int i = 0; i < bodies.size(); i++) {
             var body = bodies.get(i);
             next.globes.add(new Globe(body.id(), view.spheres().get(i),
-                    PlanetFrame.primeMeridian(system, body, body == focusBody || captureView ? focusTime : now)));
+                    PlanetFrame.primeMeridian(system, body, focusTime)));
         }
         boolean fullSystem = !satellites.isEmpty();
         for (var satellite : satellites) {
-            if (captureView && satellite.body().equals(focusBody.id())) {
+            if (bodyRelative && satellite.body().equals(focusBody.id())) {
                 fullSystem = false;
                 continue;
             }
-            var offset = vector(system.bodyState(satellite.parent(), now).position());
+            var offset = vector(system.bodyState(satellite.parent(), focusTime).position());
             boolean targeted = data.target() != null && satellite.body().equals(data.target().body());
                 next.path(satellite.points(), offset, targeted ? 0xff966680 : SATELLITE, 1, null);
             fullSystem &= satellite.points().stream().allMatch(sample -> {
@@ -290,6 +294,9 @@ final class OrbitalMapScene implements AutoCloseable {
             }
             drawTrack(next, departure, 0, 2, next.tracks);
             addMarkers(next, departure, null, false, false, now);
+            if (!bodyRelative) {
+                addEncounters(next, system, data.current(), now);
+            }
         }
         if (data.destination() != null) {
             drawTrack(next, data.destination().coast(), TARGET, 2, null);
@@ -351,11 +358,12 @@ final class OrbitalMapScene implements AutoCloseable {
     @Nullable
     private static Approach focusedApproach(@Nullable ResourceLocation body, Data data) {
         if (body == null || data.target() == null || !body.equals(data.target().body())
-                || data.approach() == null || data.current() == null || data.current().preview() == null) {
+                || data.approach() == null || data.current() == null) {
             return null;
         }
         double time = data.approach().seconds();
-        return data.current().preview().legs().stream().anyMatch(leg ->
+        var track = data.current().preview() == null ? data.current().departure() : data.current().preview();
+        return track.legs().stream().anyMatch(leg ->
                 body.equals(leg.conic().center()) && time >= leg.from() && time <= leg.to()) ? data.approach() : null;
     }
 
@@ -423,6 +431,28 @@ final class OrbitalMapScene implements AutoCloseable {
             int ink = color == 0 || color == NODE && !departure ? bodyColors.get(leg.conic().center()) : color;
             frame.path(leg.points(), null, ink, width, pickable);
             departure = false;
+        }
+    }
+
+    private void addEncounters(Frame frame, OrbitalSystem system, OrbitalMapForecast<ResourceLocation> forecast, double now) {
+        var entries = new HashMap<ResourceLocation, Double>();
+        firstEntries(forecast.departure(), entries);
+        if (forecast.preview() != null) {
+            firstEntries(forecast.preview(), entries);
+        }
+        entries.forEach((id, seconds) -> {
+            var body = system.body(id);
+            var center = vector(system.bodyState(id, seconds).position());
+            var label = text("encounter_outline", bodyName(id), duration(seconds - now));
+            frame.encounter(center, body.radius(), system.sphereOfInfluence(id), bodyColors.get(id), label);
+        });
+    }
+
+    private static void firstEntries(Track<ResourceLocation> track, Map<ResourceLocation, Double> entries) {
+        for (var marker : track.markers()) {
+            if (marker.kind() == Kind.ENTRY) {
+                entries.merge(marker.body(), marker.seconds(), Math::min);
+            }
         }
     }
 
@@ -577,6 +607,7 @@ final class OrbitalMapScene implements AutoCloseable {
     }
     private record HandleIcon(Point point, ManeuverHit hit, int color) {}
     private record ShipIcon(Point point, UUID id, int color, int radius) {}
+    private record EncounterLabel(Rect anchor, Component text, int color) {}
     private record BodyFrame(OrbitalSystem system, ResourceLocation body, OrbitVector origin) {
         static OrbitVector positionAt(@Nullable BodyFrame frame, OrbitVector position, double seconds) {
             return frame == null ? position : position
@@ -596,6 +627,7 @@ final class OrbitalMapScene implements AutoCloseable {
         private final List<TimedStroke> tracks = new ArrayList<>();
         private final List<TimedStroke> dragTracks = new ArrayList<>();
         private final List<Mark> marks = new ArrayList<>();
+        private final List<EncounterLabel> encounters = new ArrayList<>();
         private final List<ShipIcon> ships = new ArrayList<>();
         private final List<NodeIcon> nodes = new ArrayList<>();
         private final List<HandleIcon> handles = new ArrayList<>();
@@ -655,6 +687,33 @@ final class OrbitalMapScene implements AutoCloseable {
                     line(previous, point, 0xff53758f, 1);
                     previous = point;
                 }
+            }
+        }
+
+        void encounter(OrbitVector center, double radius, double soi, int color, Component label) {
+            var point = view.project(center);
+            if (point == null) {
+                return;
+            }
+            circle(center, soi, color & 0x55ffffff);
+            circle(center, radius, color & 0x99ffffff);
+            if (view.contains(point)) {
+                double pixels = radius * view.focal() / point.z();
+                var anchor = new Rect(guiX(point.x() - pixels), guiY(point.y() - pixels),
+                        guiX(point.x() + pixels), guiY(point.y() + pixels));
+                encounters.add(new EncounterLabel(anchor, label, color));
+            }
+        }
+
+        private void circle(OrbitVector center, double radius, int color) {
+            var right = view.right().scale(radius);
+            var up = view.up().scale(radius);
+            var previous = center.add(right);
+            for (int step = 1; step <= 64; step++) {
+                double angle = step * Math.PI / 32;
+                var point = center.add(right.scale(Math.cos(angle))).add(up.scale(Math.sin(angle)));
+                line(previous, point, color, 1);
+                previous = point;
             }
         }
 
@@ -853,6 +912,9 @@ final class OrbitalMapScene implements AutoCloseable {
                 discs.add(rect);
                 requests.add(request(font, bodyName(globe.id()), Priority.BODY,
                         globe.id().equals(hoveredBody) ? SHIP : 0xffe6f0ff, rect));
+            }
+            for (var encounter : encounters) {
+                requests.add(request(font, encounter.text(), Priority.BODY, encounter.color(), encounter.anchor()));
             }
             for (var mark : marks) {
                 var anchor = iconBounds(mark.point(), MARKER_RADIUS);
