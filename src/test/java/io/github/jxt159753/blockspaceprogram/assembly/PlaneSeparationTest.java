@@ -115,7 +115,7 @@ public class PlaneSeparationTest {
         assertEquals(1, partition.regions().size());
         assertTrue(partition.cuts().isEmpty());
         assertEquals(BlockPos.ZERO, partition.bypass());
-        assertEquals(25, warnings(structure, partition).size());
+        assertEquals(25, partition.bypasses().size());
     }
 
     @Test
@@ -211,7 +211,7 @@ public class PlaneSeparationTest {
     public void missingHullMaterialRejectsTheEntireSavedDesign() {
         var layout = HullAssembly.build(Map.of(BlockPos.ZERO, marker, BlockPos.ZERO.above(), tank),
                 BlockPos.ZERO, Vec3.atCenterOf(BlockPos.ZERO), HullAssembly.AttachedParts.EMPTY, Map.of(),
-                384, ShipDesign.MAX_HULL_NODES, false, true, pos -> pos, (marker, node, cells, blocked) -> {});
+                384, ShipDesign.MAX_HULL_NODES, false, true, (marker, node, cells, blocked) -> {});
         assertNull(layout.error());
         var design = layout.design();
         for (var codec : List.of(ShipDesign.CODEC, ShipDesign.FLIGHT_CODEC)) {
@@ -225,10 +225,6 @@ public class PlaneSeparationTest {
             assertTrue(decoded.error().isPresent());
             assertTrue(decoded.resultOrPartial().isEmpty());
         }
-    }
-
-    private static List<CutFace> warnings(Map<BlockPos, BlockState> structure, HullAssembly.Partition partition) {
-        return HullAssembly.bypassedFaces(structure, partition.owners());
     }
 
     private static Map<BlockPos, BlockState> plane(boolean moat, boolean allMarked) {

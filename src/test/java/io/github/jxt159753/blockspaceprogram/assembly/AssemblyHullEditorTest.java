@@ -112,7 +112,7 @@ public class AssemblyHullEditorTest {
 
         var holder = new AttachmentHolder() {};
         var draft = new AssemblyDraft(replacedAgain.design(), false,
-                new AssemblyDraft.Editor(replacedAgain.settings(), null, List.of()));
+                new AssemblyDraft.Editor(replacedAgain.settings(), List.of()));
         var saved = AssemblyDraft.SERIALIZER.write(draft, RegistryAccess.EMPTY);
         assertEquals(draft, AssemblyDraft.SERIALIZER.read(holder, saved, RegistryAccess.EMPTY));
         assertEquals(ShipDesign.EMPTY, build(replacedAgain.design(), replacedAgain.settings(),
@@ -132,6 +132,9 @@ public class AssemblyHullEditorTest {
                 Map.of(support, Blocks.AIR.defaultBlockState()), 16);
         assertNotNull(edited.error());
         assertEquals("nose_cones.blockspaceprogram.no_support", ((TranslatableContents) edited.error().getContents()).getKey());
+        var diagnostic = edited.diagnostics().getFirst();
+        assertEquals(List.of(marker), diagnostic.cells());
+        assertEquals(List.of(new ShipDesign.CutFace(marker, Direction.DOWN)), diagnostic.faces());
         var preview = edited.design();
         assertNotNull(preview);
         assertTrue(preview.isValidLayout());
@@ -146,6 +149,29 @@ public class AssemblyHullEditorTest {
         assertEquals(preview, NoseConeAssembly.withUnsupportedPreviews(legacy, new Grid(legacy).blocks()));
         assertEquals(preview, NoseConeAssembly.withUnsupportedPreviews(preview, new Grid(preview).blocks()));
         assertEquals(initial.design(), build(preview, edited.settings(), Map.of(support, stone)).design());
+    }
+
+    @Test
+    public void warnsForEachNoseConeOnTheSameDeckWithoutRejectingTheDraft() {
+        var blocks = new LinkedHashMap<BlockPos, BlockState>();
+        var stone = Blocks.STONE.defaultBlockState();
+        blocks.put(BlockPos.ZERO, Blocks.IRON_BLOCK.defaultBlockState());
+        for (var cell : BlockPos.betweenClosed(0, 0, 0, 2, 0, 2)) {
+            blocks.putIfAbsent(cell.immutable(), stone);
+        }
+        var first = new BlockPos(1, 1, 1);
+        var second = first.east();
+        blocks.put(first, noseCone);
+        blocks.put(second, noseCone);
+        var result = build(ShipDesign.EMPTY, Settings.EMPTY, blocks);
+        assertNull(result.error());
+        assertEquals(2, result.diagnostics().size());
+        for (var entry : result.diagnostics()) {
+            assertEquals(AssemblyDiagnostic.Severity.WARNING, entry.severity());
+            assertEquals("nose_cones.blockspaceprogram.multiple", ((TranslatableContents) entry.message().getContents()).getKey());
+            assertEquals(Set.of(first, second), Set.copyOf(entry.cells()));
+        }
+        assertTrue(result.design().isSaveableBlueprint());
     }
 
     @Test
@@ -203,7 +229,7 @@ public class AssemblyHullEditorTest {
         assertEquals(0, removed.design().partCount());
 
         var history = new AssemblyHistory();
-        var editor = new AssemblyDraft.Editor(edited.settings(), null, List.of());
+        var editor = new AssemblyDraft.Editor(edited.settings(), List.of());
         assertNotNull(history.record(edited.design(), removed.design(), editor, editor, "remove"));
         assertEquals(edited.design(), roundTrip(history.undo().patch(), removed.design()));
         assertEquals(removed.design(), roundTrip(history.redo().patch(), edited.design()));
@@ -253,8 +279,8 @@ public class AssemblyHullEditorTest {
                 .map(ShipDesign.Node::engineStage).sorted().toList());
 
         var history = new AssemblyHistory();
-        var before = new AssemblyDraft.Editor(upper.settings(), null, List.of());
-        var after = new AssemblyDraft.Editor(result.settings(), null, List.of());
+        var before = new AssemblyDraft.Editor(upper.settings(), List.of());
+        var after = new AssemblyDraft.Editor(result.settings(), List.of());
         var patch = history.record(initial, result.design(), before, after, "insert");
         assertEquals(result.design(), roundTrip(patch, initial));
         var undo = history.undo();
@@ -399,7 +425,7 @@ public class AssemblyHullEditorTest {
         }
         blocks.put(BlockPos.ZERO, Blocks.IRON_BLOCK.defaultBlockState());
         var base = build(ShipDesign.EMPTY, Settings.EMPTY, blocks);
-        var editor = new AssemblyDraft.Editor(base.settings(), null, List.of());
+        var editor = new AssemblyDraft.Editor(base.settings(), List.of());
         var current = base.design();
         var history = new AssemblyHistory();
         var addition = new BlockPos(16, 8, 8);

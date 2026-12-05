@@ -1,5 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
+import io.github.jxt159753.blockspaceprogram.assembly.AssemblyDiagnostic.Severity;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.CutFace;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Endpoint;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Link;
@@ -25,7 +26,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -59,61 +59,66 @@ public final class NoseConeAssembly {
         var placement = new Placement(fit, NoseConeBlock.appearance(state));
         var shell = placement.shell(NoseConeStyles.server(), level.getHeight());
         if (shell == null) {
-            return message("size", pos.toShortString());
+            return message("inspection_size", pos.toShortString());
         }
         var status = message("inspection", placement.appearance().style().label(),
                 decimal(fit.diameter(), 2), decimal(shell.profile().height(), 2),
                 decimal(shell.mass(), 2), decimal(shell.dragCoefficient(), 3));
-        var warning = error == null ? warning(fit, pos.toShortString()) : error;
+        var warning = error == null && fit.issue() != Issue.NONE
+                ? message("inspection_" + issueKey(fit.issue()), pos.toShortString()) : error;
         return warning == null ? status : status.copy().append(" ").append(warning);
     }
 
     static Result attach(ShipDesign design, Map<BlockPos, BlockState> structure, Map<BlockPos, Integer> owners,
-            int hullOffset, BlockPos origin, int maxHeight,
-            UnaryOperator<BlockPos> displayPosition, Obstructions obstructions) {
+            int hullOffset, BlockPos origin, int maxHeight, Obstructions obstructions) {
         var markers = structure.keySet().stream().filter(pos -> NoseConeBlock.isMarker(structure.get(pos)))
                 .collect(Collectors.toCollection(LinkedHashSet::new));
         if (markers.isEmpty()) {
-            return new Result(design, List.of(), null, null);
+            return new Result(design, List.of());
         }
         var fits = fit(structure, markers, HullAssembly.noseConeCuts(structure));
         var settings = NoseConeStyles.server();
         var nodes = new ArrayList<>(design.nodes());
         var links = new ArrayList<>(design.links());
-        var blocked = new HashSet<BlockPos>();
-        Component error = null;
-        Component warning = null;
+        var errors = new ArrayList<AssemblyDiagnostic>();
+        var warnings = new ArrayList<AssemblyDiagnostic>();
         for (var pos : markers) {
-            var placement = new Placement(fits.get(pos).fit(), NoseConeBlock.appearance(structure.get(pos)));
-            var marker = displayPosition.apply(pos).toShortString();
+            var match = fits.get(pos);
+            var placement = new Placement(match.fit(), NoseConeBlock.appearance(structure.get(pos)));
+            var marker = pos.subtract(origin);
             Integer owner = owners.get(pos.below());
+            AssemblyDiagnostic diagnostic;
             if (owner == null || placement.fit().issue() == Issue.NO_SUPPORT) {
-                error = message("no_support", marker);
-                continue;
+                diagnostic = new AssemblyDiagnostic(Severity.ERROR, message("no_support"), List.of(marker),
+                        List.of(new CutFace(marker, Direction.DOWN)));
+            } else if (nodes.size() >= ShipDesign.MAX_ASSEMBLY_NODES) {
+                diagnostic = AssemblyDiagnostic.error(message("node_limit", ShipDesign.MAX_ASSEMBLY_NODES));
+            } else {
+                var shell = placement.shell(settings, maxHeight);
+                if (shell == null) {
+                    diagnostic = new AssemblyDiagnostic(Severity.ERROR, message("size"), List.of(marker), List.of());
+                } else {
+                    var node = Node.shell(shell, placement.axis().subtract(Vec3.atLowerCornerOf(origin)));
+                    var blocked = new HashSet<BlockPos>();
+                    obstructions.find(pos, node, cells(node), blocked);
+                    appendNose(nodes, links, hullOffset + owner, node);
+                    if (blocked.isEmpty()) {
+                        diagnostic = warnings.size() < AssemblyDiagnostic.MAX_ENTRIES ? warning(match, marker, origin, markers) : null;
+                    } else {
+                        diagnostic = new AssemblyDiagnostic(Severity.ERROR, message("blocked", blocked.size()),
+                                blocked.stream().sorted().limit(MAX_HIGHLIGHTS).toList(), List.of());
+                    }
+                }
             }
-            if (nodes.size() >= ShipDesign.MAX_ASSEMBLY_NODES) {
-                error = message("node_limit", ShipDesign.MAX_ASSEMBLY_NODES);
-                break;
+            if (diagnostic != null) {
+                var entries = diagnostic.isError() ? errors : warnings;
+                if (entries.size() < AssemblyDiagnostic.MAX_ENTRIES) {
+                    entries.add(diagnostic);
+                }
             }
-            var shell = placement.shell(settings, maxHeight);
-            if (shell == null) {
-                error = message("size", marker);
-                continue;
-            }
-            Vec3 axis = placement.axis().subtract(Vec3.atLowerCornerOf(origin));
-            var node = Node.shell(shell, axis);
-            if (warning == null) {
-                warning = warning(placement.fit(), marker);
-            }
-            var cells = cells(node);
-            obstructions.find(pos, node, cells, blocked);
-            appendNose(nodes, links, hullOffset + owner, node);
         }
-        if (!blocked.isEmpty()) {
-            error = message("blocked", blocked.size());
-        }
-        return new Result(new ShipDesign(nodes, links, design.stageCount()),
-                blocked.stream().sorted().limit(MAX_HIGHLIGHTS).toList(), error, warning);
+        errors.addAll(warnings);
+        return new Result(new ShipDesign(nodes, links, design.stageCount()), errors);
     }
 
     /** Keeps unsupported markers visible in an invalid assembly table draft. */
@@ -221,8 +226,26 @@ public final class NoseConeAssembly {
         return NoseConeLayout.fallback(cell(pos), issue);
     }
 
-    private static @Nullable Component warning(Fit fit, String marker) {
-        return fit.issue() == Issue.NONE ? null : message(fit.issue().name().toLowerCase(Locale.ROOT), marker);
+    private static @Nullable AssemblyDiagnostic warning(Match match, BlockPos marker, BlockPos origin, Set<BlockPos> markers) {
+        var issue = match.fit().issue();
+        if (issue == Issue.NONE) {
+            return null;
+        }
+        var highlighted = new ArrayList<BlockPos>();
+        highlighted.add(marker);
+        if (issue == Issue.MULTIPLE) {
+            match.layer().stream().map(NoseConeAssembly::pos).map(BlockPos::above).filter(markers::contains)
+                    .map(pos -> pos.subtract(origin)).filter(pos -> !pos.equals(marker)).sorted()
+                    .limit(MAX_HIGHLIGHTS - 1).forEach(highlighted::add);
+        } else {
+            match.layer().stream().map(NoseConeAssembly::pos).map(pos -> pos.subtract(origin)).sorted()
+                    .limit(MAX_HIGHLIGHTS - 1).forEach(highlighted::add);
+        }
+        return new AssemblyDiagnostic(Severity.WARNING, message(issueKey(issue)), highlighted, List.of());
+    }
+
+    private static String issueKey(Issue issue) {
+        return issue.name().toLowerCase(Locale.ROOT);
     }
 
     private static String decimal(double value, int places) {
@@ -238,7 +261,7 @@ public final class NoseConeAssembly {
         void find(BlockPos marker, Node node, Set<BlockPos> cells, Set<BlockPos> blocked);
     }
 
-    record Result(ShipDesign design, List<BlockPos> blocked, @Nullable Component error, @Nullable Component warning) {}
+    record Result(ShipDesign design, List<AssemblyDiagnostic> diagnostics) {}
 
     private record Placement(Fit fit, NoseConeBlock.Appearance appearance) {
         public Vec3 axis() {

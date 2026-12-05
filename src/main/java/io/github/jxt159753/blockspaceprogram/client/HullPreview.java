@@ -2,8 +2,6 @@ package io.github.jxt159753.blockspaceprogram.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
-import io.github.jxt159753.blockspaceprogram.assembly.HullAssembly;
 import io.github.jxt159753.blockspaceprogram.assembly.HullFairings;
 import io.github.jxt159753.blockspaceprogram.assembly.SmoothTankHulls;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
@@ -11,19 +9,14 @@ import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.IntUnaryOperator;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.FastColor;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -34,17 +27,11 @@ final class HullPreview {
     private final List<Section> sections;
     private final SmoothTankHulls.Layout tanks;
     private final List<List<AABB>> nodeBounds = new ArrayList<>();
-    private final Set<AABB> bypasses = new LinkedHashSet<>();
-    private final Set<AABB> fairingErrors = new LinkedHashSet<>();
     private final List<Arrow> arrows = new ArrayList<>();
-    private final List<BlockPos> noseObstructions;
 
-    HullPreview(ShipDesign design, List<HullFairings.Group> fairings, boolean diagnoseFairings,
-            List<BlockPos> noseObstructions, @Nullable HullPreview previous) {
-        this.noseObstructions = noseObstructions;
+    HullPreview(ShipDesign design, List<HullFairings.Group> fairings, @Nullable HullPreview previous) {
         tanks = PartMeshRenderer.smoothTanks(design);
         var states = new ArrayList<HullBlock>();
-        var structure = new LinkedHashMap<BlockPos, BlockState>();
         var owners = new HashMap<BlockPos, Integer>();
         for (int i = 0; i < design.nodes().size(); i++) {
             var node = design.nodes().get(i);
@@ -58,7 +45,6 @@ final class HullPreview {
             node.hull().forEachBlock((pos, state) -> {
                 BlockPos cell = origin.offset(pos);
                 owners.put(cell, owner);
-                structure.put(cell, state);
                 if (!tanks.covered().contains(cell)) {
                     states.add(new HullBlock(cell, state));
                 }
@@ -67,19 +53,6 @@ final class HullPreview {
             nodeBounds.add(bounds);
         }
         sections = sections(states, owners, previous == null ? List.of() : previous.sections);
-        for (var face : HullAssembly.bypassedFaces(structure, owners)) {
-            bypasses.add(AssemblyViewport.surfaceFace(new AABB(face.block()), face.normal()));
-        }
-        if (diagnoseFairings) {
-            var coveredBases = new HashSet<BlockPos>();
-            fairings.forEach(fairing -> coveredBases.add(fairing.id()));
-            for (var block : structure.entrySet()) {
-                if (block.getValue().is(BlockSpaceProgram.FAIRING_BASE.get()) && !coveredBases.contains(block.getKey())) {
-                    var normal = block.getValue().getValue(BlockStateProperties.FACING);
-                    fairingErrors.add(AssemblyViewport.surfaceFace(new AABB(block.getKey()), normal));
-                }
-            }
-        }
         for (var fairing : fairings) {
             var axis = fairing.axis();
             var span = Vec3.atLowerCornerOf(axis.getNormal());
@@ -174,20 +147,8 @@ final class HullPreview {
         }
     }
 
-    boolean hasFairingError() {
-        return !fairingErrors.isEmpty();
-    }
-
     List<AABB> bounds(int node) {
         return nodeBounds.get(node);
-    }
-
-    int bypassCount() {
-        return bypasses.size();
-    }
-
-    int errorCount() {
-        return fairingErrors.size() + noseObstructions.size();
     }
 
     void renderBlocks(PoseStack pose, MultiBufferSource buffers, IntUnaryOperator style, PartMeshRenderer.ViewportPass pass) {
@@ -198,13 +159,6 @@ final class HullPreview {
             }
         }
         PartMeshRenderer.renderViewportSmoothTanks(tanks, pose, buffers, style, pass);
-    }
-
-    void renderDiagnostics(PoseStack pose, VertexConsumer lines) {
-        bypasses.forEach(box -> AssemblyViewport.renderBox(pose, lines, box.inflate(0.004), AssemblyColors.WARNING));
-        fairingErrors.forEach(box -> AssemblyViewport.renderBox(pose, lines, box.inflate(0.004), AssemblyColors.ERROR));
-        noseObstructions.forEach(pos ->
-                AssemblyViewport.renderBox(pose, lines, new AABB(pos).inflate(0.006), AssemblyColors.ERROR));
     }
 
     int arrowCount() {

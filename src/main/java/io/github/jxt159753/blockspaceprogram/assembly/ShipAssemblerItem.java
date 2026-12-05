@@ -125,13 +125,13 @@ public final class ShipAssemblerItem extends Item {
             return InteractionResult.FAIL;
         }
         var inspection = HullAssembly.inspect(target);
-        if (inspection.error() != null) {
-            player.displayClientMessage(inspection.error(), true);
-        }
         if (inspection.snapshot() == null) {
+            if (inspection.error() != null) {
+                player.displayClientMessage(inspection.error(), true);
+            }
             return InteractionResult.FAIL;
         }
-        AssemblyMenu.openHull(player, target, inspection.snapshot(), inspection.error());
+        AssemblyMenu.openHull(player, target, inspection.snapshot());
         return InteractionResult.CONSUME;
     }
 

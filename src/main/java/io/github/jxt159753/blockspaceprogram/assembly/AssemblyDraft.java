@@ -16,7 +16,6 @@ import net.minecraft.core.Direction.Axis;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -55,8 +54,13 @@ public record AssemblyDraft(ShipDesign design, boolean loadFailed, Editor editor
             try {
                 var context = registries.createSerializationContext(NbtOps.INSTANCE);
                 ShipDesign design = CODEC.parse(context, tag).getOrThrow();
-                Editor editor = tag instanceof CompoundTag data && data.contains(EDITOR_KEY)
-                        ? Editor.CODEC.parse(context, data.get(EDITOR_KEY)).getOrThrow() : Editor.EMPTY;
+                var savedEditor = tag instanceof CompoundTag data ? data.get(EDITOR_KEY) : null;
+                Editor editor = savedEditor == null ? Editor.EMPTY : Editor.CODEC.parse(context, savedEditor).getOrThrow();
+                if (design.hasHull() && (!(savedEditor instanceof CompoundTag data) || !data.contains("diagnostics"))) {
+                    // Older drafts stored only a single error and nose obstruction positions.
+                    editor = new Editor(editor.settings(), AssemblyHullEditor.diagnose(
+                            new AssemblyHullEditor.Grid(design), editor.settings()));
+                }
                 return new AssemblyDraft(design, false, editor);
             } catch (RuntimeException error) {
                 LOGGER.warn("Failed to read saved assembly design: {}", error.getMessage());
@@ -116,23 +120,27 @@ public record AssemblyDraft(ShipDesign design, boolean loadFailed, Editor editor
         ).apply(instance, Seam::new));
     }
 
-    public record Editor(AssemblyHullEditor.Settings settings, @Nullable Component layoutError, List<BlockPos> obstructions) {
-        static final Editor EMPTY = new Editor(AssemblyHullEditor.Settings.EMPTY, null, List.of());
+    public record Editor(AssemblyHullEditor.Settings settings, List<AssemblyDiagnostic> diagnostics) {
+        static final Editor EMPTY = new Editor(AssemblyHullEditor.Settings.EMPTY, List.of());
         private static final Codec<Editor> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 BlockPos.CODEC.optionalFieldOf("anchor").forGetter(editor -> Optional.ofNullable(editor.settings().anchor())),
                 Seam.CODEC.listOf().optionalFieldOf("seams", List.of()).forGetter(editor -> editor.settings().seams()
                         .entrySet().stream().map(entry -> new Seam(entry.getKey(), entry.getValue())).toList()),
                 BlockPos.CODEC.listOf().optionalFieldOf("disabled_interstages", List.of())
                         .forGetter(editor -> List.copyOf(editor.settings().disabledInterstages())),
-                ComponentSerialization.CODEC.optionalFieldOf("error").forGetter(editor -> Optional.ofNullable(editor.layoutError())),
-                BlockPos.CODEC.listOf(0, NoseConeAssembly.MAX_HIGHLIGHTS).optionalFieldOf("obstructions", List.of())
-                        .forGetter(Editor::obstructions)
-        ).apply(instance, (anchor, seams, disabled, error, blocked) -> new Editor(
+                AssemblyDiagnostic.LIST_CODEC.optionalFieldOf("diagnostics").forGetter(editor -> Optional.of(editor.diagnostics()))
+        ).apply(instance, (anchor, seams, disabled, diagnostics) -> new Editor(
                 new AssemblyHullEditor.Settings(anchor.orElse(null), seams.stream().collect(
-                        Collectors.toMap(Seam::position, Seam::axis)), Set.copyOf(disabled)), error.orElse(null), blocked)));
+                        Collectors.toMap(Seam::position, Seam::axis)), Set.copyOf(disabled)), diagnostics.orElse(List.of()))));
+
+        @Nullable Component layoutError() {
+            return AssemblyDiagnostic.firstError(diagnostics);
+        }
 
         static Editor fromBlueprint(AssemblyHullEditor.Grid grid) {
-            return new Editor(AssemblyHullEditor.Settings.fromBlueprint(grid), null, List.of());
+            var settings = AssemblyHullEditor.Settings.fromBlueprint(grid);
+            var warnings = AssemblyHullEditor.diagnose(grid, settings).stream().filter(value -> !value.isError()).toList();
+            return new Editor(settings, warnings);
         }
     }
 }
