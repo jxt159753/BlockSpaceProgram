@@ -3,8 +3,16 @@ package io.github.jxt159753.blockspaceprogram.part;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import io.netty.buffer.Unpooled;
+import java.io.File;
+import java.io.IOException;
+import java.net.URISyntaxException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -20,6 +28,7 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 public class PartTemplateTest {
@@ -28,6 +37,31 @@ public class PartTemplateTest {
         SharedConstants.tryDetectVersion();
         LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
         Bootstrap.bootStrap();
+    }
+
+    @Test
+    public void listsEveryBundledPartTemplateExactlyOnce() throws IOException, URISyntaxException {
+        var resource = PartTemplate.class.getResource("/data/blockspaceprogram/part_template");
+        assertNotNull("Missing bundled part template directory", resource);
+        var directory = Path.of(resource.toURI());
+        Set<String> bundledFiles;
+        try (var paths = Files.walk(directory)) {
+            bundledFiles = paths.filter(Files::isRegularFile)
+                    .map(directory::relativize)
+                    .map(path -> path.toString().replace(File.separatorChar, '/'))
+                    .filter(path -> path.endsWith(".json"))
+                    .collect(Collectors.toCollection(TreeSet::new));
+        }
+
+        var listedFiles = new TreeSet<String>();
+        for (String id : PartTemplate.BUILT_IN_IDS) {
+            assertTrue("Duplicate built-in part template ID " + id, listedFiles.add(id + ".json"));
+        }
+        var unlistedFiles = new TreeSet<>(bundledFiles);
+        unlistedFiles.removeAll(listedFiles);
+        assertTrue("Part template files missing from the built-in list: " + unlistedFiles, unlistedFiles.isEmpty());
+        listedFiles.removeAll(bundledFiles);
+        assertTrue("Built-in part templates without JSON files: " + listedFiles, listedFiles.isEmpty());
     }
 
     @Test

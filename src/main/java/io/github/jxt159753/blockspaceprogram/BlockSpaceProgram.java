@@ -315,10 +315,7 @@ public final class BlockSpaceProgram {
                     output.accept(SEPARATOR_TANK);
                     output.accept(TANK_WALL);
                     output.accept(TANK_WINDOW);
-                    ItemStack largeEngine = PartTemplate.creativeLargeEngine(parameters.holders());
-                    if (!largeEngine.isEmpty()) {
-                        output.accept(largeEngine);
-                    }
+                    output.acceptAll(PartTemplate.builtInStacks(parameters.holders()));
                     output.accept(ASSEMBLY_TABLE);
                     output.accept(SHIP_BLUEPRINT);
                     output.accept(SHIP_ASSEMBLER);
