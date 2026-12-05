@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
@@ -49,7 +50,15 @@ public final class RemoteControlSession {
     }
 
     static void start(ServerPlayer player, UUID shipId) {
-        var target = target(player, shipId);
+        start(player, shipId, () -> target(player, shipId));
+    }
+
+    static void startFromHull(ServerPlayer player, AssembledShipEntity ship, BlockPos clickedHull) {
+        start(player, ship.getUUID(), () -> liveTarget(player, ship, clickedHull));
+    }
+
+    private static void start(ServerPlayer player, UUID shipId, Supplier<Target> resolveTarget) {
+        var target = resolveTarget.get();
         if (target.status() != Status.READY) {
             player.displayClientMessage(target.status().message(), true);
             return;
@@ -57,21 +66,22 @@ public final class RemoteControlSession {
 
         var origin = player.serverLevel();
         var localPosition = player.position();
-        var event = NeoForge.EVENT_BUS.post(new ShipRemoteControlEvent(player, shipId, target.live(), target.stored()));
-        if (event.isCanceled()) {
-            player.displayClientMessage(event.cancellationReason() == null ? text("denied") : event.cancellationReason(), true);
-            return;
-        }
-        if (player.serverLevel() != origin || !player.position().equals(localPosition) || !target.equals(target(player, shipId))) {
-            player.displayClientMessage(Status.UNAVAILABLE.message(), true);
-            return;
-        }
-
         var server = origin.getServer();
         var data = OrbitalSavedData.get(server);
         var orbitalOrigin = OrbitalRegion.inSpace(player) ? OrbitalRegion.get(server).captureRemoteOrigin(player, data) : null;
         var point = new RemoteControlReturn(origin.dimension(), SableShipFlight.worldPosition(player),
                 player.getYRot(), player.getXRot(), Optional.ofNullable(orbitalOrigin));
+
+        var event = NeoForge.EVENT_BUS.post(new ShipRemoteControlEvent(player, shipId, target.live(), target.stored()));
+        if (event.isCanceled()) {
+            player.displayClientMessage(event.cancellationReason() == null ? text("denied") : event.cancellationReason(), true);
+            return;
+        }
+        if (player.serverLevel() != origin || !player.position().equals(localPosition) || !target.equals(resolveTarget.get())) {
+            player.displayClientMessage(Status.UNAVAILABLE.message(), true);
+            return;
+        }
+
         var encoded = RemoteControlReturn.CODEC.encodeStart(NbtOps.INSTANCE, point);
         encoded.error().ifPresent(error -> LOGGER.warn("Could not encode remote return for {}: {}", player.getUUID(), error.message()));
         var saved = encoded.result().orElse(null);
@@ -131,8 +141,16 @@ public final class RemoteControlSession {
                 live = ship;
             }
         }
-        if (live == null || !live.isAlive() || live.isBenchmark() || live.activeFlight() == null
+        return liveTarget(player, live, null);
+    }
+
+    private static Target liveTarget(ServerPlayer player, @Nullable AssembledShipEntity live, @Nullable BlockPos clickedHull) {
+        if (player instanceof FakePlayer || live == null || !live.isAlive() || live.isBenchmark()
                 || live.design() == null || !live.design().hasWorkingProbeCore(live.damagedParts())) {
+            return Target.HIDDEN;
+        }
+        var flight = live.activeFlight();
+        if (flight == null || clickedHull != null && !flight.canReachHull(player, clickedHull)) {
             return Target.HIDDEN;
         }
         var status = playerStatus(player, live.owner());
@@ -141,7 +159,7 @@ public final class RemoteControlSession {
                 status = Status.SEAT_OCCUPIED;
             } else if (live.getPassengers().stream().anyMatch(live::isProbePilot)) {
                 status = Status.REMOTE_OCCUPIED;
-            } else if (!live.activeFlight().canBoardProbeCore()) {
+            } else if (!flight.canBoardProbeCore()) {
                 status = Status.UNAVAILABLE;
             }
         }
