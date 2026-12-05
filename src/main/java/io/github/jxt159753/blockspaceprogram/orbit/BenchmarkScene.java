@@ -156,7 +156,7 @@ final class BenchmarkScene {
     }
 
     private void populateRender(Kind kind) throws CommandSyntaxException {
-        var stack = kind == Kind.PARTS ? PartTemplate.creativeLargeEngine(level.registryAccess()) : ItemStack.EMPTY;
+        var stack = kind == Kind.PARTS ? PartTemplate.builtInStack("large_engine", level.registryAccess()) : ItemStack.EMPTY;
         var part = stack.get(BlockSpaceProgram.PART_DATA);
         if (kind == Kind.PARTS && part == null) {
             throw BenchmarkCommands.failure("spawn_failed");
