@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.3
+
+### English
+
+- With Patchouli installed, open a new in-game guide in English or Simplified Chinese. Seven chapters cover building and piloting your first rocket, staging, reaching orbit, returning to the surface and flying to the Moon. [#573](https://github.com/jxt159753/BlockSpaceProgram/pull/573)
+- Each player receives one guide on their first login to a world with Patchouli installed, including existing worlds. Find it in the BlockSpaceProgram Creative tab or craft a copy with a book and a copper ingot. [#573](https://github.com/jxt159753/BlockSpaceProgram/pull/573)
+
+### 简体中文
+
+- 加装 Patchouli 后可在游戏内阅读中英双语新手手册。七章涵盖搭建和驾驶第一枚火箭、分级、入轨、返回地面和前往月球。 [#573](https://github.com/jxt159753/BlockSpaceProgram/pull/573)
+- 安装 Patchouli 后，每位玩家首次进入存档时会收到一本手册，已有存档也会发放。可在 BlockSpaceProgram 创造标签页取用，也可用一本书和一块铜锭补领。 [#573](https://github.com/jxt159753/BlockSpaceProgram/pull/573)
+
 ## 0.4.2
 
 ### English
