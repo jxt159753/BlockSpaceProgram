@@ -263,6 +263,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 - 母星东西环绕由 Exotic Worlds 实现，本模组不重写地形环绕、实体越缝和原版网络包的改写。`compat/exotic_worlds` 只负责本模组自己的周长、坐标比较和网络包（#165）。
 - Distant Horizons 的联动只在客户端生效（#298、#319）。`compileOnly` 引用 DH API 7.2.0（LGPL-3.0-only），API 版本不符时不启用。`client` 包定义远景接口，`compat/distanthorizons` 实现它。DH 的设置只用 API 的临时覆盖值和逐帧事件调整，不写进 DH 的配置文件，也不覆盖会写回配置文件的 `renderingEnabled()`。某一项已被其他模组覆盖时，本模组不动它。
 - 新增依赖（包括 `compileOnly`）属于架构决策，须先在 issue 中定下。复制其他模组的源码之前，须确认其许可证允许以 PolyForm Perimeter 1.0.1 再授权，例如 MIT、Apache-2.0 和 BSD，并保留原有的版权和许可证声明。GPL、LGPL 这类著佐权许可的代码不能复制进来。把其他模组打包进本模组的 JAR 之前，须确认其许可证允许再分发，并随 JAR 附上它的许可证。只在编译期引用公开 API 的不受此限，例如 FTB Teams（All Rights Reserved）。AE2 只以 `compileOnly` 引用 API 19.2.20（MIT，Maven Central 上的 `org.appliedenergistics:appliedenergistics2:19.2.20:api`），只在 `compat/ae2` 中使用（#529）。
+- Patchouli 只通过数据文件接入（#571）。手册定义、自动发书的成就、战利品表和配方都带 `neoforge:conditions` 的 `mod_loaded` 条件。代码不引用 Patchouli 的类，不加 `compileOnly`，也不建 `compat/patchouli` 包。不装 Patchouli 时没有手册，模组照常加载。
 
 ### 注册、附属与存档兼容
 
@@ -383,6 +384,7 @@ Closes #<编号>
 - `wiki/` 是玩家 Wiki 的源文件，目前只有简体中文（#249）。合并到 `main` 后，`.github/workflows/wiki.yml` 把它整体发布到 GitHub Wiki。不在网页上编辑 Wiki，网页上的改动会在下次发布时被覆盖。
 - 玩家可见的行为变化须同步更新 `docs/` 和 `wiki/` 中讲到它的页面。Wiki 只写 `main` 上已有的功能，不照搬 `docs/`，精确规则链接到 `docs/` 的对应小节。写作和截图要求见 #249 的「写作要求」。
 - Wiki 页面的文件名用中文页名，空格写成 `-`。页名发布后不再修改。
+- 新手手册是 Patchouli 书 `blockspaceprogram:guide`（#571），只写 Wiki 的新手路线，每步一个操作。精确规则不写进手册，每章末尾链接到对应的 Wiki 页。`book.json` 放在 `data/`，正文按语言放在 `assets/blockspaceprogram/patchouli_books/guide/<语言>/`，`en_us` 和 `zh_cn` 的条目、页数和页面类型一一对应。合成页引用配方 ID，按键用 `$(k:…)`，不手写配方和按键。改动手册写到的配方、按键、组装或飞行步骤时，在同一个 PR 中更新手册的两种语言。
 - 每个方块和物品在 Wiki 上都有一页，列在 `wiki/方块与物品.md` 中（#375）。物品页按现有页面的结构写：开头一两句介绍，接着是信息框，以及「获取」「用法」「相关方块和物品」「延伸阅读」几节。
   - 新增方块或物品时，在同一个 PR 中新增页面并加入索引。删除方块或物品时，一并删除页面。
   - 改动配方或默认数值时，同步更新信息框，以及教程页中写到的同一数值。
