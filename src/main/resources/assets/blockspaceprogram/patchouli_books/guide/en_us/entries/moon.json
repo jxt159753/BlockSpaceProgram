@@ -1,0 +1,103 @@
+{
+  "name": "To the Moon",
+  "category": "blockspaceprogram:training",
+  "icon": "minecraft:ender_pearl",
+  "sortnum": 6,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Create a flat Creative world with Moon spacing Near, shape Regular and celestial seed 251. The Moon orbits at about 239.74 km.$(br2)Launch near the equator (Z near 0), as for your first orbit."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Build the Tanks",
+      "text": "Extend the lower stage of the $(l:two_stage)two-stage rocket$(/l) to 16 $(l:first_rocket#tank)$(bold)Fuel Tanks$(/l)$(reset).$(br2)Build the upper tanks in two matching plus shapes. Each layer has one center tank and four side tanks."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "lander",
+      "title": "Fit the Four Feet",
+      "text": "Hang a $(l:first_rocket#chamber)$(bold)Combustion Chamber$(/l)$(reset) and $(l:first_rocket#nozzle)$(bold)Nozzle Segment$(/l)$(reset) under the center tank, facing down.$(br2)Put two $(l:moon#lander)$(bold)Iron Bars$(/l)$(reset) below each side tank. Their feet line up with the nozzle bottom."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Finish the Lander",
+      "text": "Put a $(l:first_rocket#parachute)$(bold)Parachute$(/l)$(reset) above the center tank. The pack sits over the upper engine axis.$(br2)Place the $(l:first_rocket#seat)$(bold)Command Seat$(/l)$(reset) above the pack. Leave its top clear."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Reach a Parking Orbit",
+      "text": "Check the preview. Expect 2,215 kg full and 1,300 kg of fuel. Stage 3 should only arm the parachute.$(br2)Fly to a parking orbit as in $(l:first_orbit)First Orbit$(/l). Aim for a closed loop around the home planet."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Target the Moon",
+      "text": "Open the map with $(k:key.blockspaceprogram.orbital_map). Find Target on the right.$(br2)Select the Moon as your target. Its orbit and target details appear."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Plan the Transfer",
+      "text": "Click your cyan orbit to add a maneuver node. A numbered diamond appears.$(br2)Drag the green prograde handle until the gold forecast reaches the Moon’s orbit."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Find an Encounter",
+      "text": "Drag the diamond along your orbit until Target shows an encounter. The example used 174.6 m/s prograde.$(br2)Focus on the Moon. Look for a periapsis above the surface."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Align with the Node",
+      "text": "After closing the map, press $(k:key.blockspaceprogram.align_maneuver) to align. The node marker changes to green when ready.$(br2)Choose Maneuver in the $(k:key.blockspaceprogram.cycle_throttle) wheel. The instrument shows maneuver throttle mode."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Burn for the Moon",
+      "text": "Raise throttle with $(k:key.blockspaceprogram.throttle_up) at the burn countdown. The guidance cuts off and reports completion.$(br2)Open the map with $(k:key.blockspaceprogram.orbital_map). Check that the Moon encounter remains on the actual path."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Get Captured",
+      "text": "Near lunar periapsis, choose Retrograde in the $(k:key.blockspaceprogram.cycle_attitude) wheel. The nose points against your motion.$(br2)Raise throttle with $(k:key.blockspaceprogram.throttle_up). The cyan path closes around the Moon when captured."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Descend to the Moon",
+      "text": "Continue retrograde until periapsis falls below 1,000 m. The path approaches the lunar surface.$(br2)Press $(k:key.blockspaceprogram.cutoff). The lander descends with zero throttle and returns to the lunar world below 1,000 m."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Brake Above the Site",
+      "text": "Burn retrograde with $(k:key.blockspaceprogram.throttle_up) while you still have altitude. The downward and sideways speeds drop.$(br2)Aim against any sideways drift. The ground should stop sliding beneath the feet after braking."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Land on Four Feet",
+      "text": "Use the $(k:key.blockspaceprogram.cycle_attitude) wheel to select Hold heading once the feet are level. The nozzle points down.$(br2)Use small throttle adjustments to slow the descent. As all four feet touch, press $(k:key.blockspaceprogram.cutoff); the lander comes to rest."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Leave the Moon",
+      "text": "Lift off at about 40% throttle with $(k:key.blockspaceprogram.throttle_up). Crossing 1,500 m takes you back to orbital space.$(br2)Burn sideways near apoapsis. Aim for a closed lunar orbit with periapsis above 1,000 m."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Plan the Return",
+      "text": "Set the home planet as the map target. Its orbit details appear.$(br2)Place a prograde maneuver node on your lunar orbit. A gold forecast shows the escape direction."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Head Home",
+      "text": "Drag the node until the departure heads opposite the Moon’s motion. The forecast drops toward the home planet.$(br2)Burn at the node as on the outward leg. Confirm the new trajectory leaves lunar space."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Reenter at Home",
+      "text": "Trim the home periapsis into the atmosphere. The example used 1,255 m.$(br2)At zero throttle press $(k:key.jump) once to arm the chute. Follow $(l:return_to_ground)Return to the Ground$(/l) for reentry and touchdown."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%89%8D%E5%BE%80%E5%8D%AB%E6%98%9F)To the Moon (Simplified Chinese)$(/l)"
+    }
+  ]
+}

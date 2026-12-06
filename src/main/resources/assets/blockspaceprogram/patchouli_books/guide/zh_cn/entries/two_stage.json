@@ -1,0 +1,67 @@
+{
+  "name": "两级火箭",
+  "category": "blockspaceprogram:training",
+  "icon": "blockspaceprogram:separation_interface",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "取 1 个$(l:first_rocket#pad)$(bold)发射台$(/l)$(reset)、7 块$(l:first_rocket#tank)$(bold)燃料储箱$(/l)$(reset)、2 个$(l:first_rocket#chamber)$(bold)燃烧室$(/l)$(reset)和 2 段$(l:first_rocket#nozzle)$(bold)喷管段$(/l)$(reset)。$(br2)再取$(l:two_stage#separator)$(bold)分离接口方块$(/l)$(reset)、$(l:first_rocket#seat)$(bold)指令舱座椅$(/l)$(reset)、$(l:first_rocket#wrench)$(bold)造船扳手$(/l)$(reset)各 1 个和临时用的$(l:first_rocket#pad_stack)$(bold)泥土$(/l)$(reset)。核对零件后再搭建。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "两级箭体",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/two_stage_layout.png"
+      ],
+      "border": true,
+      "text": "下级 4 块储箱，上级 3 块。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "放置底座",
+      "text": "在平地放好发射台。$(br2)在台面上垒 3 块泥土，为下级发动机留出位置。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "separator",
+      "title": "搭建下级",
+      "text": "在台面的 3 块临时垫块上叠 4 块方形燃料储箱。这是下级。$(br2)在下级储箱顶面放分离接口方块，红面朝上。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "搭建上级",
+      "text": "在分离器上方的 2 块临时垫块上叠 3 块方形燃料储箱。这是上级。$(br2)在上级储箱顶上放指令舱座椅，留空上方。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "安装燃烧室",
+      "text": "拆掉临时垫块，两列储箱的底面都露出来。$(br2)分别在两列储箱的底面装燃烧室，两个喷口均朝下。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "安装喷管",
+      "text": "每个燃烧室下装一段喷管。底部喷管与台面空一格。$(br2)用扳手的「组装」模式对下级储箱按 $(k:key.use)。预览应有两段和一片青色分离面。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "检查分级顺序",
+      "text": "把下级发动机的点火排在第 1 级。这一级只有这台发动机。$(br2)第 2 级排下级分离和上级点火。下级脱离后，上级喷口下方会空出来。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "组装登船",
+      "text": "点击「组装成飞船」。上下两级成为一艘可驾驶的飞船。$(br2)在船外空手对船体按 $(k:key.use)。坐进座位后，飞行仪表会出现。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "试飞分离",
+      "text": "按住 $(k:key.blockspaceprogram.throttle_up)，把节流调到约 40%。火箭离台上升。$(br2)升高几格后按一次 $(k:key.jump)。下级脱开，上级按原节流点火。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "维基",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%88%86%E7%BA%A7%E4%B8%8E%E5%88%86%E7%A6%BB#%E7%85%A7%E7%9D%80%E6%90%AD%E4%B8%80%E6%9E%9A%E4%B8%A4%E7%BA%A7%E7%81%AB%E7%AE%AD)照着搭一枚两级火箭$(/l)"
+    }
+  ]
+}

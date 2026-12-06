@@ -1,0 +1,27 @@
+{
+  "name": "开始",
+  "category": "blockspaceprogram:training",
+  "icon": "minecraft:paper",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "打开$(l:training)飞行训练$(/l)，按顺序阅读。$(br2)每一步都到游戏里动手。看到页上描述的结果后，再继续往下读。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "启用飞行",
+      "text": "飞行需要客户端和专用服都装 Sable 2.0.6。未安装时，$(l:first_rocket#pad)$(bold)发射台$(/l)$(reset)只生成静态飞船。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "查看按键",
+      "text": "忘了按键时，打开「选项 → 控制 → 按键绑定」查看。$(br2)手册里的按键随设置变化。点击物品名可跳到第一次用到它的位置。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "维基",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/Home)维基首页$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AE%89%E8%A3%85)安装$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%8C%89%E9%94%AE%E4%B8%80%E8%A7%88)按键一览$(/l)"
+    }
+  ]
+}

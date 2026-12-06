@@ -82,6 +82,7 @@ Install Sable 2.0.6 on the client and server for this flight. [First rocket in t
 
 - Use Minecraft Java Edition 1.21.1 and NeoForge 21.1.267 or a newer 21.1.x build. Install the BlockSpaceProgram JAR in `mods/` on the client and dedicated server.
 - Install Sable **2.0.6** on both sides for rigid-body flight. With Sable absent, the assembly table works and the launch pad spawns a static ship. [Sable 2.0.6 for NeoForge](https://modrinth.com/mod/sable/version/fg9dTRz9)
+- Install Patchouli on the client and server for the in-game beginner’s guide. Each player receives one copy per world, including existing worlds. Craft a replacement from a book and a copper ingot. [Patchouli 1.21.1-93 for NeoForge](https://modrinth.com/mod/patchouli/version/BIogJv2D)
 - In a Minecraft 1.21.1 dedicated server test, NeoForge 21.1.267 stopped loading with Sable 2.0.5 installed. It reported that BlockSpaceProgram requires Sable 2.0.6. [Sable 2.0.5 for NeoForge](https://modrinth.com/mod/sable/version/U678xqle)
 - Install CC:Tweaked to operate a ship from a flight terminal using Lua. Install FTB Teams to share facility levels within a team. Clients can add Iris for shader compatibility and Distant Horizons 3.3.3 to blend distant terrain into the planet during ascent. [CC:Tweaked](https://modrinth.com/mod/cc-tweaked) · [FTB Teams](https://www.curseforge.com/minecraft/mc-mods/ftb-teams) · [Iris](https://modrinth.com/mod/iris) · [Distant Horizons](https://modrinth.com/mod/distanthorizons/version/9w34y8ai)
 - Install Exotic Worlds 1.4.6+mc1.21.1 to use the east–west wrapping home planet preset when creating a world. [Exotic Worlds for NeoForge](https://modrinth.com/mod/CdjG7l5z/version/J0AlHSdN)
@@ -192,6 +193,7 @@ Version 0.3.0 uses the PolyForm Perimeter License 1.0.1. Versions through 0.2.0 
 
 - 使用 Minecraft Java 版 1.21.1 和 NeoForge 21.1.267 或更新的 21.1.x 版本。把 BlockSpaceProgram 的 JAR 放入客户端和专用服的 `mods/` 目录。
 - 刚体飞行需要两侧安装 Sable **2.0.6**。未安装时，装配台仍可用，发射台生成静态飞船。 [Sable 2.0.6 NeoForge 版](https://modrinth.com/mod/sable/version/fg9dTRz9)
+- 两侧加装 Patchouli 后，每名玩家在每个存档中可领取一本游戏内新手手册，已有存档也会发放。可以用一本书和一枚铜锭补领。 [Patchouli 1.21.1-93 NeoForge 版](https://modrinth.com/mod/patchouli/version/BIogJv2D)
 - 在 Minecraft 1.21.1 专用服实测中，加装 Sable 2.0.5 后，NeoForge 21.1.267 中止加载并报告 BlockSpaceProgram 要求 Sable 2.0.6。 [Sable 2.0.5 NeoForge 版](https://modrinth.com/mod/sable/version/U678xqle)
 - 可加装 CC:Tweaked，通过飞控终端用 Lua 控制飞船。加装 FTB Teams 后，队员共享设施等级。客户端可加装 Iris 使用兼容的光影，也可加装 Distant Horizons 3.3.3，让远景在升空时逐渐融入星球球面。 [CC:Tweaked](https://modrinth.com/mod/cc-tweaked) · [FTB Teams](https://www.curseforge.com/minecraft/mc-mods/ftb-teams) · [Iris](https://modrinth.com/mod/iris) · [Distant Horizons](https://modrinth.com/mod/distanthorizons/version/9w34y8ai)
 - 加装 Exotic Worlds 1.4.6+mc1.21.1 后，可在创建存档时选择东西无缝环绕的母星预设。 [Exotic Worlds NeoForge 版](https://modrinth.com/mod/CdjG7l5z/version/J0AlHSdN)
