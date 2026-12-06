@@ -1,0 +1,73 @@
+{
+  "name": "First Orbit",
+  "category": "blockspaceprogram:training",
+  "icon": "minecraft:spyglass",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Start near the equator on a flat world (Z near 0).$(br2)Extend your $(l:two_stage)two-stage rocket$(/l) to 10 $(l:first_rocket#tank)$(bold)Fuel Tanks$(/l)$(reset) below and 6 above. Both engines still point down."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "capsule",
+      "title": "Build a Return Capsule",
+      "text": "Put a second $(l:two_stage#separator)$(bold)Separation Interface$(/l)$(reset) above the upper tanks, red face up.$(br2)Add a $(l:first_orbit#capsule)$(bold)Heat Shield$(/l)$(reset) directly above it, at the bottom of the return capsule."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Finish the Capsule",
+      "text": "Place a $(l:first_rocket#parachute)$(bold)Parachute$(/l)$(reset) on the shield. The pack sits above the shield.$(br2)Place a $(l:first_rocket#seat)$(bold)Command Seat$(/l)$(reset) above the pack. Keep the top clear."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Check Four Stages",
+      "text": "Use the $(l:first_rocket#wrench)$(bold)Ship Wrench$(/l)$(reset) in Assemble mode on a tank. The preview shows three nodes and 800 kg of fuel.$(br2)Check the four stages in order. Lower ignition, lower separation and upper ignition, capsule separation, then arm parachute."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Assemble and Board",
+      "text": "Click Assemble Ship. The preview closes.$(br2)Use $(k:key.use) on the hull with an empty hand. The flight instruments appear as you take the seat."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Climb Vertically",
+      "text": "Choose Hold heading in the $(k:key.blockspaceprogram.cycle_attitude) wheel. The rocket holds its current orientation.$(br2)Hold $(k:key.blockspaceprogram.throttle_up) to 100% with engines on. The rocket climbs and fuel begins to drop from 800 kg."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Coast Upward",
+      "text": "At about 400 kg of total fuel, press $(k:key.blockspaceprogram.cutoff). Throttle returns to 0%.$(br2)Open the map with $(k:key.blockspaceprogram.orbital_map). The cyan path still hits the surface. In the example its high point was 13.6 km."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Drop the Lower Stage",
+      "text": "Close the map with $(k:key.blockspaceprogram.orbital_map). The flight instruments return.$(br2)Press $(k:key.jump) once to drop the lower stage. The upper stage has 300 kg of fuel and 0% throttle."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Turn Sideways",
+      "text": "After crossing 6,000 m into orbital space, choose Prograde in the $(k:key.blockspaceprogram.cycle_attitude) wheel. Near apoapsis the nose turns toward the horizon."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Approach Apoapsis",
+      "text": "Open the map with $(k:key.blockspaceprogram.orbital_map) as you climb. Wait until your altitude is within tens of meters of apoapsis.$(br2)Close the map with $(k:key.blockspaceprogram.orbital_map) while still climbing. The nose should be nearly level."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Build Sideways Speed",
+      "text": "Hold $(k:key.blockspaceprogram.throttle_up) to full thrust. The periapsis begins to rise from below the surface.$(br2)Press $(k:key.blockspaceprogram.cutoff) once periapsis rises past about 8 km. Throttle returns to zero."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Confirm Orbit",
+      "text": "Open the map with $(k:key.blockspaceprogram.orbital_map). Look for a closed cyan loop and a periapsis above both the atmosphere and the 5,000 m return boundary."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%AC%AC%E4%B8%80%E6%AC%A1%E5%85%A5%E8%BD%A8)First orbit (Simplified Chinese)$(/l)"
+    }
+  ]
+}

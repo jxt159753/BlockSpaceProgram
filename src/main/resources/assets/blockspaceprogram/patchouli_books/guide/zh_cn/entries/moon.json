@@ -1,0 +1,103 @@
+{
+  "name": "前往卫星",
+  "category": "blockspaceprogram:training",
+  "icon": "minecraft:ender_pearl",
+  "sortnum": 6,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "新建超平坦创造存档，卫星间距选「近」、形状选「规整」，天体系统种子填 251。卫星轨道半径约 239.74 km。$(br2)沿用第一次入轨的做法，选在赤道附近（Z 约为 0）发射。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "搭建储箱",
+      "text": "把$(l:two_stage)两级火箭$(/l)下级延长到 16 块$(l:first_rocket#tank)$(bold)燃料储箱$(/l)$(reset)。$(br2)把上级搭成上下两层十字。每层中间一块，东南西北各一块。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "lander",
+      "title": "安装四脚",
+      "text": "在中央油箱下装$(l:first_rocket#chamber)$(bold)燃烧室$(/l)$(reset)和$(l:first_rocket#nozzle)$(bold)喷管段$(/l)$(reset)，喷口朝下。$(br2)在四个侧箱下各接两格$(l:moon#lander)$(bold)铁栏杆$(/l)$(reset)。四脚底面与喷管齐平。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "完成着陆器",
+      "text": "在中央油箱顶上装$(l:first_rocket#parachute)$(bold)降落伞$(/l)$(reset)，让伞包位于上级发动机轴线上。$(br2)在伞包上放$(l:first_rocket#seat)$(bold)指令舱座椅$(/l)$(reset)，留空上方。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "进入停车轨道",
+      "text": "核对组装预览。满油 2,215 kg，燃料 1,300 kg。第 3 级只武装伞。$(br2)按$(l:first_orbit)第一次入轨$(/l)飞到停车轨道。青线应闭合并绕母星一圈。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "选择卫星作目标",
+      "text": "按 $(k:key.blockspaceprogram.orbital_map) 打开地图。在右侧找到「目标」。$(br2)选卫星作目标。地图显示它的轨道和目标信息。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "规划转移",
+      "text": "点击自己的青色轨道添加机动节点。轨道上出现编号菱形。$(br2)拖动绿色顺向手柄，直到金色预报延伸到卫星轨道附近。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "找出交会",
+      "text": "沿青线拖编号菱形，直到「目标」出现「交会」。示例用了 174.6 m/s 顺向增量。$(br2)聚焦卫星，确认预报的近点高于月面。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "对准节点",
+      "text": "关地图后按 $(k:key.blockspaceprogram.align_maneuver) 对准节点。对准后机动标记变绿。$(br2)用 $(k:key.blockspaceprogram.cycle_throttle) 轮盘选「机动节点」。仪表显示机动节点节流。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "点火前往卫星",
+      "text": "到点火时按 $(k:key.blockspaceprogram.throttle_up) 加推。飞控完成后会熄火并显示「已完成」。$(br2)按 $(k:key.blockspaceprogram.orbital_map) 打开地图，核对实际轨迹上仍有卫星交会。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "进入绕月轨道",
+      "text": "接近卫星近点时，用 $(k:key.blockspaceprogram.cycle_attitude) 轮盘选「逆向」。船头对准飞行方向的反面。$(br2)按 $(k:key.blockspaceprogram.throttle_up) 加推减速。青线绕卫星闭合时，飞船进入绕月轨道。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "向月面下降",
+      "text": "继续逆推，直到近点低于 1,000 m。轨迹贴近月面。$(br2)按 $(k:key.blockspaceprogram.cutoff) 熄火。着陆器零节流下降，低于 1,000 m 时进入卫星维度。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "在落点上方制动",
+      "text": "趁还有高度，按 $(k:key.blockspaceprogram.throttle_up) 逆向点火。下落速度和横向速度都应下降。$(br2)向剩余横移的反面倾斜制动。脚下地面应几乎不再横移。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "四脚触地",
+      "text": "四脚摆平后用 $(k:key.blockspaceprogram.cycle_attitude) 轮盘选「保持航向」。喷口朝下。$(br2)用小节流减慢下降。四脚接地时按 $(k:key.blockspaceprogram.cutoff)，让着陆器停稳。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "从月面起飞",
+      "text": "用 $(k:key.blockspaceprogram.throttle_up) 加到约 40% 节流起飞。越过 1,500 m 后返回轨道空间。$(br2)在远点附近横向点火，直到绕月青线闭合且近点高于 1,000 m。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "规划返航",
+      "text": "在地图上选母星作目标，可看到母星的轨道信息。$(br2)在绕月轨道上放一个顺向机动节点。金色预报会显示脱离方向。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "飞回母星",
+      "text": "拖动节点，直到飞船朝卫星公转的后方脱离。预报将落向母星。$(br2)按去程的做法执行节点。确认实际轨迹离开卫星范围。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "返回母星地面",
+      "text": "微调母星近点，让它进入大气。示例的近点是 1,255 m。$(br2)节流为 0% 时按一次 $(k:key.jump) 武装伞。照$(l:return_to_ground)返回地面$(/l)观察再入与触地。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "维基",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%89%8D%E5%BE%80%E5%8D%AB%E6%98%9F)前往卫星$(/l)"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "name": "驾驶飞船",
+  "category": "blockspaceprogram:training",
+  "icon": "blockspaceprogram:command_seat",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在船外空手对$(l:first_rocket#tank)$(bold)燃料储箱$(/l)$(reset)按 $(k:key.use) 登船。右下角会显示飞行仪表。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "飞行仪表",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/instruments.png"
+      ],
+      "border": true,
+      "text": "三根竖条从左到右是节流、燃料和电量。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "姿态球",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/attitude.png"
+      ],
+      "border": true,
+      "text": "琥珀色准星指向船头，地平线穿过准星时船头放平。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "分级面板",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/staging.png"
+      ],
+      "border": true,
+      "text": "亮色块标出当前级。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "转动船头",
+      "text": "用 $(k:key.blockspaceprogram.cycle_attitude) 轮盘选择「保持航向」。火箭会保持当前姿态。$(br2)点按 $(k:key.forward) 或 $(k:key.back)。船头俯仰，随后停在新角度。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "维基",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9)驾驶飞船$(/l)"
+    }
+  ]
+}

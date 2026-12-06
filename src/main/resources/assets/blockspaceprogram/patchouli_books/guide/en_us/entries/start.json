@@ -1,0 +1,27 @@
+{
+  "name": "Getting Started",
+  "category": "blockspaceprogram:training",
+  "icon": "minecraft:paper",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Open $(l:training)Flight Training$(/l) and read the chapters in order.$(br2)Try each step in the world. Match what you see to the result on the page before turning it."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Enable Flight",
+      "text": "Install Sable 2.0.6 on both sides for flight. Without it, the $(l:first_rocket#pad)$(bold)Launch Pad$(/l)$(reset) spawns a static ship."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Find Your Controls",
+      "text": "Check Options → Controls → Key Binds for your current controls.$(br2)The book displays your bindings. Click an item name to jump to its first use."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/Home)Wiki home (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AE%89%E8%A3%85)Installation (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%8C%89%E9%94%AE%E4%B8%80%E8%A7%88)Controls reference (Simplified Chinese)$(/l)"
+    }
+  ]
+}

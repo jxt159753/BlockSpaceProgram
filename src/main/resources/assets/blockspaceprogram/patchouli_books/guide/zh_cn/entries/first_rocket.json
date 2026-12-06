@@ -1,0 +1,162 @@
+{
+  "name": "第一枚火箭",
+  "category": "blockspaceprogram:training",
+  "icon": "blockspaceprogram:launch_pad",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在平地搭一枚一格宽的火箭，试着起飞和开伞落地。$(br2)$(l:first_rocket#supplies)备料$(/l)$(br2)$(l:first_rocket#build)搭建$(/l)$(br2)$(l:first_rocket#fly)试飞$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "supplies",
+      "title": "备料",
+      "text": "按 $(k:key.inventory) 打开物品栏。创造模式下，选「方块太空计划」分类查看部件。$(br2)按配方页的用量取成品，另取 1 块$(l:first_rocket#planks)$(bold)橡木木板$(/l)$(reset)和 13 块$(l:first_rocket#pad_stack)$(bold)泥土$(/l)$(reset)作垫块。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "anchor": "pad",
+      "recipe": "blockspaceprogram:launch_pad",
+      "text": "合成$(l:first_rocket#pad)$(bold)发射台$(/l)$(reset)，取 1 个。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "anchor": "tank",
+      "recipe": "blockspaceprogram:fuel_tank",
+      "text": "合成$(l:first_rocket#tank)$(bold)燃料储箱$(/l)$(reset)，一次得到 4 块。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "anchor": "chamber",
+      "recipe": "blockspaceprogram:combustion_chamber",
+      "text": "合成$(l:first_rocket#chamber)$(bold)燃烧室$(/l)$(reset)，取 1 个。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "anchor": "nozzle",
+      "recipe": "blockspaceprogram:nozzle_segment",
+      "text": "合成$(l:first_rocket#nozzle)$(bold)喷管段$(/l)$(reset)，从 4 段中取 1 段。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "anchor": "seat",
+      "recipe": "blockspaceprogram:command_seat",
+      "text": "合成$(l:first_rocket#seat)$(bold)指令舱座椅$(/l)$(reset)，取 1 个。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "anchor": "parachute",
+      "recipe": "blockspaceprogram:parachute",
+      "text": "合成$(l:first_rocket#parachute)$(bold)降落伞$(/l)$(reset)，取 1 个。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "anchor": "wrench",
+      "recipe": "blockspaceprogram:ship_assembler",
+      "text": "合成$(l:first_rocket#wrench)$(bold)造船扳手$(/l)$(reset)，取 1 把。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "anchor": "planks",
+      "recipe": "minecraft:oak_planks",
+      "text": "合成橡木木板，取 1 块作船体。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "build",
+      "title": "放置发射台",
+      "text": "在开阔平地放置发射台。对照照片搭建，喷管和台面之间要空一格。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "单级火箭",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/first_rocket_layout.png"
+      ],
+      "border": true,
+      "text": "喷管朝下。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "pad_stack",
+      "title": "叠放储箱",
+      "text": "在台面上垒 3 块泥土，当作临时支撑。$(br2)在垫块顶上叠 4 块方形燃料储箱，保持一格宽。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "搭建船体",
+      "text": "在最顶上的储箱上放橡木木板，木板紧贴储箱。$(br2)在木板上放降落伞，橙色伞包位于木板上方。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "安装座椅",
+      "text": "把指令舱座椅放在伞包上，留空座椅上方。$(br2)拆掉发射台上的 3 块泥土，露出储箱底面。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "安装发动机",
+      "text": "把燃烧室装在最底下储箱的底面，喷口朝下。$(br2)把喷管段装在燃烧室的底面，喷管下方空一格。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "准备组装",
+      "text": "拆掉火箭旁的泥土脚手架，箭体应与地面分开。$(br2)手持造船扳手，用 $(k:key.blockspaceprogram.ship_wrench) 轮盘选「组装」。当前模式显示「组装」。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "核对组装预览",
+      "text": "用扳手对下方的燃料储箱按 $(k:key.use)。「船体组装预览」会打开。$(br2)核对第 1 级点火、推力朝上，第 2 级武装伞。满油总质量 376 kg，燃料 200 kg。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "组装预览",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/assembly.png"
+      ],
+      "border": true,
+      "text": "1 点火级$(br)2 推力朝上$(br)3 组装按钮"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "组装成飞船",
+      "text": "点击预览下方的「组装成飞船」。界面关闭，火箭落在台面上。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "fly",
+      "title": "登船",
+      "text": "在船外空手对船体按 $(k:key.use)。坐进座位后，飞行仪表会出现。$(br2)按两次 $(k:key.togglePerspective)。锁定载具视角会显示整枚火箭。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "起飞准备",
+      "text": "用 $(k:key.blockspaceprogram.cycle_attitude) 轮盘选择「保持航向」。火箭会保持当前姿态。$(br2)按 $(k:key.blockspaceprogram.toggle_engines) 关发动机，节流条下方显示红色的「关」。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "设置节流",
+      "text": "按住 $(k:key.blockspaceprogram.throttle_up) 约 0.9 秒，节流条会上升。$(br2)点按 $(k:key.blockspaceprogram.throttle_up) 或 $(k:key.blockspaceprogram.throttle_down)，每次增减 1 个百分点，调到约 35%。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "起飞",
+      "text": "按 $(k:key.blockspaceprogram.toggle_engines) 点火。火箭离开台面，喷管下方出现尾焰。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "熄火与开伞",
+      "text": "离台约 2 秒后按 $(k:key.blockspaceprogram.cutoff)。节流归零，火箭还会向上滑行。$(br2)节流为 0% 时按一次 $(k:key.jump)。第 2 级武装伞，伞灯先变橙红，再变绿。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "触地离座",
+      "text": "等喷管触地。速度降到 0.5 m/s 或以下，伞灯变暗。$(br2)停稳后按 $(k:key.sneak) 离座。你会站在船外。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "维基",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%AC%AC%E4%B8%80%E6%9E%9A%E7%81%AB%E7%AE%AD)第一枚火箭$(/l)"
+    }
+  ]
+}

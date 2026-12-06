@@ -175,7 +175,8 @@ jobs:
                   dependencies: [
                     {project_id: "T9PomCSv", version_id: "fg9dTRz9", dependency_type: "optional"},
                     {project_id: "gu7yAYhd", dependency_type: "optional"},
-                    {project_id: "CdjG7l5z", version_id: "J0AlHSdN", dependency_type: "optional"}
+                    {project_id: "CdjG7l5z", version_id: "J0AlHSdN", dependency_type: "optional"},
+                    {project_id: "nU0bVIaL", dependency_type: "optional"}
                   ],
                   featured: false,
                   status: "listed",
@@ -240,7 +241,8 @@ jobs:
                 {slug: "sable", type: "optionalDependency"},
                 {slug: "cc-tweaked", type: "optionalDependency"},
                 {slug: "ftb-teams-forge", type: "optionalDependency"},
-                {slug: "exotic-worlds", type: "optionalDependency"}
+                {slug: "exotic-worlds", type: "optionalDependency"},
+                {slug: "patchouli", type: "optionalDependency"}
               ]}
             }' > "$metadata"
 

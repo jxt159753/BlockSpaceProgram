@@ -1,0 +1,67 @@
+{
+  "name": "Two-Stage Rocket",
+  "category": "blockspaceprogram:training",
+  "icon": "blockspaceprogram:separation_interface",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Take a $(l:first_rocket#pad)$(bold)Launch Pad$(/l)$(reset), seven $(l:first_rocket#tank)$(bold)Fuel Tanks$(/l)$(reset), two $(l:first_rocket#chamber)$(bold)Combustion Chambers$(/l)$(reset) and two $(l:first_rocket#nozzle)$(bold)Nozzle Segments$(/l)$(reset).$(br2)Add a $(l:two_stage#separator)$(bold)Separation Interface$(/l)$(reset), a $(l:first_rocket#seat)$(bold)Command Seat$(/l)$(reset), a $(l:first_rocket#wrench)$(bold)Ship Wrench$(/l)$(reset) and temporary $(l:first_rocket#pad_stack)$(bold)Dirt$(/l)$(reset). Check off the parts before building."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Two Stages",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/two_stage_layout.png"
+      ],
+      "border": true,
+      "text": "Four tanks below, three above."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Lay the Base",
+      "text": "Place the Launch Pad on level ground.$(br2)Stack three temporary Dirt blocks on top. This leaves room to fit the lower engine."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "separator",
+      "title": "Build the Lower Stage",
+      "text": "Stack four square Fuel Tanks on three temporary blocks over the pad. This is the lower stage.$(br2)Place the Separation Interface on top of the lower tanks with its red face up."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Build the Upper Stage",
+      "text": "Stack three square Fuel Tanks on two temporary blocks above the interface. This is the upper stage.$(br2)Place the Command Seat on top of the upper tanks. Leave room above it."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fit Both Chambers",
+      "text": "Remove the temporary blocks. The bottom face of each stack of tanks is now exposed.$(br2)Place a Combustion Chamber under each stack. Both outlets face down."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fit Both Nozzles",
+      "text": "Place a Nozzle Segment under each chamber. The bottom nozzle clears the pad by one block.$(br2)Open the preview with $(k:key.use) on a lower tank in Assemble mode. Expect two sections and a cyan separation plane."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Order the Stages",
+      "text": "Set Stage 1 to Ignite the lower engine. Only that engine is listed in Stage 1.$(br2)Set Stage 2 to Separate the lower stage and Ignite the upper engine. The lower stage clears the upper nozzle when it drops."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Assemble and Board",
+      "text": "Click Assemble Ship. The two stages are now a single flyable rocket.$(br2)Use $(k:key.use) on the hull with an empty hand. The flight instruments appear as you take the seat."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Test Separation",
+      "text": "Hold $(k:key.blockspaceprogram.throttle_up) to about 40%. The rocket rises from the pad.$(br2)Press $(k:key.jump) once a few blocks up. The lower stage drops and the upper engine fires at the same throttle."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%88%86%E7%BA%A7%E4%B8%8E%E5%88%86%E7%A6%BB#%E7%85%A7%E7%9D%80%E6%90%AD%E4%B8%80%E6%9E%9A%E4%B8%A4%E7%BA%A7%E7%81%AB%E7%AE%AD)Build a two-stage rocket (Simplified Chinese)$(/l)"
+    }
+  ]
+}

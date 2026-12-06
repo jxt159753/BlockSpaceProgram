@@ -1,0 +1,47 @@
+{
+  "name": "Return to the Ground",
+  "category": "blockspaceprogram:training",
+  "icon": "blockspaceprogram:heat_shield",
+  "sortnum": 5,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Open the map with $(k:key.blockspaceprogram.orbital_map) and find the Ap marker on your orbit.$(br2)Close the map with $(k:key.blockspaceprogram.orbital_map) near Ap. The flight instruments show a short countdown to apoapsis."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Push Periapsis Down",
+      "text": "Select Retrograde in the $(k:key.blockspaceprogram.cycle_attitude) wheel. Wait until the nose points against your motion.$(br2)Tap $(k:key.blockspaceprogram.throttle_up) to slow down. Watch the periapsis fall."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Check the Reentry Path",
+      "text": "Press $(k:key.blockspaceprogram.cutoff) near 1,500 m periapsis. In the example it settled at 1,447 m.$(br2)Open the map with $(k:key.blockspaceprogram.orbital_map). The new periapsis is below the 4,000 m atmosphere top."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Release the Capsule",
+      "text": "After closing the map, press $(k:key.jump) once. Stage 3 leaves the $(l:first_orbit#capsule)$(bold)Heat Shield$(/l)$(reset), $(l:first_rocket#parachute)$(bold)Parachute$(/l)$(reset) and $(l:first_rocket#seat)$(bold)Command Seat$(/l)$(reset) together.$(br2)Press $(k:key.jump) once more. Stage 4 reports that the parachute is armed."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Enter the Atmosphere",
+      "text": "Hold Retrograde as you descend. Below 5,000 m you return to the home dimension with the shield facing the airflow.$(br2)Watch the heat percentage. With the shield facing forward, it should stay below the damage threshold."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Watch the Chute Open",
+      "text": "Keep the parachute above the capsule’s center of mass. It starts to open in dense air below 250 m/s.$(br2)Watch for full deployment at 500 m above ground or lower. The light turns green."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Touch Down",
+      "text": "Watch the descent speed. For this capsule, aim for below 4 m/s on flat ground.$(br2)When the capsule stops, press $(k:key.sneak). You are outside and the damage count is zero."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%BF%94%E5%9B%9E%E5%9C%B0%E9%9D%A2)Return to the ground (Simplified Chinese)$(/l)"
+    }
+  ]
+}

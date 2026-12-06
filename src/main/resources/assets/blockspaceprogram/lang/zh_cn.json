@@ -1,4 +1,6 @@
 {
+  "guide.blockspaceprogram.name": "方块太空计划新手手册",
+  "guide.blockspaceprogram.landing_text": "搭第一枚火箭，飞入轨道，再往返卫星。先读$(l:start)开始$(/l)这一章。",
   "block.blockspaceprogram.solar_panel": "太阳能板",
   "tooltip.blockspaceprogram.solar_panel": "飞行中展开后利用阳光发电。",
   "tooltip.blockspaceprogram.solar_panel.usage.1": "放置时让铰链朝向翼面伸出的方向。",

@@ -1,0 +1,73 @@
+{
+  "name": "第一次入轨",
+  "category": "blockspaceprogram:training",
+  "icon": "minecraft:spyglass",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "选超平坦存档的赤道附近起飞（Z 约为 0）。$(br2)把$(l:two_stage)两级火箭$(/l)的下级改为 10 块$(l:first_rocket#tank)$(bold)燃料储箱$(/l)$(reset)，上级改为 6 块。两级喷口仍朝下。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "capsule",
+      "title": "制作返回舱",
+      "text": "在上级储箱顶上放第二块$(l:two_stage#separator)$(bold)分离接口方块$(/l)$(reset)，红面朝上。$(br2)在分离器上装一块$(l:first_orbit#capsule)$(bold)隔热罩$(/l)$(reset)，它是返回舱的底面。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "完成返回舱",
+      "text": "在隔热罩上装$(l:first_rocket#parachute)$(bold)降落伞$(/l)$(reset)，把伞包留在罩面上方。$(br2)在伞包上放$(l:first_rocket#seat)$(bold)指令舱座椅$(/l)$(reset)，留空上方。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "核对四级动作",
+      "text": "用$(l:first_rocket#wrench)$(bold)造船扳手$(/l)$(reset)的「组装」模式使用储箱。预览显示 3 个船体节点、800 kg 燃料。$(br2)核对四级依次为下级点火、分离下级并点燃上级、分离返回舱、武装伞。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "组装登船",
+      "text": "点击「组装成飞船」。预览关闭。$(br2)在船外空手对船体按 $(k:key.use)。坐进座位后，飞行仪表会出现。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "垂直爬升",
+      "text": "用 $(k:key.blockspaceprogram.cycle_attitude) 轮盘选择「保持航向」。火箭会保持当前姿态。$(br2)发动机打开时按住 $(k:key.blockspaceprogram.throttle_up) 到 100%。火箭爬升，燃料从 800 kg 开始下降。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "关机滑行",
+      "text": "全船燃料剩约 400 kg 时按 $(k:key.blockspaceprogram.cutoff)。节流回到 0%。$(br2)按 $(k:key.blockspaceprogram.orbital_map) 打开地图。青线仍落回地表，示例的远点约 13.6 km。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "分离下级",
+      "text": "按 $(k:key.blockspaceprogram.orbital_map) 关闭地图，回到驾驶界面。$(br2)按一次 $(k:key.jump) 抛下级。上级有 300 kg 燃料，节流是 0%。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "转向地平线",
+      "text": "穿过 6,000 m 进入轨道空间后，用 $(k:key.blockspaceprogram.cycle_attitude) 轮盘选「顺向」。接近远点时，船头逐渐转向地平线。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "接近远点",
+      "text": "上升时按 $(k:key.blockspaceprogram.orbital_map) 打开地图。等当前高度与远点只差几十米。$(br2)仍在上升时按 $(k:key.blockspaceprogram.orbital_map) 关地图。船头应接近水平。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "横向加速",
+      "text": "按住 $(k:key.blockspaceprogram.throttle_up) 加到满推。近点会从地表以下抬起来。$(br2)近点越过约 8 km 时按 $(k:key.blockspaceprogram.cutoff)，节流归零。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "确认入轨",
+      "text": "按 $(k:key.blockspaceprogram.orbital_map) 打开地图。青线应闭合。近点既要高于大气，也要高于 5,000 m 下降交接线。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "维基",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%AC%AC%E4%B8%80%E6%AC%A1%E5%85%A5%E8%BD%A8)第一次入轨$(/l)"
+    }
+  ]
+}

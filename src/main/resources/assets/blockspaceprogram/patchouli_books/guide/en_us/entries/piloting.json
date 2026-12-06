@@ -1,0 +1,49 @@
+{
+  "name": "Piloting a Ship",
+  "category": "blockspaceprogram:training",
+  "icon": "blockspaceprogram:command_seat",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Board by using $(k:key.use) with an empty hand on the $(l:first_rocket#tank)$(bold)Fuel Tank$(/l)$(reset). Look for flight instruments at the lower right."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Flight Instruments",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/instruments_en_us.png"
+      ],
+      "border": true,
+      "text": "Read throttle, fuel and power from left to right."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Attitude Ball",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/attitude_en_us.png"
+      ],
+      "border": true,
+      "text": "The amber crosshair shows where the nose points."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Staging Panel",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/staging_en_us.png"
+      ],
+      "border": true,
+      "text": "The highlighted row shows the current stage."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Steer the Nose",
+      "text": "Choose Hold heading in the $(k:key.blockspaceprogram.cycle_attitude) wheel. The rocket holds its current orientation.$(br2)Tap $(k:key.forward) or $(k:key.back). The nose pitches, then settles at the new angle."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9)Piloting a ship (Simplified Chinese)$(/l)"
+    }
+  ]
+}

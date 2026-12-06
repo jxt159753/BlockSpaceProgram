@@ -105,7 +105,9 @@ tasks.named('test', Test) {
     useJUnit()
     workingDir layout.buildDirectory
     systemProperty 'blockspaceprogram.mainJavaSources', mainJavaSources.asFile.absolutePath
+    systemProperty 'blockspaceprogram.projectDirectory', layout.projectDirectory.asFile.absolutePath
     inputs.dir(mainJavaSources).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(fileTree('wiki') { include '**/*.md' }).withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
