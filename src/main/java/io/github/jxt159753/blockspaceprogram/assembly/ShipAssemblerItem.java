@@ -110,10 +110,6 @@ public final class ShipAssemblerItem extends Item {
         if (!(context.getPlayer() instanceof ServerPlayer player)) {
             return InteractionResult.PASS;
         }
-        if (!ModList.get().isLoaded("sable")) {
-            player.displayClientMessage(Component.translatable("assembly.blockspaceprogram.hull_requires_sable"), true);
-            return InteractionResult.FAIL;
-        }
         if (!AssemblyNetworking.supportsHullPreview(player)) {
             player.displayClientMessage(Component.translatableWithFallback("assembly.blockspaceprogram.hull_preview_requires_client",
                     "Update BlockSpaceProgram on the client to preview and assemble this hull."), true);

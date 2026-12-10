@@ -247,7 +247,6 @@
   "assembly.blockspaceprogram.hull_structure_changed": "結構已變更。請查看更新後的預覽。",
   "assembly.blockspaceprogram.hull_invalid_stages": "分級設定無效。",
   "assembly.blockspaceprogram.hull_mass": "船體的飛行參數無效。請檢查方塊屬性。",
-  "assembly.blockspaceprogram.hull_requires_sable": "組裝船體需要 Sable。",
   "assembly.blockspaceprogram.hull_blocks": "船體方塊 %s 塊",
   "assembly.blockspaceprogram.hull_blocks_exceeded": "船體方塊數超出上限（%1$s / %2$s）",
   "flight.blockspaceprogram.hull_edit_locked": "飛行中的船體方塊無法編輯。",

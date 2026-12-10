@@ -236,6 +236,72 @@ public class AssemblyHullEditorTest {
     }
 
     @Test
+    public void aWideEngineConnectsEachHullRegionOnceAndUsesTheMarkedFace() {
+        var blocks = new LinkedHashMap<BlockPos, BlockState>();
+        var stone = Blocks.STONE.defaultBlockState();
+        for (var cell : BlockPos.betweenClosed(0, 0, 0, 2, 0, 2)) {
+            blocks.put(cell.immutable(), stone);
+            blocks.put(cell.above(2), stone);
+        }
+        var lower = new BlockPos(1, 0, 1);
+        var upper = lower.above(2);
+        blocks.put(lower, separator);
+        blocks.put(upper, Blocks.IRON_BLOCK.defaultBlockState());
+        var engine = ShipDesign.Node.placed(enginePart(new BlockPos(3, 1, 3)), new PartPose(new BlockPos(0, 4, 0),
+                PartPose.ROOT.rotation()));
+        var contacts = HullAssembly.hullContacts(engine, BlockPos.ZERO, List.of(), 0);
+        contacts.removeIf(face -> !blocks.containsKey(face.block()));
+        var attached = new HullAssembly.AttachedParts(new ShipDesign(List.of(engine), List.of(), 1), Map.of(0, contacts));
+        var result = HullAssembly.build(blocks, BlockPos.ZERO, Vec3.atCenterOf(upper), attached, Map.of(), 384,
+                ShipDesign.MAX_HULL_NODES, true, false, (marker, shell, cells, blocked) -> {});
+        var design = result.design();
+        assertNull(result.error());
+        assertEquals(2, design.hullNodeCount());
+        assertEquals(2, design.links().size());
+        assertEquals(2, design.stageCount());
+        assertTrue(result.interstages().isEmpty());
+        int cut = design.links().getFirst().separable() ? 0 : 1;
+        var link = design.links().get(cut);
+        assertTrue(link.separable());
+        assertEquals(-1, link.second().marker());
+        assertEquals(1, link.separationStage());
+        assertEquals(Vec3.atCenterOf(lower).relative(Direction.UP, 0.5), link.first().anchor());
+        assertEquals(2, design.tree(Set.of(cut)).size());
+        assertTrue(design.tree(Set.of(cut)).stream().map(branch -> design.nodes().get(branch.node()))
+                .anyMatch(node -> engine.part().equals(node.part()) && node.engineStage() == 1));
+
+        var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
+        ShipDesign loaded;
+        try {
+            ShipDesign.BLUEPRINT_STREAM_CODEC.encode(buffer, design);
+            loaded = ShipDesign.BLUEPRINT_STREAM_CODEC.decode(buffer);
+        } finally {
+            buffer.release();
+        }
+        assertEquals(design, loaded);
+        var grid = new Grid(loaded);
+        var settings = Settings.fromBlueprint(grid);
+        var edited = build(loaded, settings, Map.of(lower.east(), Blocks.AIR.defaultBlockState()));
+        assertEquals(17, edited.design().hullBlockCount());
+        assertEquals(1, edited.design().partCount());
+        assertEquals(1, edited.design().links().stream().filter(ShipDesign.Link::separable).count());
+        assertEquals(1, edited.design().links().stream().filter(ShipDesign.Link::separable)
+                .findFirst().orElseThrow().separationStage());
+
+        var rigid = build(edited.design(), edited.settings(), Map.of(lower, stone)).design();
+        assertEquals(2, rigid.links().size());
+        assertTrue(rigid.links().stream().noneMatch(ShipDesign.Link::separable));
+        assertEquals(1, java.util.Arrays.stream(StagePerformance.tankGroups(rigid)).distinct().count());
+    }
+
+    @Test
+    public void partialFaceOverlapDoesNotAttachAPlainPart() {
+        var offset = new PartPose(new BlockPos(1, 4, 0), PartPose.ROOT.rotation());
+        var engine = ShipDesign.Node.placed(enginePart(), offset);
+        assertTrue(HullAssembly.hullContacts(engine, BlockPos.ZERO, List.of(), 0).isEmpty());
+    }
+
+    @Test
     public void componentBlueprintsRoundTripWithoutBeingLaunchable() {
         var hull = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(BlockPos.ZERO, Blocks.STONE.defaultBlockState())).design();
         var parts = new ShipDesign(List.of(ShipDesign.Node.placed(enginePart(), PartPose.ROOT)), List.of(), 1);
@@ -406,7 +472,11 @@ public class AssemblyHullEditorTest {
     }
 
     private static Part enginePart() {
-        var box = PartFixtures.box(new BlockPos(1, 1, 1));
+        return enginePart(new BlockPos(1, 1, 1));
+    }
+
+    private static Part enginePart(BlockPos size) {
+        var box = PartFixtures.box(size);
         var outlet = new PartEngine.Outlet(new Vec3(0.5, 0, 0.5), Direction.DOWN);
         var engine = new PartEngine(outlet, new EnginePerformance(40000, 300, 280), 0);
         return new Part(box.size(), box.properties(), box.centerOfMass(), box.inertia(), Set.of(PartType.ENGINE),

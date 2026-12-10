@@ -30,6 +30,14 @@ final class AssemblySeparations {
                 if (edges.isEmpty()) {
                     edges = connector(design, link.second());
                 }
+                if (edges.isEmpty()) {
+                    var side = design.nodes().get(link.first().node()).hull() != null ? link.first() : link.second();
+                    var hull = design.nodes().get(side.node());
+                    if (hull.hull() != null) {
+                        var block = BlockPos.containing(hull.point(side.anchor()).relative(side.normal(), -0.5));
+                        edges = perimeter(List.of(new ShipDesign.CutFace(block, side.normal())), BlockPos.ZERO);
+                    }
+                }
             } else {
                 var origin = BlockPos.containing(design.nodes().get(link.first().node()).pose().position());
                 edges = perimeter(link.cutFaces(), origin);

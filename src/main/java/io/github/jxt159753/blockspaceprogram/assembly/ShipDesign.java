@@ -752,12 +752,15 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
                 || part.pose().rotation().rotate(attached.normal()) != normal.getOpposite()) {
             return false;
         }
-        if (separable) {
+        if (attached.marker() >= 0) {
             Vec3 contact = ShipPlacement.hullSeparatorContact(part, attached.marker(), cell, normal);
-            return contact != null && contact.distanceToSqr(point) == 0;
+            return separable && contact != null && contact.distanceToSqr(point) == 0;
         }
-        return attached.marker() == -1 && point.distanceToSqr(Vec3.atCenterOf(cell).relative(normal, 0.5)) == 0
-                && ShipPlacement.fitsHullFace(part, cell, normal);
+        if (attached.marker() != -1 || point.distanceToSqr(Vec3.atCenterOf(cell).relative(normal, 0.5)) != 0
+                || !ShipPlacement.fitsHullFace(part, cell, normal)) {
+            return false;
+        }
+        return !separable || ShipPlacement.markedHullFace(hull.hull().at(cell.subtract(hull.hullOrigin())).state(), normal);
     }
 
     private boolean validStage(int stage, boolean hasAction) {

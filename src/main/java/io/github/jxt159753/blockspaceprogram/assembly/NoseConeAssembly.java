@@ -14,7 +14,6 @@ import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout.Match;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeProfile;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeStyles;
-import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedShell;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial.Kind;
 import java.util.ArrayList;
@@ -176,21 +175,7 @@ public final class NoseConeAssembly {
         var reference = Vec3.atLowerCornerOf(origin);
         // Parts can overlap the edge of a rasterized cell outside the continuous surface.
         var bounds = node.bounds().move(reference).inflate(0.5);
-        var center = bounds.getCenter();
-        var query = bounds.move(wrapping.fold(center).subtract(center)).inflate(Part.MAX_EXTENT);
-        var parts = new HashSet<>(level.getEntitiesOfClass(PlacedPartEntity.class, query, PlacedPartEntity::isPickable));
-        if (wrapping.width() > 0) {
-            double half = wrapping.width() / 2.0;
-            if (query.minX < -half) {
-                parts.addAll(level.getEntitiesOfClass(PlacedPartEntity.class,
-                        query.move(wrapping.width(), 0, 0), PlacedPartEntity::isPickable));
-            }
-            if (query.maxX > half) {
-                parts.addAll(level.getEntitiesOfClass(PlacedPartEntity.class,
-                        query.move(-wrapping.width(), 0, 0), PlacedPartEntity::isPickable));
-            }
-        }
-        for (var part : parts) {
+        for (var part : WorldPartPlacement.nearbyParts(level, bounds, wrapping)) {
             if (!wrapping.nearestCopy(reference, part.getBoundingBox()).intersects(bounds)) {
                 continue;
             }
