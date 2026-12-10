@@ -19,7 +19,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "The default 3 km pass is about 168 m/s at Pe. Circularizing there takes about 44 m/s. A planned 1.5 km pass is about 178 m/s and 48 m/s to circularize.$(br2)One manual flight used 121.4 m/s to capture into a 3.04 × 3.81 km orbit."
+      "text": "For the default 3 km pass, the forecast is about 168 m/s at Pe and 44 m/s to circularize.$(br2)In a flight targeting 1.5 km, Pe was 1.21 km at 179 m/s. About 47 m/s closed the orbit. Recheck Pe after each burn."
     },
     {
       "type": "patchouli:text",
