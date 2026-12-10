@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.client;
 import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.NODE;
 import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.SHIP;
 import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.TARGET;
+import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.predictedNode;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
@@ -12,6 +13,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.VacuumPropulsion;
 import io.github.jxt159753.blockspaceprogram.client.ClientOrbitalState.ManeuverPlan;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapLabels.Rect;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.Contact;
+import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.DragPath;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.Handle;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.ManeuverHit;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.MarkerKey;
@@ -52,6 +54,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.DoublePredicate;
 import java.util.regex.Pattern;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
@@ -153,6 +156,7 @@ final class OrbitalMapScreen extends Screen {
     private int liveStage = -1;
     @Nullable private OrbitalMapForecast<ResourceLocation> forecast;
     @Nullable private OrbitalMapForecast<ResourceLocation> targetForecast;
+    private OrbitVector referenceNormal = OrbitVector.NORTH;
     @Nullable private Approach approach;
     @Nullable private Approach coastApproach;
     @Nullable private ManeuverNode planeChange;
@@ -177,7 +181,7 @@ final class OrbitalMapScreen extends Screen {
     @Nullable private PanPress panPress;
     @Nullable private ManeuverHit pressedManeuver;
     @Nullable private Handle draggingHandle;
-    @Nullable private Track<ResourceLocation> dragPath;
+    @Nullable private DragPath dragPath;
 
     OrbitalMapScreen() {
         super(text("title"));
@@ -254,7 +258,7 @@ final class OrbitalMapScreen extends Screen {
         fasterButton = addWarpButton(Component.literal("+"), stopLeft - PANEL_GAP - BUTTON_HEIGHT, BUTTON_HEIGHT, "faster");
         stopButton = addWarpButton(text("warp_stop"), stopLeft, stopWidth, "stop");
         refresh(true);
-        layoutPanel(ClientOrbitalState.orbitSeconds(0), null);
+        layoutPanel(ClientOrbitalState.orbitSeconds(0), null, OrbitalMapNodeMarker.placements(forecast, referenceNormal));
         if (first) {
             focusBody();
         }
@@ -542,8 +546,9 @@ final class OrbitalMapScreen extends Screen {
         var targetOrbit = targetBody != null ? targetBody.orbit() : targetShip == null ? null : targetShip.orbit();
         var current = selectedOrbit == null ? null : new OrbitalMapOrbits(system, selectedOrbit);
         var destination = targetOrbit == null ? null : new OrbitalMapOrbits(system, targetOrbit);
-        var reference = destination == null ? OrbitVector.NORTH : destination.normal();
-        forecast = current == null ? null : OrbitalMapForecast.calculatePlan(current, selected.isLive(), pendingBurns(), reference, now);
+        referenceNormal = destination == null ? OrbitVector.NORTH : destination.normal();
+        forecast = current == null ? null
+                : OrbitalMapForecast.calculatePlan(current, selected.isLive(), pendingBurns(), referenceNormal, now);
         if (livePlan != null && forecast != null) {
             livePlan.rememberPositions(forecast);
         }
@@ -680,8 +685,9 @@ final class OrbitalMapScreen extends Screen {
             rate = OrbitalTimeWarpHud.compactLabel();
         }
         graphics.drawCenteredString(font, rate, (rateLeft + clockLeft) / 2, 8, WHITE);
+        var nodeMarkers = OrbitalMapNodeMarker.placements(forecast, referenceNormal);
         var data = new OrbitalMapScene.Data(selectedShip, target, forecast, targetForecast, approach, burns, selectedBurn,
-                livePlan, armed != null, dragPath, selectedMarker);
+                livePlan, armed != null, nodeMarkers, dragPath, selectedMarker, snapAllowed(now));
         var main = minecraft.getMainRenderTarget();
         var viewLabel = scene.render(graphics, font, mapBounds, main.viewWidth / (double) width,
                 main.viewHeight / (double) height, backgroundX, backgroundY, ClientOrbitalState.system(), ships, data, now);
@@ -692,7 +698,7 @@ final class OrbitalMapScreen extends Screen {
         int rateCenter = (slowerButton.getX() + slowerButton.getWidth() + fasterButton.getX()) / 2;
         graphics.drawCenteredString(font, OrbitalTimeWarpHud.rate() + "×", rateCenter, PANEL_WARP_TOP + 8, WHITE);
         graphics.drawString(font, heading("ship_section"), panelLeft + PANEL_PADDING, PANEL_TOP + 6, WHITE);
-        layoutPanel(now, viewLabel).render(graphics, backgroundX, backgroundY, partialTick);
+        layoutPanel(now, viewLabel, nodeMarkers).render(graphics, backgroundX, backgroundY, partialTick);
         super.render(graphics, backgroundX, backgroundY, partialTick);
         FlightCaptionClient.render(graphics);
         if (menu != null) {
@@ -706,7 +712,7 @@ final class OrbitalMapScreen extends Screen {
         }
     }
 
-    private PanelLayout layoutPanel(double now, @Nullable Component viewLabel) {
+    private PanelLayout layoutPanel(double now, @Nullable Component viewLabel, Map<Burn, OrbitalMapNodeMarker> nodeMarkers) {
         var layout = new PanelLayout();
         var system = ClientOrbitalState.system();
         var selected = selectedView();
@@ -737,7 +743,7 @@ final class OrbitalMapScreen extends Screen {
             row.visible = burn != null;
             if (row.visible) {
                 row.setWidth(layout.contentWidth() - (toggle.visible ? toggle.getWidth() + PANEL_GAP : 0));
-                row.update(burn, now);
+                row.update(burn, nodeMarkers.get(burn), now);
                 layout.controls(toggle.visible ? Math.max(row.getHeight(), toggle.getHeight()) : row.getHeight(), row, toggle);
             }
         }
@@ -835,6 +841,10 @@ final class OrbitalMapScreen extends Screen {
         var node = selectedBurn;
         boolean expired = isExpired(node, now);
         layout.y += 3;
+        drawAfterBurn(layout, node, "after_burn", now);
+        if (burns.size() > 1) {
+            drawAfterBurn(layout, burns.getLast(), "after_last_burn", now);
+        }
         if (automaticButton.visible) {
             layout.controls(BUTTON_HEIGHT + 2, automaticButton);
         }
@@ -886,6 +896,25 @@ final class OrbitalMapScreen extends Screen {
         }
     }
 
+    private void drawAfterBurn(PanelLayout layout, Burn burn, String heading, double now) {
+        var node = predictedNode(forecast, burn);
+        var track = node == null ? null : node.after();
+        var impact = track == null ? null : track.impact();
+        Component result;
+        if (impact != null) {
+            result = text("surface_time", duration(impact.seconds() - now));
+        } else if (track == null || track.legs().isEmpty()) {
+            result = text("after_burn_unavailable");
+        } else {
+            var conic = track.legs().getFirst().conic();
+            var periapsis = text("periapsis", distance(conic.periapsis() - conic.surfaceRadius()));
+            result = Double.isFinite(conic.apoapsis())
+                    ? periapsis.copy().append(" · ").append(text("apoapsis", distance(conic.apoapsis() - conic.surfaceRadius())))
+                    : text("after_burn_escape", periapsis);
+        }
+        layout.line(text(heading, result), impact == null ? PLAN : RED);
+    }
+
     private static Component heading(String key) {
         return text(key).copy().withStyle(ChatFormatting.BOLD);
     }
@@ -910,7 +939,7 @@ final class OrbitalMapScreen extends Screen {
     }
 
     private boolean hasPlacement(Burn burn) {
-        return forecast != null && forecast.nodes().stream().anyMatch(node -> node.burn().equals(burn));
+        return predictedNode(forecast, burn) != null;
     }
 
     private static String energy(double joules) {
@@ -1021,29 +1050,50 @@ final class OrbitalMapScreen extends Screen {
                 refresh(true);
             }
         } else {
+            double now = ClientOrbitalState.orbitSeconds(0);
             var mark = scene.markerAt(x, y);
             if (mark != null) {
-                if (mapDoubleClick(mark)) {
-                    selectedMarker = mark;
-                    scene.centerOn(mark);
-                } else {
-                    selectedMarker = mark.equals(selectedMarker) ? null : mark;
+                if (!tryPlaceNode(mark.placementSeconds(), now)) {
+                    var key = mark.key();
+                    if (mapDoubleClick(key)) {
+                        selectedMarker = key;
+                        scene.centerOn(key);
+                    } else {
+                        selectedMarker = key.equals(selectedMarker) ? null : key;
+                    }
                 }
                 return;
             }
-            var selected = selectedView();
-            if (selected != null && armed == null) {
-                double seconds = orbitAt(x, y);
-                if (Double.isFinite(seconds) && canAdd(seconds)) {
-                    changeNode(null, new Burn(seconds, draft == null ? OrbitVector.ZERO : draft.deltaV()));
-                    lastMapClick = null;
-                    return;
-                }
+            if (tryPlaceNode(orbitAt(x, y), now)) {
+                return;
             }
         }
         if (mapDoubleClick(hit)) {
             scene.focus(hit);
         }
+    }
+
+    private boolean tryPlaceNode(double seconds, double now) {
+        if (!canPlaceNode(seconds, now)) {
+            return false;
+        }
+        changeNode(null, new Burn(seconds, draft == null ? OrbitVector.ZERO : draft.deltaV()));
+        lastMapClick = null;
+        return true;
+    }
+
+    private boolean canPlaceNode(double seconds, double now) {
+        var selected = selectedView();
+        return seconds >= now + OrbitalPlanner.NODE_LEAD_SECONDS && seconds <= now + ManeuverNode.MAX_LEAD_SECONDS
+                && selected != null && selected.orbit() != null && armed == null && !awaitingServer && canAdd(seconds);
+    }
+
+    @Nullable
+    private DoublePredicate snapAllowed(double now) {
+        if (dragPath != null) {
+            return canEdit(now) ? moveWindow(now)::includes : null;
+        }
+        return mapPress == -1 && !hasShiftDown() ? seconds -> canPlaceNode(seconds, now) : null;
     }
 
     private void toggleTarget(Contact hit) {
@@ -1353,13 +1403,26 @@ final class OrbitalMapScreen extends Screen {
         var conic = new OrbitalMapOrbits(ClientOrbitalState.system(), ship.orbit());
         var pending = pendingBurns();
         var earlier = pending.subList(0, pending.indexOf(selectedBurn));
-        var before = OrbitalMapForecast.calculatePlan(conic, ship.isLive(), earlier, null, ClientOrbitalState.orbitSeconds(0));
-        dragPath = before.planned();
+        var before = OrbitalMapForecast.calculatePlan(conic, ship.isLive(), earlier, referenceNormal,
+                ClientOrbitalState.orbitSeconds(0));
+        var track = earlier.isEmpty() ? before.coast()
+                : before.nodes().size() == earlier.size() ? before.nodes().getLast().after() : null;
+        dragPath = track == null ? null : new DragPath(earlier.isEmpty() ? null : earlier.getLast(), track);
     }
 
     private void moveNode(double x, double y) {
+        var window = moveWindow(ClientOrbitalState.orbitSeconds(0));
+        double seconds = scene.snapDragAt(x, y, window::includes);
+        if (!Double.isFinite(seconds)) {
+            seconds = scene.orbitAt(x, y, window.earliest(), window.latest(), true);
+        }
+        if (Double.isFinite(seconds)) {
+            changeNode(selectedBurn, new Burn(seconds, selectedBurn.deltaV()));
+        }
+    }
+
+    private NodeTimeWindow moveWindow(double now) {
         int index = burns.indexOf(selectedBurn);
-        double now = ClientOrbitalState.orbitSeconds(0);
         double earliest = now + OrbitalPlanner.NODE_LEAD_SECONDS;
         double latest = now + ManeuverNode.MAX_LEAD_SECONDS;
         if (index > 0) {
@@ -1368,9 +1431,12 @@ final class OrbitalMapScreen extends Screen {
         if (index + 1 < burns.size()) {
             latest = Math.min(latest, burns.get(index + 1).seconds() - MIN_NODE_GAP);
         }
-        double seconds = scene.orbitAt(x, y, earliest, latest, true);
-        if (Double.isFinite(seconds)) {
-            changeNode(selectedBurn, new Burn(seconds, selectedBurn.deltaV()));
+        return new NodeTimeWindow(earliest, latest);
+    }
+
+    private record NodeTimeWindow(double earliest, double latest) {
+        boolean includes(double seconds) {
+            return seconds >= earliest && seconds <= latest;
         }
     }
 
@@ -1697,10 +1763,12 @@ final class OrbitalMapScreen extends Screen {
             this.index = index;
         }
 
-        void update(Burn burn, double now) {
+        void update(Burn burn, @Nullable OrbitalMapNodeMarker marker, double now) {
             double delta = burn.seconds() - now;
-            setMessage(text(delta >= 0 ? "node_row" : "node_row_elapsed", index + 1, duration(Math.abs(delta)),
-                    number(burn.deltaV().length(), 2)));
+            var time = duration(Math.abs(delta));
+            var amount = number(burn.deltaV().length(), 2);
+            setMessage(marker != null && delta >= 0 ? text("node_row_at_marker", index + 1, marker.label(), time, amount)
+                    : text(delta >= 0 ? "node_row" : "node_row_elapsed", index + 1, time, amount));
             lines = font.split(getMessage(), getWidth() - 8);
             setHeight(lines.size() * (font.lineHeight + 2) + 3);
             color = isExpired(burn, now) ? OrbitalMapScene.EXPIRED : PLAN;
