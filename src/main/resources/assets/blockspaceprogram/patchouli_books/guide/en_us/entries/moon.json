@@ -91,8 +91,13 @@
     },
     {
       "type": "patchouli:text",
+      "title": "Target Home Periapsis",
+      "text": "Once inside the home planet's sphere of influence, place a node on the active path. Enter 1.255 in Target altitude (km) and click Set. Check After burn before executing the node."
+    },
+    {
+      "type": "patchouli:text",
       "title": "Reenter at Home",
-      "text": "Trim the home periapsis into the atmosphere. The example used 1,255 m.$(br2)At zero throttle press $(k:key.jump) once to arm the chute. Follow $(l:return_to_ground)Return to the Ground$(/l) for reentry and touchdown."
+      "text": "When periapsis is inside the atmosphere, press $(k:key.jump) once at zero throttle to arm the chute. Follow $(l:return_to_ground#atmosphere)Return to the Ground$(/l) for reentry and touchdown."
     },
     {
       "type": "patchouli:text",

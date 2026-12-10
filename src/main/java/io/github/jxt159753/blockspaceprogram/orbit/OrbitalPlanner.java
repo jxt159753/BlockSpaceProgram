@@ -1,5 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.orbit;
 
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Burn;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Conic;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -18,8 +20,72 @@ public final class OrbitalPlanner {
     private static final int WINDOW_SAMPLES = 96;
     private static final double PHASE_TOLERANCE = 1e-10;
     private static final int ENCOUNTER_STEPS = 32;
+    private static final double CIRCULARIZATION_TOLERANCE = 1;
 
     private OrbitalPlanner() {}
+
+    /** Set the apsis on the other side of the node radius using a burn along the current velocity. */
+    public static AltitudePlan targetApsis(Conic<?> before, double seconds, double targetRadius, double mu, double soi) {
+        var failure = radiusFailure(targetRadius, before.surfaceRadius(), soi);
+        if (failure != null) {
+            return new AltitudePlan(null, failure);
+        }
+        var state = before.relative(seconds);
+        double radius = state.position().length();
+        if (Math.abs(targetRadius - radius) <= CIRCULARIZATION_TOLERANCE) {
+            return circularize(before, seconds, mu, soi);
+        }
+
+        // Equate specific energy at the node and at the requested apsis, using h/r for speed at the apsis.
+        // A burn along the velocity scales both speed and angular momentum by the same factor.
+        double radiusRatio = radius / targetRadius;
+        double radiusDifference = (targetRadius - radius) / targetRadius;
+        double scaledRadial = radiusRatio * state.position().normalize().dot(state.velocity().normalize());
+        double denominator = radiusDifference * (1 + radiusRatio) + scaledRadial * scaledRadial;
+        double speedSquared = 2 * (mu / radius) * radiusDifference / denominator;
+        if (!(speedSquared > 0)) {
+            return new AltitudePlan(null, AltitudeFailure.UNREACHABLE);
+        }
+        return altitudePlan(seconds, new OrbitVector(Math.sqrt(speedSquared) - state.velocity().length(), 0, 0));
+    }
+
+    /** Fit a circle at the node radius using the closest circular velocity in the current orbital plane. */
+    public static AltitudePlan circularize(Conic<?> before, double seconds, double mu, double soi) {
+        var state = before.relative(seconds);
+        double radius = state.position().length();
+        var failure = radiusFailure(radius, before.surfaceRadius(), soi);
+        if (failure != null) {
+            return new AltitudePlan(null, failure);
+        }
+        var frame = ManeuverFrame.from(state.position(), state.velocity());
+        var tangent = frame.normal().cross(state.position().scale(1 / radius));
+        var change = tangent.scale(Math.sqrt(mu / radius)).subtract(state.velocity());
+        return altitudePlan(seconds, new OrbitVector(change.dot(frame.prograde()), change.dot(frame.normal()),
+                change.dot(frame.radialOut())));
+    }
+
+    @Nullable
+    private static AltitudeFailure radiusFailure(double radius, double surfaceRadius, double soi) {
+        if (!Double.isFinite(radius)) {
+            return AltitudeFailure.UNREACHABLE;
+        }
+        if (radius < surfaceRadius) {
+            return AltitudeFailure.BELOW_SURFACE;
+        }
+        return radius > soi ? AltitudeFailure.OUTSIDE_SOI : null;
+    }
+
+    private static AltitudePlan altitudePlan(double seconds, OrbitVector deltaV) {
+        double limit = ManeuverNode.MAX_COMPONENT;
+        if (!(Math.abs(deltaV.x()) <= limit && Math.abs(deltaV.y()) <= limit && Math.abs(deltaV.z()) <= limit)) {
+            return new AltitudePlan(null, AltitudeFailure.DELTA_V_LIMIT);
+        }
+        return new AltitudePlan(new Burn(seconds, deltaV), null);
+    }
+
+    public enum AltitudeFailure { BELOW_SURFACE, OUTSIDE_SOI, DELTA_V_LIMIT, UNREACHABLE }
+
+    public record AltitudePlan(@Nullable Burn burn, @Nullable AltitudeFailure failure) {}
 
     /** Angle between the directed orbit normals, or NaN for orbits around different bodies. */
     public static double relativeInclination(Orbit from, Orbit target) {
