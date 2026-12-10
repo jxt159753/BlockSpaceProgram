@@ -81,7 +81,7 @@
       "type": "patchouli:text",
       "anchor": "pad_stack",
       "title": "垫高储箱",
-      "text": "在台面正中垒 3 块泥土。拆掉后可从下方装两个发动机方块，并留出一格净空。"
+      "text": "在台面正中垒 3 块泥土。拆掉后可从下方装两个发动机方块，并留出一格净空。$(br2)$(l:basics/thrust)为什么？$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -116,7 +116,7 @@
     {
       "type": "patchouli:text",
       "title": "安装喷管",
-      "text": "把喷管段装在燃烧室底面。下方应空一格，避免喷口紧贴发射台。"
+      "text": "把喷管段装在燃烧室底面。下方应空一格，避免喷口紧贴发射台。$(br2)$(l:basics/thrust)为什么？$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -171,7 +171,7 @@
     {
       "type": "patchouli:text",
       "title": "设置节流",
-      "text": "按住 $(k:key.blockspaceprogram.throttle_up)，再点按 $(k:key.blockspaceprogram.throttle_up) 或 $(k:key.blockspaceprogram.throttle_down) 微调到约 35%。满推力时这枚火箭的推重比约 10.9，小节流就足以离台。"
+      "text": "按住 $(k:key.blockspaceprogram.throttle_up)，再点按 $(k:key.blockspaceprogram.throttle_up) 或 $(k:key.blockspaceprogram.throttle_down) 微调到约 35%。满推力时这枚火箭的推重比约 10.9，小节流就足以离台。$(br2)$(l:basics/thrust)为什么？$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -186,7 +186,7 @@
     {
       "type": "patchouli:text",
       "title": "武装降落伞",
-      "text": "节流为 0% 时按一次 $(k:key.jump)。第 2 级武装伞。若继续加速，空速太高会让伞迟迟打不开。"
+      "text": "节流为 0% 时按一次 $(k:key.jump)。第 2 级武装伞。若继续加速，空速太高会让伞迟迟打不开。$(br2)$(l:basics/reentry)为什么？$(/l)"
     },
     {
       "type": "patchouli:text",

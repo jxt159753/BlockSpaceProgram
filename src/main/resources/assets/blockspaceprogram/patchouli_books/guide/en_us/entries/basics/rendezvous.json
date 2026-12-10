@@ -1,0 +1,35 @@
+{
+  "name": "Rendezvous",
+  "icon": "minecraft:spyglass",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 10,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "For a $(bold)rendezvous$(reset), reach the same place at the same time. A lower orbit laps faster. Drop to catch a ship ahead or climb to let one catch up.$(br2)Use Hohmann to plan. At closest approach use Target retrograde to trim $(bold)relative speed$(reset)."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Gain on the Inside",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/basics/rendezvous.png"
+      ],
+      "border": true,
+      "text": "Cyan turns farther and catches gold from below. Dots mark the starts."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Around the home planet, a 6 km circle takes about 9.5 min per lap. At 30 km it takes 15.1 min. The inner ship covers more angle per minute.$(br2)Read closest distance and relative speed. The ships must reach a crossing together. Brake relative to the target before closing in."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Do the Math",
+      "text": "Angular gain per minute ≈ 360° ÷ 9.5 − 360° ÷ 15.1 ≈ 14°.$(br2)This predicts when the ships share a bearing. They are still at different heights, so plan a transfer to meet."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Try It In Game",
+      "text": "Target an uncrewed ship in a nearby circular orbit in the same plane. Plan with $(l:map_targets_warp)Hohmann$(/l) and adjust for a predicted miss distance under 1 km. Read the relative speed there.$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E4%BA%A4%E4%BC%9A%E8%BF%BD%E4%B8%8A%E5%8F%A6%E4%B8%80%E8%89%98%E8%88%B9)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

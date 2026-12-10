@@ -1,0 +1,35 @@
+{
+  "name": "Reentry and Chutes",
+  "icon": "blockspaceprogram:heat_shield",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 11,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Lower Pe into the atmosphere to slow down. A deep pass reaches thick air at high speed and $(bold)reentry heating$(reset) can damage the hull. A shallow pass may skip back out. Face the heat shield into the airflow to protect the hull behind it."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Three Entry Paths",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/basics/reentry.png"
+      ],
+      "border": true,
+      "text": "Coral dives, cyan skips out, and gold has room to slow."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The home planet’s air ends at 4,000 m. Once $(bold)armed$(reset), a chute starts to reef at airspeed ≤ 250 m/s in sufficiently dense air. After reefing, it opens fully within 500 m of the ground.$(br2)Watch airspeed and heat, then the chute light."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Do the Math",
+      "text": "At the same altitude and attitude, doubling airspeed gives about four times the drag. Heating is even more sensitive to speed.$(br2)The peak also depends on density, entry speed, attitude and shield coverage."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Try It In Game",
+      "text": "Use the same $(l:return_to_ground)capsule$(/l) and $(l:map_nodes)node setup$(/l) with Pe at 1.5 km. Record peak heat on the $(l:flight_instruments)HUD$(/l). Repeat at 3.5 km and compare peak heat and whether you slow enough to land.$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E5%86%8D%E5%85%A5%E4%B8%8E%E9%99%8D%E8%90%BD%E4%BC%9E)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

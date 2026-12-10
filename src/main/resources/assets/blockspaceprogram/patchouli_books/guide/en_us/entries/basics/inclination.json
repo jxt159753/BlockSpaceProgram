@@ -1,0 +1,35 @@
+{
+  "name": "Orbital Planes",
+  "icon": "minecraft:feather",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 9,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)Relative inclination$(reset) is the angle between orbital planes. AN is the $(bold)ascending node$(reset). DN is the $(bold)descending node$(reset). Burn toward the other plane at one of the crossings. Match Plane calculates the direction and speed change."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Crossing Planes",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/basics/inclination.png"
+      ],
+      "border": true,
+      "text": "The planes cross at AN and DN. Purple points out of the current plane."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "At 6 km around the home planet, turning 10° costs about 127 m/s, over half of the lunar departure budget there. The Regular Moon stays in the equatorial plane. Launch east near Z = 0.$(br2)A slower, higher orbit usually makes the same turn cheaper."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Do the Math",
+      "text": "For a turn at constant speed, Δv = 2v × sin(angle change ÷ 2).$(br2)At 731 m/s, 10° costs about 127 m/s and 5° costs 64 m/s. A purely normal burn also changes speed slightly."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Try It In Game",
+      "text": "Start in a 6 km orbit tilted about 5°. Add a $(l:map_nodes)node$(/l) at AN and drag purple until predicted relative inclination is near zero. Expect about 64 m/s. Compare with $(l:map_targets_warp)Match Plane$(/l).$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E8%BD%A8%E9%81%93%E9%9D%A2%E4%B8%8E%E5%80%BE%E8%A7%92)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

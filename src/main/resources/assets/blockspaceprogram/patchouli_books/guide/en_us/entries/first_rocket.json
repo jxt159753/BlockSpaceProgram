@@ -81,7 +81,7 @@
       "type": "patchouli:text",
       "anchor": "pad_stack",
       "title": "Raise a dirt column",
-      "text": "Stack 3 dirt blocks at the center of the pad. The column leaves room to fit two engine blocks from below and still leave a gap."
+      "text": "Stack 3 dirt blocks at the center of the pad. The column leaves room to fit two engine blocks from below and still leave a gap.$(br2)$(l:basics/thrust)Why?$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -116,7 +116,7 @@
     {
       "type": "patchouli:text",
       "title": "Fit the nozzle",
-      "text": "Attach the nozzle segment under the chamber. Leave one empty block below it so the outlet is clear above the pad."
+      "text": "Attach the nozzle segment under the chamber. Leave one empty block below it so the outlet is clear above the pad.$(br2)$(l:basics/thrust)Why?$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -171,7 +171,7 @@
     {
       "type": "patchouli:text",
       "title": "Set the throttle",
-      "text": "Hold $(k:key.blockspaceprogram.throttle_up), then tap $(k:key.blockspaceprogram.throttle_up) or $(k:key.blockspaceprogram.throttle_down) to reach about 35%. At full thrust this rocket has a thrust-to-weight ratio of about 10.9. It lifts off well below full power."
+      "text": "Hold $(k:key.blockspaceprogram.throttle_up), then tap $(k:key.blockspaceprogram.throttle_up) or $(k:key.blockspaceprogram.throttle_down) to reach about 35%. At full thrust this rocket has a thrust-to-weight ratio of about 10.9. It lifts off well below full power.$(br2)$(l:basics/thrust)Why?$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -186,7 +186,7 @@
     {
       "type": "patchouli:text",
       "title": "Arm the chute",
-      "text": "At 0% throttle press $(k:key.jump) once. Stage 2 arms the chute. Leaving the engine pushing can keep airspeed too high for it to open."
+      "text": "At 0% throttle press $(k:key.jump) once. Stage 2 arms the chute. Leaving the engine pushing can keep airspeed too high for it to open.$(br2)$(l:basics/reentry)Why?$(/l)"
     },
     {
       "type": "patchouli:text",

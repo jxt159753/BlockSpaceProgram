@@ -1,0 +1,35 @@
+{
+  "name": "改变轨道高度：霍曼转移",
+  "icon": "minecraft:ender_pearl",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 6,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在两条同平面的圆轨道之间换高度，可以用$(bold)霍曼转移$(reset)。第一次顺向点火，把远点抬到目标高度。滑行半圈，到远点再顺向点火，把另一侧抬到同样高。这一步叫$(bold)圆化$(reset)。$(br2)降低轨道时，两次都逆向。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "两次顺向点火",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/basics/hohmann-transfer.png"
+      ],
+      "border": true,
+      "text": "青色内圈出发，沿金色半椭圆到外圈。两端箭头是两次点火。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "从母星 6 km 升到 30 km，两个节点约用 54 和 50 m/s，中间滑行约 6.1 min。$(br2)用「目标高度」的「设定」放第一步，再到金色预报的 Ap 放第二步，点「圆化」。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "算一算",
+      "text": "转移椭圆的半长轴 a = (r₁ + r₂) ÷ 2。滑行半圈需 π√(a³ ÷ μ)。$(br2)椭圆速度 v = √[μ(2/r − 1/a)]。在两端分别与圆轨道速度相减，取差的大小。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "在游戏里试试",
+      "text": "坐在 6 km 圆轨道的飞船里，用$(l:map_nodes)节点$(/l)预排「设定」30 km 和 Ap「圆化」。对照约 54、50 m/s，再看「点火后」Ap 和 Pe 是否都约 30 km。$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E6%94%B9%E5%8F%98%E8%BD%A8%E9%81%93%E9%AB%98%E5%BA%A6%E9%9C%8D%E6%9B%BC%E8%BD%AC%E7%A7%BB)维基 · 改变轨道高度：霍曼转移$(/l)"
+    }
+  ]
+}

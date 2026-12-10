@@ -16,12 +16,12 @@
     {
       "type": "patchouli:text",
       "title": "在远点放节点",
-      "text": "点 Ap 标记，节点旁应显示 Ap。在这里逆向减速，会压低轨道另一头的近点。"
+      "text": "点 Ap 标记，节点旁应显示 Ap。在这里逆向减速，会压低轨道另一头的近点。$(br2)$(l:basics/apsides)为什么？$(/l)"
     },
     {
       "type": "patchouli:text",
       "title": "输入目标高度",
-      "text": "在「目标高度」（km）输入 1.5。它低于 4 km 的大气顶，返航轨迹比直接瞄向地表平缓。"
+      "text": "在「目标高度」（km）输入 1.5。它低于 4 km 的大气顶，返航轨迹比直接瞄向地表平缓。$(br2)$(l:basics/reentry)为什么？$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -62,7 +62,7 @@
       "type": "patchouli:text",
       "anchor": "atmosphere",
       "title": "罩面迎风",
-      "text": "用 $(k:key.blockspaceprogram.cycle_attitude) 选「逆向」。罩面迎着来流，遮住后面的座椅。看模式和热量，下降越过 5,000 m 后会切回母星。"
+      "text": "用 $(k:key.blockspaceprogram.cycle_attitude) 选「逆向」。罩面迎着来流，遮住后面的座椅。看模式和热量，下降越过 5,000 m 后会切回母星。$(br2)$(l:basics/reentry)为什么？$(/l)"
     },
     {
       "type": "patchouli:text",

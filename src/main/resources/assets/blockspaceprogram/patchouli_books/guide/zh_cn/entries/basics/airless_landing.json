@@ -1,0 +1,26 @@
+{
+  "name": "在没有大气的天体着陆",
+  "icon": "blockspaceprogram:landing_leg",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 12,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "卫星没有空气。用发动机减速，把脚下地形的横移压到接近零，再控制下落。尽早刹车，留时间摆平着陆支架。$(br2)最后一刻才满推减速，稍晚点火就来不及。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "从卫星 1.5 km 圆轨落地，仅原来的横向速度就约 131 m/s，还要给下降制动和悬停留油。$(br2)默认着陆支架最多承受 8 m/s 的法向接地速度。用船体直接着陆时，查看方块的耐冲击速度。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "算一算",
+      "text": "卫星表面重力约为 1.6 m/s²。悬停 10 s，仅抵消重力就约花 16 m/s。较高处的重力稍小。$(br2)同一次下降里，提前减小横移，最后留一小段慢速下降。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "在游戏里试试",
+      "text": "在月面附近先摆平船体，手动把垂直速度降至约 −2 m/s，再选$(l:throttle)垂直速度$(/l)模式保持。看$(l:flight_instruments)仪表$(/l)维持约 −2 m/s、横移接近零。触地就收油。$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E5%9C%A8%E6%B2%A1%E6%9C%89%E5%A4%A7%E6%B0%94%E7%9A%84%E5%A4%A9%E4%BD%93%E7%9D%80%E9%99%86)维基 · 在没有大气的天体着陆$(/l)"
+    }
+  ]
+}

@@ -16,12 +16,12 @@
     {
       "type": "patchouli:text",
       "title": "Place a node at Ap",
-      "text": "Click the Ap marker. The node label shows Ap. Slowing down here lowers the opposite, low side of the orbit."
+      "text": "Click the Ap marker. The node label shows Ap. Slowing down here lowers the opposite, low side of the orbit.$(br2)$(l:basics/apsides)Why?$(/l)"
     },
     {
       "type": "patchouli:text",
       "title": "Enter the target",
-      "text": "Enter 1.5 in Target altitude, in km. It is below the 4 km atmosphere top and gives a shallower path than aiming at the surface."
+      "text": "Enter 1.5 in Target altitude, in km. It is below the 4 km atmosphere top and gives a shallower path than aiming at the surface.$(br2)$(l:basics/reentry)Why?$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -62,7 +62,7 @@
       "type": "patchouli:text",
       "anchor": "atmosphere",
       "title": "Aim the heat shield",
-      "text": "Use $(k:key.blockspaceprogram.cycle_attitude) to select Retrograde. The capsule base faces the oncoming air and covers the seat from heating. Check the mode and heat. Below 5 km you return to the planet."
+      "text": "Use $(k:key.blockspaceprogram.cycle_attitude) to select Retrograde. The capsule base faces the oncoming air and covers the seat from heating. Check the mode and heat. Below 5 km you return to the planet.$(br2)$(l:basics/reentry)Why?$(/l)"
     },
     {
       "type": "patchouli:text",

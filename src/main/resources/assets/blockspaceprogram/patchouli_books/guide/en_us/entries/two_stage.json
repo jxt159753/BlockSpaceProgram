@@ -36,7 +36,7 @@
       "type": "patchouli:text",
       "anchor": "separator",
       "title": "Place the separator",
-      "text": "Place the $(l:two_stage#separator)$(bold)Separation Interface$(/l)$(reset) on the lower tanks red side up. The cut must span the contact face. Any block bridging the cut keeps the two stages joined."
+      "text": "Place the $(l:two_stage#separator)$(bold)Separation Interface$(/l)$(reset) on the lower tanks red side up. The cut must span the contact face. Any block bridging the cut keeps the two stages joined.$(br2)$(l:basics/delta_v)Why?$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -81,7 +81,7 @@
     {
       "type": "patchouli:text",
       "title": "Check stage 2",
-      "text": "Put lower separation and upper ignition in stage 2. The lower stage drops before the upper engine lights, clearing the exhaust path."
+      "text": "Put lower separation and upper ignition in stage 2. The lower stage drops before the upper engine lights, clearing the exhaust path.$(br2)$(l:basics/delta_v)Why?$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -101,7 +101,7 @@
     {
       "type": "patchouli:text",
       "title": "Cut the lower engine",
-      "text": "After gaining a few blocks of height, press $(k:key.blockspaceprogram.cutoff). At 0% you can check separation before giving the upper stage thrust."
+      "text": "After gaining a few blocks of height, press $(k:key.blockspaceprogram.cutoff). At 0% you can check separation before giving the upper stage thrust.$(br2)$(l:basics/delta_v)Why?$(/l)"
     },
     {
       "type": "patchouli:text",

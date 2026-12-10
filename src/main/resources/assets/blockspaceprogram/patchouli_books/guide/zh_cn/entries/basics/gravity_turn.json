@@ -1,0 +1,35 @@
+{
+  "name": "入轨与重力转弯",
+  "icon": "blockspaceprogram:launch_pad",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 5,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "竖着飞时，重力一直拉低上升速度。离台稳定后，逐渐压低船头，让路线变平，早点把推力换成绕行用的速度。这就是$(bold)重力转弯$(reset)。$(br2)训练中的先上升、再在远点横向加速更容易控制，也会花更多油。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "起飞到入轨",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/basics/ascent-paths.png"
+      ],
+      "border": true,
+      "text": "青线逐渐放平。金线先爬高，再横向点火。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "母星大气顶只有 4,000 m。先离开稠密空气，再逐步压低船头。下降交接线在 5,000 m，入轨要把近点留在它上方。$(br2)比较两种路线时，保持火箭、分级和最终轨道相近。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "算一算",
+      "text": "只算重力时，近地竖直飞行每秒少约 9.8 m/s 的上升速度。保持竖直 10 s，抵消这部分就要花约 98 m/s。实际还会受高度、飞行角度和阻力影响。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "在游戏里试试",
+      "text": "复用$(l:first_orbit)入轨火箭$(/l)，试一次早一点压低船头的入轨。用$(l:attitude)姿态$(/l)和$(l:staging)燃料读数$(/l)，跟先爬升再横推的记录比较。目标轨道相近时，转弯顺利通常会多留油。$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E5%85%A5%E8%BD%A8%E4%B8%8E%E9%87%8D%E5%8A%9B%E8%BD%AC%E5%BC%AF)维基 · 入轨与重力转弯$(/l)"
+    }
+  ]
+}

@@ -204,13 +204,21 @@ public class GuideBookTest {
         for (var locale : LOCALES) {
             var entries = GUIDE.resolve(locale).resolve("entries");
             for (var path : jsonFiles(entries)) {
-                var pages = read(entries.resolve(path)).getAsJsonArray("pages");
+                var entry = read(entries.resolve(path));
+                var pages = entry.getAsJsonArray("pages");
+                boolean basics = entry.get("category").getAsString().equals(PREFIX + "basics");
                 for (int i = 0; i < pages.size(); i++) {
                     var page = pages.get(i).getAsJsonObject();
                     var text = page.has("text") ? page.get("text").getAsString() : "";
                     var links = BOOK_WIKI_LINK.matcher(text).results().map(match -> match.group(1)).toList();
                     if (i == pages.size() - 1) {
                         assertFalse(path + " must end with a Wiki link", links.isEmpty());
+                        if (basics) {
+                            assertTrue(path + " must end with a link to a Spaceflight Basics section",
+                                    links.stream().map(URI::create).anyMatch(uri ->
+                                            uri.getPath().equals(WIKI_PATH + "航天基础")
+                                                    && uri.getFragment() != null && !uri.getFragment().isBlank()));
+                        }
                     }
                     for (var link : links) {
                         var uri = URI.create(link);
@@ -230,7 +238,7 @@ public class GuideBookTest {
     @Test
     public void screenshotsFitImagePagesAndSizeBudget() throws IOException {
         long bytes = 0;
-        try (var paths = Files.list(IMAGES)) {
+        try (var paths = Files.walk(IMAGES)) {
             for (var path : paths.filter(Files::isRegularFile).toList()) {
                 var image = ImageIO.read(path.toFile());
                 assertNotNull(path.toString(), image);

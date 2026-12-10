@@ -62,7 +62,7 @@
     {
       "type": "patchouli:text",
       "title": "Climb on stage 1",
-      "text": "With engines on, hold $(k:key.blockspaceprogram.throttle_up) to 100%. Watch altitude rise and fuel drop from 800 kg."
+      "text": "With engines on, hold $(k:key.blockspaceprogram.throttle_up) to 100%. Watch altitude rise and fuel drop from 800 kg.$(br2)$(l:basics/gravity_turn)Why?$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -102,7 +102,7 @@
     {
       "type": "patchouli:text",
       "title": "Build sideways speed",
-      "text": "Hold $(k:key.blockspaceprogram.throttle_up) to full thrust. A sideways push near Ap lifts the low side of your path. Watch Pe rise from below the surface. Ease off the throttle as Pe approaches the cutoff target."
+      "text": "Hold $(k:key.blockspaceprogram.throttle_up) to full thrust. A sideways push near Ap lifts the low side of your path. Watch Pe rise from below the surface. Ease off the throttle as Pe approaches the cutoff target.$(br2)$(l:basics/apsides)Why?$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -112,7 +112,7 @@
     {
       "type": "patchouli:text",
       "title": "Confirm a closed orbit",
-      "text": "Open the map with $(k:key.blockspaceprogram.orbital_map). Look for a closed cyan loop and a period. One test reached Pe 14.8 km and Ap 35.5 km, with about 175 kg of fuel left."
+      "text": "Open the map with $(k:key.blockspaceprogram.orbital_map). Look for a closed cyan loop and a period. One test reached Pe 14.8 km and Ap 35.5 km, with about 175 kg of fuel left.$(br2)$(l:basics/orbits)Why?$(/l)"
     },
     {
       "type": "patchouli:text",

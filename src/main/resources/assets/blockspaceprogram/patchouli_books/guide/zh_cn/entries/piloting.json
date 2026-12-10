@@ -16,7 +16,7 @@
     {
       "type": "patchouli:text",
       "title": "保持竖直",
-      "text": "起飞前用 $(k:key.blockspaceprogram.cycle_attitude) 选「保持航向」。飞控记住此时的竖直姿态，让推力继续向上。看仪表确认模式。"
+      "text": "起飞前用 $(k:key.blockspaceprogram.cycle_attitude) 选「保持航向」。飞控记住此时的竖直姿态，让推力继续向上。看仪表确认模式。$(br2)$(l:basics/thrust)为什么？$(/l)"
     },
     {
       "type": "patchouli:text",

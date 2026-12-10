@@ -1,0 +1,35 @@
+{
+  "name": "轨道面与倾角",
+  "icon": "minecraft:feather",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 9,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)倾角$(reset)是两张轨道面之间的夹角。AN 是$(bold)升交点$(reset)，DN 是$(bold)降交点$(reset)。在交点往法向或反法向点火，可以把轨道转向目标的平面。地图的「匹配轨道面」会算好方向和速度。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "轨道面相交",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/basics/inclination.png"
+      ],
+      "border": true,
+      "text": "两条轨道在 AN 与 DN 相交。紫箭头指向另一侧的轨道面。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "在母星 6 km 轨道，转 10° 约花 127 m/s，已超过同处卫星出发预算的一半。规整卫星在赤道面，尽量从 Z 约为 0 的地方向东发射。$(br2)高处飞得慢，同样转角通常更省。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "算一算",
+      "text": "只转方向而保持速率时，Δv = 2v × sin(倾角改变量 ÷ 2)。$(br2)用 731 m/s 转 10°，约 127 m/s。转 5° 约 64 m/s。直接拉紫色手柄还会略微改变速率。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "在游戏里试试",
+      "text": "从母星 6 km、相对倾角约 5° 的轨道开始。到 AN 放$(l:map_nodes)节点$(/l)，拖紫色手柄让「目标」里的相对倾角接近 0。对照约 64 m/s，再和$(l:map_targets_warp)匹配轨道面$(/l)比较。$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E8%BD%A8%E9%81%93%E9%9D%A2%E4%B8%8E%E5%80%BE%E8%A7%92)维基 · 轨道面与倾角$(/l)"
+    }
+  ]
+}

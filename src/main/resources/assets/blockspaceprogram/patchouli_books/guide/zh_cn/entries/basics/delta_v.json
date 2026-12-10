@@ -1,0 +1,36 @@
+{
+  "name": "Δv：速度预算",
+  "icon": "blockspaceprogram:fuel_tank",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)Δv$(reset)是油能换来的速度改变量。每次点火都要花这笔预算。多装油时，也要推着新增的油和储箱飞。$(br2)$(bold)分级$(reset)让上级甩掉空储箱。切口要断开所有连接，让下级从上级喷口前离开。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "第一枚火箭满油 376 kg、空重 176 kg。它的真空$(bold)比冲$(reset)是 260 s，海平面是 235 s。全程按同一环境估算，速度预算分别约 1,940 和 1,750 m/s。$(br2)组装预览按真空计算。在大气中实际会少一些。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "去哪里要多少 Δv",
+      "text": "这趟实飞用超平坦世界，「近」「规整」，种子 251。读数是把实际耗油折算成 Δv。$(br2)$(bold)航段 → Δv$(reset)$(br)地面 → 停车轨道：1,218.3 m/s$(br)停车轨道 → 卫星：174.6 m/s$(br)捕获进入绕月轨道：121.4 m/s$(br2)停车轨道为 12.5 × 14.4 km，捕获为 3.04 × 3.81 km。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "月面与返航",
+      "text": "$(bold)航段 → Δv$(reset)$(br)绕月轨道 → 月面：266.9 m/s$(br)月面起飞直接逃逸：238.0 m/s$(br)回母星途中修正：42.9 m/s$(br)关机再入到落地：0 m/s$(br2)这次下月没有在 1.5 km 圆轨道停靠，起飞也直接脱离。换高度、落点或点火方式都要重新估算。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "算一算",
+      "text": "Δv = 比冲 × g₀ × ln(点火前质量 ÷ 烧完后质量)。$(br2)g₀ 是标准重力，约 9.81 m/s²。ln 是自然对数。逐段烧油时分别算，分离本身不花点火 Δv。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "在游戏里试试",
+      "text": "在$(l:assembly_preview)组装预览$(/l)记下第一枚火箭的第一级 Δv。把四块储箱减成两块并保持其他部件相连，再看同一级。真空预算应从约 1.94 降到 1.33 km/s。$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%CE%B4v%E9%80%9F%E5%BA%A6%E9%A2%84%E7%AE%97)维基 · Δv：速度预算$(/l)"
+    }
+  ]
+}

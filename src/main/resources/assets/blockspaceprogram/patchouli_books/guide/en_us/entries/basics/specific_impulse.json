@@ -1,0 +1,26 @@
+{
+  "name": "Impulse and Nozzles",
+  "icon": "blockspaceprogram:nozzle_segment",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)Specific impulse$(reset), in seconds, measures fuel efficiency. At equal thrust, higher impulse makes fuel last longer. It drops in air.$(br2)Small outlets suit stages in thick air. Large outlets suit upper stages in thin air or vacuum."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Default modular engine, sea level / vacuum:$(br2)1 segment: 235 / 260 s$(br)4 segments: 200 / 330 s$(br)9 segments: 160 / 400 s$(br2)A 2×2 round nozzle needs a matching 2×2 square of chambers. Check the added mass against your fuel."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Do the Math",
+      "text": "Isp = thrust ÷ (fuel per second × g₀).$(br2)At the same 40,000 N, going from 260 s to 330 s cuts flow from about 15.7 to 12.4 kg/s. Joining chambers adds thrust as well."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Try It In Game",
+      "text": "Use two 3×3 layers of tanks and one seat. Swap the 1×1 engine for a 2×2. Compare $(l:assembly_preview)Assembly Preview$(/l): about 3,272 to 3,353 m/s in this example.$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E6%AF%94%E5%86%B2%E4%B8%8E%E5%96%B7%E7%AE%A1)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}
