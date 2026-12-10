@@ -91,8 +91,13 @@
     },
     {
       "type": "patchouli:text",
+      "title": "设定母星近点",
+      "text": "进入母星影响球后，在当前轨迹上放一个节点。在「目标高度」（km）里输入 1.255，点「设定」。核对「点火后」读数再执行节点。"
+    },
+    {
+      "type": "patchouli:text",
       "title": "返回母星地面",
-      "text": "微调母星近点，让它进入大气。示例的近点是 1,255 m。$(br2)节流为 0% 时按一次 $(k:key.jump) 武装伞。照$(l:return_to_ground)返回地面$(/l)观察再入与触地。"
+      "text": "近点落入大气后，在节流为 0% 时按一次 $(k:key.jump) 武装伞。照$(l:return_to_ground#atmosphere)返回地面$(/l)观察再入与触地。"
     },
     {
       "type": "patchouli:text",

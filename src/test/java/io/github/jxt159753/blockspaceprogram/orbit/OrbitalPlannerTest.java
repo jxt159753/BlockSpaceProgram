@@ -5,6 +5,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalPlanner.AltitudeFailure;
 import java.util.SplittableRandom;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
@@ -13,10 +14,123 @@ import org.junit.Test;
 public class OrbitalPlannerTest {
     private static final OrbitalSystem SYSTEM = OrbitalSystem.legacy();
     private static final double MU = SYSTEM.body(OrbitalSystem.MOTHER_PLANET).gravitationalParameter();
+    private static final double SURFACE = SYSTEM.body(OrbitalSystem.MOTHER_PLANET).radius();
+    private static final double SOI = SYSTEM.sphereOfInfluence(OrbitalSystem.MOTHER_PLANET);
     private static final double TAU = 2 * Math.PI;
     private static final Orbit LOW_ORBIT = new Orbit(OrbitalSystem.MOTHER_PLANET,
             OrbitElements.fromSemiMajorAxis(70_000, 0, 0, 0, 0, 0, 0));
     private static final double ENCOUNTER_ALTITUDE = 3_000;
+
+    @Test
+    public void raisesApoapsisFromACircularOrbitAtTheSelectedTime() {
+        var source = orbit(SURFACE + 80_000, 0, 0.4, 0.2, 0.3, 0);
+        double seconds = 123.45;
+        var plan = OrbitalPlanner.targetApsis(new OrbitalMapOrbits(SYSTEM, source), seconds, SURFACE + 150_000, MU, SOI);
+        assertNull(plan.failure());
+        assertEquals(seconds, plan.burn().seconds(), 0);
+        assertTrue(plan.burn().deltaV().x() > 0);
+        assertEquals(0, plan.burn().deltaV().y(), 0);
+        assertEquals(0, plan.burn().deltaV().z(), 0);
+
+        var after = OrbitalMapOrbits.node(plan.burn()).apply(SYSTEM, source).elements();
+        assertEquals(SURFACE + 80_000, after.periapsis(), 1e-6);
+        assertEquals(SURFACE + 150_000, after.apoapsis(), 1e-6);
+    }
+
+    @Test
+    public void circularizesAnEllipticalOrbitAtApoapsis() {
+        var source = orbit(170_000, 0.2, 0.4, 0.7, 1.4, 0);
+        double seconds = source.elements().period(MU) / 2;
+        var plan = OrbitalPlanner.circularize(new OrbitalMapOrbits(SYSTEM, source), seconds, MU, SOI);
+        assertNull(plan.failure());
+        assertEquals(seconds, plan.burn().seconds(), 0);
+        assertTrue(plan.burn().deltaV().x() > 0);
+
+        var after = OrbitalMapOrbits.node(plan.burn()).apply(SYSTEM, source).elements();
+        assertEquals(source.elements().apoapsis(), after.periapsis(), 1e-6);
+        assertEquals(source.elements().apoapsis(), after.apoapsis(), 1e-6);
+    }
+
+    @Test
+    public void lowersApoapsisByBurningRetrogradeAtPeriapsis() {
+        var source = orbit(170_000, 0.2, 0, 0, 0, 0);
+        var plan = OrbitalPlanner.targetApsis(new OrbitalMapOrbits(SYSTEM, source), 0, 180_000, MU, SOI);
+        assertNull(plan.failure());
+        assertTrue(plan.burn().deltaV().x() < 0);
+        assertEquals(0, plan.burn().deltaV().y(), 0);
+        assertEquals(0, plan.burn().deltaV().z(), 0);
+        var after = OrbitalMapOrbits.node(plan.burn()).apply(SYSTEM, source).elements();
+        assertEquals(source.elements().periapsis(), after.periapsis(), 1e-6);
+        assertEquals(180_000, after.apoapsis(), 1e-6);
+    }
+
+    @Test
+    public void targetsPeriapsisOffAnApsisWithOnlyTheAlongTrackComponent() {
+        var source = orbit(170_000, 0.2, 0.4, 0.7, 1.4, 0);
+        double seconds = source.elements().period(MU) / 4;
+        var plan = OrbitalPlanner.targetApsis(new OrbitalMapOrbits(SYSTEM, source), seconds, 120_000, MU, SOI);
+        assertNull(plan.failure());
+        assertTrue(plan.burn().deltaV().x() < 0);
+        assertEquals(0, plan.burn().deltaV().y(), 0);
+        assertEquals(0, plan.burn().deltaV().z(), 0);
+        var after = OrbitalMapOrbits.node(plan.burn()).apply(SYSTEM, source);
+        assertEquals(120_000, after.elements().periapsis(), 1e-6);
+        assertEquals(0, OrbitalPlanner.relativeInclination(source, after), 1e-12);
+    }
+
+    @Test
+    public void circularizesWithARadialCorrectionWhenTheTargetIsWithinOneMeter() {
+        var source = orbit(170_000, 0.2, 0.4, 0.7, 1.4, 0);
+        var before = new OrbitalMapOrbits(SYSTEM, source);
+        double seconds = source.elements().period(MU) / 4;
+        double radius = before.relative(seconds).position().length();
+        var plan = OrbitalPlanner.targetApsis(before, seconds, radius - 0.75, MU, SOI);
+        assertNull(plan.failure());
+        assertTrue(plan.burn().deltaV().z() < 0);
+        var after = OrbitalMapOrbits.node(plan.burn()).apply(SYSTEM, source);
+        assertEquals(radius, after.elements().periapsis(), 1e-6);
+        assertEquals(radius, after.elements().apoapsis(), 1e-6);
+        assertEquals(0, OrbitalPlanner.relativeInclination(source, after), 1e-12);
+    }
+
+    @Test
+    public void rejectsTargetsBelowTheSurfaceOrOutsideTheSphereOfInfluence() {
+        var before = new OrbitalMapOrbits(SYSTEM, LOW_ORBIT);
+        var below = OrbitalPlanner.targetApsis(before, 0, SURFACE - 10_000, MU, SOI);
+        assertEquals(AltitudeFailure.BELOW_SURFACE, below.failure());
+        assertNull(below.burn());
+
+        var moon = SYSTEM.body(OrbitalSystem.MOON);
+        double soi = SYSTEM.sphereOfInfluence(moon.id());
+        var lunarOrbit = new Orbit(moon.id(), OrbitElements.fromSemiMajorAxis(soi + 10, 0, 0, 0, 0, 0, 0));
+        var lunarConic = new OrbitalMapOrbits(SYSTEM, lunarOrbit);
+        var outside = OrbitalPlanner.targetApsis(lunarConic, 0, soi + 20, moon.gravitationalParameter(), soi);
+        assertEquals(AltitudeFailure.OUTSIDE_SOI, outside.failure());
+        assertNull(outside.burn());
+        var circle = OrbitalPlanner.circularize(lunarConic, 0, moon.gravitationalParameter(), soi);
+        assertEquals(AltitudeFailure.OUTSIDE_SOI, circle.failure());
+        assertNull(circle.burn());
+    }
+
+    @Test
+    public void rejectsAnApsisUnreachableAlongTheVelocityAndBurnsOverTheComponentLimit() {
+        var source = orbit(170_000, 0.2, 0, 0, 0, 0);
+        var before = new OrbitalMapOrbits(SYSTEM, source);
+        double seconds = source.elements().period(MU) / 4;
+        double radius = before.relative(seconds).position().length();
+        var unreachable = OrbitalPlanner.targetApsis(before, seconds, radius - 100, MU, SOI);
+        assertEquals(AltitudeFailure.UNREACHABLE, unreachable.failure());
+        assertNull(unreachable.burn());
+
+        var flyby = new Orbit(OrbitalSystem.MOTHER_PLANET, new OrbitElements(150_000 * 10_001.0, 10_000, 0, 0, 0, 0, 0));
+        var flybyConic = new OrbitalMapOrbits(SYSTEM, flyby);
+        var costlyApsis = OrbitalPlanner.targetApsis(flybyConic, 0, 180_000, MU, SOI);
+        assertEquals(AltitudeFailure.DELTA_V_LIMIT, costlyApsis.failure());
+        assertNull(costlyApsis.burn());
+        var costlyCircle = OrbitalPlanner.circularize(flybyConic, 0, MU, SOI);
+        assertEquals(AltitudeFailure.DELTA_V_LIMIT, costlyCircle.failure());
+        assertNull(costlyCircle.burn());
+    }
 
     @Test
     public void plansAWindowAndFindsTheMoonEncounterAfterPatchingTheOrbit() {

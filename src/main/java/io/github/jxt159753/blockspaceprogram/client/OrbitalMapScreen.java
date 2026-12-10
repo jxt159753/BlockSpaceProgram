@@ -125,6 +125,9 @@ final class OrbitalMapScreen extends Screen {
     private Button clearButton;
     private Button previousNode;
     private Button nextNode;
+    private EditBox altitudeField;
+    private Button setAltitudeButton;
+    private Button circularizeButton;
     private Button executeButton;
     private Button cancelButton;
     private Button removeShipButton;
@@ -165,6 +168,7 @@ final class OrbitalMapScreen extends Screen {
     private double relativeInclination;
     @Nullable private Component planeBlocked;
     @Nullable private Component transferBlocked;
+    @Nullable private Component altitudeFeedback;
     @Nullable private ManeuverResult feedback;
     @Nullable private Component removalFeedback;
     private long removalConfirmationUntil = Long.MIN_VALUE;
@@ -220,17 +224,19 @@ final class OrbitalMapScreen extends Screen {
         }
         automaticButton = addAutomaticButton(() -> toggleAutomatic(selectedBurn));
         for (int axis = 0; axis < fields.length; axis++) {
-            int left = panelLeft + panelWidth / 2;
-            int unitWidth = font.width(text("delta_v_unit"));
-            var field = new EditBox(font, left, 0, panelLeft + panelWidth - PANEL_PADDING - unitWidth - 4 - left,
-                    FIELD_HEIGHT, text(AXIS_NAMES[axis]));
-            field.setMaxLength(24);
-            field.setFilter(value -> DECIMAL.matcher(value).matches());
-            field.setTextColorUneditable(MUTED);
+            var field = addDecimalField(AXIS_NAMES[axis], "delta_v_unit");
             final int index = axis;
             field.setResponder(value -> editComponent(index, value));
-            fields[axis] = addWidget(field);
+            fields[axis] = field;
         }
+        String altitude = altitudeField == null ? "" : altitudeField.getValue();
+        altitudeField = addDecimalField("target_altitude", "altitude_unit");
+        altitudeField.setValue(altitude);
+        altitudeField.setResponder(value -> altitudeFeedback = null);
+        setAltitudeButton = addPanelButton("set_altitude_button", 0, () -> planAltitude(false));
+        setAltitudeButton.setTooltip(Tooltip.create(text("set_altitude_tip")));
+        circularizeButton = addPanelButton("circularize_button", 1, () -> planAltitude(true));
+        circularizeButton.setTooltip(Tooltip.create(text("circularize_tip")));
         matchPlaneButton = addPanelButton("match_plane_button", 0, () -> addPlannedNode(planeChange));
         hohmannButton = addPanelButton("hohmann_button", 1, () -> addPlannedNode(window == null ? null : window.node()));
         executeButton = addPanelButton("execute_button", 0, () -> send(Optional.ofNullable(draft)));
@@ -274,6 +280,16 @@ final class OrbitalMapScreen extends Screen {
         int buttonWidth = (panelWidth - 2 * PANEL_PADDING - 3) / 2;
         return addWidget(Button.builder(text(label), button -> action.run())
                 .bounds(panelLeft + PANEL_PADDING + column * (buttonWidth + 3), 0, buttonWidth, BUTTON_HEIGHT).build());
+    }
+
+    private EditBox addDecimalField(String label, String unit) {
+        int left = panelLeft + panelWidth / 2;
+        int right = panelLeft + panelWidth - PANEL_PADDING - font.width(text(unit)) - 4;
+        var field = new EditBox(font, left, 0, right - left, FIELD_HEIGHT, text(label));
+        field.setMaxLength(24);
+        field.setFilter(value -> DECIMAL.matcher(value).matches());
+        field.setTextColorUneditable(MUTED);
+        return addWidget(field);
     }
 
     private Button addAutomaticButton(Runnable toggle) {
@@ -391,6 +407,7 @@ final class OrbitalMapScreen extends Screen {
         var single = selected == null ? null : armed == null ? draft : armed;
         burns = livePlan != null ? livePlan.burns() : single == null ? List.of() : List.of(single);
         if (selectedBurn == null || !burns.contains(selectedBurn)) {
+            altitudeFeedback = null;
             selectedBurn = burns.stream().filter(burn -> !isExpired(burn, now)).findFirst()
                     .orElse(burns.isEmpty() ? null : burns.getFirst());
         }
@@ -850,12 +867,13 @@ final class OrbitalMapScreen extends Screen {
         }
         var unit = text("delta_v_unit");
         for (int axis = 0; axis < AXES.length; axis++) {
-            var field = fields[axis];
-            int labelWidth = field.getX() - layout.left() - 4;
-            int labelHeight = layout.wrap(text(AXIS_NAMES[axis]), layout.left(), layout.y + 2, labelWidth,
+            drawDecimalField(layout, fields[axis], text(AXIS_NAMES[axis]), unit,
                     expired ? OrbitalMapScene.EXPIRED : OrbitalMapScene.axisColor(axis));
-            layout.wrap(unit, panelLeft + panelWidth - PANEL_PADDING - font.width(unit), layout.y + 2, font.width(unit), MUTED);
-            layout.controls(Math.max(FIELD_HEIGHT, labelHeight + 1) + 1, field);
+        }
+        drawDecimalField(layout, altitudeField, text("target_altitude"), text("altitude_unit"), WHITE);
+        layout.controls(BUTTON_HEIGHT + 2, setAltitudeButton, circularizeButton);
+        if (altitudeFeedback != null) {
+            layout.line(altitudeFeedback, RED);
         }
         var amount = number(node.deltaV().length(), 2);
         boolean burning = armed != null && orbit != null && node.seconds() < Math.max(now, orbit.elements().epochSeconds());
@@ -868,7 +886,9 @@ final class OrbitalMapScreen extends Screen {
             return;
         }
         if (!burning && !hasPlacement(node)) {
-            layout.line(text("node_unreachable"), MUTED);
+            if (altitudeFeedback == null) {
+                layout.line(text("node_unreachable"), MUTED);
+            }
             return;
         }
         if (budget == null) {
@@ -894,6 +914,14 @@ final class OrbitalMapScreen extends Screen {
                     : "result.insufficient_fuel";
             layout.line(text(key), RED);
         }
+    }
+
+    private void drawDecimalField(PanelLayout layout, EditBox field, Component label, Component unit, int color) {
+        int labelWidth = field.getX() - layout.left() - 4;
+        int labelHeight = layout.wrap(label, layout.left(), layout.y + 2, labelWidth, color);
+        int unitWidth = font.width(unit);
+        layout.wrap(unit, panelLeft + panelWidth - PANEL_PADDING - unitWidth, layout.y + 2, unitWidth, MUTED);
+        layout.controls(Math.max(FIELD_HEIGHT, labelHeight + 1) + 1, field);
     }
 
     private void drawAfterBurn(PanelLayout layout, Burn burn, String heading, double now) {
@@ -1328,6 +1356,7 @@ final class OrbitalMapScreen extends Screen {
         dragPath = null;
         draggingHandle = null;
         feedback = null;
+        altitudeFeedback = null;
         removalFeedback = null;
         removalConfirmationUntil = Long.MIN_VALUE;
         awaitingRemoval = false;
@@ -1363,6 +1392,7 @@ final class OrbitalMapScreen extends Screen {
             }
             selectedBurn = burn;
             selectedMarker = null;
+            altitudeFeedback = null;
             refresh(true);
         }
     }
@@ -1395,6 +1425,7 @@ final class OrbitalMapScreen extends Screen {
         }
         selectedMarker = null;
         feedback = null;
+        altitudeFeedback = null;
         refresh(true);
     }
 
@@ -1458,6 +1489,9 @@ final class OrbitalMapScreen extends Screen {
         updatingFields = true;
         boolean visible = selectedBurn != null && selectedView() != null;
         boolean editable = canEdit(now);
+        altitudeField.visible = setAltitudeButton.visible = circularizeButton.visible = visible;
+        altitudeField.setEditable(editable);
+        setAltitudeButton.active = circularizeButton.active = editable;
         for (int axis = 0; axis < fields.length; axis++) {
             var field = fields[axis];
             field.visible = visible;
@@ -1466,6 +1500,7 @@ final class OrbitalMapScreen extends Screen {
                 String value = BigDecimal.valueOf(component(selectedBurn, axis)).stripTrailingZeros().toPlainString();
                 if (!field.getValue().equals(value)) {
                     field.setValue(value);
+                    field.moveCursorToStart(false);
                 }
                 field.setTextColor(WHITE);
             }
@@ -1479,17 +1514,54 @@ final class OrbitalMapScreen extends Screen {
         if (updatingFields || !canEdit(ClientOrbitalState.orbitSeconds(0))) {
             return;
         }
-        double value;
-        try {
-            value = Double.parseDouble(input.replace(',', '.'));
-        } catch (NumberFormatException ignored) {
-            fields[axis].setTextColor(RED);
-            return;
-        }
+        double value = parseDecimal(input);
         boolean valid = Math.abs(value) <= ManeuverNode.MAX_COMPONENT;
         fields[axis].setTextColor(valid ? WHITE : RED);
         if (valid) {
             changeComponent(axis, value);
+        }
+    }
+
+    private void planAltitude(boolean circularize) {
+        if (!canEdit(ClientOrbitalState.orbitSeconds(0))) {
+            return;
+        }
+        double altitudeKm = parseDecimal(altitudeField.getValue());
+        if (!circularize && !Double.isFinite(altitudeKm)) {
+            altitudeFeedback = text("altitude_invalid");
+            return;
+        }
+
+        var node = predictedNode(forecast, selectedBurn);
+        if (node == null) {
+            altitudeFeedback = text("node_unreachable");
+            return;
+        }
+        var before = (OrbitalMapOrbits) node.before();
+        double seconds = selectedBurn.seconds();
+        double mu = before.body().gravitationalParameter();
+        double soi = before.system().sphereOfInfluence(before.center());
+        var plan = circularize ? OrbitalPlanner.circularize(before, seconds, mu, soi)
+                : OrbitalPlanner.targetApsis(before, seconds, before.surfaceRadius() + altitudeKm * 1_000, mu, soi);
+        if (plan.failure() != null) {
+            altitudeFeedback = switch (plan.failure()) {
+                case BELOW_SURFACE -> text("altitude_below_surface");
+                case OUTSIDE_SOI -> text("altitude_outside_soi");
+                case DELTA_V_LIMIT -> text("planning_delta_v_limit");
+                case UNREACHABLE -> text("altitude_unreachable");
+            };
+            return;
+        }
+
+        altitudeFeedback = null;
+        changeNode(selectedBurn, plan.burn());
+    }
+
+    private static double parseDecimal(String input) {
+        try {
+            return Double.parseDouble(input.replace(',', '.'));
+        } catch (NumberFormatException ignored) {
+            return Double.NaN;
         }
     }
 
@@ -1504,6 +1576,7 @@ final class OrbitalMapScreen extends Screen {
 
     private void send(Optional<Burn> node) {
         feedback = null;
+        altitudeFeedback = null;
         awaitingServer = true;
         OrbitalNetworking.sendManeuver(selectedShip, node.map(OrbitalMapOrbits::node));
         refresh(false);

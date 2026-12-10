@@ -57,14 +57,14 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
         var markers = new ArrayList<Marker<B>>();
         for (int index = 0; index < future.size() && !arrival.stopped(); index++) {
             var burn = future.get(index);
-            B center = arrival.conic().center();
+            var before = arrival.conic();
             double centerFrom = arrival.centerFrom();
-            var relative = arrival.conic().relative(burn.seconds());
+            var relative = before.relative(burn.seconds());
             var frame = ManeuverFrame.from(relative.position(), relative.velocity());
-            var position = arrival.conic().absolute(burn.seconds()).position();
-            var changed = arrival.conic().burn(burn);
+            var position = before.absolute(burn.seconds()).position();
+            var changed = before.burn(burn);
             if (changed == null) {
-                nodes.add(new Node<>(burn, position, frame, null, center, centerFrom));
+                nodes.add(new Node<>(burn, position, frame, null, before, centerFrom));
                 break;
             }
             boolean last = index + 1 == future.size();
@@ -74,7 +74,7 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
                     referenceNormal, Detail.MARKERS, centerFrom);
             patches += arrival.patches();
             var after = arrival.track();
-            nodes.add(new Node<>(burn, position, frame, after, center, centerFrom));
+            nodes.add(new Node<>(burn, position, frame, after, before, centerFrom));
             for (var marker : after.markers()) {
                 markers.add(new Marker<>(marker.kind(), marker.seconds(), marker.position(), marker.body(),
                         marker.altitude(), legs.size() + marker.leg()));
@@ -348,7 +348,11 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
         }
     }
     public record Node<B>(Burn burn, OrbitVector position, ManeuverFrame frame, @Nullable Track<B> after,
-                          B center, double centerFrom) {}
+                          Conic<B> before, double centerFrom) {
+        public B center() {
+            return before.center();
+        }
+    }
     public record Patch<B>(double seconds, B body, boolean entry, Conic<B> next) {}
     public record Point(double seconds, OrbitVector position) {}
     /** The passage about the center can start before this conic leg when a burn splits the track. */

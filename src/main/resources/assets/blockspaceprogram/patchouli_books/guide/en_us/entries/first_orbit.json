@@ -66,6 +66,16 @@
     },
     {
       "type": "patchouli:text",
+      "title": "Set a New Apoapsis",
+      "text": "To plan a higher orbit, place a node on the cyan path. In Nodes, enter a target altitude in km and click Set. Check the new apoapsis under After burn."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Circularize",
+      "text": "Place another node on the Ap marker of the predicted orbit. Select that node and click Circularize.$(br2)Its After burn readout shows both apsides at the node's altitude."
+    },
+    {
+      "type": "patchouli:text",
       "title": "Wiki",
       "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%AC%AC%E4%B8%80%E6%AC%A1%E5%85%A5%E8%BD%A8)First orbit (Simplified Chinese)$(/l)"
     }

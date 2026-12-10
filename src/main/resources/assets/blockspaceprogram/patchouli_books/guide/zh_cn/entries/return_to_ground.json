@@ -6,17 +6,22 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "按 $(k:key.blockspaceprogram.orbital_map) 打开地图，找到青线上的 Ap 标记。$(br2)接近 Ap 时按 $(k:key.blockspaceprogram.orbital_map) 关地图。飞行仪表显示即将到达远点。"
+      "text": "按 $(k:key.blockspaceprogram.orbital_map) 打开地图。点击青线上的 Ap 标记，在远点放一个节点。"
     },
     {
       "type": "patchouli:text",
       "title": "降低近点",
-      "text": "用 $(k:key.blockspaceprogram.cycle_attitude) 轮盘选「逆向」。等船头转向飞行方向的反面。$(br2)短按 $(k:key.blockspaceprogram.throttle_up) 减速。观察近点下降。"
+      "text": "在「目标高度」（km）里输入 1.5，点「设定」。「点火后」显示的近点应在大气内。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "在远点点火",
+      "text": "点「自动关」，为该节点开启自动点火。关地图，确认发动机开启。等待飞行仪表显示「已完成」。"
     },
     {
       "type": "patchouli:text",
       "title": "核对再入轨迹",
-      "text": "近点接近 1,500 m 时按 $(k:key.blockspaceprogram.cutoff)。示例的近点最后是 1,447 m。$(br2)按 $(k:key.blockspaceprogram.orbital_map) 打开地图，确认近点低于 4,000 m 大气顶。"
+      "text": "按 $(k:key.blockspaceprogram.orbital_map) 打开地图。确认飞船的近点低于 4,000 m 大气顶。"
     },
     {
       "type": "patchouli:text",
@@ -25,6 +30,7 @@
     },
     {
       "type": "patchouli:text",
+      "anchor": "atmosphere",
       "title": "进入大气",
       "text": "以「逆向」继续下降。低于 5,000 m 时返回母星维度，罩面迎着来流。$(br2)观察热量百分比。罩面迎风时，热量应低于损坏阈值。"
     },

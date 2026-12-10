@@ -66,6 +66,16 @@
     },
     {
       "type": "patchouli:text",
+      "title": "设定新远点",
+      "text": "想升高轨道时，在青线上放一个节点。在「节点」一节输入以 km 为单位的目标高度，点「设定」。在「点火后」查看新的远点。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "在远点圆化",
+      "text": "在预报轨道的 Ap 标记上再放一个节点。选中它，点「圆化」。$(br2)「点火后」显示的近点和远点都在这个节点的高度。"
+    },
+    {
+      "type": "patchouli:text",
       "title": "维基",
       "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%AC%AC%E4%B8%80%E6%AC%A1%E5%85%A5%E8%BD%A8)第一次入轨$(/l)"
     }

@@ -6,17 +6,22 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Open the map with $(k:key.blockspaceprogram.orbital_map) and find the Ap marker on your orbit.$(br2)Close the map with $(k:key.blockspaceprogram.orbital_map) near Ap. The flight instruments show a short countdown to apoapsis."
+      "text": "Open the map with $(k:key.blockspaceprogram.orbital_map). Click Ap on your orbit to place a node at apoapsis."
     },
     {
       "type": "patchouli:text",
       "title": "Push Periapsis Down",
-      "text": "Select Retrograde in the $(k:key.blockspaceprogram.cycle_attitude) wheel. Wait until the nose points against your motion.$(br2)Tap $(k:key.blockspaceprogram.throttle_up) to slow down. Watch the periapsis fall."
+      "text": "Enter 1.5 in Target altitude (km) and click Set. After burn shows a periapsis inside the atmosphere."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Burn at Apoapsis",
+      "text": "Click Auto off to turn on automatic ignition for the node. Close the map with the engines on. Wait for the flight instruments to report that the burn is complete."
     },
     {
       "type": "patchouli:text",
       "title": "Check the Reentry Path",
-      "text": "Press $(k:key.blockspaceprogram.cutoff) near 1,500 m periapsis. In the example it settled at 1,447 m.$(br2)Open the map with $(k:key.blockspaceprogram.orbital_map). The new periapsis is below the 4,000 m atmosphere top."
+      "text": "Open the map with $(k:key.blockspaceprogram.orbital_map). Check that the ship's periapsis is below the 4,000 m atmosphere top."
     },
     {
       "type": "patchouli:text",
@@ -25,6 +30,7 @@
     },
     {
       "type": "patchouli:text",
+      "anchor": "atmosphere",
       "title": "Enter the Atmosphere",
       "text": "Hold Retrograde as you descend. Below 5,000 m you return to the home dimension with the shield facing the airflow.$(br2)Watch the heat percentage. With the shield facing forward, it should stay below the damage threshold."
     },
