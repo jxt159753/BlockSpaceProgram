@@ -105,7 +105,7 @@
     {
       "type": "patchouli:text",
       "title": "Transfer fuel",
-      "text": "Click Transfer. In a test, the source went from 400.0 to 387.3 kg and the receiver went from 387.3 to 400.0 kg. Use Stop to keep fuel in reserve."
+      "text": "Click Transfer. In orbit, the source went from 283.8 to 271.1 kg and the receiver went from 387.3 to 400.0 kg. Use Stop to keep fuel in reserve."
     },
     {
       "type": "patchouli:text",
