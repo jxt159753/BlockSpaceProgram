@@ -1,0 +1,112 @@
+{
+  "name": "Nose Cone and Fairing",
+  "icon": "blockspaceprogram:nose_cone",
+  "category": "blockspaceprogram:missions",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)Mission goal$(reset)$(br)Fly the same test rocket twice with different shells, then compare the fuel left in orbit. Read $(l:basics/gravity_turn)The Gravity Turn$(/l) and $(l:basics/delta_v)The Δv Budget$(/l)."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:nose_cone",
+      "anchor": "nose_cone",
+      "text": "Place it at the centre of a solid square. A one-block cap takes a 1 m cone."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:fairing_base",
+      "anchor": "fairing_base",
+      "text": "The shell starts at the base and wraps around the payload above it."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Build the test rocket",
+      "text": "Use the column from $(l:two_stage)A Two-Stage Rocket$(/l) with 16 tanks below and seven above. Keep both engine outlets facing down and set the seat aside for the payload."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Add lower thrust",
+      "text": "Extend two tanks to the east and west of the lowest tank. Fit an engine under each outer tank. Check one empty block between adjacent outlets."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Build the payload",
+      "text": "Make a 3×3 deck of $(l:first_rocket#planks)oak planks$(/l) on the top tank. Put the first payload plank at its centre."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Build the cargo",
+      "text": "Stack three planks above the base. Add a side plank east and west of the top plank and put one cap above its centre."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Seat the payload",
+      "text": "Put a $(l:first_rocket#seat)seat$(/l) on each side plank. Leave an empty block above each seat. The two sides carry equal mass."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Record the first flight",
+      "text": "Record wet mass and stage Δv before assembly. Follow $(l:first_orbit)First Orbit$(/l) to a closed orbit. Record Pe, Ap and remaining fuel from the staging panel."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fit the fairing base",
+      "text": "Rebuild the ship. Replace the first plank on the deck with the $(l:mission_aero#fairing_base)Fairing Base$(/l), marked face up. The mast gives the shell room to widen."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Add the nose cone",
+      "text": "Put a $(l:mission_aero#nose_cone)Nose Cone$(/l) at the centre of the cap. The seats make the deck irregular, so the preview marks it orange and uses the default 1 m diameter."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Base and payload",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/aero_build.png"
+      ],
+      "border": true,
+      "text": "Follow the narrow mast up to the wider payload and the cone."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Inspect both shells",
+      "text": "Switch the preview to Appearance. Check that the shell covers the payload. Compare wet mass and stage Δv with the first rocket."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Set shell jettison",
+      "text": "Start with all three lower engines. Put lower separation and upper ignition in stage 2. Stage 3 only jettisons the fairing. Move payload separation later."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Fairing preview",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/aero_preview_en_us.png"
+      ],
+      "border": true,
+      "text": "1 The shell. 2 One action releases both halves."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Jettison in space",
+      "text": "Launch on the same profile. Above the 6 km handoff, advance to the fairing stage at zero throttle. The two halves fly apart. Keep the shell through the atmosphere."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Compare fuel in orbit",
+      "text": "After cutoff, compare fuel and orbit. Bare: 8.16 × 14.62 km and 187.4 kg. Faired, after jettison: 8.20 × 14.95 km and 191.7 kg."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stuck?",
+      "text": "$(l:faq_build#bypassed_cut)Red fairing base$(/l)? Raise the marked wide load and remove any blocks bypassing the base.$(br2)$(l:faq_orbit#low_apoapsis)Ap too low$(/l)? Add thrust before staging."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%94%A8%E6%96%B9%E5%9D%97%E9%80%A0%E8%88%B9#%E7%BB%99%E8%88%B9%E4%BD%93%E5%8A%A0%E9%BC%BB%E9%94%A5)Add a nose cone (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%94%A8%E6%96%B9%E5%9D%97%E9%80%A0%E8%88%B9#%E7%BB%99%E8%BD%BD%E8%8D%B7%E8%A3%85%E6%95%B4%E6%B5%81%E7%BD%A9)Cover the payload (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%94%A8%E6%96%B9%E5%9D%97%E9%80%A0%E8%88%B9#%E5%AF%B9%E7%85%A7%E4%B8%A4%E6%AC%A1%E5%85%A5%E8%BD%A8)Compare the two launches (Simplified Chinese)$(/l)"
+    }
+  ]
+}

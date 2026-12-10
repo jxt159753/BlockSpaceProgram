@@ -1,0 +1,106 @@
+{
+  "name": "Land on the Moon",
+  "icon": "blockspaceprogram:landing_leg",
+  "category": "blockspaceprogram:missions",
+  "sortnum": 6,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)Mission goal$(reset)$(br)Replace the Moon lander's feet and level the ship on a shallow slope. Read $(l:basics/airless_landing)Airless Landings$(/l) and $(l:basics/capture)SOI and Capture$(/l)."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:landing_leg",
+      "anchor": "landing_leg",
+      "text": "Take four legs. Side-mounted legs swing out and then extend down."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Remove the old feet",
+      "text": "Use the two-cross lander in $(l:moon#lander)To the Moon$(/l). Remove all eight iron bars under the side tanks. Keep the centre engine and nozzle."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Mount the four legs",
+      "text": "Attach a $(l:mission_landing_legs#landing_leg)Landing Leg$(/l) to each outside face of the lower cross. The feet extend away from the tanks."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Foot placement",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/legs_build.png"
+      ],
+      "border": true,
+      "text": "Attach each leg to the outside of a lower tank."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Check leg clearance",
+      "text": "Rotate the $(l:assembly_preview)assembly preview$(/l). Check space below and outside each leg mount and leave the nozzle clear. Use the Moon rocket staging."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Lander preview",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/legs_preview_en_us.png"
+      ],
+      "border": true,
+      "text": "1 Leg mounts. 2 Upper engine and fuel."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Transfer to the Moon",
+      "text": "Follow the launch, transfer and capture in $(l:moon)To the Moon$(/l). Cut thrust once the cyan path closes around the Moon."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Lower lunar Pe",
+      "text": "Burn retrograde in lunar orbit to bring Pe below 1,000 m. The terrain appears after the descent handoff. In vacuum, engine thrust slows the ship."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Cancel sideways speed",
+      "text": "Brake retrograde until the terrain barely moves sideways. Choose a shallow slope with at most one block of height difference between feet."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Hold the ship upright",
+      "text": "Select Hold heading once the outlet points nearly straight down. The ship damps its rotation and keeps the nose up."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Deploy the legs",
+      "text": "Press $(k:key.blockspaceprogram.toggle_landing_legs) to deploy. Allow about 1.5 s and check that all feet extend before touchdown."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Slow the descent",
+      "text": "Add a little throttle until the HUD shows a descent near 2 m/s. Check that vertical speed stays negative and sideways drift is nearly gone."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Hold vertical speed",
+      "text": "Select Vertical speed with $(k:key.blockspaceprogram.cycle_throttle). The controller holds the descent rate it just captured.$(br)$(l:throttle)Throttle controls$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Cut thrust on contact",
+      "text": "Press $(k:key.blockspaceprogram.cutoff) at foot contact. Once below 0.2 m/s for one second, the legs adjust their lengths to level the ship."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Verify the landing",
+      "text": "Check feet on the ground, nozzle clearance and a nearly level deck. Check the upper engine is available. On a one-block test step, descent was about 2 m/s and damage was zero."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stuck?",
+      "text": "$(l:faq_flight#chute_armed)Chute stays armed$(/l)? Brake with the engine in vacuum.$(br2)$(l:faq_flight#turning)Nose still turning$(/l)? Dampen rotation before holding heading."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%89%8D%E5%BE%80%E5%8D%AB%E6%98%9F#%E7%94%A8%E7%9D%80%E9%99%86%E6%94%AF%E6%9E%B6%E5%9C%A8%E5%9D%A1%E5%9C%B0%E5%81%9C%E7%A8%B3)Level out on the Moon (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%9D%80%E9%99%86%E6%94%AF%E6%9E%B6#%E7%94%A8%E6%B3%95)Landing leg operation (Simplified Chinese)$(/l)"
+    }
+  ]
+}

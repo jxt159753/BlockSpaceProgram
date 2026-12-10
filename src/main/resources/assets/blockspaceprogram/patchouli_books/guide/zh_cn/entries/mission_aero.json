@@ -1,0 +1,112 @@
+{
+  "name": "减少阻力：鼻锥和整流罩",
+  "icon": "blockspaceprogram:nose_cone",
+  "category": "blockspaceprogram:missions",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)任务目标$(reset)$(br)给同一艘试验火箭加外壳。按相同路线飞两次，比较入轨后的剩油。先读$(l:basics/gravity_turn)入轨与重力转弯$(/l)和$(l:basics/delta_v)速度预算$(/l)。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:nose_cone",
+      "anchor": "nose_cone",
+      "text": "鼻锥放在实心方形的中心。窄顶也能装 1 m 鼻锥。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:fairing_base",
+      "anchor": "fairing_base",
+      "text": "整流罩从底座开始包住上方的载荷。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "搭试验火箭",
+      "text": "照$(l:two_stage)两级火箭$(/l)的主轴搭建。下级 16 箱、上级 7 箱，两级各一套朝下发动机。先把座椅留在背包里。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "给下级加推力",
+      "text": "从下级最底的储箱向东和向西各接两箱。每组在外侧箱下装朝下发动机。三个喷口齐平，中间各空一格。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "搭对照载荷",
+      "text": "在上级最顶的油箱上用 9 块$(l:first_rocket#planks)橡木木板$(/l)铺 3×3 甲板。甲板中心再放一块木板作载荷底座。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "搭载荷外形",
+      "text": "底座上叠 3 格木板。朝东、西两侧各接一块木板当座椅支撑，中央顶面放一格方形窄顶。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "放好两张座椅",
+      "text": "两个侧支撑上各放一个$(l:first_rocket#seat)座椅$(/l)。座椅上方各空一格，两边配重相等。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "记录对照结果",
+      "text": "从$(l:assembly_preview)组装预览$(/l)记下满油质量与分级 Δv。按$(l:first_orbit)第一次入轨$(/l)飞到闭合轨道，记下近点、远点和分级面板中的剩油。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "换上整流罩底座",
+      "text": "重搭同一艘船，用$(l:mission_aero#fairing_base)整流罩底座$(/l)替换甲板中心上的第一块木板。让标示面朝上。高支柱给罩壁留出了变宽的空间。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "装鼻锥",
+      "text": "在窄顶中心放$(l:mission_aero#nose_cone)鼻锥$(/l)。两侧座椅会让预览把这一层标橙。鼻锥按默认的 1 m 直径生成。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "底座和载荷",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/aero_build.png"
+      ],
+      "border": true,
+      "text": "从底座往上看，先窄后宽，最上面是鼻锥。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "检查外壳",
+      "text": "在组装预览切到「外观」。查看罩壳是否包住载荷。核对满油质量和分级 Δv，再与对照火箭比较。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "设置抛罩级",
+      "text": "第 1 级应有三台下级发动机可用。让第 2 级抛下级并点燃上级。第 3 级只排「整流罩」，载荷分离拖到后面。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "罩壳预览",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/aero_preview.png"
+      ],
+      "border": true,
+      "text": "1 白色罩壳。2 双瓣共用一个整流罩动作。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "在太空抛罩",
+      "text": "按对照路线发射。过 6 km 交接线后保持零节流，进抛罩级，两瓣会飞开。大气段保留罩壳才能比较它对入轨的影响。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "对比入轨剩油",
+      "text": "关机后读剩油并核对轨道。试飞中，对照为 8.16 × 14.62 km，剩 187.4 kg。抛罩版为 8.20 × 14.95 km，剩 191.7 kg。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "出错了？",
+      "text": "$(l:faq_build#bypassed_cut)罩底座标红$(/l)？抬高标出的宽载荷，断开绕过底座的方块。$(br2)$(l:faq_orbit#low_apoapsis)远点太低$(/l)？分级前补推，再对比同一轨道。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%94%A8%E6%96%B9%E5%9D%97%E9%80%A0%E8%88%B9#%E7%BB%99%E8%88%B9%E4%BD%93%E5%8A%A0%E9%BC%BB%E9%94%A5)给船体加鼻锥$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%94%A8%E6%96%B9%E5%9D%97%E9%80%A0%E8%88%B9#%E7%BB%99%E8%BD%BD%E8%8D%B7%E8%A3%85%E6%95%B4%E6%B5%81%E7%BD%A9)给载荷装整流罩$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%94%A8%E6%96%B9%E5%9D%97%E9%80%A0%E8%88%B9#%E5%AF%B9%E7%85%A7%E4%B8%A4%E6%AC%A1%E5%85%A5%E8%BD%A8)对照两次入轨$(/l)"
+    }
+  ]
+}
