@@ -1,0 +1,56 @@
+{
+  "name": "按键总览",
+  "icon": "minecraft:writable_book",
+  "category": "blockspaceprogram:interface",
+  "sortnum": 9,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "这里显示你的当前按键。到「选项 → 控制 → 按键绑定」的 BlockSpaceProgram 分类修改。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "按键绑定界面",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/ref_keybindings.png"
+      ],
+      "border": true,
+      "text": "1 操作 · 2 按键$(br)3 重置"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "转向与乘员",
+      "text": "俯仰 $(k:key.forward) / $(k:key.back)$(br)偏航 $(k:key.left) / $(k:key.right)$(br)滚转 $(k:key.blockspaceprogram.roll_left) / $(k:key.blockspaceprogram.roll_right)$(br)姿态轮盘 $(k:key.blockspaceprogram.cycle_attitude)$(br)分级 $(k:key.jump)$(br)离座 $(k:key.sneak)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "节流和面板",
+      "text": "增减节流 $(k:key.blockspaceprogram.throttle_up) / $(k:key.blockspaceprogram.throttle_down)$(br)节流归零 $(k:key.blockspaceprogram.cutoff)$(br)发动机开关 $(k:key.blockspaceprogram.toggle_engines)$(br)节流轮盘 $(k:key.blockspaceprogram.cycle_throttle)$(br)飞船面板 $(k:key.blockspaceprogram.ship_panel)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "设备和视角",
+      "text": "收放支架 $(k:key.blockspaceprogram.toggle_landing_legs)$(br)收放太阳能板 $(k:key.blockspaceprogram.toggle_solar_panels)$(br)循环视角 $(k:key.togglePerspective)$(br)切换飞船视角 $(k:key.blockspaceprogram.toggle_ship_camera)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "RCS 平移",
+      "text": "RCS 开关 $(k:key.blockspaceprogram.toggle_rcs)$(br)上 / 下 $(k:key.blockspaceprogram.translate_up) / $(k:key.blockspaceprogram.translate_down)$(br)左 / 右 $(k:key.blockspaceprogram.translate_left) / $(k:key.blockspaceprogram.translate_right)$(br)前 / 后 $(k:key.blockspaceprogram.translate_forward) / $(k:key.blockspaceprogram.translate_back)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "地图和机动",
+      "text": "轨道地图 $(k:key.blockspaceprogram.orbital_map)$(br)切换目标 $(k:key.blockspaceprogram.cycle_target)$(br)对准机动节点 $(k:key.blockspaceprogram.align_maneuver)$(br)升降加速档位 $(k:key.blockspaceprogram.warp_faster) / $(k:key.blockspaceprogram.warp_slower)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "造船与零件",
+      "text": "造船扳手轮盘 $(k:key.blockspaceprogram.ship_wrench)$(br)使用 / 登船 $(k:key.use)$(br)切换贴面放置 $(k:key.blockspaceprogram.placement_surface)$(br)选择连接面 $(k:key.blockspaceprogram.placement_source)$(br)旋转预览 $(k:key.blockspaceprogram.placement_turn)$(br)切换对称放置 $(k:key.blockspaceprogram.placement_symmetry)$(br)开关碰撞框 $(k:key.blockspaceprogram.collision)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "维基",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%8C%89%E9%94%AE%E4%B8%80%E8%A7%88)按键一览与装配台快捷键$(/l)"
+    }
+  ]
+}

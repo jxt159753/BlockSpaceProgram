@@ -1,5 +1,6 @@
 {
-  "name": "飞行训练",
-  "description": "从发射台搭第一枚火箭，一路飞到月面。",
-  "icon": "minecraft:compass"
+  "name": "新手训练",
+  "description": "从搭第一枚火箭到登月返航。",
+  "icon": "minecraft:compass",
+  "sortnum": 0
 }

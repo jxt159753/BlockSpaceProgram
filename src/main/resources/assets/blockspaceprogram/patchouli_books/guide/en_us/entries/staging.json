@@ -1,0 +1,46 @@
+{
+  "name": "Staging Panel",
+  "icon": "blockspaceprogram:separation_interface",
+  "category": "blockspaceprogram:interface",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Look at the upper-left HUD before pressing $(k:key.jump). A stage is a set of actions that runs together: separation, ignition, fairing release or chute arming."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Staging display",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/staging_en_us.png"
+      ],
+      "border": true,
+      "text": "1 Totals · 2 Current$(br)3 Next · 4 Performance"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 Totals · 2 Current",
+      "text": "At the top read remaining Δv and fuel for the whole ship. The bright band is the current stage. The available fuel for its feed segment is listed there."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 Next action",
+      "text": "The row showing $(k:key.jump) is the next stage. One press runs its listed actions. Check the row before dropping a segment or arming a chute."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "4 Stage estimates",
+      "text": "For a firing stage, read how much speed it can change, how long it can burn, and thrust relative to weight. The ratio uses surface gravity for the current body."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fuel by segment",
+      "text": "Stages take their own fuel when they detach. The right-side bar tracks the least-full firing segment so an empty booster is visible. Check the panel for total fuel."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%88%86%E7%BA%A7%E4%B8%8E%E5%88%86%E7%A6%BB#%E6%80%8E%E4%B9%88%E6%8E%92%E5%8A%A8%E4%BD%9C)Stage action order (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9#%E7%9C%8B%E5%B7%A6%E4%B8%8A%E8%A7%92%E7%9A%84%E5%88%86%E7%BA%A7%E9%9D%A2%E6%9D%BF)Staging readings (Simplified Chinese)$(/l)"
+    }
+  ]
+}

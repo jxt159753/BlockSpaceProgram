@@ -1,44 +1,62 @@
 {
   "name": "Piloting a Ship",
-  "category": "blockspaceprogram:training",
   "icon": "blockspaceprogram:command_seat",
+  "category": "blockspaceprogram:training",
   "sortnum": 2,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Board by using $(k:key.use) with an empty hand on the $(l:first_rocket#tank)$(bold)Fuel Tank$(/l)$(reset). Look for flight instruments at the lower right."
-    },
-    {
-      "type": "patchouli:image",
-      "title": "Flight Instruments",
-      "images": [
-        "blockspaceprogram:textures/gui/guide/instruments_en_us.png"
-      ],
-      "border": true,
-      "text": "Read throttle, fuel and power from left to right."
-    },
-    {
-      "type": "patchouli:image",
-      "title": "Attitude Ball",
-      "images": [
-        "blockspaceprogram:textures/gui/guide/attitude_en_us.png"
-      ],
-      "border": true,
-      "text": "The amber crosshair shows where the nose points."
-    },
-    {
-      "type": "patchouli:image",
-      "title": "Staging Panel",
-      "images": [
-        "blockspaceprogram:textures/gui/guide/staging_en_us.png"
-      ],
-      "border": true,
-      "text": "The highlighted row shows the current stage."
+      "text": "$(bold)Chapter goal$(reset)$(br)Steer and stop rotation on a short flight. Reuse the first rocket with 1 seat and 1 chute. If it has flown, dismantle and reassemble it so stage 1 is ready again. No new parts."
     },
     {
       "type": "patchouli:text",
-      "title": "Steer the Nose",
-      "text": "Choose Hold heading in the $(k:key.blockspaceprogram.cycle_attitude) wheel. The rocket holds its current orientation.$(br2)Tap $(k:key.forward) or $(k:key.back). The nose pitches, then settles at the new angle."
+      "title": "Board",
+      "text": "Use $(k:key.use) on the hull with an empty hand. The HUD appears. See $(l:flight_instruments)Flight Instruments$(/l) for the readings."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Hold upright",
+      "text": "Use $(k:key.blockspaceprogram.cycle_attitude) to choose Hold heading before liftoff. It captures the upright attitude so thrust keeps lifting the rocket. The HUD shows the mode."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Lift off",
+      "text": "Launch at about 35% throttle as in $(l:first_rocket#fly)Your First Rocket$(/l). Height above ground and vertical speed rise."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Coast",
+      "text": "Press $(k:key.blockspaceprogram.cutoff). The throttle goes to 0%. Practise turning while coasting so thrust does not push you sideways."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Pitch a little",
+      "text": "Tap $(k:key.forward) or $(k:key.back). The pitch changes, then settles at a new angle. See $(l:attitude)Attitude Sphere$(/l) for the markers."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Return to upright",
+      "text": "Tap the opposite pitch key to bring pitch back near +90°. Put the chute above the ship before it opens."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Arm the chute",
+      "text": "With throttle at 0%, press $(k:key.jump) once. The highlighted row advances to stage 2. See $(l:staging)Staging Panel$(/l)."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Leave after landing",
+      "text": "When speed falls to 0.5 m/s or less and the chute light goes out, press $(k:key.sneak). You should stand outside."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stuck?",
+      "text": "$(l:faq_build#boarding)Use didn’t seat you$(/l)$(br)A door or button takes the click. With an empty hand, click a plain hull block."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stuck?",
+      "text": "$(l:faq_flight#turning)The ship keeps turning$(/l)$(br)Manual leaves rotation alone. Use Kill rotation or Hold heading in the attitude wheel."
     },
     {
       "type": "patchouli:text",

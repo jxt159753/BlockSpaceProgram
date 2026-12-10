@@ -1,0 +1,23 @@
+{
+  "name": "Docking Problems",
+  "icon": "blockspaceprogram:docking_interface",
+  "category": "blockspaceprogram:troubleshooting",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Use the docking readings during the last approach. Check the capture state after undocking."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "capture_disarmed",
+      "title": "Ports won’t recapture",
+      "text": "The gold rings meet again but do not lock.$(br2)Undocking paused capture on the pilot’s side.$(br2)Move the ships apart. From the seat, the owner runs /bsp_dock arm. Re-align after the capture confirmation."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98)Troubleshooting (Simplified Chinese)$(/l)"
+    }
+  ]
+}

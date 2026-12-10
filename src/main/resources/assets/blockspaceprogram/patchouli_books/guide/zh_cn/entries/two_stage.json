@@ -1,12 +1,12 @@
 {
   "name": "两级火箭",
-  "category": "blockspaceprogram:training",
   "icon": "blockspaceprogram:separation_interface",
+  "category": "blockspaceprogram:training",
   "sortnum": 3,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "取 1 个$(l:first_rocket#pad)$(bold)发射台$(/l)$(reset)、7 块$(l:first_rocket#tank)$(bold)燃料储箱$(/l)$(reset)、2 个$(l:first_rocket#chamber)$(bold)燃烧室$(/l)$(reset)和 2 段$(l:first_rocket#nozzle)$(bold)喷管段$(/l)$(reset)。$(br2)再取$(l:two_stage#separator)$(bold)分离接口方块$(/l)$(reset)、$(l:first_rocket#seat)$(bold)指令舱座椅$(/l)$(reset)、$(l:first_rocket#wrench)$(bold)造船扳手$(/l)$(reset)各 1 个和临时用的$(l:first_rocket#pad_stack)$(bold)泥土$(/l)$(reset)。核对零件后再搭建。"
+      "text": "$(bold)本章目标$(reset)$(br)搭一枚能抛下级再点燃上级的火箭。$(br2)准备发射台 1、储箱 7、燃烧室 2、喷管段 2、分离接口 1、座椅 1、扳手 1、作支撑的泥土 5 块。"
     },
     {
       "type": "patchouli:image",
@@ -19,44 +19,109 @@
     },
     {
       "type": "patchouli:text",
-      "title": "放置底座",
-      "text": "在平地放好发射台。$(br2)在台面上垒 3 块泥土，为下级发动机留出位置。"
+      "title": "放置发射台",
+      "text": "在四周开阔的平地放好发射台。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "垫高下级",
+      "text": "在台面正中垒 3 块泥土，给下级发动机和喷管净空留位。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "叠放下级储箱",
+      "text": "在垫块上叠 4 块方形储箱，保持一格宽。"
     },
     {
       "type": "patchouli:text",
       "anchor": "separator",
-      "title": "搭建下级",
-      "text": "在台面的 3 块临时垫块上叠 4 块方形燃料储箱。这是下级。$(br2)在下级储箱顶面放分离接口方块，红面朝上。"
+      "title": "放置分离接口",
+      "text": "把$(l:two_stage#separator)$(bold)分离接口方块$(/l)$(reset)放在下级储箱顶面，红面朝上。分离面要切开整片接触区。还有方块绕过切口时，两级仍连在一起。"
     },
     {
       "type": "patchouli:text",
-      "title": "搭建上级",
-      "text": "在分离器上方的 2 块临时垫块上叠 3 块方形燃料储箱。这是上级。$(br2)在上级储箱顶上放指令舱座椅，留空上方。"
+      "title": "垫高上级",
+      "text": "在分离器上垒 2 块泥土，给上级发动机留出两格。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "叠放上级储箱",
+      "text": "把剩下的 3 块方形储箱叠在上方垫块上。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "安装座椅",
+      "text": "把座椅装在上级储箱顶面，座椅上方留空。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "拆除垫块",
+      "text": "拆掉两处垫块，露出上下两列储箱的底面。"
     },
     {
       "type": "patchouli:text",
       "title": "安装燃烧室",
-      "text": "拆掉临时垫块，两列储箱的底面都露出来。$(br2)分别在两列储箱的底面装燃烧室，两个喷口均朝下。"
+      "text": "在两列储箱底面各装一个燃烧室。两个喷口都应朝下。"
     },
     {
       "type": "patchouli:text",
       "title": "安装喷管",
-      "text": "每个燃烧室下装一段喷管。底部喷管与台面空一格。$(br2)用扳手的「组装」模式对下级储箱按 $(k:key.use)。预览应有两段和一片青色分离面。"
+      "text": "每个燃烧室底下各装一段喷管。下级喷管距台面一格，上级喷管贴着分离器。"
     },
     {
       "type": "patchouli:text",
-      "title": "检查分级顺序",
-      "text": "把下级发动机的点火排在第 1 级。这一级只有这台发动机。$(br2)第 2 级排下级分离和上级点火。下级脱离后，上级喷口下方会空出来。"
+      "title": "打开预览",
+      "text": "用扳手的「组装」模式对下级储箱按 $(k:key.use)。看两段、一片青色切口和 350 kg 燃料。"
     },
     {
       "type": "patchouli:text",
-      "title": "组装登船",
-      "text": "点击「组装成飞船」。上下两级成为一艘可驾驶的飞船。$(br2)在船外空手对船体按 $(k:key.use)。坐进座位后，飞行仪表会出现。"
+      "title": "核对第一级",
+      "text": "第 1 级只排下级点火。关闭自动级间段时，满油质量 686 kg，第 1 级推重比 5.95。"
     },
     {
       "type": "patchouli:text",
-      "title": "试飞分离",
-      "text": "按住 $(k:key.blockspaceprogram.throttle_up)，把节流调到约 40%。火箭离台上升。$(br2)升高几格后按一次 $(k:key.jump)。下级脱开，上级按原节流点火。"
+      "title": "核对第二级",
+      "text": "第 2 级排下级分离和上级点火。先让下级离开，给上级的排气让开位置。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "组装",
+      "text": "点「组装成飞船」。两段应成为一艘可驾驶的飞船。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "登船",
+      "text": "空手对船体按 $(k:key.use)。看第 1 级、全船油量 350 kg。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "起飞",
+      "text": "按住 $(k:key.blockspaceprogram.throttle_up)，加到约 40% 节流。火箭离台，垂直速度变正。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "下级收油",
+      "text": "上升几格后按 $(k:key.blockspaceprogram.cutoff)。节流为 0%，可先看清分离再给上级推力。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "分离下级",
+      "text": "按一次 $(k:key.jump)。下级脱开。进第 2 级后看燃料约 150 kg，上级喷口已露出。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "上级点火",
+      "text": "按 $(k:key.blockspaceprogram.throttle_up) 加推。看上级尾焰和下降的燃料读数。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "出错了？",
+      "text": "$(l:faq_build#separator_direction)红面朝向不对$(/l)$(br)普通放置时红面背离所贴方块。按住 $(k:key.sneak) 放置可反转。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "出错了？",
+      "text": "$(l:faq_build#bypassed_cut)切口变成橙色$(/l)$(br)切口两侧仍有方块相连。移开跨过切口的方块，重看青色切口。"
     },
     {
       "type": "patchouli:text",

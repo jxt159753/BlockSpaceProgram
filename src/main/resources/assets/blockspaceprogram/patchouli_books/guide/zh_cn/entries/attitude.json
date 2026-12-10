@@ -1,0 +1,95 @@
+{
+  "name": "姿态球与姿态模式",
+  "icon": "minecraft:observer",
+  "category": "blockspaceprogram:interface",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "姿态球表示船头指向。按住 $(k:key.blockspaceprogram.cycle_attitude) 打开轮盘。蓝扇区是当前模式，指向可用扇区后松开选定。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "姿态球",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/attitude.png"
+      ],
+      "border": true,
+      "text": "1 船头 · 2 地平线$(br)3 角度 · 4 标记"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 船头与 2 地平线",
+      "text": "琥珀准星指向船头。蓝天和棕地分界是地平线。竖直时天顶小圆落在准星上，放平时地平线穿过准星。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 姿态角度",
+      "text": "航向 090° 是朝东。俯仰 +90° 是垂直朝上。滚转 +30° 是向右倾斜 30°。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "4 速度与轨道面",
+      "text": "黄绿色带短线的圆是顺向，带 × 的圆是逆向。带点的紫三角是法向，顶点带外伸短线的是反法向。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "4 径向和机动",
+      "text": "青色圆环短线朝外是径向外，朝内是径向内。蓝圈指向点火方向，对准后变绿。蓝箭头在球缘时，沿它转动船头。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "姿态轮盘",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/ref_attitude_wheel.png"
+      ],
+      "border": true,
+      "text": "1 内圈 · 2 轨道方向$(br)3 节点和目标"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 内圈",
+      "text": "$(bold)手动$(reset)$(br)松手后自由旋转。需要自行掌舵时用。$(br2)$(bold)消除旋转$(reset)$(br)刹住自转。飞船翻滚时用。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 保持角度",
+      "text": "$(bold)保持航向$(reset)$(br)记住切入时的姿态。手动转向后先刹住旋转，再保持新角度。垂直起飞前可用。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "2 沿轨迹",
+      "text": "$(bold)顺向$(reset)$(br)朝飞行方向。用来加速，抬高轨道另一端。$(br2)$(bold)逆向$(reset)$(br)背向飞行方向。用来减速、捕获或降低轨道另一端。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "2 转动轨道面",
+      "text": "$(bold)法向$(reset)$(br)垂直于轨道面。在交点附近用来转动轨道面。$(br2)$(bold)反法向$(reset)$(br)指向法向的反面。用来向反方向转动轨道面。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "2 横过轨道",
+      "text": "$(bold)径向外$(reset)$(br)在轨道面内垂直于速度，偏向外侧。用来转动轨道的朝向。$(br2)$(bold)径向内$(reset)$(br)在轨道面内横向朝内。用来反向调整轨道朝向。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 计划点火",
+      "text": "$(bold)机动节点$(reset)$(br)对准所选节点的点火方向。点火前用。也可按 $(k:key.blockspaceprogram.align_maneuver) 切换。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 相对目标",
+      "text": "$(bold)相对目标逆向$(reset)$(br)面向相对速度反方向。对接前用它减小相对速度。$(br2)$(bold)对准目标$(reset)$(br)朝向目标的位置。接近时用来对准目标。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 对接",
+      "text": "$(bold)对准接口$(reset)$(br)转动本船接口，使它正对选中的另一接口。选好接口对后，在最终接近时用。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "维基",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9#%E8%AE%A9%E8%88%B9%E5%A4%B4%E6%8C%87%E5%90%91%E5%93%AA%E9%87%8C)姿态模式$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9#%E8%AF%BB%E6%87%82%E5%A7%BF%E6%80%81%E7%90%83)读懂姿态球$(/l)"
+    }
+  ]
+}

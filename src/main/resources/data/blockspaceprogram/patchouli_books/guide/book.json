@@ -9,6 +9,6 @@
   "landing_text": "guide.blockspaceprogram.landing_text",
   "use_resource_pack": true,
   "creative_tab": "blockspaceprogram:main",
-  "pamphlet": true,
-  "show_progress": false
+  "pamphlet": false,
+  "show_progress": true
 }

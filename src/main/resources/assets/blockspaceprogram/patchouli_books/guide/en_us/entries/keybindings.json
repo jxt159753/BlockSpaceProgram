@@ -1,0 +1,56 @@
+{
+  "name": "Key Bindings",
+  "icon": "minecraft:writable_book",
+  "category": "blockspaceprogram:interface",
+  "sortnum": 9,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "This entry shows your current bindings. Go to Options, Controls, then Key Binds to change them. Look under BlockSpaceProgram for the mod’s actions."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Key Binds screen",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/ref_keybindings_en_us.png"
+      ],
+      "border": true,
+      "text": "1 Action · 2 Binding$(br)3 Reset"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Ship handling",
+      "text": "Pitch $(k:key.forward) / $(k:key.back)$(br)Yaw $(k:key.left) / $(k:key.right)$(br)Roll $(k:key.blockspaceprogram.roll_left) / $(k:key.blockspaceprogram.roll_right)$(br)Attitude wheel $(k:key.blockspaceprogram.cycle_attitude)$(br)Stage $(k:key.jump)$(br)Leave seat $(k:key.sneak)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Throttle and panels",
+      "text": "Raise / lower $(k:key.blockspaceprogram.throttle_up) / $(k:key.blockspaceprogram.throttle_down)$(br)Cut throttle $(k:key.blockspaceprogram.cutoff)$(br)Engine switch $(k:key.blockspaceprogram.toggle_engines)$(br)Throttle wheel $(k:key.blockspaceprogram.cycle_throttle)$(br)Ship panel $(k:key.blockspaceprogram.ship_panel)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Equipment and view",
+      "text": "Landing legs $(k:key.blockspaceprogram.toggle_landing_legs)$(br)Solar panels $(k:key.blockspaceprogram.toggle_solar_panels)$(br)Cycle view $(k:key.togglePerspective)$(br)Toggle ship camera $(k:key.blockspaceprogram.toggle_ship_camera)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "RCS translation",
+      "text": "RCS switch $(k:key.blockspaceprogram.toggle_rcs)$(br)Up / down $(k:key.blockspaceprogram.translate_up) / $(k:key.blockspaceprogram.translate_down)$(br)Left / right $(k:key.blockspaceprogram.translate_left) / $(k:key.blockspaceprogram.translate_right)$(br)Forward / back $(k:key.blockspaceprogram.translate_forward) / $(k:key.blockspaceprogram.translate_back)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Map and maneuvers",
+      "text": "Orbital map $(k:key.blockspaceprogram.orbital_map)$(br)Cycle target $(k:key.blockspaceprogram.cycle_target)$(br)Align to node $(k:key.blockspaceprogram.align_maneuver)$(br)Raise / lower warp $(k:key.blockspaceprogram.warp_faster) / $(k:key.blockspaceprogram.warp_slower)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Shipbuilding",
+      "text": "Wrench wheel $(k:key.blockspaceprogram.ship_wrench)$(br)Use / board $(k:key.use)$(br)Toggle surface snap $(k:key.blockspaceprogram.placement_surface)$(br)Choose attachment face $(k:key.blockspaceprogram.placement_source)$(br)Rotate preview $(k:key.blockspaceprogram.placement_turn)$(br)Cycle symmetry $(k:key.blockspaceprogram.placement_symmetry)$(br)Collision boxes $(k:key.blockspaceprogram.collision)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%8C%89%E9%94%AE%E4%B8%80%E8%A7%88)All controls and assembly shortcuts (Simplified Chinese)$(/l)"
+    }
+  ]
+}

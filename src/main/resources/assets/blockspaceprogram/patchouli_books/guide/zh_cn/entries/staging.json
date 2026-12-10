@@ -1,0 +1,46 @@
+{
+  "name": "分级面板",
+  "icon": "blockspaceprogram:separation_interface",
+  "category": "blockspaceprogram:interface",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "按 $(k:key.jump) 前看左上角。一级是一组同时安排的动作，可以分离、点火、抛整流罩或武装伞。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "分级显示",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/staging.png"
+      ],
+      "border": true,
+      "text": "1 合计 · 2 当前级$(br)3 下一级 · 4 性能"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 合计和 2 当前级",
+      "text": "前两行是全船剩余 Δv 和燃料。亮行是当前级，同时列出为它供油的分离段剩余燃料。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 执行下一级",
+      "text": "带 $(k:key.jump) 提示的行是下一级。按一次执行该行安排。分离或武装伞之前先检查动作。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "4 每级估算",
+      "text": "点火级显示还能改变多少速度、还能烧多久，以及推重比。这里用当前天体的地表重力计算推重比。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "为什么按分离段看油量",
+      "text": "分出去的段会带走自己的油。右下燃料条用点火段里最低的比例提示助推器烧空。全船油量仍看左上角。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "维基",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%88%86%E7%BA%A7%E4%B8%8E%E5%88%86%E7%A6%BB#%E6%80%8E%E4%B9%88%E6%8E%92%E5%8A%A8%E4%BD%9C)怎么排动作$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9#%E7%9C%8B%E5%B7%A6%E4%B8%8A%E8%A7%92%E7%9A%84%E5%88%86%E7%BA%A7%E9%9D%A2%E6%9D%BF)分级面板读数$(/l)"
+    }
+  ]
+}

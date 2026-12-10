@@ -1,0 +1,59 @@
+{
+  "name": "Orbit & Map Problems",
+  "icon": "minecraft:filled_map",
+  "category": "blockspaceprogram:troubleshooting",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Check the current cyan trajectory separately from the prediction for a planned burn."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "warp_unavailable",
+      "title": "No time warp",
+      "text": "The rate stays at 1× or stops increasing.$(br2)Dedicated/LAN games use 1×. Near-ground flight is limited to 4×. Vanilla tick freeze and sprint also block warp.$(br2)End freeze/sprint. In singleplayer, coast in orbit for higher rates. Lower the setting if the real rate lags."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "low_apoapsis",
+      "title": "Ap below 6,000 m",
+      "text": "The forecast tops out below the handoff.$(br2)The lower stage cut thrust before gaining enough vertical speed.$(br2)If still climbing with lower-stage fuel, close the map, add thrust and cut after Ap is high enough."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "surface_contact",
+      "title": "Surface contact",
+      "text": "You are in orbital space, but the map shows Surface contact.$(br2)The low part of the cyan path still hits the ground.$(br2)Coast near Ap and burn prograde. Look for a closed loop with Pe above the descent handoff."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "execute_node",
+      "title": "How to execute a node",
+      "text": "You have set a node but the path remains a forecast.$(br2)A planned burn needs ignition.$(br2)Select Maneuver throttle with $(k:key.blockspaceprogram.cycle_throttle), then $(k:key.blockspaceprogram.throttle_up) to fire on time, or enable Auto. For an uncrewed orbit record, an admin uses Execute."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "automatic_burn",
+      "title": "Auto burn waits",
+      "text": "The HUD reports waiting for alignment, no thrust or cancelled ignition.$(br2)The current stage may lack power or thrust, or guidance is interrupted.$(br2)Check engines, fuel and alignment. Stage if needed. Press $(k:key.blockspaceprogram.throttle_up) to resume a cancelled or manual burn."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "no_transfer",
+      "title": "Hohmann is grey",
+      "text": "The planner cannot place the node.$(br2)It requires near-circular orbits with no more than 1° relative inclination.$(br2)Read the tooltip. Circularize or use Match plane, then try again. A manual node is also possible."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "no_capture",
+      "title": "Lunar flyby",
+      "text": "The orbit is still an open path past the Moon.$(br2)The ship still has enough speed to escape its sphere of influence.$(br2)Burn retrograde near lunar Pe. Confirm the cyan loop closes above the surface."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98)Troubleshooting (Simplified Chinese)$(/l)"
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "name": "节流与节流模式",
+  "icon": "minecraft:lever",
+  "category": "blockspaceprogram:interface",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "按住 $(k:key.blockspaceprogram.cycle_throttle)，指向节流模式后松开。灰色项不可选。当前设定显示在飞行仪表上。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "节流轮盘",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/ref_throttle_wheel.png"
+      ],
+      "border": true,
+      "text": "1–4 逐项说明见后页。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "点按或按住",
+      "text": "点按 $(k:key.blockspaceprogram.throttle_up) 或 $(k:key.blockspaceprogram.throttle_down)，手动节流每次增减 1 个百分点。按住稍候就会连续变化。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "停止推力",
+      "text": "$(k:key.blockspaceprogram.toggle_engines) 开关主发动机，保留设定。$(k:key.blockspaceprogram.cutoff) 把节流归零，切回手动，并取消当前节点的自动点火。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "手动与升降",
+      "text": "$(bold)1 手动$(reset)$(br)直接调整节流。起飞或短时点火用。$(br2)$(bold)2 垂直速度$(reset)$(br)记住当前升降速度。需要缓慢着陆时用。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "推重比与机动",
+      "text": "$(bold)3 推重比$(reset)$(br)耗油减重时仍维持当前推力与重量的比例。$(br2)$(bold)4 机动节点$(reset)$(br)跟随节点引导，完成后收油。计划点火时用。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "暂时接管",
+      "text": "自动模式中按住 $(k:key.blockspaceprogram.throttle_up) 或 $(k:key.blockspaceprogram.throttle_down) 可暂时接管，松手继续追踪目标。按 $(k:key.blockspaceprogram.cutoff) 退出该模式。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "维基",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9#%E8%AE%A9%E8%88%B9%E5%A4%B4%E6%8C%87%E5%90%91%E5%93%AA%E9%87%8C)飞控模式$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9#%E5%9D%90%E8%BF%9B%E9%A9%BE%E9%A9%B6%E4%BD%8D)发动机开关和熄火$(/l)"
+    }
+  ]
+}

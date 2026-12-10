@@ -1,0 +1,51 @@
+{
+  "name": "Assembly Preview",
+  "icon": "blockspaceprogram:assembly_table",
+  "category": "blockspaceprogram:interface",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Check mass, fuel, the cuts between segments and ignition order before assembling. The assembly table has the same stage estimates."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Hull preview",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/ref_assembly_en_us.png"
+      ],
+      "border": true,
+      "text": "1 Totals · 2 Cut$(br)3 Actions · 4 Warnings"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 Mass and fuel",
+      "text": "The summary gives wet mass and fuel capacity. Compare with the planned load. Stage estimates assume full fuel, full power storage and vacuum efficiency."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "2 Cut colours",
+      "text": "Cyan means a valid cut. Gold highlights the cut under the pointer. Orange warns that a cut may be bridged. Red marks an error, such as a disconnected hull."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 Edit the stages",
+      "text": "Add a stage with +. Drag ignition, separation or chute arming to the intended row. Hover a separation action to highlight the cut and the part that will leave."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 Performance",
+      "text": "Read Δv for the speed change available from that stage. Thrust-to-weight below 1 means the loaded stage cannot lift itself from the home planet."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "4 Warnings",
+      "text": "Use the diagnostic arrows and Locate to see the problem. Check for dirt blocking an outlet, bridges across orange cuts and a missing seat or probe core."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%94%A8%E6%96%B9%E5%9D%97%E9%80%A0%E8%88%B9#%E7%9C%8B%E9%A2%84%E8%A7%88%E5%92%8C%E8%B0%83%E6%95%B4%E5%88%86%E7%BA%A7)Preview and staging (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%A3%85%E9%85%8D%E5%8F%B0%E4%B8%8E%E8%93%9D%E5%9B%BE#%E5%9C%A8%E8%A3%85%E9%85%8D%E5%8F%B0%E9%80%A0%E4%B8%A4%E7%BA%A7%E7%81%AB%E7%AE%AD)Assembly table (Simplified Chinese)$(/l)"
+    }
+  ]
+}
