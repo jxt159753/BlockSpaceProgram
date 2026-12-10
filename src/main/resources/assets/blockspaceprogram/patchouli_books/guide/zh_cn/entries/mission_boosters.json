@@ -69,7 +69,7 @@
     {
       "type": "patchouli:text",
       "title": "起飞",
-      "text": "坐好并选「保持航向」。加一点 $(k:key.blockspaceprogram.throttle_up)，离台后在$(l:staging)分级面板$(/l)看两侧耗油。"
+      "text": "坐好并选「保持航向」。用 $(k:key.blockspaceprogram.throttle_up) 把节流加到约 30%。离台后在$(l:staging)分级面板$(/l)看两侧耗油。"
     },
     {
       "type": "patchouli:text",
@@ -79,17 +79,17 @@
     {
       "type": "patchouli:text",
       "title": "抛掉助推器",
-      "text": "按一次 $(k:key.jump) 进第 2 级。视角里两枚助推器同时离开，芯级下段仍可推。"
+      "text": "按一次 $(k:key.jump) 进第 2 级。两枚助推器同时离开。保持零节流，等两侧残骸与芯级拉开，以免相撞。"
     },
     {
       "type": "patchouli:text",
       "title": "用芯级补推",
-      "text": "用芯级继续竖直上升。打开地图看远点；试飞时推到约 1.5 km 即可关机。这个高度能留出开伞时间。"
+      "text": "用约 80% 节流继续竖直上升。远点接近 1.4 km 时收油，给分离和开伞留出时间。"
     },
     {
       "type": "patchouli:text",
       "title": "试点上级发动机",
-      "text": "在零节流下进第 3 级。分离下段后短暂开推，看到上级尾焰就收油。飞船仍在上升。"
+      "text": "接近远点、还在缓慢上升时，以零节流进第 3 级。等下段拉开再短暂加推，看到上级尾焰就收油。"
     },
     {
       "type": "patchouli:text",

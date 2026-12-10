@@ -69,7 +69,7 @@
     {
       "type": "patchouli:text",
       "title": "Lift off",
-      "text": "Board in Hold heading. Increase $(k:key.blockspaceprogram.throttle_up) until the rocket lifts. Watch both booster fuel bars in the $(l:staging)Staging Panel$(/l)."
+      "text": "Board in Hold heading. Increase $(k:key.blockspaceprogram.throttle_up) to about 30%. After liftoff, watch the two booster fuel bars in the $(l:staging)Staging Panel$(/l)."
     },
     {
       "type": "patchouli:text",
@@ -79,17 +79,17 @@
     {
       "type": "patchouli:text",
       "title": "Drop both boosters",
-      "text": "Press $(k:key.jump) once for stage 2. Both boosters leave together. The lower core can still provide thrust."
+      "text": "Press $(k:key.jump) once for stage 2. Both boosters leave together. Coast until both boosters are clear of the core."
     },
     {
       "type": "patchouli:text",
       "title": "Climb on the core",
-      "text": "Continue vertically on the core. Check Ap on the map. For this flight, cut thrust when Ap reaches about 1.5 km, leaving time for the parachute."
+      "text": "Climb vertically on the core at about 80% throttle. Cut thrust when Ap approaches 1.4 km, leaving time to stage and deploy the chute."
     },
     {
       "type": "patchouli:text",
       "title": "Test upper ignition",
-      "text": "Advance to stage 3 at zero throttle. After the lower stack drops, add thrust briefly, check for the upper plume and cut thrust again."
+      "text": "Near Ap, while still climbing slowly, advance to stage 3 at zero throttle. Once the lower stack is clear, add thrust to see the upper plume, then cut it."
     },
     {
       "type": "patchouli:text",
