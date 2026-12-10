@@ -57,7 +57,7 @@ public final class ShipSoundClient {
                 continue;
             }
             var design = ship.design();
-            var frame = SableShipSounds.frame(ship, game.player);
+            var frame = SableShipSounds.frame(ship, game.player, listener.wrapping);
             if (design == null || frame == null) {
                 var old = FLIGHTS.remove(ship);
                 if (old != null) {
@@ -109,14 +109,18 @@ public final class ShipSoundClient {
                 ShipSoundMix.pitch(explosion.relativeDensity(), onboard));
     }
 
-    private record Listener(SoundManager sounds, Vec3 ear, WorldWrapping.XAxis wrapping) {
+    private static float distanceGain(double distance, double range) {
+        return (float) Math.max(0, 1 - distance / range);
+    }
+
+    private record Listener(SoundManager sounds, Vec3 camera, WorldWrapping.XAxis wrapping) {
         static Listener current(Minecraft game) {
             return new Listener(game.getSoundManager(), game.gameRenderer.getMainCamera().getPosition(),
                     WorldWrapping.in(game.level));
         }
 
         float volume(Vec3 position, float gain, double range) {
-            return gain * (float) Math.max(0, 1 - ear.distanceTo(position) / range);
+            return gain * distanceGain(camera.distanceTo(position), range);
         }
 
         void oneShot(SoundEvent sound, SoundSource source, Vec3 position, float volume, float pitch) {
@@ -130,7 +134,16 @@ public final class ShipSoundClient {
 
     private record Playback(Listener listener, SableShipSounds.Frame frame, float gain, float pitch) {
         Vec3 position(Vec3 local) {
-            return listener.wrapping.nearestCopy(listener.ear, frame.toWorld().apply(local));
+            return listener.wrapping.nearestCopy(listener.camera, frame.toWorld().apply(local));
+        }
+
+        float volume(Vec3 local, Vec3 position, float sourceGain, double range, boolean engine) {
+            var eye = frame.localEye();
+            float attenuation = distanceGain(eye == null ? listener.camera.distanceTo(position) : eye.distanceTo(local), range);
+            if (engine && frame.onboard()) {
+                return ShipSoundMix.onboardEngineGain(sourceGain * attenuation) * gain;
+            }
+            return sourceGain * gain * attenuation;
         }
     }
 
@@ -181,10 +194,10 @@ public final class ShipSoundClient {
             electric.update(tick, playback, electricThrust, initialized);
             double rcsPower = rcsThrust.thrust / 350;
             rcs.update(tick, playback, rcsThrust.center(), (float) (-0.65 * Math.expm1(-rcsPower)),
-                    Math.min(36, 12 + 8 * Math.sqrt(rcsPower)));
+                    Math.min(36, 12 + 8 * Math.sqrt(rcsPower)), false);
             // The temperature ratio is positive even at ambient temperature.
             float heat = ship.reentryWindward().lengthSquared() == 0 ? 0 : Math.clamp(ship.reentryHeatRatio(), 0, 1);
-            reentry.update(tick, playback, heat > 0 ? design.bounds().getCenter() : Vec3.ZERO, 0.82F * heat, 48);
+            reentry.update(tick, playback, heat > 0 ? design.bounds().getCenter() : Vec3.ZERO, 0.82F * heat, 48, false);
             initialized = true;
         }
 
@@ -229,15 +242,16 @@ public final class ShipSoundClient {
             float gain = (float) -Math.expm1(-Math.sqrt(power));
             double range = Math.min(96, 20 + 24 * Math.sqrt(power));
             boolean working = emitter.thrust > 0;
+            Vec3 local = emitter.center();
             if (working && !firing && initialized) {
-                Vec3 position = playback.position(emitter.center());
-                float volume = playback.listener.volume(position, 0.85F * gain * playback.gain, range);
+                Vec3 position = playback.position(local);
+                float volume = playback.volume(local, position, 0.85F * gain, range, true);
                 playback.listener.oneShot(BlockSpaceProgram.SHIP_ENGINE_IGNITE.get(), SoundSource.NEUTRAL,
                         position, volume, playback.pitch);
                 loopStart = tick + IGNITION_LEAD_TICKS;
             }
             firing = working;
-            loop.update(tick, playback, emitter.center(), working && tick >= loopStart ? gain : 0, range);
+            loop.update(tick, playback, local, working && tick >= loopStart ? gain : 0, range, true);
         }
     }
 
@@ -250,7 +264,7 @@ public final class ShipSoundClient {
             this.event = event;
         }
 
-        void update(int tick, Playback playback, Vec3 local, float gain, double range) {
+        void update(int tick, Playback playback, Vec3 local, float gain, double range, boolean engine) {
             var listener = playback.listener;
             if (gain <= 0 || playback.gain <= 0) {
                 stop(listener.sounds);
@@ -258,7 +272,7 @@ public final class ShipSoundClient {
             }
             Vec3 position = playback.position(local);
             // OpenAL sets the linear range once. Mix distance here so thrust can change it while the loop plays.
-            float volume = listener.volume(position, gain * playback.gain, range);
+            float volume = playback.volume(local, position, gain, range, engine);
             if (volume <= 0) {
                 stop(listener.sounds);
             } else if (playing != null && listener.sounds.isActive(playing)) {
