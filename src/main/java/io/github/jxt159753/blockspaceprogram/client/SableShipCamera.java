@@ -335,7 +335,7 @@ public final class SableShipCamera {
         return Math.max(-0.75F, amount);
     }
 
-    private static boolean isShipView(CameraType view) {
+    public static boolean isShipView(CameraType view) {
         return view == SableCameraTypes.SUB_LEVEL_VIEW || view == SableCameraTypes.SUB_LEVEL_VIEW_UNLOCKED;
     }
 
