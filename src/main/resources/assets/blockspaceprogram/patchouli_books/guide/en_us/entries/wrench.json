@@ -1,0 +1,61 @@
+{
+  "name": "Ship Wrench",
+  "icon": "blockspaceprogram:ship_assembler",
+  "category": "blockspaceprogram:interface",
+  "sortnum": 8,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Hold the wrench and press and hold $(k:key.blockspaceprogram.ship_wrench). Choose a mode in the outer ring, then a scope in the inner ring when available. Release to save the choice."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Wrench wheel",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/ref_wrench_wheel_en_us.png"
+      ],
+      "border": true,
+      "text": "1 Mode · 2 Scope$(br)3 Colour or direction"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 Build and inspect",
+      "text": "$(bold)Assemble$(reset)$(br)Opens the hull preview or assembles adjoining placed parts.$(br2)$(bold)Inspect$(reset)$(br)Reads count and capacity for the targeted tanks."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 Edit a hull",
+      "text": "$(bold)Shape$(reset)$(br)Changes the outline of the selected tanks.$(br2)$(bold)Paint$(reset)$(br)Applies the colour picked in the center.$(br2)$(bold)Rotate$(reset)$(br)Uses the direction picked in the center."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 Build and move",
+      "text": "$(bold)Extrude$(reset)$(br)Copies a tank layer above or below. Needs a clear layer and materials in Survival.$(br2)$(bold)Carry$(reset)$(br)Picks up an empty ship. Use again to put it down."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 Remove a ship",
+      "text": "$(bold)Dismantle$(reset)$(br)Restores an intact landed hull. Use twice within 3 s to confirm.$(br2)$(bold)Delete$(reset)$(br)Removes the selected ship after two uses within 3 s. Gives no items back."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 Refill",
+      "text": "$(bold)Refuel$(reset)$(br)Refills fuel and power in intact sections after the ship has been still for at least one second. Servers can disable it."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "2 Scope",
+      "text": "$(bold)Block$(reset)$(br)Change just the block you point at.$(br2)$(bold)Layer$(reset)$(br)Change the connected blocks on the same horizontal level.$(br2)$(bold)Group$(reset)$(br)Change connected blocks in the group. Check the outline before use."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 Colour or direction",
+      "text": "Pick the colour in the middle for Paint, or the axis direction for Rotate. Horizontal separator tanks offer Block and Group scopes."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%80%A0%E8%88%B9%E6%89%B3%E6%89%8B#%E7%94%A8%E6%B3%95)Ship Wrench use (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%94%A8%E6%96%B9%E5%9D%97%E9%80%A0%E8%88%B9#%E9%80%A0%E8%88%B9%E6%89%B3%E6%89%8B)Modes and scopes (Simplified Chinese)$(/l)"
+    }
+  ]
+}

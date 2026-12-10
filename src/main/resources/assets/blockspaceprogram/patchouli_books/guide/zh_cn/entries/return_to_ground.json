@@ -1,48 +1,103 @@
 {
   "name": "返回地面",
-  "category": "blockspaceprogram:training",
   "icon": "blockspaceprogram:heat_shield",
+  "category": "blockspaceprogram:training",
   "sortnum": 5,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "按 $(k:key.blockspaceprogram.orbital_map) 打开地图。点击青线上的 Ap 标记，在远点放一个节点。"
+      "text": "$(bold)本章目标$(reset)$(br)降低近点进入大气，让返回舱落地。沿用入轨的飞船，保留隔热罩、伞和座椅各 1 个，上级要有油。无需新部件。"
     },
     {
       "type": "patchouli:text",
-      "title": "降低近点",
-      "text": "在「目标高度」（km）里输入 1.5，点「设定」。「点火后」显示的近点应在大气内。"
+      "title": "找到远点",
+      "text": "按 $(k:key.blockspaceprogram.orbital_map) 打开地图。在青线上找 Ap 远点。"
     },
     {
       "type": "patchouli:text",
-      "title": "在远点点火",
-      "text": "点「自动关」，为该节点开启自动点火。关地图，确认发动机开启。等待飞行仪表显示「已完成」。"
+      "title": "在远点放节点",
+      "text": "点 Ap 标记，节点旁应显示 Ap。在这里逆向减速，会压低轨道另一头的近点。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "输入目标高度",
+      "text": "在「目标高度」（km）输入 1.5。它低于 4 km 的大气顶，返航轨迹比直接瞄向地表平缓。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "核对预报",
+      "text": "点「设定」。「点火后」的近点应约为 1.5 km。点火前用这个读数核对。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "开启自动点火",
+      "text": "点「自动关」。确认这个节点显示「自动开」。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "等待机动完成",
+      "text": "按 $(k:key.blockspaceprogram.orbital_map) 关地图。发动机开关应打开。看对准标记和点火倒计时，显示「已完成」时节流为 0%。"
     },
     {
       "type": "patchouli:text",
       "title": "核对再入轨迹",
-      "text": "按 $(k:key.blockspaceprogram.orbital_map) 打开地图。确认飞船的近点低于 4,000 m 大气顶。"
+      "text": "按 $(k:key.blockspaceprogram.orbital_map) 打开地图。实测近点要低于 4,000 m。维基的手动点火示例为 1,447 m。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "回到驾驶界面",
+      "text": "按 $(k:key.blockspaceprogram.orbital_map) 关地图。确认节流为 0%。"
     },
     {
       "type": "patchouli:text",
       "title": "分离返回舱",
-      "text": "关地图后按一次 $(k:key.jump)。第 3 级分离发动机段，留下$(l:first_orbit#capsule)$(bold)隔热罩$(/l)$(reset)、$(l:first_rocket#parachute)$(bold)降落伞$(/l)$(reset)和$(l:first_rocket#seat)$(bold)指令舱座椅$(/l)$(reset)。$(br2)再按一次 $(k:key.jump)。第 4 级显示「降落伞 已武装」。"
+      "text": "按一次 $(k:key.jump)。第 3 级抛掉发动机段，留下相连的$(l:first_orbit#capsule)$(bold)隔热罩$(/l)$(reset)、降落伞和座椅。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "武装降落伞",
+      "text": "再按一次 $(k:key.jump)。第 4 级的伞灯转橙黄，表示已武装。"
     },
     {
       "type": "patchouli:text",
       "anchor": "atmosphere",
-      "title": "进入大气",
-      "text": "以「逆向」继续下降。低于 5,000 m 时返回母星维度，罩面迎着来流。$(br2)观察热量百分比。罩面迎风时，热量应低于损坏阈值。"
+      "title": "罩面迎风",
+      "text": "用 $(k:key.blockspaceprogram.cycle_attitude) 选「逆向」。罩面迎着来流，遮住后面的座椅。看模式和热量，下降越过 5,000 m 后会切回母星。"
     },
     {
       "type": "patchouli:text",
-      "title": "观察开伞",
-      "text": "让伞包保持在返回舱质心上方。空气够密且空速降到 250 m/s 以内时，伞开始半开。$(br2)离地高度降到 500 m 或以下时，观察伞是否全开。伞灯转绿。"
+      "title": "观察半开",
+      "text": "减速时保持伞包在返回舱上方。空气够密且空速在 250 m/s 以内时，已武装的伞转橙红，表示半开。"
     },
     {
       "type": "patchouli:text",
-      "title": "触地",
-      "text": "观察下降速度。这个返回舱在平地触地前应降到 4 m/s 以下。$(br2)停稳后按 $(k:key.sneak) 离座。你站在舱外，损坏数为 0。"
+      "title": "观察全开",
+      "text": "看离地高度。半开后降到离地 500 m 或以下时可转为全开，伞灯变绿。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "确认触地",
+      "text": "看垂直速度。本例返回舱在平地触地前的下降速度应低于 4 m/s。确认损坏数仍为 0。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "停稳离座",
+      "text": "停稳后按 $(k:key.sneak)。你站在舱外，座椅应完好。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "出错了？",
+      "text": "$(l:faq_orbit#automatic_burn)自动点火一直等待$(/l)$(br)看对准状态和发动机开关，再确认当前级有燃料。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "出错了？",
+      "text": "$(l:faq_flight#shield_heat)热量一直上升$(/l)$(br)罩边可能露出舱段。把罩面转向来流，继续看热量。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "出错了？",
+      "text": "$(l:faq_flight#chute_armed)伞没有打开$(/l)$(br)伞在等空气更密、速度更低。看空速和离地高度。"
     },
     {
       "type": "patchouli:text",

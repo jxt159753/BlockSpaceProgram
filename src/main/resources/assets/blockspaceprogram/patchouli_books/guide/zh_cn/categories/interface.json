@@ -1,0 +1,6 @@
+{
+  "name": "界面速查",
+  "description": "查仪表、地图和组装界面的读数。",
+  "icon": "minecraft:spyglass",
+  "sortnum": 3
+}

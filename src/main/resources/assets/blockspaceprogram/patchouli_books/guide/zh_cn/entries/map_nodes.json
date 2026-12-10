@@ -1,0 +1,56 @@
+{
+  "name": "轨道地图：机动节点",
+  "icon": "minecraft:filled_map",
+  "category": "blockspaceprogram:interface",
+  "sortnum": 6,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在计划点火的位置放节点。点编号菱形或列表行选中它。金色预报轨迹表示点火后的去向。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "节点与手柄",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/ref_map_node.png"
+      ],
+      "border": true,
+      "text": "1 节点 · 2 手柄$(br)3 预报和设置"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 放置或吸附",
+      "text": "点轨迹放节点。遇到可吸附的 Ap、Pe、AN 或 DN，标记有亮环。点击标记，或把节点拖到标记上。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "2 拖动三色手柄",
+      "text": "绿沿飞行方向加减速，紫改轨道面，青在轨道面内横向调整。需要精确数值时可在面板以 m/s 输入。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 看点火后读数",
+      "text": "看所选节点的预计远点、近点、撞击或逃逸。面板还会估算点火时长和可用 Δv，预算变红表示不足。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 设定目标高度",
+      "text": "输入以 km 为单位的高度，点「设定」。高于节点就设远点，低于节点就设近点。核对「点火后」。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 圆化",
+      "text": "在想保持的远点或近点放一个节点。选中后点「圆化」。预报远点和近点应接近该高度。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 自动点火",
+      "text": "点「自动关」启用。驾驶员入座且发动机打开时，飞船会在计划时刻附近对准并点火。显示「已完成」后核对实际轨道。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "维基",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%BD%A8%E9%81%93%E5%9C%B0%E5%9B%BE%E4%B8%8E%E6%9C%BA%E5%8A%A8#%E6%9F%A5%E7%9C%8B%E8%BD%A8%E9%81%93%E5%92%8C%E6%94%BE%E7%BD%AE%E8%8A%82%E7%82%B9)放置和拖动节点$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%BD%A8%E9%81%93%E5%9C%B0%E5%9B%BE%E4%B8%8E%E6%9C%BA%E5%8A%A8#%E6%8C%89%E9%AB%98%E5%BA%A6%E8%A7%84%E5%88%92)按高度规划$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%BD%A8%E9%81%93%E5%9C%B0%E5%9B%BE%E4%B8%8E%E6%9C%BA%E5%8A%A8#%E5%88%B0%E8%8A%82%E7%82%B9%E6%80%8E%E6%A0%B7%E7%82%B9%E7%81%AB)到节点怎样点火$(/l)"
+    }
+  ]
+}

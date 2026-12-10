@@ -1,44 +1,62 @@
 {
   "name": "驾驶飞船",
-  "category": "blockspaceprogram:training",
   "icon": "blockspaceprogram:command_seat",
+  "category": "blockspaceprogram:training",
   "sortnum": 2,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "在船外空手对$(l:first_rocket#tank)$(bold)燃料储箱$(/l)$(reset)按 $(k:key.use) 登船。右下角会显示飞行仪表。"
-    },
-    {
-      "type": "patchouli:image",
-      "title": "飞行仪表",
-      "images": [
-        "blockspaceprogram:textures/gui/guide/instruments.png"
-      ],
-      "border": true,
-      "text": "三根竖条从左到右是节流、燃料和电量。"
-    },
-    {
-      "type": "patchouli:image",
-      "title": "姿态球",
-      "images": [
-        "blockspaceprogram:textures/gui/guide/attitude.png"
-      ],
-      "border": true,
-      "text": "琥珀色准星指向船头，地平线穿过准星时船头放平。"
-    },
-    {
-      "type": "patchouli:image",
-      "title": "分级面板",
-      "images": [
-        "blockspaceprogram:textures/gui/guide/staging.png"
-      ],
-      "border": true,
-      "text": "亮色块标出当前级。"
+      "text": "$(bold)本章目标$(reset)$(br)用一次短飞练习转向和刹转。复用第一枚火箭，座椅和伞各 1。飞过就先拆回并重新组装，让分级回到第 1 级。无需新部件。"
     },
     {
       "type": "patchouli:text",
-      "title": "转动船头",
-      "text": "用 $(k:key.blockspaceprogram.cycle_attitude) 轮盘选择「保持航向」。火箭会保持当前姿态。$(br2)点按 $(k:key.forward) 或 $(k:key.back)。船头俯仰，随后停在新角度。"
+      "title": "登船",
+      "text": "空手对船体按 $(k:key.use)。飞行仪表应出现。各项读数见$(l:flight_instruments)飞行仪表$(/l)。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "保持竖直",
+      "text": "起飞前用 $(k:key.blockspaceprogram.cycle_attitude) 选「保持航向」。飞控记住此时的竖直姿态，让推力继续向上。看仪表确认模式。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "离台",
+      "text": "按$(l:first_rocket#fly)第一枚火箭$(/l)的方法，用约 35% 节流起飞。离地高度和垂直速度会上升。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "收油滑行",
+      "text": "按 $(k:key.blockspaceprogram.cutoff)，确认节流为 0%。滑行时练转向，避免主发动机把船往侧面推。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "试着俯仰",
+      "text": "点按 $(k:key.forward) 或 $(k:key.back)。俯仰角变化后停在新角度。标记说明见$(l:attitude)姿态球与姿态模式$(/l)。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "扶正船头",
+      "text": "点按反向俯仰键，让俯仰回到约 +90°。开伞前让伞包回到船体上方。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "武装降落伞",
+      "text": "节流为 0% 时按一次 $(k:key.jump)。亮色行进入第 2 级。详见$(l:staging)分级面板$(/l)。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "落地离座",
+      "text": "速度降到 0.5 m/s 或以下、伞灯熄灭后按 $(k:key.sneak)。确认自己站在船外。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "出错了？",
+      "text": "$(l:faq_build#boarding)右击后没有入座$(/l)$(br)门或按钮会先执行自己的操作。换一块普通船体方块，空手右击。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "出错了？",
+      "text": "$(l:faq_flight#turning)船头一直转$(/l)$(br)手动模式保持惯性自转。可在轮盘选「消除旋转」或「保持航向」。"
     },
     {
       "type": "patchouli:text",

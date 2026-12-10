@@ -1,0 +1,41 @@
+{
+  "name": "Flight Problems",
+  "icon": "blockspaceprogram:parachute",
+  "category": "blockspaceprogram:troubleshooting",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Check your throttle, active stage and vertical speed before diagnosing a takeoff or landing."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "no_liftoff",
+      "title": "No liftoff",
+      "text": "Throttle rises but the ship stays on the pad.$(br2)The engine switch may be off, thrust may point sideways, or thrust-to-weight may be below 1.$(br2)Use $(k:key.blockspaceprogram.toggle_engines) if off. Check for upward thrust. Reduce mass or add upward thrust if needed."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "turning",
+      "title": "The ship spins",
+      "text": "The nose keeps turning after you release the keys.$(br2)Manual preserves spin.$(br2)Use $(k:key.blockspaceprogram.cycle_attitude) to select Kill rotation, or select Hold heading and correct the nose."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "chute_armed",
+      "title": "Chute stays armed",
+      "text": "The stage changed but the chute stays armed.$(br2)It needs dense enough air and sufficiently low airspeed. The Moon is a vacuum.$(br2)Slow down and watch for semi-open in the home planet’s air. Use engines to land on the Moon."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "shield_heat",
+      "title": "Heat keeps rising",
+      "text": "Heat rises during atmospheric entry.$(br2)An angled shield can leave the capsule exposed.$(br2)On the training capsule, select Retrograde with $(k:key.blockspaceprogram.cycle_attitude) so the shield faces the airflow."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98)Troubleshooting (Simplified Chinese)$(/l)"
+    }
+  ]
+}

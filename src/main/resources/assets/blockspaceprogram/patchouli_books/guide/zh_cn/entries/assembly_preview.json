@@ -1,0 +1,51 @@
+{
+  "name": "组装预览",
+  "icon": "blockspaceprogram:assembly_table",
+  "category": "blockspaceprogram:interface",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "组装前核对质量、燃料、段间切口和点火顺序。装配台也提供每级估算。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "船体组装预览",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/ref_assembly.png"
+      ],
+      "border": true,
+      "text": "1 合计 · 2 切口$(br)3 动作 · 4 诊断"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 质量和燃料",
+      "text": "摘要显示满油质量和燃料容量，可用来核对装载。分级以满油、满电和真空效率估算。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "2 分离面颜色",
+      "text": "青色是有效切口，金色是指针指向的切口。橙色可能是旁路分离面。红色标出错误，例如断开的船体。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 调整分级",
+      "text": "点 + 加一级，拖动点火、分离或武装伞到目标行。鼠标指向分离动作时，可看到亮起的切口和将脱离的部分。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 每级性能",
+      "text": "Δv 表示该级还能改变多少速度。推重比低于 1 时，满载的该级无法从母星地面起飞。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "4 常见警告",
+      "text": "用诊断箭头和「定位」查看问题。检查喷口垫块、连着橙色切口两侧的方块，以及缺失的座椅或无人核心。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "维基",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%94%A8%E6%96%B9%E5%9D%97%E9%80%A0%E8%88%B9#%E7%9C%8B%E9%A2%84%E8%A7%88%E5%92%8C%E8%B0%83%E6%95%B4%E5%88%86%E7%BA%A7)看预览和调整分级$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%A3%85%E9%85%8D%E5%8F%B0%E4%B8%8E%E8%93%9D%E5%9B%BE#%E5%9C%A8%E8%A3%85%E9%85%8D%E5%8F%B0%E9%80%A0%E4%B8%A4%E7%BA%A7%E7%81%AB%E7%AE%AD)在装配台造两级火箭$(/l)"
+    }
+  ]
+}

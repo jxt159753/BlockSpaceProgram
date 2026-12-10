@@ -1,0 +1,59 @@
+{
+  "name": "轨道与地图",
+  "icon": "minecraft:filled_map",
+  "category": "blockspaceprogram:troubleshooting",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "看青色的当前轨迹，再对照计划点火的预报。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "warp_unavailable",
+      "title": "时间加速不起作用",
+      "text": "倍率不变或升不到下一档。$(br2)专用服和开放联机只用 1 倍，近地飞行限 4 倍。原版刻冻结或冲刺也会挡住加速。$(br2)先结束冻结、冲刺。单人存档入轨后收油再升档，实际倍率掉下去时可降一档。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "low_apoapsis",
+      "title": "远点不足 6,000 m",
+      "text": "预报远点未过上升交接线。$(br2)下级太早收油，垂直速度不足。$(br2)仍在上升且下级有油时，关地图补推。远点够高后再收油。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "surface_contact",
+      "title": "在太空仍显示表面接触",
+      "text": "飞船已经进入轨道空间，地图仍显示表面接触。$(br2)青线低处会碰到地面。$(br2)滑到远点附近顺向点火。看轨道闭合、近点越过下降交接线。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "execute_node",
+      "title": "怎样执行机动节点",
+      "text": "节点已放好，轨迹还只是预报。$(br2)计划好的机动需要点火。$(br2)用 $(k:key.blockspaceprogram.cycle_throttle) 选机动节流，到点按 $(k:key.blockspaceprogram.throttle_up) 或开启「自动」。轨道数据中的无人船由管理员点「执行」。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "automatic_burn",
+      "title": "自动机动后点不着火",
+      "text": "仪表显示等待对准、无可用推力或已取消点火。$(br2)当前级可能没油电或推力，或节点引导中断。$(br2)确认发动机、油电和对准状态。下一级有推力可分级。按 $(k:key.blockspaceprogram.throttle_up) 恢复点火或手动加推。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "no_transfer",
+      "title": "霍曼转移按钮置灰",
+      "text": "规划按钮无法放节点。$(br2)两条轨道要接近圆形，相对倾角不超过 1°。$(br2)看悬停提示。需要时先圆化或匹配轨道面再试，也可手动放节点。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "no_capture",
+      "title": "青线没有绕月闭合",
+      "text": "青线飞过卫星后仍敞开。$(br2)速度太快，飞船还会离开卫星影响球。$(br2)在卫星近点附近逆向减速。看青线闭合且留在月面以上。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "维基",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98)常见问题$(/l)"
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "name": "Throttle & Modes",
+  "icon": "minecraft:lever",
+  "category": "blockspaceprogram:interface",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Hold $(k:key.blockspaceprogram.cycle_throttle), point at a mode and release. Grey modes are unavailable. The current setting appears on the HUD."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Throttle wheel",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/ref_throttle_wheel_en_us.png"
+      ],
+      "border": true,
+      "text": "1–4 See the modes on the following pages."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Tap or hold",
+      "text": "Tap $(k:key.blockspaceprogram.throttle_up) or $(k:key.blockspaceprogram.throttle_down) to change manual throttle by one percentage point. Holding the key starts continuous change after a short delay."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stop thrust",
+      "text": "$(k:key.blockspaceprogram.toggle_engines) disables or enables the main engines and preserves the setting. $(k:key.blockspaceprogram.cutoff) sets throttle to 0%, returns to Manual and cancels auto ignition."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Manual and speed",
+      "text": "$(bold)1 Manual$(reset)$(br)Adjust throttle directly. Use it for launch or a short burst.$(br2)$(bold)2 Vertical speed$(reset)$(br)Capture the current climb or descent rate. Use it to ease down toward a landing."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Ratio and node",
+      "text": "$(bold)3 Thrust-to-weight$(reset)$(br)Hold the current thrust relative to weight as fuel is used.$(br2)$(bold)4 Maneuver$(reset)$(br)Follow node guidance and cut thrust at completion. Use for planned burns."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Override temporarily",
+      "text": "Hold $(k:key.blockspaceprogram.throttle_up) or $(k:key.blockspaceprogram.throttle_down) to take over in an automatic mode. Release to let the controller resume. Use $(k:key.blockspaceprogram.cutoff) to leave the mode."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9#%E8%AE%A9%E8%88%B9%E5%A4%B4%E6%8C%87%E5%90%91%E5%93%AA%E9%87%8C)Flight control modes (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9#%E5%9D%90%E8%BF%9B%E9%A9%BE%E9%A9%B6%E4%BD%8D)Engine and cutoff controls (Simplified Chinese)$(/l)"
+    }
+  ]
+}

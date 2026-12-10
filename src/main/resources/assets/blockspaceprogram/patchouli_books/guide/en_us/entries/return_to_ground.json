@@ -1,48 +1,103 @@
 {
   "name": "Return to the Ground",
-  "category": "blockspaceprogram:training",
   "icon": "blockspaceprogram:heat_shield",
+  "category": "blockspaceprogram:training",
   "sortnum": 5,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Open the map with $(k:key.blockspaceprogram.orbital_map). Click Ap on your orbit to place a node at apoapsis."
+      "text": "$(bold)Chapter goal$(reset)$(br)Lower Pe into the air, then land the capsule. Use the ship from First Orbit with one heat shield, one chute, one seat and fuel in the upper stage. No new parts."
     },
     {
       "type": "patchouli:text",
-      "title": "Push Periapsis Down",
-      "text": "Enter 1.5 in Target altitude (km) and click Set. After burn shows a periapsis inside the atmosphere."
+      "title": "Find Ap",
+      "text": "Open the map with $(k:key.blockspaceprogram.orbital_map). Find the Ap marker on the cyan orbit."
     },
     {
       "type": "patchouli:text",
-      "title": "Burn at Apoapsis",
-      "text": "Click Auto off to turn on automatic ignition for the node. Close the map with the engines on. Wait for the flight instruments to report that the burn is complete."
+      "title": "Place a node at Ap",
+      "text": "Click the Ap marker. The node label shows Ap. Slowing down here lowers the opposite, low side of the orbit."
     },
     {
       "type": "patchouli:text",
-      "title": "Check the Reentry Path",
-      "text": "Open the map with $(k:key.blockspaceprogram.orbital_map). Check that the ship's periapsis is below the 4,000 m atmosphere top."
+      "title": "Enter the target",
+      "text": "Enter 1.5 in Target altitude, in km. It is below the 4 km atmosphere top and gives a shallower path than aiming at the surface."
     },
     {
       "type": "patchouli:text",
-      "title": "Release the Capsule",
-      "text": "After closing the map, press $(k:key.jump) once. Stage 3 leaves the $(l:first_orbit#capsule)$(bold)Heat Shield$(/l)$(reset), $(l:first_rocket#parachute)$(bold)Parachute$(/l)$(reset) and $(l:first_rocket#seat)$(bold)Command Seat$(/l)$(reset) together.$(br2)Press $(k:key.jump) once more. Stage 4 reports that the parachute is armed."
+      "title": "Check the prediction",
+      "text": "Click Set. Look for Pe near 1.5 km under After burn. Use the predicted number before committing."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Enable auto ignition",
+      "text": "Click Auto off. It changes to Auto on for this node."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wait for the burn",
+      "text": "Close the map with $(k:key.blockspaceprogram.orbital_map). With the engine switch on, watch the alignment marker and burn countdown. At Complete, throttle is 0%."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Confirm reentry",
+      "text": "Open the map with $(k:key.blockspaceprogram.orbital_map). The actual Pe must be below 4,000 m. The Wiki example had Pe 1,447 m after a manual burn."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Return to flight",
+      "text": "Close the map with $(k:key.blockspaceprogram.orbital_map). Check throttle is at 0%."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Separate the capsule",
+      "text": "Press $(k:key.jump) once. Stage 3 drops the engine section. The $(l:first_orbit#capsule)$(bold)heat shield$(/l)$(reset), chute and seat stay together."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Arm the parachute",
+      "text": "Press $(k:key.jump) once more. Stage 4 lights the amber armed-chute icon."
     },
     {
       "type": "patchouli:text",
       "anchor": "atmosphere",
-      "title": "Enter the Atmosphere",
-      "text": "Hold Retrograde as you descend. Below 5,000 m you return to the home dimension with the shield facing the airflow.$(br2)Watch the heat percentage. With the shield facing forward, it should stay below the damage threshold."
+      "title": "Aim the heat shield",
+      "text": "Use $(k:key.blockspaceprogram.cycle_attitude) to select Retrograde. The capsule base faces the oncoming air and covers the seat from heating. Check the mode and heat. Below 5 km you return to the planet."
     },
     {
       "type": "patchouli:text",
-      "title": "Watch the Chute Open",
-      "text": "Keep the parachute above the capsule’s center of mass. It starts to open in dense air below 250 m/s.$(br2)Watch for full deployment at 500 m above ground or lower. The light turns green."
+      "title": "Watch for half-open",
+      "text": "Keep the pack above the capsule while it slows. In dense enough air and below 250 m/s, the armed chute goes orange (semi-open)."
     },
     {
       "type": "patchouli:text",
-      "title": "Touch Down",
-      "text": "Watch the descent speed. For this capsule, aim for below 4 m/s on flat ground.$(br2)When the capsule stops, press $(k:key.sneak). You are outside and the damage count is zero."
+      "title": "Watch for full opening",
+      "text": "Watch height above ground. At 500 m or less after partial opening the chute can open fully. The light goes green."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Check touchdown",
+      "text": "Watch vertical speed. On level ground the example capsule slowed below 4 m/s before touchdown. Check that the damage count stays at zero."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Leave the seat",
+      "text": "After the capsule settles, press $(k:key.sneak). You stand outside with the seat intact."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stuck?",
+      "text": "$(l:faq_orbit#automatic_burn)Auto ignition waits$(/l)$(br)Check alignment, the engine switch, and that the selected stage has fuel."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stuck?",
+      "text": "$(l:faq_flight#shield_heat)Heat keeps rising$(/l)$(br)An uncovered side can heat up. Turn the shield into the airflow and watch the heat readout."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stuck?",
+      "text": "$(l:faq_flight#chute_armed)Chute won’t open$(/l)$(br)It waits for denser air and lower speed. Watch airspeed and height above ground."
     },
     {
       "type": "patchouli:text",

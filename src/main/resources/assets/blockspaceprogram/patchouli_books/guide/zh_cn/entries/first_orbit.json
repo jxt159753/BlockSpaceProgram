@@ -1,78 +1,143 @@
 {
   "name": "第一次入轨",
+  "icon": "minecraft:ender_eye",
   "category": "blockspaceprogram:training",
-  "icon": "minecraft:spyglass",
   "sortnum": 4,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "选超平坦存档的赤道附近起飞（Z 约为 0）。$(br2)把$(l:two_stage)两级火箭$(/l)的下级改为 10 块$(l:first_rocket#tank)$(bold)燃料储箱$(/l)$(reset)，上级改为 6 块。两级喷口仍朝下。"
+      "text": "$(bold)本章目标$(reset)$(br)从垂直爬升转成闭合轨道。沿用两级火箭，储箱增至 16 块，再加分离接口、隔热罩和伞各 1 个。在 Z 约为 0 的平地起飞。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "加长两级储箱",
+      "text": "照$(l:two_stage)两级火箭$(/l)搭一格宽的主轴。下级 10 块储箱，上级 6 块，两个喷口朝下。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "加返回舱分离面",
+      "text": "在上级储箱顶面放第 2 个$(l:two_stage#separator)$(bold)分离接口方块$(/l)$(reset)，红面朝上。"
     },
     {
       "type": "patchouli:text",
       "anchor": "capsule",
       "title": "制作返回舱",
-      "text": "在上级储箱顶上放第二块$(l:two_stage#separator)$(bold)分离接口方块$(/l)$(reset)，红面朝上。$(br2)在分离器上装一块$(l:first_orbit#capsule)$(bold)隔热罩$(/l)$(reset)，它是返回舱的底面。"
+      "text": "在分离器上放$(l:first_orbit#capsule)$(bold)隔热罩$(/l)$(reset)。分离后它是返回舱露出的底面。"
     },
     {
       "type": "patchouli:text",
-      "title": "完成返回舱",
-      "text": "在隔热罩上装$(l:first_rocket#parachute)$(bold)降落伞$(/l)$(reset)，把伞包留在罩面上方。$(br2)在伞包上放$(l:first_rocket#seat)$(bold)指令舱座椅$(/l)$(reset)，留空上方。"
+      "title": "安装返回伞",
+      "text": "把降落伞装在隔热罩上。伞包应位于罩面上方。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "安装返回舱座椅",
+      "text": "把座椅放到伞包上。确认座椅上方留空。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "核对组装预览",
+      "text": "用扳手的「组装」模式按 $(k:key.use)。预览应有 25 个方块、3 个船体节点、满油 1,651 kg、燃料 800 kg。"
     },
     {
       "type": "patchouli:text",
       "title": "核对四级动作",
-      "text": "用$(l:first_rocket#wrench)$(bold)造船扳手$(/l)$(reset)的「组装」模式使用储箱。预览显示 3 个船体节点、800 kg 燃料。$(br2)核对四级依次为下级点火、分离下级并点燃上级、分离返回舱、武装伞。"
+      "text": "看右侧分级。依次为下级点火、分离下级并点燃上级、分离返回舱、武装伞。"
     },
     {
       "type": "patchouli:text",
-      "title": "组装登船",
-      "text": "点击「组装成飞船」。预览关闭。$(br2)在船外空手对船体按 $(k:key.use)。坐进座位后，飞行仪表会出现。"
+      "title": "组装",
+      "text": "点「组装成飞船」。火箭落到台面。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "登船",
+      "text": "空手对船体按 $(k:key.use)。看分级面板的总油量 800 kg。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "保持竖直",
+      "text": "竖直时用 $(k:key.blockspaceprogram.cycle_attitude) 选「保持航向」。仪表应显示该模式，俯仰约 +90°。"
     },
     {
       "type": "patchouli:text",
       "title": "垂直爬升",
-      "text": "用 $(k:key.blockspaceprogram.cycle_attitude) 轮盘选择「保持航向」。火箭会保持当前姿态。$(br2)发动机打开时按住 $(k:key.blockspaceprogram.throttle_up) 到 100%。火箭爬升，燃料从 800 kg 开始下降。"
+      "text": "发动机打开时按住 $(k:key.blockspaceprogram.throttle_up) 到 100%。海拔上升，燃料从 800 kg 下降。"
     },
     {
       "type": "patchouli:text",
       "title": "关机滑行",
-      "text": "全船燃料剩约 400 kg 时按 $(k:key.blockspaceprogram.cutoff)。节流回到 0%。$(br2)按 $(k:key.blockspaceprogram.orbital_map) 打开地图。青线仍落回地表，示例的远点约 13.6 km。"
+      "text": "全船燃料剩约 400 kg 时按 $(k:key.blockspaceprogram.cutoff)。节流为 0%，垂直速度仍为正。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "看滑行轨迹",
+      "text": "按 $(k:key.blockspaceprogram.orbital_map) 看地图。两次试飞的远点约 13–17 km，青线仍落回地面。只往上飞还会掉回来，入轨需要横向速度。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "回到驾驶界面",
+      "text": "再按 $(k:key.blockspaceprogram.orbital_map) 关地图。确认节流仍是 0%。"
     },
     {
       "type": "patchouli:text",
       "title": "分离下级",
-      "text": "按 $(k:key.blockspaceprogram.orbital_map) 关闭地图，回到驾驶界面。$(br2)按一次 $(k:key.jump) 抛下级。上级有 300 kg 燃料，节流是 0%。"
+      "text": "滑行时按一次 $(k:key.jump)。第 2 级带走 300 kg 燃料。海拔越过 6,000 m 时会进入轨道空间。"
     },
     {
       "type": "patchouli:text",
-      "title": "转向地平线",
-      "text": "穿过 6,000 m 进入轨道空间后，用 $(k:key.blockspaceprogram.cycle_attitude) 轮盘选「顺向」。接近远点时，船头逐渐转向地平线。"
+      "title": "转向顺向",
+      "text": "进入轨道空间后用 $(k:key.blockspaceprogram.cycle_attitude) 选「顺向」。赤道附近有母星自转带来的向东速度。垂直速度降低时，船头逐渐转平。"
     },
     {
       "type": "patchouli:text",
-      "title": "接近远点",
-      "text": "上升时按 $(k:key.blockspaceprogram.orbital_map) 打开地图。等当前高度与远点只差几十米。$(br2)仍在上升时按 $(k:key.blockspaceprogram.orbital_map) 关地图。船头应接近水平。"
+      "title": "找远点",
+      "text": "按 $(k:key.blockspaceprogram.orbital_map) 打开地图。比较当前高度和远点，等到只差几十米且仍在上升。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "回到飞控",
+      "text": "按 $(k:key.blockspaceprogram.orbital_map) 关地图。船头应已接近水平。"
     },
     {
       "type": "patchouli:text",
       "title": "横向加速",
-      "text": "按住 $(k:key.blockspaceprogram.throttle_up) 加到满推。近点会从地表以下抬起来。$(br2)近点越过约 8 km 时按 $(k:key.blockspaceprogram.cutoff)，节流归零。"
+      "text": "按住 $(k:key.blockspaceprogram.throttle_up) 加到满推。在远点横向加速会抬高轨道的另一头。看近点从地表以下升起来，接近目标时减小节流。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "停止加速",
+      "text": "近点越过约 8 km 时按 $(k:key.blockspaceprogram.cutoff)。节流归零。近点须高过 5,000 m，否则下降时会切回近地飞行。"
     },
     {
       "type": "patchouli:text",
       "title": "确认入轨",
-      "text": "按 $(k:key.blockspaceprogram.orbital_map) 打开地图。青线应闭合。近点既要高于大气，也要高于 5,000 m 下降交接线。"
+      "text": "按 $(k:key.blockspaceprogram.orbital_map) 打开地图。看青线闭合且有周期。本次专用服实测近点 14.8 km、远点 35.5 km，剩油约 175 kg。"
     },
     {
       "type": "patchouli:text",
       "title": "设定新远点",
-      "text": "想升高轨道时，在青线上放一个节点。在「节点」一节输入以 km 为单位的目标高度，点「设定」。在「点火后」查看新的远点。"
+      "text": "练习规划时，可在青线上放节点。输入以 km 为单位的目标高度，点「设定」。在「点火后」看新远点。"
     },
     {
       "type": "patchouli:text",
       "title": "在远点圆化",
-      "text": "在预报轨道的 Ap 标记上再放一个节点。选中它，点「圆化」。$(br2)「点火后」显示的近点和远点都在这个节点的高度。"
+      "text": "在预报轨道的 Ap 上放第 2 个节点。选中后点「圆化」。「点火后」的近点、远点都应在节点高度。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "删除练习节点",
+      "text": "返航训练前，在列表删除这两个练习节点。青色轨迹应保持原样。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "出错了？",
+      "text": "$(l:faq_orbit#low_apoapsis)远点低于 6,000 m$(/l)$(br)爬升不足。若仍在上升且下级有油，关地图补推。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "出错了？",
+      "text": "$(l:faq_orbit#surface_contact)地图显示表面接触$(/l)$(br)轨道低处仍撞地。靠近远点时顺向点火抬高近点。"
     },
     {
       "type": "patchouli:text",

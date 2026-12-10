@@ -1,0 +1,61 @@
+{
+  "name": "造船扳手",
+  "icon": "blockspaceprogram:ship_assembler",
+  "category": "blockspaceprogram:interface",
+  "sortnum": 8,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "手持扳手，按住 $(k:key.blockspaceprogram.ship_wrench)。外圈选模式，内圈选可用范围。松开后保存。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "扳手轮盘",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/ref_wrench_wheel.png"
+      ],
+      "border": true,
+      "text": "1 模式 · 2 修改范围$(br)3 颜色或方向"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 组装和查看",
+      "text": "$(bold)组装$(reset)$(br)打开方块船体预览，或在原位组装已摆零件。$(br2)$(bold)查看$(reset)$(br)查看选中储箱的数量和容量。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 改方块船体",
+      "text": "$(bold)外形$(reset)$(br)切换选中储箱的外形。$(br2)$(bold)涂装$(reset)$(br)用轮盘中央选中的颜色给选区涂装。$(br2)$(bold)旋转$(reset)$(br)用轮盘中央选中的方向旋转选区。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 铺层和搬运",
+      "text": "$(bold)铺层$(reset)$(br)在上方或下方复制一层储箱。目标层要空，生存模式还要备齐材料。$(br2)$(bold)搬运$(reset)$(br)抓起无人乘坐的船，再用一次将它放下。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 回收和删除",
+      "text": "$(bold)拆回$(reset)$(br)把停稳船上的完好段拆回。3 秒内使用两次确认。$(br2)$(bold)删除$(reset)$(br)3 秒内使用两次可删除所选飞船。不会返还物品。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 加满油电",
+      "text": "$(bold)加满$(reset)$(br)飞船静止至少 1 秒后，为完好段加满燃料和电量。服务器可关闭。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "2 范围",
+      "text": "$(bold)单块$(reset)$(br)只改指向的一块。$(br2)$(bold)一层$(reset)$(br)改同一水平面上连在一起的方块。$(br2)$(bold)整组$(reset)$(br)改同组相连的方块。使用前可核对轮廓。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 颜色和方向",
+      "text": "涂装时在中央选颜色，旋转时在中央选方向。横向分离储箱只提供单块和整组两个范围。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "维基",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%80%A0%E8%88%B9%E6%89%B3%E6%89%8B#%E7%94%A8%E6%B3%95)造船扳手用法$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%94%A8%E6%96%B9%E5%9D%97%E9%80%A0%E8%88%B9#%E9%80%A0%E8%88%B9%E6%89%B3%E6%89%8B)模式和范围$(/l)"
+    }
+  ]
+}

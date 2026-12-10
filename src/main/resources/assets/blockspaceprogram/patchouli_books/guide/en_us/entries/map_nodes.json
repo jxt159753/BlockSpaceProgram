@@ -1,0 +1,56 @@
+{
+  "name": "Orbital Map: Nodes",
+  "icon": "minecraft:filled_map",
+  "category": "blockspaceprogram:interface",
+  "sortnum": 6,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Place a node where you intend to fire. Select its numbered diamond or row to see the forecast. Use the gold path to see where the burn takes you."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Node and handles",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/ref_map_node_en_us.png"
+      ],
+      "border": true,
+      "text": "1 Node · 2 Handles$(br)3 Forecast and controls"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 Place or snap",
+      "text": "Click the track to place a node. An Ap, Pe, AN or DN marker shows a bright ring when it can snap. Click the marker or drag the node onto it."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "2 Drag the handles",
+      "text": "Green speeds up or slows down along flight. Purple changes the plane. Cyan shifts sideways within the plane. Adjust the values in the panel in m/s for precise changes."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 Read After burn",
+      "text": "Check predicted Ap, Pe, impact or escape after the selected node. The panel also estimates burn time and available Δv. A red budget indicates a shortfall."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 Set altitude",
+      "text": "Enter the desired altitude in km and click Set. Above the node altitude it targets Ap. Below the node altitude it targets Pe. Check After burn."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 Circularize",
+      "text": "To keep the altitude at an apsis, place or snap a node there. Select it and click Circularize. Predicted Ap and Pe should match that altitude."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 Automatic ignition",
+      "text": "Click Auto off to enable it. With the engines enabled and the pilot in the seat, the ship aligns and burns near the planned time. Verify the actual orbit at Complete."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%BD%A8%E9%81%93%E5%9C%B0%E5%9B%BE%E4%B8%8E%E6%9C%BA%E5%8A%A8#%E6%9F%A5%E7%9C%8B%E8%BD%A8%E9%81%93%E5%92%8C%E6%94%BE%E7%BD%AE%E8%8A%82%E7%82%B9)Place or adjust nodes (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%BD%A8%E9%81%93%E5%9C%B0%E5%9B%BE%E4%B8%8E%E6%9C%BA%E5%8A%A8#%E6%8C%89%E9%AB%98%E5%BA%A6%E8%A7%84%E5%88%92)Plan by altitude (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%BD%A8%E9%81%93%E5%9C%B0%E5%9B%BE%E4%B8%8E%E6%9C%BA%E5%8A%A8#%E5%88%B0%E8%8A%82%E7%82%B9%E6%80%8E%E6%A0%B7%E7%82%B9%E7%81%AB)Execute a node (Simplified Chinese)$(/l)"
+    }
+  ]
+}

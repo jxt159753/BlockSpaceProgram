@@ -1,78 +1,143 @@
 {
   "name": "First Orbit",
+  "icon": "minecraft:ender_eye",
   "category": "blockspaceprogram:training",
-  "icon": "minecraft:spyglass",
   "sortnum": 4,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Start near the equator on a flat world (Z near 0).$(br2)Extend your $(l:two_stage)two-stage rocket$(/l) to 10 $(l:first_rocket#tank)$(bold)Fuel Tanks$(/l)$(reset) below and 6 above. Both engines still point down."
+      "text": "$(bold)Chapter goal$(reset)$(br)Turn a high climb into a closed orbit. Rebuild your two-stage rocket with 16 tanks in all. Add 1 separator, 1 heat shield and 1 chute. Start on flat land near Z = 0."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Resize the stacks",
+      "text": "Rebuild the one-block-wide stack from $(l:two_stage)A Two-Stage Rocket$(/l) with 10 tanks below and 6 above. Keep both outlets facing down."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Separate the capsule",
+      "text": "Place a second $(l:two_stage#separator)$(bold)Separation Interface$(/l)$(reset) on the upper tanks with its red face up."
     },
     {
       "type": "patchouli:text",
       "anchor": "capsule",
-      "title": "Build a Return Capsule",
-      "text": "Put a second $(l:two_stage#separator)$(bold)Separation Interface$(/l)$(reset) above the upper tanks, red face up.$(br2)Add a $(l:first_orbit#capsule)$(bold)Heat Shield$(/l)$(reset) directly above it, at the bottom of the return capsule."
+      "title": "Fit the shield",
+      "text": "Place the $(l:first_orbit#capsule)$(bold)Heat Shield$(/l)$(reset) on that separator. After separation it becomes the capsule’s exposed base."
     },
     {
       "type": "patchouli:text",
-      "title": "Finish the Capsule",
-      "text": "Place a $(l:first_rocket#parachute)$(bold)Parachute$(/l)$(reset) on the shield. The pack sits above the shield.$(br2)Place a $(l:first_rocket#seat)$(bold)Command Seat$(/l)$(reset) above the pack. Keep the top clear."
+      "title": "Fit the parachute",
+      "text": "Place the parachute on the shield. The pack is above the shield."
     },
     {
       "type": "patchouli:text",
-      "title": "Check Four Stages",
-      "text": "Use the $(l:first_rocket#wrench)$(bold)Ship Wrench$(/l)$(reset) in Assemble mode on a tank. The preview shows three nodes and 800 kg of fuel.$(br2)Check the four stages in order. Lower ignition, lower separation and upper ignition, capsule separation, then arm parachute."
+      "title": "Fit the seat",
+      "text": "Place the seat on the chute. Check the seat has empty space above it."
     },
     {
       "type": "patchouli:text",
-      "title": "Assemble and Board",
-      "text": "Click Assemble Ship. The preview closes.$(br2)Use $(k:key.use) on the hull with an empty hand. The flight instruments appear as you take the seat."
+      "title": "Verify the preview",
+      "text": "Use the wrench in Assemble mode with $(k:key.use). Look for 25 blocks, three hull nodes, 1,651 kg wet and 800 kg of fuel."
     },
     {
       "type": "patchouli:text",
-      "title": "Climb Vertically",
-      "text": "Choose Hold heading in the $(k:key.blockspaceprogram.cycle_attitude) wheel. The rocket holds its current orientation.$(br2)Hold $(k:key.blockspaceprogram.throttle_up) to 100% with engines on. The rocket climbs and fuel begins to drop from 800 kg."
+      "title": "Verify four stages",
+      "text": "Read the stage list. It should show lower ignition, lower separation and upper ignition, capsule separation, then arm chute."
     },
     {
       "type": "patchouli:text",
-      "title": "Coast Upward",
-      "text": "At about 400 kg of total fuel, press $(k:key.blockspaceprogram.cutoff). Throttle returns to 0%.$(br2)Open the map with $(k:key.blockspaceprogram.orbital_map). The cyan path still hits the surface. In the example its high point was 13.6 km."
+      "title": "Assemble",
+      "text": "Click Assemble Ship. The rocket settles onto the pad."
     },
     {
       "type": "patchouli:text",
-      "title": "Drop the Lower Stage",
-      "text": "Close the map with $(k:key.blockspaceprogram.orbital_map). The flight instruments return.$(br2)Press $(k:key.jump) once to drop the lower stage. The upper stage has 300 kg of fuel and 0% throttle."
+      "title": "Board",
+      "text": "Use $(k:key.use) on the hull with an empty hand. Look for 800 kg in the staging panel."
     },
     {
       "type": "patchouli:text",
-      "title": "Turn Sideways",
-      "text": "After crossing 6,000 m into orbital space, choose Prograde in the $(k:key.blockspaceprogram.cycle_attitude) wheel. Near apoapsis the nose turns toward the horizon."
+      "title": "Hold vertical",
+      "text": "Use $(k:key.blockspaceprogram.cycle_attitude) to select Hold heading with the rocket upright. The HUD shows the mode and about +90° pitch."
     },
     {
       "type": "patchouli:text",
-      "title": "Approach Apoapsis",
-      "text": "Open the map with $(k:key.blockspaceprogram.orbital_map) as you climb. Wait until your altitude is within tens of meters of apoapsis.$(br2)Close the map with $(k:key.blockspaceprogram.orbital_map) while still climbing. The nose should be nearly level."
+      "title": "Climb on stage 1",
+      "text": "With engines on, hold $(k:key.blockspaceprogram.throttle_up) to 100%. Watch altitude rise and fuel drop from 800 kg."
     },
     {
       "type": "patchouli:text",
-      "title": "Build Sideways Speed",
-      "text": "Hold $(k:key.blockspaceprogram.throttle_up) to full thrust. The periapsis begins to rise from below the surface.$(br2)Press $(k:key.blockspaceprogram.cutoff) once periapsis rises past about 8 km. Throttle returns to zero."
+      "title": "Coast upward",
+      "text": "At about 400 kg total fuel, press $(k:key.blockspaceprogram.cutoff). The throttle goes to 0%. Vertical speed remains positive."
     },
     {
       "type": "patchouli:text",
-      "title": "Confirm Orbit",
-      "text": "Open the map with $(k:key.blockspaceprogram.orbital_map). Look for a closed cyan loop and a periapsis above both the atmosphere and the 5,000 m return boundary."
+      "title": "Check the flight path",
+      "text": "Open the map with $(k:key.blockspaceprogram.orbital_map). Example Ap is 13–17 km, yet the path hits ground. Climbing higher still gives a falling path until you gain sideways speed."
     },
     {
       "type": "patchouli:text",
-      "title": "Set a New Apoapsis",
-      "text": "To plan a higher orbit, place a node on the cyan path. In Nodes, enter a target altitude in km and click Set. Check the new apoapsis under After burn."
+      "title": "Return to the HUD",
+      "text": "Press $(k:key.blockspaceprogram.orbital_map) again. Check that the throttle is still at 0%."
     },
     {
       "type": "patchouli:text",
-      "title": "Circularize",
-      "text": "Place another node on the Ap marker of the predicted orbit. Select that node and click Circularize.$(br2)Its After burn readout shows both apsides at the node's altitude."
+      "title": "Drop the lower stage",
+      "text": "Press $(k:key.jump) once while coasting. Stage 2 retains 300 kg of fuel. Above 6,000 m, watch for the move to orbital space."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Turn toward prograde",
+      "text": "Once in orbital space, use $(k:key.blockspaceprogram.cycle_attitude) to choose Prograde. Near the equator the planet’s spin gives you eastward speed. The nose turns toward the horizon as vertical speed falls."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Find the top",
+      "text": "Open the map with $(k:key.blockspaceprogram.orbital_map). Compare current altitude with Ap. Wait until the difference is only tens of metres and altitude is still rising."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Resume flight control",
+      "text": "Press $(k:key.blockspaceprogram.orbital_map) to close the map. The nose should be nearly level."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Build sideways speed",
+      "text": "Hold $(k:key.blockspaceprogram.throttle_up) to full thrust. A sideways push near Ap lifts the low side of your path. Watch Pe rise from below the surface. Ease off the throttle as Pe approaches the cutoff target."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stop the burn",
+      "text": "When the Pe readout passes about 8 km, press $(k:key.blockspaceprogram.cutoff). The throttle goes to 0%. The low side must stay above 5 km to avoid dropping back into near-ground flight."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Confirm a closed orbit",
+      "text": "Open the map with $(k:key.blockspaceprogram.orbital_map). Look for a closed cyan loop and a period. One test reached Pe 14.8 km and Ap 35.5 km, with about 175 kg of fuel left."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Plan a higher orbit",
+      "text": "To practise planning, place a node on cyan. Enter a target altitude in km and click Set. Check the new Ap under After burn."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Plan a circular orbit",
+      "text": "Place a second node at the predicted Ap. Click Circularize for that node. After burn shows Ap and Pe at the node altitude."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Clear practice nodes",
+      "text": "Delete both practice nodes from the list before the return lesson. The cyan orbit stays unchanged."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stuck?",
+      "text": "$(l:faq_orbit#low_apoapsis)Ap below 6,000 m$(/l)$(br)The climb fell short. If still rising with lower-stage fuel, close the map and add thrust."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stuck?",
+      "text": "$(l:faq_orbit#surface_contact)Map shows surface contact$(/l)$(br)The low side still hits the planet. Burn prograde near Ap to raise Pe."
     },
     {
       "type": "patchouli:text",

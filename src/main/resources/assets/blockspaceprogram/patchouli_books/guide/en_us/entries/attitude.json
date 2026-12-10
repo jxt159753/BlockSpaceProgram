@@ -1,0 +1,95 @@
+{
+  "name": "Attitude & Modes",
+  "icon": "minecraft:observer",
+  "category": "blockspaceprogram:interface",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "The attitude sphere shows where the ship points. Hold $(k:key.blockspaceprogram.cycle_attitude) to see the wheel. Its blue wedge is the current mode. Let go over an available wedge to select it."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Attitude sphere",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/attitude_en_us.png"
+      ],
+      "border": true,
+      "text": "1 Nose · 2 Horizon$(br)3 Angles · 4 Marks"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 Nose and 2 Horizon",
+      "text": "The amber crosshair points forward. Blue is sky and brown is ground. The zenith circle sits in the crosshair when upright. The horizon crosses it when level."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 Attitude angles",
+      "text": "Heading 090° is east. Pitch +90° is straight up. Roll +30° is a 30° bank to the right."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "4 Velocity and plane",
+      "text": "Yellow-green ring with ticks: prograde. Ring with a cross: retrograde. Purple dotted triangle: normal. Purple triangle with outside ticks: anti-normal."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "4 Radial and maneuver",
+      "text": "Cyan ring: outside ticks mean radial out, inside ticks radial in. A blue circle shows the burn direction and turns green when aligned. At the edge, follow the blue arrow to turn."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Attitude wheel",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/ref_attitude_wheel_en_us.png"
+      ],
+      "border": true,
+      "text": "1 Inner ring · 2 Orbit$(br)3 Node and targets"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 Inner ring",
+      "text": "$(bold)Manual$(reset)$(br)Free rotation after release. Use it to steer without holding an angle.$(br2)$(bold)Kill rotation$(reset)$(br)Brakes spin. Use it to settle a tumbling craft."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 Hold an angle",
+      "text": "$(bold)Hold heading$(reset)$(br)Holds the attitude when selected. After steering, it brakes and holds the new angle. Use it before a vertical launch."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "2 Along the path",
+      "text": "$(bold)Prograde$(reset)$(br)Follows velocity. Use it to speed up and raise the other apsis.$(br2)$(bold)Retrograde$(reset)$(br)Opposes velocity. Use it to slow down, capture, or lower the other apsis."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "2 Tilt the orbit",
+      "text": "$(bold)Normal$(reset)$(br)Points perpendicular to the orbit plane. Use it to tilt the plane at a node.$(br2)$(bold)Anti-normal$(reset)$(br)Points the opposite way. Use it to tilt the plane the other way."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "2 Across the path",
+      "text": "$(bold)Radial out$(reset)$(br)Points across velocity in the orbital plane, outwards. Use it to shift the orbit orientation.$(br2)$(bold)Radial in$(reset)$(br)Points inwards across velocity. Use it for the reverse adjustment."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 Planned burns",
+      "text": "$(bold)Maneuver$(reset)$(br)Points along the selected burn. Use it before ignition. $(k:key.blockspaceprogram.align_maneuver) also selects it."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 Relative to a target",
+      "text": "$(bold)Target retrograde$(reset)$(br)Faces opposite relative motion. Use it to brake before docking.$(br2)$(bold)Point at target$(reset)$(br)Faces the target’s position. Use it to aim during approach."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 Docking",
+      "text": "$(bold)Align docking port$(reset)$(br)Turns your port to face the selected partner port. Use it on final approach after choosing a pair of ports."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9#%E8%AE%A9%E8%88%B9%E5%A4%B4%E6%8C%87%E5%90%91%E5%93%AA%E9%87%8C)Attitude modes (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9#%E8%AF%BB%E6%87%82%E5%A7%BF%E6%80%81%E7%90%83)Read the sphere (Simplified Chinese)$(/l)"
+    }
+  ]
+}

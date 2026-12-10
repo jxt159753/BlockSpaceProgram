@@ -1,62 +1,127 @@
 {
-  "name": "Two-Stage Rocket",
-  "category": "blockspaceprogram:training",
+  "name": "A Two-Stage Rocket",
   "icon": "blockspaceprogram:separation_interface",
+  "category": "blockspaceprogram:training",
   "sortnum": 3,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Take a $(l:first_rocket#pad)$(bold)Launch Pad$(/l)$(reset), seven $(l:first_rocket#tank)$(bold)Fuel Tanks$(/l)$(reset), two $(l:first_rocket#chamber)$(bold)Combustion Chambers$(/l)$(reset) and two $(l:first_rocket#nozzle)$(bold)Nozzle Segments$(/l)$(reset).$(br2)Add a $(l:two_stage#separator)$(bold)Separation Interface$(/l)$(reset), a $(l:first_rocket#seat)$(bold)Command Seat$(/l)$(reset), a $(l:first_rocket#wrench)$(bold)Ship Wrench$(/l)$(reset) and temporary $(l:first_rocket#pad_stack)$(bold)Dirt$(/l)$(reset). Check off the parts before building."
+      "text": "$(bold)Chapter goal$(reset)$(br)Build a stack that drops the lower stage before firing the upper one.$(br2)Bring 1 pad, 7 tanks, 2 chambers, 2 nozzles, 1 separator, 1 seat, 1 wrench and 5 dirt for supports."
     },
     {
       "type": "patchouli:image",
-      "title": "Two Stages",
+      "title": "Two-stage layout",
       "images": [
         "blockspaceprogram:textures/gui/guide/two_stage_layout.png"
       ],
       "border": true,
-      "text": "Four tanks below, three above."
+      "text": "Four tanks below the separator, three above."
     },
     {
       "type": "patchouli:text",
-      "title": "Lay the Base",
-      "text": "Place the Launch Pad on level ground.$(br2)Stack three temporary Dirt blocks on top. This leaves room to fit the lower engine."
+      "title": "Place the base",
+      "text": "Place the pad on level ground with space around it."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Raise the support",
+      "text": "Stack 3 dirt blocks at the center of the pad. The lower engine needs its gap."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Build the lower stack",
+      "text": "Stack 4 square tanks on the support. Keep the column one block wide."
     },
     {
       "type": "patchouli:text",
       "anchor": "separator",
-      "title": "Build the Lower Stage",
-      "text": "Stack four square Fuel Tanks on three temporary blocks over the pad. This is the lower stage.$(br2)Place the Separation Interface on top of the lower tanks with its red face up."
+      "title": "Place the separator",
+      "text": "Place the $(l:two_stage#separator)$(bold)Separation Interface$(/l)$(reset) on the lower tanks red side up. The cut must span the contact face. Any block bridging the cut keeps the two stages joined."
     },
     {
       "type": "patchouli:text",
-      "title": "Build the Upper Stage",
-      "text": "Stack three square Fuel Tanks on two temporary blocks above the interface. This is the upper stage.$(br2)Place the Command Seat on top of the upper tanks. Leave room above it."
+      "title": "Raise the top support",
+      "text": "Stack 2 dirt blocks on the separator. They reserve two spaces for the upper engine."
     },
     {
       "type": "patchouli:text",
-      "title": "Fit Both Chambers",
-      "text": "Remove the temporary blocks. The bottom face of each stack of tanks is now exposed.$(br2)Place a Combustion Chamber under each stack. Both outlets face down."
+      "title": "Build the upper stack",
+      "text": "Stack the last 3 square tanks on the upper support."
     },
     {
       "type": "patchouli:text",
-      "title": "Fit Both Nozzles",
-      "text": "Place a Nozzle Segment under each chamber. The bottom nozzle clears the pad by one block.$(br2)Open the preview with $(k:key.use) on a lower tank in Assemble mode. Expect two sections and a cyan separation plane."
+      "title": "Fit the seat",
+      "text": "Place the seat on top of the upper tanks and leave space above it."
     },
     {
       "type": "patchouli:text",
-      "title": "Order the Stages",
-      "text": "Set Stage 1 to Ignite the lower engine. Only that engine is listed in Stage 1.$(br2)Set Stage 2 to Separate the lower stage and Ignite the upper engine. The lower stage clears the upper nozzle when it drops."
+      "title": "Clear both supports",
+      "text": "Break the dirt supports to expose the bottom face of each tank stack."
     },
     {
       "type": "patchouli:text",
-      "title": "Assemble and Board",
-      "text": "Click Assemble Ship. The two stages are now a single flyable rocket.$(br2)Use $(k:key.use) on the hull with an empty hand. The flight instruments appear as you take the seat."
+      "title": "Fit the chambers",
+      "text": "Attach a chamber under each tank stack. Both outlets face down."
     },
     {
       "type": "patchouli:text",
-      "title": "Test Separation",
-      "text": "Hold $(k:key.blockspaceprogram.throttle_up) to about 40%. The rocket rises from the pad.$(br2)Press $(k:key.jump) once a few blocks up. The lower stage drops and the upper engine fires at the same throttle."
+      "title": "Fit the nozzles",
+      "text": "Attach a nozzle under each chamber. One has a block of clearance above the pad. The upper one meets the separator."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Open the preview",
+      "text": "Use the wrench’s Assemble mode on a lower tank with $(k:key.use). Check two segments, one cyan cut and 350 kg of fuel."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Check stage 1",
+      "text": "Put only lower-engine ignition in stage 1. With the interstage shell off, wet mass is 686 kg and stage 1 thrust-to-weight is 5.95."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Check stage 2",
+      "text": "Put lower separation and upper ignition in stage 2. The lower stage drops before the upper engine lights, clearing the exhaust path."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Assemble",
+      "text": "Click Assemble Ship. Both stacks should become one flyable ship."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Board",
+      "text": "Use $(k:key.use) on the hull with an empty hand. The HUD shows stage 1 and 350 kg of fuel."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Lift off",
+      "text": "Hold $(k:key.blockspaceprogram.throttle_up) to about 40% throttle. The pad falls away and vertical speed is positive."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Cut the lower engine",
+      "text": "After gaining a few blocks of height, press $(k:key.blockspaceprogram.cutoff). At 0% you can check separation before giving the upper stage thrust."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Drop the lower stage",
+      "text": "Press $(k:key.jump) once. The lower stage falls away. Stage 2 shows about 150 kg of fuel and the upper nozzle is clear."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fire the upper stage",
+      "text": "Press $(k:key.blockspaceprogram.throttle_up) to add thrust. Check for exhaust from the upper chamber and a dropping fuel readout."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stuck?",
+      "text": "$(l:faq_build#separator_direction)The red face is wrong$(/l)$(br)Normal placement points away from the support. Hold $(k:key.sneak) while placing to reverse the face."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stuck?",
+      "text": "$(l:faq_build#bypassed_cut)The cut is orange$(/l)$(br)A side block bridges the cut. Remove the bridge and check for a cyan cut."
     },
     {
       "type": "patchouli:text",

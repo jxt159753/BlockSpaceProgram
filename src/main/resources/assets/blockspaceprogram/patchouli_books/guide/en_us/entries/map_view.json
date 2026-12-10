@@ -1,0 +1,41 @@
+{
+  "name": "Orbital Map: View",
+  "icon": "minecraft:map",
+  "category": "blockspaceprogram:interface",
+  "sortnum": 5,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Use $(k:key.blockspaceprogram.orbital_map) to open the map. It starts with your ship selected when you are flying. Cyan shows the current prediction for the ship."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "View and markers",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/ref_map_view_en_us.png"
+      ],
+      "border": true,
+      "text": "1 Map · 2 Marks$(br)3 Overview"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 Move the view",
+      "text": "Drag blank space to rotate. Scroll to zoom. Middle-drag to pan. Double-click a body or ship to focus it, or a marker to center it at the same zoom."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "2 Read the markers",
+      "text": "Ap and Pe are the highest and lowest points. AN and DN cross the reference plane going up and down. SOI marks entry or exit from a body’s influence. × marks impact."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 See the full system",
+      "text": "Click Overview to zoom out to the whole system. Hover a marker for its event, altitude or countdown. Use Focus ship to return to your ship."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%BD%A8%E9%81%93%E5%9C%B0%E5%9B%BE%E4%B8%8E%E6%9C%BA%E5%8A%A8#%E6%9F%A5%E7%9C%8B%E8%BD%A8%E9%81%93%E5%92%8C%E6%94%BE%E7%BD%AE%E8%8A%82%E7%82%B9)Map views and markers (Simplified Chinese)$(/l)"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "guide.blockspaceprogram.name": "Spaceflight Guide",
-  "guide.blockspaceprogram.landing_text": "Build your first rocket, fly into orbit, and make a round trip to the Moon. Start with $(l:start)Getting Started$(/l).",
+  "guide.blockspaceprogram.landing_text": "Open Beginner Training and read $(l:start)Getting Started$(/l) first. If you get stuck, check Troubleshooting.",
   "block.blockspaceprogram.solar_panel": "Solar Panel",
   "tooltip.blockspaceprogram.solar_panel": "Generates electricity from sunlight while deployed in flight.",
   "tooltip.blockspaceprogram.solar_panel.usage.1": "Place it with the hinge facing where the wing should extend.",

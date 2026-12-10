@@ -1,0 +1,61 @@
+{
+  "name": "Flight Instruments",
+  "icon": "minecraft:compass",
+  "category": "blockspaceprogram:interface",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Read the lower-right panel while seated. Use the numbered view on the facing page. See $(l:attitude)Attitude Sphere$(/l) for steering marks."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Lower-right panel",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/instruments_en_us.png"
+      ],
+      "border": true,
+      "text": "1 Readings · 2 Bars$(br)3 Status · 4 Modes"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 Flight readings",
+      "text": "Speed is total speed. Horizontal speed shows drift. Vertical speed is positive climbing and negative descending. Altitude is measured from the body’s reference surface. Use height above terrain to land."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 In orbit",
+      "text": "Ap and Pe show the highest and lowest altitude on the orbit. Read the countdowns to time a burn. In an approach, a separate panel shows the target distance and relative speed."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "2 Throttle and fuel",
+      "text": "The left bar gives the requested throttle. Red OFF means the main engines are disabled. The middle bar shows fuel in the least-full firing segment. Under 10% it goes red."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "2 Electric power",
+      "text": "The right bar shows stored power. Under 10% it goes red. Read the watts below it for net power: generation minus consumption."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 Engine and chute",
+      "text": "A red engine lamp means off. A count like 1/3 means one of three ignited, intact engines is enabled. Chute light: dark stowed, amber armed, orange semi-open, green fully open."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 Other status lamps",
+      "text": "The row can show RCS, landing legs and solar panels. Watch the stage number next to it before pressing the stage key."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "4 Modes and heat",
+      "text": "Read the selected attitude, control reference and throttle mode. If a heat warning appears above the bars, its % is the hottest node relative to its limit. Damage figures appear there too."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9#%E7%9C%8B%E5%8F%B3%E4%B8%8B%E8%A7%92%E7%9A%84%E9%A3%9E%E8%A1%8C%E4%BB%AA%E8%A1%A8)Read the flight instruments (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9#%E5%B9%B3%E7%A7%BB%E8%A7%86%E8%A7%92%E5%92%8C%E8%AD%A6%E7%A4%BA)Status and warnings (Simplified Chinese)$(/l)"
+    }
+  ]
+}

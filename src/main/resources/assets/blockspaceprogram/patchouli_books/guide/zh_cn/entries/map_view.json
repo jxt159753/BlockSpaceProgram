@@ -1,0 +1,41 @@
+{
+  "name": "轨道地图：查看",
+  "icon": "minecraft:map",
+  "category": "blockspaceprogram:interface",
+  "sortnum": 5,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "按 $(k:key.blockspaceprogram.orbital_map) 打开地图。驾驶时默认选中本船。青色轨迹显示按当前状态预报的航线。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "视图和标记",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/ref_map_view.png"
+      ],
+      "border": true,
+      "text": "1 地图 · 2 标记$(br)3 总览"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 移动视图",
+      "text": "拖空白处旋转，滚轮缩放，中键拖动平移。双击天体或船聚焦。双击标记可在当前倍率把它移到中央。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "2 读标记",
+      "text": "Ap、Pe 是最高和最低处。AN、DN 分别是向上、向下穿越参考平面的交点。SOI 表示进出影响球，× 表示撞击。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 查看整个天体系统",
+      "text": "点「总览」拉远到整个天体系统。悬停标记可看事件、高度或倒计时。点「聚焦飞船」回到本船。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "维基",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%BD%A8%E9%81%93%E5%9C%B0%E5%9B%BE%E4%B8%8E%E6%9C%BA%E5%8A%A8#%E6%9F%A5%E7%9C%8B%E8%BD%A8%E9%81%93%E5%92%8C%E6%94%BE%E7%BD%AE%E8%8A%82%E7%82%B9)查看轨道和放置节点$(/l)"
+    }
+  ]
+}
