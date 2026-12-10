@@ -12,6 +12,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDockingState.Identity;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDockingState.StageBlock;
 import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
+import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartFixtures;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import io.netty.buffer.Unpooled;
@@ -29,15 +30,20 @@ import java.util.stream.IntStream;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.MappedRegistry;
+import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
@@ -54,12 +60,23 @@ import static org.junit.Assert.*;
 
 public class ShipDockingTest {
     private static final String SAVED_DOCKING = "blockspaceprogram:docking";
+    private static BlockState dockingMarker;
 
     @BeforeClass
     public static void bootstrap() throws ReflectiveOperationException {
         SharedConstants.tryDetectVersion();
         LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
         Bootstrap.bootStrap();
+        if (dockingMarker == null) {
+            var blocks = (MappedRegistry<Block>) BuiltInRegistries.BLOCK;
+            blocks.unfreeze();
+            try {
+                dockingMarker = Registry.register(blocks, "bsp_test:docking_ring",
+                        new PartConnectorBlock(BlockBehaviour.Properties.of(), PartConnector.Kind.DOCKING)).defaultBlockState();
+            } finally {
+                blocks.freeze();
+            }
+        }
         var values = CommentedConfig.inMemory();
         ShipServerConfig.SPEC.correct(values);
         // FML seals the loaded config interface. Supply its in-memory record without starting a game server.
@@ -72,6 +89,67 @@ public class ShipDockingTest {
     @AfterClass
     public static void unloadConfig() {
         ShipServerConfig.SPEC.acceptConfig(null);
+    }
+
+    @Test
+    public void hullRingRotatesWithItsLinkAndRetainsThePassageAfterSerialization() {
+        var primary = ringShip(Direction.EAST, 4);
+        var incoming = ringShip(Direction.NORTH, 4);
+        var first = ShipDocking.openPorts(primary, new BitSet(), Set.of()).getFirst();
+        var second = ShipDocking.openPorts(incoming, new BitSet(), Set.of()).getFirst();
+        assertEquals(new Vec3(1, 2, 2), first.center());
+        assertTrue(ShipDocking.openPorts(primary, bits(0), Set.of()).isEmpty());
+        assertTrue(ShipDocking.openPorts(primary, new BitSet(), Set.of(first.key())).isEmpty());
+
+        var rotation = PartPose.align(Direction.UP, Direction.NORTH, Direction.UP, Direction.WEST);
+        var frame = ShipDocking.capture(first, second, new Quaterniond(PartPose.orientation(rotation)).normalize(),
+                Vec3.ZERO, Vec3.ZERO, new CaptureLimits(0.25, 0.5, 8), true);
+        assertNotNull(frame);
+        var merged = ShipDocking.merge(primary, incoming, frame, first, second);
+        assertNotNull(merged);
+        assertTrue(merged.isValidLayout());
+        assertTrue(ShipDocking.openPorts(merged, new BitSet(), Set.of()).isEmpty());
+        var saved = ShipDesign.FLIGHT_CODEC.encodeStart(NbtOps.INSTANCE, merged).getOrThrow();
+        var loaded = ShipDesign.FLIGHT_CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+        assertEquals(merged, loaded);
+        var rotated = loaded.nodes().getLast();
+        var ring = rotated.hull().summary().dockingPorts().getFirst();
+        assertTrue(ring.hollow());
+        assertEquals(Direction.WEST, ring.normal());
+        assertEquals(rotation.rotate(second.tangent()), ring.tangent());
+        assertEquals(first.center(), rotated.point(ring.center()));
+        assertEquals(ring.center(), loaded.links().getFirst().second().anchor());
+
+        for (var node : loaded.nodes()) {
+            int x = node == rotated ? 1 : 0;
+            assertTrue(node.hull().contains(new BlockPos(x, 0, 0).subtract(node.hullOrigin())));
+            for (int y = 1; y <= 2; y++) {
+                for (int z = 1; z <= 2; z++) {
+                    assertFalse(node.hull().contains(new BlockPos(x, y, z).subtract(node.hullOrigin())));
+                }
+            }
+        }
+        assertEquals(2, ShipDocking.openPorts(loaded.withoutLinks(Set.of(0)), new BitSet(), Set.of()).size());
+    }
+
+    @Test
+    public void hullRingsAndTemplatePortsMatchByEdgeLength() {
+        var ring = ringShip(Direction.EAST, 3);
+        var box = PartFixtures.box(new BlockPos(1, 3, 3));
+        var connector = new PartConnector(PartConnector.Kind.DOCKING, new Vec3(0, 1.5, 1.5), Direction.WEST, 3, 3);
+        var part = new Part(box.size(), box.properties(), box.centerOfMass(), box.inertia(), box.types(), List.of(connector),
+                List.of(), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of());
+        var template = new ShipDesign(List.of(new ShipDesign.Node(part, PartPose.ROOT, -1)), List.of(), 1);
+        var first = ShipDocking.openPorts(ring, new BitSet(), Set.of()).getFirst();
+        var second = ShipDocking.openPorts(template, new BitSet(), Set.of()).getFirst();
+        var limits = new CaptureLimits(0.25, 0.5, 8);
+        var frame = ShipDocking.capture(second, first, new Quaterniond(), Vec3.ZERO, Vec3.ZERO, limits, true);
+        assertNotNull(frame);
+        var merged = ShipDocking.merge(template, ring, frame, second, first);
+        assertNotNull(merged);
+        assertTrue(merged.isValidLayout());
+        var larger = ShipDocking.openPorts(ringShip(Direction.EAST, 4), new BitSet(), Set.of()).getFirst();
+        assertNull(ShipDocking.capture(second, larger, new Quaterniond(), Vec3.ZERO, Vec3.ZERO, limits, true));
     }
 
     @Test
@@ -508,6 +586,21 @@ public class ShipDockingTest {
     private static Port port(ShipDesign design) {
         var connector = design.nodes().getFirst().part().connectors().getFirst();
         return port(connector.center(), connector.normal(), connector.sizeQuarters());
+    }
+
+    private static ShipDesign ringShip(Direction normal, int size) {
+        var marker = dockingMarker.setValue(BlockStateProperties.FACING, normal);
+        var blocks = new LinkedHashMap<BlockPos, BlockState>();
+        for (int y = 0; y < size; y++) {
+            for (int u = 0; u < size; u++) {
+                if (y == 0 || u == 0 || y == size - 1 || u == size - 1) {
+                    var cell = normal.getAxis() == Direction.Axis.X ? new BlockPos(0, y, u) : new BlockPos(u, y, 0);
+                    blocks.put(cell, marker);
+                }
+            }
+        }
+        var hull = HullRegion.capture(blocks, BlockPos.ZERO);
+        return new ShipDesign(List.of(ShipDesign.Node.hull(hull, BlockPos.ZERO)), List.of(), 1);
     }
 
     private static ShipDesign hullShip(Direction normal) {

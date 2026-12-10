@@ -14,6 +14,8 @@ import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
 import io.github.jxt159753.blockspaceprogram.part.EnginePerformance;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.Part;
+import io.github.jxt159753.blockspaceprogram.part.PartConnector;
+import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartEngine;
 import io.github.jxt159753.blockspaceprogram.part.PartFixtures;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
@@ -59,6 +61,7 @@ public class AssemblyHullEditorTest {
     private static Map<TagKey<Block>, List<Holder<Block>>> originalTags;
     private static BlockState separator;
     private static BlockState noseCone;
+    private static BlockState dockingMarker;
 
     @BeforeClass
     public static void bootstrap() {
@@ -75,6 +78,8 @@ public class AssemblyHullEditorTest {
                     new NoseConeBlock(BlockBehaviour.Properties.of())).defaultBlockState()
                     .setValue(NoseConeBlock.STYLE, NoseConeBlock.Style.DOME)
                     .setValue(NoseConeBlock.COLOR, DyeColor.CYAN);
+            dockingMarker = Registry.register(registry, "bsp_test:editor_docking_marker",
+                    new PartConnectorBlock(BlockBehaviour.Properties.of(), PartConnector.Kind.DOCKING)).defaultBlockState();
         } finally {
             registry.freeze();
         }
@@ -117,6 +122,31 @@ public class AssemblyHullEditorTest {
         assertEquals(draft, AssemblyDraft.SERIALIZER.read(holder, saved, RegistryAccess.EMPTY));
         assertEquals(ShipDesign.EMPTY, build(replacedAgain.design(), replacedAgain.settings(),
                 Map.of(BlockPos.ZERO, Blocks.AIR.defaultBlockState())).design());
+    }
+
+    @Test
+    public void reportsTheSameInvalidDockingGroupInBothAssemblyPaths() {
+        var first = BlockPos.ZERO.east();
+        var second = first.east();
+        var blocks = Map.of(BlockPos.ZERO, Blocks.IRON_BLOCK.defaultBlockState(), first, dockingMarker, second, dockingMarker);
+        var draft = AssemblyHullEditor.apply(new Grid(ShipDesign.EMPTY), Settings.EMPTY, blocks, 16);
+        var diagnostic = draft.diagnostics().getFirst();
+        assertTrue(diagnostic.isError());
+        assertEquals("assembly.blockspaceprogram.docking_ring_not_square",
+                ((TranslatableContents) diagnostic.message().getContents()).getKey());
+        assertEquals(Set.of(first, second), Set.copyOf(diagnostic.cells()));
+        assertTrue(draft.design().nodes().getFirst().hull().summary().dockingPorts().isEmpty());
+
+        var origin = new BlockPos(12, 80, -7);
+        var worldBlocks = new LinkedHashMap<BlockPos, BlockState>();
+        blocks.forEach((pos, state) -> worldBlocks.put(origin.offset(pos), state));
+        var world = HullAssembly.build(worldBlocks, origin, Vec3.atCenterOf(origin), HullAssembly.AttachedParts.EMPTY,
+                Map.of(), 384, ShipDesign.MAX_HULL_NODES, true, true, (marker, shell, cells, blocked) -> {});
+        assertEquals(diagnostic, world.diagnostics().getFirst());
+
+        var repaired = build(draft.design(), draft.settings(), Map.of(second, Blocks.AIR.defaultBlockState()));
+        assertTrue(repaired.diagnostics().isEmpty());
+        assertEquals(new Vec3(1.5, 1, 0.5), repaired.design().nodes().getFirst().hull().summary().dockingPorts().getFirst().center());
     }
 
     @Test

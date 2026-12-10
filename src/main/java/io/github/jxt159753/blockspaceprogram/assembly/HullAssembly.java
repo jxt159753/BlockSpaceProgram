@@ -114,9 +114,11 @@ public final class HullAssembly {
                 || parts.design().nodes().size() + partition.regions().size() > ShipDesign.MAX_ASSEMBLY_NODES) {
             return Layout.rejected(message("hull_node_limit", maxHullNodes));
         }
+        var dockingDiagnostics = new ArrayList<AssemblyDiagnostic>();
         List<HullRegion> regions;
         try {
-            regions = partition.regions().stream().map(region -> HullRegion.capture(region, origin, selection)).toList();
+            regions = partition.regions().stream().map(region -> HullRegion.capture(region, origin, selection, dockingDiagnostics))
+                    .toList();
         } catch (ModularEngines.SharedNozzle error) {
             return Layout.rejected(message("hull_shared_nozzle"));
         } catch (ModularEngines.InvalidChamberSquare error) {
@@ -132,6 +134,7 @@ public final class HullAssembly {
         var fairings = HullFairings.groups(raw);
         var diagnostics = new ArrayList<>(envelopes.diagnostics());
         diagnostics.addAll(noses.diagnostics());
+        diagnostics.addAll(dockingDiagnostics);
         diagnostics.addAll(bypassDiagnostics(structure, origin, partition));
         int root = closestCommandNode(raw.nodes(), selection.subtract(Vec3.atLowerCornerOf(origin)));
         if (root < 0) {

@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Endpoint;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Link;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
+import io.github.jxt159753.blockspaceprogram.part.HullDockingPort;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
 import java.util.ArrayList;
 import java.util.BitSet;
@@ -161,22 +162,66 @@ public final class ShipDocking {
         var ports = new ArrayList<Port>();
         for (int index = 0; index < design.nodes().size(); index++) {
             var node = design.nodes().get(index);
-            if (node.part() == null || damage.get(index)) {
+            if (damage.get(index)) {
                 continue;
             }
-            var connectors = node.part().connectors();
-            for (int marker = 0; marker < connectors.size(); marker++) {
-                var connector = connectors.get(marker);
-                if (connector.kind().dockable()
-                        && !released.contains(new PortKey(index, marker)) && !design.isMarkerUsed(index, marker)) {
-                    var rotation = node.pose().rotation();
-                    ports.add(new Port(new Endpoint(index, marker, connector.normal(), connector.center()),
-                            node.point(connector.center()), rotation.rotate(connector.normal()),
-                            rotation.rotate(PartConnector.tangent(connector.normal())), connector.sizeQuarters()));
+            int markers = node.part() != null ? node.part().connectors().size() : hullPorts(node).size();
+            for (int marker = 0; marker < markers; marker++) {
+                var port = port(node, index, marker);
+                if (port != null && !released.contains(port.key()) && !design.isMarkerUsed(index, marker)) {
+                    ports.add(port);
                 }
             }
         }
         return ports;
+    }
+
+    private static List<HullDockingPort> hullPorts(Node node) {
+        var summary = node.hull() == null ? null : node.hull().summary();
+        return summary == null ? List.of() : summary.dockingPorts();
+    }
+
+    @Nullable
+    private static Port port(Node node, int index, int marker) {
+        if (marker < 0) {
+            return null;
+        }
+        if (node.part() != null) {
+            var connectors = node.part().connectors();
+            if (marker >= connectors.size() || !connectors.get(marker).kind().dockable()) {
+                return null;
+            }
+            var connector = connectors.get(marker);
+            return port(node, index, marker, connector.center(), connector.normal(), PartConnector.tangent(connector.normal()),
+                    connector.sizeQuarters());
+        }
+        var ports = hullPorts(node);
+        if (marker >= ports.size()) {
+            return null;
+        }
+        var ring = ports.get(marker);
+        return port(node, index, marker, ring.center(), ring.normal(), ring.tangent(), ring.size() * 4);
+    }
+
+    private static Port port(Node node, int index, int marker, Vec3 center, Direction normal, Direction tangent, int size) {
+        var rotation = node.pose().rotation();
+        return new Port(new Endpoint(index, marker, normal, center), node.point(center), rotation.rotate(normal),
+                rotation.rotate(tangent), size);
+    }
+
+    static boolean validLink(Node first, Node second, Link link) {
+        if (link.surface() || !link.cutFaces().isEmpty()) {
+            return false;
+        }
+        var a = port(first, link.first().node(), link.first().marker());
+        var b = port(second, link.second().node(), link.second().marker());
+        return a != null && b != null && a.size() == b.size() && a.normal() == b.normal().getOpposite()
+                && a.center().distanceToSqr(b.center()) == 0
+                && matchesEndpoint(a, link.first()) && matchesEndpoint(b, link.second());
+    }
+
+    private static boolean matchesEndpoint(Port port, Endpoint endpoint) {
+        return port.endpoint().normal() == endpoint.normal() && port.endpoint().anchor().distanceToSqr(endpoint.anchor()) == 0;
     }
 
     @Nullable
@@ -243,7 +288,7 @@ public final class ShipDocking {
                             new ShipDesign.CutFace(BlockPos.containing(PartPose.rotate(rotation, Vec3.atCenterOf(face.block()))),
                                     rotation.rotate(face.normal()))).toList()));
         }
-        links.add(new Link(first.endpoint(), second.endpoint().withNode(second.endpoint().node() + offset), false, true, -1));
+        links.add(new Link(first.endpoint(), mergeEndpoint(incoming, frame, offset, second.endpoint()), false, true, -1));
         return new ShipDesign(nodes, links, stageOffset + incoming.stageCount());
     }
 

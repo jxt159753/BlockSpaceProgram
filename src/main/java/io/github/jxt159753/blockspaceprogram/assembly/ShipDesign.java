@@ -693,10 +693,13 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
     private boolean validLink(Link link, Map<BlockPos, Node> hullCells) {
         Node first = nodes.get(link.first().node());
         Node second = nodes.get(link.second().node());
+        if (link.docking()) {
+            return ShipDocking.validLink(first, second, link);
+        }
         if (first.shell() != null || second.shell() != null) {
             var shell = first.shell() != null ? first.shell() : second.shell();
             return (first.hull() != null || second.hull() != null)
-                    && link.surface() && !link.docking() && link.separable() == (shell.kind() == Kind.FAIRING)
+                    && link.surface() && link.separable() == (shell.kind() == Kind.FAIRING)
                     && link.cutFaces().isEmpty()
                     && link.first().marker() == -1 && link.second().marker() == -1
                     && first.pose().rotation().rotate(link.first().normal())
@@ -706,7 +709,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
         if (first.hull() == null && second.hull() == null) {
             return link.cutFaces().isEmpty() && ShipPlacement.validLink(nodes, link);
         }
-        if (!link.surface() || link.docking()) {
+        if (!link.surface()) {
             return false;
         }
         if (first.hull() != null && second.hull() != null) {

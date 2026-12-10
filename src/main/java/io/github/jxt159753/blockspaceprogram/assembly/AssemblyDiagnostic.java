@@ -22,7 +22,7 @@ import org.jetbrains.annotations.Nullable;
 public record AssemblyDiagnostic(Severity severity, Component message, List<BlockPos> cells, List<CutFace> faces,
         @Nullable Ghost ghost, @Nullable Arrow arrow, @Nullable Frame frame) {
     static final int MAX_ENTRIES = 16;
-    private static final int MAX_HIGHLIGHTS = NoseConeAssembly.MAX_HIGHLIGHTS;
+    static final int MAX_HIGHLIGHTS = NoseConeAssembly.MAX_HIGHLIGHTS;
 
     private static final Codec<AssemblyDiagnostic> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.BOOL.fieldOf("error").forGetter(AssemblyDiagnostic::isError),
