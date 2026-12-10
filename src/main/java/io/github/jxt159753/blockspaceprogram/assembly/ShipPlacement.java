@@ -341,7 +341,7 @@ public final class ShipPlacement {
             return false;
         }
         if (link.surface()) {
-            return first.marker() == -1 && !link.docking()
+            return first.marker() == -1
                     && link.separable() == surfaceSeparator(marker(placed.part(), second.marker()))
                     && contains(boxFace(target.bounds(), outward), placed.transform(source.bounds()));
         }
@@ -349,7 +349,6 @@ public final class ShipPlacement {
         PartConnector sourceConnector = marker(placed.part(), second.marker());
         return targetConnector != null && sourceConnector != null && targetConnector.matchesStackSize(sourceConnector)
                 && targetConnector.normal() == first.normal() && targetConnector.center().distanceToSqr(first.anchor()) == 0
-                && (!link.docking() || targetConnector.kind().dockable() && sourceConnector.kind().dockable())
                 && link.separable() == (targetConnector.kind().separable() || sourceConnector.kind().separable());
     }
 
