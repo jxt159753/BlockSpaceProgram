@@ -1,0 +1,122 @@
+{
+  "name": "用蓝图反复发射",
+  "icon": "blockspaceprogram:ship_blueprint",
+  "category": "blockspaceprogram:missions",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)任务目标$(reset)$(br)在装配台复刻登月火箭，把它存成蓝图并从两座发射台建造。先读$(l:basics/thrust)推力与推重比$(/l)、$(l:basics/orbits)轨道是什么$(/l)。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:assembly_table",
+      "anchor": "assembly_table",
+      "text": "把装配台放在空地上。它保存船体和分级。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:ship_blueprint",
+      "anchor": "ship_blueprint",
+      "text": "留一张空白蓝图在背包里。已经写过的蓝图会显示方块数。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "备齐材料",
+      "text": "按$(l:moon#lander)前往卫星$(/l)拿 26 箱、两套发动机、一座椅、一伞、一分离接口、八铁栏杆。另备 $(l:first_rocket#pad)两座发射台$(/l)。两级发动机与新手训练相同。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "放下第一块",
+      "text": "用 $(k:key.use) 打开装配台。在底部选$(l:first_rocket#seat)$(bold)指令舱座椅$(reset)$(/l)。用「放置」工具左击空视口，让座椅成为第一块。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "接上降落伞",
+      "text": "按住右键转到座椅底面，把$(l:first_rocket#parachute)$(bold)降落伞$(reset)$(/l)接在下面。座椅上方留空。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "搭上层十字",
+      "text": "在伞下接一块$(l:first_rocket#tank)$(bold)燃料储箱$(reset)$(/l)，再于四侧各接一箱。从上面看是五格十字。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "复制下层",
+      "text": "在五块储箱下方各接一箱，得到两层对齐的十字。中央油箱下方留给发动机。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "接上四脚",
+      "text": "在下层的四个侧箱下各接两格$(l:moon#lander)铁栏杆$(/l)。四脚一样长。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "装上级发动机",
+      "text": "在中央油箱下接$(l:first_rocket#chamber)燃烧室$(/l)，再接$(l:first_rocket#nozzle)喷管$(/l)。顶部方向按钮选「下」。喷口与四脚底端齐平。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "放分离器",
+      "text": "在上级喷管的底面接$(l:two_stage#separator)分离接口$(/l)，让红面朝上。分离后它会留在下级。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "搭下级",
+      "text": "在分离器下面接 16 箱，再把下级燃烧室和喷管接在箱柱底部。两个喷口都朝下。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "登月火箭",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/blueprint_build.png"
+      ],
+      "border": true,
+      "text": "两层十字和四脚在长箱柱上方。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "核对分级",
+      "text": "分级依次是下级点火、抛下级并点燃上级、武装伞。把错序动作拖到对应级。共 41 个方块、1,300 kg 油。$(br)$(l:assembly_preview)组装预览$(/l)"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "分级与储箱",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/blueprint_preview.png"
+      ],
+      "border": true,
+      "text": "1 两级点火与分离。2 右下保存。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "保存蓝图",
+      "text": "选中空白蓝图，点「保存」。背包里的蓝图提示应增加方块数和级数。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "建造第一艘",
+      "text": "带蓝图到空旷的发射台，用 $(k:key.use) 点台面。飞船出现在台上，蓝图仍在手里。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "飞到停车轨道",
+      "text": "按$(l:moon)前往卫星$(/l)的两级起飞步骤飞入母星停车轨道。地图应显示闭合青线，近点高于 5 km。一次试飞的近点为 8.01 km，远点为 19.25 km，剩油约 404 kg。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "再造一艘",
+      "text": "离座后用暂停菜单的「返回母星」。在另一座空发射台再用蓝图。下一艘船应从第 1 级、1,300 kg 油开始。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "出错了？",
+      "text": "$(l:faq_build#blueprint_blocked)台上没生成$(/l)？清掉船身周围的方块。$(br2)$(l:faq_build#no_seat)保存后不能发射$(/l)？检查设计里有没有座椅。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%A3%85%E9%85%8D%E5%8F%B0%E4%B8%8E%E8%93%9D%E5%9B%BE#%E5%9C%A8%E8%A3%85%E9%85%8D%E5%8F%B0%E9%80%A0%E4%B8%A4%E7%BA%A7%E7%81%AB%E7%AE%AD)在装配台造两级火箭$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%A3%85%E9%85%8D%E5%8F%B0%E4%B8%8E%E8%93%9D%E5%9B%BE#%E4%BF%9D%E5%AD%98%E5%B9%B6%E5%9C%A8%E5%8F%91%E5%B0%84%E5%8F%B0%E5%BB%BA%E9%80%A0)保存并在发射台建造$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%A3%85%E9%85%8D%E5%8F%B0%E4%B8%8E%E8%93%9D%E5%9B%BE#%E4%BF%9D%E5%AD%98%E7%99%BB%E6%9C%88%E7%81%AB%E7%AE%AD%E5%B9%B6%E9%87%8D%E5%A4%8D%E5%8F%91%E5%B0%84)保存登月火箭并重复发射$(/l)"
+    }
+  ]
+}

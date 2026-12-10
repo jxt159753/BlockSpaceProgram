@@ -1,0 +1,96 @@
+{
+  "name": "电推进变轨",
+  "icon": "minecraft:amethyst_shard",
+  "category": "blockspaceprogram:missions",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)任务目标$(reset)$(br)给卫星加电推进，让远点从 30 km 抬到约 35 km。先读$(l:basics/specific_impulse)比冲与喷管$(/l)和$(l:basics/hohmann)霍曼转移$(/l)。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:ion_engine",
+      "anchor": "ion_engine",
+      "text": "造两台。每台 1 kN，满推耗电 3 kW。另备原卫星的电池和太阳能板。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "搭另一艘卫星",
+      "text": "照$(l:mission_satellite)发射无人卫星$(/l)搭另一艘，省去两侧金环。保留两电池、两块太阳能板和化学发动机。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "接两个侧箱",
+      "text": "在上级最下方储箱的东西两侧，各接一块$(l:first_rocket#tank)燃料储箱$(/l)。这三箱在同一段，供电推进使用。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "安装电推进",
+      "text": "用$(l:mission_blueprints#assembly_table)装配台$(/l)的「表面」模式。在两个侧箱底面各接一台$(l:mission_ion#ion_engine)电推进发动机$(/l)，顶部贴箱。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "并排的三台发动机",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/ion_build.png"
+      ],
+      "border": true,
+      "text": "中间是化学发动机，两侧是电推进。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "检查同级点火",
+      "text": "预览里把上级的发动机放在第 2 级。两侧电推进的喷口前都留空。核对储电 420 kJ 和峰值发电 600 W。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "推进和供电",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/ion_preview.png"
+      ],
+      "border": true,
+      "text": "1 上级发动机。2 电池和太阳能板读数。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "用化学发动机入轨",
+      "text": "打开 $(k:key.blockspaceprogram.ship_panel) 的「发动机」页，关闭两台电推进。用化学发动机飞到$(l:mission_satellite)约 30 km 的圆轨道$(/l)。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "换到电推进",
+      "text": "关掉中央化学发动机，再打开两台电推进。光照下展开太阳能板，让电池在点火前充电。看可用推力约为 2 kN。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "规划抬高远点",
+      "text": "在 30 km 轨道放节点，把目标高度设为 35 km。核对「点火后」的 Ap 和预计点火时长。推力小，点火要提前对准。$(br)$(l:map_nodes)机动节点$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "完成长点火",
+      "text": "按节点倒计时执行，查看推力、储电和剩余时长。两台满推合计耗电 6 kW，超过太阳能峰值，所以电量条应下降。停推后再检查 Ap。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "滑行到远点",
+      "text": "未开放联机的单人存档可点「远点」略过滑行。让加速在远点前停止，确认倍率回到 1 倍。$(br)$(l:map_targets_warp)时间加速速查$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "核对远点和近点",
+      "text": "在地图读新的 Ap 和 Pe。试飞到 Ap 约 35 km、Pe 约 30 km。日照下关机滑行时，净功率变正，电池回充。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "出错了？",
+      "text": "$(l:faq_orbit#automatic_burn)节点没点火$(/l)？检查发动机开关与剩电。$(br2)$(l:faq_orbit#warp_unavailable)无法加速$(/l)？专用服与已开放联机存档按 1 倍飞行。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%94%B5%E6%8E%A8%E8%BF%9B%E5%8F%91%E5%8A%A8%E6%9C%BA#%E6%8A%8A%E5%8D%AB%E6%98%9F%E7%9A%84%E8%BD%A8%E9%81%93%E6%8A%AC%E9%AB%98)把卫星的轨道抬高$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%8F%91%E5%8A%A8%E6%9C%BA%E4%B8%8E%E7%87%83%E6%96%99#%E7%BB%99%E5%90%84%E6%AE%B5%E4%BE%9B%E8%83%BD)给各段供能$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%BD%A8%E9%81%93%E5%9C%B0%E5%9B%BE%E4%B8%8E%E6%9C%BA%E5%8A%A8#%E7%AD%89%E5%BE%85%E5%92%8C%E4%B8%8B%E7%BA%BF)滑行和时间加速$(/l)"
+    }
+  ]
+}

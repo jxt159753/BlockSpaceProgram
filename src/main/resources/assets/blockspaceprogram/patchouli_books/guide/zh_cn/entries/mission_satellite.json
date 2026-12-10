@@ -1,0 +1,134 @@
+{
+  "name": "发射无人卫星",
+  "icon": "blockspaceprogram:solar_panel",
+  "category": "blockspaceprogram:missions",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)任务目标$(reset)$(br)把可远程驾驶的卫星送进 30 km 圆轨道，再从地面安排一次机动。先读$(l:basics/apsides)远点、近点和点火方向$(/l)、$(l:basics/hohmann)霍曼转移$(/l)。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:probe_core",
+      "anchor": "probe_core",
+      "text": "用无人控制核心驾驶卫星。它还能在分级后独立工作。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:battery",
+      "anchor": "battery",
+      "text": "每块电池储存 200 kJ。两块电池和核心留在上级。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:solar_panel",
+      "anchor": "solar_panel",
+      "text": "每块峰值 300 W。展开后才发电。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:docking_interface",
+      "anchor": "docking_interface",
+      "text": "两侧各 12 块拼成中空方环。后面的交会任务会用到。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "搭两级运载火箭",
+      "text": "沿用$(l:two_stage)两级火箭$(/l)中央的一格宽布局。下级 16 箱、上级 8 箱。两级的燃烧室与喷管都朝下。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "换无人核心",
+      "text": "在上级顶箱上放$(l:mission_satellite#probe_core)无人控制核心$(/l)。卫星的指令节点在上级，分离时会保留下来。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "接两块电池",
+      "text": "在顶箱东西两面各接一块$(l:mission_satellite#battery)电池$(/l)，使两侧对称。组装后上级有 420 kJ 电量。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "接两块太阳能板",
+      "text": "在两块电池外侧各装一块$(l:mission_satellite#solar_panel)太阳能板$(/l)。两翼背向伸出，展开路径留空。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "拼东侧金环",
+      "text": "在第 2 至第 5 块上级储箱的东侧，拼一个 4×4 中空环。环比轴线向北伸 1 格、向南伸 2 格。用 12 块接口，金面朝东。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "拼西侧金环",
+      "text": "在同样高度拼第二个环，向北伸 2 格、向南伸 1 格。金面朝西，两个环的 2×2 开口前留空。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "卫星上级",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/satellite_build.png"
+      ],
+      "border": true,
+      "text": "核心、电池、两块折叠板和两道金环。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "核对电力与分级",
+      "text": "预览应有 1,200 kg 燃料、420 kJ 储电和 600 W 峰值发电。确认翼面框不重叠，第 2 级先分离再点火。$(br)$(l:assembly_preview)组装预览$(/l)"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "太阳能翼与读数",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/satellite_preview.png"
+      ],
+      "border": true,
+      "text": "1 展开范围。2 储电与峰值发电。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "由地面接管",
+      "text": "空手用 $(k:key.use) 点击组装好的船身。看到飞行仪表后，按$(l:first_orbit)第一次入轨$(/l)飞入闭合轨道。过母星 6 km 交接线时，遥控会随船切换。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "设定 30 km",
+      "text": "用 $(k:key.blockspaceprogram.orbital_map) 打开地图，在合适的近点或远点放节点。以 30 km 设定对侧高度。看「点火后」。$(br)$(l:map_nodes)节点速查$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "沿节点点火",
+      "text": "关地图，用 $(k:key.blockspaceprogram.align_maneuver) 对准。选「机动节点」节流并按点火倒计时执行。完成后核对实际轨道的目标一侧。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "在另一侧圆化",
+      "text": "在已到约 30 km 的轨道标记处加第二个节点，点「圆化」。执行后近点和远点都应接近 30 km。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "展开太阳能板",
+      "text": "按 $(k:key.blockspaceprogram.toggle_solar_panels) 展开。状态灯变绿时，日照下电量条旁应有发电读数。一次测试为 569 W。阴影里暂靠电池供电。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "从地图再接管",
+      "text": "用 $(k:key.sneak) 退出遥控。打开地图，选这艘卫星，点「远程驾驶」。确认仪表恢复，机动前再退出遥控。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "安排无人机动",
+      "text": "以管理员身份在地图选卫星，放一个小幅顺向节点。核对预计耗油、耗电和时长，点「执行」。看到「已安排点火」后，可以取消以保留对接所用的轨道。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "出错了？",
+      "text": "$(l:faq_orbit#surface_contact)地图显示表面接触$(/l)？先完成入轨。$(br2)$(l:faq_orbit#execute_node)「执行」不可用$(/l)？退出驾驶并核对管理员权限。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%97%A0%E4%BA%BA%E6%8E%A7%E5%88%B6%E6%A0%B8%E5%BF%83#%E5%8F%91%E5%B0%84%E6%97%A0%E4%BA%BA%E5%8D%AB%E6%98%9F)发射无人卫星$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%A4%AA%E9%98%B3%E8%83%BD%E6%9D%BF#%E7%94%A8%E6%B3%95)展开太阳能板$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9#%E8%BF%9C%E7%A8%8B%E9%A9%BE%E9%A9%B6)远程驾驶$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%BD%A8%E9%81%93%E5%9C%B0%E5%9B%BE%E4%B8%8E%E6%9C%BA%E5%8A%A8#%E5%88%B0%E8%8A%82%E7%82%B9%E6%80%8E%E6%A0%B7%E7%82%B9%E7%81%AB)到节点怎样点火$(/l)"
+    }
+  ]
+}

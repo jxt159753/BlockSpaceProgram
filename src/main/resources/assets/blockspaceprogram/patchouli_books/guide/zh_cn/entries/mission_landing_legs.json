@@ -1,0 +1,106 @@
+{
+  "name": "用着陆支架登月",
+  "icon": "blockspaceprogram:landing_leg",
+  "category": "blockspaceprogram:missions",
+  "sortnum": 6,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)任务目标$(reset)$(br)换掉登月船的四脚，用支架在缓坡停稳。先读$(l:basics/airless_landing)无大气着陆$(/l)和$(l:basics/capture)影响球与捕获$(/l)。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:landing_leg",
+      "anchor": "landing_leg",
+      "text": "取四只，侧装时先摆出再向下伸。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "拆掉原来的四脚",
+      "text": "用$(l:moon#lander)前往卫星$(/l)的两层十字着陆器。拆掉下层侧箱下方的八格铁栏杆。中央发动机和喷管保留。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "侧装四只支架",
+      "text": "点击下层十字的四个外侧面，每面装一只$(l:mission_landing_legs#landing_leg)着陆支架$(/l)。底座贴储箱，脚垫朝四周伸。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "四条腿的位置",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/legs_build.png"
+      ],
+      "border": true,
+      "text": "支腿底座贴下层储箱外侧。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "检查净空",
+      "text": "在$(l:assembly_preview)组装预览$(/l)旋转飞船。看四个腿座与中央喷口，确认没有方块拦住支腿的外侧和下方。分级和原登月船一致。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "着陆段预览",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/legs_preview.png"
+      ],
+      "border": true,
+      "text": "1 支腿位置。2 上级发动机与燃料。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "入轨转移",
+      "text": "按$(l:moon)前往卫星$(/l)的两级入轨、转移和捕获步骤飞行。月球地图上青线闭合后关机。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "压低近点",
+      "text": "在绕月轨道逆向点火，把近点降到 1,000 m 以下。下降穿过交接线后会看到月面。真空里要靠推力减速。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "消去横移",
+      "text": "继续逆向减速，等地形基本不再横着掠过。找四个脚垫落差不超过一格的缓坡。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "把船扶正",
+      "text": "喷口接近朝地时选择「保持航向」。等飞船刹住自转，船头保持朝上。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "展开支架",
+      "text": "按 $(k:key.blockspaceprogram.toggle_landing_legs) 打开支架。看到四脚完全伸出后再继续下降；展开需要约 1.5 s。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "减慢下降",
+      "text": "加一点节流，等飞行仪表显示下降约 2 m/s。确认垂直读数仍为负，脚下地形几乎不横移。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "保持垂直速度",
+      "text": "用 $(k:key.blockspaceprogram.cycle_throttle) 选「垂直速度」。飞控保持刚才的下降速度。$(br)$(l:throttle)节流速查$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "接地后关机",
+      "text": "脚垫接地时按 $(k:key.blockspaceprogram.cutoff)。等速度低于 0.2 m/s 持续 1 秒，低处支腿会伸得更长，让船体停稳。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "确认没有损坏",
+      "text": "检查脚垫着地、喷管离地、船身接近水平。确认上级发动机可用，节点没有损坏警告。一格台阶的末段实测以约 2 m/s 下降，损坏节点为 0。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "出错了？",
+      "text": "$(l:faq_flight#chute_armed)月面伞一直武装$(/l)？改用发动机减速。$(br2)$(l:faq_flight#turning)船头还在转$(/l)？先刹住转动再保持航向。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%89%8D%E5%BE%80%E5%8D%AB%E6%98%9F#%E7%94%A8%E7%9D%80%E9%99%86%E6%94%AF%E6%9E%B6%E5%9C%A8%E5%9D%A1%E5%9C%B0%E5%81%9C%E7%A8%B3)用着陆支架在坡地停稳$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%9D%80%E9%99%86%E6%94%AF%E6%9E%B6#%E7%94%A8%E6%B3%95)着陆支架的用法$(/l)"
+    }
+  ]
+}

@@ -1,0 +1,131 @@
+{
+  "name": "Rendezvous and Dock",
+  "icon": "blockspaceprogram:docking_interface",
+  "category": "blockspaceprogram:missions",
+  "sortnum": 5,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)Mission goal$(reset)$(br)Launch a crewed ship to meet the $(l:mission_satellite)earlier satellite$(/l). Dock, transfer fuel and release. Read $(l:basics/rendezvous)Rendezvous$(/l) and $(l:basics/inclination)Orbital Planes$(/l)."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:rcs_quad",
+      "anchor": "rcs_quad",
+      "text": "Take eight quads. Each set of four helps provide translation thrust."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Build the crewed ship",
+      "text": "Copy the $(l:mission_satellite)satellite layout$(/l). Replace the core with a $(l:first_rocket#seat)seat$(/l). Keep both batteries and $(l:mission_satellite#docking_interface)rings$(/l). Omit the panels."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fit lower RCS quads",
+      "text": "Mount one $(l:mission_docking#rcs_quad)RCS Quad$(/l) on each side of the lowest upper tank. Leave their outlets clear."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fit upper RCS quads",
+      "text": "Repeat on the sixth upper tank from the bottom. Match the lower set's layout, so opposing torque is easier for the controls to cancel."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Rings and RCS sets",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/docking_build.png"
+      ],
+      "border": true,
+      "text": "Keep the spaces in front of both ring openings clear."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Verify the layout",
+      "text": "Verify that neither port nor any RCS outlet has a red obstruction marker. Check that stage 2 ignites the upper stage with fuel on board.$(br)$(l:assembly_preview)Assembly Preview$(/l)"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Docking ship preview",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/docking_preview_en_us.png"
+      ],
+      "border": true,
+      "text": "1 Port opening. 2 Check the upper stage."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Enter a lower orbit",
+      "text": "Launch near the equator as in $(l:first_orbit)First Orbit$(/l). Circularize below the satellite. A ship on the lower orbit gains on the target ahead."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Target the satellite",
+      "text": "Open the map and select the satellite as Target. Look for a pink orbit and a relative inclination readout.$(br)$(l:map_targets_warp)Map targets$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Match orbital planes",
+      "text": "If the relative inclination is above 1°, execute a Match Planes node first. Confirm a smaller angle so the two paths can meet."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Plan the intercept",
+      "text": "Plan departure with Hohmann Transfer. Read closest distance, countdown and relative speed. Getting to the same place still leaves a speed difference to cancel."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Refine the approach",
+      "text": "After the transfer burn, check the actual closest-approach estimate. Use a small correction to bring it within 200 m and verify the estimate again."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Match target speed",
+      "text": "Near closest approach, select Target retrograde with $(k:key.blockspaceprogram.cycle_attitude). Burn briefly to bring relative speed close to zero."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Align the ports",
+      "text": "Within 200 m, select Align docking port. The HUD shows the selected pair. The angle readout turns green within 15°.$(br)$(l:attitude)Attitude modes$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Translate with RCS",
+      "text": "Toggle RCS with $(k:key.blockspaceprogram.toggle_rcs). Use the $(l:keybindings)translation keys$(/l) to minimize side offsets. Approach at less than 1 m/s relative port speed."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Let the ports lock",
+      "text": "Release translation when the ports are within 1 m, the readings turn green and soft capture appears. Listen for the lock sound."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Select fuel segments",
+      "text": "Open Fuel with $(k:key.blockspaceprogram.ship_panel). Use the cyan and orange outlines to select the crewed ship as source and satellite as destination."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Transfer fuel",
+      "text": "Click Transfer. In a test, the source went from 400.0 to 387.3 kg and the receiver went from 387.3 to 400.0 kg. Use Stop to keep fuel in reserve."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Find the link number",
+      "text": "At the controls, run /bsp_dock. Note the number following the link label."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Release and verify",
+      "text": "Run /bsp_dock release with that number. The ships drift apart. Confirm control of the crewed ship, then exit the seat and remotely pilot the satellite."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stuck?",
+      "text": "$(l:faq_orbit#no_transfer)Transfer disabled$(/l)? Circularize and match planes.$(br2)$(l:faq_docking#capture_disarmed)Won't recapture after release$(/l)? Back away and use /bsp_dock arm."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AF%B9%E6%8E%A5%E4%B8%8E%E7%A9%BA%E9%97%B4%E7%AB%99#%E4%B8%8E%E6%97%A0%E4%BA%BA%E5%8D%AB%E6%98%9F%E4%BA%A4%E4%BC%9A)Rendezvous with the satellite (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AF%B9%E6%8E%A5%E4%B8%8E%E7%A9%BA%E9%97%B4%E7%AB%99#%E6%9C%80%E5%90%8E%E5%87%A0%E6%A0%BC)The final metres (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AF%B9%E6%8E%A5%E4%B8%8E%E7%A9%BA%E9%97%B4%E7%AB%99#%E5%AF%B9%E6%8E%A5%E5%90%8E%E5%8A%A0%E6%B2%B9)Transfer fuel (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AF%B9%E6%8E%A5%E4%B8%8E%E7%A9%BA%E9%97%B4%E7%AB%99#%E8%A7%A3%E5%BC%80%E5%92%8C%E5%86%8D%E6%AC%A1%E5%AF%B9%E6%8E%A5)Release the link (Simplified Chinese)$(/l)"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "进阶任务",
+  "description": "复用火箭，发射卫星，在轨道上交会对接。",
+  "icon": "blockspaceprogram:ship_blueprint",
+  "sortnum": 2
+}
