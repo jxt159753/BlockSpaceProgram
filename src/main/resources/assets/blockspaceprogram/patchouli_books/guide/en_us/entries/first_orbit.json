@@ -37,7 +37,7 @@
     {
       "type": "patchouli:text",
       "title": "Verify the preview",
-      "text": "Use the wrench in Assemble mode with $(k:key.use). Look for 25 blocks, three hull nodes, 1,758 kg wet and 800 kg of fuel."
+      "text": "Use the wrench in Assemble mode with $(k:key.use). Look for 25 blocks, three hull nodes, 1,651 kg wet and 800 kg of fuel."
     },
     {
       "type": "patchouli:text",

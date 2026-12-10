@@ -37,7 +37,7 @@
     {
       "type": "patchouli:text",
       "title": "核对组装预览",
-      "text": "用扳手的「组装」模式按 $(k:key.use)。预览应有 25 个方块、3 个船体节点、满油 1,758 kg、燃料 800 kg。"
+      "text": "用扳手的「组装」模式按 $(k:key.use)。预览应有 25 个方块、3 个船体节点、满油 1,651 kg、燃料 800 kg。"
     },
     {
       "type": "patchouli:text",
