@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.4.4
+
+### English
+
+- The bilingual Patchouli guide expands the seven training chapters with material lists, checks and troubleshooting. It adds an interface reference, frequently asked questions, illustrated spaceflight basics and seven advanced missions covering topics such as uncrewed satellites, docking and Moon landings. [#599](https://github.com/jxt159753/BlockSpaceProgram/pull/599) · [#600](https://github.com/jxt159753/BlockSpaceProgram/pull/600) · [#601](https://github.com/jxt159753/BlockSpaceProgram/pull/601)
+- Click or drag manoeuvre nodes to snap them to apoapsis, periapsis or an ascending or descending node. The map shows predicted apoapsis and periapsis after the burn, and the node panel reports predicted impacts or escape. [#590](https://github.com/jxt159753/BlockSpaceProgram/pull/590)
+- Set a target apoapsis or periapsis altitude in kilometres, or use Circularize at the selected manoeuvre node. Both controls work for crewed and uncrewed ships. [#593](https://github.com/jxt159753/BlockSpaceProgram/pull/593)
+- Build hull docking ports from 1×1 to 5×5. Two matching hollow rings form a passage between the ships after docking. The Docking Interface recipe now yields four blocks. [#594](https://github.com/jxt159753/BlockSpaceProgram/pull/594)
+- Assembly now follows full-face connections through template engines that bridge two hull sections. When a separator faces the upper-stage engine, the lower stage takes the separator with it and the upper stage keeps the engine. The Ship Wrench can also assemble static ships without Sable. [#591](https://github.com/jxt159753/BlockSpaceProgram/pull/591)
+- While piloting remotely, use the scroll wheel to zoom in both ship camera modes. The hotbar selection stays locked. Engine sounds remain audible at low throttle for onboard and remote pilots, including when the camera is zoomed out. [#589](https://github.com/jxt159753/BlockSpaceProgram/pull/589) · [#592](https://github.com/jxt159753/BlockSpaceProgram/pull/592)
+
+### 简体中文
+
+- 扩写 Patchouli 双语手册的七章新手训练，补充材料用量、核对读数和出错处理。新增界面速查、常见问题、带示意图的航天基础，以及七个进阶任务，涵盖无人卫星、交会对接和月面着陆等内容。 [#599](https://github.com/jxt159753/BlockSpaceProgram/pull/599) · [#600](https://github.com/jxt159753/BlockSpaceProgram/pull/600) · [#601](https://github.com/jxt159753/BlockSpaceProgram/pull/601)
+- 点击或拖动机动节点时，可吸附到远点、近点、升交点或降交点。地图显示点火后预计的远点和近点高度，节点面板也会提示预计撞击或逃逸。 [#590](https://github.com/jxt159753/BlockSpaceProgram/pull/590)
+- 可在机动节点输入以 km 为单位的目标远点或近点高度，也可在节点处直接圆化。载人和无人飞船均可使用。 [#593](https://github.com/jxt159753/BlockSpaceProgram/pull/593)
+- 可在船体上搭建 1×1 到 5×5 的对接接口。两艘飞船用同尺寸的中空环对接后，洞口可供跨船通行。对接接口配方每次产出 4 块。 [#594](https://github.com/jxt159753/BlockSpaceProgram/pull/594)
+- 组装时可沿两面整面贴合的成品发动机识别相连的两段船体。分离器朝向上级发动机时，分级后下级带走分离器，上级保留发动机。未安装 Sable 时，也可用造船扳手组装静态飞船。 [#591](https://github.com/jxt159753/BlockSpaceProgram/pull/591)
+- 远程驾驶时，两种载具视角均可用滚轮缩放，快捷栏选中格保持锁定。乘员和远程驾驶员在低节流或拉远镜头时也能听到本船发动机。 [#589](https://github.com/jxt159753/BlockSpaceProgram/pull/589) · [#592](https://github.com/jxt159753/BlockSpaceProgram/pull/592)
+
 ## 0.4.3
 
 ### English
