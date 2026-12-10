@@ -1,0 +1,26 @@
+{
+  "name": "Airless Landings",
+  "icon": "blockspaceprogram:landing_leg",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 12,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "The Moon has no air. Use the engine to remove sideways drift, then control your descent. Start braking early enough to level the landing legs.$(br2)If you leave full thrust until the last moment, a late burn leaves no time to recover."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "In a 1.5 km lunar circle you already have about 131 m/s of sideways speed to lose. Budget extra for descent and hovering.$(br2)Default legs can take up to 8 m/s into the surface. If you land on the hull, check the blocks’ impact tolerance."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Do the Math",
+      "text": "Lunar surface gravity is about 1.6 m/s². Hovering for 10 s costs about 16 m/s just to hold altitude. Gravity is weaker higher up.$(br2)Cancel drift early and save slow descent for the final stretch."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Try It In Game",
+      "text": "Near the lunar surface, level the ship and ease vertical speed to about −2 m/s. Select $(l:throttle)Vertical speed$(/l) to hold it. Check the $(l:flight_instruments)HUD$(/l) for about −2 m/s and little drift. Cut thrust at contact.$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E5%9C%A8%E6%B2%A1%E6%9C%89%E5%A4%A7%E6%B0%94%E7%9A%84%E5%A4%A9%E4%BD%93%E7%9D%80%E9%99%86)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

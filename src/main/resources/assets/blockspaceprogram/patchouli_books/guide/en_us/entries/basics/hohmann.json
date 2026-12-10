@@ -1,0 +1,35 @@
+{
+  "name": "Hohmann Transfer",
+  "icon": "minecraft:ender_pearl",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 6,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "A $(bold)Hohmann transfer$(reset) changes altitude between two circles in the same plane. Burn prograde to lift Ap to the new altitude. Coast half a lap. At Ap, burn prograde again to raise the other side to match. This is $(bold)circularizing$(reset).$(br2)To move down, both burns are retrograde."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Two Prograde Burns",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/basics/hohmann-transfer.png"
+      ],
+      "border": true,
+      "text": "Leave the inner ring, coast along gold, then join the outer ring."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "From 6 km to 30 km around the home planet, the nodes cost about 54 and 50 m/s. Coast time is about 6.1 min.$(br2)Use Set with a 30 km target for the first node. Place another at Ap on the gold forecast, then choose Circularize."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Do the Math",
+      "text": "Transfer axis a = (r₁ + r₂) ÷ 2. Half a lap takes π√(a³ ÷ μ).$(br2)Ellipse speed v = √[μ(2/r − 1/a)]. At each end, compare that speed to the local circular speed to find the burn."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Try It In Game",
+      "text": "From the seat of a ship in a 6 km circle, use $(l:map_nodes)nodes$(/l) to Set 30 km and Circularize at Ap. Compare about 54 and 50 m/s. After burn should show Ap and Pe near 30 km.$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E6%94%B9%E5%8F%98%E8%BD%A8%E9%81%93%E9%AB%98%E5%BA%A6%E9%9C%8D%E6%9B%BC%E8%BD%AC%E7%A7%BB)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "name": "The Gravity Turn",
+  "icon": "blockspaceprogram:launch_pad",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 5,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Gravity slows a vertical climb. Once clear of the pad, ease the nose down to build sideways speed. That bend is a $(bold)gravity turn$(reset).$(br2)The training route climbs first and burns sideways at Ap. It is easier to fly and costs more fuel."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Climb to Orbit",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/basics/ascent-paths.png"
+      ],
+      "border": true,
+      "text": "Cyan gradually flattens. Gold climbs first, then burns sideways."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The home planet’s atmosphere ends at 4,000 m. Climb clear of dense air and lower your nose gradually. Keep Pe above the 5,000 m descent handoff.$(br2)Use the same rocket, staging, and similar final orbits to compare the two paths."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Do the Math",
+      "text": "Near the surface, gravity alone removes about 9.8 m/s of upward speed every second. In a 10 s vertical climb that costs about 98 m/s. Actual losses depend on altitude, angle and drag."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Try It In Game",
+      "text": "Repeat $(l:first_orbit)First Orbit$(/l), lowering the nose earlier. Use the $(l:attitude)attitude$(/l) and $(l:staging)fuel$(/l) readouts to compare with your earlier climb-then-burn flight. A smooth turn usually leaves more fuel in a comparable orbit.$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E5%85%A5%E8%BD%A8%E4%B8%8E%E9%87%8D%E5%8A%9B%E8%BD%AC%E5%BC%AF)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

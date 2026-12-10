@@ -1,0 +1,35 @@
+{
+  "name": "SOI and Capture",
+  "icon": "minecraft:amethyst_shard",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 8,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "After you enter the Moon’s $(bold)sphere of influence$(reset) (SOI), the map uses the Moon as the ship’s reference. A flyby exits on the other side. Burn retrograde near lunar Pe to close the cyan loop. That is $(bold)capture$(reset). Keep Pe clear of terrain."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Flyby or Capture",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/basics/sphere-of-influence.png"
+      ],
+      "border": true,
+      "text": "Cyan exits the dotted SOI. The gold path brakes at Pe and stays."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "For the default 3 km pass, the forecast is about 168 m/s at Pe and 44 m/s to circularize.$(br2)In a flight targeting 1.5 km, Pe was 1.21 km at 179 m/s. About 47 m/s closed the orbit. Recheck Pe after each burn."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Do the Math",
+      "text": "To circularize in one burn at Pe, subtract the local circular speed from flyby speed.$(br2)The 1.5 km circle is about 131 m/s. The ideal model’s 227 m/s flyby would cost 96 m/s. The map includes the Moon’s influence on arrival."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Try It In Game",
+      "text": "Start just before SOI entry. Hover the Moon in the $(l:map_view)map$(/l) to read about 32 km. Watch the reference switch, read $(l:flight_instruments)speed$(/l) near Pe, then check for a closed loop after braking.$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E5%BD%B1%E5%93%8D%E7%90%83%E4%B8%8E%E6%8D%95%E8%8E%B7)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

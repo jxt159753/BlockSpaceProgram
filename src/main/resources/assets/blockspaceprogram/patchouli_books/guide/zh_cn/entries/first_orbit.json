@@ -62,7 +62,7 @@
     {
       "type": "patchouli:text",
       "title": "垂直爬升",
-      "text": "发动机打开时按住 $(k:key.blockspaceprogram.throttle_up) 到 100%。海拔上升，燃料从 800 kg 下降。"
+      "text": "发动机打开时按住 $(k:key.blockspaceprogram.throttle_up) 到 100%。海拔上升，燃料从 800 kg 下降。$(br2)$(l:basics/gravity_turn)为什么？$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -102,7 +102,7 @@
     {
       "type": "patchouli:text",
       "title": "横向加速",
-      "text": "按住 $(k:key.blockspaceprogram.throttle_up) 加到满推。在远点横向加速会抬高轨道的另一头。看近点从地表以下升起来，接近目标时减小节流。"
+      "text": "按住 $(k:key.blockspaceprogram.throttle_up) 加到满推。在远点横向加速会抬高轨道的另一头。看近点从地表以下升起来，接近目标时减小节流。$(br2)$(l:basics/apsides)为什么？$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -112,7 +112,7 @@
     {
       "type": "patchouli:text",
       "title": "确认入轨",
-      "text": "按 $(k:key.blockspaceprogram.orbital_map) 打开地图。看青线闭合且有周期。本次专用服实测近点 14.8 km、远点 35.5 km，剩油约 175 kg。"
+      "text": "按 $(k:key.blockspaceprogram.orbital_map) 打开地图。看青线闭合且有周期。本次专用服实测近点 14.8 km、远点 35.5 km，剩油约 175 kg。$(br2)$(l:basics/orbits)为什么？$(/l)"
     },
     {
       "type": "patchouli:text",

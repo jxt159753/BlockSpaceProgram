@@ -77,7 +77,7 @@
     {
       "type": "patchouli:text",
       "title": "Plan the departure",
-      "text": "Click Hohmann. Use the tooltip and circularize or match planes if the button is grey. The numbered node marks when to leave. The Moon moves while you travel, so leave at the time that brings you both to the same place."
+      "text": "Click Hohmann. Use the tooltip and circularize or match planes if the button is grey. The numbered node marks when to leave. The Moon moves while you travel, so leave at the time that brings you both to the same place.$(br2)$(l:basics/transfer_window)Why?$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -112,7 +112,7 @@
     {
       "type": "patchouli:text",
       "title": "Capture at the Moon",
-      "text": "Add thrust with $(k:key.blockspaceprogram.throttle_up). Slowing at the fast part of the pass lowers Ap and turns the flyby into a closed lunar orbit. Watch for the cyan loop to close."
+      "text": "Add thrust with $(k:key.blockspaceprogram.throttle_up). Slowing at the fast part of the pass lowers Ap and turns the flyby into a closed lunar orbit. Watch for the cyan loop to close.$(br2)$(l:basics/capture)Why?$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -127,7 +127,7 @@
     {
       "type": "patchouli:text",
       "title": "Coast toward the Moon",
-      "text": "Press $(k:key.blockspaceprogram.cutoff). Below 1,000 m the lunar terrain loads. Keep the chute stowed. With no air, it cannot slow you."
+      "text": "Press $(k:key.blockspaceprogram.cutoff). Below 1,000 m the lunar terrain loads. Keep the chute stowed. With no air, it cannot slow you.$(br2)$(l:basics/airless_landing)Why?$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -177,7 +177,7 @@
     {
       "type": "patchouli:text",
       "title": "Aim the escape",
-      "text": "Move the node until you depart behind the Moon’s direction of travel. This cancels some of its speed around the planet. The forecast should fall toward the planet."
+      "text": "Move the node until you depart behind the Moon’s direction of travel. This cancels some of its speed around the planet. The forecast should fall toward the planet.$(br2)$(l:basics/transfer_window)Why?$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -192,7 +192,7 @@
     {
       "type": "patchouli:text",
       "title": "Verify then arm",
-      "text": "Execute the node and check actual Pe is below the atmosphere top. The return flight needs the chute to slow the lander in air."
+      "text": "Execute the node and check actual Pe is below the atmosphere top. The return flight needs the chute to slow the lander in air.$(br2)$(l:basics/reentry)Why?$(/l)"
     },
     {
       "type": "patchouli:text",

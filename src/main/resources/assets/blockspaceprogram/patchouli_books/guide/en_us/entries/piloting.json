@@ -16,7 +16,7 @@
     {
       "type": "patchouli:text",
       "title": "Hold upright",
-      "text": "Use $(k:key.blockspaceprogram.cycle_attitude) to choose Hold heading before liftoff. It captures the upright attitude so thrust keeps lifting the rocket. The HUD shows the mode."
+      "text": "Use $(k:key.blockspaceprogram.cycle_attitude) to choose Hold heading before liftoff. It captures the upright attitude so thrust keeps lifting the rocket. The HUD shows the mode.$(br2)$(l:basics/thrust)Why?$(/l)"
     },
     {
       "type": "patchouli:text",

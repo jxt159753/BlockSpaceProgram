@@ -77,7 +77,7 @@
     {
       "type": "patchouli:text",
       "title": "规划出发节点",
-      "text": "点「霍曼转移」。置灰时看提示，按需圆化或匹配轨道面。编号节点标出出发时刻。飞船赶路时卫星仍在公转，要等两者能同时到达交会区域的时机。"
+      "text": "点「霍曼转移」。置灰时看提示，按需圆化或匹配轨道面。编号节点标出出发时刻。飞船赶路时卫星仍在公转，要等两者能同时到达交会区域的时机。$(br2)$(l:basics/transfer_window)为什么？$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -112,7 +112,7 @@
     {
       "type": "patchouli:text",
       "title": "减速进入绕月轨道",
-      "text": "用 $(k:key.blockspaceprogram.throttle_up) 逆向加推。近点飞得快，此处减速可以有效压低远点。看青线从敞开变成绕月闭环。"
+      "text": "用 $(k:key.blockspaceprogram.throttle_up) 逆向加推。近点飞得快，此处减速可以有效压低远点。看青线从敞开变成绕月闭环。$(br2)$(l:basics/capture)为什么？$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -127,7 +127,7 @@
     {
       "type": "patchouli:text",
       "title": "滑向月面",
-      "text": "按 $(k:key.blockspaceprogram.cutoff) 收油。低于 1,000 m 会进入卫星维度。保持伞收起。真空里没有空气让伞减速。"
+      "text": "按 $(k:key.blockspaceprogram.cutoff) 收油。低于 1,000 m 会进入卫星维度。保持伞收起。真空里没有空气让伞减速。$(br2)$(l:basics/airless_landing)为什么？$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -177,7 +177,7 @@
     {
       "type": "patchouli:text",
       "title": "选择脱离方向",
-      "text": "移动节点，让飞船朝卫星公转后方脱离。这样能抵消一部分卫星公转速度。预报应落向母星。"
+      "text": "移动节点，让飞船朝卫星公转后方脱离。这样能抵消一部分卫星公转速度。预报应落向母星。$(br2)$(l:basics/transfer_window)为什么？$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -192,7 +192,7 @@
     {
       "type": "patchouli:text",
       "title": "确认返航并准备开伞",
-      "text": "执行节点，看实际近点低于大气顶。回到有空气的地方后才用伞给着陆器减速。"
+      "text": "执行节点，看实际近点低于大气顶。回到有空气的地方后才用伞给着陆器减速。$(br2)$(l:basics/reentry)为什么？$(/l)"
     },
     {
       "type": "patchouli:text",

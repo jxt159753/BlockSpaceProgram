@@ -1,0 +1,26 @@
+{
+  "name": "推力与推重比",
+  "icon": "blockspaceprogram:combustion_chamber",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "发动机排气把船推向另一边。喷口朝下时，$(bold)推重比$(reset)大于 1 才能离地。刚起飞先用够离台的推力。推力太大，转向或收油稍有迟疑，速度就会蹿高。$(br2)燃料烧掉后，船变轻。同样的推力会让推重比变大。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l:first_rocket)第一枚火箭$(/l)满油 376 kg，预览满推力推重比约 10.9。35% 节流约等于 3.8。$(br2)卫星表面重力为 1.6 m/s²，母星为 9.8 m/s²。同样的质量和推力，在卫星地面的推重比约为母星的 6 倍。$(br2)例船喷口朝下，台面与喷口之间留一格排气。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "算一算",
+      "text": "推重比 = 推力 ÷ (质量 × 当地重力)。$(br2)用牛顿和千克代入。第一枚火箭满推力 40,000 N，母星地面约为 40,000 ÷ (376 × 9.8) ≈ 10.9。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "在游戏里试试",
+      "text": "在$(l:assembly_preview)组装预览$(/l)和$(l:staging)分级面板$(/l)读推重比。关发动机，预设 35% 节流并选$(l:throttle)推重比模式$(/l)，再开机。看垂直速度转正和节流随耗油回落，及时收油。$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E6%8E%A8%E5%8A%9B%E4%B8%8E%E6%8E%A8%E9%87%8D%E6%AF%94)维基 · 推力与推重比$(/l)"
+    }
+  ]
+}

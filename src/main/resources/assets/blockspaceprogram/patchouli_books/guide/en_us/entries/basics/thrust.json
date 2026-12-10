@@ -1,0 +1,26 @@
+{
+  "name": "Thrust and Weight",
+  "icon": "blockspaceprogram:combustion_chamber",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Exhaust pushes the ship the other way. With the nozzle down, $(bold)thrust-to-weight$(reset) must exceed 1 to lift off. Use enough thrust to clear the pad. At high thrust, you have less time to steer.$(br2)The ratio rises as fuel burns and mass falls."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l:first_rocket)Your First Rocket$(/l) weighs 376 kg wet. Preview: 10.9 at full thrust, about 3.8 at 35%. Leave one block below the nozzle.$(br2)Surface gravity is 1.6 m/s² on the Moon and 9.8 m/s² at home. With equal mass and thrust, the ratio is about six times higher on the Moon."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Do the Math",
+      "text": "Ratio = thrust ÷ (mass × local gravity).$(br2)Use newtons and kilograms. At the home planet’s surface, the first rocket gives 40,000 ÷ (376 × 9.8) ≈ 10.9."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Try It In Game",
+      "text": "Check the ratio in $(l:assembly_preview)Assembly Preview$(/l) and the $(l:staging)Staging Panel$(/l). With engines off, set 35% and choose $(l:throttle)Thrust-to-weight$(/l). Enable engines. Watch vertical speed rise and throttle ease as fuel burns, then cut off.$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E6%8E%A8%E5%8A%9B%E4%B8%8E%E6%8E%A8%E9%87%8D%E6%AF%94)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

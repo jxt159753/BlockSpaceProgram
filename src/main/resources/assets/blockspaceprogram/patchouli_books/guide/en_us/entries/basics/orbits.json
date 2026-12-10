@@ -1,0 +1,35 @@
+{
+  "name": "What Is an Orbit?",
+  "icon": "minecraft:snowball",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Throw a block sideways faster and it lands farther away. At orbital speed the ground curves away as fast as you fall, so you stay in $(bold)orbit$(reset).$(br2)At 6 km on the climb you enter orbital space. A stable track closes with Pe above 5 km."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Falling Sideways",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/basics/projectile-orbit.png"
+      ],
+      "border": true,
+      "text": "The inner two paths hit the ground. The outer path goes all the way around."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The mod’s bodies are small, so orbital speeds are low.$(br2)The home planet’s radius is 60 km. A $(bold)circular orbit$(reset) at 6 km runs at about 731 m/s and takes 9.5 min.$(br2)The Moon’s radius is 12 km. A circle at 1.5 km runs at about 131 m/s and takes 10.8 min."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Do the Math",
+      "text": "Circular speed v = √(μ ÷ r).$(br)Period T = 2πr ÷ v.$(br2)Add altitude to body radius for r. The home planet’s μ is 3.528 × 10¹⁰ m³/s². The Moon’s is 2.304 × 10⁸ m³/s²."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Try It In Game",
+      "text": "Near a 6 km circular orbit, check $(l:flight_instruments)speed$(/l) near 730 m/s. On a slightly oval orbit, compare the next Ap and Pe times in the $(l:map_view)map$(/l). The gap is half a lap. Solo players can also $(l:map_targets_warp)jump to markers$(/l).$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E8%BD%A8%E9%81%93%E6%98%AF%E4%BB%80%E4%B9%88)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

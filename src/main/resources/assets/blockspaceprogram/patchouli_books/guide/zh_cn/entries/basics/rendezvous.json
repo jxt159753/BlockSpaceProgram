@@ -1,0 +1,35 @@
+{
+  "name": "交会：追上另一艘船",
+  "icon": "minecraft:spyglass",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 10,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)交会$(reset)先让两艘船在同一时刻到同一处。低轨道一圈更短。想赶上前方的船，先降轨。想等后方的船，先升轨。$(br2)以飞船为目标时，「霍曼转移」会找交会节点。到最近点用「相对目标逆向」减小$(bold)相对速度$(reset)，再慢慢接近。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "内圈追上外圈",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/basics/rendezvous.png"
+      ],
+      "border": true,
+      "text": "实心点是起点。青线飞船转过的角度更大，在外圈目标下方赶上。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "母星 6 km 圆轨道约 9.5 min 一圈，30 km 圆轨道约 15.1 min 一圈。内圈每分钟绕过的角度更多。$(br2)看预计最近距离和相对速度。轨迹相交时两船也要同时到。距离很小时还要把相对速度减下来。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "算一算",
+      "text": "每分钟追上的角度约为 360° ÷ 9.5 − 360° ÷ 15.1 ≈ 14°。$(br2)这可估算何时追到相同方位。两船还隔着轨道高度，需要另做转移才能碰面。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "在游戏里试试",
+      "text": "把同平面、近圆轨道上的无人船设为目标，用$(l:map_targets_warp)霍曼转移$(/l)规划，微调节点让预计最近距离小于 1 km。顺手记下此处相对速度。$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E4%BA%A4%E4%BC%9A%E8%BF%BD%E4%B8%8A%E5%8F%A6%E4%B8%80%E8%89%98%E8%88%B9)维基 · 交会：追上另一艘船$(/l)"
+    }
+  ]
+}

@@ -36,7 +36,7 @@
       "type": "patchouli:text",
       "anchor": "separator",
       "title": "放置分离接口",
-      "text": "把$(l:two_stage#separator)$(bold)分离接口方块$(/l)$(reset)放在下级储箱顶面，红面朝上。分离面要切开整片接触区。还有方块绕过切口时，两级仍连在一起。"
+      "text": "把$(l:two_stage#separator)$(bold)分离接口方块$(/l)$(reset)放在下级储箱顶面，红面朝上。分离面要切开整片接触区。还有方块绕过切口时，两级仍连在一起。$(br2)$(l:basics/delta_v)为什么？$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -81,7 +81,7 @@
     {
       "type": "patchouli:text",
       "title": "核对第二级",
-      "text": "第 2 级排下级分离和上级点火。先让下级离开，给上级的排气让开位置。"
+      "text": "第 2 级排下级分离和上级点火。先让下级离开，给上级的排气让开位置。$(br2)$(l:basics/delta_v)为什么？$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -101,7 +101,7 @@
     {
       "type": "patchouli:text",
       "title": "下级收油",
-      "text": "上升几格后按 $(k:key.blockspaceprogram.cutoff)。节流为 0%，可先看清分离再给上级推力。"
+      "text": "上升几格后按 $(k:key.blockspaceprogram.cutoff)。节流为 0%，可先看清分离再给上级推力。$(br2)$(l:basics/delta_v)为什么？$(/l)"
     },
     {
       "type": "patchouli:text",

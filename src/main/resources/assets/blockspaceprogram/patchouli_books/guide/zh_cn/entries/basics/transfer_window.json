@@ -1,0 +1,35 @@
+{
+  "name": "前往卫星：转移窗口",
+  "icon": "minecraft:clock",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 7,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "出发时瞄准卫星将要经过的位置。等到两者能同时抵达的时段，就是$(bold)转移窗口$(reset)。飞船和卫星绕母星相差的角度叫$(bold)相位角$(reset)。$(br2)选卫星为目标，让地图的「霍曼转移」找出发点。专用服按 1 倍等待，私人单人可时间加速。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "理想半圈转移",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/basics/transfer-window.png"
+      ],
+      "border": true,
+      "text": "从右端出发。卫星在上方领先约 88°，转移结束时到了左侧。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "超平坦、「近」「规整」、种子 251。卫星公转一圈约 65.4 min。$(br2)6 km 圆形$(bold)停车轨道$(reset)出发，理想半圈约 16.7 min、184 m/s。地图为约 3 km 近点的飞掠调好节点，读到约 173 m/s，出发相位角约 100°。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "算一算",
+      "text": "理想转移期间卫星走过约 360° × 16.7 ÷ 65.4 ≈ 92°。飞船走 180°，领先角约 88°。$(br2)地图让飞船从卫星公转轨道内侧进入影响球，再按卫星引力预报飞掠，所以窗口移到约 100°。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "在游戏里试试",
+      "text": "在 6 km 圆轨道选卫星。放节点前在$(l:map_targets_warp)目标面板$(/l)读窗口相位角约 100°。点「霍曼转移」后，核对节点约 173 m/s、交会离卫星中心约 15 km。$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E5%89%8D%E5%BE%80%E5%8D%AB%E6%98%9F%E8%BD%AC%E7%A7%BB%E7%AA%97%E5%8F%A3)维基 · 前往卫星：转移窗口$(/l)"
+    }
+  ]
+}

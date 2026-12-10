@@ -1,0 +1,35 @@
+{
+  "name": "影响球与捕获",
+  "icon": "minecraft:amethyst_shard",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 8,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "进入卫星的$(bold)影响球$(reset)（SOI）后，地图改按卫星显示飞船的轨道。飞掠通常会从另一边离开。要留下，就在卫星近点附近逆向减速，让青线闭合。这叫$(bold)捕获$(reset)。近点要高过地形。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "飞掠与捕获",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/basics/sphere-of-influence.png"
+      ],
+      "border": true,
+      "text": "青线飞出虚线边界。金线在 Pe 刹车，留下来绕卫星。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "默认 3 km 飞掠预报近点约 168 m/s，一次圆化约 44 m/s。$(br2)另一次试飞把目标 Pe 设为 1.5 km。实际近点约 1.21 km，约 179 m/s，花约 47 m/s 进入闭合轨道。点火后再核对近点。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "算一算",
+      "text": "近点一步圆化，逆向 Δv = 飞掠速度 − 当地圆轨道速度。$(br2)1.5 km 圆轨约 131 m/s。理想模型若以 227 m/s 飞掠，差约 96 m/s。地图会提前按卫星影响球修正进场速度。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "在游戏里试试",
+      "text": "从即将跨过 SOI 的航线开始。用$(l:map_view)地图$(/l)悬停卫星，读影响球半径约 32 km。过线后核对中心切到卫星，读$(l:flight_instruments)近点速度$(/l)，点火后看青线闭合。$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E5%BD%B1%E5%93%8D%E7%90%83%E4%B8%8E%E6%8D%95%E8%8E%B7)维基 · 影响球与捕获$(/l)"
+    }
+  ]
+}
