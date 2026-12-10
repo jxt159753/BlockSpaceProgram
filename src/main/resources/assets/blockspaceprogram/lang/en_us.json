@@ -520,7 +520,6 @@
   "assembly.blockspaceprogram.hull_structure_changed": "Structure changed. Review the updated preview.",
   "assembly.blockspaceprogram.hull_invalid_stages": "Invalid stage assignments.",
   "assembly.blockspaceprogram.hull_mass": "The hull has invalid flight properties. Check its block properties.",
-  "assembly.blockspaceprogram.hull_requires_sable": "Hull assembly requires Sable.",
   "assembly.blockspaceprogram.hull_blocks": "Hull blocks %s",
   "assembly.blockspaceprogram.hull_blocks_exceeded": "Hull block limit exceeded (%1$s / %2$s)",
   "flight.blockspaceprogram.hull_edit_locked": "Hull blocks cannot be edited in flight.",

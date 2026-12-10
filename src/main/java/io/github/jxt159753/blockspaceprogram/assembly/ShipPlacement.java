@@ -4,14 +4,17 @@ import com.mojang.math.OctahedralGroup;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Endpoint;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Link;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
+import io.github.jxt159753.blockspaceprogram.part.FairingBaseBlock;
 import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
+import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -382,6 +385,10 @@ public final class ShipPlacement {
                     ? tangent.getClockWise(axis.getAxis()) : tangent.getCounterClockWise(axis.getAxis());
         }
         return tangent;
+    }
+
+    static boolean markedHullFace(BlockState state, Direction outward) {
+        return !(state.getBlock() instanceof FairingBaseBlock) && PartConnectorBlock.separationNormal(state) == outward;
     }
 
     static boolean fitsHullFace(Node part, BlockPos block, Direction outward) {

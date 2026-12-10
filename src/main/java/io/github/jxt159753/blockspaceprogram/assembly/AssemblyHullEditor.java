@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.CutFace;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Endpoint;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Link;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout;
@@ -16,10 +17,11 @@ import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -30,11 +32,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -361,13 +366,12 @@ public final class AssemblyHullEditor {
         if (anchor == null || !blocks.containsKey(anchor)) {
             return new Result(ShipDesign.EMPTY, Settings.EMPTY, List.of(), List.of());
         }
-        if (removed) {
-            keepConnected(blocks, anchor);
-        }
-        // Removals walk the anchor component. An addition touching the old hull preserves its connectivity.
-        boolean faceConnected = removed || blocks.size() == 1 || grid.faceConnected() && grid.additionsTouchHull(edits.keySet());
+        // A removal may leave hull regions linked only through parts.
+        boolean faceConnected = blocks.size() == 1 || (removed ? grid.design.partCount() == 0
+                : grid.faceConnected() && grid.additionsTouchHull(edits.keySet()));
         return rebuild(blocks, new Settings(anchor, settings.seams(), settings.disabledInterstages()),
-                List.of(new StageSource(grid, PartPose.ROOT, 0)), 0, grid.design.stageCount(), Set.of(), limit, faceConnected);
+                List.of(new StageSource(grid, PartPose.ROOT, 0)), 0, grid.design.stageCount(), Set.of(), limit, faceConnected,
+                removed);
     }
 
     static Result insert(Grid current, Settings settings, Grid incoming, List<PartPose> copies,
@@ -396,7 +400,7 @@ public final class AssemblyHullEditor {
         }
         var anchor = settings.anchor() == null ? anchor(current) : settings.anchor();
         return rebuild(blocks, new Settings(anchor, seams, Set.of()), sources, incomingStages, stages, disabledCuts, limit,
-                current.faceConnected() && incoming.faceConnected());
+                current.faceConnected() && incoming.faceConnected(), false);
     }
 
     private static void addDisabledCuts(Grid grid, Settings settings, PartPose frame, Set<CutFace> disabledCuts) {
@@ -415,11 +419,11 @@ public final class AssemblyHullEditor {
     }
 
     private static Result rebuild(Map<BlockPos, BlockState> blocks, Settings settings, List<StageSource> sources,
-            int incomingStages, int stages, Set<CutFace> disabledCuts, int limit, boolean faceConnected) {
+            int incomingStages, int stages, Set<CutFace> disabledCuts, int limit, boolean faceConnected, boolean removed) {
+        var parts = attachedParts(sources, blocks, removed ? settings.anchor() : null);
         if (blocks.size() > limit) {
             return Result.rejected(settings, message("hull_too_large", limit));
         }
-        var parts = attachedParts(sources, blocks.keySet());
         var collisions = new HashSet<BlockPos>();
         for (var part : parts.design().nodes()) {
             collisions.addAll(ShipCollisionLayout.rasterize(part.part(), part.pose().origin(), part.pose().rotation()).keySet());
@@ -461,10 +465,21 @@ public final class AssemblyHullEditor {
         }
         var applied = settings.anchor() == null ? Settings.fromBlueprint(grid) : settings;
         return rebuild(grid.blocks(), applied, List.of(new StageSource(grid, PartPose.ROOT, 0)),
-                0, grid.design().stageCount(), Set.of(), Integer.MAX_VALUE, grid.faceConnected()).diagnostics();
+                0, grid.design().stageCount(), Set.of(), Integer.MAX_VALUE, grid.faceConnected(), false).diagnostics();
     }
 
-    private static void keepConnected(Map<BlockPos, BlockState> blocks, BlockPos anchor) {
+    private static void keepConnected(Map<BlockPos, BlockState> blocks, BlockPos anchor, BlockGetter view,
+            List<List<Integer>> groups, Map<Integer, List<HullAssembly.HullContact>> contacts) {
+        var throughParts = new HashMap<BlockPos, List<List<BlockPos>>>();
+        for (var group : groups) {
+            var faces = group.stream().flatMap(node -> contacts.getOrDefault(node, List.of()).stream())
+                    .filter(face -> face.marker() < 0 && HullAssembly.fullHullFace(view, blocks.get(face.block()), face))
+                    .map(HullAssembly.HullContact::block).distinct().toList();
+            for (var face : faces) {
+                throughParts.computeIfAbsent(face, key -> new ArrayList<>()).add(faces);
+            }
+        }
+        var expanded = new HashSet<List<BlockPos>>();
         var connected = new HashSet<BlockPos>();
         var pending = new ArrayDeque<BlockPos>();
         pending.add(anchor);
@@ -477,70 +492,123 @@ public final class AssemblyHullEditor {
                     pending.addLast(next);
                 }
             }
+            for (var faces : throughParts.getOrDefault(pos, List.of())) {
+                if (expanded.add(faces)) {
+                    for (var next : faces) {
+                        if (connected.add(next)) {
+                            pending.addLast(next);
+                        }
+                    }
+                }
+            }
         }
         blocks.keySet().retainAll(connected);
     }
 
     private record StageSource(Grid grid, PartPose frame, int stageOffset) {}
 
-    private static HullAssembly.AttachedParts attachedParts(List<StageSource> sources, Set<BlockPos> blocks) {
+    private static HullAssembly.AttachedParts attachedParts(List<StageSource> sources, Map<BlockPos, BlockState> blocks,
+            @Nullable BlockPos anchor) {
         var nodes = new ArrayList<Node>();
         var links = new ArrayList<Link>();
-        var contacts = new LinkedHashMap<Integer, HullAssembly.HullContact>();
+        var contacts = new LinkedHashMap<Integer, List<HullAssembly.HullContact>>();
+        var view = new HullBlockView(blocks);
         for (var source : sources) {
-            appendAttachedParts(source, blocks, nodes, links, contacts);
+            appendAttachedParts(source, view, nodes, links, contacts);
         }
-        return new HullAssembly.AttachedParts(new ShipDesign(nodes, links, 1), contacts);
+        var groups = ShipDesign.components(nodes.size(), links, Set.of(), -1);
+        if (anchor != null) {
+            keepConnected(blocks, anchor, view, groups, contacts);
+            contacts.values().forEach(faces -> faces.removeIf(face -> !blocks.containsKey(face.block())));
+        }
+        var kept = new BitSet(nodes.size());
+        for (var group : groups) {
+            if (group.stream().anyMatch(index -> !contacts.getOrDefault(index, List.of()).isEmpty())) {
+                group.forEach(kept::set);
+            }
+        }
+        var members = kept.stream().boxed().toList();
+        int[] indices = ShipDesign.indices(nodes.size(), members);
+        var attachments = new LinkedHashMap<Integer, List<HullAssembly.HullContact>>();
+        for (int index : members) {
+            attachments.put(indices[index], contacts.getOrDefault(index, List.of()));
+        }
+        return new HullAssembly.AttachedParts(new ShipDesign(members.stream().map(nodes::get).toList(),
+                ShipDesign.remapLinks(links, indices, Set.of()), 1), attachments);
     }
 
-    private static void appendAttachedParts(StageSource source, Set<BlockPos> blocks, List<Node> nodes,
-            List<Link> links, Map<Integer, HullAssembly.HullContact> combinedContacts) {
+    private static void appendAttachedParts(StageSource source, HullBlockView view, List<Node> nodes,
+            List<Link> links, Map<Integer, List<HullAssembly.HullContact>> contacts) {
         var design = source.grid().design;
         var frame = source.frame();
-        var contacts = new LinkedHashMap<Integer, HullAssembly.HullContact>();
-        var internal = new ArrayList<Link>();
-        var parts = new LinkedHashSet<Integer>();
-        for (var link : design.links()) {
+        var internal = design.links().stream().filter(link -> design.nodes().get(link.first().node()).part() != null
+                && design.nodes().get(link.second().node()).part() != null).toList();
+        int[] indices = new int[design.nodes().size()];
+        Arrays.fill(indices, -1);
+        for (int index = 0; index < design.nodes().size(); index++) {
+            var node = design.nodes().get(index);
+            if (node.part() == null) {
+                continue;
+            }
+            var placed = frame.equals(PartPose.ROOT) ? node : node.reframe(node.pose().in(frame), stage -> stage);
+            indices[index] = nodes.size();
+            nodes.add(placed);
+            var faces = HullAssembly.hullContacts(placed, BlockPos.ZERO, internal, index);
+            faces.removeIf(face -> !HullAssembly.fullHullFace(view, view.blocks().get(face.block()), face));
+            contacts.put(indices[index], faces);
+        }
+        links.addAll(ShipDesign.remapLinks(internal, indices, Set.of()));
+        for (var link : design.links().reversed()) {
             var first = design.nodes().get(link.first().node());
             var second = design.nodes().get(link.second().node());
-            if (first.part() != null && second.part() != null) {
-                internal.add(link);
-            } else if (first.hull() != null && second.part() != null) {
-                attach(contacts, blocks, frame, first, link.first(), link.second());
+            if (first.hull() != null && second.part() != null) {
+                retainContact(contacts.get(indices[link.second().node()]), view.blocks(), frame, first,
+                        link.first(), link.second(), link.separable());
             } else if (second.hull() != null && first.part() != null) {
-                attach(contacts, blocks, frame, second, link.second(), link.first());
+                retainContact(contacts.get(indices[link.first().node()]), view.blocks(), frame, second,
+                        link.second(), link.first(), link.separable());
             }
         }
-        var pending = new ArrayDeque<>(contacts.keySet());
-        parts.addAll(contacts.keySet());
-        while (!pending.isEmpty()) {
-            int index = pending.removeFirst();
-            for (var link : internal) {
-                int next = link.other(index);
-                if (next >= 0 && parts.add(next)) {
-                    pending.addLast(next);
-                }
-            }
-        }
-        var members = parts.stream().sorted().toList();
-        int[] indices = ShipDesign.indices(design.nodes().size(), members);
-        int offset = nodes.size();
-        for (int member : members) {
-            indices[member] += offset;
-            var node = design.nodes().get(member);
-            nodes.add(frame.equals(PartPose.ROOT) ? node : node.reframe(node.pose().in(frame), stage -> stage));
-        }
-        contacts.forEach((index, contact) -> combinedContacts.put(indices[index], contact));
-        links.addAll(ShipDesign.remapLinks(internal, indices, Set.of()));
     }
 
-    private static void attach(Map<Integer, HullAssembly.HullContact> contacts, Set<BlockPos> blocks, PartPose frame,
-            Node hull, ShipDesign.Endpoint side, ShipDesign.Endpoint part) {
+    private static void retainContact(List<HullAssembly.HullContact> contacts, Map<BlockPos, BlockState> blocks,
+            PartPose frame, Node hull, Endpoint side, Endpoint part, boolean separable) {
+        if (separable && part.marker() < 0) {
+            return;
+        }
+        // An explicitly placed part can have an existing attachment to a partial hull block.
         Vec3 position = frame.point(hull.point(side.anchor()));
         var normal = frame.rotation().rotate(side.normal());
         var pos = BlockPos.containing(position.relative(normal, -0.5));
-        if (blocks.contains(pos)) {
-            contacts.put(part.node(), new HullAssembly.HullContact(pos, position, normal, part.marker()));
+        if (blocks.containsKey(pos)) {
+            contacts.addFirst(new HullAssembly.HullContact(pos, position, normal, part.marker()));
+        }
+    }
+
+    private record HullBlockView(Map<BlockPos, BlockState> blocks) implements BlockGetter {
+        @Override
+        public BlockState getBlockState(BlockPos pos) {
+            return blocks.getOrDefault(pos, AIR);
+        }
+
+        @Override
+        public FluidState getFluidState(BlockPos pos) {
+            return getBlockState(pos).getFluidState();
+        }
+
+        @Override
+        public @Nullable BlockEntity getBlockEntity(BlockPos pos) {
+            return null;
+        }
+
+        @Override
+        public int getHeight() {
+            return DimensionType.Y_SIZE;
+        }
+
+        @Override
+        public int getMinBuildHeight() {
+            return DimensionType.MIN_Y;
         }
     }
 
