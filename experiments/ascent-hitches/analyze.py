@@ -13,6 +13,7 @@ from pathlib import Path
 
 
 SAMPLE_EVENTS = {"jdk.ExecutionSample", "jdk.NativeMethodSample"}
+METHOD_COLUMNS = ("top_method", "bsp_method", "sable_method", "renderer_method")
 
 
 def load_csv(path):
@@ -40,10 +41,19 @@ def load_jfr(path, java, properties, start_ns, end_ns):
             terrain.append(event)
         elif event["kind"] in SAMPLE_EVENTS:
             if event["top_method"]:
-                samples[thread].append((start, event["top_method"], event["bsp_method"]))
+                samples[thread].append((start, *(event[key] for key in METHOD_COLUMNS)))
         else:
             spans[thread or None].append((start, int(event["end_ns"]), event["kind"], event["top_method"]))
     return samples, spans, terrain
+
+
+def write_samples(output, samples):
+    with output.open("w", newline="", encoding="utf-8") as file:
+        writer = csv.writer(file)
+        writer.writerow(("thread", *METHOD_COLUMNS, "samples"))
+        for thread, rows in sorted(samples.items()):
+            totals = collections.Counter(row[1:] for row in rows)
+            writer.writerows((thread, *methods, count) for methods, count in totals.most_common())
 
 
 def write_terrain(output, events, frames):
@@ -65,7 +75,8 @@ def write_terrain(output, events, frames):
 def list_hitches(output, frames, ticks, sample_index, spans):
     columns = ["stream", "start_ns", "end_ns", "duration_ms", "handoff", "dimension", "altitude_m",
                "speed_m_s", "dynamic_pressure_pa", "stage", "new_client_chunks", "new_server_chunks",
-               "samples", "sampled_methods", "sampled_bsp_methods", "overlapping_events"]
+               "angular_speed_rad_s", "world_aabb_m3", "samples", "sampled_methods", "sampled_bsp_methods",
+               "sampled_sable_methods", "sampled_renderer_methods", "overlapping_events"]
     tick_ends = [tick["end_ns"] for tick in ticks]
     with output.open("w", newline="", encoding="utf-8") as file:
         writer = csv.DictWriter(file, fieldnames=columns)
@@ -81,17 +92,20 @@ def list_hitches(output, frames, ticks, sample_index, spans):
                 matching = samples[bisect.bisect_left(sample_times, start):bisect.bisect_left(sample_times, end)]
                 top = collections.Counter(sample[1] for sample in matching)
                 bsp = collections.Counter(sample[2] for sample in matching if sample[2])
+                sable = collections.Counter(sample[3] for sample in matching if sample[3])
+                renderer = collections.Counter(sample[4] for sample in matching if sample[4])
                 overlapping = collections.Counter(
                     event + (f" {method}" if method else "")
                     for first, last, event, method in pauses if first < end and start <= last)
                 tick_index = bisect.bisect_right(tick_ends, end) - 1
                 state = row if stream == "tick" else ticks[tick_index] if tick_index >= 0 else {}
                 entry = {key: state.get(key, "") for key in (
-                    "dimension", "altitude_m", "speed_m_s", "dynamic_pressure_pa", "stage")}
+                    "dimension", "altitude_m", "speed_m_s", "dynamic_pressure_pa", "stage", "angular_speed_rad_s", "world_aabb_m3")}
                 entry.update({key: row[key] for key in ("start_ns", "end_ns", "duration_ms", "handoff")})
                 entry.update(
                     stream=stream, samples=len(matching), sampled_methods=format_counts(top),
-                    sampled_bsp_methods=format_counts(bsp), overlapping_events=format_counts(overlapping),
+                    sampled_bsp_methods=format_counts(bsp), sampled_sable_methods=format_counts(sable),
+                    sampled_renderer_methods=format_counts(renderer), overlapping_events=format_counts(overlapping),
                     new_client_chunks=row.get("new_client_chunks", ""),
                     new_server_chunks=row.get("new_server_chunks", ""))
                 writer.writerow(entry)
@@ -99,6 +113,49 @@ def list_hitches(output, frames, ticks, sample_index, spans):
 
 def format_counts(counter):
     return " | ".join(f"{method} ({count})" for method, count in counter.most_common())
+
+
+def rotation_pairs(frames, ticks):
+    tick_ends = [tick["end_ns"] for tick in ticks]
+    pairs = []
+    ambiguous = 0
+    for previous, current in zip(frames, frames[1:]):
+        ship_id = current["ship_id"]
+        if (not ship_id or previous["ship_id"] != ship_id or current["handoff"] == "true"
+                or previous["handoff"] == "true" or not previous["render_ns"] or not current["render_ns"]):
+            continue
+        first_ns, last_ns = int(previous["render_ns"]), int(current["render_ns"])
+        tick_index = bisect.bisect_right(tick_ends, (first_ns + last_ns) // 2) - 1
+        if tick_index < 0 or ticks[tick_index]["ship_id"] != ship_id:
+            continue
+        rate = float(ticks[tick_index]["angular_speed_rad_s"])
+        expected = rate * (last_ns - first_ns) / 1e9
+        if not math.isfinite(expected) or expected <= 0:
+            continue
+        if expected >= math.pi:
+            # Two orientations alone cannot distinguish turns greater than 180 degrees.
+            ambiguous += 1
+            continue
+        left = [float(previous[f"ship_q{component}"]) for component in "xyzw"]
+        right = [float(current[f"ship_q{component}"]) for component in "xyzw"]
+        norm = math.hypot(*left) * math.hypot(*right)
+        if not math.isfinite(norm) or norm == 0:
+            continue
+        dot = abs(sum(a * b for a, b in zip(left, right))) / norm
+        actual = 2 * math.acos(min(1.0, dot))
+        error = abs(actual - expected) / expected
+        pairs.append({"render_ns": last_ns, "tick_end_ns": tick_ends[tick_index], "angular_speed_rad_s": rate,
+                      "actual_rad": actual, "expected_rad": expected, "relative_error": error,
+                      "judder": error > 0.5})
+    return pairs, ambiguous
+
+
+def write_rotation(output, pairs):
+    fields = ("render_ns", "tick_end_ns", "angular_speed_rad_s", "actual_rad", "expected_rad", "relative_error", "judder")
+    with output.open("w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(pairs)
 
 
 def summarize(rows):
@@ -109,8 +166,11 @@ def summarize(rows):
     gaps = [(current["start_ns"] - previous["start_ns"]) / 1e9 for previous, current in zip(hitches, hitches[1:])]
     return {
         "count": len(rows),
+        "mean_ms": statistics.fmean(durations) if durations else None,
         "median_ms": statistics.median(durations) if durations else None,
         "p95_ms": durations[math.ceil(0.95 * len(durations)) - 1] if durations else None,
+        "p99_ms": durations[math.ceil(0.99 * len(durations)) - 1] if durations else None,
+        "max_ms": max(durations, default=None),
         "over_50_ms": len(hitches),
         "over_50_ms_duration_ms": sum(row["duration_ms"] for row in hitches),
         "non_handoff_over_50_ms": sum(value > 50 for value in other),
@@ -120,13 +180,14 @@ def summarize(rows):
     }
 
 
-def draw(output, label, frames, ticks):
+def draw(output, label, frames, ticks, rotation, pairs):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from matplotlib.ticker import ScalarFormatter
 
-    figure, (frame_axis, tick_axis, altitude_axis) = plt.subplots(3, 1, sharex=True, figsize=(12, 8))
+    figure, axes = plt.subplots(4 if rotation else 3, 1, sharex=True, figsize=(12, 10 if rotation else 8))
+    frame_axis, tick_axis, altitude_axis = axes[:3]
     for axis, rows, name, color in (
             (frame_axis, frames, "Frame time (ms)", "#1b67aa"),
             (tick_axis, ticks, "Integrated tick (ms)", "#15734e")):
@@ -150,7 +211,19 @@ def draw(output, label, frames, ticks):
     pressure_axis = altitude_axis.twinx()
     pressure_axis.plot(time, [float(tick["dynamic_pressure_pa"]) for tick in ticks], color="#bd6842", alpha=0.8)
     pressure_axis.set_ylabel("Dynamic pressure (Pa)", color="#bd6842")
-    altitude_axis.set_xlabel("Time since capture start (s)")
+    if rotation:
+        spin_axis = axes[3]
+        spin_axis.plot(time, [float(tick["angular_speed_rad_s"]) for tick in ticks], color="#6a4386")
+        spin_axis.set_ylabel("Angular speed (rad/s)", color="#6a4386")
+        bounds_axis = spin_axis.twinx()
+        bounds_axis.plot(time, [float(tick["world_aabb_m3"]) for tick in ticks], color="#108395", alpha=0.6)
+        bounds_axis.set_ylabel("World AABB (m³)", color="#108395")
+        judder_times = [pair["render_ns"] / 1e9 for pair in pairs if pair["judder"]]
+        if judder_times:
+            frame_axis.plot(judder_times, [0.93] * len(judder_times), "|", color="#a53643",
+                            transform=frame_axis.get_xaxis_transform(), label="Rotation judder")
+            frame_axis.legend(loc="upper right")
+    axes[-1].set_xlabel("Time since capture start (s)")
     for previous, tick in zip(ticks, ticks[1:]):
         changed_stage = tick["stage"] != previous["stage"] and int(tick["stage"]) >= 0
         if tick["handoff"] == "true" or changed_stage:
@@ -184,11 +257,29 @@ def main():
     last_ns = max(rows[-1]["end_ns"] for rows in streams)
     samples, spans, terrain = load_jfr(args.jfr, args.java, properties, first_ns, last_ns)
     list_hitches(args.capture / "hitches.csv", frames, ticks, samples, spans)
+    write_samples(args.capture / "samples.csv", samples)
     write_terrain(args.capture / "terrain.csv", terrain, frames)
-    draw(args.capture / "timeline.png", label, frames, ticks)
+    rotation = "rotation_rad_s" in properties
+    pairs = []
+    ambiguous = 0
+    if rotation and float(properties["rotation_rad_s"]) > 0:
+        pairs, ambiguous = rotation_pairs(frames, ticks)
+        write_rotation(args.capture / "rotation.csv", pairs)
+    draw(args.capture / "timeline.png", label, frames, ticks, rotation, pairs)
     altitudes = [float(tick["altitude_m"]) for tick in ticks]
     hitches = {"frames": summarize(frames), "ticks": summarize(ticks),
                "highest_altitude_m": max((value for value in altitudes if math.isfinite(value)), default=None)}
+    gc_pauses = [(start, end) for start, end, kind, _ in spans.get(None, []) if kind == "jdk.GCPhasePause"]
+    hitches["gc_pauses"] = [{"start_ns": start, "duration_ms": (end - start) / 1e6} for start, end in gc_pauses]
+    for stream, rows in (("frames", frames), ("ticks", ticks)):
+        hitches[stream]["over_50_ms_with_gc"] = sum(row["duration_ms"] > 50 and any(
+            start < row["end_ns"] and row["start_ns"] < end for start, end in gc_pauses) for row in rows)
+    if rotation:
+        judder = sum(pair["judder"] for pair in pairs)
+        hitches["rotation"] = {"axis": properties["rotation_axis"], "target_rad_s": float(properties["rotation_rad_s"]),
+                               "measured_pairs": len(pairs), "ambiguous_pairs": ambiguous,
+                               "judder_frames": judder if pairs else None,
+                               "judder_percent": 100 * judder / len(pairs) if pairs else None}
     pressure = [float(tick["dynamic_pressure_pa"]) for tick in ticks]
     hitches["peak_dynamic_pressure_pa"] = max((value for value in pressure if math.isfinite(value)), default=None)
     handoff = next((tick for tick in ticks if tick["handoff"] == "true"), None)

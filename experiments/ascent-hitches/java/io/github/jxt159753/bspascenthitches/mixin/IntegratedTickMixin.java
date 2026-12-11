@@ -26,7 +26,11 @@ abstract class IntegratedTickMixin {
         long end = System.nanoTime();
         var trace = ascentHitches$tickTrace;
         if (trace != null && trace == AscentHitches.active()) {
-            trace.tick((IntegratedServer) (Object) this, ascentHitches$tickStart, end);
+            if (trace.finished(end)) {
+                AscentHitches.stop();
+            } else {
+                trace.tick((IntegratedServer) (Object) this, ascentHitches$tickStart, end);
+            }
         }
     }
 }

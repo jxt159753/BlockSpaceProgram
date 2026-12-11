@@ -12,6 +12,7 @@ final class JfrSamples {
     private static final String CLOCK = "bsp.AscentClock";
     private static final String TERRAIN_RESET = "bsp.AscentTerrainReset";
     private static final String MOD_PACKAGE = "io.github.jxt159753.blockspaceprogram.";
+    private static final String SABLE_PACKAGE = "dev.ryanhcode.sable.";
     private static final Set<String> SAMPLES = Set.of("jdk.ExecutionSample", "jdk.NativeMethodSample");
     private static final Set<String> BLOCKING = Set.of("jdk.JavaMonitorEnter", "jdk.ThreadPark",
             "jdk.JavaMonitorWait", "jdk.FileRead", "jdk.FileWrite", "jdk.SocketRead");
@@ -24,7 +25,8 @@ final class JfrSamples {
         var until = origin.plusNanos(Long.parseLong(args[3]));
         long render = Long.parseLong(args[4]);
         long server = Long.parseLong(args[5]);
-        System.out.println("kind,start_ns,end_ns,thread,top_method,bsp_method,operation,dimension,sections,allocated_bytes");
+        System.out.println("kind,start_ns,end_ns,thread,top_method,bsp_method,sable_method,renderer_method,"
+                + "operation,dimension,sections,allocated_bytes");
         try (var file = new RecordingFile(path)) {
             while (file.hasMoreEvents()) {
                 var event = file.readEvent();
@@ -69,6 +71,8 @@ final class JfrSamples {
         }
         String top = "";
         String bsp = "";
+        String sable = "";
+        String renderer = "";
         var stack = event.getStackTrace();
         if (stack != null && !stack.getFrames().isEmpty()) {
             var frames = stack.getFrames();
@@ -76,9 +80,15 @@ final class JfrSamples {
             if (sample) {
                 for (var frame : frames) {
                     String name = method(frame);
-                    if (name.startsWith(MOD_PACKAGE)) {
+                    if (bsp.isEmpty() && name.startsWith(MOD_PACKAGE)) {
                         bsp = name;
-                        break;
+                    }
+                    if (sable.isEmpty() && name.startsWith(SABLE_PACKAGE)) {
+                        sable = name;
+                    }
+                    if (renderer.isEmpty() && (name.startsWith("net.caffeinemc.mods.sodium.")
+                            || name.startsWith("net.irisshaders.iris."))) {
+                        renderer = name;
                     }
                 }
             }
@@ -87,7 +97,8 @@ final class JfrSamples {
         long end = Duration.between(origin, event.getEndTime()).toNanos();
         String terrain = TERRAIN_RESET.equals(kind) ? event.getString("operation") + "," + event.getString("dimension")
                 + "," + event.getInt("sections") + "," + event.getLong("allocatedBytes") : ",,,";
-        System.out.println(kind + "," + start + "," + end + "," + (global ? "" : thread) + "," + top + "," + bsp + "," + terrain);
+        System.out.println(kind + "," + start + "," + end + "," + (global ? "" : thread) + "," + top + "," + bsp + ","
+                + sable + "," + renderer + "," + terrain);
     }
 
     private static String method(RecordedFrame frame) {
