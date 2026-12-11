@@ -1,0 +1,112 @@
+{
+  "frames": {
+    "count": 248,
+    "mean_ms": 60.07403064516129,
+    "median_ms": 56.062101,
+    "p95_ms": 95.976515,
+    "p99_ms": 117.713094,
+    "max_ms": 176.709752,
+    "over_50_ms": 162,
+    "over_50_ms_duration_ms": 11292.057122,
+    "non_handoff_over_50_ms": 162,
+    "non_handoff_max_ms": 176.709752,
+    "handoff_ms": [],
+    "consecutive_hitch_gaps_0_9_to_1_1_s": 0,
+    "over_50_ms_with_gc": 16
+  },
+  "ticks": {
+    "count": 301,
+    "mean_ms": 23.192709129568104,
+    "median_ms": 18.172955,
+    "p95_ms": 54.016984,
+    "p99_ms": 73.710572,
+    "max_ms": 109.557664,
+    "over_50_ms": 21,
+    "over_50_ms_duration_ms": 1340.026784,
+    "non_handoff_over_50_ms": 21,
+    "non_handoff_max_ms": 109.557664,
+    "handoff_ms": [],
+    "consecutive_hitch_gaps_0_9_to_1_1_s": 1,
+    "over_50_ms_with_gc": 5
+  },
+  "highest_altitude_m": 3199.54296875,
+  "gc_pauses": [
+    {
+      "start_ns": 1133360705,
+      "duration_ms": 0.156852
+    },
+    {
+      "start_ns": 1580101676,
+      "duration_ms": 16.520383
+    },
+    {
+      "start_ns": 853714095,
+      "duration_ms": 15.933335
+    },
+    {
+      "start_ns": 2954353770,
+      "duration_ms": 15.248181
+    },
+    {
+      "start_ns": 3991374984,
+      "duration_ms": 13.077559
+    },
+    {
+      "start_ns": 4777024371,
+      "duration_ms": 42.546623
+    },
+    {
+      "start_ns": 5047236586,
+      "duration_ms": 0.139717
+    },
+    {
+      "start_ns": 5514523585,
+      "duration_ms": 20.267295
+    },
+    {
+      "start_ns": 6748662245,
+      "duration_ms": 24.102392
+    },
+    {
+      "start_ns": 7808615493,
+      "duration_ms": 15.653978
+    },
+    {
+      "start_ns": 8673723291,
+      "duration_ms": 16.035713
+    },
+    {
+      "start_ns": 8969135988,
+      "duration_ms": 0.194999
+    },
+    {
+      "start_ns": 9261898308,
+      "duration_ms": 12.235088
+    },
+    {
+      "start_ns": 10346315958,
+      "duration_ms": 16.417607
+    },
+    {
+      "start_ns": 11990206336,
+      "duration_ms": 15.589055
+    },
+    {
+      "start_ns": 13506015841,
+      "duration_ms": 13.949561
+    },
+    {
+      "start_ns": 14672554680,
+      "duration_ms": 23.760694
+    }
+  ],
+  "rotation": {
+    "axis": "roll",
+    "target_rad_s": 0.0,
+    "measured_pairs": 0,
+    "ambiguous_pairs": 0,
+    "judder_frames": null,
+    "judder_percent": null
+  },
+  "peak_dynamic_pressure_pa": 220.69154
+}

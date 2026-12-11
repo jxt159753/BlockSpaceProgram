@@ -57,3 +57,5 @@ python3 experiments/ascent-hitches/analyze.py \
 - 计时区间需要在记录开始后开始、结束前完成。点火前先开始记录，滑行结束后多等几帧再停止。某一侧在窗口内没有完整区间时，汇总的该侧计数为 0，耗时统计为空。
 
 两艘样船的发射数据、补测航程和逐项归因见 [实测记录](evidence/README.md)。
+
+高速旋转的帧、刻、顿挫和碰撞回归数据见 [高速旋转复测记录](evidence/issue-608/README.md)。

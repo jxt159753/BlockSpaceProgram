@@ -1,0 +1,2 @@
+stream,start_ns,end_ns,duration_ms,handoff,dimension,altitude_m,speed_m_s,dynamic_pressure_pa,stage,new_client_chunks,new_server_chunks,angular_speed_rad_s,world_aabb_m3,samples,sampled_methods,sampled_bsp_methods,sampled_sable_methods,sampled_renderer_methods,overlapping_events
+frame,7839945991,7904320375,64.374384,false,minecraft:overworld,3155.74365234375,27.798978805541992,11.513878,0,0,,1.0000228881835938,154.19016352414118,1,org.lwjgl.opengl.GL11C.nglDrawElements (1),,,,

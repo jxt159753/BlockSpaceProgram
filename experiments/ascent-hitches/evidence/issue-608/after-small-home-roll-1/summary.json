@@ -1,0 +1,128 @@
+{
+  "frames": {
+    "count": 327,
+    "mean_ms": 45.810258889908255,
+    "median_ms": 42.489639,
+    "p95_ms": 71.478503,
+    "p99_ms": 87.247753,
+    "max_ms": 115.049608,
+    "over_50_ms": 96,
+    "over_50_ms_duration_ms": 6070.215057,
+    "non_handoff_over_50_ms": 96,
+    "non_handoff_max_ms": 115.049608,
+    "handoff_ms": [],
+    "consecutive_hitch_gaps_0_9_to_1_1_s": 0,
+    "over_50_ms_with_gc": 17
+  },
+  "ticks": {
+    "count": 300,
+    "mean_ms": 19.859026153333335,
+    "median_ms": 16.237746,
+    "p95_ms": 48.411536,
+    "p99_ms": 61.766888,
+    "max_ms": 81.631623,
+    "over_50_ms": 13,
+    "over_50_ms_duration_ms": 763.96892,
+    "non_handoff_over_50_ms": 13,
+    "non_handoff_max_ms": 81.631623,
+    "handoff_ms": [],
+    "consecutive_hitch_gaps_0_9_to_1_1_s": 1,
+    "over_50_ms_with_gc": 4
+  },
+  "highest_altitude_m": 3199.54296875,
+  "gc_pauses": [
+    {
+      "start_ns": 209210942,
+      "duration_ms": 23.355539
+    },
+    {
+      "start_ns": 1626675814,
+      "duration_ms": 19.599813
+    },
+    {
+      "start_ns": 2432523445,
+      "duration_ms": 17.389181
+    },
+    {
+      "start_ns": 2656040050,
+      "duration_ms": 0.161259
+    },
+    {
+      "start_ns": 3073422433,
+      "duration_ms": 20.374678
+    },
+    {
+      "start_ns": 4143288080,
+      "duration_ms": 25.582964
+    },
+    {
+      "start_ns": 5244404175,
+      "duration_ms": 15.779803
+    },
+    {
+      "start_ns": 6108676777,
+      "duration_ms": 0.153367
+    },
+    {
+      "start_ns": 6691016827,
+      "duration_ms": 12.386485
+    },
+    {
+      "start_ns": 5836465963,
+      "duration_ms": 17.416084
+    },
+    {
+      "start_ns": 7696231632,
+      "duration_ms": 19.031434
+    },
+    {
+      "start_ns": 8787707462,
+      "duration_ms": 18.22506
+    },
+    {
+      "start_ns": 9359019693,
+      "duration_ms": 25.107726
+    },
+    {
+      "start_ns": 9635824304,
+      "duration_ms": 0.170543
+    },
+    {
+      "start_ns": 9907603204,
+      "duration_ms": 16.54233
+    },
+    {
+      "start_ns": 10983823685,
+      "duration_ms": 25.968795
+    },
+    {
+      "start_ns": 12063736714,
+      "duration_ms": 16.350439
+    },
+    {
+      "start_ns": 12721310597,
+      "duration_ms": 21.308897
+    },
+    {
+      "start_ns": 13052634355,
+      "duration_ms": 0.169231
+    },
+    {
+      "start_ns": 13316485136,
+      "duration_ms": 11.669611
+    },
+    {
+      "start_ns": 14242063954,
+      "duration_ms": 15.18891
+    }
+  ],
+  "rotation": {
+    "axis": "roll",
+    "target_rad_s": 1.0,
+    "measured_pairs": 326,
+    "ambiguous_pairs": 0,
+    "judder_frames": 5,
+    "judder_percent": 1.5337423312883436
+  },
+  "peak_dynamic_pressure_pa": 217.39241
+}

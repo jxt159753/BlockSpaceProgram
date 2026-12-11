@@ -1,0 +1,96 @@
+{
+  "frames": {
+    "count": 277,
+    "mean_ms": 54.01900168592058,
+    "median_ms": 36.634758,
+    "p95_ms": 141.974523,
+    "p99_ms": 185.707453,
+    "max_ms": 202.539477,
+    "over_50_ms": 80,
+    "over_50_ms_duration_ms": 8312.98318,
+    "non_handoff_over_50_ms": 80,
+    "non_handoff_max_ms": 202.539477,
+    "handoff_ms": [],
+    "consecutive_hitch_gaps_0_9_to_1_1_s": 0,
+    "over_50_ms_with_gc": 10
+  },
+  "ticks": {
+    "count": 299,
+    "mean_ms": 12.391444474916387,
+    "median_ms": 10.999026,
+    "p95_ms": 22.20936,
+    "p99_ms": 34.707869,
+    "max_ms": 53.737114,
+    "over_50_ms": 2,
+    "over_50_ms_duration_ms": 104.41148,
+    "non_handoff_over_50_ms": 2,
+    "non_handoff_max_ms": 53.737114,
+    "handoff_ms": [],
+    "consecutive_hitch_gaps_0_9_to_1_1_s": 0,
+    "over_50_ms_with_gc": 1
+  },
+  "highest_altitude_m": 176.89515686035156,
+  "gc_pauses": [
+    {
+      "start_ns": 1566085252,
+      "duration_ms": 10.556841
+    },
+    {
+      "start_ns": 3323220616,
+      "duration_ms": 11.104943
+    },
+    {
+      "start_ns": 3945242042,
+      "duration_ms": 30.523608
+    },
+    {
+      "start_ns": 4255811307,
+      "duration_ms": 1.019658
+    },
+    {
+      "start_ns": 4991163033,
+      "duration_ms": 8.799962
+    },
+    {
+      "start_ns": 6662284242,
+      "duration_ms": 10.362866
+    },
+    {
+      "start_ns": 8314089042,
+      "duration_ms": 8.818139
+    },
+    {
+      "start_ns": 8916141986,
+      "duration_ms": 24.972341
+    },
+    {
+      "start_ns": 9221140503,
+      "duration_ms": 0.251652
+    },
+    {
+      "start_ns": 10392174395,
+      "duration_ms": 8.612234
+    },
+    {
+      "start_ns": 12367564584,
+      "duration_ms": 14.289256
+    },
+    {
+      "start_ns": 14265195359,
+      "duration_ms": 8.899017
+    },
+    {
+      "start_ns": 14956736831,
+      "duration_ms": 16.753706
+    }
+  ],
+  "rotation": {
+    "axis": "tumble",
+    "target_rad_s": 4.0,
+    "measured_pairs": 274,
+    "ambiguous_pairs": 0,
+    "judder_frames": 10,
+    "judder_percent": 3.6496350364963503
+  },
+  "peak_dynamic_pressure_pa": 0.0006908964
+}
