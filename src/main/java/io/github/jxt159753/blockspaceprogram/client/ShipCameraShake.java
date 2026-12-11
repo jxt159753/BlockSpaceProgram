@@ -6,8 +6,10 @@ import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.Util;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.levelgen.synth.SimplexNoise;
 import net.minecraft.world.phys.Vec3;
@@ -19,6 +21,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
+import org.joml.Quaternionf;
 
 @EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID, value = Dist.CLIENT)
 public final class ShipCameraShake {
@@ -29,8 +32,13 @@ public final class ShipCameraShake {
     private static double target;
     private static double continuousIntensity;
     private static long lastFrame = -1;
+    private static float appliedRoll;
 
     private ShipCameraShake() {}
+
+    static Quaternionf unshakenRotation(Camera camera) {
+        return new Quaternionf(camera.rotation()).rotateZ(appliedRoll * Mth.DEG_TO_RAD);
+    }
 
     @SubscribeEvent
     public static void sample(ClientTickEvent.Post event) {
@@ -131,6 +139,7 @@ public final class ShipCameraShake {
             return;
         }
         float weight = HandoffTransition.orient(event, game);
+        appliedRoll = 0;
         updateLevel(game.level);
         if (!enabled(game)) {
             reset();
@@ -156,13 +165,16 @@ public final class ShipCameraShake {
         if (intensity > 0) {
             // Roll about the viewing axis so the center ray and third-person camera position stay fixed.
             double time = (now - START) / 95.0;
-            event.setRoll(event.getRoll() + (float) (intensity * NOISE.getValue(time, 0)));
+            float roll = (float) (intensity * NOISE.getValue(time, 0));
+            event.setRoll(event.getRoll() + roll);
+            appliedRoll = game.options.getCameraType().isMirrored() ? -roll : roll;
         }
     }
 
     @SubscribeEvent
     public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
         updateLevel(null);
+        appliedRoll = 0;
     }
 
     private static boolean enabled(Minecraft game) {

@@ -66,6 +66,8 @@ public final class LiveShipHandoff {
     private final Vector3d focus;
     private final Quaterniond viewOffset;
     private final CameraType view;
+    private final @Nullable ShipOrbitCamera orbit;
+    private final double orbitDistance;
     private final ShipDesign design;
     private final BitSet damage;
     private final int[] lights;
@@ -122,6 +124,14 @@ public final class LiveShipHandoff {
         var inverse = new Quaterniond(source.pose().orientation()).conjugate();
         eyeOffset = inverse.transform(vector(oldEye.subtract(oldAnchor)));
         viewOffset = inverse.mul(new Quaterniond(source.rotation()));
+        if (source.orbitCenter() != null) {
+            var worldView = new Quaterniond(payload.marker().rotation()).mul(new Quaterniond(source.rotation()));
+            orbit = new ShipOrbitCamera(SableShipCamera.isLockedView(view), worldView, pose.orientation());
+            orbitDistance = oldEye.distanceTo(wrapping.nearestCopy(oldAnchor, source.orbitCenter()));
+        } else {
+            orbit = null;
+            orbitDistance = 0;
+        }
         var forward = viewOffset.transform(new Vector3d(0, 0, -1));
         double zoom = forward.dot(vector(design.bounds().getCenter()).sub(eyeOffset));
         focus = new Vector3d(eyeOffset).fma(Math.max(0, zoom), forward);
@@ -223,9 +233,16 @@ public final class LiveShipHandoff {
     }
 
     public static boolean turn(double yaw, double pitch) {
+        var game = Minecraft.getInstance();
         var t = active;
-        if (t == null || Minecraft.getInstance().level != t.target) {
+        if (t == null || game.level != t.target) {
             return false;
+        }
+        if (t.orbit != null) {
+            if (game.getOverlay() == null && (game.screen == null || transparent(game.screen))) {
+                t.orbit.turn(yaw, pitch);
+            }
+            return true;
         }
         double yawChange = -yaw * 0.15;
         double pitchChange = Math.clamp(t.pitch + pitch * 0.15, -90 - t.initialPitch, 90 - t.initialPitch) - t.pitch;
@@ -248,53 +265,73 @@ public final class LiveShipHandoff {
     public static @Nullable View camera(Camera camera, float partialTick) {
         var game = Minecraft.getInstance();
         var t = active;
-        if (t == null || game.level != t.target || camera.getEntity() != game.player) {
+        if (t == null || t.orbit != null || game.level != t.target || camera.getEntity() != game.player) {
             return null;
         }
-        long now = System.nanoTime();
         if (t.matchedAt != 0) {
             return t.settleCamera(game, camera, partialTick);
         }
 
-        var state = t.payload.state();
-        double serverSeconds = (t.sampleTicks - state.orbitTicks()) / (double) OrbitalSavedData.TICKS_PER_SECOND;
-        t.presented = HandoffMotion.advance(t.presented, serverSeconds, (now - t.sampleAt) / 1e9);
-        var estimate = t.estimate();
-        var ship = t.destination();
-        var actual = ship == null ? null : SableShipRendering.handoffPose(ship, partialTick);
-        var track = actual == null ? t.trackingPose(partialTick) : actual;
-        if (track == null) {
-            t.trackingAt = 0;
-            t.matchWeight = 0;
-            t.pose = estimate;
-        } else {
-            if (t.trackingAt == 0) {
-                // There is no displayed proxy to reconcile when the true pose is ready for the first frame.
-                t.trackingAt = !t.drewProxy && actual != null ? now - MATCH_NS : now;
-            }
-            // Keep both ends of the blend moving until the destination plot can take over.
-            t.matchWeight = smooth(now - t.trackingAt, MATCH_NS);
-            t.pose = t.matchWeight == 1 ? track : estimate.blend(track, t.matchWeight);
-        }
-        t.aligned = t.matchWeight == 1 && actual != null
-                && SableShipCamera.handoffReady(game, ship, t.payload.marker().seated());
-        if (!t.aligned) {
-            t.alignedFrames = 0;
-        } else if (t.alignedFrames >= 3) {
-            t.matchedAt = now;
-            if (t.loops != null) {
-                ShipSoundClient.putLoops(ship, t.loops);
-                t.loops = null;
-            }
-            FlightCaptionClient.resumeAfterHandoff();
-            ShipFlightClient.handoffReady(ship);
-        }
+        t.advanceCamera(game, partialTick);
         var desired = t.attachedView();
         if (t.matchedAt != 0) {
             t.cameraLocal = t.localView(desired);
             t.alignPlayer(camera, game.player, desired.rotation());
         }
         return desired;
+    }
+
+    static @Nullable View orbitCamera(float partialTick) {
+        var t = proxy();
+        if (t == null || t.orbit == null) {
+            return null;
+        }
+        var game = Minecraft.getInstance();
+        // Sable can switch to first person in the frames before the destination mount arrives.
+        game.options.setCameraType(t.view);
+        t.advanceCamera(game, partialTick);
+        var desired = t.attachedView();
+        if (t.matchedAt != 0) {
+            SableShipCamera.resumeOrbit(t.orbit);
+            clear();
+        }
+        return desired;
+    }
+
+    private void advanceCamera(Minecraft game, float partialTick) {
+        long now = System.nanoTime();
+        var state = payload.state();
+        double serverSeconds = (sampleTicks - state.orbitTicks()) / (double) OrbitalSavedData.TICKS_PER_SECOND;
+        presented = HandoffMotion.advance(presented, serverSeconds, (now - sampleAt) / 1e9);
+        var estimate = estimate();
+        var ship = destination();
+        var actual = ship == null ? null : SableShipRendering.handoffPose(ship, partialTick);
+        var track = actual == null ? trackingPose(partialTick) : actual;
+        if (track == null) {
+            trackingAt = 0;
+            matchWeight = 0;
+            pose = estimate;
+        } else {
+            if (trackingAt == 0) {
+                // There is no displayed proxy to reconcile when the true pose is ready for the first frame.
+                trackingAt = !drewProxy && actual != null ? now - MATCH_NS : now;
+            }
+            // Keep both ends of the blend moving until the destination plot can take over.
+            matchWeight = smooth(now - trackingAt, MATCH_NS);
+            pose = matchWeight == 1 ? track : estimate.blend(track, matchWeight);
+        }
+        aligned = matchWeight == 1 && actual != null && SableShipCamera.handoffReady(game, ship, payload.marker().seated());
+        if (!aligned) {
+            alignedFrames = 0;
+        } else if (alignedFrames >= 3) {
+            matchedAt = now;
+            if (loops != null) {
+                ShipSoundClient.putLoops(ship, loops);
+                loops = null;
+            }
+            FlightCaptionClient.resumeAfterHandoff();
+            ShipFlightClient.handoffReady(ship);
+        }
     }
 
     HandoffMotion.Pose estimate() {
@@ -308,6 +345,12 @@ public final class LiveShipHandoff {
     }
 
     private View attachedView() {
+        if (orbit != null) {
+            var rotation = orbit.rotation(pose.orientation());
+            var focus = pose.toWorld(plotAnchor.negate(new Vector3d()));
+            var eye = rotation.transform(new Vector3d(0, 0, orbitDistance)).add(focus);
+            return new View(position(eye), new Quaternionf(rotation));
+        }
         var look = new Quaterniond(viewOffset).rotateY(Math.toRadians(yaw)).rotateX(Math.toRadians(-pitch));
         return worldView(new HandoffMotion.Pose(orbitEye(eyeOffset, viewOffset, look), look));
     }
@@ -437,8 +480,11 @@ public final class LiveShipHandoff {
         float partialTick = camera.getPartialTickTime();
         var pose = SableShipRendering.handoffPose(ship, partialTick);
         if (pose != null) {
-            lastFrame = new SourceFrame(ship, pose, camera.getPosition(), new Quaternionf(camera.rotation()),
-                    partialTick, game.options.getCameraType(), PlanetSkyClient.orbitalViewIn(game.level));
+            var view = game.options.getCameraType();
+            var center = SableShipCamera.positionsOrbit(camera) ? SableShipCamera.shipCenter(ship, partialTick) : null;
+            var rotation = center != null ? ShipCameraShake.unshakenRotation(camera) : new Quaternionf(camera.rotation());
+            lastFrame = new SourceFrame(ship, pose, camera.getPosition(), rotation, partialTick, view, center,
+                    PlanetSkyClient.orbitalViewIn(game.level));
         }
     }
 
@@ -584,7 +630,7 @@ public final class LiveShipHandoff {
     }
 
     private record SourceFrame(AssembledShipEntity ship, HandoffMotion.Pose pose, Vec3 eye, Quaternionf rotation,
-                               float partialTick, CameraType view, @Nullable OrbitalView orbitalView) {}
+                               float partialTick, CameraType view, @Nullable Vec3 orbitCenter, @Nullable OrbitalView orbitalView) {}
 
     private static final class Loading extends ReceivingLevelScreen {
         private final LiveShipHandoff handoff;

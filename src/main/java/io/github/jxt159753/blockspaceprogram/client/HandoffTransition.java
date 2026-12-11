@@ -79,7 +79,8 @@ public final class HandoffTransition {
     private void capture(Minecraft game) {
         Camera camera = game.gameRenderer.getMainCamera();
         view = game.options.getCameraType();
-        desired.set(marker.rotation()).mul(camera.rotation());
+        var rotation = SableShipCamera.isShipView(view) ? ShipCameraShake.unshakenRotation(camera) : camera.rotation();
+        desired.set(marker.rotation()).mul(rotation);
         for (var entity : game.level.entitiesForRendering()) {
             if (entity instanceof AssembledShipEntity ship && ship.getUUID().equals(marker.ship())) {
                 Vec3 anchor = SableShipCamera.handoffAnchor(ship, camera.getPartialTickTime());
@@ -161,20 +162,11 @@ public final class HandoffTransition {
                     || !SableShipCamera.handoffReady(game, ship, transition.marker.seated())) {
                 return 0;
             }
-            var angles = HandoffCameraAngles.resolve(transition.desired, SableShipCamera.inheritedRotation(event.getCamera()),
-                    transition.view.isMirrored(), event.getYaw());
-            float yaw = event.getYaw() + Mth.wrapDegrees(angles.yaw() - event.getYaw());
-            var player = game.player;
-            player.yRotO = yaw;
-            // A mounted LocalPlayer interpolates LivingEntity's head yaw when setting up the camera.
-            player.setYHeadRot(yaw);
-            player.yHeadRotO = yaw;
-            player.xRotO = angles.pitch();
-            player.setYRot(yaw);
-            player.setXRot(angles.pitch());
-            event.setYaw(yaw);
-            event.setPitch(angles.pitch());
-            transition.roll = Mth.wrapDegrees(angles.roll() - event.getRoll());
+            if (SableShipCamera.isShipView(transition.view)) {
+                SableShipCamera.restoreOrbit(event, transition.desired, game);
+            } else {
+                transition.alignPlayer(event, game);
+            }
             transition.aligned = true;
             transition.positionCorrection = null;
         }
@@ -182,6 +174,23 @@ public final class HandoffTransition {
         float oldViewWeight = transition.correctionWeight();
         event.setRoll(event.getRoll() + transition.roll * oldViewWeight);
         return 1 - oldViewWeight;
+    }
+
+    private void alignPlayer(ViewportEvent.ComputeCameraAngles event, Minecraft game) {
+        var angles = HandoffCameraAngles.resolve(desired, SableShipCamera.inheritedRotation(event.getCamera()),
+                view.isMirrored(), event.getYaw());
+        float yaw = event.getYaw() + Mth.wrapDegrees(angles.yaw() - event.getYaw());
+        var player = game.player;
+        player.yRotO = yaw;
+        // A mounted LocalPlayer interpolates LivingEntity's head yaw when setting up the camera.
+        player.setYHeadRot(yaw);
+        player.yHeadRotO = yaw;
+        player.xRotO = angles.pitch();
+        player.setYRot(yaw);
+        player.setXRot(angles.pitch());
+        event.setYaw(yaw);
+        event.setPitch(angles.pitch());
+        roll = Mth.wrapDegrees(angles.roll() - event.getRoll());
     }
 
     @Nullable
