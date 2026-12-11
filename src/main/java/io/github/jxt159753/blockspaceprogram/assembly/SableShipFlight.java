@@ -1422,7 +1422,7 @@ public final class SableShipFlight implements ShipFlightControl {
         var search = start.expandTowards(travel.x, travel.y, travel.z).inflate(SWEEP_CONTACT_GAP);
         double minY = Math.max(search.minY, level.getMinBuildHeight());
         double maxY = Math.min(search.maxY, level.getMaxBuildHeight() + 1.0);
-        if (minY >= maxY || !hasSweepTerrain(level, search, minY, maxY)) {
+        if (minY >= maxY || !hasTerrainInSections(level, search, minY, maxY)) {
             return;
         }
         var terrain = terrainBoxes(new GroundContact.Box(search.minX, minY, search.minZ, search.maxX, maxY, search.maxZ));
@@ -1469,7 +1469,7 @@ public final class SableShipFlight implements ShipFlightControl {
         }
     }
 
-    private static boolean hasSweepTerrain(ServerLevel level, AABB search, double minY, double maxY) {
+    private static boolean hasTerrainInSections(ServerLevel level, AABB search, double minY, double maxY) {
         // Match the one-block border vanilla checks for shapes that extend out of their cells.
         int minX = SectionPos.blockToSectionCoord(Mth.floor(search.minX) - 1);
         int maxX = SectionPos.blockToSectionCoord(Mth.floor(search.maxX) + 1);
@@ -1492,6 +1492,16 @@ public final class SableShipFlight implements ShipFlightControl {
             }
         }
         return false;
+    }
+
+    private static boolean hasImpactTerrain(ServerLevel level, AABB search) {
+        // Debug chunks synthesize block states without reading their sections.
+        if (level.isDebug()) {
+            return true;
+        }
+        // BlockCollisions adds this epsilon before flooring the bounds and checking the one-block border.
+        var padded = search.inflate(1.0e-7);
+        return hasTerrainInSections(level, padded, padded.minY, padded.maxY);
     }
 
     private static void collectSweptImpact(ShipImpact.Sweep sweep, GroundContact.Box cell, GroundContact.Box occupied,
@@ -1561,7 +1571,8 @@ public final class SableShipFlight implements ShipFlightControl {
             double expansion = Math.min(speed * GAME_TICK_SECONDS, ShipImpact.REACH + 1.0e-6);
             var search = worldBounds.inflate(expansion);
             var level = subLevel.getLevel();
-            if (search.minY < level.getMaxBuildHeight() + 1 && search.maxY > level.getMinBuildHeight()) {
+            if (search.minY < level.getMaxBuildHeight() + 1 && search.maxY > level.getMinBuildHeight()
+                    && hasImpactTerrain(level, search)) {
                 probeHullContacts(motion, null, speed, search, penetrationSeconds);
             }
         }
