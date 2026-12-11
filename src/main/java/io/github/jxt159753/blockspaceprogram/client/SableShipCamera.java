@@ -18,8 +18,8 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.gui.screens.ReceivingLevelScreen;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Mth;
@@ -28,16 +28,18 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Vector3d;
-import org.joml.Vector3dc;
 import org.joml.Quaterniond;
 import org.joml.Quaternionf;
+import org.joml.Quaternionfc;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
 import org.lwjgl.glfw.GLFW;
 
 public final class SableShipCamera {
@@ -52,15 +54,18 @@ public final class SableShipCamera {
     private static long remountDeadline;
     private static ResourceKey<Level> flightViewDimension;
     private static long flightViewSeenAt;
+    @Nullable private static ShipOrbitCamera orbit;
+    @Nullable private static Vec3 proxyOrbitPosition;
 
     private SableShipCamera() {}
 
     static void register(RegisterKeyMappingsEvent event) {
         event.register(TOGGLE_CAMERA);
         NeoForge.EVENT_BUS.addListener(SableShipCamera::beforeFrame);
-        NeoForge.EVENT_BUS.addListener(SableShipCamera::keepDetachedView);
+        NeoForge.EVENT_BUS.addListener(SableShipCamera::orient);
         NeoForge.EVENT_BUS.addListener(SableShipCamera::keyPressed);
         NeoForge.EVENT_BUS.addListener(SableShipCamera::mousePressed);
+        NeoForge.EVENT_BUS.addListener(SableShipCamera::logout);
     }
 
     public static boolean cyclePerspective(Minecraft game, boolean perspectiveClick) {
@@ -142,19 +147,112 @@ public final class SableShipCamera {
         remountDeadline = now + REMOUNT_GRACE_MILLIS;
     }
 
-    private static void keepDetachedView(ViewportEvent.ComputeCameraAngles event) {
+    private static void keepDetachedView(Minecraft game, Camera camera) {
         if (flightView == null || Util.getMillis() - flightViewSeenAt > VIEW_GRACE_MILLIS) {
             return;
         }
-        var game = Minecraft.getInstance();
-        var camera = event.getCamera();
-        if (camera == game.gameRenderer.getMainCamera() && camera.getEntity() == game.player && camera.isDetached()
+        if (camera.isDetached()
                 && game.options.getCameraType() == CameraType.FIRST_PERSON
                 && game.level != null && game.level.dimension().equals(flightViewDimension)) {
             // Sable can reset the option after Camera.setup's detached argument has already been evaluated.
             // Keep the selected view while the replacement plot is arriving.
             game.options.setCameraType(flightView);
         }
+    }
+
+    private static void orient(ViewportEvent.ComputeCameraAngles event) {
+        var game = Minecraft.getInstance();
+        var camera = event.getCamera();
+        if (!isPlayerCamera(game, camera)) {
+            return;
+        }
+        proxyOrbitPosition = null;
+        keepDetachedView(game, camera);
+        var proxy = LiveShipHandoff.orbitCamera(camera.getPartialTickTime());
+        if (proxy != null) {
+            proxyOrbitPosition = proxy.position();
+            applyOrbitAngles(event, proxy.rotation());
+            return;
+        }
+
+        var plot = orbitPlot(game);
+        if (plot == null) {
+            if (flightView == null) {
+                orbit = null;
+            }
+            return;
+        }
+        var rotation = plot.renderPose().orientation();
+        applyOrbitAngles(event, new Quaternionf(orbit(game, camera, plot).rotation(rotation)));
+    }
+
+    public static boolean turnOrbit(Minecraft game, double yaw, double pitch) {
+        if (game.player == null || game.getCameraEntity() != game.player || !isShipView(game.options.getCameraType())) {
+            return false;
+        }
+        var plot = orbitPlot(game);
+        if (plot == null) {
+            return flightView != null;
+        }
+        if (game.screen == null && game.getOverlay() == null && (yaw != 0 || pitch != 0)) {
+            orbit(game, game.gameRenderer.getMainCamera(), plot).turn(yaw, pitch);
+        }
+        return true;
+    }
+
+    private static ShipOrbitCamera orbit(Minecraft game, Camera camera, ClientSubLevel plot) {
+        boolean locked = isLockedView(game.options.getCameraType());
+        if (orbit == null || orbit.locked() != locked) {
+            orbit = new ShipOrbitCamera(locked, new Quaterniond(ShipCameraShake.unshakenRotation(camera)),
+                    plot.renderPose().orientation());
+        }
+        return orbit;
+    }
+
+    static void resumeOrbit(ShipOrbitCamera camera) {
+        orbit = camera;
+    }
+
+    static void restoreOrbit(ViewportEvent.ComputeCameraAngles event, Quaternionfc rotation, Minecraft game) {
+        var plot = orbitPlot(game);
+        if (plot != null) {
+            orbit = new ShipOrbitCamera(isLockedView(game.options.getCameraType()), new Quaterniond(rotation),
+                    plot.renderPose().orientation());
+        }
+        applyOrbitAngles(event, rotation);
+    }
+
+    private static void applyOrbitAngles(ViewportEvent.ComputeCameraAngles event, Quaternionfc rotation) {
+        var angles = HandoffCameraAngles.resolve(rotation, inheritedRotation(event.getCamera()), false, event.getYaw());
+        event.setYaw(angles.yaw());
+        event.setPitch(angles.pitch());
+        event.setRoll(angles.roll());
+    }
+
+    public static boolean positionsOrbit(Camera camera) {
+        var game = Minecraft.getInstance();
+        return isPlayerCamera(game, camera) && orbitPlot(game) != null;
+    }
+
+    @Nullable
+    public static Vec3 proxyOrbitPosition(Camera camera) {
+        return isPlayerCamera(Minecraft.getInstance(), camera) ? proxyOrbitPosition : null;
+    }
+
+    private static boolean isPlayerCamera(Minecraft game, Camera camera) {
+        return game.player != null && camera == game.gameRenderer.getMainCamera() && camera.getEntity() == game.player;
+    }
+
+    @Nullable
+    private static ClientSubLevel orbitPlot(Minecraft game) {
+        return usesShipView(game) && game.getCameraEntity() == game.player
+                && Sable.HELPER.getVehicleSubLevel(game.player) instanceof ClientSubLevel plot ? plot : null;
+    }
+
+    private static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
+        orbit = null;
+        proxyOrbitPosition = null;
+        flightView = null;
     }
 
     private static void keyPressed(InputEvent.Key event) {
@@ -336,7 +434,11 @@ public final class SableShipCamera {
     }
 
     public static boolean isShipView(CameraType view) {
-        return view == SableCameraTypes.SUB_LEVEL_VIEW || view == SableCameraTypes.SUB_LEVEL_VIEW_UNLOCKED;
+        return isLockedView(view) || view == SableCameraTypes.SUB_LEVEL_VIEW_UNLOCKED;
+    }
+
+    static boolean isLockedView(CameraType view) {
+        return view == SableCameraTypes.SUB_LEVEL_VIEW;
     }
 
     private static void setPerspective(Minecraft game, CameraType view) {
