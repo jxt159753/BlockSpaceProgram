@@ -751,7 +751,8 @@ public final class AssemblyHullEditor {
         boolean sameBaseSide = best.onBase() == (JointBlock.output(blocks.get(matchingBlock)) == output);
         boolean sameGeometry = overlap == old.blocks().size() && overlap == joint.blocks().size()
                 && joint.axis().getAxis() == old.axis().getAxis() && joint.origin().equals(old.origin());
-        return link.withJoint(joint.withSettingsFrom(old, sameBaseSide, sameGeometry));
+        boolean carriage = blocks.get(matchingBlock).getBlock() instanceof JointBlock.Carriage;
+        return link.withJoint(joint.withSettingsFrom(old, sameBaseSide, sameGeometry, carriage));
     }
 
     private record PreviousJoint(ShipJoint joint, boolean onBase) {}

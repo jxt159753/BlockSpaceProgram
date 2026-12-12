@@ -223,6 +223,7 @@ public final class PartRenderingClient {
                                 ? node -> SableShipRendering.transform(entity, node, partialTick, poses) : null);
                 if (sable) {
                     SableSolarPanelRenderer.render(entity, design, partialTick, poses, buffers, light);
+                    TelescopicStrutRenderer.render(entity, design, partialTick, poses, buffers, light);
                 }
                 if (flying) {
                     ReentryFlameRenderer.render(entity, design, partialTick, poses, buffers);

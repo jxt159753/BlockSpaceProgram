@@ -13,6 +13,7 @@ import io.github.jxt159753.blockspaceprogram.part.JointBlock;
 import io.github.jxt159753.blockspaceprogram.part.JointPerformance;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
 import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
+import io.github.jxt159753.blockspaceprogram.part.SlideRailBlock;
 import io.netty.buffer.Unpooled;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -44,6 +45,9 @@ public class ShipJointsTest {
     private static BlockState hinge;
     private static BlockState bearing;
     private static BlockState separator;
+    private static BlockState strut;
+    private static BlockState rail;
+    private static BlockState carriage;
 
     @BeforeClass
     public static void bootstrap() {
@@ -57,11 +61,157 @@ public class ShipJointsTest {
                     new JointBlock.Hinge(BlockBehaviour.Properties.of())).defaultBlockState();
             bearing = Registry.register(registry, "bsp_test:joint_bearing",
                     new JointBlock(BlockBehaviour.Properties.of())).defaultBlockState();
+            strut = Registry.register(registry, "bsp_test:strut",
+                    new JointBlock.Strut(BlockBehaviour.Properties.of())).defaultBlockState();
+            rail = Registry.register(registry, "bsp_test:rail", new SlideRailBlock(BlockBehaviour.Properties.of()))
+                    .defaultBlockState().setValue(BlockStateProperties.AXIS, Direction.Axis.X);
+            carriage = Registry.register(registry, "bsp_test:carriage",
+                    new JointBlock.Carriage(BlockBehaviour.Properties.of())).defaultBlockState();
             separator = Registry.register(registry, "bsp_test:joint_separator",
                     new PartConnectorBlock(BlockBehaviour.Properties.of(), PartConnector.Kind.SEPARATION)).defaultBlockState();
         } finally {
             registry.freeze();
         }
+    }
+
+    @Test
+    public void parallelStrutsShareTheWholeCutWithoutRequiringACommonLine() {
+        var blocks = new LinkedHashMap<BlockPos, BlockState>();
+        for (int x = 0; x < 3; x++) {
+            blocks.put(new BlockPos(x, 0, 0), x == 1 ? Blocks.STONE.defaultBlockState() : strut);
+            blocks.put(new BlockPos(x, 1, 0), Blocks.IRON_BLOCK.defaultBlockState());
+        }
+        var layout = build(blocks);
+        assertNull(layout.error());
+        var links = ShipJoints.connections(layout.design());
+        assertEquals(1, links.size());
+        var joint = links.getFirst().joint();
+        assertEquals(Direction.UP, joint.axis());
+        assertEquals(2, joint.blocks().size());
+        assertEquals(100_000, joint.performance().maxEffort(), 0);
+        assertEquals(400, joint.performance().power(), 0);
+        assertEquals(0.5, joint.speed(), 0);
+        assertEquals(3, joint.target(), 0);
+        assertEquals(0, joint.performance().clampTarget(-1), 0);
+        assertTrue(layout.design().isValidLayout());
+
+        var down = JointBlock.withFacing(strut, Direction.DOWN);
+        var reversed = build(Map.of(BlockPos.ZERO, down, BlockPos.ZERO.below(), Blocks.STONE.defaultBlockState()));
+        assertEquals(Direction.DOWN, ShipJoints.connections(reversed.design()).getFirst().joint().axis());
+    }
+
+    @Test
+    public void slidingDoorCutsAtTheBackAndStoresItsTravelInTheShip() {
+        var blocks = track();
+        for (int x = 4; x <= 5; x++) {
+            blocks.put(new BlockPos(x, 0, 1), Blocks.IRON_BLOCK.defaultBlockState());
+            blocks.put(new BlockPos(x, 1, 1), Blocks.IRON_BLOCK.defaultBlockState());
+        }
+        var layout = build(blocks);
+        assertNull(layout.error());
+        var design = layout.design();
+        var link = ShipJoints.connections(design).getFirst();
+        var joint = link.joint();
+        assertEquals(4, design.links().get(link.link()).cutFaces().size());
+        assertEquals(4, design.nodes().get(link.active()).hull().size());
+        assertEquals(12, design.nodes().get(link.base()).hull().size());
+        assertEquals(List.of(new BlockPos(4, 1, 0)), joint.blocks());
+        assertEquals(Direction.EAST, joint.axis());
+        assertEquals(JointPerformance.CARRIAGE.withTravel(-4, 5, 5), joint.performance());
+        assertEquals(5, joint.target(), 0);
+        assertTrue(design.isValidLayout());
+        var saved = ShipDesign.CODEC.encodeStart(NbtOps.INSTANCE, design).getOrThrow();
+        assertEquals(design, ShipDesign.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow());
+    }
+
+    @Test
+    public void carriagesNeedMatchingRailsAndUseTheFartherEndOfTheirSharedRange() {
+        var blocks = track();
+        blocks.put(new BlockPos(5, 1, 0), carriage);
+        blocks.put(new BlockPos(7, 0, 0), rail.setValue(BlockStateProperties.AXIS, Direction.Axis.Z));
+        var layout = build(blocks);
+        assertNull(layout.error());
+        var joint = ShipJoints.connections(layout.design()).getFirst().joint();
+        assertEquals(100_000, joint.performance().maxEffort(), 0);
+        assertEquals(1, joint.speed(), 0);
+        assertEquals(-4, joint.target(), 0);
+        assertEquals(1, joint.performance().max().orElseThrow(), 0);
+
+        // An ineligible carriage inside a valid cut is just part of the door.
+        blocks.put(new BlockPos(4, 1, 0), JointBlock.Axial.turnAxis(carriage));
+        var single = ShipJoints.connections(build(blocks).design()).getFirst().joint();
+        assertEquals(1, single.blocks().size());
+        assertEquals(-5, single.target(), 0);
+        blocks.put(new BlockPos(5, 0, 0), Blocks.STONE.defaultBlockState());
+        var plain = build(blocks);
+        assertNull(plain.error());
+        assertEquals(1, plain.design().nodes().size());
+        assertTrue(ShipJoints.connections(plain.design()).isEmpty());
+        assertEquals(Direction.DOWN, JointBlock.output(carriage));
+        assertEquals(Direction.Axis.Y, JointBlock.withFacing(carriage, Direction.EAST).getValue(BlockStateProperties.AXIS));
+    }
+
+    @Test
+    public void trackStopsAtAnotherHullNodeEvenWhenRailsContinueInTheSameDirection() {
+        var blocks = track();
+        blocks.put(new BlockPos(2, -1, 0), separator.setValue(BlockStateProperties.FACING, Direction.EAST));
+        blocks.put(new BlockPos(3, -1, 0), Blocks.STONE.defaultBlockState());
+        var layout = build(blocks);
+        assertNull(layout.error());
+        var joint = ShipJoints.connections(layout.design()).getFirst().joint();
+        assertEquals(-1, joint.performance().min().orElseThrow(), 0);
+        assertEquals(5, joint.performance().max().orElseThrow(), 0);
+        assertTrue(layout.design().isValidLayout());
+    }
+
+    @Test
+    public void verticalTrackUsesThePositiveAxisEvenWhenTheCarriageIsInTheFirstNode() {
+        var blocks = new LinkedHashMap<BlockPos, BlockState>();
+        var side = JointBlock.withFacing(carriage, Direction.WEST);
+        blocks.put(BlockPos.ZERO, side);
+        for (int y = -1; y <= 1; y++) {
+            blocks.put(new BlockPos(1, y, 0), rail.setValue(BlockStateProperties.AXIS, Direction.Axis.Y));
+        }
+        var layout = build(blocks);
+        assertNull(layout.error());
+        var link = ShipJoints.connections(layout.design()).getFirst();
+        assertEquals(Direction.UP, link.joint().axis());
+        assertEquals(1, link.joint().target(), 0);
+        assertEquals(1, layout.design().nodes().get(link.active()).hull().size());
+        assertEquals(3, layout.design().nodes().get(link.base()).hull().size());
+        assertTrue(layout.design().isValidLayout());
+    }
+
+    @Test
+    public void editingOnlyTheTrackRecalculatesLimitsAndPreservesExplicitSettings() {
+        var source = build(track()).design();
+        var grid = new Grid(source);
+        var edits = Map.of(new BlockPos(6, 0, 0), Blocks.STONE.defaultBlockState());
+        var result = AssemblyHullEditor.apply(grid, Settings.fromBlueprint(grid), edits, 32);
+        assertNull(result.error());
+        var joint = ShipJoints.connections(result.design()).getFirst().joint();
+        assertEquals(JointPerformance.CARRIAGE.withTravel(-4, 1, -4), joint.performance());
+        assertEquals(-4, joint.target(), 0);
+
+        var link = source.links().getFirst();
+        var old = link.joint();
+        var preset = new ShipJoint(old.firstIsBase(), old.axis(), old.origin(), old.blocks(), old.performance(), 3, 0.4, 2);
+        var custom = new Grid(new ShipDesign(source.nodes(), List.of(link.withJoint(preset)), source.stageCount()));
+        var updated = AssemblyHullEditor.apply(custom, Settings.fromBlueprint(custom), edits, 32);
+        var retained = ShipJoints.connections(updated.design()).getFirst().joint();
+        assertEquals(1, retained.target(), 0);
+        assertEquals(0.4, retained.speed(), 0);
+        assertEquals(2, retained.controlGroup());
+    }
+
+    private static Map<BlockPos, BlockState> track() {
+        var blocks = new LinkedHashMap<BlockPos, BlockState>();
+        for (int x = 0; x < 10; x++) {
+            blocks.put(new BlockPos(x, 0, 0), rail);
+        }
+        blocks.put(new BlockPos(4, 1, 0), carriage);
+        blocks.put(new BlockPos(5, 1, 0), Blocks.IRON_BLOCK.defaultBlockState());
+        return blocks;
     }
 
     @Test

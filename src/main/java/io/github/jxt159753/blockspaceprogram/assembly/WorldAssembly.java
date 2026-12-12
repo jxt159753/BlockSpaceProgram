@@ -125,7 +125,8 @@ public final class WorldAssembly extends SavedData {
             if (match) {
                 boolean sameBaseSide = JointBlock.output(blocks.get(first)) == saved.markers().getFirst().normal();
                 var link = links.get(connection.link());
-                links.set(connection.link(), link.withJoint(joint.withSettingsFrom(saved.joint(), sameBaseSide, true)));
+                boolean carriage = blocks.get(first).getBlock() instanceof JointBlock.Carriage;
+                links.set(connection.link(), link.withJoint(joint.withSettingsFrom(saved.joint(), sameBaseSide, true, carriage)));
             }
         }
         return new ShipDesign(design.nodes(), links, design.stageCount());

@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "blockspaceprogram:block/slide_rail",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y": {
+      "model": "blockspaceprogram:block/slide_rail"
+    },
+    "axis=z": {
+      "model": "blockspaceprogram:block/slide_rail",
+      "x": 90
+    }
+  }
+}

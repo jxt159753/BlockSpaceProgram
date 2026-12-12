@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "down": "blockspaceprogram:block/joint_side",
+    "up": "blockspaceprogram:block/joint_side",
+    "west": "blockspaceprogram:block/joint_side",
+    "east": "blockspaceprogram:block/joint_side",
+    "particle": "blockspaceprogram:block/joint_side",
+    "north": "blockspaceprogram:block/carriage_output_vertical",
+    "south": "blockspaceprogram:block/joint_mount"
+  }
+}

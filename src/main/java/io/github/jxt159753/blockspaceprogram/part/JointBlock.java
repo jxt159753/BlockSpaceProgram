@@ -20,7 +20,16 @@ public class JointBlock extends Block {
 
     @Nullable
     public static Direction output(@Nullable BlockState state) {
-        return state != null && state.getBlock() instanceof JointBlock ? state.getValue(FACING) : null;
+        if (state == null || !(state.getBlock() instanceof JointBlock)) {
+            return null;
+        }
+        var facing = state.getValue(FACING);
+        return state.getBlock() instanceof Carriage ? facing.getOpposite() : facing;
+    }
+
+    public static boolean engaged(BlockState marker, BlockState contact) {
+        return !(marker.getBlock() instanceof Carriage carriage)
+                || SlideRailBlock.aligned(contact, carriage.axis(marker).getAxis());
     }
 
     public Direction axis(BlockState state) {
@@ -55,8 +64,26 @@ public class JointBlock extends Block {
         return withFacing(state, mirror.mirror(state.getValue(FACING)));
     }
 
-    public static final class Hinge extends JointBlock {
+    public static final class Strut extends JointBlock {
+        public Strut(Properties properties) {
+            super(properties);
+        }
+    }
+
+    public static final class Carriage extends Axial {
+        public Carriage(Properties properties) {
+            super(properties);
+        }
+    }
+
+    public static final class Hinge extends Axial {
         public Hinge(Properties properties) {
+            super(properties);
+        }
+    }
+
+    public abstract static class Axial extends JointBlock {
+        protected Axial(Properties properties) {
             super(properties);
         }
 

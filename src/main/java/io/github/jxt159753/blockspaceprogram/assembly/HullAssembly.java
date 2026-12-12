@@ -17,6 +17,7 @@ import io.github.jxt159753.blockspaceprogram.part.NoseConeStyles;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
+import io.github.jxt159753.blockspaceprogram.part.SlideRailBlock;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -615,7 +616,7 @@ public final class HullAssembly {
             }
             for (var group : bySegmentPair.values()) {
                 var markers = group.stream().flatMap(cut -> cut.markers().stream())
-                        .sorted(Comparator.comparing(mark -> mark.base().pos)).toList();
+                        .sorted(Comparator.comparing(mark -> mark.marker().pos)).toList();
                 var reference = markers.getFirst();
                 var anchor = group.stream().filter(cut -> cut.pair().equals(reference.pair())).findFirst().orElseThrow();
                 var joint = combine(markers, anchor.pair(), segment);
@@ -798,16 +799,17 @@ public final class HullAssembly {
                 }
             }
             if (!markers.isEmpty()) {
-                markers.sort(Comparator.comparing(mark -> mark.base().pos));
+                markers.sort(Comparator.comparing(mark -> mark.marker().pos));
                 planes.add(new JointPlane(plane, markers, separator));
             }
         }
         return planes;
     }
 
-    private static void marker(List<JointMarker> markers, Cell base, Cell active, Direction output) {
-        if (base.state.getBlock() instanceof JointBlock joint && JointBlock.output(base.state) == output) {
-            markers.add(new JointMarker(base, active, output, joint.axis(base.state), JointPerformance.lookup(base.state)));
+    private static void marker(List<JointMarker> markers, Cell marker, Cell contact, Direction output) {
+        if (marker.state.getBlock() instanceof JointBlock joint && JointBlock.output(marker.state) == output
+                && JointBlock.engaged(marker.state, contact.state)) {
+            markers.add(new JointMarker(marker, contact, output, joint.axis(marker.state), JointPerformance.lookup(marker.state)));
         }
     }
 
@@ -828,7 +830,7 @@ public final class HullAssembly {
                     problem = new ShipJoints.Problem(message("joint_bypass"), bypassPath(cells, mark.base(), mark.active()));
                 }
             } else {
-                byPair.computeIfAbsent(mark.pair(), key -> new ArrayList<>()).add(mark);
+                byPair.computeIfAbsent(mark.pair(), key -> new ArrayList<>()).add(mark.withTravel(cells));
             }
         }
         var contacts = new HashMap<RegionPair, List<CutFace>>();
@@ -867,12 +869,13 @@ public final class HullAssembly {
         if (min > max || !Double.isFinite(effort) || !Double.isFinite(power)) {
             return null;
         }
-        double target = Math.clamp(performance.defaultTarget(), min, max);
+        // Choose the farther end of the common track, even if it differs from the first carriage's own preset.
+        double target = first.carriage() ? (-min > max ? min : max) : Math.clamp(performance.defaultTarget(), min, max);
         var combined = new JointPerformance(performance.kind(), effort, speed,
                 Double.isFinite(min) ? Optional.of(min) : Optional.empty(),
                 Double.isFinite(max) ? Optional.of(max) : Optional.empty(), target, power);
         return new ShipJoint(first.base().owner == pair.first(), first.axis(), lower.add(upper).scale(0.5),
-                markers.stream().map(mark -> mark.base().pos).toList(), combined, target, speed, 0);
+                markers.stream().map(mark -> mark.marker().pos).toList(), combined, target, speed, 0);
     }
 
     private static List<CutFace> bypassPath(Long2ObjectOpenHashMap<Cell> cells, Cell base, Cell active) {
@@ -924,7 +927,7 @@ public final class HullAssembly {
             }
             var from = cells.get(entry.getKey().asLong());
             var to = cells.get(BlockPos.offset(from.key, direction));
-            if (to != null && structural(to.state)) {
+            if (to != null && structural(to.state) && JointBlock.engaged(from.state, to.state)) {
                 if (direction.getAxisDirection() == Direction.AxisDirection.POSITIVE) {
                     addPlaneFace(faces, from, to, direction);
                 } else {
@@ -1259,12 +1262,15 @@ public final class HullAssembly {
                     List<Node> partNodes, @Nullable BlockPos bypass, Map<BlockPos, Axis> fairingSeams,
                     List<Interstage.Option> interstages, List<AssemblyDiagnostic> diagnostics) {}
 
+    private record RailSpan(BlockPos start, BlockPos end) {}
+
     private static final class Cell {
         private final BlockPos pos;
         private final BlockState state;
         private final long key;
         private int cutSides;
         private int owner = -1;
+        @Nullable private RailSpan span;
 
         private Cell(BlockPos pos, BlockState state) {
             this.pos = pos;
@@ -1285,17 +1291,60 @@ public final class HullAssembly {
 
     private record JointPlane(List<PlaneFace> faces, List<JointMarker> markers, boolean hasSeparator) {}
 
-    private record JointMarker(Cell base, Cell active, Direction output, Direction axis, JointPerformance performance) {
+    private record JointMarker(Cell marker, Cell contact, Direction output, Direction axis, JointPerformance performance) {
+        boolean carriage() {
+            return marker.state.getBlock() instanceof JointBlock.Carriage;
+        }
+
+        Cell base() {
+            return carriage() ? contact : marker;
+        }
+
+        Cell active() {
+            return carriage() ? marker : contact;
+        }
+
+        JointMarker withTravel(Long2ObjectOpenHashMap<Cell> cells) {
+            if (!carriage()) {
+                return this;
+            }
+            // The node partition is final now. Cache each straight run once even under a whole row of carriages.
+            if (contact.span == null) {
+                var first = railEnd(cells, axis.getOpposite());
+                var last = railEnd(cells, axis);
+                var span = new RailSpan(first.pos, last.pos);
+                for (var rail = first; rail != last; rail = cells.get(BlockPos.offset(rail.key, axis))) {
+                    rail.span = span;
+                }
+                last.span = span;
+            }
+            int min = -contact.pos.distManhattan(contact.span.start());
+            int max = contact.pos.distManhattan(contact.span.end());
+            return new JointMarker(marker, contact, output, axis, performance.withTravel(min, max, -min > max ? min : max));
+        }
+
+        private Cell railEnd(Long2ObjectOpenHashMap<Cell> cells, Direction direction) {
+            var rail = contact;
+            while (true) {
+                var next = cells.get(BlockPos.offset(rail.key, direction));
+                if (next == null || next.owner != contact.owner || !SlideRailBlock.aligned(next.state, axis.getAxis())) {
+                    return rail;
+                }
+                rail = next;
+            }
+        }
+
         RegionPair pair() {
-            return RegionPair.of(base.owner, active.owner);
+            return RegionPair.of(marker.owner, contact.owner);
         }
 
         CutFace face() {
-            return new CutFace(base.pos, output);
+            return new CutFace(marker.pos, output);
         }
 
         boolean coaxial(JointMarker other) {
-            if (performance.kind() != other.performance.kind() || axis.getAxis() != other.axis.getAxis()) {
+            if (performance.kind() != other.performance.kind() || carriage() != other.carriage()
+                    || axis.getAxis() != other.axis.getAxis()) {
                 return false;
             }
             return performance.kind() == JointPerformance.Kind.LINEAR || face().center().subtract(other.face().center())

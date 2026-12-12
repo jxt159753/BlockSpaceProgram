@@ -76,6 +76,15 @@
     "blockspaceprogram:hinge": {
       "mass": 200.0
     },
+    "blockspaceprogram:telescopic_strut": {
+      "mass": 200.0
+    },
+    "blockspaceprogram:slide_rail": {
+      "mass": 100.0
+    },
+    "blockspaceprogram:rail_carriage": {
+      "mass": 150.0
+    },
     "blockspaceprogram:fairing_base": {
       "heat_resistance": 800.0
     },
