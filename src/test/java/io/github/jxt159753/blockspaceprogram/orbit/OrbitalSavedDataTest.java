@@ -8,12 +8,15 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -88,6 +91,56 @@ public class OrbitalSavedDataTest {
         reopened.save();
         IOUtilities.waitUntilIOWorkerComplete();
         assertNull(openStorage().computeIfAbsent(OrbitalSavedData.FACTORY, OrbitalSavedData.STORAGE_ID).ship(id));
+    }
+
+    @Test
+    public void expiresStoredDebrisByGameTimeAcrossWarpAndRestart() {
+        var storage = openStorage();
+        var data = storage.computeIfAbsent(OrbitalSavedData.FACTORY, OrbitalSavedData.STORAGE_ID);
+        var orbit = new Orbit(OrbitalSystem.MOTHER_PLANET, OrbitElements.fromSemiMajorAxis(70_000, 0, 0, 0, 0, 0, 0));
+        long createdAt = 250;
+        long lifetime = 6_000;
+        var snapshot = new CompoundTag();
+        snapshot.putLong(AssembledShipEntity.SAVED_DEBRIS_SINCE_TAG, createdAt);
+        var maneuver = new ManeuverNode(6_000, new Vec3(10, 0, 0));
+        var debris = new OrbitingShip(UUID.randomUUID(), orbit, new Quaterniond(), Vec3.ZERO, snapshot,
+                Optional.of(maneuver));
+        var ship = new OrbitingShip(UUID.randomUUID(), orbit, new Quaterniond(), Vec3.ZERO, new CompoundTag());
+        data.put(debris);
+        data.put(ship);
+
+        data.advanceTicks(REGISTRIES, 100_000);
+        data.removeExpiredDebris(createdAt + lifetime - 1, lifetime);
+        assertEquals(debris, data.ship(debris.id()));
+        storage.save();
+        IOUtilities.waitUntilIOWorkerComplete();
+
+        var reopened = openStorage();
+        var loaded = reopened.computeIfAbsent(OrbitalSavedData.FACTORY, OrbitalSavedData.STORAGE_ID);
+        assertEquals(debris, loaded.ship(debris.id()));
+        var tracker = new OrbitalShipTracker();
+        var interest = new OrbitalShipTracker.Interest(UUID.randomUUID(), orbit.center(), false);
+        var updates = new HashMap<UUID, OrbitingShip>();
+        tracker.sync(loaded, interest, Set.of(), updates::put);
+        assertTrue(tracker.contains(debris.id()));
+        updates.clear();
+
+        loaded.removeExpiredDebris(createdAt + lifetime, 0);
+        assertEquals(debris, loaded.ship(debris.id()));
+        loaded.removeExpiredDebris(createdAt + lifetime, lifetime);
+        assertNull(loaded.ship(debris.id()));
+        assertEquals(ship, loaded.ship(ship.id()));
+        loaded.advanceTicks(REGISTRIES, OrbitalSavedData.TICKS_PER_SECOND);
+        tracker.sync(loaded, interest, loaded.takeChanges(), updates::put);
+        assertEquals(Set.of(debris.id()), updates.keySet());
+        assertNull(updates.get(debris.id()));
+        assertFalse(tracker.contains(debris.id()));
+
+        reopened.save();
+        IOUtilities.waitUntilIOWorkerComplete();
+        var afterCleanup = openStorage().computeIfAbsent(OrbitalSavedData.FACTORY, OrbitalSavedData.STORAGE_ID);
+        assertNull(afterCleanup.ship(debris.id()));
+        assertEquals(ship, afterCleanup.ship(ship.id()));
     }
 
     @Test

@@ -60,6 +60,7 @@ public final class AssembledShipEntity extends Entity {
     private static final String NET_POWER = "net_power";
     private static final String IGNITION = "nodes";
     public static final String SAVED_OWNER_TAG = "ShipOwner";
+    public static final String SAVED_DEBRIS_SINCE_TAG = "DebrisSince";
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int NO_SAVED_STAGE = -2;
     private static final String DOCKING = BlockSpaceProgram.MOD_ID + ":docking";
@@ -486,7 +487,9 @@ public final class AssembledShipEntity extends Entity {
         triedFlight = true;
         bodyId = flight.bodyId();
         savedPropellant = ShipPropellantData.EMPTY;
-        if (flight.isDebris() && debrisSince < 0) {
+        if (!flight.isDebris()) {
+            debrisSince = -1;
+        } else if (debrisSince < 0) {
             debrisSince = level().getGameTime();
         }
         entityData.set(FLYING, true);
@@ -574,6 +577,10 @@ public final class AssembledShipEntity extends Entity {
 
     long debrisSince() {
         return debrisSince;
+    }
+
+    public static long readDebrisSince(CompoundTag tag) {
+        return tag.contains(SAVED_DEBRIS_SINCE_TAG, Tag.TAG_LONG) ? tag.getLong(SAVED_DEBRIS_SINCE_TAG) : -1;
     }
 
     public int damagedPartCount() {
@@ -1508,7 +1515,7 @@ public final class AssembledShipEntity extends Entity {
             if (layout != null) {
                 setSolarPanels(readDeployedSolarPanels(tag, source), readBrokenSolarPanels(tag, layout));
             }
-            debrisSince = tag.contains("DebrisSince") ? tag.getLong("DebrisSince") : -1;
+            debrisSince = readDebrisSince(tag);
         }
         if (tag.contains(SAVED_CONTROL_REFERENCE, Tag.TAG_INT)) {
             int savedNode = tag.getInt(SAVED_CONTROL_REFERENCE);
@@ -1553,7 +1560,7 @@ public final class AssembledShipEntity extends Entity {
                 tag.putInt("FlightStage", activeStage());
             }
             if (debrisSince >= 0) {
-                tag.putLong("DebrisSince", debrisSince);
+                tag.putLong(SAVED_DEBRIS_SINCE_TAG, debrisSince);
             }
         }
     }
