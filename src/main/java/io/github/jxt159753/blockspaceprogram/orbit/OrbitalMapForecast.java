@@ -39,10 +39,20 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
         return burns.stream().sorted(Comparator.comparingDouble(Burn::seconds)).toList();
     }
 
+    /** Burns at or after the forecast start, in the order they would be reached. */
+    public static List<Burn> futureBurns(Conic<?> conic, List<Burn> burns, double now) {
+        double from = startSeconds(conic, now);
+        return chronological(burns).stream().filter(burn -> burn.seconds() >= from).toList();
+    }
+
+    private static double startSeconds(Conic<?> conic, double now) {
+        return Math.max(now, conic.epoch());
+    }
+
     public static <B> OrbitalMapForecast<B> calculatePlan(Conic<B> conic, boolean live, List<Burn> burns,
                                                          @Nullable OrbitVector referenceNormal, double now) {
-        double from = Math.max(now, conic.epoch());
-        var future = chronological(burns).stream().filter(burn -> burn.seconds() >= from).toList();
+        double from = startSeconds(conic, now);
+        var future = futureBurns(conic, burns, now);
         var coast = trace(conic, live, from, Double.POSITIVE_INFINITY, true, MAX_PATCHES, referenceNormal, Detail.MARKERS).track();
         if (future.isEmpty()) {
             return new OrbitalMapForecast<>(coast, coast, List.of(), null);
@@ -87,13 +97,13 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
     }
 
     public static <B> Track<B> background(Conic<B> conic, boolean live, double now) {
-        return trace(conic, live, Math.max(now, conic.epoch()), Double.POSITIVE_INFINITY, true, MAX_PATCHES,
+        return trace(conic, live, startSeconds(conic, now), Double.POSITIVE_INFINITY, true, MAX_PATCHES,
                 null, Detail.GEOMETRY).track();
     }
 
     /** Target states over the search interval, including its scheduled burn even beyond its displayed revolution. */
     public static <B> Track<B> ephemeris(Conic<B> conic, boolean live, @Nullable Burn burn, double now, double to) {
-        double from = Math.max(now, conic.epoch());
+        double from = startSeconds(conic, now);
         if (to <= from) {
             return new Track<>(List.of(), List.of(), from, from);
         }
@@ -119,7 +129,7 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
     /** Capture the next node's post-burn conic so thrust cannot move the target during execution. */
     @Nullable
     public static Execution execution(Conic<?> conic, Burn burn, double now) {
-        double from = Math.max(now, conic.epoch());
+        double from = startSeconds(conic, now);
         if (burn.seconds() < from || !(burn.deltaV().length() > 0)) {
             return null;
         }

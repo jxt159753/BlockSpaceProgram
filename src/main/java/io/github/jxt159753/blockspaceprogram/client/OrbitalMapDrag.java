@@ -18,7 +18,11 @@ record OrbitalMapDrag<B>(@Nullable Burn parent, Track<B> track) {
     @Nullable
     static <B> OrbitalMapDrag<B> start(Conic<B> conic, boolean live, List<Burn> pending, Burn selected,
                                       OrbitVector referenceNormal, double now) {
-        var earlier = pending.subList(0, pending.indexOf(selected));
+        int index = pending.indexOf(selected);
+        if (index < 0) {
+            return null;
+        }
+        var earlier = OrbitalMapForecast.futureBurns(conic, pending.subList(0, index), now);
         var before = OrbitalMapForecast.calculatePlan(conic, live, earlier, referenceNormal, now);
         if (earlier.isEmpty()) {
             return new OrbitalMapDrag<>(null, before.coast());
@@ -26,8 +30,9 @@ record OrbitalMapDrag<B>(@Nullable Burn parent, Track<B> track) {
         if (before.nodes().size() != earlier.size()) {
             return null;
         }
-        var track = before.nodes().getLast().after();
-        return track == null ? null : new OrbitalMapDrag<>(earlier.getLast(), track);
+        var parent = before.nodes().getLast();
+        var track = parent.after();
+        return track == null ? null : new OrbitalMapDrag<>(parent.burn(), track);
     }
 
     static Window window(List<Burn> burns, Burn selected, double now) {

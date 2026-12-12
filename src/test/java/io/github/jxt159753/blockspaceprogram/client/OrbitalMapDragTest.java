@@ -10,10 +10,15 @@ import io.github.jxt159753.blockspaceprogram.client.ClientOrbitalState.ManeuverP
 import io.github.jxt159753.blockspaceprogram.orbit.Orbit;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitElements;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitVector;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Burn;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Kind;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Marker;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapOrbits;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSystem;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.Test;
 
 public class OrbitalMapDragTest {
@@ -30,17 +35,17 @@ public class OrbitalMapDragTest {
     }
 
     @Test
-    public void expiredPendingNodeStillBlocksDragging() {
-        // Characterize the current mismatch between pending and forecast nodes (issue #616).
-        var earlier = new Burn(5, OrbitVector.ZERO);
-        var pending = List.of(earlier, SELECTED);
-        assertNull(OrbitalMapDrag.start(ORBIT, true, pending, SELECTED, OrbitVector.NORTH, 9));
-        assertNull(OrbitalMapDrag.start(orbit(6), true, pending, SELECTED, OrbitVector.NORTH, 4));
+    public void retainingAnExpiredNodeGivesTheSameCoastAsDeletingIt() {
+        var expired = new Burn(5, new OrbitVector(15, 0, 0));
+        var retained = OrbitalMapDrag.start(ORBIT, true, List.of(expired, SELECTED), SELECTED, OrbitVector.NORTH, 9);
+        var deleted = OrbitalMapDrag.start(ORBIT, true, List.of(SELECTED), SELECTED, OrbitVector.NORTH, 9);
+        assertNotNull(retained);
+        assertEquals(deleted, retained);
     }
 
     @Test
     public void completedNodeStaysInThePlanButDoesNotChangeTheDragTrack() {
-        var completed = new Burn(5, new OrbitVector(15, 0, 0));
+        var completed = new Burn(18, new OrbitVector(15, 0, 0));
         var plan = new ManeuverPlan();
         plan.setBurns(List.of(completed, SELECTED), null, null);
         plan.markCompleted(completed);
@@ -53,16 +58,37 @@ public class OrbitalMapDragTest {
     }
 
     @Test
-    public void usesTheLastPrecedingBurnAndIncludesOneAtTheForecastStart() {
-        var first = new Burn(10, new OrbitVector(15, 0, 0));
-        var last = new Burn(18, new OrbitVector(10, 0, 0));
-        var pending = List.of(first, last, SELECTED, new Burn(30, OrbitVector.ZERO));
-        var path = OrbitalMapDrag.start(orbit(10), true, pending, SELECTED, OrbitVector.NORTH, 9);
+    public void usesTheLastEffectivePredecessorAndItsMarkers() {
+        var expired = new Burn(5, new OrbitVector(-200, 0, 0));
+        var atStart = new Burn(9, new OrbitVector(15, 0, 0));
+        var last = new Burn(18, new OrbitVector(10, 15, 0));
+        var pending = List.of(expired, atStart, last, SELECTED, new Burn(30, OrbitVector.ZERO));
+        var path = OrbitalMapDrag.start(ORBIT, true, pending, SELECTED, OrbitVector.NORTH, 9);
+        var expected = OrbitalMapForecast.calculatePlan(ORBIT, true, List.of(atStart, last), OrbitVector.NORTH, 9);
         assertNotNull(path);
         assertEquals(last, path.parent());
+        assertEquals(List.of(atStart, last), expected.nodes().stream().map(OrbitalMapForecast.Node::burn).toList());
+        assertEquals(expected.nodes().getLast().after(), path.track());
         assertEquals(18, path.track().from(), 0);
         assertTrue(path.track().to() > 30);
-        assertFalse(path.track().markers().isEmpty());
+        assertEquals(Set.of(Kind.APOAPSIS, Kind.PERIAPSIS, Kind.ASCENDING, Kind.DESCENDING),
+                path.track().markers().stream().map(Marker::kind).collect(Collectors.toSet()));
+    }
+
+    @Test
+    public void usesTheOrbitEpochWhenItIsLaterThanTheClock() {
+        var orbit = orbit(10);
+        var beforeEpoch = new Burn(5, new OrbitVector(-200, 0, 0));
+        var coast = OrbitalMapDrag.start(orbit, true, List.of(beforeEpoch, SELECTED), SELECTED, OrbitVector.NORTH, 4);
+        assertNotNull(coast);
+        assertNull(coast.parent());
+        assertEquals(10, coast.track().from(), 0);
+
+        var atEpoch = new Burn(10, new OrbitVector(15, 0, 0));
+        var path = OrbitalMapDrag.start(orbit, true, List.of(beforeEpoch, atEpoch, SELECTED), SELECTED, OrbitVector.NORTH, 4);
+        assertNotNull(path);
+        assertEquals(atEpoch, path.parent());
+        assertEquals(10, path.track().from(), 0);
     }
 
     @Test
@@ -70,7 +96,7 @@ public class OrbitalMapDragTest {
         var deorbit = new Burn(10, new OrbitVector(-200, 0, 0));
         var unreachable = new Burn(500, OrbitVector.ZERO);
         var selected = new Burn(600, OrbitVector.ZERO);
-        var pending = List.of(deorbit, unreachable, selected);
+        var pending = List.of(new Burn(5, OrbitVector.ZERO), deorbit, unreachable, selected);
         var path = OrbitalMapDrag.start(ORBIT, true, pending, unreachable, OrbitVector.NORTH, 9);
         assertNotNull(path);
         assertNotNull(path.track().impact());
