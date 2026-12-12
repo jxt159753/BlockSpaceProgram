@@ -1,0 +1,33 @@
+{
+  "bodies": {
+    "minecraft:overworld": 0,
+    "blockspaceprogram:moon": 1,
+    "bsp_materials:rime": 2,
+    "bsp_materials:cinder": 3
+  },
+  "sources": {
+    "blockspaceprogram:raw_titanium": [
+      "minecraft:overworld"
+    ],
+    "blockspaceprogram:titanium_ore": [
+      "minecraft:overworld"
+    ],
+    "pack_fixture:lunar_sample": [
+      "blockspaceprogram:moon"
+    ]
+  },
+  "tags": {
+    "c:ores/titanium": [
+      "blockspaceprogram:titanium_ore"
+    ],
+    "c:raw_materials/titanium": [
+      "blockspaceprogram:raw_titanium"
+    ],
+    "c:ingots/titanium": [
+      "blockspaceprogram:titanium_ingot"
+    ],
+    "pack_fixture:lunar_inputs": [
+      "pack_fixture:lunar_sample"
+    ]
+  }
+}

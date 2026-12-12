@@ -1,0 +1,10 @@
+{
+  "dimension": "bsp_materials:cinder",
+  "base_gravity": [
+    0,
+    -7.2,
+    0
+  ],
+  "base_pressure": 1.6326530612244896,
+  "universal_drag": 0
+}

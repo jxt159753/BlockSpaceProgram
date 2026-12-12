@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "blockspaceprogram:separation_interface"
+    },
+    {
+      "tag": "c:ingots/titanium"
+    },
+    {
+      "item": "minecraft:iron_ingot"
+    }
+  ],
+  "result": {
+    "id": "blockspaceprogram:fairing_base",
+    "count": 1
+  }
+}
