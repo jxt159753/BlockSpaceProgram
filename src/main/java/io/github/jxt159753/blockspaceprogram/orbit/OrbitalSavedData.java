@@ -27,6 +27,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -48,6 +49,8 @@ public final class OrbitalSavedData extends SavedData {
     private final OrbitalSystem system;
     private final OrbitalTimeWarp timeWarp = new OrbitalTimeWarp();
     private final Map<UUID, OrbitingShip> ships = new HashMap<>();
+    // Recovered from the saved crossing conic and orbit clock after a restart.
+    private final Map<UUID, OrbitalDescent> pendingDescents = new HashMap<>();
     // Drafts and physics setpoints are session state. Only armed burns belong in the save.
     private final Map<UUID, ManeuverNode> maneuverDrafts = new HashMap<>();
     private final Map<UUID, ShipFlightControls> handoffControls = new HashMap<>();
@@ -125,7 +128,18 @@ public final class OrbitalSavedData extends SavedData {
         return ships.get(id);
     }
 
+    @Nullable
+    OrbitingShip flyingShip(UUID id) {
+        return pendingDescents.containsKey(id) ? null : ships.get(id);
+    }
+
+    @Nullable
+    OrbitalDescent pendingDescent(UUID id) {
+        return pendingDescents.get(id);
+    }
+
     public void put(OrbitingShip ship) {
+        pendingDescents.remove(ship.id());
         index(ship);
         maneuverDrafts.remove(ship.id());
         changes.add(ship.id());
@@ -170,6 +184,7 @@ public final class OrbitalSavedData extends SavedData {
         OrbitingShip removed = ships.remove(id);
         if (removed != null) {
             activeShips.remove(id);
+            pendingDescents.remove(id);
             checkCharge.remove(id);
             charging.remove(id);
             powerDemand.remove(id);
@@ -226,6 +241,9 @@ public final class OrbitalSavedData extends SavedData {
 
     private ManeuverResult submitManeuver(OrbitingShip ship, ManeuverNode node, HolderLookup.Provider registries,
             boolean queue) {
+        if (pendingDescents.containsKey(ship.id())) {
+            return ManeuverResult.FORBIDDEN;
+        }
         if (ship.maneuver().isPresent()) {
             return ManeuverResult.ALREADY_QUEUED;
         }
@@ -261,6 +279,10 @@ public final class OrbitalSavedData extends SavedData {
     }
 
     AdvanceResult advanceTicks(HolderLookup.Provider registries, int ticks) {
+        return advanceTicks(registries, ticks, Map.of());
+    }
+
+    AdvanceResult advanceTicks(HolderLookup.Provider registries, int ticks, Map<ResourceLocation, Double> descentRadii) {
         long fromTick = orbitTicks;
         double from = orbitSeconds();
         orbitTicks += ticks;
@@ -282,22 +304,32 @@ public final class OrbitalSavedData extends SavedData {
             OrbitingShip advanced;
             if (node != null && node.seconds() < to) {
                 charging.remove(id);
-                advanced = advanceManeuver(ship, node, registries, fromTick, crossings, failures);
-                if (advanced.maneuver().isEmpty()) {
+                advanced = advanceManeuver(ship, node, registries, fromTick, descentRadii, crossings, failures);
+                if (advanced.maneuver().isEmpty() && !pendingDescents.containsKey(id)) {
                     checkCharge.add(id);
                 }
             } else {
-                Orbit next = system.advance(ship.orbit(), from, to, (before, after) ->
+                var propagated = OrbitalDescent.advance(system, ship.orbit(), from, to, descentRadii, (before, after) ->
                         crossings.add(ShipOrbitEvent.soiChanged(ship, registries, before, after)));
+                var next = propagated.orbit();
                 advanced = next == ship.orbit() ? ship : ship.withOrbit(next);
+                if (propagated.descent() != null) {
+                    queueDescent(id, propagated.descent());
+                    if (node != null) {
+                        advanced = advanced.withManeuver(Optional.empty());
+                    }
+                }
             }
             if (advanced != ship) {
                 ships.put(id, advanced);
                 changes.add(id);
-                if (!needsAdvancing(advanced)) {
-                    candidates.remove();
-                }
             }
+            if (pendingDescents.containsKey(id) || (advanced != ship && !needsAdvancing(advanced))) {
+                candidates.remove();
+            }
+        }
+        if (!descentRadii.isEmpty()) {
+            detectCoastingDescents(descentRadii, to);
         }
         double seconds = ticks / (double) TICKS_PER_SECOND;
         boolean publishCharge = fromTick / TICKS_PER_SECOND != orbitTicks / TICKS_PER_SECOND;
@@ -306,18 +338,27 @@ public final class OrbitalSavedData extends SavedData {
             var entry = batteries.next();
             var ship = ships.get(entry.getKey());
             var snapshot = entry.getValue();
-            double solar = OrbitalSunlight.powerAt(system, ship, snapshot, to);
+            var descent = pendingDescent(ship.id());
+            double until = descent == null ? to : Math.min(to, descent.seconds());
+            double elapsed = descent == null ? seconds : until - from;
+            if (descent != null) {
+                batteries.remove();
+            }
+            if (elapsed <= 0) {
+                continue;
+            }
+            double solar = OrbitalSunlight.powerAt(system, ship, snapshot, until);
             if (solar == 0 && snapshot.propulsion().generation() == 0) {
                 continue;
             }
             var updated = ship.shipData();
-            snapshot.charge(updated, seconds, solar);
+            snapshot.charge(updated, elapsed, solar);
             ships.put(ship.id(), ship.withShipData(updated));
             boolean full = !snapshot.canCharge();
             if (full || publishCharge) {
                 changes.add(ship.id());
             }
-            if (full) {
+            if (full && descent == null) {
                 batteries.remove();
             }
         }
@@ -325,8 +366,29 @@ public final class OrbitalSavedData extends SavedData {
         return new AdvanceResult(crossings, failures);
     }
 
+    private void detectCoastingDescents(Map<ResourceLocation, Double> radii, double now) {
+        for (var ship : ships.values()) {
+            if (activeShips.contains(ship.id()) || pendingDescents.containsKey(ship.id())) {
+                continue;
+            }
+            var orbit = ship.orbit();
+            double crossing = OrbitalDescent.firstTime(system, orbit, radii.getOrDefault(orbit.center(), 0.0));
+            if (OrbitalDescent.reached(crossing, now)) {
+                queueDescent(ship.id(), new OrbitalDescent(orbit, crossing));
+            }
+        }
+    }
+
+    private void queueDescent(UUID id, OrbitalDescent descent) {
+        pendingDescents.put(id, descent);
+        maneuverDrafts.remove(id);
+        powerDemand.remove(id);
+        changes.add(id);
+    }
+
     private OrbitingShip advanceManeuver(OrbitingShip ship, ManeuverNode node, HolderLookup.Provider registries,
-            long fromTick, List<ShipOrbitEvent> crossings, List<ManeuverFailure> failures) {
+            long fromTick, Map<ResourceLocation, Double> descentRadii, List<ShipOrbitEvent> crossings,
+            List<ManeuverFailure> failures) {
         var shipData = ship.shipData();
         var snapshot = OrbitalShipPropulsion.read(registries, shipData);
         double from = fromTick / (double) TICKS_PER_SECOND;
@@ -338,7 +400,7 @@ public final class OrbitalSavedData extends SavedData {
             crossings.add(ShipOrbitEvent.soiChanged(ship.id(), ship.ownerId(), before, after, remaining));
         };
         var outcome = ManeuverBurn.advance(system, ship, node, burn, fromTick, orbitTicks,
-                (orbit, start, end) -> system.advance(orbit, start, end, onCrossing));
+                (orbit, start, end) -> OrbitalDescent.advance(system, orbit, start, end, descentRadii, onCrossing));
         if (outcome.failure() != null) {
             double delivered = outcome.progress().deltaV();
             LOGGER.info("Orbiting ship {} stopped its burn after delivering {} m/s: {}", ship.id(), delivered, outcome.failure());
@@ -350,7 +412,9 @@ public final class OrbitalSavedData extends SavedData {
                 shipData = snapshot.afterBurn(consumed);
             }
         }
-        if (burn != null && !outcome.finished() && burn.demand() > 0) {
+        if (outcome.descent() != null) {
+            queueDescent(ship.id(), outcome.descent());
+        } else if (burn != null && !outcome.finished() && burn.demand() > 0) {
             powerDemand.put(ship.id(), burn.demand());
         } else {
             powerDemand.remove(ship.id());

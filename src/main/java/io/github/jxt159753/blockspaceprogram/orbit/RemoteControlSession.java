@@ -120,7 +120,7 @@ public final class RemoteControlSession {
         }
         var server = player.getServer();
         var data = OrbitalSavedData.get(server);
-        var stored = data.ship(id);
+        var stored = data.flyingShip(id);
         if (stored != null) {
             if (!OrbitalNetworking.seesStoredShip(player, id)
                     || !OrbitalShipPropulsion.hasWorkingProbeCore(server.registryAccess(), stored.shipData())) {
