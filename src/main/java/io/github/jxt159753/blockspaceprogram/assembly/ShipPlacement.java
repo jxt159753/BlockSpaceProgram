@@ -275,7 +275,8 @@ public final class ShipPlacement {
     private static Link findMirror(int targets, List<Node> nodes, List<Link> links, Node mirror, int partMarker,
             Face source, boolean surface) {
         for (int target = 0; target < targets; target++) {
-            if (nodes.get(target).hull() != null) {
+            Part targetPart = nodes.get(target).part();
+            if (targetPart == null) {
                 continue;
             }
             if (surface) {
@@ -284,7 +285,7 @@ public final class ShipPlacement {
                     return link;
                 }
             } else {
-                for (int index = 0; index < nodes.get(target).part().connectors().size(); index++) {
+                for (int index = 0; index < targetPart.connectors().size(); index++) {
                     Link link = match(nodes, links, target, index, mirror, partMarker, source);
                     if (link != null) {
                         return link;
