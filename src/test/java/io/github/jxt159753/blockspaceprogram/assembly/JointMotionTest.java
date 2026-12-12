@@ -14,6 +14,22 @@ import org.joml.Vector3d;
 import org.junit.Test;
 
 public class JointMotionTest {
+    @Test
+    public void repeatedFrameTransfersPreserveUnitPoseAndRelativeOrientation() {
+        var root = new Quaterniond(0, 0, 0, 0.999999999999);
+        var child = new Quaterniond(root).rotateX(0.75);
+        for (int i = 0; i < 128; i++) {
+            var target = new Quaterniond().rotateXYZ(i * 0.11, i * -0.17, 0.23);
+            var delta = target.mul(root.conjugate(new Quaterniond()), new Quaterniond());
+            child = JointFrames.transferredOrientation(delta, child);
+            root = JointFrames.transferredOrientation(delta, root);
+            assertEquals(1, root.lengthSquared(), 1e-14);
+            assertEquals(1, child.lengthSquared(), 1e-14);
+            assertEquals(1, Math.abs(target.dot(root)), 1e-14);
+            assertEquals(1, Math.abs(target.rotateX(0.75).dot(child)), 1e-14);
+        }
+    }
+
     private static ShipJoint joint(Direction direction, JointPerformance spec) {
         return new ShipJoint(true, direction, new Vec3(1.5, 2, 0.5), List.of(BlockPos.ZERO),
                 spec, spec.defaultTarget(), spec.maxSpeed(), 0);

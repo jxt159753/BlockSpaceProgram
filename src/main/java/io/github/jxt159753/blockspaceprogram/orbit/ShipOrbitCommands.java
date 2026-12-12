@@ -45,10 +45,12 @@ final class ShipOrbitCommands {
                         .then(Commands.literal("stop").executes(context -> joint(context, "stop", 0)))
                         .then(Commands.argument("target", DoubleArgumentType.doubleArg())
                                 .executes(context -> joint(context, "target", number(context, "target"))))));
+        boolean physics = ModList.get().isLoaded("sable");
+        if (!physics) joint.executes(ShipOrbitCommands::missingPhysics);
         var ships = Commands.literal("bsp_ship").requires(source -> source.hasPermission(2))
                 .then(joint)
                 .then(Commands.literal("remove").then(shipArgument(true).executes(ShipOrbitCommands::remove)));
-        if (!ModList.get().isLoaded("sable")) {
+        if (!physics) {
             event.getDispatcher().register(ships);
             return;
         }
@@ -103,12 +105,14 @@ final class ShipOrbitCommands {
         });
     }
 
+    private static int missingPhysics(CommandContext<CommandSourceStack> context) {
+        context.getSource().sendFailure(Component.translatable("assembly.blockspaceprogram.joint_needs_sable"));
+        return 0;
+    }
+
     private static int joint(CommandContext<CommandSourceStack> context, String mode, double value) {
+        if (!ModList.get().isLoaded("sable")) return missingPhysics(context);
         var source = context.getSource();
-        if (!ModList.get().isLoaded("sable")) {
-            source.sendFailure(Component.translatable("assembly.blockspaceprogram.joint_needs_sable"));
-            return 0;
-        }
         var id = UuidArgument.getUuid(context, "ship");
         int number = IntegerArgumentType.getInteger(context, "number");
         for (var level : source.getServer().getAllLevels()) {

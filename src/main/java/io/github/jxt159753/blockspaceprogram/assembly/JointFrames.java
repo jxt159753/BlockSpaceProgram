@@ -50,6 +50,11 @@ public final class JointFrames {
         }
     }
 
+    // Reusing a non-unit root pose in the next transfer squares the previous norm error.
+    static Quaterniond transferredOrientation(Quaterniondc delta, Quaterniondc orientation) {
+        return delta.mul(orientation, new Quaterniond()).normalize();
+    }
+
     static Vector3d pivot(ShipJoint joint) {
         var pivot = joint.origin();
         return new Vector3d(pivot.x, pivot.y, pivot.z);

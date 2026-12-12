@@ -405,7 +405,7 @@ final class SableShipJoints {
             var center = vector(motion.center()).add(relative);
             var velocity = vector(motion.velocity()).add(spin.cross(relative, new Vector3d()));
             var pipeline = body.pipeline();
-            pipeline.teleport(plot, center, delta.mul(pose.orientation(), new Quaterniond()));
+            pipeline.teleport(plot, center, JointFrames.transferredOrientation(delta, pose.orientation()));
             pipeline.resetVelocity(plot);
             pipeline.addLinearAndAngularVelocity(plot, velocity, spin);
             pipeline.wakeUp(plot);
