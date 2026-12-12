@@ -21,7 +21,22 @@ jobs:
           cache: gradle
 
       - name: Build with Gradle
-        run: ./gradlew build --no-daemon
+        shell: bash
+        env:
+          PREVIOUS_PUSH: ${{ github.event.before }}
+        run: |
+          gradle_args=(build --no-daemon)
+          lang_path=src/main/resources/assets/blockspaceprogram/lang
+          # A shallow checkout may be missing the previous tip, especially after a force push.
+          if [[ "$PREVIOUS_PUSH" =~ ^[0-9a-f]{40}$ && "$PREVIOUS_PUSH" != 0000000000000000000000000000000000000000 ]] &&
+             (git cat-file -e "$PREVIOUS_PUSH^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$PREVIOUS_PUSH") &&
+             git cat-file -e "$PREVIOUS_PUSH:$lang_path/en_us.json" 2>/dev/null; then
+            baseline=$(mktemp -d "$RUNNER_TEMP/lang-baseline.XXXXXX")
+            if git archive "$PREVIOUS_PUSH" "$lang_path" | tar -x -C "$baseline"; then
+              gradle_args+=("-PcheckLangBaselineDir=$baseline/$lang_path")
+            fi
+          fi
+          ./gradlew "${gradle_args[@]}"
       - name: Test browser orbital propagation
         run: node --test src/test/js/kepler.test.mjs
 
