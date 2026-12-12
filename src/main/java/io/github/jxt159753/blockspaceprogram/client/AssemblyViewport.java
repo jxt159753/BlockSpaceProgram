@@ -330,9 +330,11 @@ final class AssemblyViewport {
         Lighting.setupForEntityInInventory();
         var buffers = graphics.bufferSource();
         var tree = design.tree(Set.of());
-        if (view == View.SEGMENTS || focus != null) {
+        boolean articulated = hull != null && !hull.jointArrows().isEmpty();
+        if (view == View.SEGMENTS || focus != null || articulated) {
             IntUnaryOperator style = node -> {
-                int color = view == View.SEGMENTS ? segmentColor(node) & 0xFFFFFF : 0;
+                int color = view == View.SEGMENTS ? segmentColor(node) & 0xFFFFFF
+                        : articulated && hull.moving(node) ? AssemblyColors.JOINT & 0xFFFFFF : 0;
                 return focus != null && !focus.nodes().get(node) ? color | DIMMED_STYLE : color;
             };
             renderModels(pose, buffers, design, tree, style, PartMeshRenderer.ViewportPass.CUTOUT);
@@ -439,6 +441,10 @@ final class AssemblyViewport {
         buffers.endBatch();
         Lighting.setupFor3DItems();
         pose.popPose();
+        if (articulated) {
+            drawJointNumbers(graphics, frame);
+            count(legend, Marker.JOINT, hull.jointArrows().size());
+        }
         drawDiagnosticLabels(graphics, frame);
         graphics.disableScissor();
         return legend;
@@ -488,6 +494,21 @@ final class AssemblyViewport {
         if (!diagnosticMarkers.isEmpty()) {
             diagnosticMarkers.get(selectedDiagnostic).outline(pose, lines, true);
         }
+    }
+
+    private void drawJointNumbers(GuiGraphics graphics, Frame frame) {
+        var font = Minecraft.getInstance().font;
+        var pose = graphics.pose();
+        pose.pushPose();
+        pose.translate(0, 0, OVERLAY_Z);
+        for (var arrow : hull.jointArrows()) {
+            Vec3 offset = arrow.tip().subtract(frame.center());
+            var tip = frame.view().transform(offset.toVector3f());
+            int left = Math.round(x + width / 2f + tip.x() * frame.zoom()) + 3;
+            int top = Math.round(y + height / 2f - tip.y() * frame.zoom()) - font.lineHeight;
+            graphics.drawString(font, "#" + arrow.number(), left, top, AssemblyColors.JOINT);
+        }
+        pose.popPose();
     }
 
     private void drawDiagnosticLabels(GuiGraphics graphics, Frame frame) {
@@ -687,6 +708,7 @@ final class AssemblyViewport {
         FREE_PORT("legend_free_port", AssemblyColors.NEUTRAL),
         FAIRING_ARROW("legend_fairing_arrow", AssemblyColors.NEUTRAL),
         WING_RANGE("legend_wing_range", AssemblyColors.NEUTRAL),
+        JOINT("joint_segments", AssemblyColors.JOINT),
         SEGMENTS("legend_segments", 0);
 
         final String label;

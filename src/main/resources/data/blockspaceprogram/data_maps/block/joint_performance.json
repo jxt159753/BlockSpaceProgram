@@ -1,0 +1,20 @@
+{
+  "values": {
+    "blockspaceprogram:bearing": {
+      "kind": "rotary",
+      "max_torque": 100000,
+      "max_speed": 30,
+      "default_target": 90,
+      "power": 200
+    },
+    "blockspaceprogram:hinge": {
+      "kind": "rotary",
+      "max_torque": 100000,
+      "max_speed": 30,
+      "min": -90,
+      "max": 90,
+      "default_target": 90,
+      "power": 200
+    }
+  }
+}

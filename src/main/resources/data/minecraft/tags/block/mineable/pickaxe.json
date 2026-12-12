@@ -8,6 +8,8 @@
     "blockspaceprogram:assembly_table",
     "blockspaceprogram:launch_pad",
     "blockspaceprogram:separation_interface",
+    "blockspaceprogram:bearing",
+    "blockspaceprogram:hinge",
     "blockspaceprogram:docking_interface",
     "blockspaceprogram:combustion_chamber",
     "blockspaceprogram:nozzle_segment",

@@ -513,15 +513,18 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         int x = LEFT + 5;
         int bottom = Math.min(viewBottom - 4, statusTop - 4);
         int y = bottom - markers.size() * font.lineHeight;
+        java.util.function.BiFunction<AssemblyViewport.Marker, Integer, Component> label = (marker, count) ->
+                marker == AssemblyViewport.Marker.JOINT ? text(marker.label, viewport.hull().segmentCount(), count)
+                        : text(marker.label, count);
         int labelWidth = markers.entrySet().stream()
-                .mapToInt(entry -> font.width(text(entry.getKey().label, entry.getValue()))).max().orElse(0);
+                .mapToInt(entry -> font.width(label.apply(entry.getKey(), entry.getValue()))).max().orElse(0);
         graphics.fill(x - 2, y - 2, x + 11 + labelWidth + 2, bottom + 1, 0xDE131D2B);
         for (var entry : markers.entrySet()) {
             var marker = entry.getKey();
             if (marker.color != 0) {
                 graphics.fill(x, y + 1, x + 7, y + 8, marker.color);
             }
-            graphics.drawString(font, text(marker.label, entry.getValue()), x + (marker.color == 0 ? 0 : 11), y, WHITE);
+            graphics.drawString(font, label.apply(marker, entry.getValue()), x + (marker.color == 0 ? 0 : 11), y, WHITE);
             y += font.lineHeight;
         }
     }

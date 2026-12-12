@@ -11,6 +11,7 @@ import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout.PartB
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
 import io.github.jxt159753.blockspaceprogram.part.HullBlock;
+import io.github.jxt159753.blockspaceprogram.part.JointBlock;
 import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartEngine;
 import io.github.jxt159753.blockspaceprogram.part.PartLandingLeg;
@@ -456,7 +457,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
         }
     }
 
-    /** A separating block face in the first hull node's local coordinates, pointing at the second hull node. */
+    /** A cut block face in the first hull node's local coordinates, pointing at the second hull node. */
     public record CutFace(BlockPos block, Direction normal) {
         static final Codec<CutFace> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 BlockPos.CODEC.fieldOf("block").forGetter(CutFace::block),
@@ -469,15 +470,17 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
     }
 
     public record Link(Endpoint first, Endpoint second, boolean surface, boolean separable, int separationStage,
-                       List<CutFace> cutFaces) {
+                       List<CutFace> cutFaces, @Nullable ShipJoint joint) {
         static final Codec<Link> FLIGHT_CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Endpoint.CODEC.fieldOf("first").forGetter(Link::first),
                 Endpoint.CODEC.fieldOf("second").forGetter(Link::second),
                 Codec.BOOL.optionalFieldOf("surface", false).forGetter(Link::surface),
                 Codec.BOOL.optionalFieldOf("separable", false).forGetter(Link::separable),
                 StageCodecs.FLIGHT.optionalFieldOf("separation_stage", -1).forGetter(Link::separationStage),
-                CutFace.CODEC.listOf().optionalFieldOf("cut_faces", List.of()).forGetter(Link::cutFaces)
-        ).apply(instance, Link::new));
+                CutFace.CODEC.listOf().optionalFieldOf("cut_faces", List.of()).forGetter(Link::cutFaces),
+                ShipJoint.CODEC.optionalFieldOf("joint").forGetter(link -> Optional.ofNullable(link.joint()))
+        ).apply(instance, (first, second, surface, separable, stage, cuts, joint) ->
+                new Link(first, second, surface, separable, stage, cuts, joint.orElse(null))));
         static final Codec<Link> CODEC = FLIGHT_CODEC.validate(link -> link.separationStage() < MAX_STAGES
                 ? DataResult.success(link) : DataResult.error(() -> "Invalid assembly separation stage"));
         private static final StreamCodec<FriendlyByteBuf, Link> STREAM_CODEC = StreamCodec.composite(
@@ -491,6 +494,11 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
 
         public Link(Endpoint first, Endpoint second, boolean surface, boolean separable, int separationStage) {
             this(first, second, surface, separable, separationStage, List.of());
+        }
+
+        public Link(Endpoint first, Endpoint second, boolean surface, boolean separable, int separationStage,
+                List<CutFace> cutFaces) {
+            this(first, second, surface, separable, separationStage, cutFaces, null);
         }
 
         int other(int node) {
@@ -509,11 +517,15 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
         }
 
         Link withNodes(int firstIndex, int secondIndex) {
-            return new Link(first.withNode(firstIndex), second.withNode(secondIndex), surface, separable, separationStage, cutFaces);
+            return new Link(first.withNode(firstIndex), second.withNode(secondIndex), surface, separable, separationStage, cutFaces, joint);
         }
 
         Link withStage(int stage) {
-            return new Link(first, second, surface, separable, stage, cutFaces);
+            return new Link(first, second, surface, separable, stage, cutFaces, joint);
+        }
+
+        Link withJoint(ShipJoint changed) {
+            return new Link(first, second, surface, separable, separationStage, cutFaces, changed);
         }
     }
 
@@ -527,7 +539,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
         return tree(links, root, detachedLinks, new boolean[nodes.size()]);
     }
 
-    private static List<Branch> tree(List<Link> links, int root, Set<Integer> detachedLinks, boolean[] visited) {
+    static List<Branch> tree(List<Link> links, int root, Set<Integer> detachedLinks, boolean[] visited) {
         List<Branch> tree = new ArrayList<>();
         visited[root] = true;
         tree.add(new Branch(root, -1, -1));
@@ -659,7 +671,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
             if (!hasNode(link.first().node()) || !hasNode(link.second().node()) || link.first().node() == link.second().node()
                     || (!link.docking() && !validStage(link.separationStage(), link.separable()))
                     || !validLink(link, hullCells)
-                    || (!link.cutFaces().isEmpty() && !hullPairs.add(pairKey(
+                    || (link.separable() && !link.cutFaces().isEmpty() && !hullPairs.add(pairKey(
                             Math.min(link.first().node(), link.second().node()), Math.max(link.first().node(), link.second().node()))))
                     || !addMarker(usedMarkers, link.first()) || !addMarker(usedMarkers, link.second())) {
                 return false;
@@ -694,7 +706,10 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
         Node first = nodes.get(link.first().node());
         Node second = nodes.get(link.second().node());
         if (link.docking()) {
-            return ShipDocking.validLink(first, second, link);
+            return link.joint() == null && ShipDocking.validLink(first, second, link);
+        }
+        if (link.joint() != null && (first.hull() == null || second.hull() == null || link.separable())) {
+            return false;
         }
         if (first.shell() != null || second.shell() != null) {
             var shell = first.shell() != null ? first.shell() : second.shell();
@@ -725,8 +740,9 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
     }
 
     private static boolean validHullCut(Link link, Node first, Node second, Map<BlockPos, Node> hullCells) {
-        if (!link.separable() || link.cutFaces().isEmpty() || link.first().marker() != -1 || link.second().marker() != -1
-                || new HashSet<>(link.cutFaces()).size() != link.cutFaces().size()) {
+        var faces = new HashSet<>(link.cutFaces());
+        if ((!link.separable() && link.joint() == null) || faces.isEmpty()
+                || link.first().marker() != -1 || link.second().marker() != -1 || faces.size() != link.cutFaces().size()) {
             return false;
         }
         CutFace anchor = link.cutFaces().getFirst();
@@ -742,7 +758,35 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
                 return false;
             }
         }
-        return true;
+        return link.joint() == null || validJointBlocks(link.joint(), first, second, hullCells, faces, anchor);
+    }
+
+    private static boolean validJointBlocks(ShipJoint joint, Node first, Node second, Map<BlockPos, Node> hullCells,
+            Set<CutFace> faces, CutFace anchor) {
+        boolean hasBase = false;
+        var normalAxis = anchor.normal().getAxis();
+        double plane = new CutFace(first.hullOrigin().offset(anchor.block()), anchor.normal()).center().get(normalAxis);
+        for (var block : joint.blocks()) {
+            var owner = hullCells.get(block);
+            var material = owner == null ? null : owner.hull().at(block.subtract(owner.hullOrigin()));
+            var normal = JointBlock.output(material == null ? null : material.state());
+            if (normal == null || normal.getAxis() != normalAxis || new CutFace(block, normal).center().get(normalAxis) != plane) {
+                return false;
+            }
+            var other = hullCells.get(block.relative(normal));
+            if (other == null || owner == other) {
+                return false;
+            }
+            if (owner == first && other == second || owner == second && other == first) {
+                boolean firstOwner = owner == first;
+                var from = (firstOwner ? block : block.relative(normal)).subtract(first.hullOrigin());
+                if (!faces.contains(new CutFace(from, firstOwner ? normal : normal.getOpposite()))) {
+                    return false;
+                }
+                hasBase |= firstOwner == joint.firstIsBase();
+            }
+        }
+        return hasBase;
     }
 
     private static boolean validHullLink(Node hull, Endpoint side, Node part, Endpoint attached, boolean separable,
@@ -813,9 +857,29 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
             keptNodes.add(node.reframe(node.pose().relativeTo(frame), stageMap));
         }
         var keptLinks = remapLinks(links, indices(nodes.size(), members), cuts).stream()
-                .map(link -> link.separationStage() < 0 ? link
-                        : link.withStage(stageMap.applyAsInt(link.separationStage()))).toList();
+                .map(link -> {
+                    if (link.joint() != null) {
+                        var joint = link.joint().relativeTo(frame);
+                        if (members.size() != nodes.size() && joint.blocks().size() > 1) {
+                            joint = joint.withBlocks(joint.blocks().stream().filter(block -> hasJointContact(keptNodes, block)).toList());
+                        }
+                        return link.withJoint(joint);
+                    }
+                    return link.separationStage() < 0 ? link : link.withStage(stageMap.applyAsInt(link.separationStage()));
+                }).toList();
         return new ShipDesign(keptNodes, keptLinks, count);
+    }
+
+    private static boolean hasJointContact(List<Node> nodes, BlockPos marker) {
+        for (var node : nodes) {
+            var material = node.hull() == null ? null : node.hull().at(marker.subtract(node.hullOrigin()));
+            if (material != null) {
+                var output = JointBlock.output(material.state());
+                return output != null && nodes.stream().anyMatch(other -> other != node && other.hull() != null
+                        && other.hull().at(marker.relative(output).subtract(other.hullOrigin())) != null);
+            }
+        }
+        return false;
     }
 
     static int[] indices(int count, List<Integer> members) {

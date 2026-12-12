@@ -5,6 +5,8 @@
     "blockspaceprogram:battery",
     "blockspaceprogram:solar_panel",
     "blockspaceprogram:separation_interface",
+    "blockspaceprogram:bearing",
+    "blockspaceprogram:hinge",
     "blockspaceprogram:fairing_base",
     "blockspaceprogram:docking_interface",
     "blockspaceprogram:combustion_chamber",

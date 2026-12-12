@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "blockspaceprogram:block/bearing"
+    },
+    "facing=east": {
+      "model": "blockspaceprogram:block/bearing",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "blockspaceprogram:block/bearing",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "blockspaceprogram:block/bearing",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "blockspaceprogram:block/bearing",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "blockspaceprogram:block/bearing",
+      "x": 90
+    }
+  }
+}

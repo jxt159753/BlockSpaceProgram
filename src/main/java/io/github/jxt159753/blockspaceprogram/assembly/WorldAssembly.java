@@ -1,18 +1,24 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import com.mojang.math.OctahedralGroup;
+import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.part.JointBlock;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.UUIDUtil;
@@ -24,15 +30,20 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
 
 /** One graph per connected structure, including when some of its entities are unloaded. */
 public final class WorldAssembly extends SavedData {
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static final Factory<WorldAssembly> FACTORY = new Factory<>(WorldAssembly::new, WorldAssembly::load);
     private static final Codec<List<Group>> GROUPS = Group.CODEC.listOf();
+    private static final Codec<List<RestoredJoint>> JOINTS = RestoredJoint.CODEC.listOf();
     private final Map<UUID, Group> byMember = new HashMap<>();
+    private final Map<BlockPos, RestoredJoint> byJointBlock = new HashMap<>();
 
     static WorldAssembly get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(FACTORY, "blockspaceprogram_world_assembly");
@@ -47,13 +58,86 @@ public final class WorldAssembly extends SavedData {
                 }
             }
         }
+        if (tag.contains("hull_joints", Tag.TAG_LIST)) {
+            JOINTS.parse(NbtOps.INSTANCE, tag.getList("hull_joints", Tag.TAG_COMPOUND))
+                    .resultOrPartial(error -> LOGGER.warn("Invalid dismantled joints: {}", error))
+                    .ifPresent(data::indexJoints);
+        }
         return data;
     }
 
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.put("groups", GROUPS.encodeStart(NbtOps.INSTANCE, byMember.values().stream().distinct().toList()).getOrThrow());
+        if (!byJointBlock.isEmpty()) {
+            var records = Collections.newSetFromMap(new IdentityHashMap<RestoredJoint, Boolean>());
+            records.addAll(byJointBlock.values());
+            tag.put("hull_joints", JOINTS.encodeStart(NbtOps.INSTANCE, List.copyOf(records)).getOrThrow());
+        }
         return tag;
+    }
+
+    void restoreJoints(List<RestoredJoint> joints) {
+        if (!joints.isEmpty()) {
+            indexJoints(joints);
+            setDirty();
+        }
+    }
+
+    private void indexJoints(List<RestoredJoint> joints) {
+        for (var saved : joints) {
+            saved.joint().blocks().forEach(this::removeJoint);
+            saved.joint().blocks().forEach(block -> byJointBlock.put(block, saved));
+        }
+    }
+
+    void consumeJoints(Iterable<BlockPos> positions, WorldWrapping.XAxis wrapping) {
+        if (!byJointBlock.isEmpty()) {
+            positions.forEach(pos -> removeJoint(wrapping.fold(pos)));
+        }
+    }
+
+    private void removeJoint(BlockPos position) {
+        var saved = byJointBlock.get(position);
+        if (saved != null) {
+            saved.joint().blocks().forEach(byJointBlock::remove);
+            setDirty();
+        }
+    }
+
+    ShipDesign recoverJoints(ShipDesign design, Map<BlockPos, BlockState> blocks, BlockPos start, WorldWrapping.XAxis wrapping) {
+        if (byJointBlock.isEmpty()) {
+            return design;
+        }
+        var links = new ArrayList<>(design.links());
+        for (var connection : ShipJoints.connections(design)) {
+            var joint = connection.joint();
+            var worldBlocks = joint.blocks().stream().map(start::offset).toList();
+            var first = worldBlocks.getFirst();
+            var saved = byJointBlock.get(wrapping.fold(first));
+            if (saved == null || joint.blocks().size() != saved.joint().blocks().size()
+                    || joint.axis().getAxis() != saved.joint().axis().getAxis()) {
+                continue;
+            }
+            var expected = new HashSet<>(saved.markers());
+            boolean match = worldBlocks.stream().allMatch(pos -> expected.contains(
+                    new ShipDesign.CutFace(wrapping.fold(pos), JointBlock.output(blocks.get(pos)))));
+            if (match) {
+                boolean sameBaseSide = JointBlock.output(blocks.get(first)) == saved.markers().getFirst().normal();
+                var link = links.get(connection.link());
+                links.set(connection.link(), link.withJoint(joint.withSettingsFrom(saved.joint(), sameBaseSide, true)));
+            }
+        }
+        return new ShipDesign(design.nodes(), links, design.stageCount());
+    }
+
+    record RestoredJoint(ShipJoint joint, List<ShipDesign.CutFace> markers) {
+        private static final Codec<RestoredJoint> CODEC = RecordCodecBuilder.<RestoredJoint>create(instance -> instance.group(
+                ShipJoint.CODEC.fieldOf("joint").forGetter(RestoredJoint::joint),
+                ShipDesign.CutFace.CODEC.listOf().fieldOf("markers").forGetter(RestoredJoint::markers)
+        ).apply(instance, RestoredJoint::new)).validate(saved ->
+                saved.joint.blocks().equals(saved.markers.stream().map(ShipDesign.CutFace::block).toList())
+                        ? DataResult.success(saved) : DataResult.error(() -> "Invalid dismantled joint markers"));
     }
 
     Group group(PlacedPartEntity part) {

@@ -4,6 +4,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import java.util.Arrays;
 
 final class AssemblyColors {
+    static final int JOINT = 0xFFDD99FF;
     static final int SEPARATION = 0xFF52E1F2;
     static final int ERROR = 0xFFFF5A5A;
     static final int WARNING = 0xFFFFAD55;

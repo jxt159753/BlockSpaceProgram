@@ -286,7 +286,8 @@ public final class ShipDocking {
                     mergeEndpoint(incoming, frame, offset, link.second()), link.surface(), link.separable(),
                     shiftStage(link.separationStage(), stageOffset), link.cutFaces().stream().map(face ->
                             new ShipDesign.CutFace(BlockPos.containing(PartPose.rotate(rotation, Vec3.atCenterOf(face.block()))),
-                                    rotation.rotate(face.normal()))).toList()));
+                                    rotation.rotate(face.normal()))).toList(),
+                    link.joint() == null ? null : link.joint().in(frame)));
         }
         links.add(new Link(first.endpoint(), mergeEndpoint(incoming, frame, offset, second.endpoint()), false, true, -1));
         return new ShipDesign(nodes, links, stageOffset + incoming.stageCount());

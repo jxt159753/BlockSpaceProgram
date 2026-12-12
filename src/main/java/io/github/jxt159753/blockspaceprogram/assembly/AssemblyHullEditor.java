@@ -8,6 +8,7 @@ import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
 import io.github.jxt159753.blockspaceprogram.part.HullBlock;
+import io.github.jxt159753.blockspaceprogram.part.JointBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
@@ -21,6 +22,7 @@ import java.util.Arrays;
 import java.util.BitSet;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -438,7 +440,7 @@ public final class AssemblyHullEditor {
         if (layout.design() == null) {
             return Result.rejected(settings, layout.diagnostics());
         }
-        var staged = retainStages(sources, layout.design(), stages, incomingStages);
+        var staged = retainStages(sources, layout.design(), blocks, stages, incomingStages);
         var disabled = new HashSet<BlockPos>();
         for (var option : layout.interstages()) {
             var link = staged.links().get(option.link());
@@ -581,7 +583,8 @@ public final class AssemblyHullEditor {
         }
     }
 
-    private static ShipDesign retainStages(List<StageSource> sources, ShipDesign rebuilt, int stageCount, int incomingStages) {
+    private static ShipDesign retainStages(List<StageSource> sources, ShipDesign rebuilt, Map<BlockPos, BlockState> blocks,
+            int stageCount, int incomingStages) {
         var current = sources.getFirst().grid();
         var owners = sources.size() == 1 ? current.owners : new Long2IntOpenHashMap(current.owners);
         owners.defaultReturnValue(-1);
@@ -591,6 +594,7 @@ public final class AssemblyHullEditor {
         var cutStages = new ArrayList<Integer>();
         var connections = new HashMap<PartConnection, Integer>();
         var envelopes = new HashMap<BlockPos, Integer>();
+        var jointSettings = new HashMap<BlockPos, PreviousJoint>();
         for (var source : sources) {
             var old = source.grid().design;
             var frame = source.frame();
@@ -606,6 +610,16 @@ public final class AssemblyHullEditor {
                 oldFrames.add(frame);
             }
             for (var link : old.links()) {
+                if (link.joint() != null) {
+                    var joint = link.joint();
+                    var transformed = joint.in(frame);
+                    var output = JointBlock.output(source.grid().blocks().get(joint.blocks().getFirst()));
+                    for (int i = 0; i < joint.blocks().size(); i++) {
+                        boolean onBase = JointBlock.output(source.grid().blocks().get(joint.blocks().get(i))) == output;
+                        jointSettings.put(transformed.blocks().get(i), new PreviousJoint(transformed, onBase));
+                    }
+                    continue;
+                }
                 if (link.separationStage() < 0) {
                     continue;
                 }
@@ -640,6 +654,10 @@ public final class AssemblyHullEditor {
         var junctionFaces = new HashMap<Integer, Set<CutFace>>();
         var junctionStages = new HashMap<CutFace, Integer>();
         for (var link : rebuilt.links()) {
+            if (link.joint() != null) {
+                links.add(retainJointSettings(link, blocks, jointSettings));
+                continue;
+            }
             var origin = rebuilt.nodes().get(link.first().node()).hullOrigin();
             var matches = new Int2IntOpenHashMap();
             int match = -1;
@@ -692,6 +710,36 @@ public final class AssemblyHullEditor {
         }
         return new ShipDesign(nodes, links, staged.stageCount());
     }
+
+    private static Link retainJointSettings(Link link, Map<BlockPos, BlockState> blocks, Map<BlockPos, PreviousJoint> previous) {
+        var joint = link.joint();
+        var counts = new IdentityHashMap<ShipJoint, Integer>();
+        PreviousJoint best = null;
+        BlockPos matchingBlock = null;
+        int overlap = 0;
+        for (var block : joint.blocks()) {
+            var match = previous.get(block);
+            if (match != null) {
+                int count = counts.merge(match.joint(), 1, Integer::sum);
+                if (count > overlap) {
+                    best = match;
+                    matchingBlock = block;
+                    overlap = count;
+                }
+            }
+        }
+        if (best == null) {
+            return link;
+        }
+        var old = best.joint();
+        var output = JointBlock.output(blocks.get(joint.blocks().getFirst()));
+        boolean sameBaseSide = best.onBase() == (JointBlock.output(blocks.get(matchingBlock)) == output);
+        boolean sameGeometry = overlap == old.blocks().size() && overlap == joint.blocks().size()
+                && joint.axis().getAxis() == old.axis().getAxis() && joint.origin().equals(old.origin());
+        return link.withJoint(joint.withSettingsFrom(old, sameBaseSide, sameGeometry));
+    }
+
+    private record PreviousJoint(ShipJoint joint, boolean onBase) {}
 
     private static int overlappingNode(Long2IntOpenHashMap owners, List<Node> oldNodes, Node node) {
         if (node.hull() != null) {

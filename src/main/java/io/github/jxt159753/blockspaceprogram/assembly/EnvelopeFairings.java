@@ -27,7 +27,6 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction.Axis;
 import net.minecraft.core.Direction;
@@ -124,7 +123,9 @@ final class EnvelopeFairings {
     private static AssemblyDiagnostic fit(ShipDesign design, Joint joint, BlockPos base, @Nullable Axis seam,
             List<Node> nodes, List<Link> links, ShellMaterial material, NoseConeBlock.Style style,
             NoseConeStyles.Values values, boolean report) {
-        var payload = design.tree(joint.payload(), Set.of(joint.link()));
+        var cuts = ShipJoints.activeLinks(design);
+        cuts.add(joint.link());
+        var payload = design.tree(joint.payload(), cuts);
         if (payload.stream().anyMatch(branch -> branch.node() == joint.support())) {
             return report ? bypass(design, payload, joint.support()) : null;
         }

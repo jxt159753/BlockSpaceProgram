@@ -42,8 +42,16 @@ public final class NoseConeAssembly {
 
     public static Map<BlockPos, Match> fit(Map<BlockPos, BlockState> structure, Set<BlockPos> markers, Set<CutFace> cuts) {
         var fits = new LinkedHashMap<BlockPos, Match>();
-        var targets = markers.stream().map(NoseConeAssembly::cell).collect(Collectors.toSet());
-        NoseConeLayout.match(targets, cell -> NoseConeBlock.isMarker(structure.get(pos(cell))),
+        var targets = new HashSet<Cell>();
+        for (var marker : markers) {
+            if (cuts.contains(new CutFace(marker, Direction.DOWN))) {
+                fits.put(marker, new Match(fallback(marker, Issue.NO_SUPPORT), Set.of(cell(marker.below())), Set.of()));
+            } else {
+                targets.add(cell(marker));
+            }
+        }
+        NoseConeLayout.match(targets, cell -> NoseConeBlock.isMarker(structure.get(pos(cell)))
+                        && !cuts.contains(new CutFace(pos(cell), Direction.DOWN)),
                 cell -> HullAssembly.noseConeSupport(structure.get(pos(cell))),
                 (from, to) -> !cuts.contains(new CutFace(pos(from), direction(from, to))))
                 .forEach((marker, fit) -> fits.put(pos(marker), fit));

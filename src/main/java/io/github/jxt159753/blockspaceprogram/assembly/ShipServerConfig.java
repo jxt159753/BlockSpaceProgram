@@ -36,6 +36,8 @@ public final class ShipServerConfig {
     public static final ModConfigSpec.IntValue MAX_HULL_BLOCKS;
     static final ModConfigSpec.IntValue STORAGE_TANK_CAPACITY;
     static final ModConfigSpec.IntValue STORAGE_TANK_MAX_HEIGHT;
+    static final int DEFAULT_MAX_JOINTS = 16;
+    static final ModConfigSpec.IntValue MAX_JOINTS;
     static final ModConfigSpec.DoubleValue AERO_TORQUE_MULTIPLIER;
     static final ModConfigSpec.DoubleValue DEFAULT_HEAT_RESISTANCE;
     static final ModConfigSpec.BooleanValue EXPLOSION_DAMAGE_ENTITIES;
@@ -122,6 +124,11 @@ public final class ShipServerConfig {
                         / (StorageTankLayout.MAX_WIDTH * StorageTankLayout.MAX_WIDTH * StorageTankLayout.MAX_HEIGHT));
         STORAGE_TANK_MAX_HEIGHT = builder.comment("Maximum height of a ground fuel tank, in blocks.")
                 .defineInRange("max_height", 32, 1, StorageTankLayout.MAX_HEIGHT);
+        builder.pop();
+
+        builder.push("joints");
+        MAX_JOINTS = builder.comment("Maximum active connections per ship, after combining coaxial joints.")
+                .defineInRange("max_joints", DEFAULT_MAX_JOINTS, 0, ShipDesign.MAX_MERGED_HULL_NODES - 1);
         builder.pop();
         builder.push("aerodynamics");
         AERO_TORQUE_MULTIPLIER = builder.comment("Scale drag torque from the center of pressure.")

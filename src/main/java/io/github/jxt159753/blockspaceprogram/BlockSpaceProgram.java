@@ -46,6 +46,8 @@ import io.github.jxt159753.blockspaceprogram.part.CommandSeatBlock;
 import io.github.jxt159753.blockspaceprogram.part.FairingBaseBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.HiddenHullRecovery;
+import io.github.jxt159753.blockspaceprogram.part.JointBlock;
+import io.github.jxt159753.blockspaceprogram.part.JointPerformance;
 import io.github.jxt159753.blockspaceprogram.part.LandingLegBlock;
 import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
@@ -209,6 +211,10 @@ public final class BlockSpaceProgram {
             BLOCK_ENTITIES.register("flight_terminal",
                     () -> BlockEntityType.Builder.of(FlightTerminalBlockEntity::new, FLIGHT_TERMINAL.get()).build(null));
     public static final DeferredBlock<PartConnectorBlock> SEPARATION_INTERFACE = registerConnector("separation_interface", PartConnector.Kind.SEPARATION);
+    public static final DeferredBlock<JointBlock> BEARING = BLOCKS.registerBlock("bearing", JointBlock::new,
+            BlockBehaviour.Properties.of().strength(3.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
+    public static final DeferredBlock<JointBlock.Hinge> HINGE = BLOCKS.registerBlock("hinge", JointBlock.Hinge::new,
+            BlockBehaviour.Properties.of().strength(3.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
     public static final DeferredBlock<FairingBaseBlock> FAIRING_BASE = BLOCKS.registerBlock("fairing_base",
             FairingBaseBlock::new, BlockBehaviour.Properties.of().strength(2.0F));
     public static final DeferredBlock<PartConnectorBlock> DOCKING_INTERFACE = registerConnector("docking_interface", PartConnector.Kind.DOCKING);
@@ -310,6 +316,8 @@ public final class BlockSpaceProgram {
         registerPartBlockItem(PROBE_CORE, 4);
         registerPartBlockItem(BATTERY, 2);
         registerPartBlockItem(SOLAR_PANEL, 2);
+        registerPartBlockItem(BEARING, 2);
+        registerPartBlockItem(HINGE, 2);
         registerPartBlockItem(RADIOISOTOPE_GENERATOR, 2);
         registerPartBlockItem(ASSEMBLY_TABLE, 2);
         registerPartBlockItem(LAUNCH_PAD, 2);
@@ -335,6 +343,8 @@ public final class BlockSpaceProgram {
                     output.accept(SOLAR_PANEL);
                     output.accept(RADIOISOTOPE_GENERATOR);
                     output.accept(SEPARATION_INTERFACE);
+                    output.accept(BEARING);
+                    output.accept(HINGE);
                     output.accept(DOCKING_INTERFACE);
                     output.accept(COMBUSTION_CHAMBER);
                     output.accept(NOZZLE_SEGMENT);
@@ -395,6 +405,7 @@ public final class BlockSpaceProgram {
         modBus.addListener(ModularEngines::register);
         modBus.addListener(PartLandingLeg::register);
         modBus.addListener(PartSolarPanel::register);
+        modBus.addListener(JointPerformance::register);
         modBus.addListener(PartParachute::register);
         modBus.addListener(PartRcsThruster::register);
         modBus.addListener(RocketFuel::register);

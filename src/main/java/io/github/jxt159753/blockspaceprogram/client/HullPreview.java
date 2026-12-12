@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.jxt159753.blockspaceprogram.assembly.HullFairings;
 import io.github.jxt159753.blockspaceprogram.assembly.SmoothTankHulls;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipJoints;
 import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import java.util.ArrayList;
 import java.util.BitSet;
@@ -29,7 +30,39 @@ final class HullPreview {
     private final List<List<AABB>> nodeBounds = new ArrayList<>();
     private final List<Arrow> arrows = new ArrayList<>();
 
+    private final List<AxisArrow> jointArrows;
+    private final BitSet moving = new BitSet();
+    private final int segmentCount;
+
+    List<AxisArrow> jointArrows() {
+        return jointArrows;
+    }
+
+    int segmentCount() {
+        return segmentCount;
+    }
+
+    boolean moving(int node) {
+        return moving.get(node);
+    }
+
     HullPreview(ShipDesign design, List<HullFairings.Group> fairings, @Nullable HullPreview previous) {
+        var joints = ShipJoints.connections(design);
+        jointArrows = joints.stream().map(connection -> new AxisArrow(connection.number(), connection.joint().origin(),
+                connection.joint().axis())).toList();
+        if (joints.isEmpty()) {
+            segmentCount = 1;
+        } else {
+            var activeEnds = new BitSet();
+            joints.forEach(connection -> activeEnds.set(connection.active()));
+            var segments = ShipJoints.segments(design);
+            segmentCount = segments.size();
+            for (var segment : segments) {
+                if (segment.stream().anyMatch(activeEnds::get)) {
+                    segment.forEach(moving::set);
+                }
+            }
+        }
         tanks = PartMeshRenderer.smoothTanks(design);
         var states = new ArrayList<HullBlock>();
         var owners = new HashMap<BlockPos, Integer>();
@@ -173,16 +206,34 @@ final class HullPreview {
             if (Math.abs(direction.dot(span)) > 0.99) {
                 span = Vec3.atLowerCornerOf((span.x == 0 ? Direction.EAST : Direction.UP).getNormal());
             }
-            var tip = ejection.center().add(direction.scale(arrow.length()));
-            var head = tip.subtract(direction.scale(arrow.length() * 0.28));
-            var wing = span.scale(arrow.length() * 0.16);
-            int color = focusedNodes != null && !focusedNodes.get(ejection.node()) ? FastColor.ARGB32.color(102, AssemblyColors.NEUTRAL)
-                    : AssemblyColors.NEUTRAL;
-            AssemblyViewport.renderLine(pose, lines, ejection.center(), tip, color);
-            AssemblyViewport.renderLine(pose, lines, tip, head.add(wing), color);
-            AssemblyViewport.renderLine(pose, lines, tip, head.subtract(wing), color);
+            int color = focusedNodes != null && !focusedNodes.get(ejection.node())
+                    ? FastColor.ARGB32.color(102, AssemblyColors.NEUTRAL) : AssemblyColors.NEUTRAL;
+            renderArrow(pose, lines, ejection.center(), direction, span, arrow.length(), color);
+        }
+        for (var joint : jointArrows) {
+            var wing = joint.axis().getAxis() == Direction.Axis.Y ? Direction.EAST : Direction.UP;
+            renderArrow(pose, lines, joint.origin(), Vec3.atLowerCornerOf(joint.axis().getNormal()),
+                    Vec3.atLowerCornerOf(wing.getNormal()), AxisArrow.LENGTH, AssemblyColors.JOINT);
         }
     }
 
+    private static void renderArrow(PoseStack pose, VertexConsumer lines, Vec3 origin, Vec3 direction, Vec3 span,
+            double length, int color) {
+        var tip = origin.add(direction.scale(length));
+        var head = tip.subtract(direction.scale(length * 0.28));
+        var wing = span.scale(length * 0.16);
+        AssemblyViewport.renderLine(pose, lines, origin, tip, color);
+        AssemblyViewport.renderLine(pose, lines, tip, head.add(wing), color);
+        AssemblyViewport.renderLine(pose, lines, tip, head.subtract(wing), color);
+    }
+
     private record Arrow(HullFairings.Ejection ejection, Vec3 span, double length) {}
+
+    record AxisArrow(int number, Vec3 origin, Direction axis) {
+        private static final double LENGTH = 0.95;
+
+        Vec3 tip() {
+            return origin.relative(axis, LENGTH);
+        }
+    }
 }

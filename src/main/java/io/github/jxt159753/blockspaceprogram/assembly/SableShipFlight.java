@@ -2838,7 +2838,9 @@ public final class SableShipFlight implements ShipFlightControl {
         var ownDocking = ship.dockingState();
         var peerDocking = other.ship.dockingState();
         var damage = state.dockedDamage(other.state);
-        var key = new DockingLayoutKey(primary.layout, incoming.layout, frame, damage, ownDocking.released(), peerDocking.released());
+        int jointLimit = ShipJoints.configuredLimit();
+        var key = new DockingLayoutKey(primary.layout, incoming.layout, frame, damage, ownDocking.released(), peerDocking.released(),
+                jointLimit);
         if (key.equals(flights.rejectedDocking.get(contact))) {
             return null;
         }
@@ -2851,6 +2853,11 @@ public final class SableShipFlight implements ShipFlightControl {
         var peerState = peerDocking.snapshot(incoming.layout, other.state.stage(), other.ship.dockingIdentity());
         var docking = ownState.merge(peerState, offset);
         layout = ShipDocking.closeAlignedPorts(layout, damage, docking.released());
+        var jointProblem = ShipJoints.check(layout, jointLimit);
+        if (jointProblem != null) {
+            rejectDocking(primary, incoming, contact, jointProblem.message(), key);
+            return null;
+        }
         int bytes = layout.flightLayoutBytes(level.registryAccess());
         if (bytes > ShipDesign.MAX_FLIGHT_LAYOUT_BYTES) {
             rejectDocking(primary, incoming, contact, Component.translatable("docking.blockspaceprogram.layout_limit",
@@ -3626,7 +3633,7 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     private record DockingLayoutKey(ShipDesign primary, ShipDesign incoming, PartPose frame, BitSet damage,
-                                    Set<PortKey> primaryReleased, Set<PortKey> incomingReleased) {}
+                                    Set<PortKey> primaryReleased, Set<PortKey> incomingReleased, int jointLimit) {}
 
     private static final class SoftCapture {
         private final DockingShip primary;

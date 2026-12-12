@@ -50,6 +50,10 @@ final class ShipFacilityLimits {
         if (rejection != null) {
             return rejection;
         }
+        var jointProblem = ShipJoints.check(design, ShipJoints.configuredLimit());
+        if (jointProblem != null) {
+            return jointProblem.message();
+        }
         var limit = mass(player);
         return limit.maximum() == 0 ? null : Facility.LAUNCH_PAD.rejection(limit, design.fullMass());
     }

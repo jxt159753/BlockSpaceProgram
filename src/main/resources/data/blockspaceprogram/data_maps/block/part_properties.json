@@ -66,6 +66,12 @@
     "blockspaceprogram:separation_interface": {
       "heat_resistance": 800.0
     },
+    "blockspaceprogram:bearing": {
+      "mass": 300.0
+    },
+    "blockspaceprogram:hinge": {
+      "mass": 200.0
+    },
     "blockspaceprogram:fairing_base": {
       "heat_resistance": 800.0
     },
