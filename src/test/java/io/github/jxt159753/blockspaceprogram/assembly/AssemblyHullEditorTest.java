@@ -56,6 +56,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.loading.LoadingModList;
 import net.neoforged.neoforge.attachment.AttachmentHolder;
@@ -212,6 +213,118 @@ public class AssemblyHullEditorTest {
             assertEquals(Set.of(first, second), Set.copyOf(entry.cells()));
         }
         assertTrue(result.design().isSaveableBlueprint());
+    }
+
+    @Test
+    public void rejectsATankInTheNoseAndMarksItsCollisionCell() {
+        var marker = new BlockPos(1, 1, 1);
+        var blocks = deck(3);
+        blocks.put(marker, noseCone.setValue(NoseConeBlock.STYLE, NoseConeBlock.Style.OGIVE));
+        var design = build(ShipDesign.EMPTY, Settings.EMPTY, blocks).design();
+        var cell = marker.east();
+        var result = placeTank(design, cell.below(), 1);
+        assertEquals("nose_cone_blocked", result.error());
+        assertSame(design, result.design());
+        assertEquals(List.of(cell), result.obstruction().cells());
+        assertEquals(result.obstruction().message(), AssemblyEditChecks.placement(result, RegistryAccess.EMPTY).notice());
+    }
+
+    @Test
+    public void rejectsTheSymmetricGroupWhenOnlyTheCopyBlocksTheNose() {
+        var blocks = deck(3);
+        blocks.put(new BlockPos(1, 1, 1), noseCone.setValue(NoseConeBlock.STYLE, NoseConeBlock.Style.CONE));
+        // Extend the hull below the deck to shift the symmetry axis without affecting the nose's width.
+        blocks.put(new BlockPos(2, -1, 0), Blocks.STONE.defaultBlockState());
+        blocks.put(new BlockPos(3, -1, 0), Blocks.STONE.defaultBlockState());
+        var design = build(ShipDesign.EMPTY, Settings.EMPTY, blocks).design();
+        var corner = new BlockPos(2, 0, 0);
+        assertNull(placeTank(design, corner, 1).error());
+        var result = placeTank(design, corner, 2);
+        assertEquals(2, result.candidates().size());
+        assertSame(design, result.design());
+        assertEquals(List.of(new BlockPos(1, 1, 2)), result.obstruction().cells());
+    }
+
+    @Test
+    public void checksStaleDraftsAndRefreshesObstructionsWhenTheTankIsRemovedOrRestored() {
+        var deck = build(ShipDesign.EMPTY, Settings.EMPTY, deck(3));
+        var marker = new BlockPos(1, 1, 1);
+        var cell = marker.east();
+        var placement = placeTank(deck.design(), cell.below(), 1);
+        assertNull(placement.error());
+        var layout = AssemblyHullEditor.apply(new Grid(placement.design()), deck.settings(),
+                Map.of(marker, noseCone.setValue(NoseConeBlock.STYLE, NoseConeBlock.Style.OGIVE)), 16);
+        var diagnostic = layout.diagnostics().getFirst();
+        assertTrue(diagnostic.isError());
+        assertEquals(List.of(cell), diagnostic.cells());
+        assertFalse(layout.design().isSaveableBlueprint());
+
+        var warning = new AssemblyDiagnostic(AssemblyDiagnostic.Severity.WARNING, Component.literal("Other warning"),
+                List.of(BlockPos.ZERO), List.of());
+        var stale = new AssemblyDraft(layout.design(), false, new AssemblyDraft.Editor(layout.settings(), List.of(warning)));
+        var saved = AssemblyDraft.SERIALIZER.write(stale, RegistryAccess.EMPTY);
+        var draft = AssemblyDraft.SERIALIZER.read(new AttachmentHolder() {}, saved, RegistryAccess.EMPTY);
+        assertEquals(stale, draft);
+        Supplier<FacilityLimit> limit = () -> new FacilityLimit(36, 36);
+        var rejection = AssemblyEditChecks.save(draft.design(), draft.editor(), limit, limit);
+        assertEquals(List.of(diagnostic, warning), rejection.diagnostics());
+        assertNull(AssemblyEditChecks.load(draft.design(), RegistryAccess.EMPTY));
+        assertEquals(List.of(diagnostic), AssemblyDraft.Editor.fromBlueprint(new Grid(draft.design())).diagnostics());
+
+        var before = draft.editor().withCurrentNoseObstructions(draft.design());
+        int tank = draft.design().nodes().indexOf(draft.design().nodes().stream().filter(node -> node.part() != null)
+                .findFirst().orElseThrow());
+        var repaired = draft.design().remove(tank);
+        var after = before.withCurrentNoseObstructions(repaired);
+        assertEquals(List.of(warning), after.diagnostics());
+        assertNull(AssemblyEditChecks.save(repaired, after, limit, limit));
+        var otherError = AssemblyDiagnostic.error(Component.literal("Other error"));
+        assertEquals(List.of(otherError, warning), new AssemblyDraft.Editor(before.settings(), List.of(diagnostic, otherError, warning))
+                .withCurrentNoseObstructions(repaired).diagnostics());
+
+        var history = new AssemblyHistory();
+        history.record(draft.design(), repaired, before, after, "remove");
+        var undo = history.undo();
+        var restored = undo.patch().apply(repaired);
+        assertEquals(List.of(diagnostic, warning), undo.editor().withCurrentNoseObstructions(restored).diagnostics());
+        var redo = history.redo();
+        assertEquals(List.of(warning), redo.editor().withCurrentNoseObstructions(redo.patch().apply(restored)).diagnostics());
+    }
+
+    @Test
+    public void acceptsACornerOutsideTheContourAndRechecksStyleAndDeckSize() {
+        var blocks = deck(3);
+        var marker = new BlockPos(1, 1, 1);
+        blocks.put(marker, noseCone.setValue(NoseConeBlock.STYLE, NoseConeBlock.Style.CONE));
+        var deck = build(ShipDesign.EMPTY, Settings.EMPTY, blocks);
+        var corner = new BlockPos(2, 0, 0);
+        var placement = placeTank(deck.design(), corner, 1);
+        assertNull(placement.error());
+        var shell = deck.design().nodes().stream().filter(NoseConeAssembly::isNose).findFirst().orElseThrow();
+        assertTrue(shell.bounds().intersects(new AABB(corner.above())));
+        assertFalse(NoseConeAssembly.cells(shell).contains(corner.above()));
+
+        var context = RegistryAccess.EMPTY.createSerializationContext(NbtOps.INSTANCE);
+        var blueprint = ShipDesign.CODEC.encodeStart(context, placement.design()).getOrThrow();
+        var loaded = ShipDesign.CODEC.parse(context, blueprint).getOrThrow();
+        assertTrue(loaded.isSaveableBlueprint());
+        var taller = AssemblyHullEditor.apply(new Grid(loaded), deck.settings(),
+                Map.of(marker, noseCone.setValue(NoseConeBlock.STYLE, NoseConeBlock.Style.OGIVE)), 16);
+        assertEquals(List.of(corner.above()), taller.diagnostics().getFirst().cells());
+        assertFalse(taller.design().isSaveableBlueprint());
+        var smaller = build(taller.design(), taller.settings(), Map.of(new BlockPos(0, 0, 2), Blocks.AIR.defaultBlockState()));
+        assertTrue(smaller.design().isSaveableBlueprint());
+        assertEquals(AssemblyDiagnostic.Severity.WARNING, smaller.diagnostics().getFirst().severity());
+    }
+
+    @Test
+    public void excludesTheMarkerOnAnEvenDeckFromItsOwnObstructions() {
+        var blocks = deck(2);
+        blocks.put(BlockPos.ZERO.above(), noseCone.setValue(NoseConeBlock.STYLE, NoseConeBlock.Style.OGIVE));
+        var design = build(ShipDesign.EMPTY, Settings.EMPTY, blocks).design();
+        assertTrue(design.isSaveableBlueprint());
+        var result = placeTank(design, BlockPos.ZERO.east(), 1);
+        assertEquals(List.of(BlockPos.ZERO.east().above()), result.obstruction().cells());
     }
 
     @Test
@@ -829,6 +942,21 @@ public class AssemblyHullEditorTest {
         var engine = new PartEngine(outlet, new EnginePerformance(40000, 300, 280), 0);
         return new Part(box.size(), box.properties(), box.centerOfMass(), box.inertia(), Set.of(PartType.ENGINE),
                 List.of(), List.of(engine), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of());
+    }
+
+    private static Map<BlockPos, BlockState> deck(int size) {
+        var blocks = new LinkedHashMap<BlockPos, BlockState>();
+        blocks.put(BlockPos.ZERO, Blocks.IRON_BLOCK.defaultBlockState());
+        for (var cell : BlockPos.betweenClosed(0, 0, 0, size - 1, 0, size - 1)) {
+            blocks.putIfAbsent(cell.immutable(), Blocks.STONE.defaultBlockState());
+        }
+        return blocks;
+    }
+
+    private static ShipPlacement.Result placeTank(ShipDesign design, BlockPos support, int symmetry) {
+        var tank = ProceduralTank.create(4, 4, 4, DyeColor.WHITE).bake(ShellMaterial.get(ShellMaterial.Kind.TANK));
+        return ShipPlacement.place(design, tank, new ShipPlacement.Request(0, -1, -1, Direction.UP, Direction.DOWN,
+                Vec3.atBottomCenterOf(support.above()), 0, symmetry));
     }
 
     @Test

@@ -266,6 +266,10 @@ public final class AssemblyHullEditor {
             return blocks.containsKey(cell) || collision.contains(cell);
         }
 
+        Set<BlockPos> partCollisionCells() {
+            return collision;
+        }
+
         boolean insertionOccupied(BlockPos cell) {
             return contains(cell) || insertionCollisionCells().contains(cell);
         }

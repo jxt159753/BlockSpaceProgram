@@ -305,7 +305,13 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         var request = world || inserting || blockTools ? null : request(design, hover, source, marker);
         var preview = request == null || part == null ? null : ShipPlacement.place(design, part, request);
         List<ShipDesign.Node> incoming = previewNodes(design, part, preview);
-        Component placementError = preview == null || preview.error() == null ? null : text(preview.error());
+        var obstruction = preview == null ? null : preview.obstruction();
+        Component placementError = null;
+        if (obstruction != null) {
+            placementError = obstruction.message();
+        } else if (preview != null && preview.error() != null) {
+            placementError = text(preview.error());
+        }
         var blockRequest = blockTools && overViewport ? blockRequest(design, hover) : null;
         var blockPlan = blockRequest == null || !showsBlockPreview() ? null : blockPreview(blockRequest);
         if (blockPlan != null && blockPlan.error() != null) {
@@ -349,7 +355,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         var wideBlock = hoveredAction != null && overStageButton(mouseX) && interstage(hoveredAction) == Interstage.Status.OFF
                 ? menu.interstageFallback(hoveredAction.index()) : null;
         var markers = viewport.render(graphics, frame, design, incoming, placementError == null, hover, marker,
-                blockPlan, ghost, hoveredAction == null ? null : hoveredAction.focus(), wideBlock);
+                blockPlan, ghost, hoveredAction == null ? null : hoveredAction.focus(), wideBlock, obstruction);
         drawStages(graphics, mouseX, mouseY, hover == null ? -1 : hover.node());
         if (world) {
             double maximumMass = menu.maximumMass();

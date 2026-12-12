@@ -19,6 +19,9 @@ final class AssemblyEditChecks {
 
     @Nullable
     static Rejection placement(ShipPlacement.Result candidate, RegistryAccess registries) {
+        if (candidate.obstruction() != null) {
+            return new Rejection("", candidate.obstruction().message(), List.of());
+        }
         if (candidate.error() != null) {
             return new Rejection(candidate.error());
         }
@@ -43,7 +46,8 @@ final class AssemblyEditChecks {
 
     @Nullable
     static Rejection load(@Nullable ShipDesign blueprint, RegistryAccess registries) {
-        return blueprint == null || !blueprint.isSaveableBlueprint()
+        // Older blueprints can have obstructions that the player can repair after loading.
+        return blueprint == null || !blueprint.hasBlueprintLayout()
                 ? new Rejection("load_requires_blueprint") : layout(blueprint, registries);
     }
 
@@ -56,10 +60,11 @@ final class AssemblyEditChecks {
     @Nullable
     static Rejection save(ShipDesign design, AssemblyDraft.Editor editor,
             Supplier<FacilityLimit> parts, Supplier<FacilityLimit> hullBlocks) {
-        if (editor.layoutError() != null) {
-            return new Rejection("", null, editor.diagnostics());
+        var current = editor.withCurrentNoseObstructions(design);
+        if (current.layoutError() != null) {
+            return new Rejection("", null, current.diagnostics());
         }
-        if (!design.isSaveableBlueprint()) {
+        if (!design.hasBlueprintLayout()) {
             return new Rejection("save_invalid_layout");
         }
         var reason = ShipFacilityLimits.checkParts(parts.get(), design);
