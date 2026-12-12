@@ -38,6 +38,8 @@ Windows PowerShell 使用 `.\gradlew.bat build`。JAR 位于 `build/libs/`，可
 
 ## 开发运行
 
+动手前先读项目要求，再按改动范围查阅相关架构文档。 [项目要求](AGENTS.md) · [飞船数据与装配](docs/architecture/assembly.md) · [推进与电力](docs/architecture/propulsion.md) · [飞行](docs/architecture/flight.md) · [轨道](docs/architecture/orbit.md) · [渲染与音效](docs/architecture/rendering.md)
+
 将项目作为 Gradle 项目导入 IDE，或在项目根目录运行下列任务。Windows PowerShell 将 `./gradlew` 替换为 `.\gradlew.bat`。
 
 | 命令 | 用途 |
