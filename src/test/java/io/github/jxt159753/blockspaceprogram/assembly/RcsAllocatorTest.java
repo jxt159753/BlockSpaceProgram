@@ -55,6 +55,54 @@ public class RcsAllocatorTest {
     }
 
     @Test
+    public void pureTorqueIsIndependentOfCenterOfMass() {
+        var torque = new Vector3d(1_400, 2_800, 1_400);
+        for (var center : List.of(ZERO, new Vector3d(0, 0.1, 0), new Vector3d(0.1, 0.1, 0.1))) {
+            var jets = new ArrayList<RcsAllocator.Jet>();
+            for (int side : new int[]{-1, 1}) {
+                jets.addAll(quad(new Vector3d(2 * side, 0, 0).sub(center), 1, 2));
+                jets.addAll(quad(new Vector3d(0, 0, 2 * side).sub(center), 0, 1));
+            }
+            for (int axis = 0; axis < 3; axis++) {
+                var direction = new Vector3d().setComponent(axis, 1);
+                assertEquals(torque.get(axis), RcsAllocator.pureTorque(jets, direction), 1);
+                assertEquals(torque.get(axis), RcsAllocator.pureTorque(jets, direction.negate()), 1);
+            }
+        }
+    }
+
+    @Test
+    public void pureTorqueRejectsForceAndCrossAxisTorque() {
+        var singleQuad = quad(new Vector3d(1.9, -0.1, -0.1), 1, 2);
+        var parallelJets = List.of(jet(0, 1, 0, 350, 0, 0), jet(0, -1, 0, 350, 0, 0));
+        var diagonalCouple = List.of(jet(0, 1, 1, 1_000, 0, 0), jet(0, -1, -1, -1_000, 0, 0));
+        for (int axis = 0; axis < 3; axis++) {
+            for (int sense : new int[]{-1, 1}) {
+                var direction = new Vector3d().setComponent(axis, sense);
+                assertEquals(0, RcsAllocator.pureTorque(singleQuad, direction), 0);
+                assertEquals(0, RcsAllocator.pureTorque(parallelJets, direction), 0);
+                assertEquals(0, RcsAllocator.pureTorque(diagonalCouple, direction), 0);
+            }
+        }
+    }
+
+    @Test
+    public void translationAndCombinedAllocationUseTheCurrentArms() {
+        var jets = List.of(jet(-1.25, 0, 0, 0, 350, 0), jet(0.75, 0, 0, 0, 350, 0));
+        var force = new Vector3d(0, 400, 0);
+        var translation = RcsAllocator.allocate(jets, force, ZERO, 0);
+        assertEquals(0, translation.force().distance(force), EPSILON);
+        assertEquals(0, translation.torque().length(), EPSILON);
+        assertEquals(150.0 / 350, translation.openings()[0], 1e-3);
+
+        var torque = new Vector3d(0, 0, 100);
+        var combined = RcsAllocator.allocate(jets, force, torque, 0);
+        assertEquals(0, combined.force().distance(force), EPSILON);
+        assertEquals(0, combined.torque().distance(torque), EPSILON);
+        assertEquals(100.0 / 350, combined.openings()[0], 1e-3);
+    }
+
+    @Test
     public void collinearJetsDoNotFireForUnreachableAxes() {
         var jets = List.of(jet(-1, 0, 0, 800, 0, 0), jet(1, 0, 0, -800, 0, 0));
         var result = RcsAllocator.allocate(jets, new Vector3d(0, 700, 0), new Vector3d(0, 0, 300), 0);
@@ -108,6 +156,14 @@ public class RcsAllocatorTest {
         var force = new Vector3d(fx, fy, fz);
         double thrust = force.length();
         return new RcsAllocator.Jet(new Vector3d(x, y, z), force.div(thrust), thrust, thrust / 1_000);
+    }
+
+    private static List<RcsAllocator.Jet> quad(Vector3dc arm, int firstAxis, int secondAxis) {
+        // The outlet offsets along each thrust axis do not contribute to its moment.
+        return List.of(new RcsAllocator.Jet(arm, new Vector3d().setComponent(firstAxis, 1), 350, 0.16),
+                new RcsAllocator.Jet(arm, new Vector3d().setComponent(firstAxis, -1), 350, 0.16),
+                new RcsAllocator.Jet(arm, new Vector3d().setComponent(secondAxis, 1), 350, 0.16),
+                new RcsAllocator.Jet(arm, new Vector3d().setComponent(secondAxis, -1), 350, 0.16));
     }
 
     private static void assertBounded(RcsAllocator.Result result) {
