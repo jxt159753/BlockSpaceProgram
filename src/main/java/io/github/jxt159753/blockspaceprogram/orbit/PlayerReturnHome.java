@@ -24,7 +24,7 @@ public final class PlayerReturnHome {
 
     static void handleRequest(ServerPlayer player) {
         if (RemoteControlSession.active(player)) {
-            player.displayClientMessage(RemoteControlSession.text("exit_first", Component.keybind("key.sneak")), true);
+            RemoteControlSession.requestRecovery(player, false);
             return;
         }
         var origin = player.serverLevel();
