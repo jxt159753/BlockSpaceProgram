@@ -57,6 +57,8 @@
   "remote.blockspaceprogram.connection_lost": "已失去远程控制，你已回到原处。",
   "remote.blockspaceprogram.power_lost": "核心电量耗尽。节流已归零，RCS 已关闭。",
   "remote.blockspaceprogram.exit_first": "请先按 %s 结束远程驾驶。",
+  "remote.blockspaceprogram.return_delayed": "正在等待遥控返回。可输入 %s 结束遥控并返回重生点。",
+  "remote.blockspaceprogram.returned_to_spawn": "远程驾驶结束，已回到重生点。",
   "fml.menu.mods.info.description.blockspaceprogram": "用方块搭建飞船并飞向轨道的 Minecraft 模组。",
   "block.blockspaceprogram.assembly_table": "装配台",
   "block.blockspaceprogram.launch_pad": "发射台",

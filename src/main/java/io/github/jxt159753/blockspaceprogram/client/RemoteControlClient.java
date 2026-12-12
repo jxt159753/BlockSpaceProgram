@@ -2,6 +2,7 @@ package io.github.jxt159753.blockspaceprogram.client;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight;
 import io.github.jxt159753.blockspaceprogram.orbit.RemoteControlNetworking;
 import io.github.jxt159753.blockspaceprogram.orbit.RemoteControlSession.Status;
 import java.util.UUID;
@@ -39,6 +40,10 @@ public final class RemoteControlClient {
 
     public static void receiveSessionState(boolean active) {
         sessionActive = active;
+        var player = Minecraft.getInstance().player;
+        if (!active && player != null && ModList.get().isLoaded("sable")) {
+            SableShipFlight.clearRemoteTracking(player);
+        }
     }
 
     public static boolean active() {

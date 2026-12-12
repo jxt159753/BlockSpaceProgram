@@ -80,12 +80,14 @@ public final class OrbitalNetworking {
         NeoForge.EVENT_BUS.addListener(OrbitalNetworking::afterServerTick);
         NeoForge.EVENT_BUS.addListener(OrbitalTimeWarp::register);
         NeoForge.EVENT_BUS.addListener(ShipOrbitCommands::register);
+        NeoForge.EVENT_BUS.addListener(RemoteControlSession::registerCommands);
         ShipRemoval.setOrbitalCleanup((server, ship) -> OrbitalSavedData.get(server).remove(ship));
         if (ModList.get().isLoaded("sable")) {
             SableShipFlight.setOrbitClock(server -> OrbitalSavedData.get(server).orbitTicks());
             SableShipFlight.setOrbitalTargetResolver(OrbitalRendezvous::resolve);
             SableShipFlight.setSunlightResolver(OrbitalSunlight::forFlight);
             SableShipFlight.setProbeControlRequest(RemoteControlSession::startFromHull);
+            SableShipFlight.setRemotePilotReturn(RemoteControlSession::returnFromWreck);
             NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onDimensionChange);
         }
     }

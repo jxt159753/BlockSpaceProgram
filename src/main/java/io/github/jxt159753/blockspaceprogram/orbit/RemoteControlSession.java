@@ -8,10 +8,13 @@ import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipServerConfig;
 import io.github.jxt159753.blockspaceprogram.orbit.mixin.RemotePlayerListAccess;
 import java.io.IOException;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
@@ -26,19 +29,23 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 @EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID)
 public final class RemoteControlSession {
+    public static final String RETURN_COMMAND = "bsp_remote_return";
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String RETURN_TAG = "BlockSpaceProgramRemoteReturn";
+    private static final Map<ServerPlayer, PendingReturn> PENDING_RETURNS = new WeakHashMap<>();
 
     private RemoteControlSession() {}
 
@@ -111,7 +118,7 @@ public final class RemoteControlSession {
         } catch (RuntimeException error) {
             LOGGER.warn("Could not start remote control of ship {}", shipId, error);
         }
-        finish(player, Status.UNAVAILABLE.message());
+        queueReturn(player, Status.UNAVAILABLE.message());
     }
 
     private static Target target(ServerPlayer player, UUID id) {
@@ -200,91 +207,171 @@ public final class RemoteControlSession {
             // The remote return takes precedence over Sable's saved plot login point.
             SableShipFlight.clearPendingPlotTeleport(player);
         }
-        finish(player, text("returned"));
+        RemoteControlNetworking.sendSessionState(player, true);
+        queueReturn(player, text("returned"));
         return true;
     }
 
-    @SubscribeEvent
-    public static void onTick(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || !active(player) || player.isChangingDimension()) {
-            return;
-        }
-        if (!(player.getVehicle() instanceof AssembledShipEntity ship) || !ship.isProbePilot(player)) {
-            // Failed returns can be retried after a transient dimension or mount veto.
-            if (player.tickCount % 5 == 0) {
-                finish(player, text("connection_lost"));
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void afterShipTicks(ServerTickEvent.Post event) {
+        // Finish after the levels, Sable passenger updates and orbital handoffs have run.
+        var server = event.getServer();
+        for (var player : server.getPlayerList().getPlayers()) {
+            if (!active(player)) {
+                continue;
             }
-        } else if (ship.hasPhysicalPilot()) {
-            finish(player, text("seat_priority"));
-        } else if (ship.getFirstPassenger() != player) {
-            finish(player, Status.REMOTE_OCCUPIED.message());
-        } else if (!ship.isAlive() || !ship.isPilot(player) || !ShipServerConfig.ALLOW_REMOTE_CONTROL.get()) {
-            finish(player, text("connection_lost"));
+            var pending = pendingOrLost(player);
+            if (pending == null) {
+                continue;
+            }
+            int tick = server.getTickCount();
+            if (pending.attempt.tryReturn(tick, player.isAlive() && !player.isChangingDimension(),
+                    () -> detach(player), () -> restore(player, pending))) {
+                completeReturn(player, pending);
+            } else if (pending.attempt.noticeDue(tick)) {
+                tellReturnDelayed(player);
+            }
         }
+    }
+
+    @Nullable
+    private static PendingReturn pendingOrLost(ServerPlayer player) {
+        var pending = PENDING_RETURNS.get(player);
+        if (pending != null) {
+            return pending;
+        }
+        var reason = lossReason(player);
+        return reason == null ? null : queueReturn(player, reason);
+    }
+
+    @Nullable
+    private static Component lossReason(ServerPlayer player) {
+        if (!(player.getVehicle() instanceof AssembledShipEntity ship) || !ship.isProbePilot(player)) {
+            return text("connection_lost");
+        }
+        if (ship.hasPhysicalPilot()) {
+            return text("seat_priority");
+        }
+        if (ship.getFirstPassenger() != player) {
+            return Status.REMOTE_OCCUPIED.message();
+        }
+        return !ship.isAlive() || ship.activeFlight() == null || !ship.isPilot(player) || !ShipServerConfig.ALLOW_REMOTE_CONTROL.get()
+                ? text("connection_lost") : null;
+    }
+
+    private static PendingReturn queueReturn(ServerPlayer player, Component reason) {
+        return PENDING_RETURNS.computeIfAbsent(player, ignored -> new PendingReturn(player.getServer().getTickCount(), reason));
+    }
+
+    static boolean waitingOffShip(ServerPlayer player) {
+        return !player.isPassenger() && PENDING_RETURNS.containsKey(player);
+    }
+
+    static boolean returnFromWreck(ServerPlayer player) {
+        if (!active(player)) {
+            return false;
+        }
+        queueReturn(player, text("connection_lost"));
+        // Release the wreck before it is removed. The server tick handles the actual return.
+        detach(player);
+        return true;
     }
 
     public static boolean endFromSeat(ServerPlayer player) {
         if (!active(player) || !AssembledShipEntity.isAtProbeControls(player)) {
             return false;
         }
-        finish(player, text("returned"));
+        queueReturn(player, text("returned"));
         return true;
     }
 
+    static void registerCommands(RegisterCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal(RETURN_COMMAND)
+                .executes(context -> requestRecovery(context.getSource().getPlayerOrException(), false) ? 1 : 0)
+                .then(Commands.literal("spawn")
+                        .executes(context -> requestRecovery(context.getSource().getPlayerOrException(), true) ? 1 : 0)));
+    }
+
+    static boolean requestRecovery(ServerPlayer player, boolean useSpawn) {
+        if (!active(player)) {
+            return false;
+        }
+        var pending = pendingOrLost(player);
+        if (pending == null) {
+            player.displayClientMessage(text("exit_first", Component.keybind("key.sneak")), true);
+            return false;
+        }
+        pending.useSpawn = useSpawn;
+        pending.attempt.retryNow(player.getServer().getTickCount());
+        return true;
+    }
+
+    private static void tellReturnDelayed(ServerPlayer player) {
+        player.displayClientMessage(text("return_delayed", "/" + RETURN_COMMAND + " spawn"), true);
+    }
+
     static boolean detach(ServerPlayer player) {
+        var vehicle = player.getVehicle();
         player.removeVehicle();
         if (player.isPassenger()) {
             return false;
         }
-        if (ModList.get().isLoaded("sable")) {
-            SableShipFlight.clearTracking(player);
+        if (vehicle != null) {
+            // The dismount packet can reset the client to the seat. Send it before the teleport.
+            player.connection.send(new ClientboundSetPassengersPacket(vehicle));
         }
+        if (ModList.get().isLoaded("sable")) {
+            SableShipFlight.clearRemoteTracking(player);
+        }
+        OrbitalRegion.clearSavedPassenger(player);
         player.setDeltaMovement(Vec3.ZERO);
         player.setKnownMovement(Vec3.ZERO);
         player.resetFallDistance();
         return true;
     }
 
-    private static void finish(ServerPlayer player, Component message) {
-        var vehicle = player.getVehicle();
-        if (!detach(player)) {
-            return;
-        }
-        if (vehicle instanceof AssembledShipEntity ship) {
-            // Sable restores the seat position on dismount, so update passengers before teleporting.
-            player.connection.send(new ClientboundSetPassengersPacket(ship));
-        }
-        OrbitalRegion.clearSavedPassenger(player);
-        var server = player.getServer();
-        var result = RemoteControlReturn.CODEC.parse(NbtOps.INSTANCE, player.getPersistentData().get(RETURN_TAG));
-        result.error().ifPresent(error -> LOGGER.warn("Invalid remote return for {}: {}", player.getUUID(), error.message()));
-        var point = result.result().orElse(null);
-        var level = point == null ? null : server.getLevel(point.dimension());
-        boolean returned;
-        if (level == null) {
-            if (point != null) {
-                LOGGER.warn("Remote return dimension {} is missing for {}", point.dimension().location(), player.getUUID());
+    private static boolean restore(ServerPlayer player, PendingReturn pending) {
+        try {
+            if (pending.useSpawn) {
+                return returnToSpawn(player);
             }
-            returned = returnToSpawn(player);
-        } else if (point.orbit().isPresent() && ModList.get().isLoaded("sable")
-                && level.dimension().equals(BlockSpaceProgram.ORBITAL_SPACE)) {
-            try {
-                returned = OrbitalRegion.get(server).restoreRemoteOrigin(player, OrbitalSavedData.get(server), level,
-                        point.orbit().get(), point.yaw(), point.pitch());
-            } catch (RuntimeException error) {
-                LOGGER.warn("Invalid orbital remote return for {}", player.getUUID(), error);
-                returned = returnToSpawn(player);
+            var server = player.getServer();
+            var result = RemoteControlReturn.CODEC.parse(NbtOps.INSTANCE, player.getPersistentData().get(RETURN_TAG));
+            var point = result.result().orElse(null);
+            if (point == null) {
+                result.error().ifPresent(error -> LOGGER.warn("Invalid remote return for {}: {}", player.getUUID(), error.message()));
+                pending.useSpawn = true;
+                return returnToSpawn(player);
             }
-        } else {
-            returned = move(player, level, point.position(), point.yaw(), point.pitch());
+            var level = server.getLevel(point.dimension());
+            if (level == null) {
+                return false;
+            }
+            if (point.orbit().isPresent() && level.dimension().equals(BlockSpaceProgram.ORBITAL_SPACE)) {
+                return ModList.get().isLoaded("sable") && OrbitalRegion.get(server).restoreRemoteOrigin(player,
+                        OrbitalSavedData.get(server), level, point.orbit().get(), point.yaw(), point.pitch());
+            }
+            return move(player, level, point.position(), point.yaw(), point.pitch());
+        } catch (RuntimeException error) {
+            if (!pending.loggedError) {
+                pending.loggedError = true;
+                LOGGER.warn("Could not restore remote return for {}", player.getUUID(), error);
+            }
+            return false;
         }
-        if (returned) {
-            OrbitalRegion.configurePlayer(player, OrbitalRegion.inSpace(player));
-            player.getPersistentData().remove(RETURN_TAG);
-            savePlayer(player);
-            RemoteControlNetworking.sendSessionState(player, false);
-            player.displayClientMessage(message, true);
+    }
+
+    private static void completeReturn(ServerPlayer player, PendingReturn pending) {
+        OrbitalRegion.configurePlayer(player, OrbitalRegion.inSpace(player));
+        if (ModList.get().isLoaded("sable")) {
+            SableShipFlight.clearRemoteTracking(player);
         }
+        player.resetFallDistance();
+        player.getPersistentData().remove(RETURN_TAG);
+        PENDING_RETURNS.remove(player);
+        savePlayer(player);
+        RemoteControlNetworking.sendSessionState(player, false);
+        player.displayClientMessage(pending.useSpawn ? text("returned_to_spawn") : pending.message, true);
     }
 
     private static boolean returnToSpawn(ServerPlayer player) {
@@ -349,5 +436,17 @@ public final class RemoteControlSession {
 
     private record Target(@Nullable AssembledShipEntity live, @Nullable OrbitingShip stored, Status status) {
         private static final Target HIDDEN = new Target(null, null, Status.HIDDEN);
+    }
+
+    private static final class PendingReturn {
+        private final RemoteReturnAttempt attempt;
+        private final Component message;
+        private boolean useSpawn;
+        private boolean loggedError;
+
+        private PendingReturn(int tick, Component message) {
+            this.attempt = new RemoteReturnAttempt(tick);
+            this.message = message;
+        }
     }
 }

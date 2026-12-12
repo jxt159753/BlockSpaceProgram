@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.client;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalNetworking;
 import io.github.jxt159753.blockspaceprogram.orbit.PlayerReturnHome;
+import io.github.jxt159753.blockspaceprogram.orbit.RemoteControlSession;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.ConfirmScreen;
@@ -35,7 +36,8 @@ public final class ReturnHomeClient {
                 .filter(Button.class::isInstance).map(Button.class::cast)
                 .filter(button -> button.visible).mapToInt(button -> button.getY() + button.getHeight())
                 .max().orElse(0);
-        event.addListener(Button.builder(RETURN_HOME, button -> confirm(game, pause))
+        boolean remote = RemoteControlClient.active();
+        event.addListener(Button.builder(RETURN_HOME, button -> confirm(game, pause, remote))
                 .bounds((pause.width - BUTTON_WIDTH) / 2, bottom + 4, BUTTON_WIDTH, 20).build());
     }
 
@@ -47,9 +49,15 @@ public final class ReturnHomeClient {
                     || PlayerReturnHome.available(game.player.level().dimension(), ClientOrbitalState.system()));
     }
 
-    private static void confirm(Minecraft game, PauseScreen pause) {
-        if (RemoteControlClient.active()) {
-            OrbitalNetworking.sendReturnHome();
+    private static void confirm(Minecraft game, PauseScreen pause, boolean remote) {
+        if (remote) {
+            var connection = game.getConnection();
+            // A late retry must never be interpreted as an ordinary return to the respawn point.
+            if (connection != null && connection.getCommands().getRoot().getChild(RemoteControlSession.RETURN_COMMAND) != null) {
+                connection.sendCommand(RemoteControlSession.RETURN_COMMAND);
+            } else if (RemoteControlClient.active()) {
+                OrbitalNetworking.sendReturnHome();
+            }
             game.setScreen(null);
             return;
         }

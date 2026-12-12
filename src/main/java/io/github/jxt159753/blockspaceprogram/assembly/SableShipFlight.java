@@ -10,6 +10,7 @@ import dev.ryanhcode.sable.companion.math.Pose3d;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
 import dev.ryanhcode.sable.mixinterface.clip_overwrite.ClipContextExtension;
 import dev.ryanhcode.sable.mixinterface.entity.entity_sublevel_collision.EntityMovementExtension;
+import dev.ryanhcode.sable.mixinterface.entity.entity_sublevel_collision.LivingEntityMovementExtension;
 import dev.ryanhcode.sable.mixinterface.player_freezing.PlayerFreezeExtension;
 import dev.ryanhcode.sable.neoforge.event.ForgeSablePostPhysicsTickEvent;
 import dev.ryanhcode.sable.neoforge.event.ForgeSablePrePhysicsTickEvent;
@@ -135,6 +136,7 @@ public final class SableShipFlight implements ShipFlightControl {
     private static BiFunction<AssembledShipEntity, UUID, RendezvousTarget> orbitalTarget = (ship, id) -> null;
     private static ShipSunlight sunlight = (ship, center, seconds) -> null;
     @Nullable private static ProbeControlRequest probeControlRequest;
+    private static Predicate<ServerPlayer> returnRemotePilot = player -> false;
 
     private final AssembledShipEntity ship;
     private final ShipCollisionBody body;
@@ -286,6 +288,10 @@ public final class SableShipFlight implements ShipFlightControl {
 
     public static void setProbeControlRequest(ProbeControlRequest request) {
         probeControlRequest = request;
+    }
+
+    public static void setRemotePilotReturn(Predicate<ServerPlayer> request) {
+        returnRemotePilot = request;
     }
 
     @FunctionalInterface
@@ -757,6 +763,14 @@ public final class SableShipFlight implements ShipFlightControl {
         ((PlayerFreezeExtension) player).sable$freezeTo(null, null);
     }
 
+    public static void clearRemoteTracking(Player player) {
+        var movement = (EntityMovementExtension) player;
+        movement.sable$setTrackingSubLevel(null);
+        movement.sable$setLastTrackingSubLevelID(null);
+        ((LivingEntityMovementExtension) player).sable$getInheritedVelocity().zero();
+        ((PlayerFreezeExtension) player).sable$freezeTo(null, null);
+    }
+
     private Vec3 seatPosition(ServerPlayer player, ShipSeat seat) {
         Vec3 local = ShipFlightState.seat(ship.design(), seat);
         var attachment = player.getVehicleAttachmentPoint(ship);
@@ -1024,7 +1038,7 @@ public final class SableShipFlight implements ShipFlightControl {
     void removeWithStandingPlayers() {
         var level = body.subLevel().getLevel();
         for (var player : level.players()) {
-            if (carries(player)) {
+            if (carries(player) && !returnRemotePilot.test(player)) {
                 movePlayer(player, level, worldPosition(player), Vec3.ZERO, player.getYRot(), player.getXRot());
             }
         }
@@ -1038,18 +1052,23 @@ public final class SableShipFlight implements ShipFlightControl {
         }
         var level = body.subLevel().getLevel();
         var crew = level.players().stream().filter(this::carries).toList();
-        if (!crew.isEmpty()) {
-            var column = WorldWrapping.in(level).fold(BlockPos.containing(currentImpactBounds(body.subLevel()).getCenter()));
-            var surface = rescueSurface(level, column);
-            boolean rescued = true;
-            for (var player : crew) {
-                rescued &= rescuePlayer(player, surface);
-            }
-            if (!rescued) {
-                return;
+        var physicalCrew = new ArrayList<ServerPlayer>();
+        boolean rescued = true;
+        for (var player : crew) {
+            if (returnRemotePilot.test(player)) {
+                rescued &= !player.isPassenger();
+            } else {
+                physicalCrew.add(player);
             }
         }
-        if (!outOfWorld) {
+        if (!physicalCrew.isEmpty()) {
+            var column = WorldWrapping.in(level).fold(BlockPos.containing(currentImpactBounds(body.subLevel()).getCenter()));
+            var surface = rescueSurface(level, column);
+            for (var player : physicalCrew) {
+                rescued &= rescuePlayer(player, surface);
+            }
+        }
+        if (rescued && !outOfWorld) {
             outOfWorld = true;
             ShipRemoval.removeEntity(ship, null, ShipRemoveEvent.Source.OUT_OF_WORLD);
         }
