@@ -8,6 +8,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.Craft;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.Mount;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.Port;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.PortLayout;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipNameNetworking;
@@ -569,13 +570,25 @@ public final class OrbitalNetworking {
             buf.writeEnum(port.normal());
             buf.writeEnum(port.tangent());
             buf.writeVarInt(port.size());
+            buf.writeNullable(port.mount(), (out, mount) -> {
+                Contact.VECTOR_CODEC.encode(out, mount.center());
+                out.writeDouble(mount.rotation().x());
+                out.writeDouble(mount.rotation().y());
+                out.writeDouble(mount.rotation().z());
+                out.writeDouble(mount.rotation().w());
+                Contact.VECTOR_CODEC.encode(out, mount.velocity());
+            });
         }, buf -> {
             int node = buf.readVarInt();
             int marker = buf.readVarInt();
             var center = Contact.VECTOR_CODEC.decode(buf);
             var normal = buf.readEnum(Direction.class);
             var tangent = buf.readEnum(Direction.class);
-            return new Port(new ShipDesign.Endpoint(node, marker, normal, center), center, normal, tangent, buf.readVarInt());
+            int size = buf.readVarInt();
+            var mount = buf.readNullable(in -> new Mount(Contact.VECTOR_CODEC.decode(in),
+                    new Quaterniond(in.readDouble(), in.readDouble(), in.readDouble(), in.readDouble()),
+                    Contact.VECTOR_CODEC.decode(in)));
+            return new Port(new ShipDesign.Endpoint(node, marker, normal, center), center, normal, tangent, size, mount);
         });
         private static final StreamCodec<FriendlyByteBuf, List<Port>> PORTS_CODEC = PORT_CODEC.apply(
                 ByteBufCodecs.list(ShipDesign.MAX_FLIGHT_LAYOUT_BYTES / 24));

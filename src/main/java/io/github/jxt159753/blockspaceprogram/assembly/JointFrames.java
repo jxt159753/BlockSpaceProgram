@@ -10,7 +10,29 @@ import org.joml.Vector3dc;
 
 /** Transforms from the common construction coordinates to each segment at its joint positions. */
 public final class JointFrames {
-    private JointFrames() {}
+    private static final Frame IDENTITY = new Frame(new Vector3d(), new Quaterniond());
+    private static final JointFrames RIGID = new JointFrames(new Frame[]{IDENTITY}, new int[0]);
+    private final Frame[] frames;
+    private final int[] segments;
+
+    private JointFrames(Frame[] frames, int[] segments) {
+        this.frames = frames;
+        this.segments = segments;
+    }
+
+    /** The proxy may briefly have an older layout during a simultaneous stage and handoff. */
+    public static JointFrames inShip(ShipDesign design, List<Double> positions) {
+        if (positions.isEmpty()) return RIGID;
+        var links = ShipJoints.connections(design);
+        if (positions.size() != links.size()) return RIGID;
+        var segments = ShipJoints.segmentIndices(design);
+        return new JointFrames(resolve(IDENTITY, links, segments, positions::get), segments);
+    }
+
+    public Frame at(int node) {
+        return frames[segments.length == 0 ? 0 : segments[node]];
+    }
+
 
     public record Frame(Vector3dc origin, Quaterniondc rotation) {
         public Vector3d point(Vector3dc point) {

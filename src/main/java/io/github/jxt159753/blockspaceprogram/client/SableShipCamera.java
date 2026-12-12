@@ -399,9 +399,22 @@ public final class SableShipCamera {
         double length = axis.length();
         double angle = 2 * Math.atan2(length, Math.abs(change.w));
         var angular = length > 1e-12 ? axis.scale(samplesPerSecond * Math.copySign(angle, change.w) / length) : Vec3.ZERO;
+        var center = vec(pose.position());
+        var origin = pose.transformPosition(ship.getPosition(partialTick));
+        var ports = ship.dockingPorts().stream().map(port -> {
+            int node = port.key().node();
+            var segment = SableShipRendering.segment(ship, node);
+            if (segment == null || segment == plot) return port;
+            var local = SableShipRendering.origin(ship, segment, partialTick).add(port.center());
+            var before = segment.lastPose().transformPosition(local);
+            var after = segment.logicalPose().transformPosition(local);
+            var speed = WorldWrapping.in(ship.level()).delta(before, after).scale(samplesPerSecond);
+            var mounted = segment.renderPose(partialTick);
+            return ShipDocking.mounted(port, center, origin, velocity, angular, pose.orientation(),
+                    mounted.transformPosition(local), speed, mounted.orientation());
+        }).toList();
         return new ShipDocking.Craft(ship.getUUID(), ship.hasDockingPilot(), ship.dockingMass(), design.hasHull(),
-                vec(pose.position()), pose.transformPosition(ship.getPosition(partialTick)), velocity, angular,
-                new Quaterniond(pose.orientation()), ship.dockingPorts());
+                center, origin, velocity, angular, new Quaterniond(pose.orientation()), ports);
     }
 
     private static Vec3 vec(org.joml.Vector3dc value) {

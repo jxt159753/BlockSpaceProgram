@@ -100,11 +100,15 @@ final class SolarPanelModel {
             bounds = box;
         }
 
-        void render(BitSet damage, double time, PoseStack stack, MultiBufferSource buffers, IntUnaryOperator light) {
+        void render(BitSet damage, double time, PoseStack stack, MultiBufferSource buffers, IntUnaryOperator light,
+                java.util.function.IntConsumer transform) {
             if (!wings.isEmpty()) {
                 var vertices = buffers.getBuffer(SolarPanelModel.SOLID);
                 for (var wing : wings) {
+                    stack.pushPose();
+                    transform.accept(wing.panel.node());
                     wing.render(broken, damage, time, stack, vertices, light.applyAsInt(wing.panel.node()));
+                    stack.popPose();
                 }
             }
         }

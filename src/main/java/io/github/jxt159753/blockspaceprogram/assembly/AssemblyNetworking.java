@@ -13,6 +13,7 @@ import io.github.jxt159753.blockspaceprogram.client.ShipWrenchClient;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import io.netty.buffer.ByteBuf;
+import io.netty.handler.codec.DecoderException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -498,7 +499,13 @@ public final class AssemblyNetworking {
 
     public record HandoffState(long orbitTicks, UUID plot, Vec3 sourceAnchor, Vec3 center, Vec3 anchor,
                                Quaternionf orientation, Vec3 velocity, Vec3 acceleration, Vec3 angularVelocity,
-                               @Nullable HandoffRegion region) {}
+                               @Nullable HandoffRegion region, List<Double> jointPositions, List<UUID> childPlots) {
+        public HandoffState {
+            jointPositions = List.copyOf(jointPositions);
+            childPlots = List.copyOf(childPlots);
+            if (childPlots.size() != jointPositions.size()) throw new IllegalArgumentException("Incomplete joint handoff");
+        }
+    }
 
     // The original channel still negotiates with clients that only support the frozen handoff.
     public record LiveHandoff(Handoff marker, HandoffState state) implements CustomPacketPayload {
@@ -516,9 +523,28 @@ public final class AssemblyNetworking {
             buffer.writeVec3(state.acceleration());
             buffer.writeVec3(state.angularVelocity());
             buffer.writeNullable(state.region(), HandoffRegion.CODEC::encode);
+            buffer.writeVarInt(state.jointPositions().size());
+            state.jointPositions().forEach(buffer::writeDouble);
+            buffer.writeCollection(state.childPlots(), (out, id) -> out.writeUUID(id));
         }, buffer -> new LiveHandoff(Handoff.CODEC.decode(buffer), new HandoffState(buffer.readVarLong(),
                 buffer.readUUID(), buffer.readVec3(), buffer.readVec3(), buffer.readVec3(), buffer.readQuaternion(),
-                buffer.readVec3(), buffer.readVec3(), buffer.readVec3(), buffer.readNullable(HandoffRegion.CODEC::decode))));
+                buffer.readVec3(), buffer.readVec3(), buffer.readVec3(), buffer.readNullable(HandoffRegion.CODEC::decode),
+                readJoints(buffer), buffer.readCollection(FriendlyByteBuf.limitValue(ArrayList::new,
+                        ShipDesign.MAX_MERGED_HULL_NODES - 1), in -> in.readUUID()))));
+
+        private static List<Double> readJoints(FriendlyByteBuf buffer) {
+            int count = buffer.readVarInt();
+            if (count < 0 || count >= ShipDesign.MAX_MERGED_HULL_NODES) {
+                throw new DecoderException("Invalid joint count in flight handoff");
+            }
+            var values = new ArrayList<Double>(count);
+            for (int i = 0; i < count; i++) {
+                double value = buffer.readDouble();
+                if (!Double.isFinite(value)) throw new DecoderException("Invalid joint position in flight handoff");
+                values.add(value);
+            }
+            return values;
+        }
 
         @Override
         public Type<LiveHandoff> type() {
