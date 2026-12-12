@@ -345,6 +345,10 @@ final class OrbitalMapScreen extends Screen {
     }
 
     private void refresh(boolean changed) {
+        refresh(changed, ClientOrbitalState.orbitSeconds(0));
+    }
+
+    private void refresh(boolean changed, double now) {
         var system = ClientOrbitalState.system();
         var stored = ClientOrbitalState.ships();
         var live = ClientOrbitalState.liveShip();
@@ -401,7 +405,6 @@ final class OrbitalMapScreen extends Screen {
         if (armed != null) {
             draft = null;
         }
-        double now = ClientOrbitalState.orbitSeconds(0);
         livePlan = selected != null && selected == live ? ClientOrbitalState.maneuverPlan(selectedShip) : null;
         var single = selected == null ? null : armed == null ? draft : armed;
         burns = livePlan != null ? livePlan.burns() : single == null ? List.of() : List.of(single);
@@ -1013,16 +1016,17 @@ final class OrbitalMapScreen extends Screen {
             }
             var maneuver = button == GLFW.GLFW_MOUSE_BUTTON_LEFT ? scene.maneuverAt(x, y) : null;
             if (maneuver != null && burns.contains(maneuver.burn())) {
+                double now = ClientOrbitalState.orbitSeconds(0);
                 pressedManeuver = maneuver;
-                selectBurn(maneuver.burn());
+                selectBurn(maneuver.burn(), now);
                 rotating = false;
                 if (maneuver.handle() != null) {
                     lastMapClick = null;
                 }
-                if (canEdit(ClientOrbitalState.orbitSeconds(0))) {
+                if (canEdit(now)) {
                     draggingHandle = maneuver.handle();
                     if (draggingHandle == null) {
-                        startMovingNode();
+                        startMovingNode(now);
                     }
                 }
                 return true;
@@ -1156,9 +1160,10 @@ final class OrbitalMapScreen extends Screen {
             }
             dragged = true;
             lastMapClick = null;
+            double now = ClientOrbitalState.orbitSeconds(0);
             if (rotating) {
                 scene.rotate(dx, dy);
-            } else if (canEdit(ClientOrbitalState.orbitSeconds(0))) {
+            } else if (canEdit(now)) {
                 if (draggingHandle != null) {
                     double sensitivity = hasShiftDown() ? 0.1 : hasControlDown() ? 10 : 2;
                     int axis = draggingHandle.axis();
@@ -1166,7 +1171,7 @@ final class OrbitalMapScreen extends Screen {
                             -ManeuverNode.MAX_COMPONENT, ManeuverNode.MAX_COMPONENT);
                     changeComponent(axis, Math.round(value * 1000) / 1000.0);
                 } else if (dragPath != null) {
-                    moveNode(x, y);
+                    moveNode(x, y, now);
                 }
             }
             return true;
@@ -1385,15 +1390,20 @@ final class OrbitalMapScreen extends Screen {
     }
 
     private void selectBurn(Burn burn) {
-        if (!burn.equals(selectedBurn)) {
+        selectBurn(burn, ClientOrbitalState.orbitSeconds(0));
+    }
+
+    private void selectBurn(Burn burn, double now) {
+        boolean changed = !burn.equals(selectedBurn);
+        if (changed) {
             if (getFocused() instanceof EditBox) {
                 setFocused(null);
             }
             selectedBurn = burn;
             selectedMarker = null;
             altitudeFeedback = null;
-            refresh(true);
         }
+        refresh(changed, now);
     }
 
     private void changeNode(@Nullable Burn old, @Nullable Burn next) {
@@ -1428,15 +1438,14 @@ final class OrbitalMapScreen extends Screen {
         refresh(true);
     }
 
-    private void startMovingNode() {
+    private void startMovingNode(double now) {
         var ship = selectedView();
         var conic = new OrbitalMapOrbits(ClientOrbitalState.system(), ship.orbit());
-        dragPath = OrbitalMapDrag.start(conic, ship.isLive(), pendingBurns(), selectedBurn, referenceNormal,
-                ClientOrbitalState.orbitSeconds(0));
+        dragPath = OrbitalMapDrag.start(conic, ship.isLive(), pendingBurns(), selectedBurn, referenceNormal, now);
     }
 
-    private void moveNode(double x, double y) {
-        var window = OrbitalMapDrag.window(burns, selectedBurn, ClientOrbitalState.orbitSeconds(0));
+    private void moveNode(double x, double y, double now) {
+        var window = OrbitalMapDrag.window(burns, selectedBurn, now);
         double seconds = scene.snapDragAt(x, y, window::includes);
         if (!Double.isFinite(seconds)) {
             seconds = scene.orbitAt(x, y, window.earliest(), window.latest(), true);

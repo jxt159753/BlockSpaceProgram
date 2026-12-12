@@ -19,7 +19,13 @@ final class AssemblyEditChecks {
 
     @Nullable
     static Rejection placement(ShipPlacement.Result candidate, RegistryAccess registries) {
-        return candidate.error() != null ? new Rejection(candidate.error()) : layout(candidate.design(), registries);
+        if (candidate.error() != null) {
+            return new Rejection(candidate.error());
+        }
+        if (!candidate.design().withinAssemblyLimits()) {
+            return new Rejection("part_limit");
+        }
+        return layout(candidate.design(), registries);
     }
 
     @Nullable
