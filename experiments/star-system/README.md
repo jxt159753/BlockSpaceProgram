@@ -2,6 +2,8 @@
 
 用主世界的 `LevelEvent.Load` 验证新档判定、旧档初始化和存档重开。生成器及相关测试已纳入本体。 [设计决定 #53](https://github.com/jxt159753/BlockSpaceProgram/issues/53)
 
+[恒星与行星际尺度验证 #455](scale.md) 包含两档参数、预测误差、时间加速、昼夜和复测方法。
+
 ## 原型实测
 
 Windows、Java 21、Minecraft 1.21.1、NeoForge 21.1.267、Sable 2.0.6 专用服。

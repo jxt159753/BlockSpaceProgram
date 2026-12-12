@@ -1,0 +1,7 @@
+{
+  "radius": 462000.0,
+  "gravitational_parameter": 665000000000000,
+  "rotation": {
+    "period_seconds": 30000
+  }
+}

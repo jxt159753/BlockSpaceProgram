@@ -7,3 +7,27 @@ neoForge.runs.register('starSystem') {
 tasks.named('runStarSystem', JavaExec) {
     standardInput = System.in
 }
+
+sourceSets.test.java.srcDir 'experiments/star-system/test'
+tasks.named('test', Test) {
+    inputs.dir('experiments/star-system/scales').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir('src/main/resources/data/blockspaceprogram/data_maps/block').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir('src/main/resources/data/blockspaceprogram/part_template').withPathSensitivity(PathSensitivity.RELATIVE)
+}
+sourceSets.test.java.srcDir 'experiments/star-system/reference'
+
+sourceSets {
+    scaleTransfer {
+        java.srcDirs = ['experiments/star-system/java']
+    }
+}
+
+neoForge.addModdingDependenciesTo(sourceSets.scaleTransfer)
+neoForge.mods[mod_id].sourceSet(sourceSets.scaleTransfer)
+
+dependencies {
+    scaleTransferCompileOnly sourceSets.main.output
+    testImplementation sourceSets.scaleTransfer.output
+}
+
+configurations.scaleTransferCompileOnly.extendsFrom(configurations.compileOnly)
