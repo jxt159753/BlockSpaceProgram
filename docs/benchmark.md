@@ -117,3 +117,7 @@
 | 8,000 | 失重漂浮 | 1.2 / 1.5 | 0.481 / 1.284 | — | 96,105 |
 
 8,000 块单船在两种状态下的 MSPT P95 均为 1.5 ms，帧耗时 P95 最高为 1.698 ms。建议保留 `hull.maxBlocks = 8192`。该档组装单次耗时约 142 ms，多艘大船连续组装的峰值尚未测量。 [船体方块 #83](https://github.com/jxt159753/BlockSpaceProgram/issues/83)
+
+## 巨型空间站原型
+
+仅在 `-PstationScale` 开发试验下使用 `/bsp_bench station 16000 800`。规模可换为 32000 或 64000，最后一项为采样刻数，提前中止用 `/bsp_bench station stop`。需要 Sable、独立测试存档和一位有权限的创造模式玩家。[操作方法与实测结果](../experiments/station-scale/README.md)
