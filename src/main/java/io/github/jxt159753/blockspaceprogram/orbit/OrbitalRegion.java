@@ -783,7 +783,7 @@ public final class OrbitalRegion {
             sample.states().keySet().removeAll(justExited);
         }
         for (var ship : List.copyOf(data.ships())) {
-            if (justExited.contains(ship.id())) {
+            if (justExited.contains(ship.id()) || data.pendingDescent(ship.id()) != null) {
                 continue;
             }
             var state = data.system().absoluteState(ship.orbit(), data.orbitSeconds());
@@ -943,8 +943,8 @@ public final class OrbitalRegion {
                     return;
                 }
             }
-            var ship = data.ship(shipId);
-            if (ship != null) {
+            var ship = data.flyingShip(shipId);
+            if (ship != null && !ShipOrbitHandoff.crossedDescent(server, data, ship.orbit())) {
                 var absolute = data.system().absoluteState(ship.orbit(), now);
                 var region = entryRegion(space, data, absolute);
                 if (region != null) {

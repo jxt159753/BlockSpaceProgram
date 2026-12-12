@@ -219,7 +219,7 @@ public final class OrbitalTimeWarp {
         return !ModList.get().isLoaded("sable") || SableShipFlight.isCoasting(level);
     }
 
-    int nextStep(MinecraftServer server, OrbitalSavedData data) {
+    int nextStep(MinecraftServer server, OrbitalSavedData data, Map<ResourceLocation, Double> descentRadii) {
         if (!isOrbitalGear(gear)) {
             return 1;
         }
@@ -245,7 +245,7 @@ public final class OrbitalTimeWarp {
             long toTick = data.orbitTicks() + requested;
             double to = toTick / (double) OrbitalSavedData.TICKS_PER_SECOND;
             var space = where.position() == Position.ORBIT ? where.level() : null;
-            var limit = firstLimit(server, space, data, toTick, to);
+            var limit = firstLimit(server, space, data, descentRadii, toTick, to);
             if (limit.seconds() <= to) {
                 stopOrbitalWarp(server, owner, limit.reason());
                 return stepBefore(data.orbitTicks(), requested, limit.seconds());
@@ -450,13 +450,13 @@ public final class OrbitalTimeWarp {
     }
 
     private static Limit firstLimit(MinecraftServer server, @Nullable ServerLevel space, OrbitalSavedData data,
-            long toTick, double to) {
+            Map<ResourceLocation, Double> descentRadii, long toTick, double to) {
         double from = data.orbitSeconds();
         var limit = new Limit(Double.POSITIVE_INFINITY, "");
         var system = data.system();
-        var radii = new HashMap<ResourceLocation, Double>();
+        var radii = new HashMap<>(descentRadii);
         for (var body : system.bodies()) {
-            radii.put(body.id(), ShipOrbitHandoff.timeWarpRadius(server, body));
+            radii.computeIfAbsent(body.id(), id -> ShipOrbitHandoff.atmosphereRadius(body));
         }
         var region = space == null ? null : OrbitalRegion.get(server);
         var reference = region == null ? null : region.reference();
@@ -469,6 +469,9 @@ public final class OrbitalTimeWarp {
 
         var forecast = new ShipForecast(system, radii, members, referenceLegs, limit);
         for (var ship : data.ships()) {
+            if (data.pendingDescent(ship.id()) != null) {
+                continue;
+            }
             double until = Math.min(to, forecast.limit.seconds());
             if (until <= from) {
                 break;
@@ -538,7 +541,7 @@ public final class OrbitalTimeWarp {
             double time;
             if (offset.equals(Vec3.ZERO)) {
                 time = elements.stateAt(mu, start).position().lengthSqr() < radius * radius
-                        ? start : elements.inwardCrossing(mu, radius, start);
+                        ? start : OrbitalDescent.firstTime(system, leg, radius, start);
             } else {
                 double periapsis = elements.periapsis();
                 time = new Proximity(t -> {
@@ -546,8 +549,8 @@ public final class OrbitalTimeWarp {
                     return new OrbitalState(state.position().add(offset), state.velocity());
                 }, radius, Double.POSITIVE_INFINITY, mu / (periapsis * periapsis)).firstInside(start, end);
             }
-            if (time <= end) {
-                return time;
+            if (OrbitalDescent.reached(time, end)) {
+                return Math.min(time, end);
             }
         }
         return Double.POSITIVE_INFINITY;
@@ -580,7 +583,7 @@ public final class OrbitalTimeWarp {
         }
 
         @Nullable
-        Orbit advance(Orbit orbit, double from, double to) {
+        OrbitalDescent.Propagation advance(Orbit orbit, double from, double to) {
             if (limit.seconds() <= from) {
                 return null;
             }
@@ -597,7 +600,7 @@ public final class OrbitalTimeWarp {
                     limit = limit.earlier(contact.firstInside(from, Math.min(to, limit.seconds())), "encounter");
                 }
             }
-            return limit.seconds() <= to ? null : legs.getLast();
+            return limit.seconds() <= to ? null : new OrbitalDescent.Propagation(legs.getLast(), null);
         }
     }
 

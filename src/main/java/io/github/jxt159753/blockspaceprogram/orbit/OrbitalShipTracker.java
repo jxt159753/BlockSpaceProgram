@@ -20,7 +20,7 @@ final class OrbitalShipTracker {
         if (!interest.equals(previous)) {
             var next = new HashSet<UUID>();
             for (OrbitingShip ship : data.ships()) {
-                if (interest.includes(ship)) {
+                if (data.pendingDescent(ship.id()) == null && interest.includes(ship)) {
                     var id = ship.id();
                     next.add(id);
                     if (!visible.contains(id) || changes.contains(id)) {
@@ -35,7 +35,7 @@ final class OrbitalShipTracker {
             return;
         }
         for (UUID id : changes) {
-            var ship = data.ship(id);
+            var ship = data.flyingShip(id);
             if (ship != null && interest.includes(ship)) {
                 visible.add(id);
                 send.accept(id, ship);

@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.orbit;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.jxt159753.blockspaceprogram.assembly.VacuumPropulsion.BurnSimulation;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalDescent.Propagation;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSavedData.ManeuverResult;
 import org.jetbrains.annotations.Nullable;
 
@@ -18,13 +19,14 @@ final class ManeuverBurn {
         double to = toTick / (double) ticksPerSecond;
         double cursor = Math.max(from, node.seconds());
         var progress = ship.maneuverProgress().orElse(new Progress(cursor, 0));
-        Orbit orbit = coast.advance(ship.orbit(), from, cursor);
-        if (orbit == null) {
-            return null;
+        var leg = coast.advance(ship.orbit(), from, cursor);
+        if (leg == null || leg.descent() != null) {
+            return finish(leg, progress, true, null, burn, from, cursor);
         }
 
         double requested = node.deltaV().length();
         double delivered = progress.deltaV();
+        Orbit orbit = leg.orbit();
         ManeuverResult failure = burn == null ? ManeuverResult.INSUFFICIENT_FUEL : null;
         double powerTime = cursor;
         if (burn != null) {
@@ -43,10 +45,12 @@ final class ManeuverBurn {
                         break burnTicks;
                     }
                     double impulseTime = start + segment.seconds() / 2;
-                    orbit = coast.advance(orbit, cursor, impulseTime);
-                    if (orbit == null) {
-                        return null;
+                    leg = coast.advance(orbit, cursor, impulseTime);
+                    if (leg == null || leg.descent() != null) {
+                        return finish(leg, new Progress(progress.startedAt(), delivered), true, null,
+                                burn, powerTime, impulseTime);
                     }
+                    orbit = leg.orbit();
                     cursor = impulseTime;
                     if (segment.deltaV() > 0) {
                         try {
@@ -56,15 +60,17 @@ final class ManeuverBurn {
                             break burnTicks;
                         }
                     }
+                    // Commit each impulse and its full resource cost together. A crossing at the impulse wins the tie.
                     burn.consume(segment);
                     delivered = segment.deltaV() >= remaining ? requested : delivered + segment.deltaV();
                     start += segment.seconds();
                     powerTime = start;
                 }
-                orbit = coast.advance(orbit, cursor, end);
-                if (orbit == null) {
-                    return null;
+                leg = coast.advance(orbit, cursor, end);
+                if (leg == null || leg.descent() != null) {
+                    return finish(leg, new Progress(progress.startedAt(), delivered), true, null, burn, powerTime, end);
                 }
+                orbit = leg.orbit();
                 cursor = end;
             }
             // A tank can run dry exactly at the end of the last tick in this batch.
@@ -78,13 +84,21 @@ final class ManeuverBurn {
                 && (failure == ManeuverResult.INSUFFICIENT_FUEL || failure == ManeuverResult.INSUFFICIENT_ELECTRICITY)) {
             failure = null;
         }
-        if (cursor < to) {
-            orbit = coast.advance(orbit, cursor, to);
+        leg = cursor < to ? coast.advance(orbit, cursor, to) : new Propagation(orbit, null);
+        return finish(leg, new Progress(progress.startedAt(), delivered), finished, failure, burn, powerTime, to);
+    }
+
+    @Nullable
+    private static Outcome finish(@Nullable Propagation leg, Progress progress, boolean finished,
+            @Nullable ManeuverResult failure, @Nullable BurnSimulation burn, double powerTime, double to) {
+        if (leg == null) {
+            return null;
         }
+        var descent = leg.descent();
         if (burn != null) {
-            burn.coast(to - powerTime);
+            burn.coast((descent == null ? to : descent.seconds()) - powerTime);
         }
-        return orbit == null ? null : new Outcome(orbit, new Progress(progress.startedAt(), delivered), finished, failure);
+        return new Outcome(leg.orbit(), progress, finished || descent != null, failure, descent);
     }
 
     private static ManeuverResult starvation(BurnSimulation burn) {
@@ -93,8 +107,8 @@ final class ManeuverBurn {
 
     @FunctionalInterface
     interface Coast {
-        /** Returns the final conic or null when a warp limit stops the forecast here. */
-        @Nullable Orbit advance(Orbit orbit, double from, double to);
+        /** Returns the propagated leg or null when a warp limit stops the forecast here. */
+        @Nullable Propagation advance(Orbit orbit, double from, double to);
     }
 
     record Progress(double startedAt, double deltaV) {
@@ -105,5 +119,6 @@ final class ManeuverBurn {
         ).apply(instance, Progress::new));
     }
 
-    record Outcome(Orbit orbit, Progress progress, boolean finished, @Nullable ManeuverResult failure) {}
+    record Outcome(Orbit orbit, Progress progress, boolean finished, @Nullable ManeuverResult failure,
+                   @Nullable OrbitalDescent descent) {}
 }
