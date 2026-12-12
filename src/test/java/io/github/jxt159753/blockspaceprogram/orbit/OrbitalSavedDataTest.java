@@ -2,10 +2,12 @@ package io.github.jxt159753.blockspaceprogram.orbit;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -169,6 +171,64 @@ public class OrbitalSavedDataTest {
     }
 
     @Test
+    public void coastingDescentRetainsItsFirstCrossingWhileWaitingAndAfterRestart() {
+        var storage = openStorage();
+        var data = storage.computeIfAbsent(OrbitalSavedData.FACTORY, OrbitalSavedData.STORAGE_ID);
+        var mother = data.system().body(OrbitalSystem.MOTHER_PLANET);
+        var radii = Map.of(mother.id(), 65_000.0);
+        data.advanceTicks(REGISTRIES, 800, radii);
+        var state = new OrbitalState(new Vec3(65_004, 0, 0), new Vec3(-100, 710, 0));
+        var orbit = new Orbit(mother.id(), OrbitElements.fromState(mother.gravitationalParameter(), state, 40));
+        var tag = new CompoundTag();
+        tag.putDouble("fuel", 20);
+        tag.putDouble("electric", 100);
+        var id = UUID.randomUUID();
+        var node = new ManeuverNode(42, new Vec3(-0.5, 0, 0));
+        data.put(new OrbitingShip(id, orbit, new Quaterniond(), Vec3.ZERO, tag, Optional.of(node)));
+        var tracker = new OrbitalShipTracker();
+        var interest = new OrbitalShipTracker.Interest(UUID.randomUUID(), mother.id(), false);
+        tracker.sync(data, interest, data.takeChanges(), (shipId, ship) -> {});
+        assertTrue(tracker.contains(id));
+        var nearMiss = new Orbit(mother.id(), OrbitElements.fromSemiMajorAxis(72_224, 0.1, 0, 0, 0, 0, 40));
+        var nearMissId = UUID.randomUUID();
+        data.put(new OrbitingShip(nearMissId, nearMiss, new Quaterniond(), Vec3.ZERO, new CompoundTag()));
+
+        assertTrue(data.advanceTicks(REGISTRIES, 1, radii).failures().isEmpty());
+        var descent = data.pendingDescent(id);
+        assertNotNull(descent);
+        assertEquals(40.040, descent.seconds(), 0.001);
+        assertNull(data.flyingShip(id));
+        assertTrue(data.ship(id).maneuver().isEmpty());
+        tracker.sync(data, interest, data.takeChanges(), (shipId, ship) -> {
+            if (shipId.equals(id)) {
+                assertNull(ship);
+            }
+        });
+        assertFalse(tracker.contains(id));
+        assertEquals(OrbitalSavedData.ManeuverResult.FORBIDDEN,
+                data.commandManeuver(id, Optional.of(node), REGISTRIES));
+
+        var delayed = data.advanceTicks(REGISTRIES, 2_001, radii);
+        assertTrue(delayed.crossings().isEmpty());
+        assertTrue(delayed.failures().isEmpty());
+        assertNull(data.pendingDescent(nearMissId));
+        assertEquals(tag, data.ship(id).shipData());
+        assertEquals(descent, data.pendingDescent(id));
+        storage.save();
+        IOUtilities.waitUntilIOWorkerComplete();
+
+        var loaded = openStorage().computeIfAbsent(OrbitalSavedData.FACTORY, OrbitalSavedData.STORAGE_ID);
+        loaded.advanceTicks(REGISTRIES, 1_003, radii);
+        assertEquals(descent, loaded.pendingDescent(id));
+        assertEquals(descent.state(data.system()), loaded.pendingDescent(id).state(loaded.system()));
+        assertEquals(id, loaded.ship(id).id());
+        assertEquals(tag, loaded.ship(id).shipData());
+        assertNotNull(loaded.remove(id));
+        assertNull(loaded.remove(id));
+        assertNull(loaded.pendingDescent(id));
+    }
+
+    @Test
     public void reportsBothSoiCrossingsOfAFlybyInOneAdvance() {
         var data = new OrbitalSavedData(StarSystem.LEGACY);
         UUID id = UUID.randomUUID();
@@ -179,7 +239,8 @@ public class OrbitalSavedDataTest {
                 345_000, 0, Math.PI, 0, 0, -0.5, 0));
         data.put(new OrbitingShip(id, approach, new Quaterniond(), Vec3.ZERO, shipData));
 
-        var crossings = data.advanceTicks(REGISTRIES, 1_000 * OrbitalSavedData.TICKS_PER_SECOND).crossings();
+        var radii = Map.of(OrbitalSystem.MOTHER_PLANET, 65_000.0, OrbitalSystem.MOON, 13_000.0);
+        var crossings = data.advanceTicks(REGISTRIES, 1_000 * OrbitalSavedData.TICKS_PER_SECOND, radii).crossings();
         assertEquals(2, crossings.size());
         for (var crossing : crossings) {
             assertEquals(ShipOrbitEvent.Kind.SOI_CHANGED, crossing.kind());
@@ -194,7 +255,7 @@ public class OrbitalSavedDataTest {
         assertEquals(OrbitalSystem.MOTHER_PLANET, departure.orbit().center());
         assertTrue(arrival.orbit().elements().epochSeconds() < departure.orbit().elements().epochSeconds());
         assertEquals(departure.orbit(), data.ship(id).orbit());
-        assertTrue(data.advanceTicks(REGISTRIES, 1).crossings().isEmpty());
+        assertTrue(data.advanceTicks(REGISTRIES, 1, radii).crossings().isEmpty());
     }
 
     private DimensionDataStorage openStorage() {

@@ -36,7 +36,7 @@ public final class OrbitalFlightControl {
         if (stored != null) {
             var queued = stored.maneuver();
             var node = queued.or(() -> data.maneuverDraft(shipId));
-            var orbital = orbitTelemetry(data, stored.orbit(), true, node, queued.isPresent());
+            var orbital = orbitTelemetry(data.system(), stored.orbit(), storedSeconds(data), true, node, queued.isPresent());
             return new Telemetry(onRailsTelemetry(data, stored, orbital), orbital);
         }
         var ship = AssembledShipEntity.findOwnedFlight(server, shipId, ownerId);
@@ -46,7 +46,7 @@ public final class OrbitalFlightControl {
         var orbit = ship.level().dimension().equals(BlockSpaceProgram.ORBITAL_SPACE)
                 ? OrbitalRegion.get(server).orbitFor(ship, data) : null;
         return new Telemetry(ship.flightControl().telemetry(),
-                orbit == null ? null : orbitTelemetry(data, orbit, false, Optional.empty(), false));
+                orbit == null ? null : orbitTelemetry(data.system(), orbit, data.orbitSeconds(), false, Optional.empty(), false));
     }
 
     @Nullable
@@ -56,7 +56,7 @@ public final class OrbitalFlightControl {
         if (stored != null) {
             var snapshot = OrbitalShipPropulsion.read(server.registryAccess(), stored.shipData());
             return snapshot == null ? null : snapshot.power(data.powerDemand(shipId),
-                    OrbitalSunlight.powerAt(data.system(), stored, snapshot, data.orbitSeconds()));
+                    OrbitalSunlight.powerAt(data.system(), stored, snapshot, storedSeconds(data)));
         }
         var ship = AssembledShipEntity.findOwnedFlight(server, shipId, ownerId);
         return ship == null ? null : ship.flightControl().power();
@@ -115,12 +115,15 @@ public final class OrbitalFlightControl {
         return ship != null && ownerId.equals(ship.ownerId()) ? ship : null;
     }
 
-    private static OrbitTelemetry orbitTelemetry(OrbitalSavedData data, Orbit orbit, boolean onRails,
+    private double storedSeconds(OrbitalSavedData data) {
+        var descent = data.pendingDescent(shipId);
+        return descent == null ? data.orbitSeconds() : descent.seconds();
+    }
+
+    private static OrbitTelemetry orbitTelemetry(OrbitalSystem system, Orbit orbit, double seconds, boolean onRails,
             Optional<ManeuverNode> maneuver, boolean queued) {
-        var system = data.system();
         var body = system.body(orbit.center());
         var elements = orbit.elements();
-        double seconds = data.orbitSeconds();
         return new OrbitTelemetry(orbit, seconds, system.relativeState(orbit, seconds),
                 elements.periapsis() - body.radius(), elements.apoapsis() - body.radius(),
                 elements.period(body.gravitationalParameter()), onRails, maneuver, queued);

@@ -30,7 +30,7 @@ final class OrbitalRendezvous {
         if (peer != null && level == space && regions.samePhysicsRegion(ship, peer)) {
             return SableShipFlight.localRendezvous(ship, peer);
         }
-        var orbiting = data.ship(id);
+        var orbiting = data.flyingShip(id);
         var target = peer != null ? regions.absoluteShipState(peer, data)
                 : orbiting == null ? null : system.absoluteState(orbiting.orbit(), seconds);
         if (target == null) {
@@ -79,7 +79,7 @@ final class OrbitalRendezvous {
                     OrbitalRegion.toInertialRotation().mul(craft.orientation()), OrbitalRegion.toInertial(craft.angularVelocity()),
                     craft.portLayout());
         }
-        var ship = data.ship(id);
+        var ship = data.flyingShip(id);
         var ports = ship == null ? null : data.dockingPorts(space.registryAccess(), ship);
         // Kepler propagation retains the stored attitude. Spin resumes when a rigid body is restored.
         return ports == null ? null : new DockingPose(data.orbitTicks(), id, false, ship.orientation(), Vec3.ZERO, ports);

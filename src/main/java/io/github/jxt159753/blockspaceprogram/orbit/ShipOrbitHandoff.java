@@ -10,11 +10,14 @@ import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.BuildMode;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
@@ -38,7 +41,8 @@ final class ShipOrbitHandoff {
 
     private ShipOrbitHandoff() {}
 
-    static void tick(MinecraftServer server, OrbitalSavedData data, double previousSeconds, boolean warped) {
+    static void tick(MinecraftServer server, OrbitalSavedData data, double previousSeconds, boolean warped,
+            Map<ResourceLocation, Double> descentRadii) {
         var system = data.system();
         var region = OrbitalRegion.get(server);
         var space = server.getLevel(BlockSpaceProgram.ORBITAL_SPACE);
@@ -99,7 +103,7 @@ final class ShipOrbitHandoff {
                 NeoForge.EVENT_BUS.post(ShipOrbitEvent.enteredOrbit(ship.getUUID(), ship.owner(), orbit, propellant));
             }
         }
-        checkDescents(server, data, previousSeconds);
+        checkDescents(server, data, previousSeconds, descentRadii);
         if (!warped && warp.watchingHandoff()) {
             warp.updateHandoff(server, approachingCrewHandoff(server, data, region, space));
         }
@@ -180,52 +184,68 @@ final class ShipOrbitHandoff {
                 ? PlanetFrame.atDimension(system, body, seaLevel, WorldWrapping.in(level).fold(position), seconds) : null;
     }
 
-    static double timeWarpRadius(MinecraftServer server, CelestialBody body) {
+    static Map<ResourceLocation, Double> descentRadii(MinecraftServer server, OrbitalSystem system) {
+        var radii = new HashMap<ResourceLocation, Double>();
+        for (var body : system.bodies()) {
+            double radius = descentRadius(server, body);
+            if (radius > 0) {
+                radii.put(body.id(), radius);
+            }
+        }
+        return radii;
+    }
+
+    static boolean crossedDescent(MinecraftServer server, OrbitalSavedData data, Orbit orbit) {
+        var system = data.system();
+        double radius = descentRadius(server, system.body(orbit.center()));
+        return OrbitalDescent.reached(OrbitalDescent.firstTime(system, orbit, radius), data.orbitSeconds());
+    }
+
+    private static double descentRadius(MinecraftServer server, CelestialBody body) {
         var level = server.getLevel(ResourceKey.create(Registries.DIMENSION, body.id()));
         var boundary = boundary(level, body);
-        if (boundary != null) {
-            return body.radius() + boundary.descent();
-        }
+        return boundary == null ? 0 : body.radius() + boundary.descent();
+    }
+
+    static double atmosphereRadius(CelestialBody body) {
         var profile = PlanetFlightProperties.profile(body.id());
         return profile != null && profile.flight().hasAtmosphere()
                 ? body.radius() + profile.flight().atmosphereTop() : 0;
     }
 
-    private static void checkDescents(MinecraftServer server, OrbitalSavedData data, double previousSeconds) {
+    private static void checkDescents(MinecraftServer server, OrbitalSavedData data, double previousSeconds,
+            Map<ResourceLocation, Double> radii) {
         var system = data.system();
         double now = data.orbitSeconds();
-        boolean retry = data.orbitTicks() % OrbitalSavedData.TICKS_PER_SECOND == 0;
+        boolean retry = server.getTickCount() % OrbitalSavedData.TICKS_PER_SECOND == 0;
         var returned = new ArrayList<ShipOrbitEvent>();
         for (OrbitingShip ship : data.ships()) {
             var orbit = ship.orbit();
-            var body = system.body(orbit.center());
-            var elements = orbit.elements();
-            // Skip orbits that never enter the descent shell before looking up the target level.
-            var profile = PlanetFlightProperties.profile(body.id());
-            if (profile == null || profile.handoff().isEmpty()
-                    || elements.periapsis() >= body.radius() + profile.handoff().orElseThrow().descent()) {
+            double radius = radii.getOrDefault(orbit.center(), 0.0);
+            if (radius == 0) {
                 continue;
             }
+            var descent = data.pendingDescent(ship.id());
+            double crossing = descent == null ? OrbitalDescent.firstTime(system, orbit, radius) : descent.seconds();
+            if (crossing > now + HANDOFF_LOOKAHEAD_SECONDS || (!retry && crossing <= previousSeconds)) {
+                continue;
+            }
+            var body = system.body(orbit.center());
             ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, body.id()));
             var boundary = boundary(level, body);
             if (boundary == null) {
                 continue;
             }
-            double radius = body.radius() + boundary.descent();
-            double crossing = elements.inwardCrossing(body.gravitationalParameter(), radius, elements.epochSeconds());
-            if (crossing > now + HANDOFF_LOOKAHEAD_SECONDS || (!retry && crossing <= previousSeconds)) {
-                continue;
-            }
             try {
                 // Use the boundary state even when a fast ship has passed through it during this tick.
-                var state = system.relativeState(orbit, crossing);
+                var state = descent == null ? system.relativeState(orbit, crossing) : descent.state(system);
                 var frame = PlanetFrame.atOrbit(system, body, boundary.seaLevel(), state.position(), crossing);
                 var position = WorldWrapping.in(level).fold(frame.dimensionPosition());
                 if (!validPosition(level, position)) {
                     continue;
                 }
                 boolean ready = requestHandoffChunks(level, position, 0);
-                if (crossing > now || !ready) {
+                if (descent == null || !ready) {
                     continue;
                 }
                 var motion = toDimension(ship, frame, position, frame.toDimensionVelocity(state.velocity()));
