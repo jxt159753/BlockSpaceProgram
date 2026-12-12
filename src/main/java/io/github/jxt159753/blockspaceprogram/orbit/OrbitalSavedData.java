@@ -2,6 +2,7 @@ package io.github.jxt159753.blockspaceprogram.orbit;
 
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
+import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.OrbitalShipPropulsion;
 import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.PortLayout;
@@ -195,6 +196,13 @@ public final class OrbitalSavedData extends SavedData {
             setDirty();
         }
         return removed;
+    }
+
+    void removeExpiredDebris(long gameTime, long lifetimeTicks) {
+        if (lifetimeTicks > 0) {
+            ships.values().stream().filter(ship -> ship.debrisExpired(gameTime, lifetimeTicks))
+                    .map(OrbitingShip::id).toList().forEach(this::remove);
+        }
     }
 
     ShipRemoval.Result requestRemoval(HolderLookup.Provider registries, UUID id, @Nullable ServerPlayer operator,
@@ -485,8 +493,17 @@ public final class OrbitalSavedData extends SavedData {
                 var ship = OrbitingShip.CODEC.parse(NbtOps.INSTANCE, entry).getOrThrow();
                 data.system.body(ship.orbit().center());
                 var shipData = ship.shipData();
-                if (shipData.contains("Blueprint") && OrbitalShipPropulsion.readSavedLayout(registries, shipData) == null) {
-                    throw new IllegalArgumentException("Invalid saved layout");
+                if (shipData.contains("Blueprint")) {
+                    var layout = OrbitalShipPropulsion.readSavedLayout(registries, shipData);
+                    if (layout == null) {
+                        throw new IllegalArgumentException("Invalid saved layout");
+                    }
+                    // Older flights kept the debris timestamp when docking added a command node.
+                    if (AssembledShipEntity.readDebrisSince(shipData) >= 0 && layout.hasCommandNode()) {
+                        shipData.remove(AssembledShipEntity.SAVED_DEBRIS_SINCE_TAG);
+                        ship = ship.withShipData(shipData);
+                        data.setDirty();
+                    }
                 }
                 data.index(ship);
             } catch (RuntimeException exception) {

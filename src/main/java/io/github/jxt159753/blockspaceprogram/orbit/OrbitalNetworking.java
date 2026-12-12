@@ -11,6 +11,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.Port;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.PortLayout;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipRemoval;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipRemoveEvent.Source;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipServerConfig;
 import io.github.jxt159753.blockspaceprogram.client.ClientOrbitalState;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapClient;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalRegionClient;
@@ -254,7 +255,9 @@ public final class OrbitalNetworking {
     }
 
     private static void onStarted(ServerStartedEvent event) {
-        OrbitalTimeWarp.restoreOnReopen(event.getServer());
+        var server = event.getServer();
+        OrbitalSavedData.get(server).removeExpiredDebris(server.overworld().getGameTime(), ShipServerConfig.debrisLifetimeTicks());
+        OrbitalTimeWarp.restoreOnReopen(server);
     }
 
     private static void onStopping(ServerStoppingEvent event) {
@@ -280,6 +283,10 @@ public final class OrbitalNetworking {
     private static void afterServerTick(ServerTickEvent.Post event) {
         var server = event.getServer();
         OrbitalSavedData data = OrbitalSavedData.get(server);
+        long gameTime = server.overworld().getGameTime();
+        if (gameTime % OrbitalSavedData.TICKS_PER_SECOND == 0) {
+            data.removeExpiredDebris(gameTime, ShipServerConfig.debrisLifetimeTicks());
+        }
         var warp = data.timeWarp();
         warp.checkSession(server);
         boolean sable = ModList.get().isLoaded("sable");

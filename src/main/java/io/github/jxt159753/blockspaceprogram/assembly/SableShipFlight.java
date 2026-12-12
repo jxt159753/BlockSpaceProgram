@@ -3208,7 +3208,7 @@ public final class SableShipFlight implements ShipFlightControl {
             return;
         }
         int distance = level.dimension().equals(BlockSpaceProgram.ORBITAL_SPACE) ? 0 : ShipServerConfig.DISTANCE.get();
-        long lifetime = ShipServerConfig.LIFETIME.get() * 20L;
+        long lifetime = ShipServerConfig.debrisLifetimeTicks();
         double rangeSquared = (double) distance * distance;
         var wrapping = WorldWrapping.in(level);
         var debris = flights.active.values().stream()
