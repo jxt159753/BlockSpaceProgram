@@ -786,7 +786,7 @@ final class ShipFlightState {
         return new ShipEngineControl.Reading(fuelTransfer.layout(), entries, balance);
     }
 
-    private void updateRcsSupply(long tick, Vector3dc center, double control) {
+    private void updateRcsSupply(long tick, double control) {
         if (rcsSupplyTick != tick) {
             collectGroupFuel();
             boolean powered = remainingElectric() > 0 || generation() > control;
@@ -794,15 +794,15 @@ final class ShipFlightState {
                     .toList();
             if (!supplied.equals(suppliedRcs)) {
                 suppliedRcs = supplied;
-                // Moving the centre of mass does not change a torque with zero net force.
-                rcsTorque = AttitudeRcsAuthority.solve(supplied.stream().map(mount -> mount.jet(center)).toList());
+                var origin = new Vector3d();
+                rcsTorque = AttitudeRcsAuthority.solve(supplied.stream().map(mount -> mount.jet(origin)).toList());
             }
             rcsSupplyTick = tick;
         }
     }
 
-    AttitudeRateController.JetTorque attitudeRcs(long tick, Vector3dc center, double control) {
-        updateRcsSupply(tick, center, control);
+    AttitudeRateController.JetTorque attitudeRcs(long tick, double control) {
+        updateRcsSupply(tick, control);
         return rcsTorque;
     }
 

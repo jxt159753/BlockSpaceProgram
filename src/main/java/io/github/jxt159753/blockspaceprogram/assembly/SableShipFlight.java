@@ -1910,7 +1910,7 @@ public final class SableShipFlight implements ShipFlightControl {
         var level = subLevel.getLevel();
         double control = probePower();
         var jets = controls.rcsEnabled() && !dampsUnattended(state.wheelTorque())
-                ? state.attitudeRcs(level.getServer().getTickCount(), center, control) : AttitudeRateController.JetTorque.NONE;
+                ? state.attitudeRcs(level.getServer().getTickCount(), control) : AttitudeRateController.JetTorque.NONE;
         double gravity = gravityAt(PlanetFlightProperties.in(level), subLevel.logicalPose().position()).length();
         return state.engineReading(controls.enginesOn(), control, massData.getMass(), gravity, center, ship.pilotToShipRotation(), jets);
     }
@@ -2232,7 +2232,7 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     private void tickPilotInput(ServerPlayer seated, long now) {
-        var input = pilotInput.consume(now);
+        var input = pilotInput.consume(now, !flights.frozenForWarp);
         if (input.pressed(ALIGN_MANEUVER)) {
             var mode = controls.toggledManeuverMode();
             if (mode == null) {
@@ -3118,8 +3118,10 @@ public final class SableShipFlight implements ShipFlightControl {
                 primary.flight.aligningPorts = new PortPair(aligningPorts.own().at(portNode), aligningPorts.target());
             }
         }
-        primary.flight.pilotInput.copyHeldFrom(pilotInput);
         primary.flight.landed = landed;
+        if (pilot != null && componentForPart[ship.assignedSeat(pilot).node()] == 0) {
+            primary.flight.pilotInput.copyForSeparation(pilotInput);
+        }
         if (pilot != null && (maneuverPilot == null || maneuverPilot.equals(pilot.getUUID()))) {
             var pilotFlight = fragments.get(componentForPart[ship.assignedSeat(pilot).node()]).flight;
             pilotFlight.inheritManeuverAfterSeparation(this);
@@ -3383,7 +3385,7 @@ public final class SableShipFlight implements ShipFlightControl {
         var origin = body.plotOrigin();
         var center = new Vector3d(massData.getCenterOfMass()).sub(origin.getX(), origin.getY(), origin.getZ());
         long tick = subLevel.getLevel().getServer().getTickCount();
-        var rcsTorque = rcsEnabled ? state.attitudeRcs(tick, center, controlPower) : AttitudeRateController.JetTorque.NONE;
+        var rcsTorque = rcsEnabled ? state.attitudeRcs(tick, controlPower) : AttitudeRateController.JetTorque.NONE;
         var authority = new AttitudeRateController.Authority(massData.getInertiaTensor(), pilotToShip, wheelTorque, rcsTorque);
         var limits = new AttitudeRateController.Limits(Math.toRadians(ShipServerConfig.ATTITUDE_STOP_DEGREES.get()),
                 Math.toRadians(ShipServerConfig.ATTITUDE_RATE_CAP_DEGREES_PER_SECOND.get()));
