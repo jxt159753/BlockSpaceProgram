@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import java.util.List;
+import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
 /** Unilateral ray springs and the stroke limits of a level set of mounts. */
@@ -8,6 +9,35 @@ final class LandingSuspension {
     private static final double REST_COMPRESSION = 0.45;
 
     private LandingSuspension() {}
+
+    /**
+     * A supported Rapier body can report a vertical velocity between gravity and the balancing spring impulse
+     * even when its position does not change. Measure translation between successive physics steps while
+     * supported. Keep lateral slip and any new vertical impulse observable even before the next step.
+     */
+    static final class SupportedSpeed {
+        private final Vector3d last = new Vector3d();
+        private boolean supported;
+        private double vertical;
+        private double measured;
+
+        double sample(boolean grounded, Vector3dc position, Vector3dc velocity, double seconds) {
+            measured = grounded && supported && seconds > 0
+                    ? last.distanceSquared(position) / (seconds * seconds) : velocity.lengthSquared();
+            supported = grounded;
+            if (grounded) {
+                last.set(position);
+                vertical = velocity.y();
+            }
+            return current(grounded, velocity.x(), velocity.y(), velocity.z());
+        }
+
+        double current(boolean grounded, double x, double y, double z) {
+            if (!grounded || !supported) return x * x + y * y + z * z;
+            double change = y - vertical;
+            return Math.max(measured, x * x + change * change + z * z);
+        }
+    }
 
     static double restCompression(double travel) {
         return REST_COMPRESSION * travel;

@@ -428,19 +428,7 @@ public final class AssemblyHullEditor {
         if (blocks.size() > limit) {
             return Result.rejected(settings, message("hull_too_large", limit));
         }
-        var collisions = new HashSet<BlockPos>();
-        for (var part : parts.design().nodes()) {
-            collisions.addAll(ShipCollisionLayout.rasterize(part.part(), part.pose().origin(), part.pose().rotation()).keySet());
-        }
-        var layout = HullAssembly.build(blocks, BlockPos.ZERO, Vec3.atCenterOf(settings.anchor()), parts, settings.seams(),
-                DimensionType.Y_SIZE, ShipDesign.MAX_ASSEMBLY_NODES, false, faceConnected,
-                (marker, shell, cells, blocked) -> {
-                    for (var pos : cells) {
-                        if (collisions.contains(pos) || !pos.equals(marker) && blocks.containsKey(pos)) {
-                            blocked.add(pos);
-                        }
-                    }
-                });
+        var layout = buildLayout(blocks, Vec3.atCenterOf(settings.anchor()), parts, settings.seams(), false, faceConnected);
         if (layout.design() == null) {
             return Result.rejected(settings, layout.diagnostics());
         }
@@ -507,6 +495,29 @@ public final class AssemblyHullEditor {
             }
         }
         blocks.keySet().retainAll(connected);
+    }
+
+    static HullAssembly.AttachedParts stackParts(Grid lower, PartPose lowerFrame, Grid upper, PartPose upperFrame,
+            Map<BlockPos, BlockState> blocks) {
+        return attachedParts(List.of(new StageSource(lower, lowerFrame, 0), new StageSource(upper, upperFrame, 0)), blocks, null);
+    }
+
+    static HullAssembly.Layout buildLayout(Map<BlockPos, BlockState> blocks, Vec3 selection,
+            HullAssembly.AttachedParts parts, Map<BlockPos, Axis> seams, boolean requireCommand, boolean faceConnected) {
+        var collisions = new HashSet<BlockPos>();
+        for (var part : parts.design().nodes()) {
+            collisions.addAll(ShipCollisionLayout.rasterize(part.part(), part.pose().origin(), part.pose().rotation()).keySet());
+        }
+        return HullAssembly.build(blocks, BlockPos.ZERO, selection, parts, seams,
+                DimensionType.Y_SIZE, requireCommand ? ShipDesign.MAX_HULL_NODES : ShipDesign.MAX_ASSEMBLY_NODES,
+                requireCommand, faceConnected,
+                (marker, shell, cells, blocked) -> {
+                    for (var pos : cells) {
+                        if (collisions.contains(pos) || !pos.equals(marker) && blocks.containsKey(pos)) {
+                            blocked.add(pos);
+                        }
+                    }
+                });
     }
 
     private record StageSource(Grid grid, PartPose frame, int stageOffset) {}

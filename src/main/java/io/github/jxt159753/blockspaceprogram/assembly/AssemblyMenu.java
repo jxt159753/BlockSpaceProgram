@@ -63,6 +63,8 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     private HullAssembly.Target hullTarget;
     @Nullable
     private HullAssembly.Snapshot hullSnapshot;
+    @Nullable private PadStacking stack;
+    @Nullable private Integer stackPlane;
     private Map<BlockPos, Axis> clientFairingSeams = Map.of();
     private boolean hullUpdatePending;
     private final Set<BlockPos> disabledInterstages = new HashSet<>();
@@ -104,23 +106,33 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     }
 
     static void openHull(ServerPlayer player, HullAssembly.Target target, HullAssembly.Snapshot snapshot) {
-        var opened = openWorldMenu(player, (id, inventory, owner) -> {
+        openHull(player, target, snapshot, null);
+    }
+
+    static void openHull(ServerPlayer player, HullAssembly.Target target, HullAssembly.Snapshot snapshot,
+            @Nullable PadStacking stack) {
+        var opened = player.openMenu(new SimpleMenuProvider((id, inventory, owner) -> {
             var menu = new AssemblyMenu(id, inventory, BlockSpaceProgram.HULL_PREVIEW_MENU.get(),
                     ContainerLevelAccess.NULL, null, null, false, 0, 0, 0);
+            menu.stack = stack;
             menu.hullTarget = target;
             menu.hullSnapshot = snapshot;
             menu.setHullDesign(snapshot.design());
             menu.revision = 1;
             return menu;
-        }, false, "hull_preview");
+        }, Component.translatable("assembly.blockspaceprogram.hull_preview")), buffer -> {
+            writeOpenData(buffer, player, false);
+            if (stack != null) buffer.writeVarInt(stack.plane());
+        });
         if (opened.isPresent() && player.containerMenu instanceof AssemblyMenu menu && menu.hullTarget == target) {
-            menu.sync(player, hullExhaustWarning(target, snapshot));
+            menu.sync(player, menu.hullExhaustWarning(target, snapshot));
         }
     }
 
     @Nullable
-    private static Component hullExhaustWarning(HullAssembly.Target target, HullAssembly.Snapshot snapshot) {
-        return ExhaustWarning.blockedHull(snapshot.design(), snapshot.blocks().keySet(), target.start())
+    private Component hullExhaustWarning(HullAssembly.Target target, HullAssembly.Snapshot snapshot) {
+        return ExhaustWarning.blockedHull(snapshot.design(), snapshot.blocks().keySet(),
+                stack == null ? target.start() : BlockPos.ZERO)
                 ? Component.translatable("assembly.blockspaceprogram." + ExhaustWarning.MESSAGE).withStyle(ChatFormatting.GOLD)
                 : null;
     }
@@ -146,7 +158,14 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     }
 
     public static AssemblyMenu hullClient(int id, Inventory inventory, @Nullable RegistryFriendlyByteBuf data) {
-        return client(id, inventory, BlockSpaceProgram.HULL_PREVIEW_MENU.get(), data);
+        var menu = client(id, inventory, BlockSpaceProgram.HULL_PREVIEW_MENU.get(), data);
+        if (data != null && data.isReadable()) menu.stackPlane = data.readVarInt();
+        return menu;
+    }
+
+    @Nullable
+    public Integer stackPlane() {
+        return stackPlane;
     }
 
     private static AssemblyMenu client(int id, Inventory inventory, MenuType<AssemblyMenu> type,
@@ -808,7 +827,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         if (hullTarget == null) {
             return null;
         }
-        var current = HullAssembly.inspect(hullTarget, fairingSeams);
+        var current = stack == null ? HullAssembly.inspect(hullTarget, fairingSeams) : stack.inspect(player, fairingSeams);
         var snapshot = current.snapshot();
         if (!Objects.equals(hullSnapshot, snapshot)) {
             hullSnapshot = snapshot;
@@ -865,7 +884,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         } else {
             seams.put(id, nextSeam);
         }
-        var updated = HullAssembly.inspect(hullTarget, seams);
+        var updated = stack == null ? HullAssembly.inspect(hullTarget, seams) : stack.inspect(player, seams);
         var rebuilt = updated.snapshot();
         var next = rebuilt == null ? null : findFairing(rebuilt.design(), id);
         if (next == null) {
@@ -966,7 +985,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
             return;
         }
         setHullDesign(staged);
-        var error = HullAssembly.assemble(player, hullTarget, snapshot, design);
+        var error = stack == null ? HullAssembly.assemble(player, hullTarget, snapshot, design) : stack.assemble(player, design);
         if (error == null) {
             player.closeContainer();
         } else {
@@ -1027,7 +1046,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
             for (var option : hullSnapshot.interstages()) {
                 var status = interstages.get(option.link());
                 if (option.fallbackBlock() != null && status != null && status.canToggle()) {
-                    fallbacks.put(option.link(), option.fallbackBlock().subtract(hullTarget.start()));
+                    fallbacks.put(option.link(), stack == null ? option.fallbackBlock().subtract(hullTarget.start()) : option.fallbackBlock());
                 }
             }
         }

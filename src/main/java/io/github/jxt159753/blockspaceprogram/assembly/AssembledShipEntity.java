@@ -208,8 +208,15 @@ public final class AssembledShipEntity extends Entity {
     @Nullable
     static AssembledShipEntity spawn(ServerLevel level, ItemStack blueprint, Vec3 origin, OctahedralGroup rotation,
             @Nullable UUID owner) {
+        return spawn(level, blueprint, origin, rotation, owner, ShipPropellantData.EMPTY);
+    }
+
+    @Nullable
+    static AssembledShipEntity spawn(ServerLevel level, ItemStack blueprint, Vec3 origin, OctahedralGroup rotation,
+            @Nullable UUID owner, ShipPropellantData propellant) {
         var ship = new AssembledShipEntity(BlockSpaceProgram.ASSEMBLED_SHIP.get(), level);
         ship.owner = owner;
+        ship.savedPropellant = propellant;
         ship.setBlueprint(blueprint);
         ship.entityData.set(LAUNCH_ROTATION, (byte) rotation.ordinal());
         ship.setPos(origin);
@@ -240,7 +247,7 @@ public final class AssembledShipEntity extends Entity {
             return false;
         }
         try {
-            bindFlight(bodyId == null ? SableShipFlight.launch(this, level, design)
+            bindFlight(bodyId == null ? SableShipFlight.launch(this, level, design, savedPropellant)
                     : SableShipFlight.restore(this, level, design, bodyId, savedPropellant, activeStage()));
             return true;
         } catch (RuntimeException error) {

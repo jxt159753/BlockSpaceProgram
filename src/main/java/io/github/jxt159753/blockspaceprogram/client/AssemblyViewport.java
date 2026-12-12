@@ -79,6 +79,7 @@ final class AssemblyViewport {
     private int selectedDiagnostic;
     private boolean locating;
     private int[] segmentColors = {};
+    private final BitSet recovered = new BitSet();
     private final Map<Integer, List<ShellFace>> shellFaces = new HashMap<>();
     @Nullable private ShipDesign solarLayout;
     private ShipSolarPanel.Preview solar;
@@ -103,11 +104,17 @@ final class AssemblyViewport {
         zoomFactor = Mth.clamp(zoomFactor * (float) Math.pow(1.2, amount), 0.45F, 6.0F);
     }
 
-    void showDesign(ShipDesign design) {
+    void showDesign(ShipDesign design, @Nullable Integer stackPlane) {
         var fairings = HullFairings.groups(design);
         hull = design.hasHull() ? new HullPreview(design, fairings, hull) : null;
         separations = AssemblySeparations.outlines(design, fairings);
         segmentColors = AssemblyColors.segmentColors(design);
+        recovered.clear();
+        if (stackPlane != null) {
+            for (int i = 0; i < design.nodes().size(); i++) {
+                if (design.nodes().get(i).bounds().minY < stackPlane) recovered.set(i);
+            }
+        }
         shellFaces.clear();
         for (int index = 0; index < design.nodes().size(); index++) {
             var node = design.nodes().get(index);
@@ -335,9 +342,11 @@ final class AssemblyViewport {
         var buffers = graphics.bufferSource();
         var tree = design.tree(Set.of());
         boolean articulated = hull != null && !hull.jointArrows().isEmpty();
-        if (view == View.SEGMENTS || focus != null || articulated) {
+        boolean stacking = !recovered.isEmpty() && view == View.APPEARANCE;
+        if (view == View.SEGMENTS || focus != null || articulated || stacking) {
             IntUnaryOperator style = node -> {
-                int color = view == View.SEGMENTS ? segmentColor(node) & 0xFFFFFF
+                int color = stacking ? (recovered.get(node) ? AssemblyColors.RECOVERED : AssemblyColors.BLUEPRINT) & 0xFFFFFF
+                        : view == View.SEGMENTS ? segmentColor(node) & 0xFFFFFF
                         : articulated && hull.moving(node) ? AssemblyColors.JOINT & 0xFFFFFF : 0;
                 return focus != null && !focus.nodes().get(node) ? color | DIMMED_STYLE : color;
             };
@@ -347,6 +356,10 @@ final class AssemblyViewport {
             renderModels(pose, buffers, design, tree, node -> 0, PartMeshRenderer.ViewportPass.NORMAL);
         }
         var legend = new EnumMap<Marker, Integer>(Marker.class);
+        if (stacking) {
+            count(legend, Marker.RECOVERED, recovered.cardinality());
+            count(legend, Marker.BLUEPRINT, tree.size() - recovered.cardinality());
+        }
         if (view == View.SEGMENTS) {
             count(legend, Marker.SEGMENTS, tree.size());
         }
@@ -709,6 +722,8 @@ final class AssemblyViewport {
     enum View { APPEARANCE, SEGMENTS }
 
     enum Marker {
+        RECOVERED("legend_recovered", AssemblyColors.RECOVERED),
+        BLUEPRINT("legend_blueprint", AssemblyColors.BLUEPRINT),
         SEPARATION("hull_separation_faces", AssemblyColors.SEPARATION),
         WING_OVERLAP("legend_wing_overlap", AssemblyColors.WARNING),
         ERROR("legend_errors", AssemblyColors.ERROR),

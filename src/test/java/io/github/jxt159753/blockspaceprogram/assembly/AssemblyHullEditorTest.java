@@ -7,6 +7,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import com.mojang.math.OctahedralGroup;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor.Grid;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor.Operation;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor.Request;
@@ -593,6 +594,114 @@ public class AssemblyHullEditorTest {
         assertEquals("insert_requires_hull", failure(BlueprintInsertion.insert(new Grid(hull), Settings.fromBlueprint(new Grid(hull)),
                 new BlueprintInsertion.Source(parts), new BlueprintInsertion.Request(BlockPos.ZERO, Direction.UP, Direction.DOWN, 0, 1),
                 32, RegistryAccess.EMPTY).error()));
+    }
+
+    @Test
+    public void stackingUsesOnlyTheContactLayersAndFloorsNegativeOffsets() {
+        var origin = BlockPos.ZERO;
+        var lower = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(origin, separator,
+                origin.below(), Blocks.IRON_BLOCK.defaultBlockState(), origin.below().east(), fuelTank));
+        var upper = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(origin, fuelTank, origin.east(), fuelTank,
+                origin.above(), Blocks.STONE.defaultBlockState()));
+        var layout = new StackedAssembly(lower.design(), OctahedralGroup.IDENTITY, upper.design());
+        assertEquals(new BlockPos(-1, 1, 0), layout.offset());
+        var result = layout.inspect(Map.of(), 6);
+        assertNull(result.error());
+        var design = result.snapshot().design();
+        assertTrue(design.isValid());
+        assertTrue(design.nodes().getFirst().isCommandNode());
+        assertEquals(6, design.hullBlockCount());
+        assertEquals(2, design.hullNodeCount());
+        assertTrue(design.links().getFirst().separable());
+        assertEquals("hull_too_large", failure(layout.inspect(Map.of(), 5).error()));
+    }
+
+    @Test
+    public void stackRotatesOnlyTheBoosterAndAcceptsAnUpperDownwardSeparator() {
+        var core = Blocks.IRON_BLOCK.defaultBlockState();
+        var pos = BlockPos.ZERO;
+        var lower = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(pos, core, pos.east(), fuelTank));
+        var down = separator.setValue(BlockStateProperties.FACING, Direction.DOWN);
+        var upper = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(pos, down, pos.above(), core,
+                pos.above().east(), Blocks.STONE.defaultBlockState()));
+        var yaw = PartPose.align(Direction.UP, Direction.EAST, Direction.UP, Direction.SOUTH);
+        var layout = new StackedAssembly(lower.design(), yaw, upper.design());
+        var result = layout.inspect(Map.of(), 12);
+        assertNull(result.error());
+        var design = result.snapshot().design();
+        assertTrue(design.isValid());
+        var grid = new Grid(design);
+        assertEquals(0, grid.owner(layout.offset()));
+        assertEquals(Blocks.STONE.defaultBlockState(), grid.blocks().get(layout.offset().above().east()));
+        assertEquals(fuelTank, grid.blocks().get(layout.offset().below().south()));
+    }
+
+    @Test
+    public void stackRejectsMissingOrUnconnectedMarkers() {
+        var origin = BlockPos.ZERO;
+        var core = Blocks.IRON_BLOCK.defaultBlockState();
+        var upper = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(origin, core));
+        for (var marker : List.of(fuelTank, separator.setValue(BlockStateProperties.FACING, Direction.DOWN))) {
+            var lower = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(origin, marker));
+            var result = new StackedAssembly(lower.design(), OctahedralGroup.IDENTITY, upper.design()).inspect(Map.of(), 8);
+            assertNull(result.snapshot());
+            assertEquals("launch.blockspaceprogram.stack_separator",
+                    ((TranslatableContents) result.error().getContents()).getKey());
+        }
+        var lower = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(origin, fuelTank, origin.east(), fuelTank,
+                origin.east(2), separator));
+        var missed = new StackedAssembly(lower.design(), OctahedralGroup.IDENTITY, upper.design()).inspect(Map.of(), 8);
+        assertNull(missed.snapshot());
+    }
+
+    @Test
+    public void stackRebuildsDefaultStagesAroundAnAttachedUpperEngine() {
+        var origin = BlockPos.ZERO;
+        var lower = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(origin, separator,
+                origin.below(), Blocks.IRON_BLOCK.defaultBlockState()));
+        var upper = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(origin, Blocks.IRON_BLOCK.defaultBlockState()));
+        var booster = withEngine(lower.design(), 0, origin.below(), Direction.DOWN, 4, 2);
+        var payload = withEngine(upper.design(), 0, origin, Direction.DOWN, 4, 3);
+        var stack = new StackedAssembly(booster, OctahedralGroup.IDENTITY, payload);
+        var result = stack.inspect(Map.of(), 32);
+        assertNull(result.error());
+        var design = result.snapshot().design();
+        assertTrue(design.isValid());
+        assertEquals(2, design.partCount());
+        assertEquals(1, design.links().stream().filter(ShipDesign.Link::separable).count());
+        assertEquals(2, design.stageCount());
+        for (var node : design.nodes()) {
+            if (node.part() != null) assertEquals(node.bounds().minY < stack.plane() ? 0 : 1, node.engineStage());
+        }
+    }
+
+    @Test
+    public void stackRemapsOnlyTheRecoveredTanksAndPreservesNewFuel() {
+        var origin = BlockPos.ZERO;
+        var lower = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(origin, separator,
+                origin.below(), Blocks.IRON_BLOCK.defaultBlockState()));
+        var upper = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(origin, Blocks.IRON_BLOCK.defaultBlockState()));
+        var booster = placeOnHull(lower.design(), oneMeterTank(), origin.below(), Direction.DOWN, -1, 1);
+        var payload = placeOnHull(upper.design(), oneMeterTank(), origin, Direction.UP, -1, 1);
+        var stack = new StackedAssembly(booster, OctahedralGroup.IDENTITY, payload);
+        var result = stack.inspect(Map.of(), 32);
+        assertNull(result.error());
+        var design = result.snapshot().design();
+        var saved = new ShipPropellantData(ShipPropellantData.encode(new double[] {0, 11.5}),
+                ShipPropellantData.encode(new double[] {0, 0}));
+        var next = stack.propellant(design, saved);
+        for (int i = 0; i < design.nodes().size(); i++) {
+            var node = design.nodes().get(i);
+            if (node.part() == null) continue;
+            double expected = node.bounds().minY < stack.plane() ? 11.5 : StagePerformance.fuelCapacity(node);
+            assertEquals(expected, next.fuel().getDouble(i), 1e-8);
+        }
+        var amounts = new double[] {0, 0, 1200};
+        StackedAssembly.distribute(amounts, ShipPropellantData.encode(new double[] {500, 120}),
+                new double[][] {{2, 3, 0}, {1, 0, 0}});
+        assertEquals(320, amounts[0], 1e-8);
+        assertEquals(300, amounts[1], 1e-8);
+        assertEquals(1200, amounts[2], 1e-8);
     }
 
     @Test
