@@ -51,10 +51,22 @@ public record ShipJoint(boolean firstIsBase, Direction axis, Vec3 origin, List<B
         return new ShipJoint(firstIsBase, axis, origin, retained, performance, target, speed, controlGroup);
     }
 
-    ShipJoint withSettingsFrom(ShipJoint old, boolean sameBaseSide, boolean sameGeometry) {
+    ShipJoint withSettingsFrom(ShipJoint old, boolean sameBaseSide, boolean sameGeometry, boolean carriage) {
+        if (old.performance.kind() != performance.kind()) {
+            return this;
+        }
         boolean reversed = axis.getAxis() == old.axis.getAxis() && sameBaseSide == (axis == old.axis.getOpposite());
         var profile = sameGeometry ? (reversed ? old.performance.reverse() : old.performance) : performance;
+        double preset = reversed ? -old.target : old.target;
+        // The rails can change while the marker, axis and pivot stay in exactly the same place.
+        if (carriage) {
+            profile = profile.withTravel(performance.min().orElseThrow(), performance.max().orElseThrow(),
+                    performance.defaultTarget());
+            if (old.target == old.performance.defaultTarget()) {
+                preset = performance.defaultTarget();
+            }
+        }
         return new ShipJoint(firstIsBase, axis, origin, blocks, profile,
-                profile.clampTarget(reversed ? -old.target : old.target), Math.min(old.speed, profile.maxSpeed()), old.controlGroup);
+                profile.clampTarget(preset), Math.min(old.speed, profile.maxSpeed()), old.controlGroup);
     }
 }

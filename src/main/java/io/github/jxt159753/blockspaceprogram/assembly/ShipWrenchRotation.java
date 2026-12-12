@@ -22,6 +22,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Property;
 import org.jetbrains.annotations.Nullable;
 
@@ -66,8 +67,9 @@ public final class ShipWrenchRotation {
             if (!original.is(ROTATABLE)) {
                 continue;
             }
-            var requested = original.getBlock() instanceof JointBlock.Hinge && JointBlock.output(original) == direction
-                    ? JointBlock.Hinge.turnAxis(original) : orient(original, direction);
+            var requested = original.getBlock() instanceof JointBlock.Axial
+                    && original.getValue(BlockStateProperties.FACING) == direction
+                    ? JointBlock.Axial.turnAxis(original) : orient(original, direction);
             Failure reason;
             if (requested == null) {
                 reason = Failure.UNSUPPORTED_DIRECTION;

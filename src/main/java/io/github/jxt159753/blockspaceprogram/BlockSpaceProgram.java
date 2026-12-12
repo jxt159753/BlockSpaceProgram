@@ -72,6 +72,7 @@ import io.github.jxt159753.blockspaceprogram.part.PartTooltips;
 import io.github.jxt159753.blockspaceprogram.part.RadioisotopeGeneratorBlock;
 import io.github.jxt159753.blockspaceprogram.part.RcsQuadBlock;
 import io.github.jxt159753.blockspaceprogram.part.SeparatorTankBlock;
+import io.github.jxt159753.blockspaceprogram.part.SlideRailBlock;
 import io.github.jxt159753.blockspaceprogram.part.SolarPanelBlock;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import io.github.jxt159753.blockspaceprogram.sky.SkyNetworking;
@@ -232,6 +233,14 @@ public final class BlockSpaceProgram {
             BlockBehaviour.Properties.of().strength(3.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
     public static final DeferredBlock<JointBlock.Hinge> HINGE = BLOCKS.registerBlock("hinge", JointBlock.Hinge::new,
             BlockBehaviour.Properties.of().strength(3.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
+    public static final DeferredBlock<JointBlock.Strut> TELESCOPIC_STRUT = BLOCKS.registerBlock(
+            "telescopic_strut", JointBlock.Strut::new,
+            BlockBehaviour.Properties.of().strength(3.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
+    public static final DeferredBlock<SlideRailBlock> SLIDE_RAIL = BLOCKS.registerBlock("slide_rail", SlideRailBlock::new,
+            BlockBehaviour.Properties.of().strength(3.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
+    public static final DeferredBlock<JointBlock.Carriage> RAIL_CARRIAGE = BLOCKS.registerBlock(
+            "rail_carriage", JointBlock.Carriage::new,
+            BlockBehaviour.Properties.of().strength(3.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
     public static final DeferredBlock<FairingBaseBlock> FAIRING_BASE = BLOCKS.registerBlock("fairing_base",
             FairingBaseBlock::new, BlockBehaviour.Properties.of().strength(2.0F));
     public static final DeferredBlock<DockingInterfaceBlock> DOCKING_INTERFACE = BLOCKS.registerBlock(
@@ -349,6 +358,9 @@ public final class BlockSpaceProgram {
         registerPartBlockItem(IRIS_HATCH, 2);
         registerPartBlockItem(BEARING, 2);
         registerPartBlockItem(HINGE, 2);
+        registerPartBlockItem(TELESCOPIC_STRUT, 2);
+        registerPartBlockItem(SLIDE_RAIL, 2);
+        registerPartBlockItem(RAIL_CARRIAGE, 2);
         registerPartBlockItem(RADIOISOTOPE_GENERATOR, 2);
         registerPartBlockItem(ASSEMBLY_TABLE, 2);
         registerPartBlockItem(LAUNCH_PAD, 3);
@@ -378,6 +390,9 @@ public final class BlockSpaceProgram {
                     output.accept(SEPARATION_INTERFACE);
                     output.accept(BEARING);
                     output.accept(HINGE);
+                    output.accept(TELESCOPIC_STRUT);
+                    output.accept(SLIDE_RAIL);
+                    output.accept(RAIL_CARRIAGE);
                     output.accept(DOCKING_INTERFACE);
                     output.accept(IRIS_HATCH);
                     output.accept(COMBUSTION_CHAMBER);

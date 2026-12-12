@@ -45,6 +45,16 @@ public record JointPerformance(Kind kind, double maxEffort, double maxSpeed, Opt
     public static final JointPerformance HINGE = new JointPerformance(Kind.ROTARY, 100_000, 30,
             Optional.of(-90.0), Optional.of(90.0), 90, 200);
 
+    public static final JointPerformance STRUT = new JointPerformance(Kind.LINEAR, 50_000, 0.5,
+            Optional.of(0.0), Optional.of(3.0), 3, 200);
+    public static final JointPerformance CARRIAGE = new JointPerformance(Kind.LINEAR, 50_000, 1,
+            Optional.of(0.0), Optional.of(0.0), 0, 200);
+
+    public JointPerformance withTravel(double lower, double upper, double target) {
+        return new JointPerformance(kind, maxEffort, maxSpeed, Optional.of(lower), Optional.of(upper),
+                Math.clamp(target, lower, upper), power);
+    }
+
     private static MapCodec<JointPerformance> codec(Kind kind) {
         return RecordCodecBuilder.<JointPerformance>mapCodec(instance -> instance.group(
                 Codec.doubleRange(Double.MIN_VALUE, Double.MAX_VALUE).fieldOf(kind.effortField)
@@ -77,7 +87,18 @@ public record JointPerformance(Kind kind, double maxEffort, double maxSpeed, Opt
 
     public static JointPerformance lookup(BlockState state) {
         var value = state.getBlockHolder().getData(DATA_MAP);
-        return value != null ? value : state.getBlock() instanceof JointBlock.Hinge ? HINGE : BEARING;
+        var fallback = switch (state.getBlock()) {
+            case JointBlock.Strut ignored -> STRUT;
+            case JointBlock.Carriage ignored -> CARRIAGE;
+            case JointBlock.Hinge ignored -> HINGE;
+            default -> BEARING;
+        };
+        if (value == null || value.kind() != fallback.kind()) {
+            return fallback;
+        }
+        // A strut is fully retracted at assembly. Carriage limits depend on the rails in the finished node.
+        return state.getBlock() instanceof JointBlock.Strut
+                ? value.withTravel(0, Math.max(0, value.max().orElseThrow()), value.defaultTarget()) : value;
     }
 
     public static void register(RegisterDataMapTypesEvent event) {

@@ -781,13 +781,20 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
             if (other == null || owner == other) {
                 return false;
             }
+            boolean carriage = material.state().getBlock() instanceof JointBlock.Carriage;
+            if (carriage) {
+                var rail = other.hull().at(block.relative(normal).subtract(other.hullOrigin()));
+                if (rail == null || !JointBlock.engaged(material.state(), rail.state())) {
+                    return false;
+                }
+            }
             if (owner == first && other == second || owner == second && other == first) {
                 boolean firstOwner = owner == first;
                 var from = (firstOwner ? block : block.relative(normal)).subtract(first.hullOrigin());
                 if (!faces.contains(new CutFace(from, firstOwner ? normal : normal.getOpposite()))) {
                     return false;
                 }
-                hasBase |= firstOwner == joint.firstIsBase();
+                hasBase |= (firstOwner != carriage) == joint.firstIsBase();
             }
         }
         return hasBase;

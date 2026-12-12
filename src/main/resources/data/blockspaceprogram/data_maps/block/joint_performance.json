@@ -15,6 +15,24 @@
       "max": 90,
       "default_target": 90,
       "power": 200
+    },
+    "blockspaceprogram:telescopic_strut": {
+      "kind": "linear",
+      "max_force": 50000,
+      "max_speed": 0.5,
+      "min": 0,
+      "max": 3,
+      "default_target": 3,
+      "power": 200
+    },
+    "blockspaceprogram:rail_carriage": {
+      "kind": "linear",
+      "max_force": 50000,
+      "max_speed": 1,
+      "min": 0,
+      "max": 0,
+      "default_target": 0,
+      "power": 200
     }
   }
 }

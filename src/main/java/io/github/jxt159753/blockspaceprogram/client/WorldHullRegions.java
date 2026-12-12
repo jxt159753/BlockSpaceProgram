@@ -7,8 +7,10 @@ import io.github.jxt159753.blockspaceprogram.assembly.NoseConeAssembly;
 import io.github.jxt159753.blockspaceprogram.assembly.SmoothTankHulls;
 import io.github.jxt159753.blockspaceprogram.part.DockingInterfaceBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
+import io.github.jxt159753.blockspaceprogram.part.JointBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout.Match;
+import io.github.jxt159753.blockspaceprogram.part.SlideRailBlock;
 import io.github.jxt159753.blockspaceprogram.part.SmoothTankLayout.Shell;
 import it.unimi.dsi.fastutil.longs.Long2IntMap;
 import it.unimi.dsi.fastutil.longs.Long2IntMaps;
@@ -106,7 +108,8 @@ final class WorldHullRegions {
         }
         if (fitNoses && (wasNose != isNose || before.getBlock() != after.getBlock()
                 || SmoothTankHulls.isHullBlock(level, pos, before) != SmoothTankHulls.isHullBlock(level, pos, after)
-                || cutNormal(before) != cutNormal(after))) {
+                || cutNormal(before) != cutNormal(after)
+                || before.getBlock() instanceof SlideRailBlock || before.getBlock() instanceof JointBlock.Carriage)) {
             changedCells.add(cell);
         }
         if (search != null && search.checked.contains(cell)) {
