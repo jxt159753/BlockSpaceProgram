@@ -192,7 +192,8 @@ public final class FlightPeripheral implements IPeripheral {
         return commandFlight(computer).engineReading().engines().stream().map(engine -> Map.<String, Object>of(
                 "number", engine.number(), "node", engine.node() + 1, "segment", engine.segment(),
                 "stage", engine.stage() + 1, "status", engine.status().id(), "enabled", engine.setting().enabled(),
-                "limit", engine.setting().limit() / 100.0, "thrust", engine.thrust(), "direction", vector(engine.direction()))).toList();
+                "limit", engine.setting().limit() / 100.0, "thrust", engine.thrust(), "direction", vector(engine.direction()),
+                "gimbal_degrees", engine.gimbalDegrees())).toList();
     }
 
     @LuaFunction(mainThread = true)

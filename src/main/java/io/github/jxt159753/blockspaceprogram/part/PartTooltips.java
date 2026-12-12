@@ -71,6 +71,7 @@ public final class PartTooltips {
 
         if (chamber != null) {
             addStat(tooltip, "thrust", TooltipNumbers.toKilo(chamber.thrust()), 0, "kN");
+            tooltip.add(gimbal(chamber.gimbalDegrees()));
             for (var tier : chamber.tiers()) {
                 tooltip.add(stat("specific_impulse_tier", number(tier.segments(), ""),
                         number(tier.vacuum(), "s"), number(tier.seaLevel(), "s")));
@@ -102,6 +103,10 @@ public final class PartTooltips {
             tooltip.add(stat("solar_panel_length", number(solar.length(), "m")));
             tooltip.add(stat("solar_panel_pressure", number(solar.maxDynamicPressure(), "Pa")));
         }
+    }
+
+    public static Component gimbal(double degrees) {
+        return stat("gimbal", number(degrees, "°"));
     }
 
     public static Component wheelTorque(double value) {

@@ -59,6 +59,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     private static final int CHIP = 15;
     private static final int FAIRING_BUTTON_WIDTH = 23;
     private static final int RCS_CARD_HEIGHT = 78;
+    private static final int GIMBAL_CARD_HEIGHT = 48;
     private static final int POWER_CARD_HEIGHT = 36;
     private static final int STATS = 46;
     private static final int STAGE_STATS_Y = 25;
@@ -131,6 +132,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     private int stageContentHeight;
     private int rcsCardTop;
     private double[] rcsForces = {};
+    private Vector3dc gimbalTorque = new Vector3d();
     @Nullable
     private StageAction dragged;
     private int dragRevision;
@@ -500,6 +502,9 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         if (torque > 0) {
             labels.addAll(font.split(PartTooltips.wheelTorque(torque), maxWidth));
         }
+        int labelMaxWidth = maxWidth;
+        node.engines().stream().mapToDouble(engine -> engine.performance().gimbalDegrees()).distinct()
+                .forEach(angle -> labels.addAll(font.split(PartTooltips.gimbal(angle), labelMaxWidth)));
         int x = LEFT + 5;
         int labelWidth = labels.stream().mapToInt(font::width).max().orElse(0);
         graphics.fill(x - 2, y - 2, x + swatchWidth + labelWidth + 2, y + labels.size() * font.lineHeight + 1, 0xDE131D2B);
@@ -656,9 +661,12 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         cards = updated;
         rcsCardTop = y;
         if (!menu.isWorldAssembly()) {
-            rcsForces = ShipRcs.pureTranslation(design, ShipServerConfig.COMMAND_POD_WHEEL_TORQUE.get());
+            var readings = ShipRcs.launchReadings(design, ShipServerConfig.COMMAND_POD_WHEEL_TORQUE.get());
+            rcsForces = readings.translation();
+            gimbalTorque = readings.gimbalTorque();
         }
         stageContentHeight = y + (rcsForces.length == 0 ? 0 : RCS_CARD_HEIGHT);
+        if (gimbalTorque.lengthSquared() > 0) stageContentHeight += GIMBAL_CARD_HEIGHT + 4;
         stageScroll = Mth.clamp(stageScroll, 0, maxScroll());
     }
 
@@ -773,8 +781,18 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                 y += CHIP;
             }
         }
+        int controlY = viewTop + rcsCardTop - stageScroll;
         if (rcsForces.length != 0) {
-            drawRcs(graphics, viewTop + rcsCardTop - stageScroll, right);
+            drawRcs(graphics, controlY, right);
+            controlY += RCS_CARD_HEIGHT + 4;
+        }
+        if (gimbalTorque.lengthSquared() > 0) {
+            graphics.fill(stageLeft, controlY, right, controlY + GIMBAL_CARD_HEIGHT, 0xFF24354B);
+            graphics.drawString(font, text("gimbal_torque"), stageLeft + 5, controlY + 4, WHITE);
+            for (int axis = 0; axis < 3; axis++) {
+                String label = "XYZ".charAt(axis) + "  " + value(gimbalTorque.get(axis), 1) + " N·m";
+                graphics.drawString(font, label, stageLeft + 5, controlY + 16 + 10 * axis, 0xFFACDDFF);
+            }
         }
         graphics.disableScissor();
         if (maxScroll() > 0) {

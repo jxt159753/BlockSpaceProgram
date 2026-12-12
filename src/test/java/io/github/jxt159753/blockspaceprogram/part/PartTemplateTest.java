@@ -75,7 +75,8 @@ public class PartTemplateTest {
                     {"outlet": {"position": [0.5, 0, 1.5], "face": "down"},
                      "performance": {"thrust": 6000, "vacuum_specific_impulse": 350, "sea_level_specific_impulse": 235}},
                     {"outlet": {"position": [2.5, 0, 1.5], "face": "down"},
-                     "performance": {"thrust": 6000, "vacuum_specific_impulse": 350, "sea_level_specific_impulse": 235},
+                     "performance": {"thrust": 6000, "vacuum_specific_impulse": 350, "sea_level_specific_impulse": 235,
+                                     "gimbal_degrees": 4.5},
                      "electric_power": 500, "exit_area": 2.25}
                   ],
                   "properties": {"mass": 220, "electric_capacity": 4000},
@@ -88,6 +89,8 @@ public class PartTemplateTest {
         assertEquals(2, part.engines().size());
         assertEquals(1, part.engines().getFirst().exitArea(), 0);
         assertEquals(2.25, part.engines().getLast().exitArea(), 0);
+        assertEquals(0, part.engines().getFirst().performance().gimbalDegrees(), 0);
+        assertEquals(4.5, part.engines().getLast().performance().gimbalDegrees(), 0);
         assertEquals(12_000, part.properties().thrust(), 0);
         assertEquals(500, part.properties().electricPower(), 0);
         assertEquals(4_000, part.properties().electricCapacity(), 0);
@@ -108,6 +111,20 @@ public class PartTemplateTest {
             assertEquals(123, buffer.readInt());
         } finally {
             buffer.release();
+        }
+    }
+
+    @Test
+    public void builtinGimbalLimitsAreBakedPerNozzle() throws IOException, URISyntaxException {
+        var limits = Map.of("small_engine", 6, "sea_level_engine", 5, "medium_engine", 5,
+                "vacuum_engine", 3, "large_engine", 4, "ion_engine", 0);
+        for (var entry : limits.entrySet()) {
+            var path = PartTemplate.class.getResource("/data/blockspaceprogram/part_template/" + entry.getKey() + ".json");
+            var part = decode(Files.readString(Path.of(path.toURI()))).createPart().getOrThrow();
+            assertEquals(entry.getKey().equals("large_engine") ? 4 : 1, part.engines().size());
+            for (var engine : part.engines()) {
+                assertEquals(entry.getValue(), engine.performance().gimbalDegrees(), 0);
+            }
         }
     }
 

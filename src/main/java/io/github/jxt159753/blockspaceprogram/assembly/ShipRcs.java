@@ -40,8 +40,8 @@ public final class ShipRcs {
         }
     }
 
-    record Command(List<Firing> firings, Vector3dc wheelTorque) {
-        static final Command IDLE = new Command(List.of(), new Vector3d());
+    record Command(List<Firing> firings, Vector3dc wheelTorque, List<RcsAllocator.Deflection> deflections) {
+        static final Command IDLE = new Command(List.of(), new Vector3d(), List.of());
     }
 
     record Translation(List<RcsAllocator.Jet> jets, double wheelLimit, double mass) {
@@ -98,8 +98,14 @@ public final class ShipRcs {
 
     static Command allocate(List<Firing> limits, Vector3dc center, Vector3dc translation, Vector3dc torque,
             double wheelLimit, double deviceScale) {
-        if (limits.isEmpty() || translation.lengthSquared() == 0 && torque.lengthSquared() <= wheelLimit * wheelLimit) {
-            return new Command(List.of(), RcsAllocator.limit(new Vector3d(torque), wheelLimit));
+        return allocate(limits, center, translation, torque, wheelLimit, deviceScale, List.of());
+    }
+
+    static Command allocate(List<Firing> limits, Vector3dc center, Vector3dc translation, Vector3dc torque,
+            double wheelLimit, double deviceScale, List<RcsAllocator.Actuator> actuators) {
+        if (limits.isEmpty() && actuators.isEmpty()
+                || translation.lengthSquared() == 0 && torque.lengthSquared() <= wheelLimit * wheelLimit) {
+            return new Command(List.of(), RcsAllocator.limit(new Vector3d(torque), wheelLimit), List.of());
         }
         var jets = limits.stream().map(limit -> limit.thruster().jet(center, limit.actualOpening(deviceScale))).toList();
         var force = new Vector3d(translation);
@@ -110,7 +116,7 @@ public final class ShipRcs {
                     ? RcsAllocator.translationThrust(jets, force, wheelLimit, false) : RcsAllocator.availableAlong(jets, force);
             force.mul(fullThrust * opening);
         }
-        var result = RcsAllocator.allocate(jets, force, torque, wheelLimit);
+        var result = RcsAllocator.allocate(jets, force, torque, wheelLimit, actuators, center);
         var firings = new ArrayList<Firing>();
         for (int i = 0; i < result.openings().length; i++) {
             if (result.openings()[i] > 0) {
@@ -118,7 +124,7 @@ public final class ShipRcs {
                 firings.add(new Firing(limit.thruster(), limit.opening() * result.openings()[i]));
             }
         }
-        return new Command(firings, result.wheelTorque());
+        return new Command(firings, result.wheelTorque(), result.deflections());
     }
 
     static List<Thruster> mounts(ShipDesign design, int[] groups) {
@@ -138,12 +144,21 @@ public final class ShipRcs {
         return mounts;
     }
 
+    public record LaunchReadings(double[] translation, Vector3dc gimbalTorque) {}
+
     /** Forces indexed by Direction for a fully supplied launch layout. */
     public static double[] pureTranslation(ShipDesign design, double podTorque) {
+        return launchReadings(design, podTorque).translation();
+    }
+
+    public static LaunchReadings launchReadings(ShipDesign design, double podTorque) {
         int[] groups = StagePerformance.tankGroups(design);
         var mounts = mounts(design, groups);
-        if (mounts.isEmpty()) {
-            return new double[0];
+        boolean steerable = design.nodes().stream().flatMap(node -> node.engines().stream())
+                .anyMatch(engine -> engine.performance().gimbalDegrees() > 0);
+        var gimbal = new Vector3d();
+        if ((mounts.isEmpty() && !steerable) || design.fullMass() <= 0) {
+            return new LaunchReadings(new double[0], gimbal);
         }
         var cells = new LinkedHashMap<BlockPos, ShipCollisionLayout.Cell>();
         var firstMoment = new Vector3d();
@@ -157,6 +172,19 @@ public final class ShipRcs {
             groupFuel[groups[i]] += fuel;
             electric += StagePerformance.electricCapacity(node);
             wheelTorque += node.wheelTorque(podTorque);
+            if (node.shell() != null) {
+                var shell = node.shell();
+                var samples = shell.massSamples();
+                double area = samples.stream().mapToDouble(sample -> sample.weight()).sum();
+                if (area == 0) continue;
+                for (var sample : samples) {
+                    var p = sample.position();
+                    var cell = BlockPos.containing(node.point(new net.minecraft.world.phys.Vec3(p.x(), p.y(), p.z())));
+                    firstMoment.fma(shell.mass() * sample.weight() / area, new Vector3d(cell.getX() + 0.5,
+                            cell.getY() + 0.5, cell.getZ() + 0.5));
+                }
+                continue;
+            }
             if (part == null) {
                 double unassigned = node.hull().unassignedFuelPerBlock(fuel);
                 node.hull().forEach((pos, material) -> {
@@ -173,13 +201,24 @@ public final class ShipRcs {
         cells.forEach((pos, cell) -> firstMoment.fma(cell.mass(), vector(cell.center(pos))));
         var center = firstMoment.div(design.fullMass());
         boolean powered = electric > 0;
+        for (int i = 0; i < groups.length; i++) {
+            if (groupFuel[groups[i]] <= 0) continue;
+            var node = design.nodes().get(i);
+            for (var engine : node.engines()) {
+                if (engine.performance().gimbalDegrees() == 0 || engine.electricPower() > 0 && !powered) continue;
+                var point = vector(node.point(engine.outlet().point()));
+                RcsAllocator.Actuator.gimbal(i, point, vector(node.thrustDirection(engine)), engine.performance().lateralThrust())
+                        .addTorqueLimits(center, gimbal);
+            }
+        }
+        if (mounts.isEmpty()) return new LaunchReadings(new double[0], gimbal);
         var jets = mounts.stream().filter(mount -> mount.supplied(groupFuel, powered)).map(mount -> mount.jet(center)).toList();
         var directions = Direction.values();
         var forces = new double[directions.length];
         for (Direction direction : directions) {
             forces[direction.ordinal()] = RcsAllocator.pureThrust(jets, new Vector3d(direction.step()), wheelTorque);
         }
-        return forces;
+        return new LaunchReadings(forces, gimbal);
     }
 
     private static Vector3d vector(net.minecraft.world.phys.Vec3 point) {

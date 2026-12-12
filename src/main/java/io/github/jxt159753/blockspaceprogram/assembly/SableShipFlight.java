@@ -3490,7 +3490,8 @@ public final class SableShipFlight implements ShipFlightControl {
                 && maneuverTranslation.lengthSquared() > 0) {
             new Quaterniond(orientation).mul(pilotToShip).transformInverse(maneuverTranslation, translation);
         }
-        var steering = new ShipFlightState.Steering(rcsEnabled, center, pilotToShip.transform(translation), wheel, usage, attitude);
+        var steering = new ShipFlightState.Steering(rcsEnabled, center, pilotToShip.transform(translation),
+                wheel, usage, attitude, damp, List.of());
         var burn = state.burn(controls.enginesOn() ? throttle : 0, Math.min(1, pressure), seconds, generation, controlPower, steering,
                 SeatPower.forPassengers(ship, seconds));
         updateProbePower(generation, controlPower);
@@ -3508,8 +3509,9 @@ public final class SableShipFlight implements ShipFlightControl {
 
         boolean lifting = orientation.transform(impulse, new Vector3d()).dot(gravityVector)
                 < -massData.getMass() * gravity * gravity * seconds;
-        impulse.fma(seconds, parachuteForce);
-        moment.fma(seconds, parachuteMoment);
+        // Side forces steer the body but are not a commanded maneuver burn.
+        impulse.add(burn.sideImpulse()).fma(seconds, parachuteForce);
+        moment.add(burn.sideMoment()).fma(seconds, parachuteMoment);
         moment.sub(center.cross(impulse, new Vector3d()));
         impulse.add(burn.rcsImpulse());
         moment.add(burn.rcsMoment().sub(center.cross(burn.rcsImpulse(), new Vector3d()))).add(burn.wheelImpulse());

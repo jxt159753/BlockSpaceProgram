@@ -108,6 +108,7 @@ flight.releaseControl()
 | `status` | `working`、`off`、`waiting`、`no_fuel`、`no_power` 或 `damaged` |
 | `enabled`、`limit` | 单台开关与当前上限。上限用 0–1 的比例表示 |
 | `thrust`、`direction` | 额定推力，单位为 N。方向是船体坐标中的单位向量，含 `x`、`y`、`z` |
+| `gimbal_degrees` | 该喷口的摆角上限，单位为度。0 表示固定喷口 |
 
 对接后，在飞船面板确认主船的各段号。把下面的程序保存为 `aux_thrust`，将主船的段号作为参数传入，例如 `aux_thrust 1 5`。程序读取当前编号，逐台关闭主船的发动机。副船已点火且打开的发动机可继续使用。 [发动机控制](flight.md#发动机控制)
 

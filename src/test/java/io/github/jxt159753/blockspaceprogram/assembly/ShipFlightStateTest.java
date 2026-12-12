@@ -284,6 +284,88 @@ public class ShipFlightStateTest {
     }
 
     @Test
+    public void assemblyShowsFullThrustGimbalMomentWithoutChangingAxialThrust() {
+        var design = gimbalDesign(0);
+        var readings = ShipRcs.launchReadings(design, 0);
+        double expected = 0.5 * 1_000 * Math.sin(Math.toRadians(5));
+        assertEquals(expected, readings.gimbalTorque().x(), 1e-6);
+        assertEquals(expected, readings.gimbalTorque().z(), 1e-6);
+        assertEquals(0, readings.gimbalTorque().y(), 1e-6);
+        assertEquals(0, readings.translation().length);
+        assertEquals(1_000, StagePerformance.calculate(design).getFirst().thrust().y(), 0);
+    }
+
+    @Test
+    public void gimbalFollowsActualThrottleAndEngineStateWithRcsOff() {
+        var center = new Vector3d(0.5, 8, 0.5);
+        var design = gimbalDesign(0);
+        var state = new ShipFlightState(design, ShipPropellantData.EMPTY, bits(), 0);
+        var settings = state.engineReading(true, 0, 160, 9.8, center, new Quaterniond(), AttitudeRateController.JetTorque.NONE);
+        assertEquals(5, settings.engines().getFirst().gimbalDegrees(), 0);
+        var steering = steering(state, center, PITCH_DOWN, false, AttitudeMode.MANUAL, new Vector3d(), 400_000);
+        for (double throttle : new double[]{1, 0.25, 0, 0.75}) {
+            var burn = state.burn(throttle, 0, STEP, 0, 0, steering);
+            assertGimbal(burn, center, throttle);
+        }
+        assertTrue(state.configureEngines(settings.layout(), List.of(new Change(Target.ENGINE, 1, true, 40))));
+        assertGimbal(state.burn(0.5, 0, STEP, 0, 0, steering), center, 0.2);
+        assertTrue(state.configureEngines(settings.layout(), List.of(new Change(Target.ENGINE, 1, false, null))));
+        assertGimbal(state.burn(1, 0, STEP, 0, 0, steering), center, 0);
+        var damaged = new ShipFlightState(design, ShipPropellantData.EMPTY, bits(0), 0);
+        assertGimbal(damaged.burn(1, 0, STEP, 0, 0, steering), center, 0);
+        var waiting = new ShipFlightState(design, ShipPropellantData.EMPTY, bits(), -1);
+        assertGimbal(waiting.burn(1, 0, STEP, 0, 0, steering), center, 0);
+    }
+
+    @Test
+    public void gimbalStopsWithFuelFlowAndScalesWithElectricThrust() {
+        var center = new Vector3d(0.5, 8, 0.5);
+        var electric = quadFlight(gimbalDesign(100), 0);
+        var steering = steering(electric, center, PITCH_DOWN, false, AttitudeMode.MANUAL, new Vector3d(), 400_000);
+        assertGimbal(electric.burn(1, 0, STEP, 0, 0, steering), center, 0);
+        assertGimbal(electric.burn(1, 0, STEP, 30, 0, steering), center, 0.3);
+        var fuel = ShipPropellantData.encode(new double[]{StagePerformance.fuelFlow(1_000, 250) * STEP / 2});
+        var almostEmpty = new ShipFlightState(gimbalDesign(0),
+                new ShipPropellantData(fuel, ShipPropellantData.EMPTY.electric()), bits(), 0);
+        assertGimbal(almostEmpty.burn(1, 0, STEP, 0, 0, steering), center, 0.5);
+        assertGimbal(almostEmpty.burn(1, 0, STEP, 0, 0, steering), center, 0);
+    }
+
+    @Test
+    public void aerodynamicControlRequiresNeitherThrottleNorPowerButUnattendedDampingUsesWheelsOnly() {
+        var state = quadFlight(quadDesign(0, 0, 0), 0);
+        var command = steering(state, QUAD_CENTER, PITCH_DOWN, false, AttitudeMode.MANUAL, new Vector3d(), 400_000);
+        var actuator = RcsAllocator.Actuator.single(0, QUAD_CENTER.add(0, 2, 0, new Vector3d()), new Vector3d(0, 0, 100));
+        for (boolean damp : new boolean[]{false, true}) {
+            var steering = new ShipFlightState.Steering(false, command.center(), command.translation(),
+                    command.wheel(), command.usage(), command.acceleration(), damp, List.of(actuator));
+            var burn = state.burn(0, 0, STEP, 0, 0, steering);
+            assertEquals(damp ? 0 : STEP * 100, burn.sideImpulse().z(), IMPULSE_EPSILON);
+            assertEquals(0, burn.rcsImpulse().length(), 0);
+            assertEquals(0, burn.wheelImpulse().length(), 0);
+            assertEquals(100, state.remainingFuel(), 0);
+        }
+    }
+
+    private static ShipDesign gimbalDesign(double power) {
+        var engine = new PartEngine(outlet(Direction.DOWN), new EnginePerformance(1_000, 250, 200, 5), power);
+        return new ShipDesign(List.of(node(0, 0, List.of(engine), List.of())), List.of(), 1);
+    }
+
+    private static void assertGimbal(ShipFlightState.Burn burn, Vector3dc center, double opening) {
+        double axial = 1_000 * STEP * opening;
+        double side = axial * Math.sin(Math.toRadians(5));
+        assertEquals(axial, burn.impulse().y(), IMPULSE_EPSILON);
+        assertEquals(0, burn.rcsImpulse().length(), 0);
+        assertEquals(0, burn.wheelImpulse().length(), 0);
+        assertEquals(-side, burn.sideImpulse().z(), IMPULSE_EPSILON);
+        var moment = burn.sideMoment().sub(center.cross(burn.sideImpulse(), new Vector3d()));
+        assertEquals(8 * side, moment.x(), IMPULSE_EPSILON);
+        assertEquals(0, moment.y(), IMPULSE_EPSILON);
+        assertEquals(0, moment.z(), IMPULSE_EPSILON);
+    }
+
+    @Test
     public void partialGenerationSharesSteeringAndFullGenerationRestoresWheelPriority() {
         var design = quadDesign(4_000, 200, 0);
         var state = quadFlight(design, 0);

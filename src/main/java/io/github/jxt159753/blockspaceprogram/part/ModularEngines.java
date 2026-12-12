@@ -135,7 +135,9 @@ public final class ModularEngines {
             if (profile != null) {
                 var center = EnginePerformance.outletCenter(outlets);
                 var outlet = new PartEngine.Outlet(new Vec3(center.x, center.y, center.z), facing);
-                engines.add(new PartEngine(outlet, profile.rating(count, attached.size()),
+                double gimbal = attached.values().stream().map(profiles)
+                        .mapToDouble(chamber -> chamber == null ? 0 : chamber.gimbalDegrees()).min().orElse(0);
+                engines.add(new PartEngine(outlet, profile.rating(count, attached.size(), gimbal),
                         profile.electricPower() * attached.size(), exitArea));
             }
         }
@@ -164,7 +166,11 @@ public final class ModularEngines {
         ).apply(instance, Tier::new));
     }
 
-    record Chamber(double thrust, double electricPower, List<Tier> tiers) {
+    record Chamber(double thrust, double electricPower, List<Tier> tiers, double gimbalDegrees) {
+        Chamber(double thrust, double electricPower, List<Tier> tiers) {
+            this(thrust, electricPower, tiers, 0);
+        }
+
         private static final Codec<List<Tier>> TIERS = Tier.CODEC.listOf().validate(tiers -> {
             if (tiers.isEmpty() || tiers.getFirst().segments() != 1) {
                 return DataResult.error(() -> "The first nozzle tier must start at one segment");
@@ -180,10 +186,11 @@ public final class ModularEngines {
         private static final Codec<Chamber> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 PartEngine.POSITIVE.fieldOf("thrust").forGetter(Chamber::thrust),
                 PartEngine.NON_NEGATIVE.optionalFieldOf("electric_power", 0.0).forGetter(Chamber::electricPower),
-                TIERS.fieldOf("tiers").forGetter(Chamber::tiers)
+                TIERS.fieldOf("tiers").forGetter(Chamber::tiers),
+                PartEngine.GIMBAL_DEGREES.optionalFieldOf("gimbal_degrees", 0.0).forGetter(Chamber::gimbalDegrees)
         ).apply(instance, Chamber::new));
 
-        EnginePerformance rating(int segments, int chamberCount) {
+        EnginePerformance rating(int segments, int chamberCount, double gimbal) {
             Tier selected = tiers.getFirst();
             for (Tier tier : tiers) {
                 if (tier.segments() > segments) {
@@ -191,7 +198,7 @@ public final class ModularEngines {
                 }
                 selected = tier;
             }
-            return new EnginePerformance(thrust * chamberCount, selected.vacuum(), selected.seaLevel());
+            return new EnginePerformance(thrust * chamberCount, selected.vacuum(), selected.seaLevel(), gimbal);
         }
     }
 }
