@@ -351,7 +351,7 @@ public final class BlockSpaceProgram {
         registerPartBlockItem(HINGE, 2);
         registerPartBlockItem(RADIOISOTOPE_GENERATOR, 2);
         registerPartBlockItem(ASSEMBLY_TABLE, 2);
-        registerPartBlockItem(LAUNCH_PAD, 2);
+        registerPartBlockItem(LAUNCH_PAD, 3);
         registerPartBlockItem(LANDING_TARGET, 2);
         registerPartBlockItem(FLIGHT_TERMINAL, 2);
         registerPartBlockItem(COMBUSTION_CHAMBER, 2);

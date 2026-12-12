@@ -137,9 +137,12 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     private StageAction dragged;
     private int dragRevision;
 
+    private final AssemblyViewport.View previousView = AssemblyViewport.view();
+
     AssemblyScreen(AssemblyMenu menu, Inventory inventory, Component title) {
         super(title);
         this.menu = menu;
+        if (menu.stackPlane() != null) AssemblyViewport.setView(AssemblyViewport.View.APPEARANCE);
     }
 
     @Override
@@ -180,7 +183,8 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         canToggleInterstages = (menu.isHullPreview() || canEditHull) && connection != null
                 && NetworkRegistry.hasChannel(connection, AssemblyNetworking.ToggleInterstage.TYPE.id());
         if (menu.isWorldAssembly()) {
-            assemble = button(LEFT, height - LEFT - 20, viewWidth, "world_assemble", "world_assemble_tip",
+            assemble = button(LEFT, height - LEFT - 20, viewWidth, "world_assemble",
+                    menu.stackPlane() == null ? "world_assemble_tip" : "stack_assemble_tip",
                     this::assemble);
             assemble.active = !menu.design().nodes().isEmpty();
             return;
@@ -415,7 +419,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
 
     private void refreshHull(ShipDesign design) {
         if (hullRevision != menu.revision()) {
-            viewport.showDesign(design);
+            viewport.showDesign(design, menu.stackPlane());
             hullRevision = menu.revision();
         }
         var entries = menu.diagnostics();
@@ -1286,6 +1290,12 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
 
     private boolean overStageButton(double x) {
         return x >= stageButtonLeft() && x < width - LEFT - 3;
+    }
+
+    @Override
+    public void removed() {
+        if (menu.stackPlane() != null) AssemblyViewport.setView(previousView);
+        super.removed();
     }
 
     @Override

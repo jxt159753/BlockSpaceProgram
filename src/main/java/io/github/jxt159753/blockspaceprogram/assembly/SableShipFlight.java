@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import com.mojang.logging.LogUtils;
+import com.mojang.math.OctahedralGroup;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.physics.mass.MassTracker;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
@@ -52,6 +53,7 @@ import java.util.function.ToLongFunction;
 import java.util.function.UnaryOperator;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.SectionPos;
@@ -169,6 +171,7 @@ public final class SableShipFlight implements ShipFlightControl {
     private boolean outOfWorld;
     @Nullable private Dismount dismount;
     @Nullable private ServerPlayer handoffPilot;
+    private final LandingSuspension.SupportedSpeed supportSpeed = new LandingSuspension.SupportedSpeed();
     private double settledSeconds;
     private final Map<UUID, Long> disassemblyConfirmations = new HashMap<>();
     @Nullable private ShipWrenchCarry wrenchCarry;
@@ -368,11 +371,12 @@ public final class SableShipFlight implements ShipFlightControl {
         }
     }
 
-    static SableShipFlight launch(AssembledShipEntity ship, ServerLevel level, ShipDesign design) {
+    static SableShipFlight launch(AssembledShipEntity ship, ServerLevel level, ShipDesign design,
+            ShipPropellantData propellant) {
         if (design.nodes().stream().noneMatch(node -> node.dryMass() > 0)) {
             throw new IllegalArgumentException("A flying ship needs positive dry mass");
         }
-        var state = new ShipFlightState(design, ShipPropellantData.EMPTY, new BitSet(), ShipFlightState.initialStage(design),
+        var state = new ShipFlightState(design, propellant, new BitSet(), ShipFlightState.initialStage(design),
                 ship.dockingState(), ShipLandingLegs.nodes(design));
         var origin = new Vector3d(ship.getX(), ship.getY(), ship.getZ());
         var rotation = new Quaterniond(PartPose.orientation(ship.launchRotation())).normalize();
@@ -421,14 +425,68 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     static boolean obstructs(Level level, AABB bounds) {
+        return obstructs(level, bounds, null);
+    }
+
+    static boolean obstructs(Level level, AABB bounds, @Nullable AssembledShipEntity replaced) {
+        var ignored = replaced == null ? null : replaced.activeFlight();
         var wrapping = WorldWrapping.in(level);
         for (var subLevel : Sable.HELPER.getAllIntersecting(level, new BoundingBox3d(bounds))) {
+            if (ignored != null && subLevel == ignored.body.subLevel()) continue;
             if (!subLevel.isRemoved() && wrapping.nearestCopy(bounds.getCenter(), subLevel.boundingBox().toMojang())
                     .intersects(bounds)) {
                 return true;
             }
         }
         return false;
+    }
+
+    static List<AssembledShipEntity> onLaunchPads(ServerLevel level, Set<BlockPos> pads) {
+        var flights = LEVELS.get(level);
+        if (flights == null) return List.of();
+        var wrapping = WorldWrapping.in(level);
+        return flights.active.values().stream().filter(flight -> flight.isActive() && !flight.ship.isBenchmark()
+                && flight.touchesLaunchPad(pads, wrapping)).map(flight -> flight.ship).limit(2).toList();
+    }
+
+    private boolean touchesLaunchPad(Set<BlockPos> pads, WorldWrapping.XAxis wrapping) {
+        if (landingGear.hasGroundContact(body, state, false, pos -> pads.contains(wrapping.fold(pos)))) return true;
+        var pose = body.subLevel().logicalPose();
+        var origin = pose.transformPosition(vector(plotPosition()));
+        return GroundContact.supported(state.collisionBoxes(), origin, pose.orientation(), feet -> {
+            var boxes = new ArrayList<GroundContact.Box>();
+            for (var cell : BlockPos.betweenClosed(BlockPos.containing(feet.minX(), feet.minY(), feet.minZ()),
+                    BlockPos.containing(feet.maxX(), feet.maxY(), feet.maxZ()))) {
+                if (pads.contains(wrapping.fold(cell))) boxes.add(contactBox(new AABB(cell)));
+            }
+            return boxes;
+        });
+    }
+
+    BlockPos stackOrigin() {
+        return BlockPos.containing(worldPoint(Vec3.ZERO).add(0.5, 0.5, 0.5));
+    }
+
+    @Nullable
+    OctahedralGroup stackRotation() {
+        return PartPose.nearestRotation(shipOrientation(), DISASSEMBLY_ANGLE);
+    }
+
+    @Nullable
+    Component stackRejection(ServerPlayer player) {
+        var rejection = stationaryWrenchRejection(player);
+        if (rejection != null) return ShipDisassembly.message(rejection.disassemblyKey);
+        if (!landed) return PadStacking.message("stack_landed");
+        var rotation = stackRotation();
+        if (rotation == null || rotation.rotate(Direction.UP) != ship.launchRotation().rotate(Direction.UP)) {
+            return PadStacking.message("stack_upright");
+        }
+        if (ship.hasSeatedPlayers() || controls.remote() != null || aligningPorts != null || softCapture != null
+                || ship.design().links().stream().anyMatch(ShipDesign.Link::docking)) {
+            return PadStacking.message("stack_busy");
+        }
+        if (!state.damagedParts().isEmpty()) return PadStacking.message("stack_damaged");
+        return null;
     }
 
     static SableShipFlight restore(AssembledShipEntity ship, ServerLevel level, ShipDesign design, UUID bodyId,
@@ -676,7 +734,7 @@ public final class SableShipFlight implements ShipFlightControl {
             return false;
         }
         var motion = motion();
-        return stationary(motion.velocity().lengthSqr(), motion.angularVelocity().lengthSqr());
+        return stationary(motion);
     }
 
     public static void freezeOrbitalPhysics(ServerLevel level, boolean freeze) {
@@ -1355,7 +1413,7 @@ public final class SableShipFlight implements ShipFlightControl {
             return StationaryWrenchRejection.MOVING;
         }
         Motion motion = motion();
-        return stationary(motion.velocity().lengthSqr(), motion.angularVelocity().lengthSqr())
+        return stationary(motion)
                 ? null : StationaryWrenchRejection.MOVING;
     }
 
@@ -1378,6 +1436,12 @@ public final class SableShipFlight implements ShipFlightControl {
 
     private boolean stagePending() {
         return stageRequested || staging || pilotInput.stagePending();
+    }
+
+    private boolean stationary(Motion motion) {
+        var velocity = motion.velocity();
+        return stationary(supportSpeed.current(landingGear.grounded(), velocity.x, velocity.y, velocity.z),
+                motion.angularVelocity().lengthSqr());
     }
 
     private static boolean stationary(double speedSquared, double spinSquared) {
@@ -3413,7 +3477,8 @@ public final class SableShipFlight implements ShipFlightControl {
         double gravity = gravityVector.length();
         double mass = subLevel.getMassTracker().getMass();
         var angularVelocity = pipeline.getAngularVelocity(subLevel, new Vector3d());
-        settledSeconds = stationary(linearVelocity.lengthSquared(), angularVelocity.lengthSquared())
+        double speedSquared = supportSpeed.sample(landingGear.grounded(), pose.position(), linearVelocity, seconds);
+        settledSeconds = stationary(speedSquared, angularVelocity.lengthSquared())
                 ? Math.min(1, settledSeconds + seconds) : 0;
         if (wrenchCarry != null) {
             state.charge(generation, seconds);
