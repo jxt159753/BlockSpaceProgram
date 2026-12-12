@@ -1,6 +1,12 @@
 {
   "guide.blockspaceprogram.name": "方块太空计划新手手册",
   "guide.blockspaceprogram.landing_text": "从「新手训练」第一章$(l:start)开始$(/l)读起。卡住时查「常见问题」。第一次玩太空类游戏？先读「航天基础」的前 5 节。",
+  "block.blockspaceprogram.iris_hatch": "光圈舱门",
+  "tooltip.blockspaceprogram.iris_hatch": "封闭船体或墙上的通道。",
+  "tooltip.blockspaceprogram.iris_hatch.usage.1": "将同轴的舱门铺成 1×1、2×2 或 3×3 的实心方阵。",
+  "tooltip.blockspaceprogram.iris_hatch.usage.2": "空手右击开关整扇门，也可向任一格输入红石信号。",
+  "subtitles.blockspaceprogram.iris_open": "光圈舱门开启",
+  "subtitles.blockspaceprogram.iris_close": "光圈舱门关闭",
   "block.blockspaceprogram.bearing": "轴承",
   "block.blockspaceprogram.hinge": "铰链",
   "tooltip.blockspaceprogram.bearing": "沿输出面的法向建立转动连接。",

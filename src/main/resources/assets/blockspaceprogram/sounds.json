@@ -1,4 +1,12 @@
 {
+  "block.iris_hatch.open": {
+    "subtitle": "subtitles.blockspaceprogram.iris_open",
+    "sounds": ["blockspaceprogram:ship/iris_hatch/open"]
+  },
+  "block.iris_hatch.close": {
+    "subtitle": "subtitles.blockspaceprogram.iris_close",
+    "sounds": ["blockspaceprogram:ship/iris_hatch/close"]
+  },
   "ship.engine.chemical": {
     "subtitle": "subtitles.blockspaceprogram.ship_engine_chemical",
     "sounds": ["blockspaceprogram:ship/engine/chemical"]

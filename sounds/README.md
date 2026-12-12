@@ -18,3 +18,5 @@
 | `explosion.ogg` | 原创脚本合成 | BlockSpaceProgram（Codex 合成） | PolyForm Perimeter 1.0.1 | 将瞬时爆响与衰减的低频轰鸣混合，末尾淡出，再编码。 |
 
 循环素材的振荡器以整周期采样，噪声滤波在编码前跨首尾连续运行。
+
+光圈舱门的 `ship/iris_hatch/open.ogg` 和 `close.ogg` 由 `generate.py` 中的 `hatch` 原创合成。电机扫频叠加减速棘轮噪声，首尾加入门锁冲击声。两段均为单声道 32 kHz Vorbis，各 0.59 秒，无外部采样。

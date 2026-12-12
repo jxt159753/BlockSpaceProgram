@@ -39,6 +39,7 @@ import io.github.jxt159753.blockspaceprogram.facility.FacilityLevels;
 import io.github.jxt159753.blockspaceprogram.facility.FacilityOwnerResolver;
 import io.github.jxt159753.blockspaceprogram.orbit.BenchmarkNetworking;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalNetworking;
+import io.github.jxt159753.blockspaceprogram.part.IrisHatchBlock;
 import io.github.jxt159753.blockspaceprogram.part.BatteryBlock;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
 import io.github.jxt159753.blockspaceprogram.part.CombustionChamberBlock;
@@ -211,6 +212,15 @@ public final class BlockSpaceProgram {
             BLOCK_ENTITIES.register("flight_terminal",
                     () -> BlockEntityType.Builder.of(FlightTerminalBlockEntity::new, FLIGHT_TERMINAL.get()).build(null));
     public static final DeferredBlock<PartConnectorBlock> SEPARATION_INTERFACE = registerConnector("separation_interface", PartConnector.Kind.SEPARATION);
+    public static final DeferredBlock<IrisHatchBlock> IRIS_HATCH = BLOCKS.registerBlock("iris_hatch", IrisHatchBlock::new,
+            BlockBehaviour.Properties.of().strength(3.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<IrisHatchBlock.Tile>> IRIS_HATCH_ENTITY =
+            BLOCK_ENTITIES.register("iris_hatch",
+                    () -> BlockEntityType.Builder.of(IrisHatchBlock.Tile::new, IRIS_HATCH.get()).build(null));
+    public static final DeferredHolder<SoundEvent, SoundEvent> IRIS_OPEN =
+            SOUNDS.register("block.iris_hatch.open", SoundEvent::createVariableRangeEvent);
+    public static final DeferredHolder<SoundEvent, SoundEvent> IRIS_CLOSE =
+            SOUNDS.register("block.iris_hatch.close", SoundEvent::createVariableRangeEvent);
     public static final DeferredBlock<JointBlock> BEARING = BLOCKS.registerBlock("bearing", JointBlock::new,
             BlockBehaviour.Properties.of().strength(3.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
     public static final DeferredBlock<JointBlock.Hinge> HINGE = BLOCKS.registerBlock("hinge", JointBlock.Hinge::new,
@@ -316,6 +326,7 @@ public final class BlockSpaceProgram {
         registerPartBlockItem(PROBE_CORE, 4);
         registerPartBlockItem(BATTERY, 2);
         registerPartBlockItem(SOLAR_PANEL, 2);
+        registerPartBlockItem(IRIS_HATCH, 2);
         registerPartBlockItem(BEARING, 2);
         registerPartBlockItem(HINGE, 2);
         registerPartBlockItem(RADIOISOTOPE_GENERATOR, 2);
@@ -346,6 +357,7 @@ public final class BlockSpaceProgram {
                     output.accept(BEARING);
                     output.accept(HINGE);
                     output.accept(DOCKING_INTERFACE);
+                    output.accept(IRIS_HATCH);
                     output.accept(COMBUSTION_CHAMBER);
                     output.accept(NOZZLE_SEGMENT);
                     output.accept(PARACHUTE);

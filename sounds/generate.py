@@ -105,6 +105,14 @@ def solar_break(t, metal, glass):
     return hinge + scatter * (0.27 * glass + 0.12 * sine(1717, t))
 
 
+def hatch(t, gear, metal, closing):
+    tone = 385 - 212 * t if closing else 205 + 140 * t
+    motor = attack(t, 0.018) * attack(max(0, 0.47 - t), 0.11)
+    ratchet = 0.6 + 0.4 * sine(36 - 26 * t, t)
+    latch = strike(t, 35) + strike(t - 0.445, 30) * (1.3 if closing else 0.75)
+    return motor * (0.25 * sine(tone, t) + 0.34 * ratchet * gear) + latch * (0.53 * metal + 0.4 * sine(155, t))
+
+
 def explosion(t, bass, blast, crackle):
     shock = strike(t, 23) * (0.47 * blast + 0.38 * crackle)
     tail = attack(t, 0.025) * math.exp(-3.8 * t)
@@ -151,6 +159,10 @@ def main():
         ("solar_panel/retract", 3.08, 46902, [(76, 1100), (570, 3900)],
          lambda t, gear, latch: solar_motor(t, gear, latch, True), False, 0.63),
         ("solar_panel/break", 0.44, 46903, [(120, 2100), (1300, 7800)], solar_break, False, 0.81),
+        ("iris_hatch/open", 0.59, 53101, [(170, 1700), (730, 4800)],
+         lambda t, gear, metal: hatch(t, gear, metal, False), False, 0.73),
+        ("iris_hatch/close", 0.59, 53102, [(170, 1500), (730, 4800)],
+         lambda t, gear, metal: hatch(t, gear, metal, True), False, 0.78),
         ("explosion", 1.64, 18609, [(18, 155), (120, 720), (570, 4050)], explosion, False, 0.94),
     ]
     for name, *parameters in clips:

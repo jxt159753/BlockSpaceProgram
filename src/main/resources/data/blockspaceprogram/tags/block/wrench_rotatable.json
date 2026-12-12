@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
+    "blockspaceprogram:iris_hatch",
     "blockspaceprogram:command_seat",
     "blockspaceprogram:battery",
     "blockspaceprogram:solar_panel",

@@ -1,4 +1,10 @@
 {
+  "block.blockspaceprogram.iris_hatch": "光圈艙門",
+  "tooltip.blockspaceprogram.iris_hatch": "封閉船體或牆上的通道。",
+  "tooltip.blockspaceprogram.iris_hatch.usage.1": "將同軸的艙門鋪成 1×1、2×2 或 3×3 的實心方陣。",
+  "tooltip.blockspaceprogram.iris_hatch.usage.2": "空手右鍵開關整扇門，也可向任一格輸入紅石訊號。",
+  "subtitles.blockspaceprogram.iris_open": "光圈艙門開啟",
+  "subtitles.blockspaceprogram.iris_close": "光圈艙門關閉",
   "block.blockspaceprogram.bearing": "軸承",
   "block.blockspaceprogram.hinge": "鉸鏈",
   "tooltip.blockspaceprogram.bearing": "沿輸出面的法向建立轉動連接。",

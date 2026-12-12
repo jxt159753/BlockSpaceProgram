@@ -7,6 +7,7 @@ import io.github.jxt159753.blockspaceprogram.client.LoadedSurface;
 import io.github.jxt159753.blockspaceprogram.client.PlanetSkyClient;
 import io.github.jxt159753.blockspaceprogram.client.ShipWrenchClient;
 import io.github.jxt159753.blockspaceprogram.client.WorldHullShells;
+import io.github.jxt159753.blockspaceprogram.part.IrisHatchBlock;
 import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
 import io.github.jxt159753.blockspaceprogram.part.NozzleSegmentBlock;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -51,7 +52,8 @@ abstract class ClientLevelMixin implements LevelTimeAccess {
         if (!bsp$crossesSecondNeighbor(x) && !bsp$crossesSecondNeighbor(y) && !bsp$crossesSecondNeighbor(z)) {
             return;
         }
-        if (oldState.getBlock() instanceof NozzleSegmentBlock || newState.getBlock() instanceof NozzleSegmentBlock
+        if (oldState.getBlock() instanceof IrisHatchBlock || newState.getBlock() instanceof IrisHatchBlock
+                || oldState.getBlock() instanceof NozzleSegmentBlock || newState.getBlock() instanceof NozzleSegmentBlock
                 || ModularEngines.isChamber(oldState) || ModularEngines.isChamber(newState)) {
             // Vanilla and Sodium pad block ranges differently. Mark the affected sections directly.
             for (int sx = (x - 2) >> 4; sx <= (x + 2) >> 4; sx++) {

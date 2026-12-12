@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "blockspaceprogram:block/iris_frame",
+    "up": "blockspaceprogram:block/iris_frame",
+    "down": "blockspaceprogram:block/iris_frame",
+    "north": "blockspaceprogram:block/iris_hatch",
+    "south": "blockspaceprogram:block/iris_hatch",
+    "east": "blockspaceprogram:block/iris_frame",
+    "west": "blockspaceprogram:block/iris_frame"
+  }
+}

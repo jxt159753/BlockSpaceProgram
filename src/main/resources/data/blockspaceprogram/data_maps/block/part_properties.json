@@ -66,6 +66,10 @@
     "blockspaceprogram:separation_interface": {
       "heat_resistance": 800.0
     },
+    "blockspaceprogram:iris_hatch": {
+      "mass": 25.0,
+      "heat_resistance": 800.0
+    },
     "blockspaceprogram:bearing": {
       "mass": 300.0
     },

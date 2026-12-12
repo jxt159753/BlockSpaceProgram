@@ -1,6 +1,12 @@
 {
   "guide.blockspaceprogram.name": "Spaceflight Guide",
   "guide.blockspaceprogram.landing_text": "Open Beginner Training and read $(l:start)Getting Started$(/l) first. If you get stuck, check Troubleshooting. New to spaceflight games? Read the first five entries in Spaceflight Basics.",
+  "block.blockspaceprogram.iris_hatch": "Iris Hatch",
+  "tooltip.blockspaceprogram.iris_hatch": "Closes a passage in a hull or a wall.",
+  "tooltip.blockspaceprogram.iris_hatch.usage.1": "Place a solid 1×1, 2×2 or 3×3 square with all hatches facing the same axis.",
+  "tooltip.blockspaceprogram.iris_hatch.usage.2": "Right-click with an empty hand or power any cell with redstone.",
+  "subtitles.blockspaceprogram.iris_open": "Iris hatch opens",
+  "subtitles.blockspaceprogram.iris_close": "Iris hatch closes",
   "block.blockspaceprogram.bearing": "Bearing",
   "block.blockspaceprogram.hinge": "Hinge",
   "tooltip.blockspaceprogram.bearing": "Forms a rotary connection along the normal of its output face.",
