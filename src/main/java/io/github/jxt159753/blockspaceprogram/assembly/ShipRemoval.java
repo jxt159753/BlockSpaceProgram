@@ -27,7 +27,7 @@ public final class ShipRemoval {
         clearOrbitalRecord = cleanup;
     }
 
-    static boolean canManage(ServerPlayer player, @Nullable UUID owner) {
+    public static boolean canManage(ServerPlayer player, @Nullable UUID owner) {
         return player.isAlive() && !player.isSpectator()
                 && (player.hasPermissions(2) || player.getUUID().equals(owner));
     }

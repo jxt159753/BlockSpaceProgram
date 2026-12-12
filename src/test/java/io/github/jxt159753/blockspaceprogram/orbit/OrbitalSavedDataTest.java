@@ -144,6 +144,33 @@ public class OrbitalSavedDataTest {
     }
 
     @Test
+    public void renamingPreservesShipDataAndManeuverAndPublishesAChange() {
+        var storage = openStorage();
+        var data = new OrbitalSavedData(StarSystem.LEGACY);
+        storage.set(OrbitalSavedData.STORAGE_ID, data);
+        var orbit = new Orbit(OrbitalSystem.MOTHER_PLANET, OrbitElements.fromSemiMajorAxis(70_000, 0, 0, 0, 0, 0, 0));
+        var ship = savedShip(orbit, 14.25, 83);
+        data.put(ship);
+        data.takeChanges();
+
+        data.renameShip(ship, "逐月一号 A", REGISTRIES);
+        var renamed = data.ship(ship.id());
+        assertEquals("逐月一号 A", renamed.customName(REGISTRIES));
+        assertEquals(ship.maneuver(), renamed.maneuver());
+        assertEquals(Set.of(ship.id()), data.takeChanges());
+        storage.save();
+        IOUtilities.waitUntilIOWorkerComplete();
+
+        var reopened = openStorage();
+        var loaded = getOrCreate(reopened);
+        assertEquals(renamed, loaded.ship(ship.id()));
+        loaded.renameShip(loaded.ship(ship.id()), "", REGISTRIES);
+        assertEquals(ship, loaded.ship(ship.id()));
+        assertNull(loaded.ship(ship.id()).customNameJson());
+        assertEquals(Set.of(ship.id()), loaded.takeChanges());
+    }
+
+    @Test
     public void nearRadialShipRestoresItsPositionAfterReopeningWorldData() {
         var storage = openStorage();
         var data = new OrbitalSavedData(StarSystem.LEGACY);

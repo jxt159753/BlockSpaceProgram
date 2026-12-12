@@ -9,6 +9,9 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.Craft;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.Port;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.PortLayout;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipNameNetworking;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipNameNetworking.Name;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipNames;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipRemoval;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipRemoveEvent.Source;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipServerConfig;
@@ -29,6 +32,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.function.Supplier;
 import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.FriendlyByteBuf;
@@ -57,6 +61,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
 import org.joml.Vector3d;
@@ -118,6 +123,26 @@ public final class OrbitalNetworking {
         });
         registrar.optional().playToClient(RemoveShipFeedback.TYPE, RemoveShipFeedback.CODEC,
                 (payload, context) -> OrbitalMapClient.receiveRemoval(payload.id(), payload.confirming(), payload.message()));
+        var names = registrar.optional().versioned("1");
+        names.playToServer(RenameShip.TYPE, RenameShip.CODEC, (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player) {
+                var result = renameShip(player, payload);
+                if (NetworkRegistry.hasChannel(player.connection, RenameFeedback.TYPE.id())) {
+                    PacketDistributor.sendToPlayer(player, new RenameFeedback(payload.id(), result));
+                } else {
+                    player.displayClientMessage(result.message(), true);
+                }
+            }
+        });
+        names.playToClient(RenameFeedback.TYPE, RenameFeedback.CODEC,
+                (payload, context) -> OrbitalMapClient.receiveRename(payload.id(), payload.result()));
+        names.playToClient(ShipNameUpdate.TYPE, ShipNameUpdate.CODEC, (payload, context) -> {
+            if (payload.contacts()) {
+                OrbitalRegionClient.receiveNames(payload.names());
+            } else {
+                ClientOrbitalState.receiveShipNames(payload.names());
+            }
+        });
         registrar.playToClient(Clock.TYPE, Clock.CODEC,
                 (payload, context) -> ClientOrbitalState.receiveClock(payload.orbitTicks()));
         registrar.optional().playToClient(WarpStatus.TYPE, WarpStatus.CODEC,
@@ -153,6 +178,77 @@ public final class OrbitalNetworking {
 
     public static void requestShipRemoval(UUID ship, boolean confirm) {
         PacketDistributor.sendToServer(new RemoveShip(ship, confirm));
+    }
+
+    public static boolean supportsShipRename(ICommonPacketListener connection) {
+        return NetworkRegistry.hasChannel(connection, RenameShip.TYPE.id())
+                && NetworkRegistry.hasChannel(connection, RenameFeedback.TYPE.id())
+                && NetworkRegistry.hasChannel(connection, ShipNameUpdate.TYPE.id());
+    }
+
+    public static void requestShipRename(UUID ship, String name) {
+        PacketDistributor.sendToServer(new RenameShip(ship, name));
+    }
+
+    private static RenameResult renameShip(ServerPlayer player, RenameShip request) {
+        var validation = ShipNames.validate(request.name());
+        if (validation.problem() != null) {
+            return validation.problem() == ShipNames.Problem.TOO_LONG ? RenameResult.TOO_LONG : RenameResult.INVALID_TEXT;
+        }
+        String name = validation.name();
+        var server = player.serverLevel().getServer();
+        var data = OrbitalSavedData.get(server);
+        var tracker = SHIP_TRACKERS.get(player.connection);
+        boolean sable = ModList.get().isLoaded("sable");
+        var space = sable ? server.getLevel(BlockSpaceProgram.ORBITAL_SPACE) : null;
+        var region = space == null ? null : OrbitalRegion.get(server);
+        var position = region == null || player.serverLevel() != space ? null : region.observerPosition(player, data);
+        boolean showAll = OrbitalTimeWarp.isPrivateWorld(server);
+
+        var stored = data.ship(request.id());
+        if (stored != null) {
+            boolean conicVisible = tracker != null && tracker.contains(request.id())
+                    && interest(player, data, position, showAll).includes(stored);
+            if (data.pendingDescent(request.id()) != null || !conicVisible && !seesNameContact(player, data, region, tracker,
+                    request.id(), position, showAll, () -> data.system().absoluteState(stored.orbit(), data.orbitSeconds()))) {
+                return RenameResult.MISSING;
+            }
+            if (!ShipRemoval.canManage(player, stored.ownerId())) {
+                return RenameResult.FORBIDDEN;
+            }
+            data.renameShip(stored, name, server.registryAccess());
+        } else {
+            AssembledShipEntity live = sable ? SableShipFlight.carriedShip(player)
+                    : player.getRootVehicle() instanceof AssembledShipEntity ship ? ship : null;
+            if (live == null || !request.id().equals(live.getUUID())) {
+                if (space == null || !(space.getEntity(request.id()) instanceof AssembledShipEntity contact)
+                        || contact.activeFlight() == null || !seesNameContact(player, data, region, tracker, request.id(),
+                                position, showAll, () -> region.absoluteShipState(contact, data))) {
+                    return RenameResult.MISSING;
+                }
+                live = contact;
+            }
+            if (!live.mayRename(player)) {
+                return RenameResult.FORBIDDEN;
+            }
+            live.setCustomName(name.isEmpty() ? null : Component.literal(name));
+        }
+        return name.isEmpty() ? RenameResult.CLEARED : RenameResult.UPDATED;
+    }
+
+    private static boolean seesNameContact(ServerPlayer player, OrbitalSavedData data, @Nullable OrbitalRegion region,
+            @Nullable OrbitalShipTracker tracker, UUID id, @Nullable Vec3 position, boolean showAll,
+            Supplier<@Nullable OrbitalState> state) {
+        if (region == null || tracker == null || !tracker.containsContact(id)) {
+            return false;
+        }
+        var observer = position;
+        if (observer == null && RendezvousInput.available(player.connection)) {
+            var sample = FlightTrajectory.sample(player, data, region);
+            observer = sample == null ? null : sample.state().position();
+        }
+        var contact = observer == null ? null : state.get();
+        return contact != null && inContactRange(contact, observer, showAll);
     }
 
     public static boolean supportsReturnHome(ICommonPacketListener connection) {
@@ -337,27 +433,40 @@ public final class OrbitalNetworking {
         }
         boolean sendTrajectories = sable && server.getTickCount() % TRAJECTORY_INTERVAL == 0;
         var updates = new HashMap<UUID, ShipUpdate>();
+        var nameCache = new HashMap<UUID, String>();
         var dockingPoses = new HashMap<UUID, Optional<DockingPose>>();
         for (ServerPlayer player : players) {
             var position = region == null || player.serverLevel() != space ? null : region.observerPosition(player, data);
-            var center = position == null ? player.level().dimension().location()
-                    : data.system().centerAt(position, data.orbitSeconds()).id();
-            var interest = new OrbitalShipTracker.Interest(player.getUUID(), center, showAll);
+            var interest = interest(player, data, position, showAll);
             var tracker = SHIP_TRACKERS.computeIfAbsent(player.connection, connection -> new OrbitalShipTracker());
+            boolean sendNames = NetworkRegistry.hasChannel(player.connection, ShipNameUpdate.TYPE.id());
+            var nameUpdates = new ArrayList<Name>();
             tracker.sync(data, interest, changes, (id, ship) -> {
                 var update = ship == null ? new ShipUpdate(id, Optional.empty())
                         : updates.computeIfAbsent(id, key -> new ShipUpdate(key,
                                 Optional.of(OrbitalShipView.of(ship, server.registryAccess()))));
                 PacketDistributor.sendToPlayer(player, update);
+                if (sendNames) {
+                    var name = ship == null ? null : nameCache.computeIfAbsent(id, key -> ship.customName(server.registryAccess()));
+                    tracker.updateStoredName(id, name, nameUpdates);
+                }
             });
+            sendShipNames(player, false, nameUpdates);
             boolean sendTrajectory = sendTrajectories && NetworkRegistry.hasChannel(player.connection, TrajectoryUpdate.TYPE.id());
             var sample = sendTrajectory || contacts != null && position == null && RendezvousInput.available(player.connection)
                     ? FlightTrajectory.sample(player, data, region) : null;
             var observation = position == null && sample != null ? sample.state().position() : position;
             if (contacts != null && observation != null) {
-                var nearby = showAll ? contacts : contacts.stream().filter(contact -> contact.state().position()
-                        .distanceToSqr(observation) <= OrbitalRegion.CONTACT_RANGE * OrbitalRegion.CONTACT_RANGE).toList();
+                var nearby = showAll ? contacts : contacts.stream()
+                        .filter(contact -> inContactRange(contact.state(), observation, false)).toList();
                 PacketDistributor.sendToPlayer(player, new RegionContacts(data.orbitTicks(), nearby));
+                if (sendNames) {
+                    var names = new HashMap<UUID, String>();
+                    for (var contact : nearby) {
+                        names.put(contact.id(), nameCache.computeIfAbsent(contact.id(), id -> contactName(data, space, id)));
+                    }
+                    sendShipNames(player, true, tracker.updateContactNames(names));
+                }
                 if (player.getVehicle() instanceof AssembledShipEntity own && !own.dockingPorts().isEmpty()
                         && NetworkRegistry.hasChannel(player.connection, DockingPose.TYPE.id())) {
                     sendDockingPoses(player, own, data, space, region, observation, nearby, dockingPoses);
@@ -371,6 +480,32 @@ public final class OrbitalNetworking {
                     PacketDistributor.sendToPlayer(player, new TrajectoryUpdate(Optional.empty()));
                 }
             }
+        }
+    }
+
+    private static OrbitalShipTracker.Interest interest(ServerPlayer player, OrbitalSavedData data,
+            @Nullable Vec3 position, boolean showAll) {
+        var center = position == null ? player.level().dimension().location()
+                : data.system().centerAt(position, data.orbitSeconds()).id();
+        return new OrbitalShipTracker.Interest(player.getUUID(), center, showAll);
+    }
+
+    private static boolean inContactRange(OrbitalState contact, Vec3 observer, boolean showAll) {
+        return showAll || contact.position().distanceToSqr(observer) <= OrbitalRegion.CONTACT_RANGE * OrbitalRegion.CONTACT_RANGE;
+    }
+
+    private static String contactName(OrbitalSavedData data, ServerLevel space, UUID id) {
+        var stored = data.flyingShip(id);
+        if (stored != null) {
+            return stored.customName(space.registryAccess());
+        }
+        return space.getEntity(id) instanceof AssembledShipEntity ship ? ShipNames.customName(ship.getCustomName()) : "";
+    }
+
+    private static void sendShipNames(ServerPlayer player, boolean contacts, List<Name> names) {
+        int batch = ShipNameNetworking.BATCH_SIZE;
+        for (int i = 0; i < names.size(); i += batch) {
+            PacketDistributor.sendToPlayer(player, new ShipNameUpdate(contacts, names.subList(i, Math.min(i + batch, names.size()))));
         }
     }
 
@@ -562,6 +697,55 @@ public final class OrbitalNetworking {
 
         @Override
         public Type<RemoveShipFeedback> type() {
+            return TYPE;
+        }
+    }
+
+    public enum RenameResult {
+        UPDATED, CLEARED, MISSING, FORBIDDEN, INVALID_TEXT, TOO_LONG;
+
+        public boolean success() {
+            return this == UPDATED || this == CLEARED;
+        }
+
+        public Component message() {
+            return Component.translatable("ship_name.blockspaceprogram." + name().toLowerCase(Locale.ROOT),
+                    ShipNames.MAX_CODE_POINTS);
+        }
+    }
+
+    record RenameShip(UUID id, String name) implements CustomPacketPayload {
+        static final Type<RenameShip> TYPE = payloadType("orbital_ship_rename");
+        static final StreamCodec<ByteBuf, RenameShip> CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC, RenameShip::id,
+                ByteBufCodecs.stringUtf8(ShipNames.MAX_INPUT_LENGTH), RenameShip::name, RenameShip::new);
+
+        @Override
+        public Type<RenameShip> type() {
+            return TYPE;
+        }
+    }
+
+    private record RenameFeedback(UUID id, RenameResult result) implements CustomPacketPayload {
+        private static final Type<RenameFeedback> TYPE = payloadType("orbital_ship_rename_feedback");
+        private static final StreamCodec<FriendlyByteBuf, RenameFeedback> CODEC = StreamCodec.of((buf, feedback) -> {
+            buf.writeUUID(feedback.id());
+            buf.writeEnum(feedback.result());
+        }, buf -> new RenameFeedback(buf.readUUID(), buf.readEnum(RenameResult.class)));
+
+        @Override
+        public Type<RenameFeedback> type() {
+            return TYPE;
+        }
+    }
+
+    record ShipNameUpdate(boolean contacts, List<Name> names) implements CustomPacketPayload {
+        static final Type<ShipNameUpdate> TYPE = payloadType("orbital_ship_names");
+        static final StreamCodec<ByteBuf, ShipNameUpdate> CODEC = StreamCodec.composite(
+                ByteBufCodecs.BOOL, ShipNameUpdate::contacts, ShipNameNetworking.NAMES, ShipNameUpdate::names, ShipNameUpdate::new);
+
+        @Override
+        public Type<ShipNameUpdate> type() {
             return TYPE;
         }
     }

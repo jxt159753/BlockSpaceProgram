@@ -4,7 +4,9 @@ import com.mojang.logging.LogUtils;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.client.ShipPanelClient;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.UUID;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -79,12 +81,16 @@ public final class EngineControlNetworking {
         var design = ship.design();
         var damage = ship.damagedParts();
         var docking = ship.dockingState();
+        var names = new HashMap<UUID, String>();
+        docking.stages().forEach(block -> block.identity().ifPresent(identity ->
+                names.put(identity.id(), ShipNames.customName(identity.name().orElse(null)))));
+        names.put(ship.getUUID(), ShipNames.customName(ship.getCustomName()));
+        var labels = new ShipNames.Labels(names);
         var options = new ArrayList<ReferenceOption>();
         for (int node = 0; node < design.nodes().size(); node++) {
             if (ShipControlReference.isCandidate(design, damage, node)) {
-                var name = docking.originalShip(node).map(identity -> identity.name().orElseGet(ship.getType()::getDescription))
-                        .orElseGet(ship::getName);
-                options.add(new ReferenceOption(node, name));
+                var id = docking.originalShip(node).map(ShipDockingState.Identity::id).orElseGet(ship::getUUID);
+                options.add(new ReferenceOption(node, Component.literal(labels.get(id).text())));
             }
         }
         return options;

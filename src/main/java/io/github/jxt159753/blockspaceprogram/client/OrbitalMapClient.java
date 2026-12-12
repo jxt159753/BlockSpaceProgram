@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalNetworking;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalNetworking.RenameResult;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSavedData.ManeuverResult;
 import java.util.UUID;
 import net.minecraft.client.KeyMapping;
@@ -78,6 +79,16 @@ public final class OrbitalMapClient {
         }
         if (game.screen instanceof OrbitalMapScreen screen) {
             screen.receiveRemoval(id, confirming, message);
+        }
+    }
+
+    public static void receiveRename(UUID id, RenameResult result) {
+        var game = Minecraft.getInstance();
+        if (game.screen instanceof ShipRenameScreen screen && screen.receive(id, result)) {
+            return;
+        }
+        if (game.player != null) {
+            game.player.displayClientMessage(result.message(), true);
         }
     }
 }

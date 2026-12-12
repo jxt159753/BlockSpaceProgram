@@ -2,6 +2,7 @@ package io.github.jxt159753.blockspaceprogram.client;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipNameNetworking.Name;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitElements;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalNetworking.DockingPose;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalNetworking.RegionContacts;
@@ -37,6 +38,8 @@ public final class OrbitalRegionClient {
     private static final Set<UUID> RENDERED_SHIPS = new HashSet<>();
     private static ClientLevel contactsLevel;
     private static RegionContacts contacts;
+    private static final Set<UUID> CONTACT_IDS = new HashSet<>();
+    private static final Map<UUID, String> CONTACT_NAMES = new HashMap<>();
     private static final Map<UUID, DockingPose> DOCKING_POSES = new HashMap<>();
     @Nullable private static FlightOrbit flightOrbit;
     private static List<Marker> markers = List.of();
@@ -47,6 +50,9 @@ public final class OrbitalRegionClient {
         var game = Minecraft.getInstance();
         contactsLevel = game.level;
         contacts = snapshot;
+        CONTACT_IDS.clear();
+        snapshot.ships().forEach(contact -> CONTACT_IDS.add(contact.id()));
+        CONTACT_NAMES.keySet().retainAll(CONTACT_IDS);
         DOCKING_POSES.clear();
         flightOrbit = null;
         if (contactsLevel == null || !contactsLevel.dimension().equals(BlockSpaceProgram.ORBITAL_SPACE)
@@ -76,6 +82,20 @@ public final class OrbitalRegionClient {
     @Nullable
     static RegionContacts contacts(@Nullable ClientLevel level) {
         return level != null && level == contactsLevel ? contacts : null;
+    }
+
+    public static void receiveNames(List<Name> names) {
+        for (var name : names) {
+            if (CONTACT_IDS.contains(name.id()) && !name.text().isEmpty()) {
+                CONTACT_NAMES.put(name.id(), name.text());
+            } else {
+                CONTACT_NAMES.remove(name.id());
+            }
+        }
+    }
+
+    static String contactName(UUID id) {
+        return CONTACT_NAMES.getOrDefault(id, "");
     }
 
     public static void receiveDockingPose(DockingPose pose) {
@@ -113,6 +133,8 @@ public final class OrbitalRegionClient {
     public static void onDisconnect(ClientPlayerNetworkEvent.LoggingOut event) {
         contactsLevel = null;
         contacts = null;
+        CONTACT_IDS.clear();
+        CONTACT_NAMES.clear();
         DOCKING_POSES.clear();
         flightOrbit = null;
         markers = List.of();
