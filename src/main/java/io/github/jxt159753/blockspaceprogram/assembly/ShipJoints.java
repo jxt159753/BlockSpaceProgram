@@ -19,6 +19,9 @@ public final class ShipJoints {
 
     public record Connection(int number, int link, int base, int active, ShipJoint joint) {}
 
+    public record Reading(int number, double position, double target, double speed, double rpm,
+                          boolean moving, boolean locked) {}
+
     public static List<Connection> connections(ShipDesign design) {
         var connections = new ArrayList<Connection>();
         for (int i = 0; i < design.links().size(); i++) {

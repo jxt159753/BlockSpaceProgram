@@ -1,5 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
@@ -19,8 +20,10 @@ import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniond;
+import org.joml.Quaternionf;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
@@ -45,6 +48,11 @@ final class SableShipRendering {
         if (plot == null) {
             return null;
         }
+        for (int i = 1; ship.jointPlotId(i) != null; i++) {
+            var container = SubLevelContainer.getContainer(ship.level());
+            var part = container == null ? null : container.getSubLevel(ship.jointPlotId(i));
+            if (part != null && frustum.isVisible(part.boundingBox().toMojang().inflate(2))) return true;
+        }
         if (ship.noCulling) {
             return true;
         }
@@ -66,7 +74,52 @@ final class SableShipRendering {
                 && isVisible(frustum, pose, plumes.minmax(reentry).minmax(panels).move(ship.position()));
     }
 
-    static int partLight(AssembledShipEntity ship, ShipDesign.Node node, float partialTick, int light) {
+    @Nullable
+    static ClientSubLevel segment(AssembledShipEntity ship, int node) {
+        var id = ship.jointPlotId(ship.rigidSegment(node));
+        if (id != null && ship.level() instanceof ClientLevel level) {
+            var container = SubLevelContainer.getContainer(level);
+            if (container != null && container.getSubLevel(id) instanceof ClientSubLevel plot
+                    && !plot.isRemoved() && plot.isFinalized()) return plot;
+        }
+        return Sable.HELPER.getContainingClient(ship);
+    }
+
+    static Vec3 origin(AssembledShipEntity ship, ClientSubLevel plot, float partialTick) {
+        return plot == Sable.HELPER.getContainingClient(ship) ? ship.getPosition(partialTick)
+                : Vec3.atLowerCornerOf(plot.getPlot().getCenterBlock());
+    }
+
+    static Vec3 world(AssembledShipEntity ship, int node, float partialTick, Vec3 point) {
+        var plot = segment(ship, node);
+        if (plot == null) return ship.getPosition(partialTick).add(point);
+        return plot.renderPose(partialTick).transformPosition(origin(ship, plot, partialTick).add(point));
+    }
+
+    static Vec3 local(AssembledShipEntity ship, int node, float partialTick, Vec3 point) {
+        if (ship.rigidSegment(node) == 0) return point;
+        var root = Sable.HELPER.getContainingClient(ship);
+        if (root == null) return point;
+        var world = world(ship, node, partialTick, point);
+        var local = root.renderPose(partialTick).transformPositionInverse(new Vector3d(world.x, world.y, world.z));
+        return new Vec3(local.x, local.y, local.z).subtract(ship.getPosition(partialTick));
+    }
+
+    static Quaterniond rotation(AssembledShipEntity ship, int node, float partialTick) {
+        var root = Sable.HELPER.getContainingClient(ship);
+        var plot = segment(ship, node);
+        if (root == null || plot == null || plot == root) return new Quaterniond();
+        return root.renderPose(partialTick).orientation().difference(plot.renderPose(partialTick).orientation(), new Quaterniond());
+    }
+
+    static void transform(AssembledShipEntity ship, int node, float partialTick, PoseStack poses) {
+        if (ship.rigidSegment(node) == 0) return;
+        var shift = local(ship, node, partialTick, Vec3.ZERO);
+        poses.translate(shift.x, shift.y, shift.z);
+        poses.mulPose(new Quaternionf(rotation(ship, node, partialTick)));
+    }
+
+    static int partLight(AssembledShipEntity ship, ShipDesign.Node node, int index, float partialTick, int light) {
         var part = node.part();
         boolean sampleBounds = node.hull() != null || node.shell() != null;
         if (!sampleBounds && (part == null || part.displayModel().isEmpty() && part.proceduralTank().isEmpty())) {
@@ -78,8 +131,7 @@ final class SableShipRendering {
         }
         // Sable attenuates sky light at the shared entity probe, which can sit inside the hull.
         var local = sampleBounds ? node.bounds().getCenter() : node.point(part.modelSize().scale(0.5));
-        var center = local.add(ship.getPosition(partialTick));
-        var world = plot.renderPose(partialTick).transformPosition(center);
+        var world = world(ship, index, partialTick, local);
         return partLight(ship.level(), BlockPos.containing(world), light);
     }
 

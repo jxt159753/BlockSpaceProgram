@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.orbit;
 
 import com.mojang.brigadier.arguments.DoubleArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -37,7 +38,15 @@ final class ShipOrbitCommands {
                 .requires(source -> source.hasPermission(2) || source.getEntity() instanceof ServerPlayer player
                         && source.getServer().isSingleplayerOwner(player.getGameProfile()))
                 .executes(context -> showSystem(context.getSource())));
+        var joint = Commands.literal("joint").then(shipArgument(false)
+                .then(Commands.argument("number", IntegerArgumentType.integer(1))
+                        .then(Commands.literal("spin").then(Commands.argument("rpm", DoubleArgumentType.doubleArg())
+                                .executes(context -> joint(context, "spin", number(context, "rpm")))))
+                        .then(Commands.literal("stop").executes(context -> joint(context, "stop", 0)))
+                        .then(Commands.argument("target", DoubleArgumentType.doubleArg())
+                                .executes(context -> joint(context, "target", number(context, "target"))))));
         var ships = Commands.literal("bsp_ship").requires(source -> source.hasPermission(2))
+                .then(joint)
                 .then(Commands.literal("remove").then(shipArgument(true).executes(ShipOrbitCommands::remove)));
         if (!ModList.get().isLoaded("sable")) {
             event.getDispatcher().register(ships);
@@ -92,6 +101,25 @@ final class ShipOrbitCommands {
             return SharedSuggestionProvider.suggest(Stream.concat(physical.stream().map(Entity::getUUID),
                     orbital.stream().map(OrbitingShip::id)).map(UUID::toString), builder);
         });
+    }
+
+    private static int joint(CommandContext<CommandSourceStack> context, String mode, double value) {
+        var source = context.getSource();
+        if (!ModList.get().isLoaded("sable")) {
+            source.sendFailure(Component.translatable("assembly.blockspaceprogram.joint_needs_sable"));
+            return 0;
+        }
+        var id = UuidArgument.getUuid(context, "ship");
+        int number = IntegerArgumentType.getInteger(context, "number");
+        for (var level : source.getServer().getAllLevels()) {
+            if (level.getEntity(id) instanceof AssembledShipEntity ship && ship.activeFlight() != null
+                    && ship.activeFlight().commandJoint(number, mode, value)) {
+                source.sendSuccess(() -> Component.translatable("assembly.blockspaceprogram.joint_started", number), true);
+                return 1;
+            }
+        }
+        source.sendFailure(Component.translatable("assembly.blockspaceprogram.joint_rejected", number));
+        return 0;
     }
 
     private static int remove(CommandContext<CommandSourceStack> context) {

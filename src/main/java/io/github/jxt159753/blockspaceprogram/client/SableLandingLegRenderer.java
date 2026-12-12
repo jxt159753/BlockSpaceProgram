@@ -135,8 +135,6 @@ final class SableLandingLegRenderer {
             if (plot == null || !(plot.getSubLevel() instanceof ClientSubLevel subLevel) || !subLevel.isFinalized()) {
                 continue;
             }
-            var pose = subLevel.renderPose(partialTick);
-            var origin = Vec3.atLowerCornerOf(ship.blockPosition());
             var damage = ship.damagedParts();
             for (Leg leg : legs.mounts) {
                 var mount = leg.mount;
@@ -145,7 +143,10 @@ final class SableLandingLegRenderer {
                 }
                 leg.progress = LandingLegDeployment.advance(leg.progress, !retracted.get(mount.node()), seconds, mount.deployTime());
                 var deployment = mount.deployment(leg.progress);
-                var anchor = pose.transformPosition(origin.add(mount.anchor()));
+                var segment = SableShipRendering.segment(ship, mount.node());
+                if (segment == null) continue;
+                var pose = segment.renderPose(partialTick);
+                var anchor = SableShipRendering.world(ship, mount.node(), partialTick, mount.anchor());
                 var direction = JOMLConversion.toMojang(pose.orientation().transform(deployment.direction(), new Vector3d()));
                 var end = anchor.add(direction.scale(deployment.length()));
                 if (!event.getFrustum().isVisible(new AABB(anchor, end).inflate(0.6))) {

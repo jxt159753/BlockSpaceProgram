@@ -148,13 +148,35 @@ public final class PartRenderingClient {
 
     static void renderShipParts(ShipDesign design, BitSet damage, PoseStack poses, MultiBufferSource buffers,
             boolean flying, IntUnaryOperator light) {
+        renderShipParts(design, damage, poses, buffers, flying, light, null);
+    }
+
+    static void renderShipParts(ShipDesign design, BitSet damage, PoseStack poses, MultiBufferSource buffers,
+            boolean flying, IntUnaryOperator light, java.util.function.IntConsumer transform) {
         if (flying && design.hasHull()) {
-            PartMeshRenderer.renderSmoothTanks(PartMeshRenderer.smoothTanks(design), poses, buffers, light);
+            var tanks = PartMeshRenderer.smoothTanks(design);
+            if (transform == null) {
+                PartMeshRenderer.renderSmoothTanks(tanks, poses, buffers, light);
+            } else {
+                for (var tank : tanks.shells()) {
+                    var shell = tank.shell();
+                    poses.pushPose();
+                    transform.accept(tank.node());
+                    poses.translate(shell.axis().x(), shell.baseY(), shell.axis().z());
+                    PartMeshRenderer.renderSmoothTank(shell, poses, buffers, light.applyAsInt(tank.node()));
+                    poses.popPose();
+                }
+            }
         }
         for (int index = 0; index < design.nodes().size(); index++) {
             var node = design.nodes().get(index);
             if (node.part() != null || node.shell() != null && !damage.get(index)) {
+                if (transform != null) {
+                    poses.pushPose();
+                    transform.accept(index);
+                }
                 AssemblyViewport.renderPart(node, poses, buffers, light.applyAsInt(index));
+                if (transform != null) poses.popPose();
             }
         }
     }
@@ -196,7 +218,9 @@ public final class PartRenderingClient {
                     PartMeshRenderer.renderHull(design, poses, buffers, light);
                 }
                 renderShipParts(design, entity.damagedParts(), poses, buffers, flying, index -> sable
-                        ? SableShipRendering.partLight(entity, design.nodes().get(index), partialTick, light) : light);
+                        ? SableShipRendering.partLight(entity, design.nodes().get(index), index, partialTick, light) : light,
+                        sable && entity.jointPlotId(1) != null
+                                ? node -> SableShipRendering.transform(entity, node, partialTick, poses) : null);
                 if (sable) {
                     SableSolarPanelRenderer.render(entity, design, partialTick, poses, buffers, light);
                 }
