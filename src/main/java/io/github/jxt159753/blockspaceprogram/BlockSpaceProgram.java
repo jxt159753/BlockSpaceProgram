@@ -9,6 +9,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.AssemblyTableBlock;
 import io.github.jxt159753.blockspaceprogram.assembly.FlightTerminalBlock;
 import io.github.jxt159753.blockspaceprogram.assembly.FlightTerminalBlockEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.FlightTerminalMenu;
+import io.github.jxt159753.blockspaceprogram.assembly.LandingTargetBlock;
 import io.github.jxt159753.blockspaceprogram.assembly.LaunchPadBlock;
 import io.github.jxt159753.blockspaceprogram.assembly.PartItem;
 import io.github.jxt159753.blockspaceprogram.assembly.PlacedPartEntity;
@@ -209,6 +210,9 @@ public final class BlockSpaceProgram {
             "assembly_table", AssemblyTableBlock::new, BlockBehaviour.Properties.of().strength(2.5F));
     public static final DeferredBlock<LaunchPadBlock> LAUNCH_PAD = BLOCKS.registerBlock(
             "launch_pad", LaunchPadBlock::new, BlockBehaviour.Properties.of().strength(3.0F));
+    public static final DeferredBlock<LandingTargetBlock> LANDING_TARGET = BLOCKS.registerBlock(
+            "landing_target", LandingTargetBlock::new, BlockBehaviour.Properties.of().strength(3.0F)
+                    .sound(SoundType.METAL).requiresCorrectToolForDrops());
     public static final DeferredBlock<FlightTerminalBlock> FLIGHT_TERMINAL = BLOCKS.registerBlock(
             "flight_terminal", FlightTerminalBlock::new, BlockBehaviour.Properties.of().strength(2.5F));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FlightTerminalBlockEntity>> FLIGHT_TERMINAL_ENTITY =
@@ -348,6 +352,7 @@ public final class BlockSpaceProgram {
         registerPartBlockItem(RADIOISOTOPE_GENERATOR, 2);
         registerPartBlockItem(ASSEMBLY_TABLE, 2);
         registerPartBlockItem(LAUNCH_PAD, 2);
+        registerPartBlockItem(LANDING_TARGET, 2);
         registerPartBlockItem(FLIGHT_TERMINAL, 2);
         registerPartBlockItem(COMBUSTION_CHAMBER, 2);
         registerPartBlockItem(NOZZLE_SEGMENT, 2);
@@ -392,6 +397,7 @@ public final class BlockSpaceProgram {
                     output.accept(SHIP_BLUEPRINT);
                     output.accept(SHIP_ASSEMBLER);
                     output.accept(LAUNCH_PAD);
+                    output.accept(LANDING_TARGET);
                     output.accept(FLIGHT_TERMINAL);
                 })
                 .build());

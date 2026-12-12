@@ -2,6 +2,7 @@ package io.github.jxt159753.blockspaceprogram.orbit;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.LandingReport;
 import io.github.jxt159753.blockspaceprogram.assembly.OrbitalShipPropulsion;
 import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl;
@@ -37,7 +38,7 @@ public final class OrbitalFlightControl {
             var queued = stored.maneuver();
             var node = queued.or(() -> data.maneuverDraft(shipId));
             var orbital = orbitTelemetry(data.system(), stored.orbit(), storedSeconds(data), true, node, queued.isPresent());
-            return new Telemetry(onRailsTelemetry(data, stored, orbital), orbital);
+            return new Telemetry(onRailsTelemetry(data, stored, orbital), orbital, null);
         }
         var ship = AssembledShipEntity.findOwnedFlight(server, shipId, ownerId);
         if (ship == null) {
@@ -46,7 +47,8 @@ public final class OrbitalFlightControl {
         var orbit = ship.level().dimension().equals(BlockSpaceProgram.ORBITAL_SPACE)
                 ? OrbitalRegion.get(server).orbitFor(ship, data) : null;
         return new Telemetry(ship.flightControl().telemetry(),
-                orbit == null ? null : orbitTelemetry(data.system(), orbit, data.orbitSeconds(), false, Optional.empty(), false));
+                orbit == null ? null : orbitTelemetry(data.system(), orbit, data.orbitSeconds(), false, Optional.empty(), false),
+                ship.landingReport());
     }
 
     @Nullable
@@ -156,7 +158,8 @@ public final class OrbitalFlightControl {
                 snapshot == null ? 0 : snapshot.brokenSolarPanels());
     }
 
-    public record Telemetry(ShipFlightControl.Telemetry flight, @Nullable OrbitTelemetry orbit) {}
+    public record Telemetry(ShipFlightControl.Telemetry flight, @Nullable OrbitTelemetry orbit,
+                            @Nullable LandingReport landing) {}
 
     /** A center-relative, inertial reading at the current shared orbital time. Apsides are altitudes in meters. */
     public record OrbitTelemetry(Orbit orbit, double seconds, OrbitalState state, double periapsis, double apoapsis,

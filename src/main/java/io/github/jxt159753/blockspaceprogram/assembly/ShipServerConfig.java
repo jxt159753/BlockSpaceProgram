@@ -21,6 +21,7 @@ public final class ShipServerConfig {
     static final ModConfigSpec.IntValue MAX_DEBRIS;
     static final ModConfigSpec.IntValue DISTANCE;
     static final ModConfigSpec.IntValue LIFETIME;
+    static final ModConfigSpec.DoubleValue TARGET_RADIUS;
     static final ModConfigSpec.IntValue MAX_REMOTE_SHIPS;
     public static final ModConfigSpec.DoubleValue COMMAND_POD_WHEEL_TORQUE;
     public static final ModConfigSpec.DoubleValue COMMAND_POD_WHEEL_POWER;
@@ -79,6 +80,10 @@ public final class ShipServerConfig {
                 .defineInRange("distance", 256, 0, Integer.MAX_VALUE);
         LIFETIME = builder.comment("Maximum age of debris in seconds of game time. 0 disables this rule.")
                 .defineInRange("lifetimeSeconds", 300, 0, Integer.MAX_VALUE);
+        builder.pop();
+        builder.push("recovery");
+        TARGET_RADIUS = builder.comment("Maximum horizontal distance from the predicted impact to a landing target in metres.")
+                .defineInRange("target_radius", 2_000.0, 0.0, Double.MAX_VALUE);
         builder.pop();
         builder.push("flight");
         MAX_REMOTE_SHIPS = builder.comment("Maximum ships kept loaded by a remote flight controller per dimension.")

@@ -53,6 +53,10 @@
 | `engines` | 主发动机开关状态。开启为 `true`，关闭为 `false` |
 | `rcs`、`translation` | RCS 开关状态和仲裁后的平移输入。平移表键为 `x`、`y`、`z`。RCS 关闭时各分量为 0 |
 | `stage`、`attitudeMode`、`throttleMode`、`landed` | 当前级（从 1 开始，待分级为 0）、模式 ID、着陆状态。`attitudeMode` 和 `throttleMode` 都可读到 `maneuver`。节点节流由驾驶员或载人节点的自动点火选用。外设的节流命令对应 `direct`、`vertical_speed`、`thrust_to_weight` |
+| `impactPosition` | 当前预测落点的维度坐标 `{x, y, z}`。无预测时为 `nil` |
+| `timeToImpact` | 采样时到预计撞地的秒数，随落点每 10 游戏刻更新。无预测时为 `nil` |
+| `impactEstimated` | 是否因未加载地形使用了海平面估计。无预测时为 `nil` |
+| `landingTarget` | 所选着陆标或发射台的目标坐标 `{x, y, z}`。无目标时为 `nil` |
 | `landing_legs` | 有完好的支腿正在收放时为 `moving`。收放完成后，至少一条完好的支腿展开时为 `deployed`，其余情况为 `retracted` |
 | `solar_panels` | 有完好的翼面正在收放时为 `moving`。收放完成后，至少一块完好的太阳能板展开时为 `deployed`，其余情况为 `retracted` |
 | `solar_panels_broken` | 已折断的太阳能板块数 |

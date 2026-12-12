@@ -112,6 +112,13 @@ public final class FlightPeripheral implements IPeripheral {
         result.put("rcs", data.rcs());
         result.put("translation", vector(data.translation()));
         result.put("landed", data.landed());
+        var landing = telemetry.landing();
+        if (landing != null) {
+            result.put("impactPosition", vector(landing.impact()));
+            result.put("timeToImpact", landing.seconds());
+            result.put("impactEstimated", landing.estimated());
+            if (landing.target() != null) result.put("landingTarget", vector(landing.target()));
+        }
         result.put("landing_legs", data.landingLegs().id());
         result.put("solar_panels", data.solarPanels().id());
         result.put("solar_panels_broken", data.solarPanelsBroken());

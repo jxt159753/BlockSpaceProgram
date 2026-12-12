@@ -91,8 +91,10 @@ final class ShipFlightInstruments {
         var hint = maneuver == null ? null : maneuver.hint();
         var rendezvous = data.rendezvous();
         var navigation = navigationRows(data);
+        var landing = data.landing();
         // Keep the ball and the flight controls anchored to the panel's lower edge as rows appear.
         int navigationOffset = 2 * PAD + navigation.stream().mapToInt(NavigationRow::height).sum()
+                + (landing == null ? 0 : ROW * landing.rows())
                 - (DIAL_Y - ShipAttitudeHud.RADIUS);
         int referenceHeight = pilot != null && pilot.reference() != null ? ROW : 0;
         int maneuverHeight = maneuver == null ? 0 : MANEUVER_HEIGHT + (components == null ? 0 : ROW) + (hint == null ? 0 : ROW);
@@ -114,7 +116,7 @@ final class ShipFlightInstruments {
         }
         stack.translate(0, mainTop, 0);
         panel(WIDTH, mainHeight);
-        drawNavigation(navigation);
+        drawNavigation(navigation, landing);
         stack.translate(0, navigationOffset, 0);
         long now = Util.getMillis();
         drawAlerts(status, 36, now);
@@ -274,13 +276,34 @@ final class ShipFlightInstruments {
         return new Readout(label, value.number(), unit, Double.isFinite(remaining) ? apsisCountdown(remaining) : null);
     }
 
-    private void drawNavigation(List<NavigationRow> rows) {
+    private void drawNavigation(List<NavigationRow> rows, @Nullable FlightInstrumentSnapshot.Landing landing) {
         int y = PAD;
         for (var row : rows) {
             drawReadout(row.left(), PAD, y);
             drawReadout(row.right(), PAD + COLUMN_WIDTH + COLUMN_GAP, y);
             y += row.height();
         }
+        if (landing == null) return;
+        var offset = landing.offset();
+        if (offset != null) {
+            double distance = offset.horizontalDistance();
+            var direction = distance < 0.5 ? Component.empty() : text("compass." + bearing(offset.x, offset.z));
+            landingLine("landing_target", text("landing_offset", rounded(distance), direction), y, false);
+            y += ROW;
+        }
+        if (Double.isFinite(landing.seconds())) {
+            String seconds = (landing.estimated() ? "≈" : "") + rounded(landing.seconds());
+            landingLine("impact", text("impact_seconds", seconds), y, false);
+            y += ROW;
+        }
+        var height = Double.isInfinite(landing.height()) ? text("insufficient_thrust") :
+                Double.isNaN(landing.height()) ? scalar("—") : text("ignition_height", rounded(landing.height()));
+        landingLine("landing_burn", height, y, landing.warning());
+    }
+
+    private void landingLine(String label, Component value, int y, boolean warning) {
+        left(text(label), PAD, y + 1, COLUMN_WIDTH, 0.74F, warning ? WARNING : MUTED);
+        right(value, RIGHT, y, COLUMN_WIDTH, 0.9F, warning ? WARNING : MAIN);
     }
 
     private void drawReadout(@Nullable Readout readout, int x, int y) {

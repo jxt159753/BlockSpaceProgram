@@ -104,6 +104,8 @@ public final class AssembledShipEntity extends Entity {
             AssembledShipEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<CompoundTag> FLIGHT_EFFECTS = SynchedEntityData.defineId(
             AssembledShipEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    private static final EntityDataAccessor<CompoundTag> LANDING_REPORT = SynchedEntityData.defineId(
+            AssembledShipEntity.class, EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<Boolean> RCS_ENABLED = SynchedEntityData.defineId(
             AssembledShipEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> ENGINES_ON = SynchedEntityData.defineId(
@@ -158,6 +160,7 @@ public final class AssembledShipEntity extends Entity {
         builder.define(ATTITUDE_MODE, ShipFlightControl.AttitudeMode.MANUAL.syncId());
         builder.define(THROTTLE_MODE, ShipFlightControl.ThrottleMode.MANUAL.ordinal());
         builder.define(FLIGHT_EFFECTS, new CompoundTag());
+        builder.define(LANDING_REPORT, new CompoundTag());
         builder.define(RCS_ENABLED, false);
         builder.define(ENGINES_ON, true);
         builder.define(IGNITED_NODES, new CompoundTag());
@@ -516,6 +519,16 @@ public final class AssembledShipEntity extends Entity {
 
     public double electric() {
         return Double.longBitsToDouble(entityData.get(ELECTRIC));
+    }
+
+    public @Nullable LandingReport landingReport() {
+        return LandingReport.decode(entityData.get(LANDING_REPORT));
+    }
+
+    void setLandingReport(@Nullable LandingReport report) {
+        if (report != null || !entityData.get(LANDING_REPORT).isEmpty()) {
+            entityData.set(LANDING_REPORT, report == null ? new CompoundTag() : report.encode());
+        }
     }
 
     public double netPower() {

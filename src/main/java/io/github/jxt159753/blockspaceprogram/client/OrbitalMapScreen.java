@@ -13,6 +13,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.ManeuverThrottle;
 import io.github.jxt159753.blockspaceprogram.assembly.ManeuverThrottle.Phase;
 import io.github.jxt159753.blockspaceprogram.assembly.OrbitalShipPropulsion;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipNames;
+import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
 import io.github.jxt159753.blockspaceprogram.assembly.VacuumPropulsion;
 import io.github.jxt159753.blockspaceprogram.client.ClientOrbitalState.ManeuverPlan;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapLabels.Rect;
@@ -152,6 +153,7 @@ final class OrbitalMapScreen extends Screen {
     @Nullable private Controls warpControls;
     @Nullable private TargetMenu menu;
     @Nullable private UUID selectedShip;
+    @Nullable private OrbitalMapScene.LandingImpact landing;
     @Nullable private Contact target;
     @Nullable private Contact systemTarget;
     @Nullable private Burn draft;
@@ -745,8 +747,10 @@ final class OrbitalMapScreen extends Screen {
         }
         graphics.drawCenteredString(font, rate, (rateLeft + clockLeft) / 2, 8, WHITE);
         var nodeMarkers = OrbitalMapNodeMarker.placements(forecast, referenceNormal);
+        landing = landingImpact(selectedShip, now);
         var data = new OrbitalMapScene.Data(selectedShip, target, forecast, targetForecast, approach, burns, selectedBurn,
-                livePlan, armed != null, nodeMarkers, dragPath, selectedMarker, snapAllowed(now));
+                livePlan, armed != null, nodeMarkers, dragPath, selectedMarker, snapAllowed(now),
+                landing, target == null ? null : landingImpact(target.ship(), now));
         var main = minecraft.getMainRenderTarget();
         var viewLabel = scene.render(graphics, font, mapBounds, main.viewWidth / (double) width,
                 main.viewHeight / (double) height, backgroundX, backgroundY, ClientOrbitalState.system(), ships, shipNames, data, now);
@@ -841,6 +845,7 @@ final class OrbitalMapScreen extends Screen {
         if (elements == null) {
             layout.line(text(selected.status() == OrbitalMapShip.FlightStatus.LANDED ? "landed" : "vertical_flight"), WHITE);
             layout.line(altitudeText, WHITE);
+            if (landing != null) layout.line(landing.time(now), WHITE);
         } else {
             var apsides = selected.apsides(body.radius());
             boolean showPeriapsis = Double.isFinite(apsides.periapsis());
@@ -848,7 +853,9 @@ final class OrbitalMapScreen extends Screen {
                     text("apoapsis", altitude(apsides.apoapsis(), live)));
             var impact = forecast == null ? null : forecast.coast().impact();
             var period = text("period", duration(elements.period(body.gravitationalParameter())));
-            if (impact != null) {
+            if (landing != null) {
+                layout.line(landing.time(now), WHITE);
+            } else if (impact != null) {
                 layout.line(text("surface_time", duration(impact.seconds() - now)), WHITE);
             } else if (showPeriapsis) {
                 layout.pair(altitudeText, period);
@@ -1706,6 +1713,19 @@ final class OrbitalMapScreen extends Screen {
     @Nullable
     private OrbitalMapShip selectedView() {
         return ships.get(selectedShip);
+    }
+
+    private @Nullable OrbitalMapScene.LandingImpact landingImpact(@Nullable UUID id, double now) {
+        if (id == null || minecraft.level == null) return null;
+        var dimension = minecraft.level.dimension().location();
+        var planet = PlanetFlightProperties.clientIn(dimension);
+        var system = ClientOrbitalState.system();
+        var body = system.bodyInDimension(dimension);
+        if (planet == null || body == null) return null;
+        var entity = ClientShipNames.liveEntity(id);
+        var report = entity == null ? null : entity.landingReport();
+        return report == null ? null : OrbitalMapScene.LandingImpact.from(system, body.id(), planet.seaLevel(), report,
+                now, minecraft.level.getGameTime());
     }
 
     @Nullable

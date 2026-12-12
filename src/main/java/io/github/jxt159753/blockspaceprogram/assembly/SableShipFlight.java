@@ -2218,6 +2218,7 @@ public final class SableShipFlight implements ShipFlightControl {
             return;
         }
         if (isWrenchCarried()) {
+            ship.setLandingReport(null);
             tickWrenchCarry();
             syncStatus(false);
             return;
@@ -2242,6 +2243,7 @@ public final class SableShipFlight implements ShipFlightControl {
         }
         updateFlightEvents();
         syncStatus(false);
+        updateLandingReport(now);
         if (stageRequested && !flights.frozenForWarp) {
             stageRequested = false;
             ShipFlightEvent event;
@@ -2261,6 +2263,27 @@ public final class SableShipFlight implements ShipFlightControl {
                 NeoForge.EVENT_BUS.post(event);
             }
         }
+    }
+
+    private void updateLandingReport(long now) {
+        if (landed || isDebris() || isInSpace() || !hasPilot() && controls.remote() == null) {
+            ship.setLandingReport(null);
+            return;
+        }
+        // Spread concurrent pilots across ticks without changing each ship's update interval.
+        if ((now + ship.getId()) % 10 != 0) return;
+        var level = body.subLevel().getLevel();
+        var profile = PlanetFlightProperties.profile(level.dimension().location());
+        if (profile == null) {
+            ship.setLandingReport(null);
+            return;
+        }
+        var motion = motion();
+        var windward = vector(motion.velocity());
+        if (windward.lengthSquared() == 0) windward.set(0, -1, 0);
+        motion.orientation().transformInverse(windward.normalize());
+        double dragArea = state.aerodynamics().dragArea(windward);
+        ship.setLandingReport(LandingReport.sample(level, profile, motion.center(), motion.velocity(), dragArea / mass()));
     }
 
     private void tickPilotInput(ServerPlayer seated, long now) {
@@ -3613,10 +3636,8 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     private static double heightAboveGround(ServerLevel level, @Nullable PlanetFlightProperties planet, Vector3dc point) {
-        BlockPos pos = WorldWrapping.in(level).fold(BlockPos.containing(point.x(), point.y(), point.z()));
-        var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
-        double ground = chunk == null ? (planet == null ? level.getSeaLevel() : planet.seaLevel())
-                : chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX() & 15, pos.getZ() & 15) + 1;
+        double ground = LandingReport.ground(level, WorldWrapping.in(level), point.x(), point.z());
+        if (Double.isNaN(ground)) ground = planet == null ? level.getSeaLevel() : planet.seaLevel();
         return point.y() - ground;
     }
 

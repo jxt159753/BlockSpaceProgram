@@ -355,6 +355,7 @@ public final class ShipFlightClient {
     @SubscribeEvent
     public static void renderLandingEquipment(RenderLevelStageEvent event) {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES && ModList.get().isLoaded("sable")) {
+            LandingMarkers.render(event);
             SableParachuteRenderer.render(event);
             SableLandingLegRenderer.render(event);
             SableSolarPanelRenderer.renderDebris(event);

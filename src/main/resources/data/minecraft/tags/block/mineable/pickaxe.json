@@ -8,6 +8,7 @@
     "blockspaceprogram:radioisotope_generator",
     "blockspaceprogram:assembly_table",
     "blockspaceprogram:launch_pad",
+    "blockspaceprogram:landing_target",
     "blockspaceprogram:separation_interface",
     "blockspaceprogram:bearing",
     "blockspaceprogram:hinge",
