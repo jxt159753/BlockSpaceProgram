@@ -1,0 +1,10 @@
+{
+  "values": {
+    "bsp_materials:cinder": {
+      "color": "#B65C32"
+    },
+    "bsp_materials:rime": {
+      "color": "#A4CEE5"
+    }
+  }
+}

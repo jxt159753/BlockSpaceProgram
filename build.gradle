@@ -193,3 +193,7 @@ if (providers.gradleProperty('ascentHitches').isPresent()) {
 if (providers.gradleProperty('padFueling').isPresent()) {
     apply from: 'experiments/pad-fueling/pad-fueling.gradle'
 }
+
+if (providers.gradleProperty('planetMaterials').isPresent()) {
+    apply from: 'experiments/planet-materials/planet-materials.gradle'
+}
