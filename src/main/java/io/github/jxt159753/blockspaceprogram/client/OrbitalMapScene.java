@@ -668,10 +668,8 @@ final class OrbitalMapScene implements AutoCloseable {
     record Data(@Nullable UUID selected, @Nullable Contact target, @Nullable OrbitalMapForecast<ResourceLocation> current,
                 @Nullable OrbitalMapForecast<ResourceLocation> destination, @Nullable Approach approach,
                 List<Burn> burns, @Nullable Burn selectedBurn, @Nullable ManeuverPlan plan, boolean armed,
-                Map<Burn, OrbitalMapNodeMarker> nodeMarkers, @Nullable DragPath dragPath, @Nullable MarkerKey selectedMarker,
-                @Nullable DoublePredicate snapAllowed) {}
-
-    record DragPath(@Nullable Burn parent, Track<ResourceLocation> track) {}
+                Map<Burn, OrbitalMapNodeMarker> nodeMarkers, @Nullable OrbitalMapDrag<ResourceLocation> dragPath,
+                @Nullable MarkerKey selectedMarker, @Nullable DoublePredicate snapAllowed) {}
 
     record MarkerKey(String kind, int leg, @Nullable ResourceLocation body, @Nullable Burn parent,
                      boolean target, boolean preview) {}

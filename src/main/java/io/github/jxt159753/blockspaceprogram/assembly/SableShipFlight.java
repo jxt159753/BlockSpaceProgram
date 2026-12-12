@@ -104,7 +104,6 @@ import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightInput.*;
 public final class SableShipFlight implements ShipFlightControl {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String OWNER = "BlockSpaceProgramShip";
-    private static final int INPUT_TIMEOUT = 10;
     private static final int MANEUVER_TIMEOUT = 5 * 20;
     private static final double STANDARD_AIR_DENSITY = 1.225;
     private static final double SEPARATION_SPEED = 2;
@@ -158,10 +157,7 @@ public final class SableShipFlight implements ShipFlightControl {
     @Nullable private SoftCapture softCapture;
     private long lastRendezvousTick = Long.MIN_VALUE;
     private double previousHandoffY;
-    private int keys;
-    private int pressedKeys;
-    private int throttleUpPresses;
-    private int throttleDownPresses;
+    private final ShipPilotInput pilotInput = new ShipPilotInput();
     private boolean stageRequested;
     private final Vector3d nonGravityAcceleration = new Vector3d();
     private boolean staging;
@@ -174,7 +170,6 @@ public final class SableShipFlight implements ShipFlightControl {
     private final Map<UUID, Long> disassemblyConfirmations = new HashMap<>();
     @Nullable private ShipWrenchCarry wrenchCarry;
     private long wrenchProtectionUntil = Long.MIN_VALUE;
-    private long inputExpiresAt = Long.MIN_VALUE;
     private boolean remoteTicket;
     private double thrust;
     private float relativeAirDensity;
@@ -665,7 +660,7 @@ public final class SableShipFlight implements ShipFlightControl {
     public static boolean isCoasting(ServerLevel level) {
         var flights = LEVELS.get(level);
         return flights == null || flights.active.values().stream().filter(SableShipFlight::isActive)
-                .noneMatch(flight -> flight.stagePending() || flight.controls.requestsThrust(flight.keys)
+                .noneMatch(flight -> flight.stagePending() || flight.controls.requestsThrust(flight.pilotInput.heldKeys())
                         || flight.state.fuelTransfer().order() != null);
     }
 
@@ -926,10 +921,7 @@ public final class SableShipFlight implements ShipFlightControl {
             return null;
         }
         var next = replacement.activeFlight();
-        next.keys = keys;
-        next.pressedKeys = pressedKeys;
-        next.throttleUpPresses = throttleUpPresses;
-        next.throttleDownPresses = throttleDownPresses;
+        next.pilotInput.copyForHandoff(pilotInput, source.getGameTime(), target.getGameTime());
         next.stageRequested = stageRequested;
         next.probePowerLost = probePowerLost;
         for (int node = 0; node < ship.design().nodes().size(); node++) {
@@ -940,9 +932,6 @@ public final class SableShipFlight implements ShipFlightControl {
         } catch (RuntimeException error) {
             next.removeForOrbit();
             throw error;
-        }
-        if (inputExpiresAt > source.getGameTime()) {
-            next.inputExpiresAt = target.getGameTime() + inputExpiresAt - source.getGameTime();
         }
         Vec3 destinationGravity = orbitalAcceleration != null ? orbitalAcceleration
                 : vec(next.gravityAt(PlanetFlightProperties.in(target), vector(after.center())));
@@ -1368,7 +1357,7 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     private boolean stagePending() {
-        return stageRequested || staging || (pressedKeys & STAGE) != 0;
+        return stageRequested || staging || pilotInput.stagePending();
     }
 
     private static boolean stationary(double speedSquared, double spinSquared) {
@@ -1980,12 +1969,7 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     void updateInput(int keys, long gameTime) {
-        int held = keys & ~THROTTLE_PRESSES;
-        pressedKeys |= held & ~this.keys;
-        this.keys = held;
-        throttleUpPresses += Integer.bitCount(keys & THROTTLE_UP_PRESS);
-        throttleDownPresses += Integer.bitCount(keys & THROTTLE_DOWN_PRESS);
-        inputExpiresAt = gameTime + INPUT_TIMEOUT;
+        pilotInput.update(keys, gameTime);
     }
 
     void pilotDismounted(Entity passenger, boolean probePilot) {
@@ -2145,12 +2129,8 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     private void clearInput() {
-        keys = 0;
-        pressedKeys = 0;
-        throttleUpPresses = 0;
-        throttleDownPresses = 0;
+        pilotInput.clear();
         controls.clearPilot();
-        inputExpiresAt = Long.MIN_VALUE;
     }
 
     @Nullable
@@ -2252,13 +2232,8 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     private void tickPilotInput(ServerPlayer seated, long now) {
-        if (now >= inputExpiresAt) {
-            keys = releaseHeldKeys(keys);
-            pressedKeys = 0;
-            throttleUpPresses = 0;
-            throttleDownPresses = 0;
-        }
-        if ((pressedKeys & ALIGN_MANEUVER) != 0) {
+        var input = pilotInput.consume(now);
+        if (input.pressed(ALIGN_MANEUVER)) {
             var mode = controls.toggledManeuverMode();
             if (mode == null) {
                 seated.displayClientMessage(Component.translatable("flight.blockspaceprogram.maneuver_missing"), true);
@@ -2266,30 +2241,27 @@ public final class SableShipFlight implements ShipFlightControl {
                 selectAttitudeMode(mode);
             }
         }
-        if ((pressedKeys & TOGGLE_RCS) != 0) {
+        if (input.pressed(TOGGLE_RCS)) {
             controls.setRcs(!controls.rcsEnabled());
         }
-        if ((pressedKeys & TOGGLE_ENGINES) != 0) {
+        if (input.pressed(TOGGLE_ENGINES)) {
             setEngines(!controls.enginesOn());
         }
-        if ((pressedKeys & TOGGLE_LANDING_LEGS) != 0) {
+        if (input.pressed(TOGGLE_LANDING_LEGS)) {
             setLandingLegs(!state.landingLegs().deploying(state.damagedParts()));
         }
-        if ((pressedKeys & TOGGLE_SOLAR_PANELS) != 0) {
+        if (input.pressed(TOGGLE_SOLAR_PANELS)) {
             setSolarPanels(!state.solarPanels().deploying(state.damagedParts()));
         }
-        if (((keys | pressedKeys) & CUTOFF) != 0) {
+        if ((input.throttleKeys() & CUTOFF) != 0) {
             maneuver.cancel();
-        } else if ((pressedKeys & THROTTLE_HELD) != 0 || throttleUpPresses > 0 || throttleDownPresses > 0) {
+        } else if (input.throttlePressed()) {
             maneuver.takeManualControl();
         }
-        controls.tickPilot(keys | (pressedKeys & CUTOFF), throttleUpPresses, throttleDownPresses, GAME_TICK_SECONDS,
+        controls.tickPilot(input.throttleKeys(), input.throttleUpPresses(), input.throttleDownPresses(), GAME_TICK_SECONDS,
                 ShipServerConfig.THROTTLE_TAP_STEP.get(), ShipServerConfig.THROTTLE_HOLD_DELAY_SECONDS.get(),
                 ShipServerConfig.THROTTLE_HOLD_RATE.get());
-        stageRequested |= (pressedKeys & STAGE) != 0;
-        pressedKeys = 0;
-        throttleUpPresses = 0;
-        throttleDownPresses = 0;
+        stageRequested |= input.pressed(STAGE);
     }
 
     private void tickManeuver(@Nullable ServerPlayer pilot, long gameTick) {
@@ -2383,7 +2355,7 @@ public final class SableShipFlight implements ShipFlightControl {
                 mass, state.remainingFuel(), state.remainingElectric(), thrust, state.availableThrust(probePower()).length(), gravity,
                 gravity > 0 ? thrust / (mass * gravity) : 0, controls.throttle(), controls.enginesOn(), state.stage(),
                 controls.effectiveAttitudeMode(damp), controls.throttleMode(), vec(controls.axes()), landed, planet, motion.velocity().y,
-                !damp && controls.rcsEnabled(), damp ? Vec3.ZERO : vec(controls.resolveTranslation(keys)),
+                !damp && controls.rcsEnabled(), damp ? Vec3.ZERO : vec(controls.resolveTranslation(pilotInput.heldKeys())),
                 state.landingLegs().status(state.damagedParts()), state.solarPanels().status(state.damagedParts()),
                 state.solarPanels().broken().cardinality());
     }
@@ -2908,12 +2880,8 @@ public final class SableShipFlight implements ShipFlightControl {
             throw error;
         }
 
-        next.keys = keys;
-        next.pressedKeys = pressedKeys;
-        next.throttleUpPresses = throttleUpPresses;
-        next.throttleDownPresses = throttleDownPresses;
+        next.pilotInput.copyFrom(pilotInput);
         next.stageRequested = stageRequested;
-        next.inputExpiresAt = inputExpiresAt;
         next.airborne = airborne;
         next.landed = landed;
         next.wrenchProtectionUntil = Math.max(wrenchProtectionUntil, other.wrenchProtectionUntil);
@@ -3150,8 +3118,7 @@ public final class SableShipFlight implements ShipFlightControl {
                 primary.flight.aligningPorts = new PortPair(aligningPorts.own().at(portNode), aligningPorts.target());
             }
         }
-        primary.flight.keys = keys;
-        primary.flight.inputExpiresAt = inputExpiresAt;
+        primary.flight.pilotInput.copyHeldFrom(pilotInput);
         primary.flight.landed = landed;
         if (pilot != null && (maneuverPilot == null || maneuverPilot.equals(pilot.getUUID()))) {
             var pilotFlight = fragments.get(componentForPart[ship.assignedSeat(pilot).node()]).flight;
@@ -3341,7 +3308,7 @@ public final class SableShipFlight implements ShipFlightControl {
         double generation = state.generation();
         double controlPower = probePower();
         updateProbePower(generation, controlPower);
-        int throttleKeys = keys | (pressedKeys & CUTOFF);
+        int throttleKeys = pilotInput.throttleKeys();
         if ((rendezvousTarget != null || controls.attitudeMode().needsTarget()) && lastRendezvousTick != gameTick) {
             lastRendezvousTick = gameTick;
             updateRendezvous();
@@ -3420,6 +3387,7 @@ public final class SableShipFlight implements ShipFlightControl {
         var authority = new AttitudeRateController.Authority(massData.getInertiaTensor(), pilotToShip, wheelTorque, rcsTorque);
         var limits = new AttitudeRateController.Limits(Math.toRadians(ShipServerConfig.ATTITUDE_STOP_DEGREES.get()),
                 Math.toRadians(ShipServerConfig.ATTITUDE_RATE_CAP_DEGREES_PER_SECOND.get()));
+        int keys = pilotInput.heldKeys();
         var attitude = controls.prepareAttitude(keys, orientation, attitudePosition, attitudeVelocity, angularVelocity,
                 seconds, limits, pilotToShip, attitudeMode);
         var requestedTorque = massData.getInertiaTensor().transform(attitude.apply(authority));

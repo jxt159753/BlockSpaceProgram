@@ -4,12 +4,14 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor.Grid;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor.Operation;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor.Request;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor.Settings;
+import io.github.jxt159753.blockspaceprogram.facility.FacilityLimit;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
 import io.github.jxt159753.blockspaceprogram.part.EnginePerformance;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
@@ -27,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -469,6 +472,68 @@ public class AssemblyHullEditorTest {
     }
 
     @Test
+    public void checksTheEntireSymmetricPlacementBeforeChangingTheDraft() {
+        var blocks = new LinkedHashMap<BlockPos, BlockState>();
+        for (int x = 0; x < ShipDesign.MAX_PARTS; x++) {
+            blocks.put(BlockPos.ZERO.east(x), Blocks.STONE.defaultBlockState());
+        }
+        var deck = build(ShipDesign.EMPTY, Settings.EMPTY, blocks);
+        var base = deck.design();
+        // Leave the two ends free for a pair of mirrored engines.
+        for (int x = 1; x < ShipDesign.MAX_PARTS - 1; x++) {
+            base = withEngine(base, 0, BlockPos.ZERO.east(x), Direction.DOWN, 1, 0);
+        }
+        var pair = new ShipPlacement.Request(0, -1, -1, Direction.DOWN, Direction.UP,
+                Vec3.atBottomCenterOf(BlockPos.ZERO), 0, 2);
+        var exact = ShipPlacement.place(base, enginePart(), pair);
+        assertNull(AssemblyEditChecks.placement(exact, RegistryAccess.EMPTY));
+        assertEquals(ShipDesign.MAX_PARTS, exact.design().partCount());
+        assertTrue(exact.design().isSaveableBlueprint());
+
+        var before = withEngine(base, 0, BlockPos.ZERO, Direction.UP, 1, 0);
+        var rejected = ShipPlacement.place(before, enginePart(), pair);
+        assertEquals("part_limit", AssemblyEditChecks.placement(rejected, RegistryAccess.EMPTY).message());
+        assertEquals(2, rejected.candidates().size());
+        assertSame(before, rejected.design());
+        assertEquals(ShipDesign.MAX_PARTS - 1, before.partCount());
+    }
+
+    @Test
+    public void appliesFacilityLimitsWhenSavingButAllowsEditingBelowTheHardLimit() {
+        var deck = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(BlockPos.ZERO, Blocks.IRON_BLOCK.defaultBlockState(),
+                BlockPos.ZERO.east(), Blocks.STONE.defaultBlockState()));
+        Supplier<FacilityLimit> one = () -> new FacilityLimit(1, 1);
+        Supplier<FacilityLimit> two = () -> new FacilityLimit(2, 2);
+        var editor = new AssemblyDraft.Editor(deck.settings(), deck.diagnostics());
+        var first = withEngine(deck.design(), 0, BlockPos.ZERO, Direction.DOWN, 1, 0);
+        var second = withEngine(first, 0, BlockPos.ZERO.east(), Direction.DOWN, 1, 0);
+        assertNull(AssemblyEditChecks.save(first, editor, one, two));
+        assertNull(AssemblyEditChecks.load(second, RegistryAccess.EMPTY));
+        var bothExceeded = AssemblyEditChecks.save(second, editor, one, one);
+        assertEquals("facility.blockspaceprogram.exceeded",
+                ((TranslatableContents) bothExceeded.notice().getContents()).getKey());
+        assertEquals("hull_blocks_exceeded", failure(AssemblyEditChecks.save(second, editor, two, one).notice()));
+        assertNull(AssemblyEditChecks.save(second, editor, two, two));
+        assertEquals("load_requires_blueprint", AssemblyEditChecks.load(null, RegistryAccess.EMPTY).message());
+        assertEquals("save_invalid_layout",
+                AssemblyEditChecks.save(ShipDesign.EMPTY, AssemblyDraft.Editor.EMPTY, one, one).message());
+    }
+
+    @Test
+    public void allowsDraftDiagnosticsButKeepsTheirMarkersWhenSavingIsRejected() {
+        var draft = AssemblyHullEditor.apply(new Grid(ShipDesign.EMPTY), Settings.EMPTY,
+                Map.of(BlockPos.ZERO, Blocks.IRON_BLOCK.defaultBlockState(),
+                        BlockPos.ZERO.east(), dockingMarker, BlockPos.ZERO.east(2), dockingMarker), 16);
+        assertNotNull(draft.error());
+        assertNull(AssemblyEditChecks.hull(draft, RegistryAccess.EMPTY));
+        var editor = new AssemblyDraft.Editor(draft.settings(), draft.diagnostics());
+        Supplier<FacilityLimit> unused = () -> { throw new AssertionError("Invalid drafts skip facility checks"); };
+        assertEquals(draft.diagnostics(), AssemblyEditChecks.save(draft.design(), editor, unused, unused).diagnostics());
+        var rejected = AssemblyHullEditor.Result.rejected(draft.settings(), draft.diagnostics());
+        assertEquals(draft.diagnostics(), AssemblyEditChecks.hull(rejected, RegistryAccess.EMPTY).diagnostics());
+    }
+
+    @Test
     public void checksTheNodeLimitAfterPartitioningTheCombinedHull() {
         var blocks = new LinkedHashMap<BlockPos, BlockState>();
         for (int y = 0; y < 32; y++) {
@@ -477,9 +542,15 @@ public class AssemblyHullEditorTest {
         var stack = build(ShipDesign.EMPTY, Settings.EMPTY, blocks);
         assertEquals(32, stack.design().hullNodeCount());
         var request = new BlueprintInsertion.Request(BlockPos.ZERO.above(31), Direction.UP, Direction.DOWN, 0, 1);
+        blocks.remove(BlockPos.ZERO.above(31));
+        var smaller = build(ShipDesign.EMPTY, Settings.EMPTY, blocks);
+        var exact = insert(stack.design(), stack.settings(), smaller.design(), request, 100);
+        assertNull(exact.error());
+        assertEquals(ShipDesign.MAX_ASSEMBLY_NODES, exact.design().nodes().size());
         var rejected = insert(stack.design(), stack.settings(), stack.design(), request, 100);
         assertEquals("hull_node_limit", failure(rejected.error()));
         assertNull(rejected.design());
+        assertEquals(32, stack.design().nodes().size());
     }
 
     private static AssemblyHullEditor.Result insert(ShipDesign current, Settings settings, ShipDesign incoming,

@@ -1,5 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
+import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapDrag.MIN_NODE_GAP;
 import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.NODE;
 import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.SHIP;
 import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.TARGET;
@@ -13,7 +14,6 @@ import io.github.jxt159753.blockspaceprogram.assembly.VacuumPropulsion;
 import io.github.jxt159753.blockspaceprogram.client.ClientOrbitalState.ManeuverPlan;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapLabels.Rect;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.Contact;
-import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.DragPath;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.Handle;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.ManeuverHit;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.MarkerKey;
@@ -96,7 +96,6 @@ final class OrbitalMapScreen extends Screen {
     private static final long DOUBLE_CLICK_MS = 350;
     private static final double PAN_DRAG_THRESHOLD = 3;
     private static final int MAX_NODES = 8;
-    private static final double MIN_NODE_GAP = 1;
     private static final Pattern DECIMAL = Pattern.compile("[+-]?[0-9]*(?:[.,][0-9]*)?");
 
     private final OrbitalMapScene scene = new OrbitalMapScene();
@@ -185,7 +184,7 @@ final class OrbitalMapScreen extends Screen {
     @Nullable private PanPress panPress;
     @Nullable private ManeuverHit pressedManeuver;
     @Nullable private Handle draggingHandle;
-    @Nullable private DragPath dragPath;
+    @Nullable private OrbitalMapDrag<ResourceLocation> dragPath;
 
     OrbitalMapScreen() {
         super(text("title"));
@@ -1119,7 +1118,7 @@ final class OrbitalMapScreen extends Screen {
     @Nullable
     private DoublePredicate snapAllowed(double now) {
         if (dragPath != null) {
-            return canEdit(now) ? moveWindow(now)::includes : null;
+            return canEdit(now) ? OrbitalMapDrag.window(burns, selectedBurn, now)::includes : null;
         }
         return mapPress == -1 && !hasShiftDown() ? seconds -> canPlaceNode(seconds, now) : null;
     }
@@ -1432,42 +1431,18 @@ final class OrbitalMapScreen extends Screen {
     private void startMovingNode() {
         var ship = selectedView();
         var conic = new OrbitalMapOrbits(ClientOrbitalState.system(), ship.orbit());
-        var pending = pendingBurns();
-        var earlier = pending.subList(0, pending.indexOf(selectedBurn));
-        var before = OrbitalMapForecast.calculatePlan(conic, ship.isLive(), earlier, referenceNormal,
+        dragPath = OrbitalMapDrag.start(conic, ship.isLive(), pendingBurns(), selectedBurn, referenceNormal,
                 ClientOrbitalState.orbitSeconds(0));
-        var track = earlier.isEmpty() ? before.coast()
-                : before.nodes().size() == earlier.size() ? before.nodes().getLast().after() : null;
-        dragPath = track == null ? null : new DragPath(earlier.isEmpty() ? null : earlier.getLast(), track);
     }
 
     private void moveNode(double x, double y) {
-        var window = moveWindow(ClientOrbitalState.orbitSeconds(0));
+        var window = OrbitalMapDrag.window(burns, selectedBurn, ClientOrbitalState.orbitSeconds(0));
         double seconds = scene.snapDragAt(x, y, window::includes);
         if (!Double.isFinite(seconds)) {
             seconds = scene.orbitAt(x, y, window.earliest(), window.latest(), true);
         }
         if (Double.isFinite(seconds)) {
             changeNode(selectedBurn, new Burn(seconds, selectedBurn.deltaV()));
-        }
-    }
-
-    private NodeTimeWindow moveWindow(double now) {
-        int index = burns.indexOf(selectedBurn);
-        double earliest = now + OrbitalPlanner.NODE_LEAD_SECONDS;
-        double latest = now + ManeuverNode.MAX_LEAD_SECONDS;
-        if (index > 0) {
-            earliest = Math.max(earliest, burns.get(index - 1).seconds() + MIN_NODE_GAP);
-        }
-        if (index + 1 < burns.size()) {
-            latest = Math.min(latest, burns.get(index + 1).seconds() - MIN_NODE_GAP);
-        }
-        return new NodeTimeWindow(earliest, latest);
-    }
-
-    private record NodeTimeWindow(double earliest, double latest) {
-        boolean includes(double seconds) {
-            return seconds >= earliest && seconds <= latest;
         }
     }
 
@@ -1482,7 +1457,7 @@ final class OrbitalMapScreen extends Screen {
     }
 
     private List<Burn> pendingBurns() {
-        return livePlan == null ? burns : burns.stream().filter(burn -> !livePlan.completed(burn)).toList();
+        return livePlan == null ? burns : livePlan.pendingBurns();
     }
 
     private void refreshFields(double now) {
