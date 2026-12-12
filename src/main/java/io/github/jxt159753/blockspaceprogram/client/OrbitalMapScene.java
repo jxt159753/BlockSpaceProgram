@@ -43,6 +43,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.function.DoublePredicate;
 import java.util.function.Predicate;
+import java.util.function.ToIntFunction;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
@@ -148,7 +149,7 @@ final class OrbitalMapScene implements AutoCloseable {
         }
         if (centeredMarker != null && old.equals(centeredMarker.parent())) {
             centeredMarker = replacement == null ? null : new MarkerKey(centeredMarker.kind(), centeredMarker.leg(),
-                    centeredMarker.body(), replacement, centeredMarker.target(), centeredMarker.preview());
+                    centeredMarker.body(), replacement, centeredMarker.target(), centeredMarker.track());
         }
     }
 
@@ -345,21 +346,22 @@ final class OrbitalMapScene implements AutoCloseable {
         }
         if (data.destination() != null) {
             drawTrack(next, data.destination().coast(), TARGET, 2, null);
-            addMarkers(next, data.destination().coast(), null, true, false, now, false, null);
+            addMarkers(next, data.destination().coast(), null, true, MarkerTrack.COAST, now, false, null);
             if (data.destination().preview() != null) {
                 drawTrack(next, data.destination().preview(), TARGET, 2, null);
-                addMarkers(next, data.destination().preview(), null, true, true, now, false, null);
+                addMarkers(next, data.destination().preview(), null, true, MarkerTrack.AFTER_BURN, now, false, null);
             }
         }
         addManeuvers(next, data, now);
+        addImpactMarkers(next, data, now);
         if (data.approach() != null) {
             var approach = data.approach();
             var label = text("closest_mark", distance(approach.distance()), duration(approach.seconds() - now));
             var own = approachPosition(coordinates, data, approach, false);
             var destination = approachPosition(coordinates, data, approach, true);
-            next.mark(own, new MarkerKey("closest", 0, null, null, false, false),
+            next.mark(own, new MarkerKey("closest", 0, null, null, false, MarkerTrack.APPROACH),
                     label, null, TARGET, Priority.APPROACH, null);
-            next.mark(destination, new MarkerKey("closest", 1, null, null, false, false),
+            next.mark(destination, new MarkerKey("closest", 1, null, null, false, MarkerTrack.APPROACH),
                     label, null, TARGET, Priority.APPROACH, null);
             next.dash(own, destination);
         }
@@ -380,7 +382,7 @@ final class OrbitalMapScene implements AutoCloseable {
         var hoveredShip = hoveredManeuver == null ? next.shipAt(mouseX, mouseY) : null;
         boolean canHoverMarks = hoveredManeuver == null && hoveredShip == null;
         var hoveredBody = canHoverMarks ? next.bodyAt(mouseX, mouseY) : null;
-        next.layoutLabels(font, hoveredBody);
+        next.layoutLabels(font::width, font.lineHeight, hoveredBody);
         var hoveredMark = canHoverMarks ? next.markAt(mouseX, mouseY) : null;
         Mark snapped = null;
         if (data.snapAllowed() != null) {
@@ -484,15 +486,22 @@ final class OrbitalMapScene implements AutoCloseable {
 
     @Nullable
     private static Track<ResourceLocation> markerTrack(Data data, MarkerKey key) {
-        if (key.target()) {
-            var destination = data.destination();
-            return destination == null ? null : key.preview() ? destination.preview() : destination.coast();
+        var forecast = key.target() ? data.destination() : data.current();
+        if (forecast == null) {
+            return null;
         }
-        if (key.parent() != null) {
-            var node = predictedNode(data.current(), key.parent());
-            return node == null ? null : node.after();
-        }
-        return data.current() == null ? null : data.current().departure();
+        return switch (key.track()) {
+            case DEPARTURE -> forecast.departure();
+            case COAST -> forecast.coast();
+            case AFTER_BURN -> {
+                if (key.target()) {
+                    yield forecast.preview();
+                }
+                var node = predictedNode(forecast, key.parent());
+                yield node == null ? null : node.after();
+            }
+            case APPROACH -> null;
+        };
     }
 
     private void drawTrack(Frame frame, Track<ResourceLocation> track, int color, float width,
@@ -579,49 +588,90 @@ final class OrbitalMapScene implements AutoCloseable {
         boolean moving = drag != null && Objects.equals(drag.parent(), parent);
         var snap = moving ? SnapMode.DRAG : parent == null || data.plan() != null ? SnapMode.PLACE : null;
         boolean heights = parent != null && parent.equals(data.selectedBurn());
-        addMarkers(frame, moving ? drag.track() : track, parent, false, false, now, heights, snap);
+        addMarkers(frame, moving ? drag.track() : track, parent, false,
+                parent == null ? MarkerTrack.DEPARTURE : MarkerTrack.AFTER_BURN, now, heights, snap);
     }
 
     private static void addMarkers(Frame frame, Track<ResourceLocation> track, @Nullable Burn parent,
-                                   boolean target, boolean preview, double now, boolean heights, @Nullable SnapMode mode) {
+                                   boolean target, MarkerTrack source, double now, boolean heights, @Nullable SnapMode mode) {
         for (var marker : track.markers()) {
-            String time = duration(marker.seconds() - now);
-            var key = new MarkerKey(marker.kind().name(), marker.leg(), marker.body(), parent, target, preview);
-            Priority priority = switch (marker.kind()) {
-                case ENTRY, EXIT -> Priority.SOI;
-                case IMPACT -> Priority.IMPACT;
-                default -> Priority.APSIS;
-            };
-            Component label = switch (marker.kind()) {
-                case PERIAPSIS -> text("periapsis_marker", distance(marker.altitude()), time);
-                case APOAPSIS -> text("apoapsis_marker", distance(marker.altitude()), time);
-                case ASCENDING -> text("ascending_node", time);
-                case DESCENDING -> text("descending_node", time);
-                case ENTRY -> text("soi_entry", bodyName(marker.body()), time);
-                case EXIT -> text("soi_exit", bodyName(marker.body()), time);
-                case IMPACT -> text("surface_time", time);
-            };
-            int ink = target ? TARGET : switch (marker.kind()) {
-                case PERIAPSIS, DESCENDING -> SHIP;
-                case IMPACT -> 0xffff877e;
-                case ENTRY, EXIT -> 0xff6cebc7;
-                default -> NODE;
-            };
-            var shortLabel = text(switch (marker.kind()) {
-                case PERIAPSIS -> "marker_short.pe";
-                case APOAPSIS -> "marker_short.ap";
-                case ASCENDING -> "marker_short.an";
-                case DESCENDING -> "marker_short.dn";
-                case ENTRY, EXIT -> "marker_short.soi";
-                case IMPACT -> "marker_short.impact";
-            });
-            if (heights && (marker.kind() == Kind.PERIAPSIS || marker.kind() == Kind.APOAPSIS)) {
-                shortLabel = shortLabel.copy().append(" " + distance(marker.altitude()));
+            if (marker.kind() != Kind.IMPACT) {
+                var key = new MarkerKey(marker.kind().name(), marker.leg(), marker.body(), parent, target, source);
+                addTrackMarker(frame, track, marker, key, now, heights, mode, null);
             }
-            var location = mode == null ? null : OrbitalMapNodeMarker.of(marker.kind());
-            var snap = location == null ? null : new Snap(location, marker.seconds(), mode);
-            frame.mark(frame.coordinates.markerPosition(track, marker), key, label, shortLabel, ink, priority, snap);
         }
+    }
+
+    static void addImpactMarkers(Frame frame, Data data, double now) {
+        var current = data.current();
+        if (current != null) {
+            addImpact(frame, current.coast(), data.selected(), false, null, 0, now);
+            for (var node : current.nodes()) {
+                int number = data.burns().indexOf(node.burn()) + 1;
+                if (number > 0) {
+                    addImpact(frame, node.after(), data.selected(), false, node.burn(), number, now);
+                }
+            }
+        }
+        var destination = data.destination();
+        if (destination != null) {
+            var target = data.target().ship();
+            addImpact(frame, destination.coast(), target, true, null, 0, now);
+            addImpact(frame, destination.preview(), target, true, null, 1, now);
+        }
+    }
+
+    private static void addImpact(Frame frame, @Nullable Track<ResourceLocation> track, UUID ship,
+                                  boolean target, @Nullable Burn parent, int number, double now) {
+        var marker = track == null ? null : track.impact();
+        if (marker != null) {
+            var vessel = text(target ? "target" : "vessel", shortId(ship));
+            var source = number == 0 ? text("impact_coast", vessel) : text("impact_after_node", vessel, number);
+            var key = new MarkerKey(Kind.IMPACT.name(), marker.leg(), marker.body(), parent, target,
+                    number == 0 ? MarkerTrack.COAST : MarkerTrack.AFTER_BURN);
+            addTrackMarker(frame, track, marker, key, now, false, null, source);
+        }
+    }
+
+    private static void addTrackMarker(Frame frame, Track<ResourceLocation> track,
+                                       OrbitalMapForecast.Marker<ResourceLocation> marker, MarkerKey key, double now,
+                                       boolean heights, @Nullable SnapMode mode, @Nullable Component impactSource) {
+        String time = duration(marker.seconds() - now);
+        Priority priority = switch (marker.kind()) {
+            case ENTRY, EXIT -> Priority.SOI;
+            case IMPACT -> Priority.IMPACT;
+            default -> Priority.APSIS;
+        };
+        Component label = switch (marker.kind()) {
+            case PERIAPSIS -> text("periapsis_marker", distance(marker.altitude()), time);
+            case APOAPSIS -> text("apoapsis_marker", distance(marker.altitude()), time);
+            case ASCENDING -> text("ascending_node", time);
+            case DESCENDING -> text("descending_node", time);
+            case ENTRY -> text("soi_entry", bodyName(marker.body()), time);
+            case EXIT -> text("soi_exit", bodyName(marker.body()), time);
+            case IMPACT -> text("surface_time", time).copy().append("\n").append(impactSource);
+        };
+        int ink = key.target() ? TARGET : switch (marker.kind()) {
+            case PERIAPSIS, DESCENDING -> SHIP;
+            case IMPACT -> 0xffff877e;
+            case ENTRY, EXIT -> 0xff6cebc7;
+            default -> NODE;
+        };
+        String shortKey = switch (marker.kind()) {
+            case PERIAPSIS -> "marker_short.pe";
+            case APOAPSIS -> "marker_short.ap";
+            case ASCENDING -> "marker_short.an";
+            case DESCENDING -> "marker_short.dn";
+            case ENTRY, EXIT -> "marker_short.soi";
+            case IMPACT -> null;
+        };
+        var shortLabel = shortKey == null ? null : text(shortKey);
+        if (heights && (marker.kind() == Kind.PERIAPSIS || marker.kind() == Kind.APOAPSIS)) {
+            shortLabel = shortLabel.copy().append(" " + distance(marker.altitude()));
+        }
+        var location = mode == null ? null : OrbitalMapNodeMarker.of(marker.kind());
+        var snap = location == null ? null : new Snap(location, marker.seconds(), mode);
+        frame.mark(frame.coordinates.markerPosition(track, marker), key, label, shortLabel, ink, priority, snap);
     }
 
     @Nullable
@@ -671,8 +721,9 @@ final class OrbitalMapScene implements AutoCloseable {
                 Map<Burn, OrbitalMapNodeMarker> nodeMarkers, @Nullable OrbitalMapDrag<ResourceLocation> dragPath,
                 @Nullable MarkerKey selectedMarker, @Nullable DoublePredicate snapAllowed) {}
 
+    enum MarkerTrack { DEPARTURE, COAST, AFTER_BURN, APPROACH }
     record MarkerKey(String kind, int leg, @Nullable ResourceLocation body, @Nullable Burn parent,
-                     boolean target, boolean preview) {}
+                     boolean target, MarkerTrack track) {}
     record MarkerHit(MarkerKey key, double placementSeconds) {}
 
     static int axisColor(int axis) {
@@ -697,8 +748,8 @@ final class OrbitalMapScene implements AutoCloseable {
     private record TimedStroke(Segment segment, double from, double to) {}
     private enum SnapMode { PLACE, DRAG }
     private record Snap(OrbitalMapNodeMarker marker, double seconds, SnapMode mode) {}
-    private record Mark(Point point, MarkerKey key, Component text, @Nullable Component shortText, int color,
-                        Priority priority, @Nullable Snap snap) {
+    record Mark(Point point, MarkerKey key, Component text, @Nullable Component shortText, int color,
+                Priority priority, @Nullable Snap snap) {
         double placementSeconds() {
             return snap == null || snap.mode() != SnapMode.PLACE ? Double.NaN : snap.seconds();
         }
@@ -716,7 +767,7 @@ final class OrbitalMapScene implements AutoCloseable {
     private record HandleIcon(Point point, ManeuverHit hit, int color) {}
     private record ShipIcon(Point point, UUID id, int color, int radius) {}
     private record EncounterLabel(Rect anchor, Component text, int color) {}
-    private record Coordinates(OrbitalSystem system, double now, @Nullable OrbitalMapTrackFrame focus) {
+    record Coordinates(OrbitalSystem system, double now, @Nullable OrbitalMapTrackFrame focus) {
         OrbitVector positionAt(OrbitVector position, double seconds) {
             return focus == null ? position : focus.positionAt(position, seconds);
         }
@@ -737,7 +788,7 @@ final class OrbitalMapScene implements AutoCloseable {
         }
     }
 
-    private static final class Frame {
+    static final class Frame {
         private final OrbitalMapViewport view;
         private final PixelRect area;
         private final Rect bounds;
@@ -1030,7 +1081,7 @@ final class OrbitalMapScene implements AutoCloseable {
             return time;
         }
 
-        void layoutLabels(Font font, @Nullable ResourceLocation hoveredBody) {
+        void layoutLabels(ToIntFunction<Component> textWidth, int lineHeight, @Nullable ResourceLocation hoveredBody) {
             var blockers = new ArrayList<Rect>();
             var discs = new ArrayList<Rect>();
             var requests = new ArrayList<Request>();
@@ -1044,17 +1095,17 @@ final class OrbitalMapScene implements AutoCloseable {
                         guiY((1 - clip.top()) * view.height() / 2), guiX((1 + clip.right()) * view.width() / 2),
                         guiY((1 - clip.bottom()) * view.height() / 2));
                 discs.add(rect);
-                requests.add(request(font, bodyName(globe.id()), Priority.BODY,
+                requests.add(request(textWidth, lineHeight, bodyName(globe.id()), Priority.BODY,
                         globe.id().equals(hoveredBody) ? SHIP : 0xffe6f0ff, rect));
             }
             for (var encounter : encounters) {
-                requests.add(request(font, encounter.text(), Priority.BODY, encounter.color(), encounter.anchor()));
+                requests.add(request(textWidth, lineHeight, encounter.text(), Priority.BODY, encounter.color(), encounter.anchor()));
             }
             for (var mark : marks) {
                 var anchor = iconBounds(mark.point(), MARKER_RADIUS);
                 blockers.add(anchor);
                 if (mark.shortText() != null) {
-                    var request = request(font, mark.shortText(), mark.priority(), mark.color() | 0xff000000, anchor);
+                    var request = request(textWidth, lineHeight, mark.shortText(), mark.priority(), mark.color() | 0xff000000, anchor);
                     requests.add(request);
                     shortMarks.put(request, mark);
                 }
@@ -1070,7 +1121,8 @@ final class OrbitalMapScene implements AutoCloseable {
                 var anchor = iconBounds(node.point(), (int) Math.ceil((node.outerRadius() + 0.5) * NODE_HOVER_SCALE));
                 blockers.add(anchor);
                 if (node.marker() != null) {
-                    requests.add(request(font, node.marker().label(), Priority.NODE, node.color() | 0xff000000, anchor));
+                    requests.add(request(textWidth, lineHeight, node.marker().label(), Priority.NODE,
+                            node.color() | 0xff000000, anchor));
                 }
             }
             labels = OrbitalMapLabels.place(bounds, requests, blockers,
@@ -1170,8 +1222,9 @@ final class OrbitalMapScene implements AutoCloseable {
             gui.pose().popPose();
         }
 
-        private static Request request(Font font, Component text, Priority priority, int color, Rect anchor) {
-            return new Request(text, priority, color, OrbitalMapLabels.around(anchor, font.width(text), font.lineHeight));
+        private static Request request(ToIntFunction<Component> textWidth, int lineHeight,
+                                       Component text, Priority priority, int color, Rect anchor) {
+            return new Request(text, priority, color, OrbitalMapLabels.around(anchor, textWidth.applyAsInt(text), lineHeight));
         }
 
         private static void drawSnapRing(GuiGraphics gui, int x, int y) {
