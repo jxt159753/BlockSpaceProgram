@@ -38,6 +38,12 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 
 Windows PowerShell 使用 `.\gradlew.bat build`。JAR 位于 `build/libs/`，可放入 Minecraft 1.21.1 实例的 `mods/` 目录。实例需使用 NeoForge 21.1.267 或同系列更新版本。每次推送后也可从对应的 Actions 运行下载 `blockspaceprogram-jar` 构建产物。
 
+## 同步主分支到 0.5.0
+
+在干净且与远端一致的 `dev/0.5.0` 上运行 `bash .github/scripts/sync-0.5.0.sh`。需要 Git、Bash、Python 3、JDK 21、Node.js 和该开发分支的推送权限。脚本只把 `origin/main` 合入 `dev/0.5.0`。已经包含主分支时直接退出。合并后检查 Wiki、Gradle 构建和网页轨道测试，再复查两条远端分支，通过后提交并推送。
+
+遇到冲突或检查失败时，脚本保留现场并停止推送。用 `git status` 检查，修复后重新执行脚本中的三项验证，确认远端未变再提交和推送。也可用 `git merge --abort` 取消本次合并。推送被拒绝时先检查远端的新提交。
+
 ## 开发运行
 
 动手前先读项目要求，再按改动范围查阅相关架构文档。 [项目要求](AGENTS.md) · [飞船数据与装配](docs/architecture/assembly.md) · [推进与电力](docs/architecture/propulsion.md) · [飞行](docs/architecture/flight.md) · [轨道](docs/architecture/orbit.md) · [渲染与音效](docs/architecture/rendering.md)
