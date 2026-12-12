@@ -2,10 +2,12 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
@@ -42,6 +44,58 @@ public final class ShipRcs {
         static final Command IDLE = new Command(List.of(), new Vector3d());
     }
 
+    record Translation(List<RcsAllocator.Jet> jets, double wheelLimit, double mass) {
+        boolean available() {
+            return mass > 0 && !jets.isEmpty();
+        }
+
+        double acceleration(Vector3dc unit, boolean pure) {
+            return available() ? RcsAllocator.translationThrust(jets, unit, wheelLimit, pure) / mass : 0;
+        }
+    }
+
+    static Translation translationAuthority(List<Thruster> supplied, Vector3dc center, double mass, double wheelTorque,
+            double wheelPower, double charge, double generation, double control) {
+        double draw = wheelPower + supplied.stream().mapToDouble(Thruster::electricPower).sum();
+        double scale = ElectricalPower.allocate(charge, generation, control, draw).deviceScale();
+        var jets = supplied.stream().map(thruster -> thruster.jet(center, thruster.electricPower() > 0 ? scale : 1))
+                .filter(jet -> jet.thrust() > 0).toList();
+        return new Translation(jets, wheelPower > 0 ? wheelTorque * scale : wheelTorque, mass);
+    }
+
+    /** Estimate an upcoming node from synced fuel and pose while the server tracks a different node. */
+    public static ManeuverThrottle.Plan estimateManeuver(AssembledShipEntity ship, @Nullable FuelTransfer.Reading reading,
+            Vector3dc center, Vector3dc unit, double nodeDeltaV, double generation) {
+        var design = ship.design();
+        if (!ship.rcsEnabled() || design == null) {
+            return ManeuverThrottle.Plan.MAIN_ENGINE;
+        }
+        var damage = ship.damagedParts();
+        var groups = StagePerformance.tankGroups(design);
+        var fuel = new double[groups.length];
+        double wheelTorque = 0;
+        double wheelPower = 0;
+        for (int node = 0; node < groups.length; node++) {
+            if (!damage.get(node)) {
+                var part = design.nodes().get(node);
+                fuel[groups[node]] += StagePerformance.fuelCapacity(part);
+                wheelTorque += part.wheelTorque(ShipServerConfig.COMMAND_POD_WHEEL_TORQUE.get());
+                wheelPower += part.wheelPower(ShipServerConfig.COMMAND_POD_WHEEL_POWER.get());
+            }
+        }
+        if (!OrbitalShipPropulsion.readFuelGroups(fuel, reading)) {
+            double capacity = Arrays.stream(fuel).sum();
+            double fill = capacity > 0 ? Math.clamp(ship.fuel() / capacity, 0, 1) : 0;
+            Arrays.setAll(fuel, group -> fuel[group] * fill);
+        }
+        double charge = ship.electric();
+        var supplied = mounts(design, groups).stream()
+                .filter(jet -> !damage.get(jet.part()) && jet.supplied(fuel, charge > 0 || generation > 0)).toList();
+        var authority = translationAuthority(supplied, center, ship.dockingMass(), wheelTorque, wheelPower, charge, generation, 0);
+        double maxSeconds = ShipServerConfig.MANEUVER_RCS_MAX_SECONDS.get();
+        return ManeuverThrottle.plan(nodeDeltaV, maxSeconds > 0 ? authority.acceleration(unit, true) : 0, maxSeconds, authority.available());
+    }
+
     static Command allocate(List<Firing> limits, Vector3dc center, Vector3dc translation, Vector3dc torque,
             double wheelLimit, double deviceScale) {
         if (limits.isEmpty() || translation.lengthSquared() == 0 && torque.lengthSquared() <= wheelLimit * wheelLimit) {
@@ -50,7 +104,11 @@ public final class ShipRcs {
         var jets = limits.stream().map(limit -> limit.thruster().jet(center, limit.actualOpening(deviceScale))).toList();
         var force = new Vector3d(translation);
         if (force.lengthSquared() > 0) {
-            force.normalize().mul(RcsAllocator.availableAlong(jets, force));
+            double opening = Math.min(1, force.length());
+            force.normalize();
+            double fullThrust = opening < 1 - 1e-9
+                    ? RcsAllocator.translationThrust(jets, force, wheelLimit, false) : RcsAllocator.availableAlong(jets, force);
+            force.mul(fullThrust * opening);
         }
         var result = RcsAllocator.allocate(jets, force, torque, wheelLimit);
         var firings = new ArrayList<Firing>();

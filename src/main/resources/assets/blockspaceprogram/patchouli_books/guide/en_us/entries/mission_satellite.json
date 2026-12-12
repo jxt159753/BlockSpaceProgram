@@ -98,7 +98,7 @@
     {
       "type": "patchouli:text",
       "title": "Fly the first node",
-      "text": "Close the map, align with $(k:key.blockspaceprogram.align_maneuver), and use Maneuver throttle to execute the timed burn. Check the target apsis afterward."
+      "text": "Close the map and select Maneuver attitude with $(k:key.blockspaceprogram.align_maneuver). Use Maneuver throttle at the countdown. Turn on RCS if prompted. Check the target apsis afterward."
     },
     {
       "type": "patchouli:text",

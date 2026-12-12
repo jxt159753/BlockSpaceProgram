@@ -12,20 +12,25 @@ public final class ManeuverThrottle {
     private static final int HISTORY_TICKS = 2 * TICKS_PER_SECOND;
     private static final double ALIGN_BEFORE_SECONDS = 60;
     private static final double TAPER_SECONDS = 0.25;
+    private static final double RCS_CUTOFF_FRACTION = 0.9;
 
     private final ImpulseHistory history = new ImpulseHistory();
     private final Vector3d direction = new Vector3d();
+    private final Vector3d residualVelocity = new Vector3d();
     @Nullable private Guidance guidance;
     private long receivedAt;
     private long previousOrbitTick = -1;
     private double nodeSeconds = Double.NaN;
-    private double remaining;
     private double ignitionDeltaV = Double.NaN;
     private boolean directionLocked;
     private boolean requestedAlignment;
     private boolean usedAutomaticIgnition;
     private boolean automaticBurn;
     private boolean waitingForAlignment;
+    private boolean manualRcs;
+    @Nullable private Propulsion propulsion;
+    private Plan plan = Plan.MAIN_ENGINE;
+    private double ignitionSeconds = Double.NaN;
     private Phase outcome = Phase.NONE;
 
     /** Returns whether the new sample replaces the maneuver currently being tracked. */
@@ -39,12 +44,16 @@ public final class ManeuverThrottle {
             usedAutomaticIgnition = false;
             automaticBurn = false;
             waitingForAlignment = false;
+            manualRcs = false;
+            propulsion = null;
+            plan = Plan.MAIN_ENGINE;
+            ignitionSeconds = Double.NaN;
             outcome = Phase.NONE;
         }
         if (guidance == null || changed || update.sampleTick() >= guidance.sampleTick()) {
-            if (Double.isNaN(ignitionDeltaV)) {
+            if (Double.isNaN(ignitionDeltaV) && outcome != Phase.COMPLETE) {
                 direction.set(update.direction());
-                remaining = update.nodeDeltaV();
+                residualVelocity.set(update.remaining());
             }
             guidance = update;
             receivedAt = gameTick;
@@ -62,11 +71,22 @@ public final class ManeuverThrottle {
     }
 
     void cancel() {
-        if (automaticBurn || guidance != null && guidance.automatic() && outcome == Phase.NONE) {
+        if (outcome == Phase.NONE && (usingRcs() || automaticBurn || guidance != null && guidance.automatic())) {
             outcome = Phase.CANCELLED;
             usedAutomaticIgnition = true;
         }
+        manualRcs = true;
+        if (usingRcs()) {
+            propulsion = null;
+        }
         takeManualControl();
+    }
+
+    void takeTranslationControl() {
+        if (usingRcs() && outcome != Phase.COMPLETE) {
+            manualRcs = true;
+            takeManualControl();
+        }
     }
 
     void takeManualControl() {
@@ -95,55 +115,102 @@ public final class ManeuverThrottle {
     }
 
     double remaining() {
-        return remaining;
+        return residualVelocity.length();
+    }
+
+    Vector3dc residualVelocity() {
+        return residualVelocity;
+    }
+
+    Plan plan() {
+        return plan;
+    }
+
+    double ignitionSeconds() {
+        return ignitionSeconds;
+    }
+
+    double mainTolerance() {
+        return guidance == null ? 0 : tolerance(guidance.nodeDeltaV());
     }
 
     boolean needsThrustEstimate(boolean selected) {
-        return selected && outcome != Phase.COMPLETE || guidance != null && guidance.automatic() && !usedAutomaticIgnition;
+        return !usingRcs() && (selected && outcome != Phase.COMPLETE || guidance != null && guidance.automatic() && !usedAutomaticIgnition);
     }
 
     Decision update(long gameTick, long orbitTick, boolean warping, boolean pilotPresent, boolean selected,
             double requested, boolean enginesOn, boolean trackingThrust, Vector3dc thrustAxis, double maxAcceleration,
-            double ignitionAngle, double burnAngle) {
+            double ignitionAngle, double burnAngle, Rcs rcs) {
         double now = orbitTick / (double) TICKS_PER_SECOND;
         boolean jumped = previousOrbitTick >= 0 && orbitTick > previousOrbitTick + 1;
         double previous = previousOrbitTick / (double) TICKS_PER_SECOND;
         previousOrbitTick = orbitTick;
-        if (automaticBurn && !selected) {
+        if (!selected && (automaticBurn || usingRcs())) {
             cancel();
         }
 
         boolean fresh = pilotPresent && guidance != null && gameTick - receivedAt < TICKS_PER_SECOND
                 && orbitTick - guidance.sampleTick() <= TICKS_PER_SECOND;
-        boolean manualRequest = selected && requested > 0 && enginesOn;
-        if (selected && (guidance == null || !fresh && (manualRequest || automaticBurn || outcome == Phase.INTERRUPTED))) {
+        boolean pilotRequestsThrust = selected && requested > 0;
+        if (selected && (guidance == null || !fresh && (usingRcs() || pilotRequestsThrust && enginesOn
+                || automaticBurn || outcome == Phase.INTERRUPTED))) {
             outcome = Phase.INTERRUPTED;
             usedAutomaticIgnition = true;
+            propulsion = null;
             takeManualControl();
             return Decision.stop(outcome);
         }
         if (guidance == null) {
             return Decision.coast(outcome);
         }
-        if (selected && outcome == Phase.COMPLETE) {
-            return Decision.stop(outcome);
+        if (outcome == Phase.COMPLETE) {
+            return selected ? Decision.stop(outcome) : Decision.coast(outcome);
         }
 
         var residual = history.correct(guidance.sampleTick(), guidance.remaining());
-        if (fresh && outcome != Phase.COMPLETE && (!Double.isNaN(ignitionDeltaV) || trackingThrust)) {
-            trackRemaining(residual);
+        if (fresh) {
+            residualVelocity.set(residual);
+            if (!usingRcs() && (!Double.isNaN(ignitionDeltaV) || trackingThrust)) {
+                trackDirection(residual);
+            }
         }
+        if (outcome == Phase.CANCELLED && plan.method() == Method.RCS) {
+            return Decision.coast(outcome);
+        }
+
+        boolean canCorrect = rcs.enabled() && rcs.available() && !manualRcs;
+        if (propulsion == null) {
+            double acceleration = canCorrect && rcs.maxSeconds() > 0 ? rcs.acceleration().along(guidance.direction(), true) : 0;
+            plan = plan(guidance.nodeDeltaV(), acceleration, rcs.maxSeconds(), canCorrect);
+        } else if (propulsion == Propulsion.MAIN_ENGINE) {
+            plan = canCorrect ? Plan.MAIN_ENGINE_RCS : Plan.MAIN_ENGINE;
+        }
+        boolean pureRcs = plan.method() == Method.RCS;
+        ignitionSeconds = pureRcs ? guidance.nodeSeconds() - plan.rcsSeconds() / 2 : guidance.ignitionSeconds();
+        boolean tinyNode = guidance.nodeDeltaV() <= mainTolerance();
+        boolean autoPending = guidance.automatic() && !usedAutomaticIgnition;
+        if (tinyNode && !usingRcs() && !manualRcs && (selected || autoPending && now < guidance.nodeSeconds()) && !canCorrect) {
+            return Decision.coast(rcs.enabled() ? Phase.NO_THRUST : Phase.NEEDS_RCS);
+        }
+        if (usingRcs()) {
+            return warping || !fresh ? Decision.coast(Phase.WAITING) : translate(rcs, residual, false);
+        }
+
+        boolean rcsOnlyAtCutoff = tinyNode && canCorrect;
+        boolean translating = pureRcs || rcsOnlyAtCutoff;
+        boolean manualRequest = pilotRequestsThrust && (enginesOn || translating);
         double angle = Math.acos(Math.clamp(thrustAxis.dot(direction), -1, 1));
         Phase phase = outcome;
         boolean align = false;
         boolean ignite = false;
-        if (guidance.automatic() && !usedAutomaticIgnition && !manualRequest) {
-            boolean crossedInWarp = warping || jumped && previous < guidance.ignitionSeconds();
-            phase = ignitionPhase(guidance, now, crossedInWarp, fresh, enginesOn, angle, ignitionAngle, maxAcceleration);
+        if (autoPending && !manualRequest) {
+            boolean crossedInWarp = warping || jumped && previous < ignitionSeconds;
+            phase = ignitionPhase(guidance.nodeSeconds(), ignitionSeconds, now, crossedInWarp, fresh, translating || enginesOn,
+                    translating ? 0 : angle, ignitionAngle, translating || maxAcceleration > 0);
             if (phase == Phase.MISSED) {
                 outcome = phase;
                 usedAutomaticIgnition = true;
-            } else if (fresh && !requestedAlignment && now >= guidance.ignitionSeconds() - ALIGN_BEFORE_SECONDS) {
+            } else if (fresh && !requestedAlignment && now >= ignitionSeconds - ALIGN_BEFORE_SECONDS) {
                 requestedAlignment = true;
                 align = true;
             }
@@ -154,23 +221,27 @@ public final class ManeuverThrottle {
                 requested = 1;
             }
         }
-        if (!selected || warping || requested <= 0 || !enginesOn || !fresh) {
+        if (!selected || warping || requested <= 0 || !enginesOn && !translating || !fresh) {
             if (phase == Phase.NONE && selected) {
-                phase = !enginesOn ? Phase.ENGINES_OFF : maxAcceleration > 0 ? Phase.READY : Phase.NO_THRUST;
+                phase = translating ? Phase.READY : !enginesOn ? Phase.ENGINES_OFF
+                        : maxAcceleration > 0 ? Phase.READY : Phase.NO_THRUST;
             }
             if (automaticBurn && !enginesOn) {
                 phase = Phase.ENGINES_OFF;
             }
-            return new Decision(phase, selected && !enginesOn ? requested : 0, align, false, false);
+            return new Decision(phase, selected && !enginesOn && !translating ? requested : 0, align, false, false);
         }
 
         usedAutomaticIgnition = true;
+        outcome = Phase.NONE;
+        if (translating) {
+            propulsion = pureRcs ? Propulsion.PURE_RCS : Propulsion.RCS_CORRECTION;
+            return translate(rcs, residual, ignite).withAlignment(align);
+        }
         if (maxAcceleration > 0 && Double.isNaN(ignitionDeltaV)) {
             // Keep the planned direction for the initial thrust tick, then steer by the measured residual.
             ignitionDeltaV = residual.length();
-            remaining = ignitionDeltaV;
         }
-        outcome = Phase.NONE;
         if (automaticBurn && residual.length() > tolerance(guidance.nodeDeltaV())) {
             if (!(maxAcceleration > 0)) {
                 return Decision.coast(Phase.NO_THRUST);
@@ -182,16 +253,52 @@ public final class ManeuverThrottle {
         }
         var burn = burnThrottle(residual.dot(thrustAxis), guidance.nodeDeltaV(), maxAcceleration, requested);
         if (burn.phase() == Phase.COMPLETE) {
-            outcome = burn.phase();
-            remaining = residual.length();
-            automaticBurn = false;
-            return new Decision(outcome, 0, align, ignite, true);
+            if (canCorrect) {
+                propulsion = Propulsion.RCS_CORRECTION;
+                return translate(rcs, residual, ignite).withAlignment(align);
+            }
+            return finish(align, ignite);
+        }
+        if (burn.throttle() > 0) {
+            propulsion = Propulsion.MAIN_ENGINE;
         }
         return new Decision(burn.phase(), burn.throttle(), align, ignite, false);
     }
 
-    private void trackRemaining(Vector3dc residual) {
-        remaining = residual.length();
+    private boolean usingRcs() {
+        return propulsion == Propulsion.PURE_RCS || propulsion == Propulsion.RCS_CORRECTION;
+    }
+
+    private Decision translate(Rcs rcs, Vector3d residual, boolean ignite) {
+        if (rcs.manualTranslation()) {
+            takeTranslationControl();
+        }
+        double remaining = residual.length();
+        // Leave margin for orbit-sample jitter as the last impulse settles.
+        double cutoff = rcs.tolerance() * (manualRcs ? 1 : RCS_CUTOFF_FRACTION);
+        if (remaining <= cutoff) {
+            return finish(false, ignite);
+        }
+        if (manualRcs) {
+            return Decision.stop(Phase.MANUAL_RCS);
+        }
+        if (!rcs.enabled()) {
+            Phase unavailable = mainTolerance() >= guidance.nodeDeltaV() ? Phase.NEEDS_RCS : Phase.WAITING;
+            return new Decision(unavailable, 0, false, ignite, true);
+        }
+        var unit = residual.div(remaining, new Vector3d());
+        var burn = taper(remaining, cutoff, rcs.acceleration().along(unit, false), 1);
+        return new Decision(burn.phase(), 0, false, ignite, true, unit.mul(burn.throttle()));
+    }
+
+    private Decision finish(boolean align, boolean ignite) {
+        outcome = Phase.COMPLETE;
+        automaticBurn = false;
+        return new Decision(outcome, 0, align, ignite, true);
+    }
+
+    private void trackDirection(Vector3dc residual) {
+        double remaining = residual.length();
         if (Double.isNaN(ignitionDeltaV)) {
             ignitionDeltaV = remaining;
         }
@@ -204,15 +311,15 @@ public final class ManeuverThrottle {
         }
     }
 
-    static Phase ignitionPhase(Guidance guidance, double now, boolean crossedInWarp, boolean fresh, boolean enginesOn,
-            double angle, double ignitionAngle, double maxAcceleration) {
-        if (now >= guidance.nodeSeconds() || crossedInWarp && now >= guidance.ignitionSeconds()) {
+    static Phase ignitionPhase(double nodeSeconds, double ignitionSeconds, double now, boolean crossedInWarp, boolean fresh,
+            boolean enginesOn, double angle, double ignitionAngle, boolean thrustAvailable) {
+        if (now >= nodeSeconds || crossedInWarp && now >= ignitionSeconds) {
             return Phase.MISSED;
         }
-        if (fresh && enginesOn && !(maxAcceleration > 0)) {
+        if (fresh && enginesOn && !thrustAvailable) {
             return Phase.NO_THRUST;
         }
-        if (!(now >= guidance.ignitionSeconds()) || !fresh) {
+        if (!(now >= ignitionSeconds) || !fresh) {
             return Phase.WAITING;
         }
         if (!enginesOn) {
@@ -222,7 +329,10 @@ public final class ManeuverThrottle {
     }
 
     static Burn burnThrottle(double axialDeltaV, double nodeDeltaV, double maxAcceleration, double requested) {
-        double tolerance = tolerance(nodeDeltaV);
+        return taper(axialDeltaV, tolerance(nodeDeltaV), maxAcceleration, requested);
+    }
+
+    private static Burn taper(double axialDeltaV, double tolerance, double maxAcceleration, double requested) {
         if (axialDeltaV <= tolerance) {
             return new Burn(0, Phase.COMPLETE);
         }
@@ -240,6 +350,13 @@ public final class ManeuverThrottle {
         return Math.max(0.2, nodeDeltaV * 0.01);
     }
 
+    public static Plan plan(double nodeDeltaV, double rcsAcceleration, double maxSeconds, boolean canCorrect) {
+        if (canCorrect && nodeDeltaV > 0 && rcsAcceleration > 0 && nodeDeltaV <= rcsAcceleration * maxSeconds) {
+            return new Plan(Method.RCS, nodeDeltaV / rcsAcceleration);
+        }
+        return canCorrect ? Plan.MAIN_ENGINE_RCS : Plan.MAIN_ENGINE;
+    }
+
     public record Guidance(Vector3dc direction, Vector3dc remaining, long sampleTick, double ignitionSeconds,
                            double nodeSeconds, double nodeDeltaV, boolean automatic) {
         boolean valid() {
@@ -252,16 +369,49 @@ public final class ManeuverThrottle {
 
     public enum Phase {
         NONE, READY, WAITING, ALIGNING, ENGINES_OFF, BURNING, TAPERING, COMPLETE, INTERRUPTED, MISSED, CANCELLED,
-        NO_THRUST;
+        NO_THRUST, NEEDS_RCS, MANUAL_RCS;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);
         }
     }
 
+    private enum Propulsion { MAIN_ENGINE, PURE_RCS, RCS_CORRECTION }
+
+    public enum Method {
+        MAIN_ENGINE, RCS, MAIN_ENGINE_RCS;
+
+        public String id() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    public record Plan(Method method, double rcsSeconds) {
+        public static final Plan MAIN_ENGINE = new Plan(Method.MAIN_ENGINE, 0);
+        private static final Plan MAIN_ENGINE_RCS = new Plan(Method.MAIN_ENGINE_RCS, 0);
+    }
+
+    @FunctionalInterface
+    interface TranslationAcceleration {
+        double along(Vector3dc direction, boolean pure);
+    }
+
+    record Rcs(boolean enabled, boolean available, double maxSeconds, double tolerance, boolean manualTranslation,
+               TranslationAcceleration acceleration) {}
+
     record Burn(double throttle, Phase phase) {}
 
-    record Decision(Phase phase, double throttle, boolean align, boolean ignite, boolean clearThrottle) {
+    record Decision(Phase phase, double throttle, boolean align, boolean ignite, boolean clearThrottle, Vector3dc translation) {
+        private static final Vector3dc ZERO = new Vector3d();
+
+        Decision(Phase phase, double throttle, boolean align, boolean ignite, boolean clearThrottle) {
+            this(phase, throttle, align, ignite, clearThrottle, ZERO);
+        }
+
+        Decision withAlignment(boolean align) {
+            return align ? new Decision(phase, throttle, true, ignite, clearThrottle, translation) : this;
+        }
+
         static Decision coast(Phase phase) {
             return new Decision(phase, 0, false, false, false);
         }

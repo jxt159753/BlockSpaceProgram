@@ -6,6 +6,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.LandingL
 import io.github.jxt159753.blockspaceprogram.client.FlightInstrumentSnapshot.Status;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.gui.Font;
@@ -86,13 +87,16 @@ final class ShipFlightInstruments {
         var status = data.status();
         var pilot = data.pilot();
         var maneuver = pilot == null ? null : pilot.maneuver();
+        var components = maneuver == null ? null : maneuver.components();
+        var hint = maneuver == null ? null : maneuver.hint();
         var rendezvous = data.rendezvous();
         var navigation = navigationRows(data);
         // Keep the ball and the flight controls anchored to the panel's lower edge as rows appear.
         int navigationOffset = 2 * PAD + navigation.stream().mapToInt(NavigationRow::height).sum()
                 - (DIAL_Y - ShipAttitudeHud.RADIUS);
         int referenceHeight = pilot != null && pilot.reference() != null ? ROW : 0;
-        int mainHeight = navigationOffset + BASE_HEIGHT + referenceHeight + (maneuver == null ? 0 : MANEUVER_HEIGHT);
+        int maneuverHeight = maneuver == null ? 0 : MANEUVER_HEIGHT + (components == null ? 0 : ROW) + (hint == null ? 0 : ROW);
+        int mainHeight = navigationOffset + BASE_HEIGHT + referenceHeight + maneuverHeight;
         int targetHeight = rendezvous == null ? 0
                 : PAD * 2 + ROW * (1 + (rendezvous.target() == null ? 0 : 1) + (rendezvous.docking() == null ? 0 : 2));
         int mainTop = targetHeight == 0 ? 0 : targetHeight + PANEL_GAP;
@@ -126,7 +130,7 @@ final class ShipFlightInstruments {
             drawPilotMode(pilot, 116);
         }
         if (maneuver != null) {
-            drawManeuver(maneuver, BASE_HEIGHT + referenceHeight - 2);
+            drawManeuver(maneuver, components, hint, BASE_HEIGHT + referenceHeight - 2);
         }
         g.flush();
         stack.popPose();
@@ -353,14 +357,14 @@ final class ShipFlightInstruments {
         }
     }
 
-    private void drawManeuver(ClientManeuver.HudReading maneuver, int y) {
+    private void drawManeuver(ClientManeuver.HudReading maneuver, @Nullable Component components, @Nullable Component hint, int y) {
         var guidance = maneuver.guidance();
         var phase = maneuver.phase();
         int color = switch (phase) {
             case BURNING, COMPLETE -> GREEN;
-            case TAPERING, ENGINES_OFF, NO_THRUST -> ORANGE;
+            case TAPERING, ENGINES_OFF, NO_THRUST, NEEDS_RCS -> ORANGE;
             case INTERRUPTED, MISSED, CANCELLED -> WARNING;
-            case WAITING, ALIGNING -> AMBER;
+            case WAITING, ALIGNING, MANUAL_RCS -> AMBER;
             default -> FlightAttitudeMarkers.MANEUVER;
         };
         left(text("maneuver." + phase.id()), PAD, y + 1, 41, 0.78F, color);
@@ -371,7 +375,8 @@ final class ShipFlightInstruments {
         if (fill > 0) {
             g.fill(barLeft, y + 2, barLeft + fill, y + 6, phase == Phase.COMPLETE ? GREEN : FlightAttitudeMarkers.MANEUVER);
         }
-        var remaining = Double.isFinite(maneuver.remaining()) ? text("delta_v", decimal(maneuver.remaining())) : scalar("—");
+        double deltaV = maneuver.remaining();
+        var remaining = Double.isFinite(deltaV) ? text("delta_v", String.format(Locale.ROOT, "%.2f", deltaV)) : scalar("—");
         right(remaining, 53, y + ROW, 48, 0.78F, MAIN);
         if (guidance != null) {
             right(scalar(guidance.countdown()), 106, y + ROW, 42, 0.78F, MAIN);
@@ -381,6 +386,12 @@ final class ShipFlightInstruments {
         }
         if (Double.isFinite(maneuver.angle())) {
             right(scalar(decimal(maneuver.angle()) + "°"), RIGHT, y + ROW, 24, 0.78F, MUTED);
+        }
+        if (components != null) {
+            left(components, PAD, y + 2 * ROW, RIGHT - PAD, 0.78F, MAIN);
+        }
+        if (hint != null) {
+            left(hint, PAD, y + (components == null ? 2 : 3) * ROW, RIGHT - PAD, 0.78F, ORANGE);
         }
     }
 

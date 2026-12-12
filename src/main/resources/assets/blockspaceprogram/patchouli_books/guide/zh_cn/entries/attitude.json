@@ -74,7 +74,7 @@
     {
       "type": "patchouli:text",
       "title": "3 计划点火",
-      "text": "$(bold)机动节点$(reset)$(br)对准所选节点的点火方向。点火前用。也可按 $(k:key.blockspaceprogram.align_maneuver) 切换。"
+      "text": "$(bold)机动节点$(reset)$(br)对准主发动机点火方向。纯 RCS 节点保持航向。可按 $(k:key.blockspaceprogram.align_maneuver) 切换。"
     },
     {
       "type": "patchouli:text",

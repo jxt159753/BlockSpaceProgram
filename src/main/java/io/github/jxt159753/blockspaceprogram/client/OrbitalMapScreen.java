@@ -9,6 +9,7 @@ import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.predi
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.FuelTransferNetworking;
+import io.github.jxt159753.blockspaceprogram.assembly.ManeuverThrottle;
 import io.github.jxt159753.blockspaceprogram.assembly.ManeuverThrottle.Phase;
 import io.github.jxt159753.blockspaceprogram.assembly.OrbitalShipPropulsion;
 import io.github.jxt159753.blockspaceprogram.assembly.VacuumPropulsion;
@@ -156,6 +157,7 @@ final class OrbitalMapScreen extends Screen {
     private List<Burn> burns = List.of();
     @Nullable private VacuumPropulsion propulsion;
     @Nullable private ManeuverBudget budget;
+    private ManeuverThrottle.Plan estimatedExecution = ManeuverThrottle.Plan.MAIN_ENGINE;
     private int liveStage = -1;
     @Nullable private OrbitalMapForecast<ResourceLocation> forecast;
     @Nullable private OrbitalMapForecast<ResourceLocation> targetForecast;
@@ -559,6 +561,7 @@ final class OrbitalMapScreen extends Screen {
         liveStage = -1;
         propulsion = selected == null ? null : selected.propulsion().orElse(null);
         budget = null;
+        estimatedExecution = ManeuverThrottle.Plan.MAIN_ENGINE;
         if (selected == null || selectedBurn == null || isExpired(selectedBurn, now)) {
             return;
         }
@@ -567,7 +570,16 @@ final class OrbitalMapScreen extends Screen {
             if (ship != null) {
                 FuelTransferClient.requestReading(ship);
                 liveStage = ship.activeStage();
-                propulsion = OrbitalShipPropulsion.estimateLive(ship, FuelTransferClient.reading(ship));
+                var reading = FuelTransferClient.reading(ship);
+                propulsion = OrbitalShipPropulsion.estimateLive(ship, reading);
+                var prediction = predictedNode(forecast, selectedBurn);
+                var toWorld = !ship.rcsEnabled() || prediction == null ? null : ClientManeuver.worldAxes(ship, now);
+                if (toWorld != null) {
+                    var direction = prediction.frame().toInertial(selectedBurn.deltaV()).normalize();
+                    double generation = propulsion == null ? 0 : propulsion.generation();
+                    estimatedExecution = SableShipCamera.estimateManeuver(ship, reading, toWorld.apply(OrbitalMapOrbits.minecraftVector(direction)),
+                            selectedBurn.deltaV().length(), Math.max(generation, ship.netPower()));
+                }
             }
         }
         if (propulsion != null) {
@@ -900,6 +912,15 @@ final class OrbitalMapScreen extends Screen {
             var summary = expired ? text("expired_delta_v", amount) : burning ? text("burning", amount)
                     : text("armed", duration(node.seconds() - now), amount);
             layout.line(summary, expired ? OrbitalMapScene.EXPIRED : PLAN);
+        }
+        var execution = livePlan == null ? null : livePlan.execution(node);
+        if (execution == null) {
+            execution = estimatedExecution;
+        }
+        layout.line(text("execution." + execution.method().id()), WHITE);
+        if (execution.method() == ManeuverThrottle.Method.RCS) {
+            layout.line(text("rcs_burn_time", number(execution.rcsSeconds(), 2)), WHITE);
+            return;
         }
         if (expired) {
             return;

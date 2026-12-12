@@ -34,9 +34,10 @@ public record ShipFlightInput(int shipId, int keys) implements CustomPacketPaylo
     public static final int TOGGLE_SOLAR_PANELS = 1 << 24;
     static final int THROTTLE_HELD = THROTTLE_UP | THROTTLE_DOWN;
     static final int THROTTLE_PRESSES = THROTTLE_UP_PRESS | THROTTLE_DOWN_PRESS;
+    static final int TRANSLATION_KEYS = TRANSLATE_LEFT | TRANSLATE_RIGHT | TRANSLATE_UP | TRANSLATE_DOWN
+            | TRANSLATE_FORWARD | TRANSLATE_BACK;
     private static final int KEY_MASK = PITCH_UP | PITCH_DOWN | YAW_LEFT | YAW_RIGHT | ROLL_LEFT | ROLL_RIGHT
-            | THROTTLE_HELD | CUTOFF | STAGE | TRANSLATE_LEFT | TRANSLATE_RIGHT | TRANSLATE_UP | TRANSLATE_DOWN
-            | TRANSLATE_FORWARD | TRANSLATE_BACK | TOGGLE_RCS | TOGGLE_LANDING_LEGS | ALIGN_MANEUVER
+            | THROTTLE_HELD | CUTOFF | STAGE | TRANSLATION_KEYS | TOGGLE_RCS | TOGGLE_LANDING_LEGS | ALIGN_MANEUVER
             | TOGGLE_ENGINES | THROTTLE_PRESSES | TOGGLE_SOLAR_PANELS;
     private static final Type<ShipFlightInput> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "ship_flight_input"));

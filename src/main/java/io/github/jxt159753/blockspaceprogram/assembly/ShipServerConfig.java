@@ -22,6 +22,8 @@ public final class ShipServerConfig {
     static final ModConfigSpec.DoubleValue ATTITUDE_RATE_CAP_DEGREES_PER_SECOND;
     static final ModConfigSpec.DoubleValue MANEUVER_IGNITION_DEGREES;
     static final ModConfigSpec.DoubleValue MANEUVER_BURN_DEGREES;
+    static final ModConfigSpec.DoubleValue MANEUVER_RCS_MAX_SECONDS;
+    static final ModConfigSpec.DoubleValue MANEUVER_RCS_TOLERANCE;
     static final ModConfigSpec.DoubleValue THROTTLE_TAP_STEP;
     static final ModConfigSpec.DoubleValue THROTTLE_HOLD_DELAY_SECONDS;
     static final ModConfigSpec.DoubleValue THROTTLE_HOLD_RATE;
@@ -84,6 +86,11 @@ public final class ShipServerConfig {
         MANEUVER_BURN_DEGREES = builder.comment("Nose error above which an automatic maneuver pauses, in degrees (0 to 180).",
                         "The effective value is at least maneuver_ignition_degrees.")
                 .defineInRange("maneuver_burn_degrees", 5.0, 0.0, 180.0);
+        MANEUVER_RCS_MAX_SECONDS = builder.comment("Maximum estimated burn duration for an RCS-only maneuver.",
+                        "Set to 0 to use RCS only for residual correction.")
+                .defineInRange("maneuver_rcs_max_seconds", 20.0, 0.0, 300.0);
+        MANEUVER_RCS_TOLERANCE = builder.comment("Remaining velocity change at which an RCS maneuver ends, in metres per second.")
+                .defineInRange("maneuver_rcs_tolerance", 0.05, 0.005, 1.0);
         THROTTLE_TAP_STEP = builder.comment("Throttle fraction added or removed with each press, from 0 to 1.")
                 .defineInRange("throttle_tap_step", 0.01, 0.0, 1.0);
         THROTTLE_HOLD_DELAY_SECONDS = builder.comment("Game seconds before a held throttle key repeats, from 0 to 5.")
