@@ -149,6 +149,19 @@
 
 组装船体时，挂点和六个参数随节点保存。挂点随飞船旋转。 [飞行中的开伞条件](flight.md#降落伞)
 
+## 栅格舵性能
+
+`data/blockspaceprogram/data_maps/block/grid_fin_performance.json` 以方块 ID 为键，同步到客户端。内置栅格舵 `blockspaceprogram:grid_fin` 的质量为 25 kg，耐热温度为 1,500 K，耐冲击速度为 8 m/s。这三项由 `part_properties` 设置。
+
+| 字段 | 默认值 | 用途 |
+| --- | ---: | --- |
+| `area` | 1.0 | 展开面积，单位 m²，须大于 0 |
+| `drag_coefficient` | 1.5 | 展开后的附加阻力系数，须非负 |
+| `control_coefficient` | 0.6 | 控制力系数，须非负 |
+| `deploy_seconds` | 1.5 | 展开或收起所需的秒数，须大于 0 |
+
+船体方块使用水平 `facing` 指定外法线。组装时，节点的 `grid_fins` 列表保存每块舵的铰点 `hinge`、外法线 `facing`、铰轴方向 `axis` 和性能 `performance`。铰点在本格贴船体的下棱中点，按组装时的船底方向确定。重载数据包后，新组装的船体使用新参数，已有节点沿用保存值。 [展开与受力](flight.md#栅格舵)
+
 ## 着陆支架性能
 
 `data/blockspaceprogram/data_maps/block/landing_leg_performance.json` 以支架方块为键。用 `#blockspaceprogram:landing_legs` 标签标记支架方块。内置标签只有 `blockspaceprogram:landing_leg`。

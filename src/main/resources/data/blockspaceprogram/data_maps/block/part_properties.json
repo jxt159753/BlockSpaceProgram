@@ -105,6 +105,11 @@
       "heat_resistance": 650.0,
       "impact_resistance": 6.0
     },
+    "blockspaceprogram:grid_fin": {
+      "mass": 25.0,
+      "heat_resistance": 1500.0,
+      "impact_resistance": 8.0
+    },
     "blockspaceprogram:landing_leg": {
       "mass": 40.0,
       "impact_resistance": 10.0,

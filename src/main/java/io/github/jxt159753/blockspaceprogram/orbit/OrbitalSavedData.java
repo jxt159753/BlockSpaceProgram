@@ -535,6 +535,12 @@ public final class OrbitalSavedData extends SavedData {
                 var ship = OrbitingShip.CODEC.parse(NbtOps.INSTANCE, entry).getOrThrow();
                 data.system.body(ship.orbit().center());
                 var shipData = ship.shipData();
+                // The automatic descent timer restarts folded after a cold load, including on-rails ships.
+                if (shipData.contains(AssembledShipEntity.SAVED_GRID_FINS_TAG)) {
+                    shipData.remove(AssembledShipEntity.SAVED_GRID_FINS_TAG);
+                    ship = ship.withShipData(shipData);
+                    data.setDirty();
+                }
                 if (shipData.contains("Blueprint")) {
                     var layout = OrbitalShipPropulsion.readSavedLayout(registries, shipData);
                     if (layout == null) {

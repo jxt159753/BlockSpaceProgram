@@ -136,5 +136,6 @@ public interface ShipFlightControl {
                      double availableThrust, double gravity, double thrustToWeight, double throttle, boolean enginesOn, int stage,
                      AttitudeMode attitudeMode, ThrottleMode throttleMode, Vec3 axes, boolean landed,
                      @Nullable PlanetFlightProperties planet, double verticalSpeed, boolean rcs, Vec3 translation,
-                     LandingLegStatus landingLegs, SolarPanelDeployment.Status solarPanels, int solarPanelsBroken) {}
+                     LandingLegStatus landingLegs, SolarPanelDeployment.Status solarPanels, int solarPanelsBroken,
+                     boolean gridFinsDeployed) {}
 }

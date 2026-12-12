@@ -49,6 +49,7 @@ import io.github.jxt159753.blockspaceprogram.part.CommandSeatBlock;
 import io.github.jxt159753.blockspaceprogram.part.DockingInterfaceBlock;
 import io.github.jxt159753.blockspaceprogram.part.FairingBaseBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
+import io.github.jxt159753.blockspaceprogram.part.GridFinBlock;
 import io.github.jxt159753.blockspaceprogram.part.HiddenHullRecovery;
 import io.github.jxt159753.blockspaceprogram.part.JointBlock;
 import io.github.jxt159753.blockspaceprogram.part.JointPerformance;
@@ -62,6 +63,7 @@ import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartBlockItem;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
 import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
+import io.github.jxt159753.blockspaceprogram.part.PartGridFin;
 import io.github.jxt159753.blockspaceprogram.part.PartLandingLeg;
 import io.github.jxt159753.blockspaceprogram.part.PartParachute;
 import io.github.jxt159753.blockspaceprogram.part.PartRcsThruster;
@@ -253,6 +255,9 @@ public final class BlockSpaceProgram {
             "nozzle_segment", NozzleSegmentBlock::new, BlockBehaviour.Properties.of().strength(2.5F).noOcclusion());
     public static final DeferredBlock<Block> PARACHUTE = BLOCKS.registerBlock(
             "parachute", Block::new, BlockBehaviour.Properties.of().strength(2.0F).noOcclusion());
+    public static final DeferredBlock<GridFinBlock> GRID_FIN = BLOCKS.registerBlock(
+            "grid_fin", GridFinBlock::new,
+            BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion());
     public static final DeferredBlock<LandingLegBlock> LANDING_LEG = BLOCKS.registerBlock(
             "landing_leg", LandingLegBlock::new,
             BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion());
@@ -371,6 +376,7 @@ public final class BlockSpaceProgram {
         registerPartBlockItem(COMBUSTION_CHAMBER, 2);
         registerPartBlockItem(NOZZLE_SEGMENT, 2);
         registerPartBlockItem(PARACHUTE, 2);
+        registerPartBlockItem(GRID_FIN, 2);
         registerPartBlockItem(LANDING_LEG, 3);
         registerPartBlockItem(RCS_QUAD, 2);
         registerPartBlockItem(FAIRING_BASE, 3);
@@ -400,6 +406,7 @@ public final class BlockSpaceProgram {
                     output.accept(COMBUSTION_CHAMBER);
                     output.accept(NOZZLE_SEGMENT);
                     output.accept(PARACHUTE);
+                    output.accept(GRID_FIN);
                     output.accept(LANDING_LEG);
                     output.accept(RCS_QUAD);
                     output.accept(FAIRING_BASE);
@@ -456,6 +463,7 @@ public final class BlockSpaceProgram {
         });
         modBus.addListener(BlockPartProperties::register);
         modBus.addListener(ModularEngines::register);
+        modBus.addListener(PartGridFin::register);
         modBus.addListener(PartLandingLeg::register);
         modBus.addListener(PartSolarPanel::register);
         modBus.addListener(JointPerformance::register);

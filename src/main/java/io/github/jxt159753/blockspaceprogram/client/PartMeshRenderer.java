@@ -414,6 +414,7 @@ public final class PartMeshRenderer {
             var pos = block.pos();
             var model = dispatcher.getBlockModel(state);
             var data = animatedPanels && model instanceof SolarPanelBlockModel ? SolarPanelBlockModel.ANIMATED_PANEL
+                    : animatedPanels && model instanceof GridFinBlockModel ? GridFinBlockModel.ANIMATED_FIN
                     : model.getModelData(view, pos, state, ModelData.EMPTY);
             random.setSeed(state.getSeed(pos));
             poses.pushPose();

@@ -14,6 +14,7 @@ import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import io.github.jxt159753.blockspaceprogram.part.JointBlock;
 import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartEngine;
+import io.github.jxt159753.blockspaceprogram.part.PartGridFin;
 import io.github.jxt159753.blockspaceprogram.part.PartLandingLeg;
 import io.github.jxt159753.blockspaceprogram.part.PartSolarPanel;
 import io.github.jxt159753.blockspaceprogram.part.PartParachute;
@@ -394,6 +395,11 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
         public List<PartParachute> parachutes() {
             PartSummary summary = hull == null ? null : hull.summary();
             return part != null ? part.parachutes() : summary == null ? List.of() : summary.parachutes();
+        }
+
+        public List<PartGridFin> gridFins() {
+            var summary = hull == null ? null : hull.summary();
+            return summary == null ? List.of() : summary.gridFins();
         }
 
         public List<PartLandingLeg> landingLegs() {

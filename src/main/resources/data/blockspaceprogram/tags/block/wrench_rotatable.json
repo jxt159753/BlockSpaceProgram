@@ -15,6 +15,7 @@
     "blockspaceprogram:docking_interface",
     "blockspaceprogram:combustion_chamber",
     "blockspaceprogram:nozzle_segment",
+    "blockspaceprogram:grid_fin",
     "blockspaceprogram:landing_leg",
     "blockspaceprogram:rcs_quad",
     "blockspaceprogram:separator_tank"

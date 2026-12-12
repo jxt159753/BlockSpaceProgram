@@ -1,0 +1,10 @@
+{
+  "values": {
+    "blockspaceprogram:grid_fin": {
+      "area": 1.0,
+      "drag_coefficient": 1.5,
+      "control_coefficient": 0.6,
+      "deploy_seconds": 1.5
+    }
+  }
+}

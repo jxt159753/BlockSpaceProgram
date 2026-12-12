@@ -122,6 +122,7 @@ public final class FlightPeripheral implements IPeripheral {
             if (landing.target() != null) result.put("landingTarget", vector(landing.target()));
         }
         result.put("landing_legs", data.landingLegs().id());
+        result.put("grid_fins_deployed", data.gridFinsDeployed());
         result.put("solar_panels", data.solarPanels().id());
         result.put("solar_panels_broken", data.solarPanelsBroken());
         var planet = data.planet();

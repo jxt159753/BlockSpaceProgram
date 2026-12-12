@@ -147,6 +147,7 @@ public final class SableShipFlight implements ShipFlightControl {
     @Nullable private ShipDesign overBudgetClosure;
     private final ShipFlightControls controls;
     private final ShipLandingGear landingGear;
+    private final ShipGridFins gridFins;
     private final Flights flights;
     private final List<PartImpact> partImpacts = new ArrayList<>();
     @Nullable private UnaryOperator<Vec3> orbitalGravity;
@@ -203,6 +204,7 @@ public final class SableShipFlight implements ShipFlightControl {
         this.restoring = restoring;
         this.controls = ship.flightControls();
         this.landingGear = joints.sections().getFirst().gear();
+        this.gridFins = new ShipGridFins(design, ship.gridFinsDeployed());
         this.flights = LEVELS.get(body.subLevel().getLevel());
         this.previousHandoffY = body.subLevel().logicalPose().position().y();
     }
@@ -1055,6 +1057,7 @@ public final class SableShipFlight implements ShipFlightControl {
         next.pilotInput.copyForHandoff(pilotInput, source.getGameTime(), target.getGameTime());
         next.stageRequested = stageRequested;
         next.probePowerLost = probePowerLost;
+        next.gridFins.inherit(gridFins, 0);
         for (int node = 0; node < ship.design().nodes().size(); node++) {
             next.state.solarPanels().copyNode(state.solarPanels(), node, node);
         }
@@ -2613,6 +2616,7 @@ public final class SableShipFlight implements ShipFlightControl {
         if (newFlightState) {
             ship.setRetractedLandingLegs(state.landingLegs().retracted());
             syncSolarPanels();
+            ship.setGridFinsDeployed(gridFins.deployed());
             ship.setEngineSettings(state.engineSettings());
         }
         long tick = ship.level().getGameTime();
@@ -2652,7 +2656,7 @@ public final class SableShipFlight implements ShipFlightControl {
                 controls.effectiveAttitudeMode(damp), controls.throttleMode(), vec(controls.axes()), landed, planet, motion.velocity().y,
                 !damp && controls.rcsEnabled(), damp ? Vec3.ZERO : vec(controls.resolveTranslation(pilotInput.heldKeys())),
                 state.landingLegs().status(state.damagedParts()), state.solarPanels().status(state.damagedParts()),
-                state.solarPanels().broken().cardinality());
+                state.solarPanels().broken().cardinality(), gridFins.deployed());
     }
 
     @Override
@@ -2840,7 +2844,7 @@ public final class SableShipFlight implements ShipFlightControl {
             postFlightEvent(ShipFlightEvent.Kind.ELECTRIC_DEPLETED, state.stage());
         }
         boolean debris = isDebris();
-        if (restoring || debris && state.parachutes().mounts().isEmpty()) {
+        if (restoring || debris && state.parachutes().mounts().isEmpty() && gridFins.mounts().isEmpty()) {
             return;
         }
         if (fuelDepleted && !debris) {
@@ -3189,6 +3193,8 @@ public final class SableShipFlight implements ShipFlightControl {
         next.stageRequested = stageRequested;
         next.airborne = airborne;
         next.landed = landed;
+        next.gridFins.inherit(gridFins, 0);
+        next.gridFins.inherit(other.gridFins, gridFins.mounts().size());
         next.wrenchProtectionUntil = Math.max(wrenchProtectionUntil, other.wrenchProtectionUntil);
         next.rendezvousTarget = rendezvousTarget;
         next.aligningPorts = aligningPorts;
@@ -3374,6 +3380,7 @@ public final class SableShipFlight implements ShipFlightControl {
                 var fragmentState = state.fragment(layout, members, indices, projection.stage(), projection.state());
                 var next = spawn(owner, level, layout, fragmentState, vector(worldPoint(root, frame.position())), orientation,
                         BuildMode.PER_BLOCK, joints.fragment(indices));
+                next.gridFins.inheritFragment(gridFins, indices);
                 next.airborne = airborne;
                 next.wrenchProtectionUntil = wrenchProtectionUntil;
                 fragments.add(new Fragment(next, layout, indices, projection.state(), frame));
@@ -3675,16 +3682,23 @@ public final class SableShipFlight implements ShipFlightControl {
         } else {
             reentryWindward.zero();
         }
+        var massData = subLevel.getMassTracker();
+        var origin = body.plotOrigin();
+        var center = new Vector3d(massData.getCenterOfMass()).sub(origin.getX(), origin.getY(), origin.getZ());
+        var fins = gridFins.step(planet != null && planet.hasAtmosphere() && !isInSpace(), landed, seconds, density,
+                orientation, linearVelocity, angularVelocity, center, damage, dynamics);
+        ship.setGridFinsDeployed(gridFins.deployed());
+        var combinedDrag = drag.add(fins.drag(), new Vector3d());
         var parachuteForce = new Vector3d();
         var parachuteMoment = new Vector3d();
-        stepParachutes(body, planet, pressure, density, seconds, linearVelocity, angularVelocity, drag.length(),
+        stepParachutes(body, planet, pressure, density, seconds, linearVelocity, angularVelocity, combinedDrag.length(),
                 parachuteForce, parachuteMoment);
         double hoverAcceleration = 0;
         double maxUpAcceleration = 0;
         double maxThrustToWeight = 0;
         if (controls.needsThrustEstimate()) {
             var available = orientation.transform(state.availableThrust(controlPower));
-            var totalDrag = drag.add(parachuteForce, new Vector3d());
+            var totalDrag = combinedDrag.add(parachuteForce, new Vector3d());
             hoverAcceleration = -gravityVector.y() - orientation.transform(totalDrag).y / mass;
             maxUpAcceleration = available.y / mass;
             maxThrustToWeight = gravity > 0 ? available.length() / (mass * gravity) : 0;
@@ -3699,9 +3713,6 @@ public final class SableShipFlight implements ShipFlightControl {
         var attitudePosition = orbitalPosition != null && attitudeMode.tracksNormalOrRadial()
                 ? vector(orbitalPosition.apply(vec(pose.position()))) : FlightAttitudeDirections.SURFACE_UP;
         boolean rcsEnabled = controls.rcsEnabled() && !damp;
-        var massData = subLevel.getMassTracker();
-        var origin = body.plotOrigin();
-        var center = new Vector3d(massData.getCenterOfMass()).sub(origin.getX(), origin.getY(), origin.getZ());
         var controlCenter = dynamics == null ? center : dynamics.center();
         var inertia = dynamics == null ? massData.getInertiaTensor() : dynamics.inertia();
         var inverse = dynamics == null ? massData.getInverseInertiaTensor() : dynamics.inverse();
@@ -3727,7 +3738,7 @@ public final class SableShipFlight implements ShipFlightControl {
             new Quaterniond(orientation).mul(pilotToShip).transformInverse(maneuverTranslation, translation);
         }
         var steering = new ShipFlightState.Steering(rcsEnabled, controlCenter, pilotToShip.transform(translation),
-                wheel, usage, attitude, damp, List.of());
+                wheel, usage, attitude, damp, fins.actuators());
         var burn = state.burn(controls.enginesOn() ? throttle : 0, Math.min(1, pressure), seconds, generation, controlPower, steering,
                 joints.demand(SeatPower.forPassengers(ship, seconds)));
         if (joints.articulated()) joints.step(seconds, damage);
@@ -3774,7 +3785,8 @@ public final class SableShipFlight implements ShipFlightControl {
             double torqueTime = seconds * ShipServerConfig.AERO_TORQUE_MULTIPLIER.get();
             state.aerodynamics().addDragMoment(windward, drag, center, torqueTime, moment);
         }
-        impulse.fma(seconds, drag);
+        impulse.fma(seconds, combinedDrag);
+        moment.fma(seconds, fins.moment());
         // The destination has its own gravity. Carry only the acceleration from the ship's applied forces.
         orientation.transform(impulse, nonGravityAcceleration).div(mass * seconds)
                 .add(flights.baseGravity).sub(gravityVector);

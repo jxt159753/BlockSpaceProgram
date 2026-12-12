@@ -58,6 +58,7 @@
 | `impactEstimated` | 是否因未加载地形使用了海平面估计。无预测时为 `nil` |
 | `landingTarget` | 所选着陆标或发射台的目标坐标 `{x, y, z}`。无目标时为 `nil` |
 | `landing_legs` | 有完好的支腿正在收放时为 `moving`。收放完成后，至少一条完好的支腿展开时为 `deployed`，其余情况为 `retracted` |
+| `grid_fins_deployed` | 全船栅格舵的自动展开指令。开始展开时为 `true`，开始收起或没有栅格舵时为 `false` |
 | `solar_panels` | 有完好的翼面正在收放时为 `moving`。收放完成后，至少一块完好的太阳能板展开时为 `deployed`，其余情况为 `retracted` |
 | `solar_panels_broken` | 已折断的太阳能板块数 |
 | `planet` | 当前天体的 `seaLevel`、`radius`、`surfaceGravity`、`seaLevelDensity`、`atmosphereTop`、`scaleHeight`。维度没有配置时为 `nil` |

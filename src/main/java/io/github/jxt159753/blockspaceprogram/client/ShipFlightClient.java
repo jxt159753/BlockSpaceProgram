@@ -378,6 +378,7 @@ public final class ShipFlightClient {
                 && ModList.get().isLoaded("sable")) {
             SableParachuteRenderer.remove(ship);
             SableLandingLegRenderer.remove(ship);
+            SableGridFinRenderer.remove(ship);
             SableSolarPanelRenderer.remove(ship);
         }
     }
@@ -387,6 +388,7 @@ public final class ShipFlightClient {
         if (event.getLevel() instanceof ClientLevel level && ModList.get().isLoaded("sable")) {
             SableParachuteRenderer.clear();
             SableLandingLegRenderer.clear();
+            SableGridFinRenderer.clear();
             SableSolarPanelRenderer.clear();
             SableShipRendering.unloadLevel(level);
         }
