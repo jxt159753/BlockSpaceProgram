@@ -164,7 +164,8 @@ public final class ShipPlacement {
             candidates.add(Node.placed(part, pose));
             blocks.add(BlockPos.containing(rotateAround(spin, axis, center)));
         }
-        if (partCount + candidates.size() > ShipDesign.MAX_PARTS) {
+        if (design.nodes().size() + candidates.size() > ShipDesign.MAX_ASSEMBLY_NODES
+                || partCount + candidates.size() > ShipDesign.MAX_PARTS) {
             return rejected(design, "part_limit", candidates);
         }
 
