@@ -458,7 +458,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
 
     /** A separating block face in the first hull node's local coordinates, pointing at the second hull node. */
     public record CutFace(BlockPos block, Direction normal) {
-        private static final Codec<CutFace> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+        static final Codec<CutFace> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 BlockPos.CODEC.fieldOf("block").forGetter(CutFace::block),
                 Direction.CODEC.fieldOf("normal").forGetter(CutFace::normal)
         ).apply(instance, CutFace::new));
@@ -520,7 +520,11 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
     public record Branch(int node, int parent, int link) {}
 
     public List<Branch> tree(Set<Integer> detachedLinks) {
-        return nodes.isEmpty() ? List.of() : tree(links, 0, detachedLinks, new boolean[nodes.size()]);
+        return nodes.isEmpty() ? List.of() : tree(0, detachedLinks);
+    }
+
+    List<Branch> tree(int root, Set<Integer> detachedLinks) {
+        return tree(links, root, detachedLinks, new boolean[nodes.size()]);
     }
 
     private static List<Branch> tree(List<Link> links, int root, Set<Integer> detachedLinks, boolean[] visited) {
@@ -689,10 +693,13 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
     private boolean validLink(Link link, Map<BlockPos, Node> hullCells) {
         Node first = nodes.get(link.first().node());
         Node second = nodes.get(link.second().node());
+        if (link.docking()) {
+            return ShipDocking.validLink(first, second, link);
+        }
         if (first.shell() != null || second.shell() != null) {
             var shell = first.shell() != null ? first.shell() : second.shell();
             return (first.hull() != null || second.hull() != null)
-                    && link.surface() && !link.docking() && link.separable() == (shell.kind() == Kind.FAIRING)
+                    && link.surface() && link.separable() == (shell.kind() == Kind.FAIRING)
                     && link.cutFaces().isEmpty()
                     && link.first().marker() == -1 && link.second().marker() == -1
                     && first.pose().rotation().rotate(link.first().normal())
@@ -702,7 +709,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
         if (first.hull() == null && second.hull() == null) {
             return link.cutFaces().isEmpty() && ShipPlacement.validLink(nodes, link);
         }
-        if (!link.surface() || link.docking()) {
+        if (!link.surface()) {
             return false;
         }
         if (first.hull() != null && second.hull() != null) {
@@ -748,12 +755,15 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
                 || part.pose().rotation().rotate(attached.normal()) != normal.getOpposite()) {
             return false;
         }
-        if (separable) {
+        if (attached.marker() >= 0) {
             Vec3 contact = ShipPlacement.hullSeparatorContact(part, attached.marker(), cell, normal);
-            return contact != null && contact.distanceToSqr(point) == 0;
+            return separable && contact != null && contact.distanceToSqr(point) == 0;
         }
-        return attached.marker() == -1 && point.distanceToSqr(Vec3.atCenterOf(cell).relative(normal, 0.5)) == 0
-                && ShipPlacement.fitsHullFace(part, cell, normal);
+        if (attached.marker() != -1 || point.distanceToSqr(Vec3.atCenterOf(cell).relative(normal, 0.5)) != 0
+                || !ShipPlacement.fitsHullFace(part, cell, normal)) {
+            return false;
+        }
+        return !separable || ShipPlacement.markedHullFace(hull.hull().at(cell.subtract(hull.hullOrigin())).state(), normal);
     }
 
     private boolean validStage(int stage, boolean hasAction) {

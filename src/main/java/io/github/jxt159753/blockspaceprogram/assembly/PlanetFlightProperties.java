@@ -110,7 +110,7 @@ public record PlanetFlightProperties(double seaLevel, double radius, double surf
         return seaLevelDensity > 0 && atmosphereTop > 0;
     }
 
-    double gravityAt(double y) {
+    public double gravityAt(double y) {
         double ratio = radius / Math.max(1, radius + (y - seaLevel));
         return surfaceGravity * ratio * ratio;
     }

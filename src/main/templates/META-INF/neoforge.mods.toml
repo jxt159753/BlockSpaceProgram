@@ -65,3 +65,9 @@ type = "optional"
 versionRange = "[1.4.6,2)"
 ordering = "AFTER"
 side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "patchouli"
+type = "optional"
+ordering = "AFTER"
+side = "BOTH"

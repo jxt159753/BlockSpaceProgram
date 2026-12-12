@@ -1,0 +1,110 @@
+{
+  "name": "Side Boosters",
+  "icon": "blockspaceprogram:separation_interface",
+  "category": "blockspaceprogram:missions",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)Mission goal$(reset)$(br)Lengthen the $(l:first_orbit)First Orbit$(/l) rocket and add two boosters. Drop the spent boosters on a low flight, then land the capsule. Read $(l:basics/thrust)Thrust and Weight$(/l) and $(l:basics/delta_v)The Δv Budget$(/l)."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Add core tanks",
+      "text": "Extend the central lower stack to 16 tanks. Keep the six upper tanks, engine and return capsule from First Orbit."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fit side separators",
+      "text": "Fit a $(l:two_stage#separator)separator$(/l) on each side of the lowest core tank. Point both red faces at the core, so the markers leave with the boosters."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Add two small tanks",
+      "text": "Attach a $(l:first_rocket#tank)fuel tank$(/l) outside each separator. Both sit at the same height and carry 50 kg each."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fit both engines",
+      "text": "Add a $(l:first_rocket#chamber)chamber$(/l) and $(l:first_rocket#nozzle)nozzle$(/l) below each side tank. Check three level outlets and a gap everywhere except at the separators."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Two matching boosters",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/boosters_build.png"
+      ],
+      "border": true,
+      "text": "One tank per booster. All three outlets are level."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Check both cuts",
+      "text": "Open $(l:assembly_preview)Assembly Preview$(/l) with the wrench. Check for two cyan side cuts and 1,200 kg fuel. Orange indicates a path bypassing a cut."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Set stage 1",
+      "text": "Put both boosters and the lower core ignition in stage 1. All three engines should be available at liftoff."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Set stage 2",
+      "text": "Move both side separations to stage 2. Dropping the pair together keeps the thrust symmetric."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Set stage 3",
+      "text": "Put lower core separation and upper ignition in stage 3. Keep capsule separation and chute arming in stages 4 and 5."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Stage check",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/boosters_preview_en_us.png"
+      ],
+      "border": true,
+      "text": "1 Three ignitions. 2 Two side separations."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Lift off",
+      "text": "Board in Hold heading. Increase $(k:key.blockspaceprogram.throttle_up) to about 30%. After liftoff, watch the two booster fuel bars in the $(l:staging)Staging Panel$(/l)."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stop when both empty",
+      "text": "When both 50 kg side tanks are empty, press $(k:key.blockspaceprogram.cutoff). In the test, the lower core still held about 750 kg. Throttle reads 0%."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Drop both boosters",
+      "text": "Press $(k:key.jump) once for stage 2. Both boosters leave together. Coast until both boosters are clear of the core."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Climb on the core",
+      "text": "Climb vertically on the core at about 80% throttle. Cut thrust when Ap approaches 1.4 km, leaving time to stage and deploy the chute."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Test upper ignition",
+      "text": "Near Ap, while still climbing slowly, advance to stage 3 at zero throttle. Once the lower stack is clear, add thrust to see the upper plume, then cut it."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Recover the capsule",
+      "text": "At zero throttle, stage to release the capsule, then arm the chute at stage 5. Follow $(l:return_to_ground)Return to the Ground$(/l) and stay seated until the capsule stops."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stuck?",
+      "text": "$(l:faq_build#bypassed_cut)Orange cut$(/l)? Leave only the separator crossing the gap.$(br2)$(l:faq_build#separator_direction)Only one side drops$(/l)? Check the other red face and stage."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%88%86%E7%BA%A7%E4%B8%8E%E5%88%86%E7%A6%BB#%E4%BE%A7%E6%8C%82%E5%8A%A9%E6%8E%A8%E5%99%A8%E5%92%8C%E7%BD%A9%E5%AD%90)Side boosters and covers (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%88%86%E7%BA%A7%E4%B8%8E%E5%88%86%E7%A6%BB#%E5%B8%A6%E4%B8%A4%E6%9E%9A%E5%8A%A9%E6%8E%A8%E5%99%A8%E8%AF%95%E9%A3%9E)Fly with two boosters (Simplified Chinese)$(/l)"
+    }
+  ]
+}

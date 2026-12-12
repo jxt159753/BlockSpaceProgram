@@ -6,6 +6,7 @@ import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
@@ -294,6 +295,25 @@ public final class WorldPartPlacement {
 
     static Iterable<BlockPos> coveredBlocks(AABB box) {
         return BlockPos.betweenClosed(minBlock(box), maxBlock(box));
+    }
+
+    static Set<PlacedPartEntity> nearbyParts(ServerLevel level, AABB bounds, WorldWrapping.XAxis wrapping) {
+        var center = bounds.getCenter();
+        // Include origins outside the queried cells, since a part's position is at a corner.
+        var query = bounds.move(wrapping.fold(center).subtract(center)).inflate(Part.MAX_EXTENT);
+        var parts = new HashSet<>(level.getEntitiesOfClass(PlacedPartEntity.class, query, PlacedPartEntity::isPickable));
+        if (wrapping.width() > 0) {
+            double half = wrapping.width() / 2.0;
+            if (query.minX < -half) {
+                parts.addAll(level.getEntitiesOfClass(PlacedPartEntity.class,
+                        query.move(wrapping.width(), 0, 0), PlacedPartEntity::isPickable));
+            }
+            if (query.maxX > half) {
+                parts.addAll(level.getEntitiesOfClass(PlacedPartEntity.class,
+                        query.move(-wrapping.width(), 0, 0), PlacedPartEntity::isPickable));
+            }
+        }
+        return parts;
     }
 
     @Nullable

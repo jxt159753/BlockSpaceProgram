@@ -1,0 +1,36 @@
+{
+  "name": "The Δv Budget",
+  "icon": "blockspaceprogram:fuel_tank",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)Δv$(reset) is the velocity change fuel buys. Every burn spends some. Extra tanks bring more fuel and more mass to push.$(br2)$(bold)Staging$(reset) drops empty tanks. The cut must break all connections so the lower stage clears the upper nozzle."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Your first rocket weighs 376 kg full and 176 kg empty. Its $(bold)specific impulse$(reset) is 260 s in vacuum and 235 s at sea level. That buys about 1,940 m/s in vacuum or 1,750 m/s if the whole burn is at sea level.$(br2)Assembly Preview uses the vacuum figure."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Δv by Leg",
+      "text": "Measured fuel use in Δv. Superflat, Near, Regular, seed 251.$(br2)$(bold)Leg → Δv$(reset)$(br)Launch to parking: 1,218.3 m/s$(br)Parking to Moon: 174.6 m/s$(br)Lunar capture: 121.4 m/s$(br2)Parking: 12.5 × 14.4 km. Capture: 3.04 × 3.81 km."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Landing and Return",
+      "text": "$(bold)Leg → Δv$(reset)$(br)Lunar orbit to ground: 266.9 m/s$(br)Launch straight to escape: 238.0 m/s$(br)Homeward trim: 42.9 m/s$(br)Reentry to landing: 0 m/s$(br2)This flight skipped a 1.5 km stop and ascended straight to escape. Recheck your budget if your orbit, site, or burns differ."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Do the Math",
+      "text": "Δv = Isp × g₀ × ln(full mass ÷ dry mass).$(br2)Here g₀ is standard gravity, about 9.81 m/s². ln is the natural log. When staging, use the mass just before and after each burn and add the burns."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Try It In Game",
+      "text": "Read stage 1 Δv in $(l:assembly_preview)Assembly Preview$(/l). Shorten the first rocket’s tank stack from four to two, keeping the other parts attached. Recheck. Vacuum Δv falls from about 1.94 to 1.33 km/s.$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%CE%B4v%E9%80%9F%E5%BA%A6%E9%A2%84%E7%AE%97)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

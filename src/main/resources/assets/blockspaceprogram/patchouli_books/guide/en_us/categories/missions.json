@@ -1,0 +1,6 @@
+{
+  "name": "Advanced Missions",
+  "description": "Reuse a rocket, launch a satellite and dock in orbit.",
+  "icon": "blockspaceprogram:ship_blueprint",
+  "sortnum": 2
+}

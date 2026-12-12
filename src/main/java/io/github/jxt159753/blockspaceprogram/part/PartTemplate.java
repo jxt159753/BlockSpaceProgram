@@ -41,7 +41,8 @@ public record PartTemplate(Component name, BlockPos size, List<PartConnector> co
                            List<PartLandingLeg> landingLegs, List<PartSolarPanel> solarPanels) {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String DIRECTORY = "part_template";
-    private static final String LARGE_ENGINE_RESOURCE = "/data/blockspaceprogram/part_template/large_engine.json";
+    static final List<String> BUILT_IN_IDS = List.of(
+            "small_engine", "sea_level_engine", "medium_engine", "vacuum_engine", "large_engine", "ion_engine");
     private static volatile Map<ResourceLocation, Part> templates = Map.of();
 
     static final Codec<PartTemplate> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -76,20 +77,29 @@ public record PartTemplate(Component name, BlockPos size, List<PartConnector> co
         return Optional.ofNullable(templates.get(id));
     }
 
-    public static ItemStack creativeLargeEngine(HolderLookup.Provider registries) {
-        // The creative tab can run on a remote client, where the mod's bundled data is available.
-        try (var input = PartTemplate.class.getResourceAsStream(LARGE_ENGINE_RESOURCE)) {
+    public static List<ItemStack> builtInStacks(HolderLookup.Provider registries) {
+        return BUILT_IN_IDS.stream()
+                .map(id -> builtInStack(id, registries))
+                .filter(stack -> !stack.isEmpty())
+                .toList();
+    }
+
+    public static ItemStack builtInStack(String id, HolderLookup.Provider registries) {
+        // Use bundled data so the creative tab works on remote clients.
+        String resource = "/data/" + BlockSpaceProgram.MOD_ID + "/" + DIRECTORY + "/" + id + ".json";
+        try (var input = PartTemplate.class.getResourceAsStream(resource)) {
             if (input == null) {
-                LOGGER.error("Missing built-in part template {}", LARGE_ENGINE_RESOURCE);
+                LOGGER.error("Missing built-in part template {}", resource);
                 return ItemStack.EMPTY;
             }
             var reader = new InputStreamReader(input, StandardCharsets.UTF_8);
             return CODEC.parse(RegistryOps.create(JsonOps.INSTANCE, registries), JsonParser.parseReader(reader))
                     .flatMap(PartTemplate::createPart)
-                    .resultOrPartial(error -> LOGGER.error("Invalid built-in part template: {}", error))
+                    .ifError(error -> LOGGER.error("Invalid built-in part template {}: {}", resource, error.message()))
+                    .result()
                     .map(PartTemplate::stack).orElse(ItemStack.EMPTY);
         } catch (IOException | JsonParseException error) {
-            LOGGER.error("Could not read built-in part template {}", LARGE_ENGINE_RESOURCE, error);
+            LOGGER.error("Could not read built-in part template {}", resource, error);
             return ItemStack.EMPTY;
         }
     }

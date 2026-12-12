@@ -9,6 +9,9 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.Propella
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControls;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipRemoval;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipRemoveEvent.Source;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -23,12 +26,13 @@ import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.storage.DimensionDataStorage;
+import net.minecraft.world.level.storage.LevelResource;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -67,7 +71,23 @@ public final class OrbitalSavedData extends SavedData {
         var factory = factory(() -> server.getWorldData().overworldData().isInitialized()
                         ? StarSystem.LEGACY : StarSystem.forNewWorld(overworld.getSeed()),
                 () -> CelestialBodyDefinition.read(server.getResourceManager()));
-        return overworld.getDataStorage().computeIfAbsent(factory, STORAGE_ID);
+        return getOrCreate(overworld.getDataStorage(), server.getWorldPath(LevelResource.ROOT), factory);
+    }
+
+    static OrbitalSavedData getOrCreate(DimensionDataStorage storage, Path worldDirectory, Factory<OrbitalSavedData> factory) {
+        var data = storage.get(factory, STORAGE_ID);
+        if (data != null) {
+            return data;
+        }
+        // DimensionDataStorage.get returns null for both a missing file and a failed read.
+        Path file = worldDirectory.resolve("data").resolve(STORAGE_ID + ".dat");
+        if (!Files.notExists(file, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IllegalStateException("Could not load orbital saved data at " + file.toAbsolutePath().normalize()
+                    + ". The original was left in place. Restore a readable copy before starting the world.");
+        }
+        data = factory.constructor().get();
+        storage.set(STORAGE_ID, data);
+        return data;
     }
 
     static Factory<OrbitalSavedData> factory(Supplier<StarSystem> newWorld,
@@ -375,11 +395,12 @@ public final class OrbitalSavedData extends SavedData {
     }
 
     private void index(OrbitingShip ship) {
+        boolean advancing = needsAdvancing(ship);
         ships.put(ship.id(), ship);
         checkCharge.add(ship.id());
         charging.remove(ship.id());
         powerDemand.remove(ship.id());
-        if (needsAdvancing(ship)) {
+        if (advancing) {
             activeShips.add(ship.id());
         } else {
             activeShips.remove(ship.id());
@@ -392,6 +413,10 @@ public final class OrbitalSavedData extends SavedData {
 
     private static OrbitalSavedData load(CompoundTag tag, HolderLookup.Provider registries,
             Supplier<List<CelestialBodyDefinition>> definitions) {
+        // Vanilla also supplies an empty compound when the file has no readable data payload.
+        if (tag.isEmpty()) {
+            throw new IllegalArgumentException("Missing orbital saved data payload");
+        }
         StarSystem starSystem;
         try {
             var storedSystem = tag.get("star_system");
@@ -417,19 +442,24 @@ public final class OrbitalSavedData extends SavedData {
             data.setDirty();
         }
         data.orbitTicks = tag.getLong("orbit_ticks");
-        for (OrbitingShip ship : SHIPS_CODEC.parse(NbtOps.INSTANCE, tag.get("ships")).getOrThrow()) {
-            if (data.system.findBody(ship.orbit().center()) == null) {
-                LOGGER.warn("Discarding orbital ship {} around missing celestial body {}", ship.id(), ship.orbit().center());
-                data.setDirty();
-                continue;
-            }
-            var shipData = ship.shipData();
-            if (shipData.contains("Blueprint", Tag.TAG_COMPOUND)
-                    && OrbitalShipPropulsion.readSavedLayout(registries, shipData) == null) {
-                LOGGER.warn("Discarding orbital ship {} with an invalid saved layout", ship.id());
-                data.setDirty();
-            } else {
+        if (!(tag.get("ships") instanceof ListTag entries)) {
+            throw new IllegalArgumentException("Expected a ships list in orbital saved data");
+        }
+        for (int index = 0; index < entries.size(); index++) {
+            var entry = entries.get(index);
+            try {
+                var ship = OrbitingShip.CODEC.parse(NbtOps.INSTANCE, entry).getOrThrow();
+                data.system.body(ship.orbit().center());
+                var shipData = ship.shipData();
+                if (shipData.contains("Blueprint") && OrbitalShipPropulsion.readSavedLayout(registries, shipData) == null) {
+                    throw new IllegalArgumentException("Invalid saved layout");
+                }
                 data.index(ship);
+            } catch (RuntimeException exception) {
+                var id = entry instanceof CompoundTag shipTag && shipTag.hasUUID("id")
+                        ? shipTag.getUUID("id").toString() : "unavailable";
+                LOGGER.warn("Skipping orbital ship record #{} (UUID {}): {}", index + 1, id, exception.toString());
+                data.setDirty();
             }
         }
         return data;

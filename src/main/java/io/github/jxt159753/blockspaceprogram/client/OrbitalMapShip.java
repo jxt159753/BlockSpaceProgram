@@ -1,11 +1,14 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
+import static io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapOrbits.vector;
+
 import io.github.jxt159753.blockspaceprogram.assembly.VacuumPropulsion;
 import io.github.jxt159753.blockspaceprogram.orbit.CelestialBody;
 import io.github.jxt159753.blockspaceprogram.orbit.FlightTrajectory;
 import io.github.jxt159753.blockspaceprogram.orbit.ManeuverNode;
 import io.github.jxt159753.blockspaceprogram.orbit.Orbit;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalShipView;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalState;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSystem;
 import io.github.jxt159753.blockspaceprogram.orbit.PlanetFrame;
 import java.util.Optional;
@@ -14,11 +17,11 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 record OrbitalMapShip(ResourceLocation center, @Nullable OrbitalShipView view, @Nullable FlightTrajectory sample,
-                      @Nullable FlightStatus status) {
+                      @Nullable FlightStatus status, @Nullable OrbitalMapMarker.Sample markerSample) {
     private static final double STATIONARY_SPEED = 0.5;
 
     static OrbitalMapShip stored(OrbitalShipView view) {
-        return new OrbitalMapShip(view.orbit().center(), view, null, null);
+        return new OrbitalMapShip(view.orbit().center(), view, null, null, null);
     }
 
     static OrbitalMapShip live(OrbitalSystem system, CelestialBody body, FlightTrajectory sample) {
@@ -29,13 +32,22 @@ record OrbitalMapShip(ResourceLocation center, @Nullable OrbitalShipView view, @
         if (relative.velocity().distanceToSqr(surface) < STATIONARY_SPEED * STATIONARY_SPEED
                 && (elements == null || elements.periapsis() < body.radius())) {
             // Surface rotation alone can give a parked ship a conic through the body.
-            return new OrbitalMapShip(body.id(), null, sample, FlightStatus.LANDED);
+            return withoutConic(system, body, sample, relative, FlightStatus.LANDED, 0);
         }
         if (elements == null) {
-            return new OrbitalMapShip(body.id(), null, sample, FlightStatus.RADIAL);
+            return withoutConic(system, body, sample, relative, FlightStatus.RADIAL, body.gravitationalParameter());
         }
-        var view = new OrbitalShipView(new Orbit(body.id(), elements), Optional.empty(), Optional.empty());
-        return new OrbitalMapShip(body.id(), view, sample, null);
+        var orbit = new Orbit(body.id(), elements);
+        var view = new OrbitalShipView(orbit, Optional.empty(), Optional.empty());
+        var marker = new OrbitalMapMarker.Sample(seconds, time -> vector(system.absoluteState(orbit, time).position()));
+        return new OrbitalMapShip(body.id(), view, sample, null, marker);
+    }
+
+    private static OrbitalMapShip withoutConic(OrbitalSystem system, CelestialBody body, FlightTrajectory sample,
+            OrbitalState relative, FlightStatus status, double mu) {
+        var marker = OrbitalMapMarker.Sample.ballistic(sample.seconds(), vector(relative.position()), vector(relative.velocity()),
+                mu, time -> vector(system.bodyState(body.id(), time).position()));
+        return new OrbitalMapShip(body.id(), null, sample, status, marker);
     }
 
     boolean isLive() {
@@ -66,6 +78,7 @@ record OrbitalMapShip(ResourceLocation center, @Nullable OrbitalShipView view, @
         return view == null ? Optional.empty() : view.propulsion();
     }
 
+    /** The short linear estimate used by flight readouts outside the map scene. */
     Vec3 position(OrbitalSystem system, double now) {
         if (sample == null) {
             return system.absoluteState(view.orbit(), now).position();

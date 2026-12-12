@@ -1,0 +1,51 @@
+{
+  "name": "Map: Targets & Warp",
+  "icon": "minecraft:clock",
+  "category": "blockspaceprogram:interface",
+  "sortnum": 7,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Choose a target to check where and when you will pass it. Use the time controls only when they are available in your world."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Target and warp panel",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/ref_map_targets_en_us.png"
+      ],
+      "border": true,
+      "text": "1 Target · 2 Planning$(br)3 Warp controls"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 Choose a target",
+      "text": "Use Select target. For another ship, the map draws a pink orbit and a dashed line at closest approach. Check minimum distance, relative speed and time."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "2 Plan in two steps",
+      "text": "Match plane places a burn at AN or DN. Hohmann plans when to leave for a nearly circular, nearly coplanar orbit. With the Moon selected, look for Encounter."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 Warp rates",
+      "text": "In singleplayer with LAN closed, $(k:key.blockspaceprogram.warp_faster) rises a step and $(k:key.blockspaceprogram.warp_slower) lowers one. Rates: 1, 2, 3, 4, 5, 10, 50, 100, 1,000, 10,000, 100,000×. Stop returns to 1×."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 When to use warp",
+      "text": "2–4× speeds up the world. At 5× or higher you skip orbital time while coasting, on foot, or landed. Dedicated or LAN servers run at 1×."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 Jump buttons",
+      "text": "Node −30 s stops before ignition. Ap and Pe stop 10 s early. SOI crossing stops at the boundary. Closest −30 s leaves time to prepare for the selected target."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%BD%A8%E9%81%93%E5%9C%B0%E5%9B%BE%E4%B8%8E%E6%9C%BA%E5%8A%A8#%E6%9F%A5%E7%9C%8B%E8%BD%A8%E9%81%93%E5%92%8C%E6%94%BE%E7%BD%AE%E8%8A%82%E7%82%B9)Targets and planning (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%BD%A8%E9%81%93%E5%9C%B0%E5%9B%BE%E4%B8%8E%E6%9C%BA%E5%8A%A8#%E7%AD%89%E5%BE%85%E5%92%8C%E4%B8%8B%E7%BA%BF)Time warp and jumps (Simplified Chinese)$(/l)"
+    }
+  ]
+}

@@ -155,7 +155,8 @@ final class ShipFlightState {
                     var shape = material.state().getCollisionShape(EmptyBlockGetter.INSTANCE, cell);
                     impactCells.add(boxAt(cell, new AABB(0, 0, 0, 1, 1, 1)));
                     if (NoseConeBlock.isMarker(material.state())) {
-                        addCollisionBox(cell, new AABB(0, 0, 0, 1, 1, 1));
+                        var box = addCollisionBox(cell, new AABB(0, 0, 0, 1, 1, 1));
+                        hullImpactBoxes.add(new HullImpactBox(part, box, Double.POSITIVE_INFINITY));
                     } else if (!shape.isEmpty()) {
                         double resistance = BlockPartProperties.get(material.state()).impactResistance();
                         hullResistance[part] = Math.min(hullResistance[part], resistance);
@@ -345,7 +346,7 @@ final class ShipFlightState {
                 pos.getX() + box.maxX, pos.getY() + box.maxY, pos.getZ() + box.maxZ);
     }
 
-    private static GroundContact.Box impactCellBox(BlockPos pos, Cell cell) {
+    static GroundContact.Box impactCellBox(BlockPos pos, Cell cell) {
         return boxAt(pos, new AABB(PartPose.fromQuarters(cell.min()), PartPose.fromQuarters(cell.max())));
     }
 

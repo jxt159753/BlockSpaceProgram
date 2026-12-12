@@ -53,8 +53,8 @@ public final class LaunchPadBlock extends Block {
         if (rejection != null) {
             return reject(player, rejection);
         }
-        LaunchPayment payment = LaunchPayment.plan(level, pad, player, design);
-        if (payment.shortage() != null) {
+        LaunchPayment payment = player.hasInfiniteMaterials() ? null : LaunchPayment.plan(level, pad, player, design);
+        if (payment != null && payment.shortage() != null) {
             return reject(player, payment.shortage());
         }
 
@@ -99,7 +99,7 @@ public final class LaunchPadBlock extends Block {
             return reject(player, "spawn");
         }
         // Entity-join listeners run inline and may change inventory before the spawn returns.
-        if (!payment.commit(player)) {
+        if (payment != null && !payment.commit(player)) {
             ship.discard();
             return reject(player, "payment_changed");
         }

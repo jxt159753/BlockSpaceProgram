@@ -1,0 +1,14 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "patchouli"
+    }
+  ],
+  "name": "guide.blockspaceprogram.name",
+  "landing_text": "guide.blockspaceprogram.landing_text",
+  "use_resource_pack": true,
+  "creative_tab": "blockspaceprogram:main",
+  "pamphlet": false,
+  "show_progress": true
+}

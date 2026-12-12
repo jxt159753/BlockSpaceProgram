@@ -58,7 +58,7 @@ public class OrbitalMapApproachTest {
                     (moon.radius() + clearance) / (1 - eccentricity), eccentricity, 0, 0, 0, -1.9, 0)));
             // Keep both sides of periapsis to exercise the approach search before impact clipping.
             double to = ship.period();
-            var track = new Track<>(List.of(new Leg<>(ship, 0, to, List.of())), List.of(), 0, to);
+            var track = new Track<>(List.of(new Leg<>(ship, 0, to, List.of(), 0)), List.of(), 0, to);
             var reference = reference(ship, target, 0, to, moon.radius());
 
             assertEquals(clearance < 0, reference.contact());

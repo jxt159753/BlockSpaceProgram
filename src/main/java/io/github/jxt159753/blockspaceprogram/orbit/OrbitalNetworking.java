@@ -90,6 +90,7 @@ public final class OrbitalNetworking {
             SableShipFlight.setOrbitClock(server -> OrbitalSavedData.get(server).orbitTicks());
             SableShipFlight.setOrbitalTargetResolver(OrbitalRendezvous::resolve);
             SableShipFlight.setSunlightResolver(OrbitalSunlight::forFlight);
+            SableShipFlight.setProbeControlRequest(RemoteControlSession::startFromHull);
             NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onDimensionChange);
         }
     }

@@ -1,8 +1,10 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
+import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapDrag.MIN_NODE_GAP;
 import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.NODE;
 import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.SHIP;
 import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.TARGET;
+import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.predictedNode;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
@@ -52,6 +54,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.DoublePredicate;
 import java.util.regex.Pattern;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
@@ -62,6 +65,7 @@ import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.navigation.ScreenDirection;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -92,7 +96,6 @@ final class OrbitalMapScreen extends Screen {
     private static final long DOUBLE_CLICK_MS = 350;
     private static final double PAN_DRAG_THRESHOLD = 3;
     private static final int MAX_NODES = 8;
-    private static final double MIN_NODE_GAP = 1;
     private static final Pattern DECIMAL = Pattern.compile("[+-]?[0-9]*(?:[.,][0-9]*)?");
 
     private final OrbitalMapScene scene = new OrbitalMapScene();
@@ -105,6 +108,7 @@ final class OrbitalMapScreen extends Screen {
     @Nullable private OrbitalMapShip lastLiveShip;
     @Nullable private RegionContacts lastContacts;
     @Nullable private OrbitalSystem lastSystem;
+    @Nullable private ClientLevel lastLevel;
     private double lastForecast = Double.NEGATIVE_INFINITY;
     private Rect mapBounds;
     private int panelLeft;
@@ -120,6 +124,9 @@ final class OrbitalMapScreen extends Screen {
     private Button clearButton;
     private Button previousNode;
     private Button nextNode;
+    private EditBox altitudeField;
+    private Button setAltitudeButton;
+    private Button circularizeButton;
     private Button executeButton;
     private Button cancelButton;
     private Button removeShipButton;
@@ -148,11 +155,10 @@ final class OrbitalMapScreen extends Screen {
     private List<Burn> burns = List.of();
     @Nullable private VacuumPropulsion propulsion;
     @Nullable private ManeuverBudget budget;
-    @Nullable private FuelTransferNetworking.Snapshot fuel;
-    private int fuelRequestDelay;
     private int liveStage = -1;
     @Nullable private OrbitalMapForecast<ResourceLocation> forecast;
     @Nullable private OrbitalMapForecast<ResourceLocation> targetForecast;
+    private OrbitVector referenceNormal = OrbitVector.NORTH;
     @Nullable private Approach approach;
     @Nullable private Approach coastApproach;
     @Nullable private ManeuverNode planeChange;
@@ -161,6 +167,7 @@ final class OrbitalMapScreen extends Screen {
     private double relativeInclination;
     @Nullable private Component planeBlocked;
     @Nullable private Component transferBlocked;
+    @Nullable private Component altitudeFeedback;
     @Nullable private ManeuverResult feedback;
     @Nullable private Component removalFeedback;
     private long removalConfirmationUntil = Long.MIN_VALUE;
@@ -177,7 +184,7 @@ final class OrbitalMapScreen extends Screen {
     @Nullable private PanPress panPress;
     @Nullable private ManeuverHit pressedManeuver;
     @Nullable private Handle draggingHandle;
-    @Nullable private Track<ResourceLocation> dragPath;
+    @Nullable private OrbitalMapDrag<ResourceLocation> dragPath;
 
     OrbitalMapScreen() {
         super(text("title"));
@@ -216,17 +223,19 @@ final class OrbitalMapScreen extends Screen {
         }
         automaticButton = addAutomaticButton(() -> toggleAutomatic(selectedBurn));
         for (int axis = 0; axis < fields.length; axis++) {
-            int left = panelLeft + panelWidth / 2;
-            int unitWidth = font.width(text("delta_v_unit"));
-            var field = new EditBox(font, left, 0, panelLeft + panelWidth - PANEL_PADDING - unitWidth - 4 - left,
-                    FIELD_HEIGHT, text(AXIS_NAMES[axis]));
-            field.setMaxLength(24);
-            field.setFilter(value -> DECIMAL.matcher(value).matches());
-            field.setTextColorUneditable(MUTED);
+            var field = addDecimalField(AXIS_NAMES[axis], "delta_v_unit");
             final int index = axis;
             field.setResponder(value -> editComponent(index, value));
-            fields[axis] = addWidget(field);
+            fields[axis] = field;
         }
+        String altitude = altitudeField == null ? "" : altitudeField.getValue();
+        altitudeField = addDecimalField("target_altitude", "altitude_unit");
+        altitudeField.setValue(altitude);
+        altitudeField.setResponder(value -> altitudeFeedback = null);
+        setAltitudeButton = addPanelButton("set_altitude_button", 0, () -> planAltitude(false));
+        setAltitudeButton.setTooltip(Tooltip.create(text("set_altitude_tip")));
+        circularizeButton = addPanelButton("circularize_button", 1, () -> planAltitude(true));
+        circularizeButton.setTooltip(Tooltip.create(text("circularize_tip")));
         matchPlaneButton = addPanelButton("match_plane_button", 0, () -> addPlannedNode(planeChange));
         hohmannButton = addPanelButton("hohmann_button", 1, () -> addPlannedNode(window == null ? null : window.node()));
         executeButton = addPanelButton("execute_button", 0, () -> send(Optional.ofNullable(draft)));
@@ -254,7 +263,7 @@ final class OrbitalMapScreen extends Screen {
         fasterButton = addWarpButton(Component.literal("+"), stopLeft - PANEL_GAP - BUTTON_HEIGHT, BUTTON_HEIGHT, "faster");
         stopButton = addWarpButton(text("warp_stop"), stopLeft, stopWidth, "stop");
         refresh(true);
-        layoutPanel(ClientOrbitalState.orbitSeconds(0), null);
+        layoutPanel(ClientOrbitalState.orbitSeconds(0), null, OrbitalMapNodeMarker.placements(forecast, referenceNormal));
         if (first) {
             focusBody();
         }
@@ -270,6 +279,16 @@ final class OrbitalMapScreen extends Screen {
         int buttonWidth = (panelWidth - 2 * PANEL_PADDING - 3) / 2;
         return addWidget(Button.builder(text(label), button -> action.run())
                 .bounds(panelLeft + PANEL_PADDING + column * (buttonWidth + 3), 0, buttonWidth, BUTTON_HEIGHT).build());
+    }
+
+    private EditBox addDecimalField(String label, String unit) {
+        int left = panelLeft + panelWidth / 2;
+        int right = panelLeft + panelWidth - PANEL_PADDING - font.width(text(unit)) - 4;
+        var field = new EditBox(font, left, 0, right - left, FIELD_HEIGHT, text(label));
+        field.setMaxLength(24);
+        field.setFilter(value -> DECIMAL.matcher(value).matches());
+        field.setTextColorUneditable(MUTED);
+        return addWidget(field);
     }
 
     private Button addAutomaticButton(Runnable toggle) {
@@ -319,9 +338,6 @@ final class OrbitalMapScreen extends Screen {
 
     @Override
     public void tick() {
-        if (fuelRequestDelay > 0) {
-            fuelRequestDelay--;
-        }
         if (remoteQueryDelay > 0) {
             remoteQueryDelay--;
         }
@@ -329,9 +345,19 @@ final class OrbitalMapScreen extends Screen {
     }
 
     private void refresh(boolean changed) {
+        refresh(changed, ClientOrbitalState.orbitSeconds(0));
+    }
+
+    private void refresh(boolean changed, double now) {
         var system = ClientOrbitalState.system();
         var stored = ClientOrbitalState.ships();
         var live = ClientOrbitalState.liveShip();
+        // The last sample from the departure level can still be visible when the level changes.
+        var sampleLevel = live == null ? minecraft.level : ClientOrbitalState.liveShipLevel();
+        if (lastLevel != sampleLevel) {
+            scene.resetShipMotion();
+            lastLevel = sampleLevel;
+        }
         var contacts = OrbitalRegionClient.contacts(minecraft.level);
         boolean remoteControl = RemoteControlClient.supported();
         boolean shipsChanged = !lastShips.equals(stored) || lastLiveShip != live || lastContacts != contacts;
@@ -379,11 +405,11 @@ final class OrbitalMapScreen extends Screen {
         if (armed != null) {
             draft = null;
         }
-        double now = ClientOrbitalState.orbitSeconds(0);
         livePlan = selected != null && selected == live ? ClientOrbitalState.maneuverPlan(selectedShip) : null;
         var single = selected == null ? null : armed == null ? draft : armed;
         burns = livePlan != null ? livePlan.burns() : single == null ? List.of() : List.of(single);
         if (selectedBurn == null || !burns.contains(selectedBurn)) {
+            altitudeFeedback = null;
             selectedBurn = burns.stream().filter(burn -> !isExpired(burn, now)).findFirst()
                     .orElse(burns.isEmpty() ? null : burns.getFirst());
         }
@@ -522,13 +548,9 @@ final class OrbitalMapScreen extends Screen {
         if (selected.isLive()) {
             var ship = liveEntity(selected);
             if (ship != null) {
-                if (fuelRequestDelay == 0 && minecraft.player != null && minecraft.player.getVehicle() == ship) {
-                    FuelTransferClient.requestReading(ship);
-                    fuelRequestDelay = 20;
-                }
+                FuelTransferClient.requestReading(ship);
                 liveStage = ship.activeStage();
-                var reading = fuel != null && fuel.shipId() == ship.getId() ? fuel.reading() : null;
-                propulsion = OrbitalShipPropulsion.estimateLive(ship, reading);
+                propulsion = OrbitalShipPropulsion.estimateLive(ship, FuelTransferClient.reading(ship));
             }
         }
         if (propulsion != null) {
@@ -543,8 +565,9 @@ final class OrbitalMapScreen extends Screen {
         var targetOrbit = targetBody != null ? targetBody.orbit() : targetShip == null ? null : targetShip.orbit();
         var current = selectedOrbit == null ? null : new OrbitalMapOrbits(system, selectedOrbit);
         var destination = targetOrbit == null ? null : new OrbitalMapOrbits(system, targetOrbit);
-        var reference = destination == null ? OrbitVector.NORTH : destination.normal();
-        forecast = current == null ? null : OrbitalMapForecast.calculatePlan(current, selected.isLive(), pendingBurns(), reference, now);
+        referenceNormal = destination == null ? OrbitVector.NORTH : destination.normal();
+        forecast = current == null ? null
+                : OrbitalMapForecast.calculatePlan(current, selected.isLive(), pendingBurns(), referenceNormal, now);
         if (livePlan != null && forecast != null) {
             livePlan.rememberPositions(forecast);
         }
@@ -552,7 +575,7 @@ final class OrbitalMapScreen extends Screen {
                 : OrbitalMapForecast.calculate(destination, targetShip.isLive(),
                         OrbitalMapOrbits.maneuver(targetShip.maneuver().orElse(null)),
                         current == null ? OrbitVector.NORTH : current.normal(), now);
-        updatePlanning(system, selectedOrbit, targetOrbit, now);
+        updatePlanning(system, selectedOrbit, targetOrbit, targetBody, now);
         if (forecast == null) {
             approach = coastApproach = null;
         } else {
@@ -579,7 +602,8 @@ final class OrbitalMapScreen extends Screen {
         return null;
     }
 
-    private void updatePlanning(OrbitalSystem system, @Nullable Orbit from, @Nullable Orbit targetOrbit, double now) {
+    private void updatePlanning(OrbitalSystem system, @Nullable Orbit from, @Nullable Orbit targetOrbit,
+                                @Nullable CelestialBody targetBody, double now) {
         planeChange = null;
         window = null;
         phase = null;
@@ -626,10 +650,20 @@ final class OrbitalMapScreen extends Screen {
             case AVAILABLE -> null;
         };
         if (transferBlocked == null) {
-            window = OrbitalPlanner.hohmann(system, from, targetOrbit, planningTime, earliest);
+            if (targetBody == null) {
+                window = OrbitalPlanner.hohmann(system, from, targetOrbit, planningTime, earliest);
+                transferBlocked = window == null ? text("hohmann_no_window") : null;
+            } else {
+                double altitude = targetBody.radius() * ShipClientConfig.ENCOUNTER_PERIAPSIS_RATIO.get();
+                double periapsis = targetBody.radius() + altitude;
+                window = OrbitalPlanner.hohmann(system, from, targetBody, periapsis, planningTime, earliest);
+                if (window == null) {
+                    transferBlocked = text(periapsis >= system.sphereOfInfluence(targetBody.id())
+                            ? "hohmann_periapsis_outside_soi" : "hohmann_no_encounter", distance(altitude));
+                }
+            }
             if (window == null) {
                 phase = OrbitalPlanner.transferPhase(system, from, targetOrbit, planningTime);
-                transferBlocked = text("hohmann_no_window");
             }
         }
     }
@@ -670,8 +704,9 @@ final class OrbitalMapScreen extends Screen {
             rate = OrbitalTimeWarpHud.compactLabel();
         }
         graphics.drawCenteredString(font, rate, (rateLeft + clockLeft) / 2, 8, WHITE);
+        var nodeMarkers = OrbitalMapNodeMarker.placements(forecast, referenceNormal);
         var data = new OrbitalMapScene.Data(selectedShip, target, forecast, targetForecast, approach, burns, selectedBurn,
-                livePlan, armed != null, dragPath, selectedMarker);
+                livePlan, armed != null, nodeMarkers, dragPath, selectedMarker, snapAllowed(now));
         var main = minecraft.getMainRenderTarget();
         var viewLabel = scene.render(graphics, font, mapBounds, main.viewWidth / (double) width,
                 main.viewHeight / (double) height, backgroundX, backgroundY, ClientOrbitalState.system(), ships, data, now);
@@ -682,7 +717,7 @@ final class OrbitalMapScreen extends Screen {
         int rateCenter = (slowerButton.getX() + slowerButton.getWidth() + fasterButton.getX()) / 2;
         graphics.drawCenteredString(font, OrbitalTimeWarpHud.rate() + "×", rateCenter, PANEL_WARP_TOP + 8, WHITE);
         graphics.drawString(font, heading("ship_section"), panelLeft + PANEL_PADDING, PANEL_TOP + 6, WHITE);
-        layoutPanel(now, viewLabel).render(graphics, backgroundX, backgroundY, partialTick);
+        layoutPanel(now, viewLabel, nodeMarkers).render(graphics, backgroundX, backgroundY, partialTick);
         super.render(graphics, backgroundX, backgroundY, partialTick);
         FlightCaptionClient.render(graphics);
         if (menu != null) {
@@ -696,7 +731,7 @@ final class OrbitalMapScreen extends Screen {
         }
     }
 
-    private PanelLayout layoutPanel(double now, @Nullable Component viewLabel) {
+    private PanelLayout layoutPanel(double now, @Nullable Component viewLabel, Map<Burn, OrbitalMapNodeMarker> nodeMarkers) {
         var layout = new PanelLayout();
         var system = ClientOrbitalState.system();
         var selected = selectedView();
@@ -727,7 +762,7 @@ final class OrbitalMapScreen extends Screen {
             row.visible = burn != null;
             if (row.visible) {
                 row.setWidth(layout.contentWidth() - (toggle.visible ? toggle.getWidth() + PANEL_GAP : 0));
-                row.update(burn, now);
+                row.update(burn, nodeMarkers.get(burn), now);
                 layout.controls(toggle.visible ? Math.max(row.getHeight(), toggle.getHeight()) : row.getHeight(), row, toggle);
             }
         }
@@ -773,6 +808,9 @@ final class OrbitalMapScreen extends Screen {
                 layout.pair(altitudeText, period);
             } else {
                 layout.line(period, WHITE);
+            }
+            if (elements.eccentricity() < 1) {
+                layout.line(text("inclination", FlightInstrumentReadouts.inclination(elements.inclination())), WHITE);
             }
         }
         if (propulsion != null) {
@@ -822,17 +860,22 @@ final class OrbitalMapScreen extends Screen {
         var node = selectedBurn;
         boolean expired = isExpired(node, now);
         layout.y += 3;
+        drawAfterBurn(layout, node, "after_burn", now);
+        if (burns.size() > 1) {
+            drawAfterBurn(layout, burns.getLast(), "after_last_burn", now);
+        }
         if (automaticButton.visible) {
             layout.controls(BUTTON_HEIGHT + 2, automaticButton);
         }
         var unit = text("delta_v_unit");
         for (int axis = 0; axis < AXES.length; axis++) {
-            var field = fields[axis];
-            int labelWidth = field.getX() - layout.left() - 4;
-            int labelHeight = layout.wrap(text(AXIS_NAMES[axis]), layout.left(), layout.y + 2, labelWidth,
+            drawDecimalField(layout, fields[axis], text(AXIS_NAMES[axis]), unit,
                     expired ? OrbitalMapScene.EXPIRED : OrbitalMapScene.axisColor(axis));
-            layout.wrap(unit, panelLeft + panelWidth - PANEL_PADDING - font.width(unit), layout.y + 2, font.width(unit), MUTED);
-            layout.controls(Math.max(FIELD_HEIGHT, labelHeight + 1) + 1, field);
+        }
+        drawDecimalField(layout, altitudeField, text("target_altitude"), text("altitude_unit"), WHITE);
+        layout.controls(BUTTON_HEIGHT + 2, setAltitudeButton, circularizeButton);
+        if (altitudeFeedback != null) {
+            layout.line(altitudeFeedback, RED);
         }
         var amount = number(node.deltaV().length(), 2);
         boolean burning = armed != null && orbit != null && node.seconds() < Math.max(now, orbit.elements().epochSeconds());
@@ -845,7 +888,9 @@ final class OrbitalMapScreen extends Screen {
             return;
         }
         if (!burning && !hasPlacement(node)) {
-            layout.line(text("node_unreachable"), MUTED);
+            if (altitudeFeedback == null) {
+                layout.line(text("node_unreachable"), MUTED);
+            }
             return;
         }
         if (budget == null) {
@@ -873,6 +918,33 @@ final class OrbitalMapScreen extends Screen {
         }
     }
 
+    private void drawDecimalField(PanelLayout layout, EditBox field, Component label, Component unit, int color) {
+        int labelWidth = field.getX() - layout.left() - 4;
+        int labelHeight = layout.wrap(label, layout.left(), layout.y + 2, labelWidth, color);
+        int unitWidth = font.width(unit);
+        layout.wrap(unit, panelLeft + panelWidth - PANEL_PADDING - unitWidth, layout.y + 2, unitWidth, MUTED);
+        layout.controls(Math.max(FIELD_HEIGHT, labelHeight + 1) + 1, field);
+    }
+
+    private void drawAfterBurn(PanelLayout layout, Burn burn, String heading, double now) {
+        var node = predictedNode(forecast, burn);
+        var track = node == null ? null : node.after();
+        var impact = track == null ? null : track.impact();
+        Component result;
+        if (impact != null) {
+            result = text("surface_time", duration(impact.seconds() - now));
+        } else if (track == null || track.legs().isEmpty()) {
+            result = text("after_burn_unavailable");
+        } else {
+            var conic = track.legs().getFirst().conic();
+            var periapsis = text("periapsis", distance(conic.periapsis() - conic.surfaceRadius()));
+            result = Double.isFinite(conic.apoapsis())
+                    ? periapsis.copy().append(" · ").append(text("apoapsis", distance(conic.apoapsis() - conic.surfaceRadius())))
+                    : text("after_burn_escape", periapsis);
+        }
+        layout.line(text(heading, result), impact == null ? PLAN : RED);
+    }
+
     private static Component heading(String key) {
         return text(key).copy().withStyle(ChatFormatting.BOLD);
     }
@@ -897,7 +969,7 @@ final class OrbitalMapScreen extends Screen {
     }
 
     private boolean hasPlacement(Burn burn) {
-        return forecast != null && forecast.nodes().stream().anyMatch(node -> node.burn().equals(burn));
+        return predictedNode(forecast, burn) != null;
     }
 
     private static String energy(double joules) {
@@ -944,16 +1016,17 @@ final class OrbitalMapScreen extends Screen {
             }
             var maneuver = button == GLFW.GLFW_MOUSE_BUTTON_LEFT ? scene.maneuverAt(x, y) : null;
             if (maneuver != null && burns.contains(maneuver.burn())) {
+                double now = ClientOrbitalState.orbitSeconds(0);
                 pressedManeuver = maneuver;
-                selectBurn(maneuver.burn());
+                selectBurn(maneuver.burn(), now);
                 rotating = false;
                 if (maneuver.handle() != null) {
                     lastMapClick = null;
                 }
-                if (canEdit(ClientOrbitalState.orbitSeconds(0))) {
+                if (canEdit(now)) {
                     draggingHandle = maneuver.handle();
                     if (draggingHandle == null) {
-                        startMovingNode();
+                        startMovingNode(now);
                     }
                 }
                 return true;
@@ -1008,29 +1081,50 @@ final class OrbitalMapScreen extends Screen {
                 refresh(true);
             }
         } else {
+            double now = ClientOrbitalState.orbitSeconds(0);
             var mark = scene.markerAt(x, y);
             if (mark != null) {
-                if (mapDoubleClick(mark)) {
-                    selectedMarker = mark;
-                    scene.centerOn(mark);
-                } else {
-                    selectedMarker = mark.equals(selectedMarker) ? null : mark;
+                if (!tryPlaceNode(mark.placementSeconds(), now)) {
+                    var key = mark.key();
+                    if (mapDoubleClick(key)) {
+                        selectedMarker = key;
+                        scene.centerOn(key);
+                    } else {
+                        selectedMarker = key.equals(selectedMarker) ? null : key;
+                    }
                 }
                 return;
             }
-            var selected = selectedView();
-            if (selected != null && armed == null) {
-                double seconds = orbitAt(x, y);
-                if (Double.isFinite(seconds) && canAdd(seconds)) {
-                    changeNode(null, new Burn(seconds, draft == null ? OrbitVector.ZERO : draft.deltaV()));
-                    lastMapClick = null;
-                    return;
-                }
+            if (tryPlaceNode(orbitAt(x, y), now)) {
+                return;
             }
         }
         if (mapDoubleClick(hit)) {
             scene.focus(hit);
         }
+    }
+
+    private boolean tryPlaceNode(double seconds, double now) {
+        if (!canPlaceNode(seconds, now)) {
+            return false;
+        }
+        changeNode(null, new Burn(seconds, draft == null ? OrbitVector.ZERO : draft.deltaV()));
+        lastMapClick = null;
+        return true;
+    }
+
+    private boolean canPlaceNode(double seconds, double now) {
+        var selected = selectedView();
+        return seconds >= now + OrbitalPlanner.NODE_LEAD_SECONDS && seconds <= now + ManeuverNode.MAX_LEAD_SECONDS
+                && selected != null && selected.orbit() != null && armed == null && !awaitingServer && canAdd(seconds);
+    }
+
+    @Nullable
+    private DoublePredicate snapAllowed(double now) {
+        if (dragPath != null) {
+            return canEdit(now) ? OrbitalMapDrag.window(burns, selectedBurn, now)::includes : null;
+        }
+        return mapPress == -1 && !hasShiftDown() ? seconds -> canPlaceNode(seconds, now) : null;
     }
 
     private void toggleTarget(Contact hit) {
@@ -1066,9 +1160,10 @@ final class OrbitalMapScreen extends Screen {
             }
             dragged = true;
             lastMapClick = null;
+            double now = ClientOrbitalState.orbitSeconds(0);
             if (rotating) {
                 scene.rotate(dx, dy);
-            } else if (canEdit(ClientOrbitalState.orbitSeconds(0))) {
+            } else if (canEdit(now)) {
                 if (draggingHandle != null) {
                     double sensitivity = hasShiftDown() ? 0.1 : hasControlDown() ? 10 : 2;
                     int axis = draggingHandle.axis();
@@ -1076,7 +1171,7 @@ final class OrbitalMapScreen extends Screen {
                             -ManeuverNode.MAX_COMPONENT, ManeuverNode.MAX_COMPONENT);
                     changeComponent(axis, Math.round(value * 1000) / 1000.0);
                 } else if (dragPath != null) {
-                    moveNode(x, y);
+                    moveNode(x, y, now);
                 }
             }
             return true;
@@ -1262,11 +1357,10 @@ final class OrbitalMapScreen extends Screen {
         draft = null;
         burns = List.of();
         selectedBurn = null;
-        fuel = null;
-        fuelRequestDelay = 0;
         dragPath = null;
         draggingHandle = null;
         feedback = null;
+        altitudeFeedback = null;
         removalFeedback = null;
         removalConfirmationUntil = Long.MIN_VALUE;
         awaitingRemoval = false;
@@ -1296,14 +1390,20 @@ final class OrbitalMapScreen extends Screen {
     }
 
     private void selectBurn(Burn burn) {
-        if (!burn.equals(selectedBurn)) {
+        selectBurn(burn, ClientOrbitalState.orbitSeconds(0));
+    }
+
+    private void selectBurn(Burn burn, double now) {
+        boolean changed = !burn.equals(selectedBurn);
+        if (changed) {
             if (getFocused() instanceof EditBox) {
                 setFocused(null);
             }
             selectedBurn = burn;
             selectedMarker = null;
-            refresh(true);
+            altitudeFeedback = null;
         }
+        refresh(changed, now);
     }
 
     private void changeNode(@Nullable Burn old, @Nullable Burn next) {
@@ -1334,30 +1434,22 @@ final class OrbitalMapScreen extends Screen {
         }
         selectedMarker = null;
         feedback = null;
+        altitudeFeedback = null;
         refresh(true);
     }
 
-    private void startMovingNode() {
+    private void startMovingNode(double now) {
         var ship = selectedView();
         var conic = new OrbitalMapOrbits(ClientOrbitalState.system(), ship.orbit());
-        var pending = pendingBurns();
-        var earlier = pending.subList(0, pending.indexOf(selectedBurn));
-        var before = OrbitalMapForecast.calculatePlan(conic, ship.isLive(), earlier, null, ClientOrbitalState.orbitSeconds(0));
-        dragPath = before.planned();
+        dragPath = OrbitalMapDrag.start(conic, ship.isLive(), pendingBurns(), selectedBurn, referenceNormal, now);
     }
 
-    private void moveNode(double x, double y) {
-        int index = burns.indexOf(selectedBurn);
-        double now = ClientOrbitalState.orbitSeconds(0);
-        double earliest = now + OrbitalPlanner.NODE_LEAD_SECONDS;
-        double latest = now + ManeuverNode.MAX_LEAD_SECONDS;
-        if (index > 0) {
-            earliest = Math.max(earliest, burns.get(index - 1).seconds() + MIN_NODE_GAP);
+    private void moveNode(double x, double y, double now) {
+        var window = OrbitalMapDrag.window(burns, selectedBurn, now);
+        double seconds = scene.snapDragAt(x, y, window::includes);
+        if (!Double.isFinite(seconds)) {
+            seconds = scene.orbitAt(x, y, window.earliest(), window.latest(), true);
         }
-        if (index + 1 < burns.size()) {
-            latest = Math.min(latest, burns.get(index + 1).seconds() - MIN_NODE_GAP);
-        }
-        double seconds = scene.orbitAt(x, y, earliest, latest, true);
         if (Double.isFinite(seconds)) {
             changeNode(selectedBurn, new Burn(seconds, selectedBurn.deltaV()));
         }
@@ -1374,13 +1466,16 @@ final class OrbitalMapScreen extends Screen {
     }
 
     private List<Burn> pendingBurns() {
-        return livePlan == null ? burns : burns.stream().filter(burn -> !livePlan.completed(burn)).toList();
+        return livePlan == null ? burns : livePlan.pendingBurns();
     }
 
     private void refreshFields(double now) {
         updatingFields = true;
         boolean visible = selectedBurn != null && selectedView() != null;
         boolean editable = canEdit(now);
+        altitudeField.visible = setAltitudeButton.visible = circularizeButton.visible = visible;
+        altitudeField.setEditable(editable);
+        setAltitudeButton.active = circularizeButton.active = editable;
         for (int axis = 0; axis < fields.length; axis++) {
             var field = fields[axis];
             field.visible = visible;
@@ -1389,6 +1484,7 @@ final class OrbitalMapScreen extends Screen {
                 String value = BigDecimal.valueOf(component(selectedBurn, axis)).stripTrailingZeros().toPlainString();
                 if (!field.getValue().equals(value)) {
                     field.setValue(value);
+                    field.moveCursorToStart(false);
                 }
                 field.setTextColor(WHITE);
             }
@@ -1402,17 +1498,54 @@ final class OrbitalMapScreen extends Screen {
         if (updatingFields || !canEdit(ClientOrbitalState.orbitSeconds(0))) {
             return;
         }
-        double value;
-        try {
-            value = Double.parseDouble(input.replace(',', '.'));
-        } catch (NumberFormatException ignored) {
-            fields[axis].setTextColor(RED);
-            return;
-        }
+        double value = parseDecimal(input);
         boolean valid = Math.abs(value) <= ManeuverNode.MAX_COMPONENT;
         fields[axis].setTextColor(valid ? WHITE : RED);
         if (valid) {
             changeComponent(axis, value);
+        }
+    }
+
+    private void planAltitude(boolean circularize) {
+        if (!canEdit(ClientOrbitalState.orbitSeconds(0))) {
+            return;
+        }
+        double altitudeKm = parseDecimal(altitudeField.getValue());
+        if (!circularize && !Double.isFinite(altitudeKm)) {
+            altitudeFeedback = text("altitude_invalid");
+            return;
+        }
+
+        var node = predictedNode(forecast, selectedBurn);
+        if (node == null) {
+            altitudeFeedback = text("node_unreachable");
+            return;
+        }
+        var before = (OrbitalMapOrbits) node.before();
+        double seconds = selectedBurn.seconds();
+        double mu = before.body().gravitationalParameter();
+        double soi = before.system().sphereOfInfluence(before.center());
+        var plan = circularize ? OrbitalPlanner.circularize(before, seconds, mu, soi)
+                : OrbitalPlanner.targetApsis(before, seconds, before.surfaceRadius() + altitudeKm * 1_000, mu, soi);
+        if (plan.failure() != null) {
+            altitudeFeedback = switch (plan.failure()) {
+                case BELOW_SURFACE -> text("altitude_below_surface");
+                case OUTSIDE_SOI -> text("altitude_outside_soi");
+                case DELTA_V_LIMIT -> text("planning_delta_v_limit");
+                case UNREACHABLE -> text("altitude_unreachable");
+            };
+            return;
+        }
+
+        altitudeFeedback = null;
+        changeNode(selectedBurn, plan.burn());
+    }
+
+    private static double parseDecimal(String input) {
+        try {
+            return Double.parseDouble(input.replace(',', '.'));
+        } catch (NumberFormatException ignored) {
+            return Double.NaN;
         }
     }
 
@@ -1427,6 +1560,7 @@ final class OrbitalMapScreen extends Screen {
 
     private void send(Optional<Burn> node) {
         feedback = null;
+        altitudeFeedback = null;
         awaitingServer = true;
         OrbitalNetworking.sendManeuver(selectedShip, node.map(OrbitalMapOrbits::node));
         refresh(false);
@@ -1490,7 +1624,6 @@ final class OrbitalMapScreen extends Screen {
     void receiveFuel(FuelTransferNetworking.Snapshot snapshot) {
         if (minecraft.player != null && minecraft.player.getVehicle() instanceof AssembledShipEntity ship
                 && snapshot.shipId() == ship.getId() && selectedShipEquals(ship.getUUID())) {
-            fuel = snapshot;
             updateBudget(selectedView(), ClientOrbitalState.orbitSeconds(0));
         }
     }
@@ -1687,10 +1820,12 @@ final class OrbitalMapScreen extends Screen {
             this.index = index;
         }
 
-        void update(Burn burn, double now) {
+        void update(Burn burn, @Nullable OrbitalMapNodeMarker marker, double now) {
             double delta = burn.seconds() - now;
-            setMessage(text(delta >= 0 ? "node_row" : "node_row_elapsed", index + 1, duration(Math.abs(delta)),
-                    number(burn.deltaV().length(), 2)));
+            var time = duration(Math.abs(delta));
+            var amount = number(burn.deltaV().length(), 2);
+            setMessage(marker != null && delta >= 0 ? text("node_row_at_marker", index + 1, marker.label(), time, amount)
+                    : text(delta >= 0 ? "node_row" : "node_row_elapsed", index + 1, time, amount));
             lines = font.split(getMessage(), getWidth() - 8);
             setHeight(lines.size() * (font.lineHeight + 2) + 3);
             color = isExpired(burn, now) ? OrbitalMapScene.EXPIRED : PLAN;

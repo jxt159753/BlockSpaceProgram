@@ -108,7 +108,7 @@ public final class NoseConeBlock extends Block implements HiddenHullBlock {
         private final NoseConeProfile silhouette;
         private final String id;
         private static final Style[] ORDER = values();
-        static final Codec<Style> CODEC = StringRepresentable.fromEnum(Style::values);
+        public static final Codec<Style> CODEC = StringRepresentable.fromEnum(Style::values);
 
         Style(NoseConeProfile silhouette) {
             this.silhouette = silhouette;

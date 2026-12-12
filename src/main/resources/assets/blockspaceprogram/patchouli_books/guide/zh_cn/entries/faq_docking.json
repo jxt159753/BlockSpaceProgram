@@ -1,0 +1,23 @@
+{
+  "name": "对接",
+  "icon": "blockspaceprogram:docking_interface",
+  "category": "blockspaceprogram:troubleshooting",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "最后接近时看对接读数。解锁后确认捕获状态。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "capture_disarmed",
+      "title": "解除后接口不再锁定",
+      "text": "解锁后，金环贴回去也不锁定。$(br2)解除连接暂停了驾驶员一侧的接口捕获。$(br2)拉开两船，由船主在驾驶位输入 /bsp_dock arm。看到重新启用捕获的提示后再对齐。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "维基",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98)常见问题$(/l)"
+    }
+  ]
+}

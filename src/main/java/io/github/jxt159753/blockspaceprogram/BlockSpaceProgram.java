@@ -307,7 +307,7 @@ public final class BlockSpaceProgram {
 
     static {
         registerPartBlockItem(COMMAND_SEAT, 2);
-        registerPartBlockItem(PROBE_CORE, 3);
+        registerPartBlockItem(PROBE_CORE, 4);
         registerPartBlockItem(BATTERY, 2);
         registerPartBlockItem(SOLAR_PANEL, 2);
         registerPartBlockItem(RADIOISOTOPE_GENERATOR, 2);
@@ -348,10 +348,7 @@ public final class BlockSpaceProgram {
                     output.accept(SEPARATOR_TANK);
                     output.accept(STORAGE_TANK);
                     output.accept(FUEL_BUCKET);
-                    ItemStack largeEngine = PartTemplate.creativeLargeEngine(parameters.holders());
-                    if (!largeEngine.isEmpty()) {
-                        output.accept(largeEngine);
-                    }
+                    output.acceptAll(PartTemplate.builtInStacks(parameters.holders()));
                     output.accept(ASSEMBLY_TABLE);
                     output.accept(SHIP_BLUEPRINT);
                     output.accept(SHIP_ASSEMBLER);

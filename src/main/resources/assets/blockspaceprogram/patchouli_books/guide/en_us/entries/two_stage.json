@@ -1,0 +1,132 @@
+{
+  "name": "A Two-Stage Rocket",
+  "icon": "blockspaceprogram:separation_interface",
+  "category": "blockspaceprogram:training",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)Chapter goal$(reset)$(br)Build a stack that drops the lower stage before firing the upper one.$(br2)Bring 1 pad, 7 tanks, 2 chambers, 2 nozzles, 1 separator, 1 seat, 1 wrench and 5 dirt for supports."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Two-stage layout",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/two_stage_layout.png"
+      ],
+      "border": true,
+      "text": "Four tanks below the separator, three above."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Place the base",
+      "text": "Place the pad on level ground with space around it."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Raise the support",
+      "text": "Stack 3 dirt blocks at the center of the pad. The lower engine needs its gap."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Build the lower stack",
+      "text": "Stack 4 square tanks on the support. Keep the column one block wide."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "separator",
+      "title": "Place the separator",
+      "text": "Place the $(l:two_stage#separator)$(bold)Separation Interface$(/l)$(reset) on the lower tanks red side up. The cut must span the contact face. Any block bridging the cut keeps the two stages joined.$(br2)$(l:basics/delta_v)Why?$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Raise the top support",
+      "text": "Stack 2 dirt blocks on the separator. They reserve two spaces for the upper engine."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Build the upper stack",
+      "text": "Stack the last 3 square tanks on the upper support."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fit the seat",
+      "text": "Place the seat on top of the upper tanks and leave space above it."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Clear both supports",
+      "text": "Break the dirt supports to expose the bottom face of each tank stack."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fit the chambers",
+      "text": "Attach a chamber under each tank stack. Both outlets face down."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fit the nozzles",
+      "text": "Attach a nozzle under each chamber. One has a block of clearance above the pad. The upper one meets the separator."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Open the preview",
+      "text": "Use the wrench’s Assemble mode on a lower tank with $(k:key.use). Check two segments, one cyan cut and 350 kg of fuel."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Check stage 1",
+      "text": "Put only lower-engine ignition in stage 1. With the interstage shell off, wet mass is 686 kg and stage 1 thrust-to-weight is 5.95."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Check stage 2",
+      "text": "Put lower separation and upper ignition in stage 2. The lower stage drops before the upper engine lights, clearing the exhaust path.$(br2)$(l:basics/delta_v)Why?$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Assemble",
+      "text": "Click Assemble Ship. Both stacks should become one flyable ship."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Board",
+      "text": "Use $(k:key.use) on the hull with an empty hand. The HUD shows stage 1 and 350 kg of fuel."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Lift off",
+      "text": "Hold $(k:key.blockspaceprogram.throttle_up) to about 40% throttle. The pad falls away and vertical speed is positive."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Cut the lower engine",
+      "text": "After gaining a few blocks of height, press $(k:key.blockspaceprogram.cutoff). At 0% you can check separation before giving the upper stage thrust.$(br2)$(l:basics/delta_v)Why?$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Drop the lower stage",
+      "text": "Press $(k:key.jump) once. The lower stage falls away. Stage 2 shows about 150 kg of fuel and the upper nozzle is clear."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fire the upper stage",
+      "text": "Press $(k:key.blockspaceprogram.throttle_up) to add thrust. Check for exhaust from the upper chamber and a dropping fuel readout."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stuck?",
+      "text": "$(l:faq_build#separator_direction)The red face is wrong$(/l)$(br)Normal placement points away from the support. Hold $(k:key.sneak) while placing to reverse the face."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stuck?",
+      "text": "$(l:faq_build#bypassed_cut)The cut is orange$(/l)$(br)A side block bridges the cut. Remove the bridge and check for a cyan cut."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%88%86%E7%BA%A7%E4%B8%8E%E5%88%86%E7%A6%BB#%E7%85%A7%E7%9D%80%E6%90%AD%E4%B8%80%E6%9E%9A%E4%B8%A4%E7%BA%A7%E7%81%AB%E7%AE%AD)Build a two-stage rocket (Simplified Chinese)$(/l)"
+    }
+  ]
+}

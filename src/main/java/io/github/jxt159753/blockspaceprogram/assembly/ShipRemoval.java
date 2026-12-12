@@ -50,7 +50,11 @@ public final class ShipRemoval {
 
     public static Result request(UUID id, @Nullable UUID owner, int nodes, @Nullable ServerPlayer operator,
             Source source, boolean confirmPressed, Supplier<@Nullable Component> validate, Runnable remove) {
-        if (source != Source.COMMAND && (operator == null || !canManage(operator, owner))) {
+        boolean requiresConfirmation = switch (source) {
+            case WRENCH, MAP -> true;
+            case COMMAND, OUT_OF_WORLD -> false;
+        };
+        if (requiresConfirmation && (operator == null || !canManage(operator, owner))) {
             return failure("forbidden");
         }
         var rejection = validate.get();
@@ -60,7 +64,7 @@ public final class ShipRemoval {
             }
             return new Result(false, false, rejection);
         }
-        if (source != Source.COMMAND && !confirm(operator, id, nodes, source, confirmPressed)) {
+        if (requiresConfirmation && !confirm(operator, id, nodes, source, confirmPressed)) {
             return new Result(false, true, message("confirm", nodes));
         }
         if (!REMOVING.add(id)) {

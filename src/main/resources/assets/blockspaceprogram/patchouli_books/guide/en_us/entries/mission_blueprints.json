@@ -1,0 +1,122 @@
+{
+  "name": "Blueprint Launches",
+  "icon": "blockspaceprogram:ship_blueprint",
+  "category": "blockspaceprogram:missions",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)Mission goal$(reset)$(br)Save the Moon rocket at an assembly table. Launch it and rebuild it from the same blueprint. Read $(l:basics/thrust)Thrust and Weight$(/l) and $(l:basics/orbits)What Is an Orbit?$(/l)."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:assembly_table",
+      "anchor": "assembly_table",
+      "text": "Place the table on clear ground. It stores the hull and stage order."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:ship_blueprint",
+      "anchor": "ship_blueprint",
+      "text": "Keep a blank blueprint in your inventory. A saved one lists its hull blocks."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Take the materials",
+      "text": "Use $(l:moon#lander)To the Moon$(/l) to gather 26 tanks, two engines, a seat, chute, separator and eight iron bars. Take two $(l:first_rocket#pad)launch pads$(/l) as well."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Place the first block",
+      "text": "Open the table with $(k:key.use). Select the $(l:first_rocket#seat)$(bold)Command Seat$(reset)$(/l) below the view, then use Place to put it in the empty viewport."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Attach the chute",
+      "text": "Drag the view with the right mouse button to expose the bottom of the seat. Place the $(l:first_rocket#parachute)$(bold)Parachute$(reset)$(/l) under it."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Build the upper cross",
+      "text": "Put a $(l:first_rocket#tank)$(bold)Fuel Tank$(reset)$(/l) under the chute and attach one tank to each of its four sides. Look for a five-block cross."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Build the lower cross",
+      "text": "Place a tank below each of the five tanks. The two crosses line up. Leave the lower centre face for the engine."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Attach the four feet",
+      "text": "Place two $(l:moon#lander)iron bars$(/l) under each side tank in the lower cross. All four feet reach equally far down."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fit the upper engine",
+      "text": "Under the centre tank, add the $(l:first_rocket#chamber)chamber$(/l), then the $(l:first_rocket#nozzle)nozzle$(/l). Set direction to Down. The nozzle ends level with the feet."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Place the separator",
+      "text": "Attach the $(l:two_stage#separator)separator$(/l) below the upper nozzle. Its red face points up, so the separator leaves with the lower stage."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Build the lower stage",
+      "text": "Stack 16 tanks beneath the separator. Add the chamber and nozzle at the bottom. Both engine outlets face down."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Moon rocket",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/blueprint_build.png"
+      ],
+      "border": true,
+      "text": "Look for the two crosses and feet above the long tank stack."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Check staging",
+      "text": "Check lower ignition, lower separation plus upper ignition, then arm chute. Move actions as needed. Check 41 blocks and 1,300 kg fuel.$(br)$(l:assembly_preview)Assembly Preview$(/l)"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Stages and tanks",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/blueprint_preview_en_us.png"
+      ],
+      "border": true,
+      "text": "1 Staging actions. 2 Save in the lower right."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Save the blueprint",
+      "text": "Select the blank blueprint and click Save. Hover over it to check that the tooltip lists blocks and stages."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Build the first ship",
+      "text": "Use $(k:key.use) with the blueprint on a clear pad. The rocket appears on the pad and the blueprint stays in your hand."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fly to parking orbit",
+      "text": "Follow the launch in $(l:moon)To the Moon$(/l) into parking orbit. Check a closed cyan path with Pe above 5 km. One test reached Pe 8.01 km and Ap 19.25 km with about 404 kg left."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Build a second ship",
+      "text": "Leave the seat and use Return to the parent planet in the pause menu. Use the blueprint on a second clear pad. The copy has 1,300 kg and starts at stage 1."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stuck?",
+      "text": "$(l:faq_build#blueprint_blocked)No ship appeared$(/l)? Clear the pad and the space around it.$(br2)$(l:faq_build#no_seat)Saved design can't launch$(/l)? Check for a command seat."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%A3%85%E9%85%8D%E5%8F%B0%E4%B8%8E%E8%93%9D%E5%9B%BE#%E5%9C%A8%E8%A3%85%E9%85%8D%E5%8F%B0%E9%80%A0%E4%B8%A4%E7%BA%A7%E7%81%AB%E7%AE%AD)Build at the table (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%A3%85%E9%85%8D%E5%8F%B0%E4%B8%8E%E8%93%9D%E5%9B%BE#%E4%BF%9D%E5%AD%98%E5%B9%B6%E5%9C%A8%E5%8F%91%E5%B0%84%E5%8F%B0%E5%BB%BA%E9%80%A0)Save and build on a pad (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%A3%85%E9%85%8D%E5%8F%B0%E4%B8%8E%E8%93%9D%E5%9B%BE#%E4%BF%9D%E5%AD%98%E7%99%BB%E6%9C%88%E7%81%AB%E7%AE%AD%E5%B9%B6%E9%87%8D%E5%A4%8D%E5%8F%91%E5%B0%84)Repeat the Moon rocket launch (Simplified Chinese)$(/l)"
+    }
+  ]
+}

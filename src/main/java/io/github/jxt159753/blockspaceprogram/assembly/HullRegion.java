@@ -16,11 +16,13 @@ import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -61,13 +63,22 @@ public final class HullRegion {
     }
 
     static HullRegion capture(Map<BlockPos, BlockState> structure, BlockPos origin) {
-        return capture(structure, origin, Vec3.atCenterOf(origin));
+        return capture(structure, origin, Vec3.atCenterOf(origin), new ArrayList<>());
     }
 
-    static HullRegion capture(Map<BlockPos, BlockState> structure, BlockPos origin, Vec3 selection) {
+    static HullRegion capture(Map<BlockPos, BlockState> structure, BlockPos origin, Vec3 selection,
+            List<AssemblyDiagnostic> diagnostics) {
         var blocks = structure.keySet().stream().sorted()
                 .map(pos -> new HullBlock(pos.subtract(origin), visibleState(structure.get(pos)))).toList();
-        var summary = PartSummary.calculateHull(blocks).orElseThrow(() -> new IllegalStateException("Invalid hull properties"));
+        var summary = PartSummary.calculateHull(blocks, rejected -> {
+            if (diagnostics.size() < AssemblyDiagnostic.MAX_ENTRIES) {
+                var cells = rejected.cells().stream().limit(AssemblyDiagnostic.MAX_HIGHLIGHTS)
+                        .map(cell -> new BlockPos(cell.x(), cell.y(), cell.z())).toList();
+                var message = Component.translatable("assembly.blockspaceprogram.docking_ring_"
+                        + rejected.problem().name().toLowerCase(Locale.ROOT));
+                diagnostics.add(new AssemblyDiagnostic(AssemblyDiagnostic.Severity.ERROR, message, cells, List.of()));
+            }
+        }).orElseThrow(() -> new IllegalStateException("Invalid hull properties"));
         var palette = new ArrayList<Material>();
         var lookup = new HashMap<BlockState, Integer>();
         var positions = new long[blocks.size()];

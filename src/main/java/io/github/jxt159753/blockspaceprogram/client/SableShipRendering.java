@@ -8,7 +8,6 @@ import dev.ryanhcode.sable.companion.math.BoundingBox3d;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
-import io.github.jxt159753.blockspaceprogram.part.ShellMaterial.Kind;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -69,7 +68,7 @@ final class SableShipRendering {
 
     static int partLight(AssembledShipEntity ship, ShipDesign.Node node, float partialTick, int light) {
         var part = node.part();
-        boolean sampleBounds = node.hull() != null || node.shell() != null && node.shell().kind() == Kind.INTERSTAGE;
+        boolean sampleBounds = node.hull() != null || node.shell() != null;
         if (!sampleBounds && (part == null || part.displayModel().isEmpty() && part.proceduralTank().isEmpty())) {
             return light;
         }

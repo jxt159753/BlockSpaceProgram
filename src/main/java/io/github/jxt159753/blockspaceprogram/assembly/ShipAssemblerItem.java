@@ -110,10 +110,6 @@ public final class ShipAssemblerItem extends Item {
         if (!(context.getPlayer() instanceof ServerPlayer player)) {
             return InteractionResult.PASS;
         }
-        if (!ModList.get().isLoaded("sable")) {
-            player.displayClientMessage(Component.translatable("assembly.blockspaceprogram.hull_requires_sable"), true);
-            return InteractionResult.FAIL;
-        }
         if (!AssemblyNetworking.supportsHullPreview(player)) {
             player.displayClientMessage(Component.translatableWithFallback("assembly.blockspaceprogram.hull_preview_requires_client",
                     "Update BlockSpaceProgram on the client to preview and assemble this hull."), true);
@@ -125,13 +121,13 @@ public final class ShipAssemblerItem extends Item {
             return InteractionResult.FAIL;
         }
         var inspection = HullAssembly.inspect(target);
-        if (inspection.error() != null) {
-            player.displayClientMessage(inspection.error(), true);
-        }
         if (inspection.snapshot() == null) {
+            if (inspection.error() != null) {
+                player.displayClientMessage(inspection.error(), true);
+            }
             return InteractionResult.FAIL;
         }
-        AssemblyMenu.openHull(player, target, inspection.snapshot(), inspection.error());
+        AssemblyMenu.openHull(player, target, inspection.snapshot());
         return InteractionResult.CONSUME;
     }
 

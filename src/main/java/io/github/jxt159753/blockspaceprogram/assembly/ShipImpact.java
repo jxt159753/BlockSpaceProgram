@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.assembly.GroundContact.Box;
+import java.util.ArrayList;
 import java.util.List;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Intersectiond;
@@ -65,6 +66,119 @@ final class ShipImpact {
     }
 
     record Contact(Vector3dc point, Vector3dc normal) {}
+
+    record SweepContact(double time, double initialOverlap, Contact contact) {}
+
+    /** Sweeps a ship's oriented collision boxes along the translation of one substep. */
+    static final class Sweep {
+        // A solved contact can start the next step with a small overlap.
+        private static final double CONTACT_SLOP = 0.005;
+        private final Vector3dc origin;
+        private final Vector3dc travel;
+        private final Quaterniondc rotation;
+        private final Vector3d[] bodyAxes;
+        private final List<SweepAxis> axes = new ArrayList<>(15);
+        private final Vector3d center = new Vector3d();
+        private final Vector3d half = new Vector3d();
+        private final Vector3d obstacleCenter = new Vector3d();
+        private final Vector3d obstacleHalf = new Vector3d();
+
+        Sweep(Vector3dc origin, Quaterniondc rotation, Vector3dc travel) {
+            this.origin = origin;
+            this.rotation = rotation;
+            this.travel = travel;
+            bodyAxes = new Vector3d[] {rotation.transform(AXES[0], new Vector3d()),
+                    rotation.transform(AXES[1], new Vector3d()), rotation.transform(AXES[2], new Vector3d())};
+            // The separating axes are the face normals and the cross products of the two boxes' edges.
+            for (var worldAxis : AXES) {
+                addAxis(worldAxis);
+            }
+            for (var bodyAxis : bodyAxes) {
+                addAxis(bodyAxis);
+                for (var worldAxis : AXES) {
+                    var cross = bodyAxis.cross(worldAxis, new Vector3d());
+                    if (cross.lengthSquared() > EPSILON * EPSILON) {
+                        addAxis(cross.normalize());
+                    }
+                }
+            }
+        }
+
+        private void addAxis(Vector3dc direction) {
+            var local = rotation.transformInverse(direction, new Vector3d()).absolute();
+            axes.add(new SweepAxis(direction, local, direction.absolute(new Vector3d()), travel.dot(direction)));
+        }
+
+        Box select(Box cell) {
+            rotation.transform(cell.center(center)).add(origin);
+            cell.halfExtents(half);
+            double x = extent(0) + EPSILON;
+            double y = extent(1) + EPSILON;
+            double z = extent(2) + EPSILON;
+            return new Box(center.x - x + Math.min(0, travel.x()), center.y - y + Math.min(0, travel.y()),
+                    center.z - z + Math.min(0, travel.z()), center.x + x + Math.max(0, travel.x()),
+                    center.y + y + Math.max(0, travel.y()), center.z + z + Math.max(0, travel.z()));
+        }
+
+        private double extent(int axis) {
+            return Math.abs(bodyAxes[0].get(axis)) * half.x + Math.abs(bodyAxes[1].get(axis)) * half.y
+                    + Math.abs(bodyAxes[2].get(axis)) * half.z;
+        }
+
+        @Nullable SweepContact hit(Box obstacle, double latest) {
+            obstacle.center(obstacleCenter);
+            obstacle.halfExtents(obstacleHalf);
+            double enter = Double.NEGATIVE_INFINITY;
+            double exit = Double.POSITIVE_INFINITY;
+            SweepAxis contactAxis = null;
+            for (var axis : axes) {
+                var normal = axis.direction();
+                double distance = (center.x - obstacleCenter.x) * normal.x() + (center.y - obstacleCenter.y) * normal.y()
+                        + (center.z - obstacleCenter.z) * normal.z();
+                double extent = axis.ship().dot(half) + axis.terrain().dot(obstacleHalf);
+                double motion = axis.travel();
+                if (Math.abs(motion) < EPSILON) {
+                    if (Math.abs(distance) >= extent - CONTACT_SLOP) {
+                        return null; // A box sliding along a face or edge does not enter it.
+                    }
+                    continue;
+                }
+                double first = (Math.copySign(extent, -motion) - distance) / motion;
+                double last = (Math.copySign(extent, motion) - distance) / motion;
+                if (first > enter) {
+                    enter = first;
+                    contactAxis = axis;
+                }
+                exit = Math.min(exit, last);
+                if (enter > latest || exit <= Math.max(0, enter)) {
+                    return null;
+                }
+            }
+            if (contactAxis == null) {
+                return null;
+            }
+            double overlap = Math.max(0, -enter * Math.abs(contactAxis.travel()));
+            if (overlap > CONTACT_SLOP) {
+                return null;
+            }
+            var normal = contactAxis.direction().mul(-Math.signum(contactAxis.travel()), new Vector3d());
+            double time = Math.max(0, enter);
+            var contactCenter = new Vector3d(center).fma(time, travel).fma(overlap, normal);
+            var point = new Vector3d(contactCenter);
+            var towardObstacle = obstacleCenter.sub(contactCenter, new Vector3d());
+            for (int axis = 0; axis < 3; axis++) {
+                var side = bodyAxes[axis];
+                double projection = normal.dot(side);
+                double limit = half.get(axis);
+                double offset = Math.abs(projection) > EPSILON ? -Math.copySign(limit, projection)
+                        : Math.clamp(towardObstacle.dot(side), -limit, limit);
+                point.fma(offset, side);
+            }
+            return new SweepContact(time, overlap, new Contact(point, normal));
+        }
+
+        private record SweepAxis(Vector3dc direction, Vector3dc ship, Vector3dc terrain, double travel) {}
+    }
 
     /** Reuses the ship's rotated axes and scratch geometry while visiting its collision boxes. */
     static final class Probe {

@@ -17,6 +17,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -31,6 +33,7 @@ public final class ClientOrbitalState {
     private static final Map<UUID, ManeuverPlan> PLANS = new HashMap<>();
     private static OrbitalSystem system = OrbitalSystem.legacy();
     @Nullable private static OrbitalMapShip liveShip;
+    @Nullable private static ClientLevel liveShipLevel;
     private static long orbitTicks;
     private static boolean hasClock;
     private static int elapsedTicks;
@@ -78,8 +81,20 @@ public final class ClientOrbitalState {
         return liveShip;
     }
 
+    @Nullable
+    static ClientLevel liveShipLevel() {
+        return liveShipLevel;
+    }
+
     static ManeuverPlan maneuverPlan(UUID ship) {
         return PLANS.computeIfAbsent(ship, ignored -> new ManeuverPlan());
+    }
+
+    static void moveManeuverPlan(UUID from, UUID to) {
+        var plan = PLANS.remove(from);
+        if (plan != null) {
+            PLANS.put(to, plan);
+        }
     }
 
     public static void receiveTrajectory(Optional<FlightTrajectory> sample) {
@@ -89,6 +104,8 @@ public final class ClientOrbitalState {
         }
         var body = flight == null ? null : system.findBody(flight.center());
         liveShip = body == null ? null : OrbitalMapShip.live(system, body, flight);
+        var game = Minecraft.getInstance();
+        liveShipLevel = game == null || liveShip == null ? null : game.level;
     }
 
     public static void receiveClock(long ticks) {
@@ -123,6 +140,7 @@ public final class ClientOrbitalState {
         SHIPS.clear();
         PLANS.clear();
         liveShip = null;
+        liveShipLevel = null;
         system = OrbitalSystem.legacy();
         orbitTicks = 0;
         hasClock = false;
@@ -136,10 +154,14 @@ public final class ClientOrbitalState {
         private final Set<Burn> automaticAttempts = new HashSet<>();
         private final Set<Burn> completed = new HashSet<>();
         // Expired nodes stay at their last predicted position even if the map was closed when time passed.
-        private final Map<Burn, OrbitVector> positions = new HashMap<>();
+        private final Map<Burn, NodePosition> positions = new HashMap<>();
 
         List<Burn> burns() {
             return burns;
+        }
+
+        List<Burn> pendingBurns() {
+            return burns.stream().filter(burn -> !completed(burn)).toList();
         }
 
         void setBurns(List<Burn> next, @Nullable Burn previous, @Nullable Burn replacement) {
@@ -185,14 +207,16 @@ public final class ClientOrbitalState {
         }
 
         @Nullable
-        OrbitVector lastPosition(Burn burn) {
+        NodePosition lastPosition(Burn burn) {
             return positions.get(burn);
         }
 
-        void rememberPositions(OrbitalMapForecast<?> forecast) {
+        void rememberPositions(OrbitalMapForecast<ResourceLocation> forecast) {
             for (var node : forecast.nodes()) {
-                positions.put(node.burn(), node.position());
+                positions.put(node.burn(), new NodePosition(node.position(), node.center(), node.centerFrom()));
             }
         }
+
+        record NodePosition(OrbitVector absolute, ResourceLocation center, double centerFrom) {}
     }
 }

@@ -1,0 +1,238 @@
+{
+  "name": "To the Moon",
+  "icon": "minecraft:spyglass",
+  "category": "blockspaceprogram:training",
+  "sortnum": 6,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)Chapter goal$(reset)$(br)Plan a lunar flyby, capture, land under thrust, and return. Bring a pad, wrench, 26 tanks, 2 chambers, 2 nozzles, 1 separator, 8 iron bars, 1 seat, 1 chute and 5 dirt for supports."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Set up the example",
+      "text": "Create a flat Creative world. In star system settings use Near spacing, Regular shape and seed 251. The Moon’s orbital radius is about 239.74 km."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Build the lower stage",
+      "text": "Rebuild the lower stack from $(l:two_stage)A Two-Stage Rocket$(/l) with 16 square fuel tanks. Keep the separator’s red face up."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Build the upper tanks",
+      "text": "Build two crosses of tanks one above the other. Each cross has a central tank and a tank on each of its four sides."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fit the chamber",
+      "text": "Attach a chamber to the bottom of the central stack. The outlet should face the separator."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fit the nozzle",
+      "text": "Attach the nozzle beneath the chamber. Look for one continuous downward outlet."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "lander",
+      "title": "Add four feet",
+      "text": "Put two $(l:moon#lander)$(bold)iron bars$(/l)$(reset) under each of the four side tanks. Check that their bottoms are flush with the nozzle."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fit the return chute",
+      "text": "Place the chute on top of the central stack. Its pack sits on the engine axis for the return to the planet."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fit the seat",
+      "text": "Place the seat above the chute and leave clear space over the seat."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Check the preview",
+      "text": "Open the assembly preview with the wrench. Look for 1,825 kg wet, 1,300 kg of fuel and stage 3 reserved for the chute."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Assemble",
+      "text": "Click Assemble Ship. The pad should hold one flyable stack."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Enter a parking orbit",
+      "text": "Use $(l:first_orbit)First Orbit$(/l) near Z = 0. Cut the lower stage at about 13 km Ap. After the sideways burn, look for a closed loop. Example Pe was 12.5 km and Ap 14.4 km."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Open the target panel",
+      "text": "Open the map with $(k:key.blockspaceprogram.orbital_map). Look for Target in the sidebar."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Select the Moon",
+      "text": "Choose the Moon in Select target. Its orbit and approach information appear."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Plan the departure",
+      "text": "Click Hohmann. Use the tooltip and circularize or match planes if the button is grey. The numbered node marks when to leave. The Moon moves while you travel, so leave at the time that brings you both to the same place.$(br2)$(l:basics/transfer_window)Why?$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Check the encounter",
+      "text": "Check the gold forecast and the encounter under Target. Focus the Moon to check a predicted Pe near 3 km. Also read the relative speed and burn countdown."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Align for the burn",
+      "text": "From the flight HUD press $(k:key.blockspaceprogram.align_maneuver). The maneuver marker turns green when aligned."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Use maneuver throttle",
+      "text": "Use $(k:key.blockspaceprogram.cycle_throttle) to select Maneuver. Verify the throttle mode on the HUD."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Burn for the Moon",
+      "text": "At the ignition countdown’s zero, press $(k:key.blockspaceprogram.throttle_up). The remaining Δv falls. At Complete, the throttle returns to zero. On a dedicated server, wait at normal speed."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Verify the flight path",
+      "text": "Open the map with $(k:key.blockspaceprogram.orbital_map). The cyan path should still encounter the Moon and miss the surface."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Turn at lunar Pe",
+      "text": "Near lunar Pe, use $(k:key.blockspaceprogram.cycle_attitude) to select Retrograde. Check the nose points opposite your velocity."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Capture at the Moon",
+      "text": "Add thrust with $(k:key.blockspaceprogram.throttle_up). Slowing at the fast part of the pass lowers Ap and turns the flyby into a closed lunar orbit. Watch for the cyan loop to close.$(br2)$(l:basics/capture)Why?$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stop and check",
+      "text": "Press $(k:key.blockspaceprogram.cutoff) once the path closes. Read Ap, Pe and fuel. The Wiki’s manual transfer captured at Pe 3.04 km and Ap 3.81 km."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Lower your low point",
+      "text": "Use $(k:key.blockspaceprogram.throttle_up) to burn retrograde again. Watch Pe fall below 1,000 m to reach the Moon’s descent handoff."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Coast toward the Moon",
+      "text": "Press $(k:key.blockspaceprogram.cutoff). Below 1,000 m the lunar terrain loads. Keep the chute stowed. With no air, it cannot slow you.$(br2)$(l:basics/airless_landing)Why?$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Brake under thrust",
+      "text": "While you still have height, press $(k:key.blockspaceprogram.throttle_up) in Retrograde. Watch downward and sideways speeds fall."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Remove sideways drift",
+      "text": "Tilt against the remaining drift and use a short burst. Look for little movement of the ground beneath the feet."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Level the four feet",
+      "text": "With the nozzle aimed at the ground, select Hold heading with $(k:key.blockspaceprogram.cycle_attitude). The four feet should be level over the landing site."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Settle down",
+      "text": "Adjust to a small throttle for the final descent. Watch height above ground and aim for about 3 m/s downward with little sideways speed."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Cut on contact",
+      "text": "When all four feet touch, press $(k:key.blockspaceprogram.cutoff). Throttle and both speed readouts fall to zero as the ship settles."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Launch from the Moon",
+      "text": "Use $(k:key.blockspaceprogram.throttle_up) to reach about 40% and lift off with some sideways speed. Altitude above 1,500 m brings you back to orbital space."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Park around the Moon",
+      "text": "Burn prograde near Ap. The lunar orbit should close with Pe above 1,000 m. Check that fuel remains for the return."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Select the home planet",
+      "text": "Select the home planet from Target. Its marker and information appear."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Plan a way out",
+      "text": "Add a prograde node on the lunar orbit. The gold forecast shows the escape direction."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Aim the escape",
+      "text": "Move the node until you depart behind the Moon’s direction of travel. This cancels some of its speed around the planet. The forecast should fall toward the planet.$(br2)$(l:basics/transfer_window)Why?$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Burn for home",
+      "text": "Execute the node as on the way out. After Complete, check that the cyan path leaves the Moon’s sphere of influence."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Set a safe approach",
+      "text": "After the map returns to the home planet, set a node target of about 1.5 km. Check the After burn Pe goes into the atmosphere. The Wiki flight used 1.255 km."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Verify then arm",
+      "text": "Execute the node and check actual Pe is below the atmosphere top. The return flight needs the chute to slow the lander in air.$(br2)$(l:basics/reentry)Why?$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Land under the chute",
+      "text": "At 0% throttle press $(k:key.jump) to arm the chute. Follow $(l:return_to_ground#atmosphere)Reentry$(/l) for heat and chute indications. Watch speed until all four feet settle."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fallback: place a node",
+      "text": "If Hohmann is unavailable, put a node on the cyan parking orbit. A numbered diamond appears."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fallback: raise Ap",
+      "text": "Drag the green prograde handle until the gold forecast reaches the Moon’s orbit. The Wiki example used about 175 m/s prograde."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fallback: find the time",
+      "text": "Drag the diamond along the cyan track until an encounter appears. Check Pe stays clear of the Moon before using the departure burn steps."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stuck?",
+      "text": "$(l:faq_orbit#no_transfer)Hohmann is grey$(/l)$(br)Hover for the reason. Circularize an elongated orbit or match the orbital plane."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stuck?",
+      "text": "$(l:faq_orbit#no_capture)The lunar path stays open$(/l)$(br)You are still on a flyby. Slow down near lunar Pe until the orbit closes."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stuck?",
+      "text": "$(l:faq_flight#chute_armed)The chute stays shut$(/l)$(br)The Moon has no air. Use the engine to slow the descent."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%89%8D%E5%BE%80%E5%8D%AB%E6%98%9F)To the Moon (Simplified Chinese)$(/l)"
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
+import org.joml.Vector3d;
 import org.junit.Test;
 
 import static io.github.jxt159753.blockspaceprogram.client.FlightInstrumentReadouts.*;
@@ -31,5 +32,41 @@ public class FlightInstrumentReadoutsTest {
         assertEquals(AMBER, resourceColor(fraction(10, 100), AMBER));
         assertEquals(ELECTRIC, resourceColor(fraction(0, 0), ELECTRIC));
         assertEquals(1, fraction(101, 100), 0);
+    }
+
+    @Test
+    public void formatsAttitudeAndApsisCountdowns() {
+        assertEquals("090°", heading(89.7));
+        assertEquals("000°", heading(359.9));
+        assertEquals("−12°", signedAngle(-12.1));
+        assertEquals("+45°", signedAngle(45.4));
+        assertEquals("+0°", signedAngle(-0.2));
+        assertEquals("42.1", inclination(Math.toRadians(42.13)));
+        assertEquals("T−0:00", apsisCountdown(0.99));
+        assertEquals("T−59:59", apsisCountdown(3599.9));
+        assertEquals("T−1:00:00", apsisCountdown(3600));
+        assertEquals("T−1d 0:00:05", apsisCountdown(86405));
+    }
+
+    @Test
+    public void choosesTheLowestRotatedCornerOfTheShipBounds() {
+        var lower = new Vector3d(-1, -2, -3);
+        var upper = new Vector3d(4, 6, 7);
+        assertEquals(5, heightAboveGround(37, lower, upper, new Vector3d(0, 1, 0), 30), 1e-9);
+        assertEquals(0.2, heightAboveGround(37, lower, upper, new Vector3d(0, 0.6, -0.8), 30), 1e-9);
+        assertEquals(1, heightAboveGround(37, lower, upper, new Vector3d(0, -1, 0), 30), 1e-9);
+    }
+
+    @Test
+    public void fitsSpecificForceAtRestInFreeFallAndUnderThrust() {
+        var gravity = new Vector3d(0, -9.80665, 0);
+        for (double expected : new double[] {0, 1, 2}) {
+            var fit = new VelocityFit();
+            for (int sample = 0; sample < 5; sample++) {
+                double time = sample * 0.2;
+                fit.add(time, gravity.mul((1 - expected) * time, new Vector3d()));
+            }
+            assertEquals(expected, specificForce(fit.acceleration(), gravity), 1e-10);
+        }
     }
 }

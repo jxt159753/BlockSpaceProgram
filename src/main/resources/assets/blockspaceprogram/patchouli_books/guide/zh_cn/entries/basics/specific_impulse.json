@@ -1,0 +1,26 @@
+{
+  "name": "比冲与喷管",
+  "icon": "blockspaceprogram:nozzle_segment",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)比冲$(reset)用秒表示发动机有多省油。推力相同时，比冲越高，烧同一箱油的时间越长。在大气里，比冲比真空时低。$(br2)下级主要穿过稠密空气，适合小喷口。上级在很稀薄的空气或真空里工作，可以换大喷口。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "默认拼装发动机的海平面 / 真空比冲。$(br2)1 段喷管：235 / 260 s$(br)4 段喷管：200 / 330 s$(br)9 段喷管：160 / 400 s$(br2)2×2 圆口须接四块同种燃烧室。换大喷口时也要看新增质量和燃料够不够。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "算一算",
+      "text": "比冲 = 推力 ÷ (每秒耗油质量 × g₀)。$(br2)若都是 40,000 N，真空比冲从 260 s 提到 330 s，耗油会从约 15.7 kg/s 降到 12.4 kg/s。拼装多个燃烧室时，推力也会增加。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "在游戏里试试",
+      "text": "把两层 3×3 储箱和一个座椅的上级从 1×1 发动机换成 2×2。在$(l:assembly_preview)组装预览$(/l)对比。真空 Δv 示例从 3,272 升到 3,353 m/s。$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E6%AF%94%E5%86%B2%E4%B8%8E%E5%96%B7%E7%AE%A1)维基 · 比冲与喷管$(/l)"
+    }
+  ]
+}

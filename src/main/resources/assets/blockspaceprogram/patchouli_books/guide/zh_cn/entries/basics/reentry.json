@@ -1,0 +1,35 @@
+{
+  "name": "再入与降落伞",
+  "icon": "blockspaceprogram:heat_shield",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 11,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "返回时把近点降进大气，让空气减速。太深会在稠密空气里急剧减速，$(bold)再入加热$(reset)可能毁坏船体。太浅可能穿过大气又飞出去。把隔热罩迎着来流，让罩后的船体少受热。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "三种再入路径",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/basics/reentry.png"
+      ],
+      "border": true,
+      "text": "深路径扎入大气，浅路径又飞出去。中间路径留出减速距离。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "母星大气顶海拔 4,000 m。$(bold)武装降落伞$(reset)后，要同时满足空速 ≤ 250 m/s、空气足够密，才开始半开。半开完成后，离地 500 m 以内全开。$(br2)先看空速和热量，再看伞灯。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "算一算",
+      "text": "同一高度和姿态下，空速翻倍，阻力约为 4 倍。加热对速度更敏感。$(br2)不同路径的峰值还取决于空气密度、进入速度、姿态和隔热罩是否挡住来流。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "在游戏里试试",
+      "text": "沿用$(l:return_to_ground)返回舱$(/l)，用$(l:map_nodes)节点$(/l)把 Pe 设成 1.5 km。接近大气时从$(l:flight_instruments)仪表$(/l)记下最高热量百分比。换 3.5 km 重做，比较峰值和是否仍能减速落地。$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E5%86%8D%E5%85%A5%E4%B8%8E%E9%99%8D%E8%90%BD%E4%BC%9E)维基 · 再入与降落伞$(/l)"
+    }
+  ]
+}

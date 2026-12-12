@@ -53,7 +53,7 @@ public final class NozzleSegmentBlock extends Block {
         BlockPos pos = context.getClickedPos();
         Direction clickedFace = context.getClickedFace();
         BlockState support = context.getLevel().getBlockState(pos.relative(clickedFace.getOpposite()));
-        Direction facing = context.getNearestLookingDirection().getOpposite();
+        Direction facing = Direction.DOWN;
         if (support.getBlock() instanceof CombustionChamberBlock && support.getValue(FACING) == clickedFace) {
             facing = clickedFace;
         } else if (support.is(this) && support.getValue(FACING).getAxis() != clickedFace.getAxis()) {

@@ -1,0 +1,95 @@
+{
+  "name": "Building & Assembly",
+  "icon": "blockspaceprogram:ship_assembler",
+  "category": "blockspaceprogram:troubleshooting",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Compare the preview or action-bar message with the symptoms in this entry."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "missing_book",
+      "title": "Missing guide",
+      "text": "The guide is missing on entry.$(br2)Patchouli supplies the book once per save.$(br2)Check both ends have Patchouli. Craft a replacement with one book and one copper ingot, or take one from the mod’s Creative tab."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "static_ship",
+      "title": "The ship stays static",
+      "text": "Assembly succeeds but the ship never flies.$(br2)Assembled ships are static when Sable is missing.$(br2)Install Sable 2.0.6 on both the client and server."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "no_seat",
+      "title": "No command seat",
+      "text": "The preview asks for a command seat or probe core.$(br2)The connected hull has no control block.$(br2)Attach a command seat or a probe core directly to the hull and reopen the preview."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "terrain",
+      "title": "Terrain in the preview",
+      "text": "Unexpected blocks appear in the preview.$(br2)Unlisted modded terrain can join the hull through a shared face. Default soil and stone stay put.$(br2)Break the contact or ask an admin to add the block to the hull boundary tag."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "blocked_nozzle",
+      "title": "Blocked outlet",
+      "text": "The preview says an engine outlet is blocked.$(br2)A hull block lies in the exhaust path.$(br2)Remove any blocking supports or turn the chamber and nozzle so exhaust has a clear path. An upper nozzle can be cleared by staging."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "blueprint_blocked",
+      "title": "Blueprint won’t launch",
+      "text": "The pad asks you to clear the ship’s space.$(br2)A block overlaps the blueprint’s hull.$(br2)Clear the full height and width over the pad, then use the saved blueprint on it."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "boarding",
+      "title": "Seat out of reach",
+      "text": "The seat is hidden, or your click opens a door.$(br2)Interactive blocks handle the click first.$(br2)Use a plain outside hull block with an empty hand to take the closest free seat."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "separator_direction",
+      "title": "Wrong separator face",
+      "text": "The red face points the wrong way.$(br2)Normal placement faces away from the clicked block.$(br2)Hold $(k:key.sneak) while placing to face the clicked block."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "ground_tank",
+      "title": "Tank left behind",
+      "text": "Ground storage tanks hold fluid on the ground. Assembly stops at the tank.$(br2)Build fuel tanks or separator tanks into the hull, or add a procedural tank at the assembly table."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "bypassed_cut",
+      "title": "Orange cut",
+      "text": "The preview reports a bypassed cut.$(br2)Blocks outside the cut still join the two halves.$(br2)Dismantle if assembled, remove the bridging blocks, then check for a cyan cut in the preview."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "shared_nozzles",
+      "title": "Shared nozzle group",
+      "text": "Assembly says two chambers share a nozzle group.$(br2)Joined box-shaped nozzles are read as one group.$(br2)Separate the groups so each group has a single chamber."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "square_nozzles",
+      "title": "Square outlet error",
+      "text": "A square outlet shows a box and the preview rejects it.$(br2)Its chambers do not fit the square nozzle layout.$(br2)Use four matching chambers behind a 2×2, or one centered or nine matching chambers behind a 3×3. Match their direction."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "dismantle_denied",
+      "title": "Cannot dismantle",
+      "text": "The wrench asks you to land or marks a blocked block.$(br2)The ship is moving or all nearby grid placements collide.$(br2)Land and settle. Clear the marked space. In Dismantle, use twice within 3 s."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98)Troubleshooting (Simplified Chinese)$(/l)"
+    }
+  ]
+}

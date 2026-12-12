@@ -39,10 +39,20 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
         return burns.stream().sorted(Comparator.comparingDouble(Burn::seconds)).toList();
     }
 
+    /** Burns at or after the forecast start, in the order they would be reached. */
+    public static List<Burn> futureBurns(Conic<?> conic, List<Burn> burns, double now) {
+        double from = startSeconds(conic, now);
+        return chronological(burns).stream().filter(burn -> burn.seconds() >= from).toList();
+    }
+
+    private static double startSeconds(Conic<?> conic, double now) {
+        return Math.max(now, conic.epoch());
+    }
+
     public static <B> OrbitalMapForecast<B> calculatePlan(Conic<B> conic, boolean live, List<Burn> burns,
                                                          @Nullable OrbitVector referenceNormal, double now) {
-        double from = Math.max(now, conic.epoch());
-        var future = chronological(burns).stream().filter(burn -> burn.seconds() >= from).toList();
+        double from = startSeconds(conic, now);
+        var future = futureBurns(conic, burns, now);
         var coast = trace(conic, live, from, Double.POSITIVE_INFINITY, true, MAX_PATCHES, referenceNormal, Detail.MARKERS).track();
         if (future.isEmpty()) {
             return new OrbitalMapForecast<>(coast, coast, List.of(), null);
@@ -57,21 +67,24 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
         var markers = new ArrayList<Marker<B>>();
         for (int index = 0; index < future.size() && !arrival.stopped(); index++) {
             var burn = future.get(index);
-            var relative = arrival.conic().relative(burn.seconds());
+            var before = arrival.conic();
+            double centerFrom = arrival.centerFrom();
+            var relative = before.relative(burn.seconds());
             var frame = ManeuverFrame.from(relative.position(), relative.velocity());
-            var position = arrival.conic().absolute(burn.seconds()).position();
-            var changed = arrival.conic().burn(burn);
+            var position = before.absolute(burn.seconds()).position();
+            var changed = before.burn(burn);
             if (changed == null) {
-                nodes.add(new Node<>(burn, position, frame, null));
+                nodes.add(new Node<>(burn, position, frame, null, before, centerFrom));
                 break;
             }
             boolean last = index + 1 == future.size();
             double until = last ? Double.POSITIVE_INFINITY : future.get(index + 1).seconds();
+            // A burn splits the conic without entering a new sphere of influence.
             arrival = trace(changed, false, burn.seconds(), until, last, MAX_PATCHES - patches,
-                    referenceNormal, Detail.MARKERS);
+                    referenceNormal, Detail.MARKERS, centerFrom);
             patches += arrival.patches();
             var after = arrival.track();
-            nodes.add(new Node<>(burn, position, frame, after));
+            nodes.add(new Node<>(burn, position, frame, after, before, centerFrom));
             for (var marker : after.markers()) {
                 markers.add(new Marker<>(marker.kind(), marker.seconds(), marker.position(), marker.body(),
                         marker.altitude(), legs.size() + marker.leg()));
@@ -84,13 +97,13 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
     }
 
     public static <B> Track<B> background(Conic<B> conic, boolean live, double now) {
-        return trace(conic, live, Math.max(now, conic.epoch()), Double.POSITIVE_INFINITY, true, MAX_PATCHES,
+        return trace(conic, live, startSeconds(conic, now), Double.POSITIVE_INFINITY, true, MAX_PATCHES,
                 null, Detail.GEOMETRY).track();
     }
 
     /** Target states over the search interval, including its scheduled burn even beyond its displayed revolution. */
     public static <B> Track<B> ephemeris(Conic<B> conic, boolean live, @Nullable Burn burn, double now, double to) {
-        double from = Math.max(now, conic.epoch());
+        double from = startSeconds(conic, now);
         if (to <= from) {
             return new Track<>(List.of(), List.of(), from, from);
         }
@@ -116,7 +129,7 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
     /** Capture the next node's post-burn conic so thrust cannot move the target during execution. */
     @Nullable
     public static Execution execution(Conic<?> conic, Burn burn, double now) {
-        double from = Math.max(now, conic.epoch());
+        double from = startSeconds(conic, now);
         if (burn.seconds() < from || !(burn.deltaV().length() > 0)) {
             return null;
         }
@@ -136,6 +149,11 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
 
     private static <B> Trace<B> trace(Conic<B> conic, boolean live, double from, double until, boolean fullRevolution,
                                      int patchLimit, @Nullable OrbitVector reference, Detail detail) {
+        return trace(conic, live, from, until, fullRevolution, patchLimit, reference, detail, from);
+    }
+
+    private static <B> Trace<B> trace(Conic<B> conic, boolean live, double from, double until, boolean fullRevolution,
+                                     int patchLimit, @Nullable OrbitVector reference, Detail detail, double centerFrom) {
         var legs = new ArrayList<Leg<B>>();
         var markers = new ArrayList<Marker<B>>();
         boolean annotate = detail == Detail.MARKERS;
@@ -151,9 +169,10 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
                 double exit = motion.position().dot(motion.velocity()) > 0 ? conic.surfaceCrossing(from, false)
                         : Double.POSITIVE_INFINITY;
                 if (exit >= horizon) {
-                    return new Trace<>(new Track<>(List.of(), List.of(), horizon, horizon), conic, patches, true);
+                    return new Trace<>(new Track<>(List.of(), List.of(), horizon, horizon), conic, patches, true, centerFrom);
                 }
                 from = exit;
+                centerFrom = exit;
                 impact = impact(conic, from);
             }
             live = false;
@@ -172,7 +191,7 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
                         : Math.clamp((int) Math.ceil(SEGMENTS * (end - from) / conic.period()), 16, SEGMENTS);
                 var points = detail == Detail.STATES ? List.<Point>of()
                         : sample(t -> leg.absolute(t).position(), from, end, times, segments);
-                legs.add(new Leg<>(leg, from, end, points));
+                legs.add(new Leg<>(leg, from, end, points, centerFrom));
             }
             if (patch == null || patches == patchLimit) {
                 stopped = patch != null || impact <= horizon;
@@ -189,9 +208,11 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
             patches++;
             conic = patch.next();
             from = end;
+            centerFrom = end;
         }
         double start = legs.isEmpty() ? from : legs.getFirst().from();
-        return new Trace<>(new Track<>(List.copyOf(legs), List.copyOf(markers), start, end), conic, patches, stopped);
+        return new Trace<>(new Track<>(List.copyOf(legs), List.copyOf(markers), start, end), conic, patches, stopped,
+                centerFrom);
     }
 
     private static double span(Conic<?> conic) {
@@ -336,10 +357,16 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
             return remaining.add(relative.velocity().scale((targetSpeed - speed) / speed));
         }
     }
-    public record Node<B>(Burn burn, OrbitVector position, ManeuverFrame frame, @Nullable Track<B> after) {}
+    public record Node<B>(Burn burn, OrbitVector position, ManeuverFrame frame, @Nullable Track<B> after,
+                          Conic<B> before, double centerFrom) {
+        public B center() {
+            return before.center();
+        }
+    }
     public record Patch<B>(double seconds, B body, boolean entry, Conic<B> next) {}
     public record Point(double seconds, OrbitVector position) {}
-    public record Leg<B>(Conic<B> conic, double from, double to, List<Point> points) {}
+    /** The passage about the center can start before this conic leg when a burn splits the track. */
+    public record Leg<B>(Conic<B> conic, double from, double to, List<Point> points, double centerFrom) {}
     public record Marker<B>(Kind kind, double seconds, OrbitVector position, B body, double altitude, int leg) {}
     public record Track<B>(List<Leg<B>> legs, List<Marker<B>> markers, double from, double to) {
         @Nullable
@@ -356,7 +383,7 @@ public record OrbitalMapForecast<B>(Track<B> coast, Track<B> departure, List<Nod
         }
     }
 
-    private record Trace<B>(Track<B> track, Conic<B> conic, int patches, boolean stopped) {}
+    private record Trace<B>(Track<B> track, Conic<B> conic, int patches, boolean stopped, double centerFrom) {}
 
     private enum Detail { STATES, GEOMETRY, MARKERS }
 }

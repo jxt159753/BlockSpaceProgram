@@ -1,0 +1,35 @@
+{
+  "name": "Moon Transfer",
+  "icon": "minecraft:clock",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 7,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Aim where the Moon will be. The $(bold)transfer window$(reset) is when both can arrive together. The $(bold)phase angle$(reset) is the Moon’s lead around the planet.$(br2)Target the Moon and choose Hohmann. Wait at 1× on a server or warp in private solo play."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Ideal Half-Turn",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/basics/transfer-window.png"
+      ],
+      "border": true,
+      "text": "Depart at right. The Moon leads by about 88° and moves left while you coast."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Superflat, Near, Regular, seed 251. The Moon’s period is 65.4 min. From a 6 km $(bold)parking orbit$(reset), the ideal half-turn takes 16.7 min and 184 m/s.$(br2)The map aims inside the Moon’s orbit so you pass at about 3 km Pe. It shows about 173 m/s and 100° at departure."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Do the Math",
+      "text": "The Moon travels about 360° × 16.7 ÷ 65.4 ≈ 92° during the ideal coast. Your ship turns 180°, so the Moon leads by about 88°.$(br2)The map brings you inside the Moon’s path and accounts for its gravity on approach. This moves the window to about 100°."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Try It In Game",
+      "text": "Target the Moon from a 6 km circle. Read the window phase near 100° in the $(l:map_targets_warp)Target panel$(/l) before placing the node. After Hohmann, check about 173 m/s and an encounter 15 km from the Moon’s center.$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E5%89%8D%E5%BE%80%E5%8D%AB%E6%98%9F%E8%BD%AC%E7%A7%BB%E7%AA%97%E5%8F%A3)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

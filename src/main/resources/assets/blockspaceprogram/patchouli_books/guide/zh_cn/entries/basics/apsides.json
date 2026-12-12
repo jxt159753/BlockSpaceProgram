@@ -1,0 +1,48 @@
+{
+  "name": "远点、近点和点火方向",
+  "icon": "minecraft:filled_map",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "地图的 Ap 是$(bold)远地点$(reset)，简称远点。Pe 是$(bold)近地点$(reset)，简称近点。到 Ap 沿前进方向$(bold)顺向$(reset)点火，另一侧的 Pe 抬高。在 Pe 顺向点火则抬高 Ap。朝反方向$(bold)逆向$(reset)点火，另一侧会降低。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "抬高另一侧",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/basics/apsides.png"
+      ],
+      "border": true,
+      "text": "在 Pe 顺向点火。青线是原轨道，金线把另一侧的 Ap 推远。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "紫色手柄是$(bold)法向$(reset)和$(bold)反法向$(reset)，向轨道面两侧推。青色手柄是$(bold)径向外$(reset)和$(bold)径向内$(reset)，在轨道面内、垂直于顺向。它们能转动轨道在平面里的朝向。绿色手柄是顺向和逆向。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "六个点火方向",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/basics/burn-directions.png"
+      ],
+      "border": true,
+      "text": "两支紫箭头垂直于轨道面。绿、青箭头在面内。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "母星 6 km 圆轨道上顺向加 20 m/s，远点会升到约 13.8 km，点火处仍是 6 km。$(br2)在稍扁的轨道做同样的事，点火位置不同，变化的是对侧的读数。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "算一算",
+      "text": "点火后的速度 = 原速度 + 节点的 Δv 向量。$(br2)节点当下的位置不变。轨道图用新速度重新推算整圈，所以先看对面哪里抬高或降低。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "在游戏里试试",
+      "text": "在略扁的轨道 Pe 放$(l:map_nodes)机动节点$(/l)，填顺向 +20 m/s，读「点火后」Ap。删除节点，在 Ap 重做。第二次应是 Pe 抬高。两次都只看预报。$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E8%BF%9C%E7%82%B9%E8%BF%91%E7%82%B9%E5%92%8C%E7%82%B9%E7%81%AB%E6%96%B9%E5%90%91)维基 · 远点、近点和点火方向$(/l)"
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "name": "轨道地图：目标与加速",
+  "icon": "minecraft:clock",
+  "category": "blockspaceprogram:interface",
+  "sortnum": 7,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "选目标以核对交会的位置和时刻。时间加速在当前世界允许时才可用。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "目标和时间加速",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/ref_map_targets.png"
+      ],
+      "border": true,
+      "text": "1 目标 · 2 规划$(br)3 时间加速"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 选择目标",
+      "text": "用「选择目标」选目标。对另一艘船，地图画粉色轨道和最近点之间的虚线。看最近距离、相对速度和倒计时。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "2 规划按钮",
+      "text": "「匹配轨道面」把点火放在升交点或降交点。「霍曼转移」为近圆、近共面的轨道找出发时机。选卫星后看「交会」。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 加速档位",
+      "text": "未开放联机的单人存档中，$(k:key.blockspaceprogram.warp_faster) 升档、$(k:key.blockspaceprogram.warp_slower) 降档。档位为 1、2、3、4、5、10、50、100、1,000、10,000、100,000 倍。「停止」回到 1 倍。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 何时能加速",
+      "text": "2–4 倍加快整个世界。5 倍及以上可在轨滑行、站在地面或坐在已停稳的船上时快进轨道时钟。专用服和开放联机存档只用 1 倍。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "3 跳转按钮",
+      "text": "「节点前 30 秒」跳到点火前。远点和近点提前 10 秒停下。「进出影响球」停在边界，「最近点前 30 秒」留时间准备交会。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "维基",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%BD%A8%E9%81%93%E5%9C%B0%E5%9B%BE%E4%B8%8E%E6%9C%BA%E5%8A%A8#%E6%9F%A5%E7%9C%8B%E8%BD%A8%E9%81%93%E5%92%8C%E6%94%BE%E7%BD%AE%E8%8A%82%E7%82%B9)目标和规划$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%BD%A8%E9%81%93%E5%9C%B0%E5%9B%BE%E4%B8%8E%E6%9C%BA%E5%8A%A8#%E7%AD%89%E5%BE%85%E5%92%8C%E4%B8%8B%E7%BA%BF)时间加速和跳转$(/l)"
+    }
+  ]
+}

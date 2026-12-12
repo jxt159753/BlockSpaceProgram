@@ -53,6 +53,37 @@ public class OrbitalRegionTest {
     }
 
     @Test
+    public void rebasingNearRadialDescentPreservesEveryMembersInertialState() {
+        var system = OrbitalSystem.legacy();
+        var moon = system.body(OrbitalSystem.MOON);
+        double now = 42;
+        var reference = new Orbit(moon.id(), OrbitElements.fromSemiMajorAxis(13_500, 0, 0, 0, 0, 0, now));
+        var source = new OrbitalRegion.Frame(system, reference, OrbitalRegion.ORIGIN, now);
+
+        for (double horizontalSpeed : List.of(0.0, 0.001, 0.1, 1.0)) {
+            var relative = new OrbitalState(new Vec3(13_600, 0, 0), new Vec3(-12, horizontalSpeed, 0));
+            var replacement = ShipOrbitHandoff.fitWithRadialFallback(moon, relative, now);
+            var fitted = system.relativeState(replacement, now);
+            assertEquals(0, relative.position().distanceTo(fitted.position()), 0.01);
+            assertEquals(0, relative.velocity().distanceTo(fitted.velocity()), 0.001);
+            if (horizontalSpeed == 0) {
+                assertTrue(relative.position().cross(fitted.velocity()).lengthSqr() > 0);
+            }
+
+            var target = new OrbitalRegion.Frame(system, replacement, source.worldOrigin(), now);
+            var anchor = source.local(system.bodyState(moon.id(), now).add(relative));
+            var otherMember = new OrbitalState(anchor.position().add(64, 11, 5), anchor.velocity().add(3, -2, 1));
+            var shift = source.shiftTo(target);
+            for (var local : List.of(anchor, otherMember)) {
+                var before = source.absolute(local);
+                var after = target.absolute(local.add(shift));
+                assertEquals(0, before.position().distanceTo(after.position()), 1e-8);
+                assertEquals(0, before.velocity().distanceTo(after.velocity()), 1e-8);
+            }
+        }
+    }
+
+    @Test
     public void attitudePositionIncludesTheLocalOffsetAndUsesTheRegionsCentralBody() {
         var system = OrbitalSystem.legacy();
         double now = 42;

@@ -1,0 +1,222 @@
+{
+  "name": "Your First Rocket",
+  "icon": "blockspaceprogram:launch_pad",
+  "category": "blockspaceprogram:training",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)Chapter goal$(reset)$(br)Build a one-block-wide rocket, launch, and land under a chute.$(br2)Bring 1 pad, 4 tanks, 1 chamber, 1 nozzle segment, 1 seat, 1 chute, 1 wrench, 1 oak plank and 13 dirt."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "supplies",
+      "title": "Gather the parts",
+      "text": "Open inventory with $(k:key.inventory). In Creative, take the finished parts from the BlockSpaceProgram tab. In Survival, use the next eight recipe pages.$(br2)$(l:first_rocket#build)Go to building$(/l) · $(l:first_rocket#fly)Go to flying$(/l)"
+    },
+    {
+      "type": "patchouli:crafting",
+      "anchor": "pad",
+      "recipe": "blockspaceprogram:launch_pad",
+      "text": "Make 1 $(l:first_rocket#pad)$(bold)Launch Pad$(/l)$(reset) for the base."
+    },
+    {
+      "type": "patchouli:crafting",
+      "anchor": "tank",
+      "recipe": "blockspaceprogram:fuel_tank",
+      "text": "Craft once for 4 $(l:first_rocket#tank)$(bold)Fuel Tanks$(/l)$(reset)."
+    },
+    {
+      "type": "patchouli:crafting",
+      "anchor": "chamber",
+      "recipe": "blockspaceprogram:combustion_chamber",
+      "text": "Make 1 $(l:first_rocket#chamber)$(bold)Combustion Chamber$(/l)$(reset)."
+    },
+    {
+      "type": "patchouli:crafting",
+      "anchor": "nozzle",
+      "recipe": "blockspaceprogram:nozzle_segment",
+      "text": "Take 1 of the 4 $(l:first_rocket#nozzle)$(bold)Nozzle Segments$(/l)$(reset)."
+    },
+    {
+      "type": "patchouli:crafting",
+      "anchor": "seat",
+      "recipe": "blockspaceprogram:command_seat",
+      "text": "Make 1 $(l:first_rocket#seat)$(bold)Command Seat$(/l)$(reset)."
+    },
+    {
+      "type": "patchouli:crafting",
+      "anchor": "parachute",
+      "recipe": "blockspaceprogram:parachute",
+      "text": "Make 1 $(l:first_rocket#parachute)$(bold)Parachute$(/l)$(reset)."
+    },
+    {
+      "type": "patchouli:crafting",
+      "anchor": "wrench",
+      "recipe": "blockspaceprogram:ship_assembler",
+      "text": "Make 1 $(l:first_rocket#wrench)$(bold)Ship Wrench$(/l)$(reset)."
+    },
+    {
+      "type": "patchouli:crafting",
+      "anchor": "planks",
+      "recipe": "minecraft:oak_planks",
+      "text": "Take 1 oak plank for the hull."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "build",
+      "title": "Place the launch pad",
+      "text": "Place the launch pad on open, level ground. Check that you can walk around it."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Rocket layout",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/first_rocket_layout.png"
+      ],
+      "border": true,
+      "text": "Compare the engine and pad with this view."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "pad_stack",
+      "title": "Raise a dirt column",
+      "text": "Stack 3 dirt blocks at the center of the pad. The column leaves room to fit two engine blocks from below and still leave a gap.$(br2)$(l:basics/thrust)Why?$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stack fuel tanks",
+      "text": "Stack 4 square tanks on the dirt. If you need a foothold, put it a block away from the rocket."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fit the plank",
+      "text": "Place the oak plank flush on the top tank."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fit the chute",
+      "text": "Place the parachute on the plank. Look for the orange pack above it."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fit the seat",
+      "text": "Place the command seat on the pack. Leave the space above it open."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Expose the underside",
+      "text": "Remove the three dirt blocks on the pad. The bottom tank is exposed so you can attach the engine underneath."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fit the chamber",
+      "text": "Attach the combustion chamber to the lowest tank’s underside. Its outlet faces down."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fit the nozzle",
+      "text": "Attach the nozzle segment under the chamber. Leave one empty block below it so the outlet is clear above the pad.$(br2)$(l:basics/thrust)Why?$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Clear the scaffolding",
+      "text": "Remove your foothold. Only the pad should be directly below the rocket."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Select Assemble",
+      "text": "Hold the wrench and use $(k:key.blockspaceprogram.ship_wrench) to select Assemble. The wrench shows Assemble as its mode."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Open the preview",
+      "text": "Use the wrench on the lower tank with $(k:key.use). Check 376 kg wet mass, 200 kg of fuel, upward thrust, stage 1 ignition and stage 2 arm chute."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Assembly preview",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/assembly_en_us.png"
+      ],
+      "border": true,
+      "text": "1 Ignition$(br)2 Upward thrust$(br)3 Assemble"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Assemble",
+      "text": "Click Assemble Ship. The preview closes and the rocket settles onto the pad."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "fly",
+      "title": "Board",
+      "text": "With an empty hand, use $(k:key.use) on the tank. From the seat, check stage 1 and 200 kg of fuel on the HUD."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "See the whole rocket",
+      "text": "Press $(k:key.togglePerspective) twice to enter the locked ship view. You can see the nozzle and pad."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Hold heading",
+      "text": "Use $(k:key.blockspaceprogram.cycle_attitude) to select Hold heading while upright. It resists tipping, keeping thrust aimed up. Check the mode and the +90° pitch."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Disable the engines",
+      "text": "Press $(k:key.blockspaceprogram.toggle_engines). The throttle bar reads OFF in red. You can now set throttle while staying on the pad."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Set the throttle",
+      "text": "Hold $(k:key.blockspaceprogram.throttle_up), then tap $(k:key.blockspaceprogram.throttle_up) or $(k:key.blockspaceprogram.throttle_down) to reach about 35%. At full thrust this rocket has a thrust-to-weight ratio of about 10.9. It lifts off well below full power.$(br2)$(l:basics/thrust)Why?$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Launch",
+      "text": "Press $(k:key.blockspaceprogram.toggle_engines) to reopen the engines. The exhaust appears, vertical speed turns positive, and fuel starts falling from 200 kg."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Cut the throttle",
+      "text": "About 2 s after liftoff, press $(k:key.blockspaceprogram.cutoff). Throttle reads 0% and the ship keeps climbing. The examples used about 12–13 kg of fuel."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Arm the chute",
+      "text": "At 0% throttle press $(k:key.jump) once. Stage 2 arms the chute. Leaving the engine pushing can keep airspeed too high for it to open.$(br2)$(l:basics/reentry)Why?$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Watch the descent",
+      "text": "Wait for the chute light to go orange, then green. Vertical speed turns negative after the top of the climb. The test flights rose about 120–150 m."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Leave the seat",
+      "text": "After touchdown, wait for speed to fall to 0.5 m/s or less and the chute light to go dark. Press $(k:key.sneak) to step outside."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stuck?",
+      "text": "$(l:faq_build#blocked_nozzle)The outlet is blocked$(/l)$(br)Dirt may be in the exhaust path. Clear it and recheck the outlet faces down."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stuck?",
+      "text": "$(l:faq_flight#no_liftoff)The rocket won’t lift$(/l)$(br)If the engine lamp is red, press $(k:key.blockspaceprogram.toggle_engines). Then check thrust direction and throttle."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stuck?",
+      "text": "$(l:faq_flight#chute_armed)The chute stays armed$(/l)$(br)The air may be thin or airspeed high. Use $(k:key.blockspaceprogram.cutoff) and wait for descent."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%AC%AC%E4%B8%80%E6%9E%9A%E7%81%AB%E7%AE%AD)Your first rocket (Simplified Chinese)$(/l)"
+    }
+  ]
+}

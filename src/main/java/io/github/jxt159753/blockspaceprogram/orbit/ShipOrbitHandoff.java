@@ -32,6 +32,7 @@ import org.slf4j.Logger;
 final class ShipOrbitHandoff {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final double HANDOFF_LOOKAHEAD_SECONDS = 10;
+    private static final double MAX_FIT_VELOCITY_ERROR = 0.001;
     private static final TicketType<ChunkPos> HANDOFF_TICKET = TicketType.create(
             "blockspaceprogram:handoff", Comparator.comparingLong(ChunkPos::toLong), 3 * OrbitalSavedData.TICKS_PER_SECOND);
 
@@ -425,10 +426,35 @@ final class ShipOrbitHandoff {
         var fitted = elements.stateAt(mu, seconds);
         checkEnergy(body, state, fitted);
         if (!(state.position().distanceTo(fitted.position()) <= 0.01)
-                || !(state.velocity().distanceTo(fitted.velocity()) <= 0.001)) {
+                || !(state.velocity().distanceTo(fitted.velocity()) <= MAX_FIT_VELOCITY_ERROR)) {
             throw new IllegalArgumentException("Orbit fitting did not preserve position and velocity");
         }
         return new Orbit(body.id(), elements);
+    }
+
+    static Orbit fitWithRadialFallback(CelestialBody body, OrbitalState state, double seconds) {
+        try {
+            return fit(body, state, seconds);
+        } catch (IllegalArgumentException error) {
+            Vec3 position = state.position();
+            Vec3 velocity = state.velocity();
+            double horizontalSpeed = position.cross(velocity).length() / position.length();
+            if (!(horizontalSpeed <= MAX_FIT_VELOCITY_ERROR)) {
+                throw error;
+            }
+            // A conic needs a plane. Choose a well-conditioned perpendicular to the radial direction.
+            Vec3 radial = position.normalize();
+            Vec3 axis = Math.abs(radial.y) < 0.9 ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0);
+            Vec3 tangent = radial.cross(axis).normalize();
+            double correction = Math.copySign(0.5 * MAX_FIT_VELOCITY_ERROR, velocity.dot(tangent));
+            var adjusted = new OrbitalState(position, velocity.add(tangent.scale(correction)));
+            var orbit = fit(body, adjusted, seconds);
+            var fittedVelocity = orbit.elements().stateAt(body.gravitationalParameter(), seconds).velocity();
+            if (!(velocity.distanceTo(fittedVelocity) <= MAX_FIT_VELOCITY_ERROR)) {
+                throw error;
+            }
+            return orbit;
+        }
     }
 
     private static void checkEnergy(CelestialBody body, OrbitalState before, OrbitalState after) {

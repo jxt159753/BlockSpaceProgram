@@ -1,0 +1,131 @@
+{
+  "name": "交会与对接",
+  "icon": "blockspaceprogram:docking_interface",
+  "category": "blockspaceprogram:missions",
+  "sortnum": 5,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)任务目标$(reset)$(br)发射一艘载人船，追上$(l:mission_satellite)先前的卫星$(/l)。对接、送油，再解开。先读$(l:basics/rendezvous)交会$(/l)和$(l:basics/inclination)轨道面与倾角$(/l)。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:rcs_quad",
+      "anchor": "rcs_quad",
+      "text": "共需八个。每组四个用来产生平移推力。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "造载人船",
+      "text": "从$(l:mission_satellite)无人卫星$(/l)的布局出发。用$(l:first_rocket#seat)座椅$(/l)换掉核心，保留两电池和两道$(l:mission_satellite#docking_interface)金环$(/l)。省去太阳能板。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "装下方 RCS",
+      "text": "在上级最下面的箱子四面，各侧装一个$(l:mission_docking#rcs_quad)四向 RCS 推力块$(/l)。留空喷口前方。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "装上方 RCS",
+      "text": "从下往上数到第 6 块上级油箱，再在四面安装一组。上下的两组应彼此对齐，平移时更容易抵消转动。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "金环与两组 RCS",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/docking_build.png"
+      ],
+      "border": true,
+      "text": "上级两个方环，开口前方留空。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "核对组装预览",
+      "text": "在预览确认方环和 RCS 喷口没有红色阻挡标记。确认第 2 级点燃有油的上级。$(br)$(l:assembly_preview)组装预览$(/l)"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "对接船预览",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/docking_preview.png"
+      ],
+      "border": true,
+      "text": "1 对接环的开口。2 查上级储箱。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "在低一圈等候",
+      "text": "按$(l:first_orbit)第一次入轨$(/l)在赤道附近发射，进入低于目标卫星的闭合轨道。圆化后低轨跑得更快，能追上前方目标。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "选卫星为目标",
+      "text": "打开地图，在「目标」中选卫星。目标轨道显示粉色，右侧能看到相对倾角。$(br)$(l:map_targets_warp)目标速查$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "匹配轨道面",
+      "text": "相对倾角超过 1° 时先点「匹配轨道面」并执行节点。执行后再看相对倾角。两个轨道面接近才容易在同一位置相遇。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "规划交会",
+      "text": "点「霍曼转移」规划出发。地图会显示最近距离、到达倒计时和相对速度。两条轨道的位置接近还需要减速才能靠稳。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "修近最近点",
+      "text": "执行转移节点后看实际最近距离。用小修正节点把预报调进 200 m，再执行并确认读数。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "消去速度差",
+      "text": "接近最近点时用 $(k:key.blockspaceprogram.cycle_attitude) 选「相对目标逆向」，短点火让相对速度趋近 0。关机后两船不再快速掠过。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "对准金环",
+      "text": "进 200 m 后选「对准接口」。看 HUD 自动选中的接口读数。偏角进入 15° 时，对应读数应变绿。$(br)$(l:attitude)姿态模式$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "开 RCS 平移",
+      "text": "按 $(k:key.blockspaceprogram.toggle_rcs)，用$(l:keybindings)平移键$(/l)把横向偏差压到接近 0。最后慢慢靠近，把接口速度维持在 1 m/s 以下。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "让接口锁定",
+      "text": "接口距离进 1 m、读数变绿并显示「吸附中」时，松开平移键。锁定后会有提示音。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "选送油的两段",
+      "text": "打开 $(k:key.blockspaceprogram.ship_panel) 的「燃料」页。用青、橙轮廓确认来源是载人船、目标是卫星。目标应有空余容量。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "输送燃料",
+      "text": "点「输送」。在轨测试中，来源从 283.8 降到 271.1 kg，目标从 387.3 升到 400.0 kg。要给来源留油，可点「停止」。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "查询连接",
+      "text": "在驾驶位输入 /bsp_dock。记下列表中「连接」后面的编号。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "解开并核对",
+      "text": "用 /bsp_dock release 加连接编号，看到两船轻轻分开。随后从地图远程驾驶卫星，检查两船都能单独控制。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "出错了？",
+      "text": "$(l:faq_orbit#no_transfer)霍曼转移置灰$(/l)？先圆化、匹配轨道面。$(br2)$(l:faq_docking#capture_disarmed)脱开后再次接不住$(/l)？远离后用 /bsp_dock arm 恢复捕获。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AF%B9%E6%8E%A5%E4%B8%8E%E7%A9%BA%E9%97%B4%E7%AB%99#%E4%B8%8E%E6%97%A0%E4%BA%BA%E5%8D%AB%E6%98%9F%E4%BA%A4%E4%BC%9A)与无人卫星交会$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AF%B9%E6%8E%A5%E4%B8%8E%E7%A9%BA%E9%97%B4%E7%AB%99#%E6%9C%80%E5%90%8E%E5%87%A0%E6%A0%BC)最后几格$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AF%B9%E6%8E%A5%E4%B8%8E%E7%A9%BA%E9%97%B4%E7%AB%99#%E5%AF%B9%E6%8E%A5%E5%90%8E%E5%8A%A0%E6%B2%B9)燃料输送$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AF%B9%E6%8E%A5%E4%B8%8E%E7%A9%BA%E9%97%B4%E7%AB%99#%E8%A7%A3%E5%BC%80%E5%92%8C%E5%86%8D%E6%AC%A1%E5%AF%B9%E6%8E%A5)解除对接$(/l)"
+    }
+  ]
+}

@@ -20,12 +20,15 @@ uniform sampler2D Sampler2;
 uniform vec3 Light0_Direction;
 uniform vec3 Light1_Direction;
 uniform int FogShape;
+uniform int PartViewportStyle;
 
 out vec4 vertexColor;
 out vec4 lightMapColor;
 out vec4 overlayColor;
 out vec2 texCoord0;
 out float vertexDistance;
+flat out vec4 segmentTint;
+flat out float segmentBrightness;
 
 void main() {
     vec4 cameraRelativePosition = PartPose * vec4(Position, 1.0);
@@ -35,4 +38,8 @@ void main() {
     lightMapColor = texelFetch(Sampler2, max(UV2, PartLight) / 16, 0);
     overlayColor = texelFetch(Sampler1, UV1, 0);
     texCoord0 = UV0;
+    int style = PartViewportStyle >= 0 ? PartViewportStyle : (UV1.x & 65535) | (UV1.y << 16);
+    int rgb = style & 0xFFFFFF;
+    segmentTint = vec4(vec3((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255) / 255.0, rgb == 0 ? 0.0 : 0.4);
+    segmentBrightness = (style & 0x1000000) == 0 ? 1.0 : 0.4;
 }

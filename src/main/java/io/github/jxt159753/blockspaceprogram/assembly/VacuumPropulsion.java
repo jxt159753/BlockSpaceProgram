@@ -11,7 +11,7 @@ import org.joml.Vector3dc;
 
 /** Wet mass, remaining propellant and the independently fueled engine groups. */
 public record VacuumPropulsion(double wetMass, double fuel, double electric, List<Group> groups, double generation) {
-    static final double STANDARD_GRAVITY = 9.80665;
+    public static final double STANDARD_GRAVITY = 9.80665;
 
     public VacuumPropulsion {
         groups = List.copyOf(groups);
@@ -41,11 +41,11 @@ public record VacuumPropulsion(double wetMass, double fuel, double electric, Lis
     /** Tests whether more electricity would make an otherwise unaffordable burn possible. */
     public boolean electricityLimits(double requestedDeltaV) {
         return groups.stream().anyMatch(group -> group.electricPower() > 0)
-                && estimate(requestedDeltaV, null, Double.POSITIVE_INFINITY).supplies(requestedDeltaV);
+                && estimate(requestedDeltaV, null, Double.POSITIVE_INFINITY, false).supplies(requestedDeltaV);
     }
 
     public Burn estimate(double requestedDeltaV) {
-        return estimate(requestedDeltaV, null, electric);
+        return estimate(requestedDeltaV, null, electric, false);
     }
 
     public BurnSimulation startBurn() {
@@ -57,13 +57,20 @@ public record VacuumPropulsion(double wetMass, double fuel, double electric, Lis
     }
 
     Burn burnStage(boolean[] separatingGroups) {
-        return estimate(Double.POSITIVE_INFINITY, separatingGroups, electric);
+        return burnStage(separatingGroups, false);
+    }
+
+    Burn burnStage(boolean[] separatingGroups, boolean drainedBeforeSeparation) {
+        return estimate(Double.POSITIVE_INFINITY, separatingGroups, electric, drainedBeforeSeparation);
     }
 
     /** Integrate the rocket equation as fuel groups or the common battery run dry. */
-    private Burn estimate(double requestedDeltaV, boolean[] separatingGroups, double charge) {
+    private Burn estimate(double requestedDeltaV, boolean[] separatingGroups, double charge, boolean drainedBeforeSeparation) {
         var simulation = new BurnSimulation(charge, charge, 0, change -> {});
         boolean burnToSeparation = feedingSeparatingGroup(separatingGroups, simulation.supply);
+        if (drainedBeforeSeparation && !burnToSeparation) {
+            return simulation.result();
+        }
         while (simulation.delivered < requestedDeltaV) {
             var segment = simulation.nextSegment(requestedDeltaV - simulation.delivered, Double.POSITIVE_INFINITY);
             if (segment.seconds() == 0) {
@@ -259,6 +266,10 @@ public record VacuumPropulsion(double wetMass, double fuel, double electric, Lis
             }
         }
 
+        boolean hasEngine(int group) {
+            return chemical[group].flow() > 0 || electric[group].flow() > 0;
+        }
+
         VacuumPropulsion build(double wetMass, double[] fuel, double charge) {
             return build(wetMass, fuel, charge, 0);
         }
@@ -266,7 +277,7 @@ public record VacuumPropulsion(double wetMass, double fuel, double electric, Lis
         VacuumPropulsion build(double wetMass, double[] fuel, double charge, double generation) {
             var groups = new ArrayList<Group>();
             for (int i = 0; i < fuel.length; i++) {
-                if (fuel[i] > 0 && (chemical[i].flow() > 0 || electric[i].flow() > 0)) {
+                if (fuel[i] > 0 && hasEngine(i)) {
                     groups.add(new Group(i, fuel[i], chemical[i], electric[i], power[i]));
                 }
             }

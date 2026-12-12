@@ -1,5 +1,81 @@
 # Changelog
 
+## 0.4.4
+
+### English
+
+- The bilingual Patchouli guide expands the seven training chapters with material lists, checks and troubleshooting. It adds an interface reference, frequently asked questions, illustrated spaceflight basics and seven advanced missions covering topics such as uncrewed satellites, docking and Moon landings. [#599](https://github.com/jxt159753/BlockSpaceProgram/pull/599) · [#600](https://github.com/jxt159753/BlockSpaceProgram/pull/600) · [#601](https://github.com/jxt159753/BlockSpaceProgram/pull/601)
+- Click or drag manoeuvre nodes to snap them to apoapsis, periapsis or an ascending or descending node. The map shows predicted apoapsis and periapsis after the burn, and the node panel reports predicted impacts or escape. [#590](https://github.com/jxt159753/BlockSpaceProgram/pull/590)
+- Set a target apoapsis or periapsis altitude in kilometres, or use Circularize at the selected manoeuvre node. Both controls work for crewed and uncrewed ships. [#593](https://github.com/jxt159753/BlockSpaceProgram/pull/593)
+- Build hull docking ports from 1×1 to 5×5. Two matching hollow rings form a passage between the ships after docking. The Docking Interface recipe now yields four blocks. [#594](https://github.com/jxt159753/BlockSpaceProgram/pull/594)
+- Assembly now follows full-face connections through template engines that bridge two hull sections. When a separator faces the upper-stage engine, the lower stage takes the separator with it and the upper stage keeps the engine. The Ship Wrench can also assemble static ships without Sable. [#591](https://github.com/jxt159753/BlockSpaceProgram/pull/591)
+- While piloting remotely, use the scroll wheel to zoom in both ship camera modes. The hotbar selection stays locked. Engine sounds remain audible at low throttle for onboard and remote pilots, including when the camera is zoomed out. [#589](https://github.com/jxt159753/BlockSpaceProgram/pull/589) · [#592](https://github.com/jxt159753/BlockSpaceProgram/pull/592)
+
+### 简体中文
+
+- 扩写 Patchouli 双语手册的七章新手训练，补充材料用量、核对读数和出错处理。新增界面速查、常见问题、带示意图的航天基础，以及七个进阶任务，涵盖无人卫星、交会对接和月面着陆等内容。 [#599](https://github.com/jxt159753/BlockSpaceProgram/pull/599) · [#600](https://github.com/jxt159753/BlockSpaceProgram/pull/600) · [#601](https://github.com/jxt159753/BlockSpaceProgram/pull/601)
+- 点击或拖动机动节点时，可吸附到远点、近点、升交点或降交点。地图显示点火后预计的远点和近点高度，节点面板也会提示预计撞击或逃逸。 [#590](https://github.com/jxt159753/BlockSpaceProgram/pull/590)
+- 可在机动节点输入以 km 为单位的目标远点或近点高度，也可在节点处直接圆化。载人和无人飞船均可使用。 [#593](https://github.com/jxt159753/BlockSpaceProgram/pull/593)
+- 可在船体上搭建 1×1 到 5×5 的对接接口。两艘飞船用同尺寸的中空环对接后，洞口可供跨船通行。对接接口配方每次产出 4 块。 [#594](https://github.com/jxt159753/BlockSpaceProgram/pull/594)
+- 组装时可沿两面整面贴合的成品发动机识别相连的两段船体。分离器朝向上级发动机时，分级后下级带走分离器，上级保留发动机。未安装 Sable 时，也可用造船扳手组装静态飞船。 [#591](https://github.com/jxt159753/BlockSpaceProgram/pull/591)
+- 远程驾驶时，两种载具视角均可用滚轮缩放，快捷栏选中格保持锁定。乘员和远程驾驶员在低节流或拉远镜头时也能听到本船发动机。 [#589](https://github.com/jxt159753/BlockSpaceProgram/pull/589) · [#592](https://github.com/jxt159753/BlockSpaceProgram/pull/592)
+
+## 0.4.3
+
+### English
+
+- With Patchouli installed, open a new in-game guide in English or Simplified Chinese. Seven chapters cover building and piloting your first rocket, staging, reaching orbit, returning to the surface and flying to the Moon. [#573](https://github.com/jxt159753/BlockSpaceProgram/pull/573)
+- Each player receives one guide on their first login to a world with Patchouli installed, including existing worlds. Find it in the BlockSpaceProgram Creative tab or craft a copy with a book and a copper ingot. [#573](https://github.com/jxt159753/BlockSpaceProgram/pull/573)
+
+### 简体中文
+
+- 加装 Patchouli 后可在游戏内阅读中英双语新手手册。七章涵盖搭建和驾驶第一枚火箭、分级、入轨、返回地面和前往月球。 [#573](https://github.com/jxt159753/BlockSpaceProgram/pull/573)
+- 安装 Patchouli 后，每位玩家首次进入存档时会收到一本手册，已有存档也会发放。可在 BlockSpaceProgram 创造标签页取用，也可用一本书和一块铜锭补领。 [#573](https://github.com/jxt159753/BlockSpaceProgram/pull/573)
+
+## 0.4.2
+
+### English
+
+- Switch between Appearance and Segments in the Assembly Table and hull assembly preview. The Segments view colours ship sections, and hovering over a staging action highlights the affected sections. [#559](https://github.com/jxt159753/BlockSpaceProgram/pull/559)
+- Assembly diagnostics mark affected blocks and faces in the viewport. Cycle through issues and use Locate to focus the camera. If a fairing needs more clearance, the preview shows how many blocks to raise the payload. [#560](https://github.com/jxt159753/BlockSpaceProgram/pull/560)
+- All six built-in engine templates are now available in the BlockSpaceProgram Creative tab. [#558](https://github.com/jxt159753/BlockSpaceProgram/pull/558)
+- Fix ships passing through terrain on high-speed impact. If a ship falls below the world, its crew is moved to a safe location. [#565](https://github.com/jxt159753/BlockSpaceProgram/pull/565)
+- Ship markers move more smoothly on the orbital map, including when the camera is focused on a ship. [#566](https://github.com/jxt159753/BlockSpaceProgram/pull/566)
+- Fix orbital reference frame changes on near-radial trajectories. Players leaving a seat in orbit inherit the velocity at the seat. [#567](https://github.com/jxt159753/BlockSpaceProgram/pull/567)
+- Orbital tracks around a moon stay aligned with the moon on the map. Predicted encounter tracks line up with the moon's outline at the encounter. [#570](https://github.com/jxt159753/BlockSpaceProgram/pull/570)
+
+### 简体中文
+
+- 装配台和船体组装预览可切换「外观」和「分段」视图。分段视图为各船段着色。将鼠标移到分级动作上可高亮受影响的船段。 [#559](https://github.com/jxt159753/BlockSpaceProgram/pull/559)
+- 组装诊断会在视口标出涉及的方块和面。可以切换诊断，并用「定位」将镜头移到问题位置。整流罩空间不足时，预览会提示载荷需要抬高多少格。 [#560](https://github.com/jxt159753/BlockSpaceProgram/pull/560)
+- BlockSpaceProgram 创造标签页现在提供全部六款内置发动机模板。 [#558](https://github.com/jxt159753/BlockSpaceProgram/pull/558)
+- 修复飞船高速撞击时穿过地形的问题。飞船掉出维度下界时，乘员会被送到安全位置。 [#565](https://github.com/jxt159753/BlockSpaceProgram/pull/565)
+- 轨道地图上的飞船标记移动更平滑。聚焦飞船时，镜头也会平滑跟随。 [#566](https://github.com/jxt159753/BlockSpaceProgram/pull/566)
+- 修复近径向飞行时的轨道参考系切换。在轨离座时，乘员继承座位所在位置的飞船速度。 [#567](https://github.com/jxt159753/BlockSpaceProgram/pull/567)
+- 绕卫星的当前轨迹与地图上的卫星对齐。预计相遇的轨迹段与相遇时的卫星轮廓对齐。 [#570](https://github.com/jxt159753/BlockSpaceProgram/pull/570)
+
+## 0.4.1
+
+### English
+
+- The flight HUD now has an attitude sphere with heading, pitch and roll. It also shows height above terrain, orbital speed, dynamic pressure and reentry heating when relevant. [#551](https://github.com/jxt159753/BlockSpaceProgram/pull/551)
+- See the remaining delta-v and burn time for upcoming stages in the flight HUD. The fuel bars show the fuel remaining in each section separated by staging. [#550](https://github.com/jxt159753/BlockSpaceProgram/pull/550)
+- Hohmann transfers to a moon now aim for a flyby with a configurable periapsis. The orbital map draws the moon and its sphere of influence at the predicted encounter. [#552](https://github.com/jxt159753/BlockSpaceProgram/pull/552)
+- After an automatic manoeuvre burn is interrupted, you can resume thrust manually. The HUD shows when the current stage has no available thrust, and automatic burns can continue after staging. [#553](https://github.com/jxt159753/BlockSpaceProgram/pull/553)
+- Right-click the hull of a nearby uncrewed ship with a working Probe Core to pilot it remotely. Sneak to end the session and return to where you started. [#546](https://github.com/jxt159753/BlockSpaceProgram/pull/546)
+- Creative-mode players can launch a blueprint without supplying materials. Combustion chambers and nozzle segments now default to pointing down when placed on their own. [#541](https://github.com/jxt159753/BlockSpaceProgram/pull/541) · [#545](https://github.com/jxt159753/BlockSpaceProgram/pull/545)
+- Nose cones display in the Assembly Table preview. Nose cones and fairings retain correct lighting after booster separation or fairing jettison. [#534](https://github.com/jxt159753/BlockSpaceProgram/pull/534) · [#533](https://github.com/jxt159753/BlockSpaceProgram/pull/533)
+
+### 简体中文
+
+- 飞行仪表新增姿态球和航向、俯仰、滚转读数。在相应飞行阶段可查看离地高度、轨道速度、动压和再入加热。 [#551](https://github.com/jxt159753/BlockSpaceProgram/pull/551)
+- 飞行时可在分级面板查看各级剩余 Δv 和预计燃烧时间。燃料条分别显示各分离段的燃料余量。 [#550](https://github.com/jxt159753/BlockSpaceProgram/pull/550)
+- 以卫星为目标的霍曼转移现在瞄准一个近点高度可配置的飞掠轨道。轨道地图会标出预计相遇时的卫星轮廓和影响球。 [#552](https://github.com/jxt159753/BlockSpaceProgram/pull/552)
+- 自动机动点火中断后可以手动恢复推力。当前级没有可用推力时，仪表会提示。分级后如果恢复推力，自动点火可继续。 [#553](https://github.com/jxt159753/BlockSpaceProgram/pull/553)
+- 右击附近带完好无人控制核心的无人飞船船身，即可远程驾驶。按潜行键结束遥控并返回开始遥控的位置。 [#546](https://github.com/jxt159753/BlockSpaceProgram/pull/546)
+- 创造模式从蓝图发射飞船时无需提供材料。单独放置燃烧室和喷管段时，喷口默认朝下。 [#541](https://github.com/jxt159753/BlockSpaceProgram/pull/541) · [#545](https://github.com/jxt159753/BlockSpaceProgram/pull/545)
+- 修复装配台预览不显示鼻锥的问题。助推器分离或整流罩抛离后，鼻锥和整流罩的光照正常。 [#534](https://github.com/jxt159753/BlockSpaceProgram/pull/534) · [#533](https://github.com/jxt159753/BlockSpaceProgram/pull/533)
+
 ## 0.4.0
 
 ### English

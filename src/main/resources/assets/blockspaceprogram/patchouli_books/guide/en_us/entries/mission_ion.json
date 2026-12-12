@@ -1,0 +1,96 @@
+{
+  "name": "Raise Orbit with Ions",
+  "icon": "minecraft:amethyst_shard",
+  "category": "blockspaceprogram:missions",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)Mission goal$(reset)$(br)Add ion engines to a satellite and raise its Ap from 30 to about 35 km. Read $(l:basics/specific_impulse)Impulse and Nozzles$(/l) and $(l:basics/hohmann)Hohmann Transfer$(/l)."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:ion_engine",
+      "anchor": "ion_engine",
+      "text": "Build two. Each is rated at 1 kN and draws 3 kW at full thrust."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Copy the satellite",
+      "text": "Build a copy from $(l:mission_satellite)Launch a Satellite$(/l) without the rings. Keep both batteries, panels and the chemical engine."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Add two side tanks",
+      "text": "Attach a $(l:first_rocket#tank)fuel tank$(/l) on each side of the lowest upper tank. All three are in the same stage and can feed the ion engines."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Mount both ion engines",
+      "text": "In the $(l:mission_blueprints#assembly_table)assembly table$(/l), use Surface mode to fit one $(l:mission_ion#ion_engine)Ion Engine$(/l) beneath each side tank. Attach each by its top face."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Three engine outlets",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/ion_build.png"
+      ],
+      "border": true,
+      "text": "The middle outlet is chemical. The two outer engines are electric."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Check engine staging",
+      "text": "Put the upper engines in stage 2. Check clearance below both ion outlets, 420 kJ of storage and 600 W peak solar."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Propulsion and power",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/ion_preview_en_us.png"
+      ],
+      "border": true,
+      "text": "1 Upper engines. 2 Battery and solar readings."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Launch on chemical",
+      "text": "In $(k:key.blockspaceprogram.ship_panel), turn both ion engines off on the Engines page. Use chemical thrust to reach the $(l:mission_satellite)30 km circular orbit$(/l)."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Switch to ion power",
+      "text": "Switch off the centre engine and enable both ion engines. Deploy the solar panels in daylight and charge before the burn. Available thrust is about 2 kN."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Plan a higher Ap",
+      "text": "Place a node at 30 km and set a target of 35 km. Review Ap under After burn and the estimated burn time. Low thrust needs an early alignment.$(br)$(l:map_nodes)Map Nodes$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Make the long burn",
+      "text": "Execute on the node countdown. Watch thrust, charge and time remaining. Full thrust draws 6 kW, above peak solar, so charge drops. Confirm the new Ap after cutoff."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Coast to the new Ap",
+      "text": "In a solo world, use the Ap jump to skip the coast. Warp stops before Ap. Check that the rate is back at 1×.$(br)$(l:map_targets_warp)Time warp controls$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Check both apsides",
+      "text": "Read Ap and Pe. One burn reached Ap near 35 km and left Pe near 30 km. In sunlight, check that net power turns positive once the engines stop."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stuck?",
+      "text": "$(l:faq_orbit#automatic_burn)No ignition$(/l)? Check the engine switches and battery charge.$(br2)$(l:faq_orbit#warp_unavailable)Warp unavailable$(/l)? Dedicated and LAN games run at 1×."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%94%B5%E6%8E%A8%E8%BF%9B%E5%8F%91%E5%8A%A8%E6%9C%BA#%E6%8A%8A%E5%8D%AB%E6%98%9F%E7%9A%84%E8%BD%A8%E9%81%93%E6%8A%AC%E9%AB%98)Raise a satellite's orbit (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%8F%91%E5%8A%A8%E6%9C%BA%E4%B8%8E%E7%87%83%E6%96%99#%E7%BB%99%E5%90%84%E6%AE%B5%E4%BE%9B%E8%83%BD)Power each stage (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%BD%A8%E9%81%93%E5%9C%B0%E5%9B%BE%E4%B8%8E%E6%9C%BA%E5%8A%A8#%E7%AD%89%E5%BE%85%E5%92%8C%E4%B8%8B%E7%BA%BF)Coast and warp (Simplified Chinese)$(/l)"
+    }
+  ]
+}

@@ -1,0 +1,134 @@
+{
+  "name": "Launch a Satellite",
+  "icon": "blockspaceprogram:solar_panel",
+  "category": "blockspaceprogram:missions",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)Mission goal$(reset)$(br)Put a remote-controlled satellite into a 30 km circular orbit and queue a burn from the ground. Read $(l:basics/apsides)Apsides and Burns$(/l) and $(l:basics/hohmann)Hohmann Transfer$(/l)."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:probe_core",
+      "anchor": "probe_core",
+      "text": "The Probe Core controls the satellite and stays with it after staging."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:battery",
+      "anchor": "battery",
+      "text": "Each battery stores 200 kJ. Keep both batteries and the core on the upper stage."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:solar_panel",
+      "anchor": "solar_panel",
+      "text": "Each panel peaks at 300 W and generates power when deployed in sunlight."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:docking_interface",
+      "anchor": "docking_interface",
+      "text": "Save 12 blocks per hollow ring. The rendezvous mission uses these ports."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Build the launcher",
+      "text": "Use the one-wide column from $(l:two_stage)A Two-Stage Rocket$(/l). Stack 16 tanks below and eight above. Keep both engine outlets pointed down."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fit the probe core",
+      "text": "Place the $(l:mission_satellite#probe_core)Probe Core$(/l) over the top tank. The upper stage stays controllable after the booster leaves."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fit the batteries",
+      "text": "Put one $(l:mission_satellite#battery)battery$(/l) on each east and west face of the top tank. The upper stage stores 420 kJ when full."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fit both panels",
+      "text": "Mount a $(l:mission_satellite#solar_panel)Solar Panel$(/l) outside each battery. Both wings open away from the ship. Keep their paths clear."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Build the east ring",
+      "text": "Build a 4×4 hollow ring along the east faces of upper tanks 2–5, counting from below. Extend it one block north and two south of the stack. Face all 12 gold faces east."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Build the west ring",
+      "text": "Build the second ring at the same height, two blocks north and one south of the stack. Face the gold west. Keep both 2×2 openings clear in front."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Satellite upper stage",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/satellite_build.png"
+      ],
+      "border": true,
+      "text": "Check the core, batteries, folded panels and both rings."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Check power and fuel",
+      "text": "Check 1,200 kg fuel, 420 kJ storage and 600 W peak solar. Check for clear wing outlines and stage 2 separation before ignition.$(br)$(l:assembly_preview)Assembly Preview$(/l)"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Wings and readings",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/satellite_preview_en_us.png"
+      ],
+      "border": true,
+      "text": "1 Wing clearance. 2 Storage and peak solar."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Take remote control",
+      "text": "Use $(k:key.use) on the assembled hull with an empty hand. When the HUD appears, follow $(l:first_orbit)First Orbit$(/l) into orbit. Remote control follows the ship across the 6 km handoff."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Set 30 km",
+      "text": "Use $(k:key.blockspaceprogram.orbital_map). Set a node at an apsis to put the opposite side at 30 km. Check After burn.$(br)$(l:map_nodes)Map node controls$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fly the first node",
+      "text": "Close the map, align with $(k:key.blockspaceprogram.align_maneuver), and use Maneuver throttle to execute the timed burn. Check the target apsis afterward."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Circularize at 30 km",
+      "text": "Place a new node at the apsis near 30 km and click Circularize. Execute it and check that both Ap and Pe are near 30 km."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Deploy the wings",
+      "text": "Deploy with $(k:key.blockspaceprogram.toggle_solar_panels). The light turns green. In daylight, watch the power readout. One test showed 569 W. In shadow the batteries take over."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Pilot from the map",
+      "text": "Exit with $(k:key.sneak). Select the satellite on the map and click Remote Pilot. Confirm the HUD returns, then leave remote control before scheduling a burn."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Queue a burn",
+      "text": "As an operator, select the stored satellite and add a small prograde node. Check the burn time, fuel and power, then click Execute. After the burn is queued, cancel it to keep the docking orbit."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stuck?",
+      "text": "$(l:faq_orbit#surface_contact)Surface contact$(/l)? Finish raising Pe first.$(br2)$(l:faq_orbit#execute_node)Execute is disabled$(/l)? Leave remote control and check operator permissions."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%97%A0%E4%BA%BA%E6%8E%A7%E5%88%B6%E6%A0%B8%E5%BF%83#%E5%8F%91%E5%B0%84%E6%97%A0%E4%BA%BA%E5%8D%AB%E6%98%9F)Satellite build and flight (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%A4%AA%E9%98%B3%E8%83%BD%E6%9D%BF#%E7%94%A8%E6%B3%95)Solar panel operation (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9#%E8%BF%9C%E7%A8%8B%E9%A9%BE%E9%A9%B6)Remote piloting (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%BD%A8%E9%81%93%E5%9C%B0%E5%9B%BE%E4%B8%8E%E6%9C%BA%E5%8A%A8#%E5%88%B0%E8%8A%82%E7%82%B9%E6%80%8E%E6%A0%B7%E7%82%B9%E7%81%AB)Schedule a maneuver (Simplified Chinese)$(/l)"
+    }
+  ]
+}

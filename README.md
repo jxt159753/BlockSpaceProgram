@@ -24,7 +24,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 
 使用 Minecraft Java 版 1.21.1 和 NeoForge 21.1.267 或更新的 21.1.x 版本。在 Modrinth 项目页下载 JAR，放入客户端与专用服的 `mods/` 目录。 [Modrinth 项目页](https://modrinth.com/mod/blockspaceprogram)
 
-飞行需要两侧安装 Sable 2.0.6。未安装 Sable 时，发射台生成静态飞船。CC:Tweaked 提供飞控终端脚本接口，FTB Teams 提供队伍设施等级，Iris 提供客户端光影兼容。客户端可加装 Distant Horizons 3.3.3，升空时远景逐渐融入星球球面。 [安装与依赖](docs/modrinth.md) · [Sable 2.0.6](https://modrinth.com/mod/sable/version/fg9dTRz9) · [Distant Horizons 联动](docs/sky.md#distant-horizons) · [优化模组兼容性实测](docs/evidence/issue-478/README.md)
+飞行需要两侧安装 Sable 2.0.6。未安装 Sable 时，发射台生成静态飞船。Patchouli 提供游戏内新手手册。CC:Tweaked 提供飞控终端脚本接口，FTB Teams 提供队伍设施等级，Iris 提供客户端光影兼容。客户端可加装 Distant Horizons 3.3.3，升空时远景逐渐融入星球球面。 [安装与依赖](docs/modrinth.md) · [Sable 2.0.6](https://modrinth.com/mod/sable/version/fg9dTRz9) · [Distant Horizons 联动](docs/sky.md#distant-horizons) · [优化模组兼容性实测](docs/evidence/issue-478/README.md)
 
 使用游戏内命令和维护发布时可查阅相应文档。 [命令与权限](docs/commands.md) · [发布清单](docs/release.md)
 
@@ -39,6 +39,8 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 Windows PowerShell 使用 `.\gradlew.bat build`。JAR 位于 `build/libs/`，可放入 Minecraft 1.21.1 实例的 `mods/` 目录。实例需使用 NeoForge 21.1.267 或同系列更新版本。每次推送后也可从对应的 Actions 运行下载 `blockspaceprogram-jar` 构建产物。
 
 ## 开发运行
+
+动手前先读项目要求，再按改动范围查阅相关架构文档。 [项目要求](AGENTS.md) · [飞船数据与装配](docs/architecture/assembly.md) · [推进与电力](docs/architecture/propulsion.md) · [飞行](docs/architecture/flight.md) · [轨道](docs/architecture/orbit.md) · [渲染与音效](docs/architecture/rendering.md)
 
 将项目作为 Gradle 项目导入 IDE，或在项目根目录运行下列任务。Windows PowerShell 将 `./gradlew` 替换为 `.\gradlew.bat`。
 

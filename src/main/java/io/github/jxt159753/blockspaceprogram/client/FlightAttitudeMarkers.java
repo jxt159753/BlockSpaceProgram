@@ -106,7 +106,7 @@ final class FlightAttitudeMarkers {
         line(vertices, matrix, x, y - radius, x, y + radius, color);
     }
 
-    private static void ring(VertexConsumer vertices, Matrix4f matrix, double x, double y, double radius, int color) {
+    static void ring(VertexConsumer vertices, Matrix4f matrix, double x, double y, double radius, int color) {
         int clear = color & 0xFFFFFF;
         polygon(vertices, matrix, x, y, radius - 0.5, 32, 0, clear, color);
         polygon(vertices, matrix, x, y, radius + 0.5, 32, 0, color, clear);

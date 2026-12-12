@@ -1,0 +1,37 @@
+{
+  "name": "开始",
+  "icon": "minecraft:compass",
+  "category": "blockspaceprogram:training",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)本章目标$(reset)$(br)准备第一次飞行。你需要这本手册和两端的 Sable 2.0.6。本章无需造船材料。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "确认环境",
+      "text": "进入一处开阔的创造模式世界。接下来在$(l:first_rocket)第一枚火箭$(/l)里取齐部件。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "查看按键",
+      "text": "到$(l:keybindings)按键总览$(/l)查操作。手册会显示你当前的按键。点物品名可跳到第一次用它的位置。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "出错了？",
+      "text": "$(l:faq_build#missing_book)其他玩家没有手册$(/l)$(br)确认两端装好 Patchouli。用书和铜锭各 1 个补领。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "出错了？",
+      "text": "$(l:faq_build#static_ship)飞船停在原地$(/l)$(br)缺少 Sable 时只能组装静态飞船。两端都要加装。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "维基",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/Home)维基首页$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AE%89%E8%A3%85)安装$(/l)"
+    }
+  ]
+}

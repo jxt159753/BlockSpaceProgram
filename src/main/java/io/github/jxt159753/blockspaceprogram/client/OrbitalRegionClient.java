@@ -19,6 +19,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -66,7 +67,7 @@ public final class OrbitalRegionClient {
                 } catch (IllegalArgumentException error) {
                     // A purely radial path has no representable conic to display.
                 }
-                flightOrbit = new FlightOrbit(contact.id(), altitude, periapsis);
+                flightOrbit = new FlightOrbit(contact.id(), body.id(), altitude, periapsis);
                 break;
             }
         }
@@ -99,7 +100,7 @@ public final class OrbitalRegionClient {
             double seconds = live.sample().seconds();
             double altitude = live.sample().state().position().distanceTo(system.bodyState(live.center(), seconds).position())
                     - radius;
-            return new FlightOrbit(id, altitude, orbit == null ? Double.NaN : orbit.elements().periapsis() - radius);
+            return new FlightOrbit(id, live.center(), altitude, orbit == null ? Double.NaN : orbit.elements().periapsis() - radius);
         }
         return level == contactsLevel && flightOrbit != null && flightOrbit.id().equals(id) ? flightOrbit : null;
     }
@@ -118,7 +119,7 @@ public final class OrbitalRegionClient {
         RENDERED_SHIPS.clear();
     }
 
-    record FlightOrbit(UUID id, double altitude, double periapsis) {}
+    record FlightOrbit(UUID id, ResourceLocation center, double altitude, double periapsis) {}
 
     @SubscribeEvent
     public static void renderContacts(RenderLevelStageEvent event) {

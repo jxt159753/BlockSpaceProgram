@@ -1,0 +1,132 @@
+{
+  "name": "两级火箭",
+  "icon": "blockspaceprogram:separation_interface",
+  "category": "blockspaceprogram:training",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)本章目标$(reset)$(br)搭一枚能抛下级再点燃上级的火箭。$(br2)准备发射台 1、储箱 7、燃烧室 2、喷管段 2、分离接口 1、座椅 1、扳手 1、作支撑的泥土 5 块。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "两级箭体",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/two_stage_layout.png"
+      ],
+      "border": true,
+      "text": "下级 4 块储箱，上级 3 块。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "放置发射台",
+      "text": "在四周开阔的平地放好发射台。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "垫高下级",
+      "text": "在台面正中垒 3 块泥土，给下级发动机和喷管净空留位。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "叠放下级储箱",
+      "text": "在垫块上叠 4 块方形储箱，保持一格宽。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "separator",
+      "title": "放置分离接口",
+      "text": "把$(l:two_stage#separator)$(bold)分离接口方块$(/l)$(reset)放在下级储箱顶面，红面朝上。分离面要切开整片接触区。还有方块绕过切口时，两级仍连在一起。$(br2)$(l:basics/delta_v)为什么？$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "垫高上级",
+      "text": "在分离器上垒 2 块泥土，给上级发动机留出两格。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "叠放上级储箱",
+      "text": "把剩下的 3 块方形储箱叠在上方垫块上。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "安装座椅",
+      "text": "把座椅装在上级储箱顶面，座椅上方留空。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "拆除垫块",
+      "text": "拆掉两处垫块，露出上下两列储箱的底面。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "安装燃烧室",
+      "text": "在两列储箱底面各装一个燃烧室。两个喷口都应朝下。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "安装喷管",
+      "text": "每个燃烧室底下各装一段喷管。下级喷管距台面一格，上级喷管贴着分离器。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "打开预览",
+      "text": "用扳手的「组装」模式对下级储箱按 $(k:key.use)。看两段、一片青色切口和 350 kg 燃料。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "核对第一级",
+      "text": "第 1 级只排下级点火。关闭自动级间段时，满油质量 686 kg，第 1 级推重比 5.95。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "核对第二级",
+      "text": "第 2 级排下级分离和上级点火。先让下级离开，给上级的排气让开位置。$(br2)$(l:basics/delta_v)为什么？$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "组装",
+      "text": "点「组装成飞船」。两段应成为一艘可驾驶的飞船。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "登船",
+      "text": "空手对船体按 $(k:key.use)。看第 1 级、全船油量 350 kg。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "起飞",
+      "text": "按住 $(k:key.blockspaceprogram.throttle_up)，加到约 40% 节流。火箭离台，垂直速度变正。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "下级收油",
+      "text": "上升几格后按 $(k:key.blockspaceprogram.cutoff)。节流为 0%，可先看清分离再给上级推力。$(br2)$(l:basics/delta_v)为什么？$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "分离下级",
+      "text": "按一次 $(k:key.jump)。下级脱开。进第 2 级后看燃料约 150 kg，上级喷口已露出。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "上级点火",
+      "text": "按 $(k:key.blockspaceprogram.throttle_up) 加推。看上级尾焰和下降的燃料读数。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "出错了？",
+      "text": "$(l:faq_build#separator_direction)红面朝向不对$(/l)$(br)普通放置时红面背离所贴方块。按住 $(k:key.sneak) 放置可反转。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "出错了？",
+      "text": "$(l:faq_build#bypassed_cut)切口变成橙色$(/l)$(br)切口两侧仍有方块相连。移开跨过切口的方块，重看青色切口。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "维基",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%88%86%E7%BA%A7%E4%B8%8E%E5%88%86%E7%A6%BB#%E7%85%A7%E7%9D%80%E6%90%AD%E4%B8%80%E6%9E%9A%E4%B8%A4%E7%BA%A7%E7%81%AB%E7%AE%AD)照着搭一枚两级火箭$(/l)"
+    }
+  ]
+}

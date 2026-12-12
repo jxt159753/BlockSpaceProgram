@@ -29,14 +29,14 @@ public final class NoseConeLayout {
         for (var marker : targets) {
             var support = new Cell(marker.x(), marker.y() - 1, marker.z());
             if (!structural.test(support)) {
-                matches.put(marker, new Match(fallback(marker, Issue.NO_SUPPORT), Set.of(support)));
+                matches.put(marker, new Match(fallback(marker, Issue.NO_SUPPORT), Set.of(support), Set.of()));
                 continue;
             }
             var layer = layers.get(support);
             if (layer == null) {
                 layer = findLayer(support, hasMarker, structural, connected, layers);
             }
-            matches.put(marker, new Match(layer.fit(marker), layer.dependencies));
+            matches.put(marker, new Match(layer.fit(marker), layer.dependencies, layer.cells));
         }
         return matches;
     }
@@ -63,6 +63,7 @@ public final class NoseConeLayout {
             }
         }
         layer.dependencies = Set.copyOf(layer.dependencies);
+        layer.cells = Set.copyOf(layer.cells);
         return layer;
     }
 
@@ -78,13 +79,14 @@ public final class NoseConeLayout {
 
     public record Fit(double x, int y, double z, double diameter, Issue issue) {}
 
-    public record Match(Fit fit, Set<Cell> dependencies) {}
+    public record Match(Fit fit, Set<Cell> dependencies, Set<Cell> layer) {}
 
     public enum Issue { NONE, NO_SUPPORT, IRREGULAR, OFF_CENTER, MULTIPLE }
 
     private static final class Layer {
         private int minX, maxX, minZ, maxZ, count, markers;
         private Set<Cell> dependencies = new HashSet<>();
+        private Set<Cell> cells = new HashSet<>();
 
         private Layer(Cell seed) {
             minX = maxX = seed.x();
@@ -92,6 +94,7 @@ public final class NoseConeLayout {
         }
 
         private void include(Cell cell, boolean hasMarker) {
+            cells.add(cell);
             minX = Math.min(minX, cell.x());
             maxX = Math.max(maxX, cell.x());
             minZ = Math.min(minZ, cell.z());

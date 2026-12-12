@@ -69,7 +69,7 @@ public final class BlueprintInsertion {
             RegistryAccess registries) {
         var result = AssemblyHullEditor.insert(current, settings, source.grid, placement.copies(), placement.blocks(), limit);
         if (result.error() != null) {
-            return Result.rejected(settings, result.error());
+            return Result.rejected(settings, result.diagnostics());
         }
         if (result.design().flightLayoutBytes(registries) > ShipDesign.MAX_FLIGHT_LAYOUT_BYTES) {
             return Result.rejected(settings, message("hull_layout_limit"));

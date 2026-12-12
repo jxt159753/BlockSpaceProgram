@@ -1,0 +1,95 @@
+{
+  "name": "造船与组装",
+  "icon": "blockspaceprogram:ship_assembler",
+  "category": "blockspaceprogram:troubleshooting",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "对照组装预览或动作栏提示找对应的问题。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "missing_book",
+      "title": "没有收到手册",
+      "text": "进存档后没有手册。$(br2)手册需要 Patchouli。同一存档只自动发放一次。$(br2)确认两端装了 Patchouli。用 1 本书和 1 枚铜锭补领，或从本模组的创造栏取用。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "static_ship",
+      "title": "飞船停在原地",
+      "text": "组装成功，但飞船始终停在原地。$(br2)缺少 Sable 时生成的是静态飞船。$(br2)在客户端和服务端都装上 Sable 2.0.6。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "no_seat",
+      "title": "组装预览找不到座位",
+      "text": "预览提示要加入指令舱座椅或无人控制核心。$(br2)收集到的船体缺少控制方块。$(br2)把座椅或核心接到船体上，再开预览。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "terrain",
+      "title": "组装算进了地面",
+      "text": "预览里出现额外方块。$(br2)未列入边界的模组地形可沿接触面连进船体。默认泥土、石头会留在原地。$(br2)断开接触面，或请管理员把方块加入船体边界标签。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "blocked_nozzle",
+      "title": "喷口被遮挡",
+      "text": "预览提示发动机喷口被遮挡。$(br2)排气方向上有方块。$(br2)拆掉垫块或调整燃烧室和喷管的朝向。上级喷口若由下级挡住，先分离再点火。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "blueprint_blocked",
+      "title": "蓝图不能发射",
+      "text": "发射台提示清空飞船占用空间。$(br2)已有方块和蓝图船体重叠。$(br2)按全船的高度和宽度腾空台面上方，再用保存好的蓝图右击。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "boarding",
+      "title": "够不到座椅",
+      "text": "座椅包在船里，右击时只开了门。$(br2)门或按钮先处理这次操作。$(br2)换一块普通外壁，空手使用它以进入最近的空座。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "separator_direction",
+      "title": "分离器朝向不对",
+      "text": "分离器红面朝向不对。$(br2)普通放置时红面背离所贴方块。$(br2)按住 $(k:key.sneak) 放置，让红面朝向所贴方块。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "ground_tank",
+      "title": "地面燃料罐没上船",
+      "text": "地面燃料罐只在地面储存流体。$(br2)组装会在罐边停下。$(br2)在船上安装燃料储箱或分离储箱，或在装配台中加入程序化储箱。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "bypassed_cut",
+      "title": "分离面是橙色",
+      "text": "预览提示分离面被旁路。$(br2)切口外仍有方块把两段连在一起。$(br2)已组装就先拆回，移走跨过切口的方块，再看青色分离面。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "shared_nozzles",
+      "title": "两台发动机共用喷管",
+      "text": "提示两个燃烧室共用一组喷管段。$(br2)相接的方盒喷管被当成同组。$(br2)把喷管组隔开，让每组各接一个燃烧室。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "square_nozzles",
+      "title": "方形喷管组装被拒",
+      "text": "方形喷口显示成方盒，组装被拒。$(br2)背后的燃烧室没有按方阵摆放。$(br2)2×2 背后铺四个同种燃烧室。3×3 背后放正中一个或铺九个同种燃烧室。喷口方向一致。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "dismantle_denied",
+      "title": "不能拆回方块",
+      "text": "扳手提示先着陆或某处放不下。$(br2)船未停稳，或附近整格位置都有阻挡。$(br2)先落地停稳，清理标出的方块，再用「拆回」在 3 秒内对同一艘船操作两次。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "维基",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98)常见问题$(/l)"
+    }
+  ]
+}

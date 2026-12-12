@@ -1,0 +1,37 @@
+{
+  "name": "Getting Started",
+  "icon": "minecraft:compass",
+  "category": "blockspaceprogram:training",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)Chapter goal$(reset)$(br)Set up your first flight. You need this guide and Sable 2.0.6 on the client and server. No building materials yet."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Check the world",
+      "text": "Start a Creative world with room to build, or join one. Gather the parts in $(l:first_rocket)Your First Rocket$(/l) next."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Check your keys",
+      "text": "Look up a control in $(l:keybindings)Key Bindings$(/l). The guide displays your current bindings. Linked item names take you to the first place you need the item."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stuck?",
+      "text": "$(l:faq_build#missing_book)A player has no guide$(/l)$(br)Check Patchouli on both ends. Craft a replacement with a book and a copper ingot."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stuck?",
+      "text": "$(l:faq_build#static_ship)The ship stays static$(/l)$(br)Without Sable the assembled ship is static. Install Sable on both ends."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/Home)Wiki home (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AE%89%E8%A3%85)Installation (Simplified Chinese)$(/l)"
+    }
+  ]
+}

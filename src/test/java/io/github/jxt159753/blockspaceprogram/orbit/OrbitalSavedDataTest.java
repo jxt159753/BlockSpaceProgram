@@ -1,25 +1,38 @@
 package io.github.jxt159753.blockspaceprogram.orbit;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.DoubleTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.Bootstrap;
 import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.storage.DimensionDataStorage;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.IOUtilities;
 import org.joml.Quaterniond;
+import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Rule;
 import org.junit.Test;
@@ -35,6 +48,12 @@ public class OrbitalSavedDataTest {
     @BeforeClass
     public static void detectGameVersion() {
         SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+    }
+
+    @Before
+    public void createDataDirectory() throws IOException {
+        worldData.newFolder("data");
     }
 
     @Test
@@ -71,6 +90,201 @@ public class OrbitalSavedDataTest {
         reopened.save();
         IOUtilities.waitUntilIOWorkerComplete();
         assertNull(openStorage().computeIfAbsent(FACTORY, OrbitalSavedData.STORAGE_ID).ship(id));
+    }
+
+    @Test
+    public void nearRadialShipRestoresItsPositionAfterReopeningWorldData() {
+        var storage = openStorage();
+        var data = new OrbitalSavedData(StarSystem.LEGACY, OrbitalSystem.legacy());
+        storage.set(OrbitalSavedData.STORAGE_ID, data);
+        data.advanceTicks(REGISTRIES, 840);
+        double now = data.orbitSeconds();
+        var moon = data.system().body(OrbitalSystem.MOON);
+        var direction = new Vec3(1, 2, 3).normalize();
+        var tangent = direction.cross(new Vec3(1, 0, 0)).normalize();
+
+        for (double horizontalSpeed : List.of(0.0, 0.001)) {
+            var relative = new OrbitalState(direction.scale(13_600), direction.scale(-12).add(tangent.scale(horizontalSpeed)));
+            var orbit = ShipOrbitHandoff.fitWithRadialFallback(moon, relative, now);
+            var id = UUID.randomUUID();
+            data.put(new OrbitingShip(id, orbit, new Quaterniond(), Vec3.ZERO, new CompoundTag()));
+            storage.save();
+            IOUtilities.waitUntilIOWorkerComplete();
+
+            var loaded = openStorage().computeIfAbsent(FACTORY, OrbitalSavedData.STORAGE_ID);
+            var restored = loaded.remove(id);
+            var state = loaded.system().relativeState(restored.orbit(), loaded.orbitSeconds());
+            assertEquals(0, state.position().distanceTo(relative.position()), 1);
+            assertEquals(0, state.velocity().distanceTo(relative.velocity()), 0.001);
+        }
+    }
+
+    @Test
+    public void recoversOtherShipsWhenIdIsMissing() throws IOException {
+        assertShipRecovery(ship -> ship.remove("id"));
+    }
+
+    @Test
+    public void recoversOtherShipsWhenOrientationIsInvalid() throws IOException {
+        assertShipRecovery(ship -> ship.getCompound("orientation").putDouble("x", Double.NaN));
+    }
+
+    @Test
+    public void recoversOtherShipsWhenCenterIsUnknown() throws IOException {
+        assertShipRecovery(ship -> ship.getCompound("orbit").putString("center", "blockspaceprogram:missing_body"));
+    }
+
+    @Test
+    public void recoversOtherShipsWhenLayoutIsInvalid() throws IOException {
+        assertShipRecovery(ship -> ship.getCompound("ship_data").put("Blueprint", new CompoundTag()));
+    }
+
+    private void assertShipRecovery(Consumer<CompoundTag> corrupt) throws IOException {
+        var profile = new StarSystem(StarSystem.Spacing.NEAR, StarSystem.Shape.NATURAL, 421, Map.of());
+        var system = profile.createSystem(CelestialBodyDefinition.builtIn());
+        var starSystem = profile.withOrbits(system);
+        var first = savedShip(new Orbit(OrbitalSystem.MOON,
+                OrbitElements.fromSemiMajorAxis(15_000, 0.02, 0.2, 0.1, 0, 1, 20)), 14.25, 83);
+        var last = savedShip(new Orbit(OrbitalSystem.MOTHER_PLANET,
+                OrbitElements.fromSemiMajorAxis(70_000, 0.04, 0, 0, 0, 0, 0)), 31.75, 127);
+
+        for (int index : List.of(0, 1)) {
+            var storage = openStorage();
+            var data = new OrbitalSavedData(starSystem, system);
+            storage.set(OrbitalSavedData.STORAGE_ID, data);
+            data.advanceTicks(REGISTRIES, 2_000);
+            data.put(first);
+            data.put(last);
+            storage.save();
+            IOUtilities.waitUntilIOWorkerComplete();
+
+            var root = NbtIo.readCompressed(orbitFile(), NbtAccounter.unlimitedHeap());
+            var entries = root.getCompound("data").getList("ships", Tag.TAG_COMPOUND);
+            assertEquals(2, entries.size());
+            var damaged = entries.getCompound(index);
+            var lostId = damaged.getUUID("id");
+            var survivor = first.id().equals(lostId) ? last : first;
+            corrupt.accept(damaged);
+            NbtIo.writeCompressed(root, orbitFile());
+
+            var reopened = openStorage();
+            var loaded = getOrCreate(reopened);
+            assertTrue(loaded.isDirty());
+            assertSurvivor(loaded, starSystem, survivor);
+            reopened.save();
+            IOUtilities.waitUntilIOWorkerComplete();
+
+            var restarted = getOrCreate(openStorage());
+            assertFalse(restarted.isDirty());
+            assertSurvivor(restarted, starSystem, survivor);
+            var advanced = restarted.advanceTicks(REGISTRIES, 21);
+            assertEquals(2_021, restarted.orbitTicks());
+            assertEquals(List.of(new OrbitalSavedData.ManeuverFailure(survivor.id(), null,
+                    OrbitalSavedData.ManeuverResult.INSUFFICIENT_FUEL, 0)), advanced.failures());
+        }
+    }
+
+    private static OrbitingShip savedShip(Orbit orbit, double fuel, double electric) {
+        var fuelAmounts = new ListTag();
+        fuelAmounts.add(DoubleTag.valueOf(fuel));
+        var electricAmounts = new ListTag();
+        electricAmounts.add(DoubleTag.valueOf(electric));
+        var resources = new CompoundTag();
+        resources.put("Fuel", fuelAmounts);
+        resources.put("Electric", electricAmounts);
+        return new OrbitingShip(UUID.randomUUID(), orbit, new Quaterniond().rotateXYZ(0.2, -0.7, 0.4),
+                new Vec3(0.11, -0.04, 0.23), resources, Optional.of(new ManeuverNode(101, new Vec3(30, 0, 0))));
+    }
+
+    private static void assertSurvivor(OrbitalSavedData data, StarSystem starSystem, OrbitingShip survivor) {
+        assertEquals(2_000, data.orbitTicks());
+        assertEquals(starSystem, data.starSystem());
+        assertEquals(starSystem.orbits().get(OrbitalSystem.MOON), data.system().body(OrbitalSystem.MOON).orbit().elements());
+        assertEquals(List.of(survivor), List.copyOf(data.ships()));
+    }
+
+    @Test
+    public void customSystemSurvivesRestartAndRecoversShipsIndividually() throws IOException {
+        var factory = OrbitalSavedData.factory(() -> StarSystem.LEGACY, CelestialBodyDefinitionTest::withTestMoon);
+        var storage = openStorage();
+        var path = worldData.getRoot().toPath();
+        var data = OrbitalSavedData.getOrCreate(storage, path, factory);
+        var orbit = new Orbit(CelestialBodyDefinitionTest.TEST_MOON,
+                OrbitElements.fromSemiMajorAxis(1_500, 0, 0, 0, 0, 0, 0));
+        var first = savedShip(orbit, 15, 20);
+        var second = savedShip(orbit, 25, 35);
+        data.put(first);
+        data.put(second);
+        data.advanceTicks(REGISTRIES, 80);
+        storage.save();
+        IOUtilities.waitUntilIOWorkerComplete();
+
+        var root = NbtIo.readCompressed(orbitFile(), NbtAccounter.unlimitedHeap());
+        var invalid = root.getCompound("data").getList("ships", Tag.TAG_COMPOUND).getCompound(0);
+        var survivor = first.id().equals(invalid.getUUID("id")) ? second : first;
+        invalid.remove("id");
+        NbtIo.writeCompressed(root, orbitFile());
+
+        var reopened = openStorage();
+        var recovered = OrbitalSavedData.getOrCreate(reopened, path, factory);
+        assertTrue(recovered.isDirty());
+        assertEquals(80, recovered.orbitTicks());
+        assertEquals(data.starSystem(), recovered.starSystem());
+        assertEquals(List.of(survivor), List.copyOf(recovered.ships()));
+        // Changing the factory on a resource reload must not replace a live system.
+        assertEquals(recovered, getOrCreate(reopened));
+        reopened.save();
+        IOUtilities.waitUntilIOWorkerComplete();
+        assertEquals(survivor, OrbitalSavedData.getOrCreate(openStorage(), path, factory).ship(survivor.id()));
+        assertTrue(getOrCreate(openStorage()).ships().isEmpty());
+    }
+
+    @Test
+    public void unreadableFileIsLeftInPlace() throws IOException {
+        Files.write(orbitFile(), new byte[] {0x1f, (byte) 0x8b});
+        assertOriginalFileIsPreserved();
+    }
+
+    @Test
+    public void missingDataPayloadIsLeftInPlace() throws IOException {
+        var root = new CompoundTag();
+        root.putString("data", "invalid");
+        NbtIo.writeCompressed(root, orbitFile());
+        assertOriginalFileIsPreserved();
+    }
+
+    @Test
+    public void malformedShipsListIsLeftInPlace() throws IOException {
+        var tag = savedOrbitData();
+        tag.putString("ships", "invalid");
+        var root = new CompoundTag();
+        root.put("data", tag);
+        NbtIo.writeCompressed(root, orbitFile());
+        assertOriginalFileIsPreserved();
+    }
+
+    private void assertOriginalFileIsPreserved() throws IOException {
+        byte[] original = Files.readAllBytes(orbitFile());
+        var storage = openStorage();
+        var failure = assertThrows(IllegalStateException.class, () -> getOrCreate(storage));
+        assertTrue(failure.getMessage().contains(orbitFile().toString()));
+        storage.save();
+        IOUtilities.waitUntilIOWorkerComplete();
+        assertArrayEquals(original, Files.readAllBytes(orbitFile()));
+    }
+
+    @Test
+    public void absentFileInInitializedWorldCreatesM3() {
+        var storage = openStorage();
+        var created = getOrCreate(storage);
+        assertTrue(created.isDirty());
+        assertEquals(StarSystem.LEGACY, created.starSystem());
+        assertEquals(0, created.orbitTicks());
+        storage.save();
+        IOUtilities.waitUntilIOWorkerComplete();
+        var loaded = getOrCreate(openStorage());
+        assertFalse(loaded.isDirty());
+        assertEquals(StarSystem.LEGACY, loaded.starSystem());
     }
 
     @Test
@@ -233,6 +447,14 @@ public class OrbitalSavedDataTest {
     }
 
     private DimensionDataStorage openStorage() {
-        return new DimensionDataStorage(worldData.getRoot(), DataFixers.getDataFixer(), REGISTRIES);
+        return new DimensionDataStorage(orbitFile().getParent().toFile(), DataFixers.getDataFixer(), REGISTRIES);
+    }
+
+    private OrbitalSavedData getOrCreate(DimensionDataStorage storage) {
+        return OrbitalSavedData.getOrCreate(storage, worldData.getRoot().toPath(), FACTORY);
+    }
+
+    private Path orbitFile() {
+        return worldData.getRoot().toPath().resolve("data").resolve(OrbitalSavedData.STORAGE_ID + ".dat");
     }
 }

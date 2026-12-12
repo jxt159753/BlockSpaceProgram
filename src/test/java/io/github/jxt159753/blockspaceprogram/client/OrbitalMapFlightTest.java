@@ -8,6 +8,9 @@ import static org.junit.Assert.assertTrue;
 import io.github.jxt159753.blockspaceprogram.orbit.CelestialBody;
 import io.github.jxt159753.blockspaceprogram.orbit.FlightTrajectory;
 import io.github.jxt159753.blockspaceprogram.orbit.ManeuverNode;
+import io.github.jxt159753.blockspaceprogram.orbit.Orbit;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitElements;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitVector;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapOrbits;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalPlanner;
@@ -83,6 +86,40 @@ public class OrbitalMapFlightTest {
         ClientOrbitalState.receiveTrajectory(Optional.of(sample));
         ClientOrbitalState.onDisconnect(new ClientPlayerNetworkEvent.LoggingOut(null, null, null));
         assertNull(ClientOrbitalState.liveShip());
+    }
+
+    @Test
+    public void circularOrbitMovesSmoothlyWithAClockAheadOfOrBehindTheSamples() {
+        var orbit = new Orbit(MOON.id(), new OrbitElements(13_000, 0, 0.3, 1, 0, 0.4, NOW));
+        for (double clockOffset : new double[] {-0.3, 0.3}) {
+            var marker = new OrbitalMapMarker(circularSample(orbit, NOW));
+            OrbitVector previous = null;
+            for (int frame = 0; frame <= 600; frame++) {
+                double frameSeconds = frame / 60.0;
+                double truth = NOW + frameSeconds;
+                double now = truth + clockOffset;
+                if (frame > 0 && frame % 12 == 0) {
+                    marker.retarget(circularSample(orbit, truth), now, frameSeconds);
+                }
+                var displayed = marker.position(now, frameSeconds);
+                assertEquals(0, displayed.subtract(absolutePosition(orbit, now)).length(), 1e-6);
+                if (previous != null) {
+                    double actualStep = absolutePosition(orbit, truth).subtract(absolutePosition(orbit, truth - 1 / 60.0)).length();
+                    assertTrue(displayed.subtract(previous).length() <= 1.5 * actualStep);
+                }
+                previous = displayed;
+            }
+        }
+    }
+
+    private static OrbitalMapMarker.Sample circularSample(Orbit orbit, double seconds) {
+        var trajectory = new FlightTrajectory(UUID.randomUUID(), MOON.id(), Math.round(seconds * 20),
+                SYSTEM.absoluteState(orbit, seconds));
+        return OrbitalMapShip.live(SYSTEM, MOON, trajectory).markerSample();
+    }
+
+    private static OrbitVector absolutePosition(Orbit orbit, double seconds) {
+        return OrbitalMapOrbits.vector(SYSTEM.absoluteState(orbit, seconds).position());
     }
 
     private static OrbitalMapShip live(CelestialBody body, OrbitalState relative) {

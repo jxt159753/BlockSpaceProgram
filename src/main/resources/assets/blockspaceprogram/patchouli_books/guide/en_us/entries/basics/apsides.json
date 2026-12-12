@@ -1,0 +1,48 @@
+{
+  "name": "Apsides and Burns",
+  "icon": "minecraft:filled_map",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Ap is $(bold)apoapsis$(reset), the farthest point. Pe is $(bold)periapsis$(reset), the closest. A $(bold)prograde$(reset) burn points along your motion. At Ap it lifts Pe across the orbit. At Pe it lifts Ap. A $(bold)retrograde$(reset) burn points backward and lowers the opposite side."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Raise the Far Side",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/basics/apsides.png"
+      ],
+      "border": true,
+      "text": "Burn prograde at Pe. The gold path moves the cyan orbit’s Ap farther out."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Purple is $(bold)normal$(reset) and $(bold)anti-normal$(reset), out of the orbital plane. Cyan is $(bold)radial out$(reset) and $(bold)radial in$(reset), across your motion within the plane. Radial burns turn the orbit within its plane. Green is prograde and retrograde."
+    },
+    {
+      "type": "patchouli:image",
+      "title": "Six Burn Directions",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/basics/burn-directions.png"
+      ],
+      "border": true,
+      "text": "Purple leaves the plane. Green and cyan lie within it."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Add 20 m/s prograde to a 6 km circular orbit. The far side rises to about 13.8 km while the burn point stays at 6 km.$(br2)On a slightly oval track, which reading changes depends on where you burn."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Do the Math",
+      "text": "Velocity after the burn = old velocity + the node’s Δv vector.$(br2)Position stays the same at the instant of the burn. The map redraws the orbit using the new velocity."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Try It In Game",
+      "text": "On a slightly oval orbit, add a $(l:map_nodes)node$(/l) at Pe and enter +20 m/s prograde. Read Ap under After burn. Delete that node and try at Ap. Now Pe rises. Use the forecasts for both.$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E8%BF%9C%E7%82%B9%E8%BF%91%E7%82%B9%E5%92%8C%E7%82%B9%E7%81%AB%E6%96%B9%E5%90%91)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
@@ -22,7 +23,7 @@ import org.joml.Vector3dc;
 /** Properties fixed when a hull node is assembled, in its local block coordinates. */
 public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, InertiaTensor inertia, Set<PartType> types,
         List<PartEngine> engines, List<PartParachute> parachutes, List<PartRcsThruster> rcs,
-        List<PartLandingLeg> landingLegs, List<PartSolarPanel> solarPanels) {
+        List<PartLandingLeg> landingLegs, List<PartSolarPanel> solarPanels, List<HullDockingPort> dockingPorts) {
     public static final Codec<PartSummary> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             BlockPartProperties.CODEC.fieldOf("properties").forGetter(PartSummary::properties),
             Vec3.CODEC.fieldOf("center_of_mass").forGetter(PartSummary::centerOfMass),
@@ -33,7 +34,8 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
             PartParachute.CODEC.listOf().optionalFieldOf("parachutes", List.of()).forGetter(PartSummary::parachutes),
             PartRcsThruster.CODEC.listOf().optionalFieldOf("rcs", List.of()).forGetter(PartSummary::rcs),
             PartLandingLeg.CODEC.listOf().optionalFieldOf("landing_legs", List.of()).forGetter(PartSummary::landingLegs),
-            PartSolarPanel.CODEC.listOf().optionalFieldOf("solar_panels", List.of()).forGetter(PartSummary::solarPanels)
+            PartSolarPanel.CODEC.listOf().optionalFieldOf("solar_panels", List.of()).forGetter(PartSummary::solarPanels),
+            HullDockingPort.CODEC.listOf().optionalFieldOf("docking_ports", List.of()).forGetter(PartSummary::dockingPorts)
     ).apply(instance, PartSummary::new));
 
     public PartSummary {
@@ -43,15 +45,26 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
         rcs = List.copyOf(rcs);
         landingLegs = List.copyOf(landingLegs);
         solarPanels = List.copyOf(solarPanels);
+        dockingPorts = List.copyOf(dockingPorts);
     }
 
     /** Hull collision resistance is read per block when the flight state is built. */
     public static Optional<PartSummary> calculateHull(List<HullBlock> blocks) {
-        return calculateHull(blocks, PartRcsThruster::lookup);
+        return calculateHull(blocks, rejected -> {});
+    }
+
+    public static Optional<PartSummary> calculateHull(List<HullBlock> blocks, Consumer<DockingRingLayout.Rejected> rejected) {
+        return calculateHull(blocks, PartRcsThruster::lookup, rejected);
     }
 
     static Optional<PartSummary> calculateHull(List<HullBlock> blocks,
             Function<BlockState, PartRcsThruster.Performance> rcsProfiles) {
+        return calculateHull(blocks, rcsProfiles, rejected -> {});
+    }
+
+    private static Optional<PartSummary> calculateHull(List<HullBlock> blocks,
+            Function<BlockState, PartRcsThruster.Performance> rcsProfiles,
+            Consumer<DockingRingLayout.Rejected> rejected) {
         var materialProperties = new HashMap<BlockState, BlockPartProperties>();
         List<BlockPartProperties> contributions = blocks.stream()
                 .map(block -> materialProperties.computeIfAbsent(block.state(), BlockPartProperties::get)).toList();
@@ -152,7 +165,8 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
         return Optional.of(new PartSummary(properties, center, new InertiaTensor(xx, yy, zz, xy, xz, yz),
                 PartType.classify(blocks.stream().map(HullBlock::state).toList(), !engines.isEmpty(),
                         !parachutes.isEmpty(), fuelCapacity.values().stream().anyMatch(capacity -> capacity > 0)),
-                engines, parachutes, rcs, PartLandingLeg.bake(blocks), PartSolarPanel.collect(blocks)));
+                engines, parachutes, rcs, PartLandingLeg.bake(blocks), PartSolarPanel.collect(blocks),
+                HullDockingPort.bake(blocks, rejected)));
     }
 
     static boolean finite(double... values) {
@@ -185,7 +199,9 @@ public record PartSummary(BlockPartProperties properties, Vec3 centerOfMass, Ine
                         rotation.rotate(leg.down()), rotation.rotate(leg.facing()), leg.performance())).toList(),
                 solarPanels.stream().map(panel -> new PartSolarPanel(rotate(axes, panel.root()),
                         rotation.rotate(panel.facing()), rotation.rotate(PartSolarPanel.positive(panel.axis())).getAxis(),
-                        panel.performance())).toList());
+                        panel.performance())).toList(),
+                dockingPorts.stream().map(port -> new HullDockingPort(rotate(axes, port.center()),
+                        rotation.rotate(port.normal()), rotation.rotate(port.tangent()), port.size(), port.hollow())).toList());
     }
 
     private static PartEngine.Outlet rotate(Matrix3d axes, OctahedralGroup rotation, PartEngine.Outlet outlet) {

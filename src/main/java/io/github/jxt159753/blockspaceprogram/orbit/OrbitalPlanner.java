@@ -1,5 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.orbit;
 
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Burn;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Conic;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -17,8 +19,73 @@ public final class OrbitalPlanner {
     private static final double MAX_TRANSFER_ECCENTRICITY = 0.1;
     private static final int WINDOW_SAMPLES = 96;
     private static final double PHASE_TOLERANCE = 1e-10;
+    private static final int ENCOUNTER_STEPS = 32;
+    private static final double CIRCULARIZATION_TOLERANCE = 1;
 
     private OrbitalPlanner() {}
+
+    /** Set the apsis on the other side of the node radius using a burn along the current velocity. */
+    public static AltitudePlan targetApsis(Conic<?> before, double seconds, double targetRadius, double mu, double soi) {
+        var failure = radiusFailure(targetRadius, before.surfaceRadius(), soi);
+        if (failure != null) {
+            return new AltitudePlan(null, failure);
+        }
+        var state = before.relative(seconds);
+        double radius = state.position().length();
+        if (Math.abs(targetRadius - radius) <= CIRCULARIZATION_TOLERANCE) {
+            return circularize(before, seconds, mu, soi);
+        }
+
+        // Equate specific energy at the node and at the requested apsis, using h/r for speed at the apsis.
+        // A burn along the velocity scales both speed and angular momentum by the same factor.
+        double radiusRatio = radius / targetRadius;
+        double radiusDifference = (targetRadius - radius) / targetRadius;
+        double scaledRadial = radiusRatio * state.position().normalize().dot(state.velocity().normalize());
+        double denominator = radiusDifference * (1 + radiusRatio) + scaledRadial * scaledRadial;
+        double speedSquared = 2 * (mu / radius) * radiusDifference / denominator;
+        if (!(speedSquared > 0)) {
+            return new AltitudePlan(null, AltitudeFailure.UNREACHABLE);
+        }
+        return altitudePlan(seconds, new OrbitVector(Math.sqrt(speedSquared) - state.velocity().length(), 0, 0));
+    }
+
+    /** Fit a circle at the node radius using the closest circular velocity in the current orbital plane. */
+    public static AltitudePlan circularize(Conic<?> before, double seconds, double mu, double soi) {
+        var state = before.relative(seconds);
+        double radius = state.position().length();
+        var failure = radiusFailure(radius, before.surfaceRadius(), soi);
+        if (failure != null) {
+            return new AltitudePlan(null, failure);
+        }
+        var frame = ManeuverFrame.from(state.position(), state.velocity());
+        var tangent = frame.normal().cross(state.position().scale(1 / radius));
+        var change = tangent.scale(Math.sqrt(mu / radius)).subtract(state.velocity());
+        return altitudePlan(seconds, new OrbitVector(change.dot(frame.prograde()), change.dot(frame.normal()),
+                change.dot(frame.radialOut())));
+    }
+
+    @Nullable
+    private static AltitudeFailure radiusFailure(double radius, double surfaceRadius, double soi) {
+        if (!Double.isFinite(radius)) {
+            return AltitudeFailure.UNREACHABLE;
+        }
+        if (radius < surfaceRadius) {
+            return AltitudeFailure.BELOW_SURFACE;
+        }
+        return radius > soi ? AltitudeFailure.OUTSIDE_SOI : null;
+    }
+
+    private static AltitudePlan altitudePlan(double seconds, OrbitVector deltaV) {
+        double limit = ManeuverNode.MAX_COMPONENT;
+        if (!(Math.abs(deltaV.x()) <= limit && Math.abs(deltaV.y()) <= limit && Math.abs(deltaV.z()) <= limit)) {
+            return new AltitudePlan(null, AltitudeFailure.DELTA_V_LIMIT);
+        }
+        return new AltitudePlan(new Burn(seconds, deltaV), null);
+    }
+
+    public enum AltitudeFailure { BELOW_SURFACE, OUTSIDE_SOI, DELTA_V_LIMIT, UNREACHABLE }
+
+    public record AltitudePlan(@Nullable Burn burn, @Nullable AltitudeFailure failure) {}
 
     /** Angle between the directed orbit normals, or NaN for orbits around different bodies. */
     public static double relativeInclination(Orbit from, Orbit target) {
@@ -104,34 +171,119 @@ public final class OrbitalPlanner {
             return null;
         }
         double mu = system.body(from.center()).gravitationalParameter();
-        double sourcePeriod = from.elements().period(mu);
-        double sourceRate = TAU / sourcePeriod;
-        double targetRate = TAU / target.elements().period(mu);
-        double drift = targetRate - sourceRate;
-        double synodicPeriod = TAU / Math.abs(drift);
-        if (!Double.isFinite(synodicPeriod)) {
+        var geometry = new TransferGeometry(from.elements(), target.elements(), mu, normal(from.elements()),
+                normal(target.elements()), target.elements().periapsisDirection());
+        double departure = transferDeparture(geometry, Math.max(earliest, from.elements().epochSeconds()), 0);
+        if (!Double.isFinite(departure)) {
+            return null;
+        }
+        return new TransferWindow(phase(system, from, target, now), phase(system, from, target, departure),
+                new ManeuverNode(departure, new Vec3(geometry.arc(departure, 0).deltaV(), 0, 0)));
+    }
+
+    /** Aim the half-turn inward and solve for the periapsis of the conic after entering the target's SOI. */
+    @Nullable
+    public static TransferWindow hohmann(OrbitalSystem system, Orbit from, CelestialBody target, double periapsis,
+                                         double now, double earliest) {
+        var targetOrbit = target.orbit();
+        if (targetOrbit == null || transferEligibility(from, targetOrbit) != TransferEligibility.AVAILABLE) {
+            return null;
+        }
+        double soi = system.sphereOfInfluence(target.id());
+        if (!(periapsis > target.radius() && periapsis < soi)) {
             return null;
         }
 
+        double mu = system.body(from.center()).gravitationalParameter();
+        var geometry = new TransferGeometry(from.elements(), targetOrbit.elements(), mu, normal(from.elements()),
+                normal(targetOrbit.elements()), targetOrbit.elements().periapsisDirection());
         double start = Math.max(earliest, from.elements().epochSeconds());
-        var geometry = new TransferGeometry(from.elements(), target.elements(), mu, normal(from.elements()),
-                normal(target.elements()), target.elements().periapsisDirection());
-        double initialAnomaly = geometry.targetAnomaly(from.elements().stateAt(mu, start).position());
-        double initialPhase = targetRate * (target.elements().timeAtTrueAnomaly(mu, initialAnomaly, start) - start);
+        var node = encounterNode(system, from, target, geometry, periapsis, now, start);
+        if (node == null) {
+            double first = transferDeparture(geometry, start, 0);
+            double last = transferDeparture(geometry, start, soi);
+            // A change of aim can push a departure before the lead time, wrapping it to the next window.
+            // If bisection crossed that discontinuity, solve again with the earlier window excluded.
+            if (Math.abs(last - first) > from.elements().period(mu) / 2) {
+                node = encounterNode(system, from, target, geometry, periapsis, now, (first + last) / 2);
+            }
+        }
+        return node == null ? null : new TransferWindow(phase(system, from, targetOrbit, now),
+                phase(system, from, targetOrbit, node.seconds()), node);
+    }
+
+    @Nullable
+    private static ManeuverNode encounterNode(OrbitalSystem system, Orbit from, CelestialBody target,
+                                               TransferGeometry geometry, double periapsis, double now, double start) {
+        double tolerance = Math.min(1, (periapsis - target.radius()) * 0.001);
+        double low = 0;
+        double high = system.sphereOfInfluence(target.id());
+        for (int step = 0; step < ENCOUNTER_STEPS; step++) {
+            double inward = (low + high) / 2;
+            double departure = transferDeparture(geometry, start, inward);
+            if (!Double.isFinite(departure)) {
+                return null;
+            }
+            var node = new ManeuverNode(departure, new Vec3(geometry.arc(departure, inward).deltaV(), 0, 0));
+            var transfer = node.apply(system, from);
+            var patch = system.nextPatch(transfer, departure, departure + transfer.elements().period(geometry.mu()));
+            if (patch == null || !patch.center().equals(target.id())) {
+                high = inward;
+                continue;
+            }
+
+            // The sign keeps a retrograde pass on the low side of the prograde solution.
+            double radius = patch.elements().periapsis();
+            double achieved = normal(patch.elements()).dot(geometry.targetNormal()) > 0 ? radius : -radius;
+            if (Math.abs(achieved - periapsis) <= tolerance) {
+                var track = OrbitalMapForecast.calculate(new OrbitalMapOrbits(system, from), false,
+                        OrbitalMapOrbits.maneuver(node), null, now).preview();
+                var pe = track == null ? null : track.markers().stream().filter(marker ->
+                        marker.kind() == OrbitalMapForecast.Kind.PERIAPSIS && marker.body().equals(target.id()))
+                        .findFirst().orElse(null);
+                if (pe == null || Math.abs(pe.altitude() + target.radius() - periapsis) > tolerance) {
+                    return null;
+                }
+                var relative = track.legs().get(pe.leg()).conic().relative(pe.seconds());
+                var radial = OrbitalMapOrbits.vector(geometry.target().stateAt(geometry.mu(), pe.seconds()).position());
+                if (relative.position().dot(radial) >= 0
+                        || relative.position().cross(relative.velocity()).dot(OrbitalMapOrbits.vector(geometry.targetNormal())) <= 0) {
+                    return null;
+                }
+                return node;
+            }
+            if (achieved < periapsis) {
+                low = inward;
+            } else {
+                high = inward;
+            }
+        }
+        return null;
+    }
+
+    private static double transferDeparture(TransferGeometry geometry, double start, double inward) {
+        var source = geometry.source();
+        var target = geometry.target();
+        double mu = geometry.mu();
+        double sourcePeriod = source.period(mu);
+        double sourceRate = TAU / sourcePeriod;
+        double targetRate = TAU / target.period(mu);
+        double drift = targetRate - sourceRate;
+        double synodicPeriod = TAU / Math.abs(drift);
+        if (!Double.isFinite(synodicPeriod)) {
+            return Double.NaN;
+        }
+
+        double initialAnomaly = geometry.targetAnomaly(source.stateAt(mu, start).position());
+        double initialPhase = targetRate * (target.timeAtTrueAnomaly(mu, initialAnomaly, start) - start);
         DoubleUnaryOperator phaseError = offset -> {
-            var arc = geometry.arc(start + offset);
-            double arrivalPhase = targetRate * (target.elements().timeAtTrueAnomaly(mu, arc.targetAnomaly(), start) - start);
+            var arc = geometry.arc(start + offset, inward);
+            double arrivalPhase = targetRate * (target.timeAtTrueAnomaly(mu, arc.targetAnomaly(), start) - start);
             // The opposition direction advances with the source. Unwrap its small periodic correction around that motion.
             double correction = Math.IEEEremainder(arrivalPhase - initialPhase - sourceRate * offset, TAU);
             return drift * offset + targetRate * arc.flightSeconds() - initialPhase - correction;
         };
-        double delay = firstWindow(phaseError, synodicPeriod, sourcePeriod, drift);
-        if (!Double.isFinite(delay)) {
-            return null;
-        }
-        double departure = start + delay;
-        return new TransferWindow(phase(system, from, target, now), phase(system, from, target, departure),
-                new ManeuverNode(departure, new Vec3(geometry.arc(departure).deltaV(), 0, 0)));
+        return start + firstWindow(phaseError, synodicPeriod, sourcePeriod, drift);
     }
 
     @Nullable
@@ -250,11 +402,11 @@ public final class OrbitalPlanner {
             return angle(targetPeriapsis, arrival, targetNormal);
         }
 
-        TransferArc arc(double seconds) {
+        TransferArc arc(double seconds, double inward) {
             var before = source.stateAt(mu, seconds);
             double targetAnomaly = targetAnomaly(before.position());
             double departureRadius = before.position().length();
-            double arrivalRadius = target.semiLatusRectum() / (1 + target.eccentricity() * Math.cos(targetAnomaly));
+            double arrivalRadius = target.semiLatusRectum() / (1 + target.eccentricity() * Math.cos(targetAnomaly)) - inward;
             // Opposite radii sum to 2/p in inverse radius. The burn scales the entire velocity and thus angular momentum.
             double parameter = 2 * departureRadius / (1 + departureRadius / arrivalRadius);
             double speedFactor = Math.sqrt(parameter / source.semiLatusRectum());

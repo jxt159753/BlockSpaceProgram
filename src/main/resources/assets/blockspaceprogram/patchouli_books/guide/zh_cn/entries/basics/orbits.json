@@ -1,0 +1,35 @@
+{
+  "name": "轨道是什么",
+  "icon": "minecraft:snowball",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "从高处横着抛出方块，越快就落得越远。飞得够快时，地面在下方弯走的速度刚好跟得上下落，飞船能一直绕行。这条路线就是$(bold)轨道$(reset)。$(br2)母星上升越过 6 km 会切到轨道空间。要一直绕行，青线须闭合，且近点高于 5 km。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "落向弯曲的地面",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/basics/projectile-orbit.png"
+      ],
+      "border": true,
+      "text": "从同一处侧向出发。内侧两条先碰到地面。外圈首尾相接。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "本模组的天体很小，入轨速度也小。$(br2)母星半径 60 km。海拔 6 km 的$(bold)圆轨道$(reset)约 731 m/s，一圈约 9.5 min。$(br2)卫星半径 12 km。海拔 1.5 km 的圆轨道约 131 m/s，一圈约 10.8 min。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "算一算",
+      "text": "圆轨道速度 v = √(μ ÷ r)。$(br)周期 T = 2πr ÷ v。$(br2)r 是天体半径加海拔。母星 μ 为 3.528 × 10¹⁰ m³/s²，卫星为 2.304 × 10⁸ m³/s²。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "在游戏里试试",
+      "text": "从接近 6 km 的闭合轨道看$(l:flight_instruments)速度$(/l)，应约 730 m/s。在略扁的轨道上，用$(l:map_view)地图$(/l)读相邻 Ap、Pe 的倒计时。差约半圈。单人还可以用$(l:map_targets_warp)跳转$(/l)。$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E8%BD%A8%E9%81%93%E6%98%AF%E4%BB%80%E4%B9%88)维基 · 轨道是什么$(/l)"
+    }
+  ]
+}

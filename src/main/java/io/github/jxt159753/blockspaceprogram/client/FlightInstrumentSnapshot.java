@@ -10,19 +10,25 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.Attitude
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.LandingLegStatus;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.ThrottleMode;
 import io.github.jxt159753.blockspaceprogram.assembly.SolarPanelDeployment;
+import io.github.jxt159753.blockspaceprogram.orbit.ApsisTimes;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
+import org.joml.Vector3d;
 
-record FlightInstrumentSnapshot(ShipAttitudeHud.TrackingFrame tracking, boolean orbital, double altitude,
-                                @Nullable OrbitalMapShip.Apsides apsides, Resources resources, Status status,
-                                @Nullable Pilot pilot, @Nullable ClientRendezvous.HudReading rendezvous) {
+record FlightInstrumentSnapshot(ShipAttitudeHud.TrackingFrame tracking, Navigation navigation, Resources resources, Status status,
+                                @Nullable Pilot pilot, @Nullable ClientRendezvous.HudReading rendezvous,
+                                @Nullable FlightStagingReadouts staging) {
     static FlightInstrumentSnapshot capture(AssembledShipEntity ship, ClientLevel level, boolean isPilot, float partialTick) {
         var tracking = ShipAttitudeHud.trackingFrame(level, ship, partialTick);
         var design = ship.design();
-        var resources = new Resources(ship.throttle() / 100.0,
-                design == null ? Double.NaN : FlightInstrumentReadouts.fraction(ship.fuel(), design.fuelCapacity()),
+        var staging = FlightStagingReadouts.capture(ship, level);
+        double fuel = staging != null && Double.isFinite(staging.fuelFraction()) ? staging.fuelFraction()
+                : design == null ? Double.NaN : FlightInstrumentReadouts.fraction(ship.fuel(), design.fuelCapacity());
+        var resources = new Resources(ship.throttle() / 100.0, fuel,
                 design == null ? Double.NaN : FlightInstrumentReadouts.fraction(ship.electric(), design.electricCapacity(ship.damagedParts())),
                 ship.netPower());
         var panels = design == null ? null : SableSolarPanelRenderer.visuals(ship, design, partialTick);
@@ -31,25 +37,39 @@ record FlightInstrumentSnapshot(ShipAttitudeHud.TrackingFrame tracking, boolean 
                 Parachutes.from(ship.parachuteStates()),
                 panels == null ? null : panels.status(ship.damagedParts(), SableSolarPanelRenderer.time()),
                 !ship.brokenSolarPanels().isEmpty(), engineCount(ship, design));
-        var pilot = isPilot ? pilot(ship, partialTick) : null;
         var rendezvous = ClientRendezvous.hudReading(ship, partialTick);
+        var pilot = isPilot ? pilot(ship, rendezvous == null ? null : rendezvous.target(), partialTick) : null;
         boolean orbital = level.dimension().equals(BlockSpaceProgram.ORBITAL_SPACE);
-        return new FlightInstrumentSnapshot(tracking, orbital, altitude(ship, level, orbital, partialTick),
-                apsides(ship), resources, status, pilot, rendezvous);
+        boolean celestialSurface = !orbital && (PlanetFlightProperties.clientIn(level.dimension().location()) != null
+                || ClientOrbitalState.system().bodyInDimension(level.dimension().location()) != null);
+        var navigation = new Navigation(orbital, altitude(ship, level, orbital, partialTick),
+                celestialSurface ? tracking.horizontalSpeed() : Double.NaN,
+                celestialSurface ? SableShipCamera.heightAboveGround(level, ship, partialTick) : Double.NaN,
+                FlightAcceleration.read(ship), ship.relativeAirDensity() > 0 ? ship.dynamicPressure() / 1000.0 : Double.NaN,
+                orbitReadings(ship, partialTick));
+        return new FlightInstrumentSnapshot(tracking, navigation, resources, status, pilot, rendezvous, staging);
     }
 
     FlightInstrumentSnapshot withMotion(ShipAttitudeHud.TrackingFrame frame, boolean inOrbit, double altitude,
             Quaterniondc orientation) {
-        var movingPilot = pilot == null ? null : new Pilot(pilot.mode(), pilot.reference(), orientation,
+        var movingPilot = pilot == null ? null : new Pilot(pilot.mode(), pilot.reference(), orientation, pilot.dockingDirection(),
                 pilot.maneuver() == null ? null : pilot.maneuver().withOrientation(orientation));
-        return new FlightInstrumentSnapshot(frame, inOrbit, altitude, apsides, resources, status, movingPilot, rendezvous);
+        var motion = new Navigation(inOrbit, altitude, inOrbit ? Double.NaN : frame.horizontalSpeed(), Double.NaN,
+                navigation.acceleration(), inOrbit ? Double.NaN : navigation.dynamicPressure(), navigation.orbit());
+        return new FlightInstrumentSnapshot(frame, motion, resources, status, movingPilot, rendezvous, staging);
     }
 
-    private static Pilot pilot(AssembledShipEntity ship, float partialTick) {
+    private static Pilot pilot(AssembledShipEntity ship, @Nullable ClientRendezvous.Reading target, float partialTick) {
         var orientation = SableShipCamera.pilotOrientation(ship, partialTick);
         int node = ship.controlReference();
         var reference = node < 0 ? null : ShipPanelScreen.nodeName(ship.design(), node);
-        return new Pilot(ship.attitudeMode(), reference, orientation, ClientManeuver.hudReading(ship, partialTick, orientation));
+        var mode = ship.attitudeMode();
+        Vec3 dockingDirection = null;
+        if (mode == AttitudeMode.ALIGN_DOCKING_PORT && target != null && target.docking() != null) {
+            var nose = target.docking().ownHeading().mul(ship.pilotToShipRotation(), new Quaterniond()).transformPositiveY(new Vector3d());
+            dockingDirection = new Vec3(nose.x, nose.y, nose.z);
+        }
+        return new Pilot(mode, reference, orientation, dockingDirection, ClientManeuver.hudReading(ship, partialTick, orientation));
     }
 
     static double altitude(AssembledShipEntity ship, ClientLevel level, boolean orbital, float partialTick) {
@@ -57,12 +77,11 @@ record FlightInstrumentSnapshot(ShipAttitudeHud.TrackingFrame tracking, boolean 
             var orbit = OrbitalRegionClient.flightOrbit(level, ship.getUUID());
             return orbit == null ? Double.NaN : orbit.altitude();
         }
-        var live = ClientOrbitalState.liveShip();
+        var live = liveShip(ship);
         var sample = live == null ? null : live.sample();
         var system = ClientOrbitalState.system();
         var body = system.bodyInDimension(level.dimension().location());
-        if (sample != null && sample.ship().equals(ship.getUUID())
-                && body != null && sample.center().equals(body.id())) {
+        if (sample != null && body != null && sample.center().equals(body.id())) {
             // The trajectory was sampled at the center of mass, before camera interpolation.
             var center = system.bodyState(sample.center(), sample.seconds()).position();
             return sample.state().position().distanceTo(center) - body.radius();
@@ -72,10 +91,23 @@ record FlightInstrumentSnapshot(ShipAttitudeHud.TrackingFrame tracking, boolean 
         return center == null ? Double.NaN : center.y - (planet == null ? 0 : planet.seaLevel());
     }
 
-    private static @Nullable OrbitalMapShip.Apsides apsides(AssembledShipEntity ship) {
+    static @Nullable OrbitalMapShip liveShip(AssembledShipEntity ship) {
         var live = ClientOrbitalState.liveShip();
-        return live == null || !live.sample().ship().equals(ship.getUUID()) ? null
-                : live.apsides(ClientOrbitalState.system().body(live.center()).radius());
+        return live != null && live.sample() != null && live.sample().ship().equals(ship.getUUID()) ? live : null;
+    }
+
+    private static @Nullable OrbitReadings orbitReadings(AssembledShipEntity ship, float partialTick) {
+        var live = liveShip(ship);
+        var orbit = live == null ? null : live.orbit();
+        if (orbit == null) {
+            return null;
+        }
+        var body = ClientOrbitalState.system().body(orbit.center());
+        var elements = orbit.elements();
+        double mu = body.gravitationalParameter();
+        double now = Math.max(live.sample().seconds(), ClientOrbitalState.orbitSeconds(partialTick));
+        return new OrbitReadings(elements.apoapsis() - body.radius(), elements.periapsis() - body.radius(), ApsisTimes.from(elements, mu, now),
+                elements.inclination(), elements.period(mu));
     }
 
     private static @Nullable String engineCount(AssembledShipEntity ship, @Nullable ShipDesign design) {
@@ -101,11 +133,16 @@ record FlightInstrumentSnapshot(ShipAttitudeHud.TrackingFrame tracking, boolean 
 
     record Resources(double throttle, double fuel, double electric, double netPower) {}
 
+    record Navigation(boolean orbital, double altitude, double horizontalSpeed, double heightAboveGround,
+                      double acceleration, double dynamicPressure, @Nullable OrbitReadings orbit) {}
+
+    record OrbitReadings(double apoapsis, double periapsis, ApsisTimes times, double inclination, double period) {}
+
     record Status(ThrottleMode throttleMode, boolean engines, boolean rcs, int stage, float heat, int damaged,
                   @Nullable LandingLegStatus legs, @Nullable Parachutes parachutes,
                   @Nullable SolarPanelDeployment.Status solarPanels, boolean brokenSolarPanels, @Nullable String engineCount) {}
 
-    record Pilot(AttitudeMode mode, @Nullable Component reference, @Nullable Quaterniondc orientation,
+    record Pilot(AttitudeMode mode, @Nullable Component reference, @Nullable Quaterniondc orientation, @Nullable Vec3 dockingDirection,
                  @Nullable ClientManeuver.HudReading maneuver) {}
 
     record Parachutes(Phase fastest, boolean mixed) {

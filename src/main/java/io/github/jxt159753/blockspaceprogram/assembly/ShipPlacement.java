@@ -1,17 +1,23 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import com.mojang.math.OctahedralGroup;
+import io.github.jxt159753.blockspaceprogram.assembly.HullAssembly.HullBlockView;
+import io.github.jxt159753.blockspaceprogram.assembly.HullAssembly.HullContact;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Endpoint;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Link;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
+import io.github.jxt159753.blockspaceprogram.part.FairingBaseBlock;
 import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
+import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.ToIntFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -161,18 +167,27 @@ public final class ShipPlacement {
             candidates.add(Node.placed(part, pose));
             blocks.add(BlockPos.containing(rotateAround(spin, axis, center)));
         }
-        if (partCount + candidates.size() > ShipDesign.MAX_PARTS) {
+        if (design.nodes().size() + candidates.size() > ShipDesign.MAX_ASSEMBLY_NODES
+                || partCount + candidates.size() > ShipDesign.MAX_PARTS) {
             return rejected(design, "part_limit", candidates);
         }
 
-        boolean separable = surfaceSeparator(marker(part, request.partMarker()));
+        int separator = surfaceSeparator(marker(part, request.partMarker())) ? request.partMarker() : -1;
         var nodes = new ArrayList<>(design.nodes());
         var links = new ArrayList<>(design.links());
+        ToIntFunction<BlockPos> owner = cell -> hullNodeAt(design.nodes(), cell);
+        var view = new HullBlockView(cell -> {
+            int index = owner.applyAsInt(cell);
+            if (index < 0) {
+                return null;
+            }
+            var hull = design.nodes().get(index);
+            return hull.hull().at(cell.subtract(hull.hullOrigin())).state();
+        });
         for (int copy = 0; copy < candidates.size(); copy++) {
             Node candidate = candidates.get(copy);
             BlockPos cell = blocks.get(copy);
-            int targetIndex = hullNodeAt(design.nodes(), cell);
-            if (targetIndex < 0) {
+            if (owner.applyAsInt(cell) < 0) {
                 return rejected(design, "world_symmetry_fit", candidates);
             }
             Direction normal = candidate.pose().rotation().rotate(source.normal()).getOpposite();
@@ -187,21 +202,17 @@ public final class ShipPlacement {
             if (overlapsParts(nodes, bounds)) {
                 return rejected(design, "overlap", candidates);
             }
-            Vec3 contact;
-            if (separable) {
-                contact = hullSeparatorContact(candidate, request.partMarker(), cell, normal);
-            } else {
-                contact = fitsHullFace(candidate, cell, normal) ? Vec3.atCenterOf(cell).relative(normal, 0.5) : null;
+            var selected = HullContact.match(candidate, cell, BlockPos.ZERO, normal, separator);
+            if (selected == null) {
+                return rejected(design, separator >= 0 ? "hull_separator_fit" : "hull_surface_fit", candidates);
             }
-            if (contact == null) {
-                return rejected(design, separable ? "hull_separator_fit" : "hull_surface_fit", candidates);
-            }
-            var hullAnchor = nodes.get(targetIndex).pose().localPoint(contact);
-            var partAnchor = candidate.pose().localPoint(contact);
-            links.add(new Link(new Endpoint(targetIndex, -1, normal, hullAnchor),
-                    new Endpoint(nodes.size(), separable ? request.partMarker() : -1, source.normal(), partAnchor),
-                    true, separable, separable ? 0 : -1));
+            int partIndex = nodes.size();
+            var contacts = HullAssembly.hullContacts(candidate, BlockPos.ZERO, List.of(), partIndex);
+            contacts.removeIf(face -> !HullAssembly.fullHullFace(view, view.getBlockState(face.block()), face));
+            // Preserve the selected face when it ties with an inferred contact.
+            contacts.addFirst(selected);
             nodes.add(candidate);
+            HullAssembly.linkPart(nodes, links, partIndex, contacts, owner, view::getBlockState);
         }
         return placed(design, nodes, links, 0);
     }
@@ -272,7 +283,8 @@ public final class ShipPlacement {
     private static Link findMirror(int targets, List<Node> nodes, List<Link> links, Node mirror, int partMarker,
             Face source, boolean surface) {
         for (int target = 0; target < targets; target++) {
-            if (nodes.get(target).hull() != null) {
+            Part targetPart = nodes.get(target).part();
+            if (targetPart == null) {
                 continue;
             }
             if (surface) {
@@ -281,7 +293,7 @@ public final class ShipPlacement {
                     return link;
                 }
             } else {
-                for (int index = 0; index < nodes.get(target).part().connectors().size(); index++) {
+                for (int index = 0; index < targetPart.connectors().size(); index++) {
                     Link link = match(nodes, links, target, index, mirror, partMarker, source);
                     if (link != null) {
                         return link;
@@ -338,7 +350,7 @@ public final class ShipPlacement {
             return false;
         }
         if (link.surface()) {
-            return first.marker() == -1 && !link.docking()
+            return first.marker() == -1
                     && link.separable() == surfaceSeparator(marker(placed.part(), second.marker()))
                     && contains(boxFace(target.bounds(), outward), placed.transform(source.bounds()));
         }
@@ -346,7 +358,6 @@ public final class ShipPlacement {
         PartConnector sourceConnector = marker(placed.part(), second.marker());
         return targetConnector != null && sourceConnector != null && targetConnector.matchesStackSize(sourceConnector)
                 && targetConnector.normal() == first.normal() && targetConnector.center().distanceToSqr(first.anchor()) == 0
-                && (!link.docking() || targetConnector.kind().dockable() && sourceConnector.kind().dockable())
                 && link.separable() == (targetConnector.kind().separable() || sourceConnector.kind().separable());
     }
 
@@ -382,6 +393,10 @@ public final class ShipPlacement {
                     ? tangent.getClockWise(axis.getAxis()) : tangent.getCounterClockWise(axis.getAxis());
         }
         return tangent;
+    }
+
+    static boolean markedHullFace(BlockState state, Direction outward) {
+        return !(state.getBlock() instanceof FairingBaseBlock) && PartConnectorBlock.separationNormal(state) == outward;
     }
 
     static boolean fitsHullFace(Node part, BlockPos block, Direction outward) {

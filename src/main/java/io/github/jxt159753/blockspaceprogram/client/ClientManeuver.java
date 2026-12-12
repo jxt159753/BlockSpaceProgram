@@ -4,7 +4,6 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.ManeuverGuidance;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.ManeuverStatus;
-import io.github.jxt159753.blockspaceprogram.assembly.FuelTransfer;
 import io.github.jxt159753.blockspaceprogram.assembly.FuelTransferNetworking;
 import io.github.jxt159753.blockspaceprogram.assembly.ManeuverThrottle;
 import io.github.jxt159753.blockspaceprogram.assembly.ManeuverThrottle.Phase;
@@ -39,13 +38,16 @@ import org.joml.Vector3d;
 public final class ClientManeuver {
     private static final String TEXT = "flight.blockspaceprogram.maneuver.";
     private static final int REPORT_TICKS = 60;
+    private static final int SEPARATION_TICKS = 20;
     @Nullable private static ClientManeuver active;
+    @Nullable private static ClientManeuver previousSeat;
+    @Nullable private static ManeuverStatus pendingStatus;
+    private static int separationTicks;
 
-    private final AssembledShipEntity ship;
+    private AssembledShipEntity ship;
     @Nullable private Burn node;
     @Nullable private Execution execution;
     @Nullable private OrbitalMapShip plannedFrom;
-    @Nullable private FuelTransfer.Reading fuel;
     @Nullable private Vec3 direction;
     @Nullable private ManeuverStatus status;
     @Nullable private ManeuverStatus report;
@@ -67,14 +69,44 @@ public final class ClientManeuver {
     }
 
     static void tick(Minecraft game, @Nullable AssembledShipEntity ship) {
-        if (ship == null || !ModList.get().isLoaded("sable")) {
-            active = null;
+        if (!ModList.get().isLoaded("sable")) {
             return;
         }
-        if (active == null || active.ship != ship) {
-            active = new ClientManeuver(ship);
+        if (previousSeat != null && (previousSeat.ship.level() != game.level || --separationTicks == 0)) {
+            previousSeat = null;
+            pendingStatus = null;
+        }
+        if (active != null && active.ship != ship) {
+            if (active.ship.level() == game.level && active.sent != null) {
+                previousSeat = active;
+                separationTicks = SEPARATION_TICKS;
+            } else {
+                pendingStatus = null;
+            }
+            active = null;
+        }
+        if (ship == null) {
+            return;
+        }
+        if (active == null) {
+            var previous = previousSeat;
+            active = previous != null && previous.ship.getUUID().equals(ship.getUUID())
+                    ? resumeOn(previous, ship) : new ClientManeuver(ship);
+        }
+        if (pendingStatus != null && pendingStatus.shipId() == ship.getId()) {
+            var status = pendingStatus;
+            pendingStatus = null;
+            receiveStatus(status);
         }
         active.update(game);
+    }
+
+    private static ClientManeuver resumeOn(ClientManeuver previous, AssembledShipEntity ship) {
+        previous.ship = ship;
+        previous.sent = null;
+        previous.plannedFrom = null;
+        previousSeat = null;
+        return previous;
     }
 
     static void nodeDeleted(UUID ship, Burn node) {
@@ -85,7 +117,6 @@ public final class ClientManeuver {
 
     static void receiveFuel(FuelTransferNetworking.Snapshot snapshot) {
         if (active != null && active.ship.getId() == snapshot.shipId()) {
-            active.fuel = snapshot.reading();
             active.plannedFrom = null;
         }
     }
@@ -93,7 +124,18 @@ public final class ClientManeuver {
     public static void receiveStatus(ManeuverStatus status) {
         var pilot = active;
         if (pilot == null || pilot.ship.getId() != status.shipId()) {
+            if (previousSeat != null || pilot != null && pilot.sent != null) {
+                pendingStatus = status;
+            }
             return;
+        }
+        var previous = previousSeat;
+        // The server only sends a node's phase to the pilot whose guidance it is still using.
+        if (pilot.sent == null && previous != null && previous.sent != null
+                && previous.sent.seconds() == status.nodeSeconds()
+                && status.phase() != Phase.INTERRUPTED) {
+            ClientOrbitalState.moveManeuverPlan(previous.ship.getUUID(), pilot.ship.getUUID());
+            active = pilot = resumeOn(previous, pilot.ship);
         }
         var plan = ClientOrbitalState.maneuverPlan(pilot.ship.getUUID());
         var burn = plan.burns().stream().filter(node -> node.seconds() == status.nodeSeconds()).findFirst().orElse(null);
@@ -134,8 +176,9 @@ public final class ClientManeuver {
             expiredAt = ticks;
         }
         // The lead time is estimated at full throttle. Paused or part-throttle burns can run past the node.
-        boolean finishing = startedBurn && phase != Phase.CANCELLED && phase != Phase.INTERRUPTED
-                && (maneuverThrottle || firing || now <= 2 * node.seconds() - ignition);
+        boolean controlledBurn = startedBurn && maneuverThrottle && phase != Phase.INTERRUPTED;
+        boolean finishing = controlledBurn || startedBurn && phase != Phase.CANCELLED && phase != Phase.INTERRUPTED
+                && (firing || now <= 2 * node.seconds() - ignition);
         boolean awaitingDeadline = automatic && expiredAt >= 0 && ticks - expiredAt < 40 && phase != Phase.MISSED;
         var next = node != null && burns.contains(node) && !plan.completed(node) && (finishing || awaitingDeadline)
                 ? node : burns.stream().filter(burn -> burn.seconds() >= now && !plan.completed(burn)).findFirst().orElse(null);
@@ -175,7 +218,7 @@ public final class ClientManeuver {
                         plan.canIgniteAutomatically(node));
             }
         }
-        boolean frequent = now >= ignition - 5 && phase != Phase.MISSED && phase != Phase.CANCELLED
+        boolean frequent = controlledBurn || now >= ignition - 5 && phase != Phase.MISSED && phase != Phase.CANCELLED
                 || maneuverThrottle && firing;
         sync(game, message, frequent);
         ticks++;
@@ -187,7 +230,7 @@ public final class ClientManeuver {
         execution = orbit == null ? null : OrbitalMapForecast.execution(
                 new OrbitalMapOrbits(ClientOrbitalState.system(), orbit), node, now);
         if (execution != null) {
-            var propulsion = OrbitalShipPropulsion.estimateLive(ship, fuel);
+            var propulsion = OrbitalShipPropulsion.estimateLive(ship, FuelTransferClient.reading(ship));
             var budget = propulsion == null ? null : ManeuverBudget.estimate(propulsion, List.of(node), node, now);
             ignition = budget == null || budget.seconds() <= 0 ? Double.NaN : budget.ignitionSeconds(node);
         }

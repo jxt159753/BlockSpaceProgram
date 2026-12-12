@@ -1,0 +1,110 @@
+{
+  "name": "加大运力：侧挂助推器",
+  "icon": "blockspaceprogram:separation_interface",
+  "category": "blockspaceprogram:missions",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)任务目标$(reset)$(br)加长$(l:first_orbit)第一次入轨$(/l)的火箭，加两枚助推器。做一次低空试飞，先抛空助推器，再用返回舱落地。先读$(l:basics/thrust)推力与推重比$(/l)和$(l:basics/delta_v)Δv：速度预算$(/l)。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "增加芯级储箱",
+      "text": "把下级中央的箱柱加长到 16 箱。上级保留第一次入轨的 6 箱、发动机和返回舱。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "装侧向分离器",
+      "text": "在芯级最底的油箱东西两侧各放一个$(l:two_stage#separator)分离接口$(/l)。红面朝芯级。红面的背侧会跟助推器走。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "接两个小储箱",
+      "text": "在每个分离器外侧各接一块$(l:first_rocket#tank)燃料储箱$(/l)。两箱同高，各有 50 kg 油。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "装向下的发动机",
+      "text": "在侧箱下各装$(l:first_rocket#chamber)燃烧室$(/l)和一段$(l:first_rocket#nozzle)喷管$(/l)。三个喷口齐平。芯级与助推器之间只留分离器相连。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "对称的两枚助推器",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/boosters_build.png"
+      ],
+      "border": true,
+      "text": "侧段各一箱。喷管与芯级齐平。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "核对侧向切口",
+      "text": "用扳手打开$(l:assembly_preview)组装预览$(/l)。核对两个青色侧切口和 1,200 kg 满油。橙色表示有方块把切口绕接了。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "安排第 1 级",
+      "text": "把两枚助推器和芯级下段的「点火」都放在第 1 级。起飞时三台一起推。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "安排第 2 级",
+      "text": "把两项侧向分离拖到第 2 级。进这一级会同时抛掉两侧，避免只剩一边推。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "安排第 3 级",
+      "text": "把芯级下段的分离与上级点火放在第 3 级。第 4、5 级留给返回舱和伞。"
+    },
+    {
+      "type": "patchouli:image",
+      "title": "分级检查",
+      "images": [
+        "blockspaceprogram:textures/gui/guide/missions/boosters_preview.png"
+      ],
+      "border": true,
+      "text": "1 三项点火。2 两项侧向分离。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "起飞",
+      "text": "坐好并选「保持航向」。用 $(k:key.blockspaceprogram.throttle_up) 把节流加到约 30%。离台后在$(l:staging)分级面板$(/l)看两侧耗油。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "侧箱空时收油",
+      "text": "等两侧各自的 50 kg 都用完，按 $(k:key.blockspaceprogram.cutoff)。试飞时芯级下段还剩约 750 kg，节流显示 0%。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "抛掉助推器",
+      "text": "按一次 $(k:key.jump) 进第 2 级。两枚助推器同时离开。保持零节流，等两侧残骸与芯级拉开，以免相撞。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "用芯级补推",
+      "text": "用约 80% 节流继续竖直上升。远点接近 1.4 km 时收油，给分离和开伞留出时间。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "试点上级发动机",
+      "text": "接近远点、还在缓慢上升时，以零节流进第 3 级。等下段拉开再短暂加推，看到上级尾焰就收油。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "用返回舱落地",
+      "text": "保持零节流。进第 4 级抛上级，再进第 5 级武装伞。按$(l:return_to_ground)返回地面$(/l)观察开伞，等触地停稳后离座。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "出错了？",
+      "text": "$(l:faq_build#bypassed_cut)分离面橙色$(/l)？只保留分离器跨接。$(br2)$(l:faq_build#separator_direction)只脱开一侧$(/l)？检查另一侧红面和它所在的级。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%88%86%E7%BA%A7%E4%B8%8E%E5%88%86%E7%A6%BB#%E4%BE%A7%E6%8C%82%E5%8A%A9%E6%8E%A8%E5%99%A8%E5%92%8C%E7%BD%A9%E5%AD%90)侧挂助推器和罩子$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%88%86%E7%BA%A7%E4%B8%8E%E5%88%86%E7%A6%BB#%E5%B8%A6%E4%B8%A4%E6%9E%9A%E5%8A%A9%E6%8E%A8%E5%99%A8%E8%AF%95%E9%A3%9E)带两枚助推器试飞$(/l)"
+    }
+  ]
+}
