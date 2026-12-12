@@ -1,12 +1,16 @@
 package io.github.jxt159753.blockspaceprogram.orbit;
 
+import com.google.gson.JsonParseException;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipNames;
 import java.util.Optional;
 import java.util.UUID;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniond;
@@ -71,6 +75,18 @@ public record OrbitingShip(UUID id, Orbit orbit, Quaterniond orientation, Vec3 a
     @Nullable
     public String customNameJson() {
         return shipData.contains("CustomName") ? shipData.getString("CustomName") : null;
+    }
+
+    String customName(HolderLookup.Provider registries) {
+        var json = customNameJson();
+        if (json == null) {
+            return "";
+        }
+        try {
+            return ShipNames.customName(Component.Serializer.fromJson(json, registries));
+        } catch (JsonParseException error) {
+            return "";
+        }
     }
 
     boolean debrisExpired(long gameTime, long lifetimeTicks) {

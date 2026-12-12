@@ -2,6 +2,7 @@ package io.github.jxt159753.blockspaceprogram.client;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipNames;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.DockingLimits;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.RendezvousInput;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.RendezvousPing;
@@ -49,6 +50,7 @@ public final class ClientRendezvous {
     // Let the next contact update arrive when a tracked entity leaves local physics.
     private static final int CONTACT_GRACE_TICKS = 6;
     private static final Map<UUID, Contact> TARGETS = new HashMap<>();
+    private static ShipNames.Labels shipNames = new ShipNames.Labels(Map.of());
     private static final Map<UUID, AssembledShipEntity> LOCAL_SHIPS = new HashMap<>();
     private static final VelocityFit VELOCITIES = new VelocityFit();
     private static final ArrayDeque<Double> ROUND_TRIPS = new ArrayDeque<>(LATENCY_SAMPLES);
@@ -158,6 +160,7 @@ public final class ClientRendezvous {
         if (target == null || target.ship() == null) {
             return;
         }
+        shipNames = ClientShipNames.visible();
         if (LOCAL_SHIPS.containsKey(target.ship()) && RendezvousPing.available(game.player.connection)) {
             updateLatency();
         }
@@ -251,6 +254,10 @@ public final class ClientRendezvous {
         return LOCAL_SHIPS.keySet();
     }
 
+    static void addLocalNames(Map<UUID, String> names) {
+        LOCAL_SHIPS.forEach((id, ship) -> names.put(id, ShipNames.customName(ship.getCustomName())));
+    }
+
     private static void cycle(AssembledShipEntity ship, @Nullable RegionContacts contacts, int cycles) {
         var candidates = new HashSet<>(LOCAL_SHIPS.keySet());
         if (contacts != null) {
@@ -306,7 +313,7 @@ public final class ClientRendezvous {
             var ports = ship.softCapturePorts(contact.ship());
             docking = ShipDocking.approach(own, peer, velocity, wrapping, ports == null ? ship.aligningPorts(contact.ship()) : ports);
         }
-        return new Reading(contact.label(), separation, velocity, velocity.length(), docking);
+        return new Reading(contact.label(shipNames), separation, velocity, velocity.length(), docking);
     }
 
     @Nullable

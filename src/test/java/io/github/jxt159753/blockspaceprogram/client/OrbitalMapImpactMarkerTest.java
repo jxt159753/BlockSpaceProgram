@@ -7,6 +7,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import io.github.jxt159753.blockspaceprogram.assembly.ShipNames;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapLabels.Rect;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapRenderer.PixelRect;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.Contact;
@@ -127,7 +128,7 @@ public class OrbitalMapImpactMarkerTest {
 
     private static Frame frame(OrbitalMapViewport view, Data data) {
         var frame = new Frame(view, new PixelRect(0, 0, 800, 600), Rect.at(0, 0, 800, 600),
-                1, 1, new Coordinates(SYSTEM, 0, null));
+                1, 1, new Coordinates(SYSTEM, 0, null), new ShipNames.Labels(Map.of()));
         OrbitalMapScene.addImpactMarkers(frame, data, 0);
         return frame;
     }

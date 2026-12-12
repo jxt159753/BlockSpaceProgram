@@ -1,5 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
+import io.github.jxt159753.blockspaceprogram.assembly.ShipNameNetworking.Name;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.ManeuverThrottle.Phase;
 import io.github.jxt159753.blockspaceprogram.assembly.ManeuverThrottle.Plan;
@@ -30,6 +31,7 @@ import org.jetbrains.annotations.Nullable;
 @EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID, value = Dist.CLIENT)
 public final class ClientOrbitalState {
     private static final Map<UUID, OrbitalShipView> SHIPS = new HashMap<>();
+    private static final Map<UUID, String> SHIP_NAMES = new HashMap<>();
     private static final Map<UUID, ManeuverPlan> PLANS = new HashMap<>();
     private static OrbitalSystem system = OrbitalSystem.legacy();
     @Nullable private static OrbitalMapShip liveShip;
@@ -74,6 +76,10 @@ public final class ClientOrbitalState {
 
     public static Map<UUID, OrbitalShipView> ships() {
         return Collections.unmodifiableMap(SHIPS);
+    }
+
+    static String shipName(UUID id) {
+        return SHIP_NAMES.getOrDefault(id, "");
     }
 
     @Nullable
@@ -132,12 +138,24 @@ public final class ClientOrbitalState {
             SHIPS.put(id, ship.get());
         } else {
             SHIPS.remove(id);
+            SHIP_NAMES.remove(id);
+        }
+    }
+
+    public static void receiveShipNames(List<Name> names) {
+        for (var name : names) {
+            if (SHIPS.containsKey(name.id()) && !name.text().isEmpty()) {
+                SHIP_NAMES.put(name.id(), name.text());
+            } else {
+                SHIP_NAMES.remove(name.id());
+            }
         }
     }
 
     @SubscribeEvent
     public static void onDisconnect(ClientPlayerNetworkEvent.LoggingOut event) {
         SHIPS.clear();
+        SHIP_NAMES.clear();
         PLANS.clear();
         liveShip = null;
         liveShipLevel = null;

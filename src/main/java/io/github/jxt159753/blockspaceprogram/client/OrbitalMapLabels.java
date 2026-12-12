@@ -65,6 +65,10 @@ final class OrbitalMapLabels {
             return left <= other.left && top <= other.top && right >= other.right && bottom >= other.bottom;
         }
 
+        boolean contains(double x, double y) {
+            return x >= left && x < right && y >= top && y < bottom;
+        }
+
         boolean overlaps(Rect other) {
             return left < other.right && right > other.left && top < other.bottom && bottom > other.top;
         }

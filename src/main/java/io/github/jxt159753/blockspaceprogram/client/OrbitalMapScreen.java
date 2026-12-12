@@ -12,6 +12,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.FuelTransferNetworking;
 import io.github.jxt159753.blockspaceprogram.assembly.ManeuverThrottle;
 import io.github.jxt159753.blockspaceprogram.assembly.ManeuverThrottle.Phase;
 import io.github.jxt159753.blockspaceprogram.assembly.OrbitalShipPropulsion;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipNames;
 import io.github.jxt159753.blockspaceprogram.assembly.VacuumPropulsion;
 import io.github.jxt159753.blockspaceprogram.client.ClientOrbitalState.ManeuverPlan;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapLabels.Rect;
@@ -57,6 +58,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.DoublePredicate;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
@@ -102,6 +104,7 @@ final class OrbitalMapScreen extends Screen {
 
     private final OrbitalMapScene scene = new OrbitalMapScene();
     private final Map<UUID, OrbitalMapShip> ships = new HashMap<>();
+    private ShipNames.Labels shipNames = new ShipNames.Labels(Map.of());
     private final Set<UUID> contactOnly = new HashSet<>();
     private final NodeRow[] nodeRows = new NodeRow[MAX_NODES];
     private final Button[] nodeAutomatic = new Button[MAX_NODES];
@@ -132,6 +135,7 @@ final class OrbitalMapScreen extends Screen {
     private Button executeButton;
     private Button cancelButton;
     private Button removeShipButton;
+    private Button renameShipButton;
     private Button remoteControlButton;
     private Status remoteControlStatus = Status.HIDDEN;
     private int remoteQueryDelay;
@@ -173,6 +177,7 @@ final class OrbitalMapScreen extends Screen {
     @Nullable private Component altitudeFeedback;
     @Nullable private ManeuverResult feedback;
     @Nullable private Component removalFeedback;
+    @Nullable private Component renameFeedback;
     private long removalConfirmationUntil = Long.MIN_VALUE;
     private boolean awaitingRemoval;
     @Nullable private Object lastMapClick;
@@ -244,6 +249,9 @@ final class OrbitalMapScreen extends Screen {
         executeButton = addPanelButton("execute_button", 0, () -> send(Optional.ofNullable(draft)));
         cancelButton = addPanelButton("cancel_button", 0, () -> send(Optional.empty()));
         removeShipButton = addWidget(Button.builder(text("remove_ship"), button -> requestShipRemoval())
+                .bounds(panelLeft + PANEL_PADDING, 0, panelWidth - 2 * PANEL_PADDING, BUTTON_HEIGHT).build());
+        renameShipButton = addWidget(Button.builder(Component.translatable("ship_name.blockspaceprogram.rename"),
+                button -> openShipRename())
                 .bounds(panelLeft + PANEL_PADDING, 0, panelWidth - 2 * PANEL_PADDING, BUTTON_HEIGHT).build());
         remoteControlButton = addWidget(Button.builder(Component.translatable("remote.blockspaceprogram.start"),
                 button -> beginRemoteControl())
@@ -369,6 +377,7 @@ final class OrbitalMapScreen extends Screen {
 
     private void refresh(boolean changed, double now) {
         var system = ClientOrbitalState.system();
+        shipNames = ClientShipNames.visible();
         var stored = ClientOrbitalState.ships();
         var live = ClientOrbitalState.liveShip();
         // The last sample from the departure level can still be visible when the level changes.
@@ -456,6 +465,8 @@ final class OrbitalMapScreen extends Screen {
         cancelButton.visible = armed != null;
         cancelButton.active = cancelButton.visible && !awaitingServer;
         var connection = minecraft.getConnection();
+        renameShipButton.visible = selected != null && !contactOnly.contains(selectedShip) && connection != null
+                && OrbitalNetworking.supportsShipRename(connection);
         removeShipButton.visible = selected != null && !selected.isLive() && connection != null
                 && OrbitalNetworking.supportsShipRemoval(connection);
         removeShipButton.active = removeShipButton.visible && !awaitingRemoval;
@@ -738,7 +749,7 @@ final class OrbitalMapScreen extends Screen {
                 livePlan, armed != null, nodeMarkers, dragPath, selectedMarker, snapAllowed(now));
         var main = minecraft.getMainRenderTarget();
         var viewLabel = scene.render(graphics, font, mapBounds, main.viewWidth / (double) width,
-                main.viewHeight / (double) height, backgroundX, backgroundY, ClientOrbitalState.system(), ships, data, now);
+                main.viewHeight / (double) height, backgroundX, backgroundY, ClientOrbitalState.system(), ships, shipNames, data, now);
         graphics.renderOutline(mapBounds.left() - 1, mapBounds.top() - 1, mapBounds.right() - mapBounds.left() + 2,
                 Math.max(1, mapBounds.bottom() - mapBounds.top() + 2), 0xff32455d);
         graphics.fill(panelLeft, PANEL_WARP_TOP, panelLeft + panelWidth, panelBottom(), 0xff142033);
@@ -765,6 +776,12 @@ final class OrbitalMapScreen extends Screen {
         var system = ClientOrbitalState.system();
         var selected = selectedView();
         drawShip(layout, system, selected, now);
+        if (renameShipButton.visible) {
+            layout.controls(BUTTON_HEIGHT, renameShipButton);
+        }
+        if (renameFeedback != null) {
+            layout.line(renameFeedback, MUTED);
+        }
         if (remoteControlButton.visible) {
             layout.controls(BUTTON_HEIGHT, remoteControlButton);
         }
@@ -820,7 +837,7 @@ final class OrbitalMapScreen extends Screen {
         double altitude = live ? selected.position(system, now).distanceTo(system.bodyState(body.id(), now).position()) - body.radius()
                 : system.relativeState(orbit, now).position().length() - body.radius();
         var altitudeText = text("altitude", altitude(altitude, live));
-        layout.line(text("selected", shortId(selectedShip), bodyName(body.id())), SHIP);
+        layout.shipLine(selectedShip, SHIP, name -> text("selected", name, bodyName(body.id())));
         if (elements == null) {
             layout.line(text(selected.status() == OrbitalMapShip.FlightStatus.LANDED ? "landed" : "vertical_flight"), WHITE);
             layout.line(altitudeText, WHITE);
@@ -853,7 +870,11 @@ final class OrbitalMapScreen extends Screen {
             layout.line(text("no_target"), MUTED);
             return;
         }
-        layout.line(target.label(), TARGET);
+        if (target.ship() == null) {
+            layout.line(target.label(shipNames), TARGET);
+        } else {
+            layout.shipLine(target.ship(), TARGET, name -> text("vessel", name));
+        }
         if (Double.isFinite(relativeInclination)) {
             layout.line(text("relative_inclination", number(Math.toDegrees(relativeInclination), 2)), TARGET);
         }
@@ -1339,7 +1360,7 @@ final class OrbitalMapScreen extends Screen {
         targets.addAll(ClientRendezvous.localShips());
         targets.remove(selectedShip);
         targets.stream().sorted().forEach(id -> choices.add(new Contact(null, id)));
-        int rowHeight = choices.stream().map(this::targetLabel)
+        int rowHeight = choices.stream().map(choice -> targetLabel(choice, panelWidth - 32))
                 .mapToInt(label -> font.split(label, panelWidth - 32).size() * font.lineHeight + 6)
                 .max().orElse(17);
         int desiredHeight = rowHeight * choices.size() + 8;
@@ -1356,8 +1377,12 @@ final class OrbitalMapScreen extends Screen {
         panelScrolling = false;
     }
 
-    private Component targetLabel(@Nullable Contact contact) {
-        return contact == null ? text("no_target") : contact.label();
+    private Component targetLabel(@Nullable Contact contact, int width) {
+        if (contact == null) {
+            return text("no_target");
+        }
+        return contact.ship() == null ? contact.label(shipNames) : text("vessel", ShipNameText.fit(shipNames.get(contact.ship()),
+                font, width - font.width(text("vessel", ""))));
     }
 
     private void closeTargetMenu() {
@@ -1400,6 +1425,7 @@ final class OrbitalMapScreen extends Screen {
         feedback = null;
         altitudeFeedback = null;
         removalFeedback = null;
+        renameFeedback = null;
         removalConfirmationUntil = Long.MIN_VALUE;
         awaitingRemoval = false;
         remoteControlStatus = Status.HIDDEN;
@@ -1624,6 +1650,17 @@ final class OrbitalMapScreen extends Screen {
         }
     }
 
+    private void openShipRename() {
+        if (renameShipButton.visible && selectedShip != null) {
+            renameFeedback = null;
+            minecraft.setScreen(new ShipRenameScreen(this, selectedShip, shipNames.customName(selectedShip)));
+        }
+    }
+
+    void receiveRename(Component message) {
+        renameFeedback = message;
+    }
+
     void receiveRemoval(UUID id, boolean confirming, Component message) {
         if (!selectedShipEquals(id) || minecraft.level == null) {
             return;
@@ -1673,19 +1710,7 @@ final class OrbitalMapScreen extends Screen {
 
     @Nullable
     private AssembledShipEntity liveEntity(OrbitalMapShip selected) {
-        var id = selected.sample().ship();
-        if (minecraft.player != null && minecraft.player.getRootVehicle() instanceof AssembledShipEntity ship
-                && id.equals(ship.getUUID())) {
-            return ship;
-        }
-        if (minecraft.level != null) {
-            for (var entity : minecraft.level.entitiesForRendering()) {
-                if (entity instanceof AssembledShipEntity ship && id.equals(ship.getUUID())) {
-                    return ship;
-                }
-            }
-        }
-        return null;
+        return ClientShipNames.liveEntity(selected.sample().ship());
     }
 
     private List<UUID> sortedShips() {
@@ -1698,10 +1723,6 @@ final class OrbitalMapScreen extends Screen {
 
     static Component text(String key, Object... args) {
         return Component.translatable("map.blockspaceprogram." + key, args);
-    }
-
-    static String shortId(UUID id) {
-        return id.toString().substring(0, 8);
     }
 
     private static String number(double value, int decimals) {
@@ -1735,10 +1756,12 @@ final class OrbitalMapScreen extends Screen {
 
     private record PanelText(FormattedCharSequence text, int x, int y, int color) {}
     private record PanelControl(AbstractWidget widget, int y) {}
+    private record PanelTooltip(Rect bounds, Component text) {}
 
     private final class PanelLayout {
         private final List<PanelText> lines = new ArrayList<>();
         private final List<PanelControl> controls = new ArrayList<>();
+        private final List<PanelTooltip> tooltips = new ArrayList<>();
         private int y = PANEL_BODY_TOP;
 
         int left() {
@@ -1760,6 +1783,15 @@ final class OrbitalMapScreen extends Screen {
 
         void line(Component text, int color) {
             y += wrap(text, left(), y, contentWidth(), color);
+        }
+
+        void shipLine(UUID id, int color, Function<String, Component> line) {
+            var label = shipNames.get(id);
+            int available = contentWidth() - font.width(line.apply(""));
+            int top = y;
+            line(line.apply(ShipNameText.fit(label, font, available)), color);
+            tooltips.add(new PanelTooltip(Rect.at(left(), top, contentWidth(), y - top),
+                    ShipNameText.tooltip(id, line.apply(label.text()))));
         }
 
         void pair(Component first, Component second) {
@@ -1834,6 +1866,15 @@ final class OrbitalMapScreen extends Screen {
                 }
             }
             graphics.disableScissor();
+
+            if (mouseY >= PANEL_BODY_TOP && mouseY < panelBottom()) {
+                for (var tooltip : tooltips) {
+                    if (tooltip.bounds().contains(mouseX, mouseY + panelScroll)) {
+                        setTooltipForNextRenderPass(tooltip.text());
+                        break;
+                    }
+                }
+            }
 
             int maxScroll = maxScroll();
             if (maxScroll > 0) {
@@ -1943,11 +1984,9 @@ final class OrbitalMapScreen extends Screen {
 
         private final class Choice extends ObjectSelectionList.Entry<Choice> {
             @Nullable private final Contact contact;
-            private final Component label;
 
             Choice(@Nullable Contact contact) {
                 this.contact = contact;
-                label = targetLabel(contact);
             }
 
             void choose() {
@@ -1957,7 +1996,7 @@ final class OrbitalMapScreen extends Screen {
 
             @Override
             public Component getNarration() {
-                return label;
+                return targetLabel(contact, Integer.MAX_VALUE);
             }
 
             @Override
@@ -1974,9 +2013,12 @@ final class OrbitalMapScreen extends Screen {
                                int mouseX, int mouseY, boolean hovered, float partialTick) {
                 if (hovered) {
                     graphics.fill(left, top, left + width, top + height, 0xff3b4f69);
+                    if (contact != null && contact.ship() != null) {
+                        setTooltipForNextRenderPass(ShipNameText.tooltip(contact.ship(), contact.label(shipNames)));
+                    }
                 }
                 int y = top + 3;
-                for (var line : font.split(label, width - 6)) {
+                for (var line : font.split(targetLabel(contact, width - 6), width - 6)) {
                     graphics.drawString(font, line, left + 3, y, WHITE);
                     y += font.lineHeight;
                 }

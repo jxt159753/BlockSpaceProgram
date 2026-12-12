@@ -3,11 +3,11 @@ package io.github.jxt159753.blockspaceprogram.client;
 import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapScreen.bodyName;
 import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapScreen.distance;
 import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapScreen.duration;
-import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapScreen.shortId;
 import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapScreen.text;
 import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapViewport.VIEW_SMOOTHING;
 import static io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapOrbits.vector;
 
+import io.github.jxt159753.blockspaceprogram.assembly.ShipNames;
 import io.github.jxt159753.blockspaceprogram.client.ClientOrbitalState.ManeuverPlan;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapLabels.Placed;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapLabels.Priority;
@@ -214,7 +214,7 @@ final class OrbitalMapScene implements AutoCloseable {
 
     @Nullable
     Component render(GuiGraphics gui, Font font, Rect bounds, double sx, double sy, int mouseX, int mouseY,
-                     OrbitalSystem system, Map<UUID, OrbitalMapShip> ships, Data data, double now) {
+                     OrbitalSystem system, Map<UUID, OrbitalMapShip> ships, ShipNames.Labels names, Data data, double now) {
         int left = (int) Math.round(bounds.left() * sx);
         int top = (int) Math.round(bounds.top() * sy);
         var area = new PixelRect(left, top, (int) Math.round(bounds.right() * sx) - left,
@@ -291,7 +291,7 @@ final class OrbitalMapScene implements AutoCloseable {
                 pan = null;
             }
         }
-        var next = new Frame(view, area, bounds, sx, sy, coordinates);
+        var next = new Frame(view, area, bounds, sx, sy, coordinates, names);
         for (int i = 0; i < bodies.size(); i++) {
             var body = bodies.get(i);
             next.globes.add(new Globe(body.id(), body.dimension(), view.spheres().get(i),
@@ -367,23 +367,25 @@ final class OrbitalMapScene implements AutoCloseable {
         }
         positions.forEach((id, point) -> {
             if (!id.equals(data.selected()) && !id.equals(targetShip)) {
-                next.ship(coordinates.positionAt(point, positionTime), id, false, false);
+                next.ship(coordinates.positionAt(point, positionTime), id, false, false, font);
             }
         });
         var targetPosition = positions.get(targetShip);
         if (targetPosition != null) {
-            next.ship(coordinates.positionAt(targetPosition, positionTime), targetShip, false, true);
+            next.ship(coordinates.positionAt(targetPosition, positionTime), targetShip, false, true, font);
         }
         var selectedPosition = positions.get(data.selected());
         if (selectedPosition != null) {
-            next.ship(coordinates.positionAt(selectedPosition, positionTime), data.selected(), true, false);
+            next.ship(coordinates.positionAt(selectedPosition, positionTime), data.selected(), true, false, font);
         }
         var hoveredManeuver = next.maneuverAt(mouseX, mouseY);
         var hoveredShip = hoveredManeuver == null ? next.shipAt(mouseX, mouseY) : null;
-        boolean canHoverMarks = hoveredManeuver == null && hoveredShip == null;
-        var hoveredBody = canHoverMarks ? next.bodyAt(mouseX, mouseY) : null;
+        var hoveredBody = hoveredManeuver == null && hoveredShip == null ? next.bodyAt(mouseX, mouseY) : null;
         next.layoutLabels(font::width, font.lineHeight, hoveredBody);
-        var hoveredMark = canHoverMarks ? next.markAt(mouseX, mouseY) : null;
+        if (hoveredManeuver == null && hoveredShip == null) {
+            hoveredShip = next.shipAt(mouseX, mouseY);
+        }
+        var hoveredMark = hoveredManeuver == null && hoveredShip == null ? next.markAt(mouseX, mouseY) : null;
         Mark snapped = null;
         if (data.snapAllowed() != null) {
             if (data.dragPath() != null) {
@@ -392,7 +394,7 @@ final class OrbitalMapScene implements AutoCloseable {
                 snapped = hoveredMark;
             }
         }
-        if (snapped == null && hoveredMark == null && hoveredBody != null) {
+        if (snapped == null && hoveredMark == null && hoveredShip == null && hoveredBody != null) {
             next.drawSoi(hoveredBody, system.sphereOfInfluence(hoveredBody));
         }
         renderer.render(gui, area, view, next.globes, next.strokes, positionTime,
@@ -625,7 +627,7 @@ final class OrbitalMapScene implements AutoCloseable {
                                   boolean target, @Nullable Burn parent, int number, double now) {
         var marker = track == null ? null : track.impact();
         if (marker != null) {
-            var vessel = text(target ? "target" : "vessel", shortId(ship));
+            var vessel = text(target ? "target" : "vessel", frame.names.get(ship).text());
             var source = number == 0 ? text("impact_coast", vessel) : text("impact_after_node", vessel, number);
             var key = new MarkerKey(Kind.IMPACT.name(), marker.leg(), marker.body(), parent, target,
                     number == 0 ? MarkerTrack.COAST : MarkerTrack.AFTER_BURN);
@@ -710,8 +712,8 @@ final class OrbitalMapScene implements AutoCloseable {
     }
 
     record Contact(@Nullable ResourceLocation body, @Nullable UUID ship) {
-        Component label() {
-            return body != null ? bodyName(body) : text("vessel", shortId(ship));
+        Component label(ShipNames.Labels names) {
+            return body != null ? bodyName(body) : text("vessel", names.get(ship).text());
         }
     }
 
@@ -765,7 +767,7 @@ final class OrbitalMapScene implements AutoCloseable {
         }
     }
     private record HandleIcon(Point point, ManeuverHit hit, int color) {}
-    private record ShipIcon(Point point, UUID id, int color, int radius) {}
+    private record ShipIcon(Point point, UUID id, int color, int radius, Component label) {}
     private record EncounterLabel(Rect anchor, Component text, int color) {}
     record Coordinates(OrbitalSystem system, double now, @Nullable OrbitalMapTrackFrame focus) {
         OrbitVector positionAt(OrbitVector position, double seconds) {
@@ -805,15 +807,19 @@ final class OrbitalMapScene implements AutoCloseable {
         private final List<NodeIcon> nodes = new ArrayList<>();
         private final List<HandleIcon> handles = new ArrayList<>();
         private final Map<Rect, Mark> markerLabels = new HashMap<>();
+        private final Map<Rect, UUID> shipLabels = new HashMap<>();
+        private final ShipNames.Labels names;
         private List<Placed> labels = List.of();
 
-        Frame(OrbitalMapViewport view, PixelRect area, Rect bounds, double sx, double sy, Coordinates coordinates) {
+        Frame(OrbitalMapViewport view, PixelRect area, Rect bounds, double sx, double sy, Coordinates coordinates,
+                ShipNames.Labels names) {
             this.view = view;
             this.area = area;
             this.bounds = bounds;
             this.sx = sx;
             this.sy = sy;
             this.coordinates = coordinates;
+            this.names = names;
         }
 
         void path(List<OrbitalMapForecast.Point> samples, OrbitalMapTrackFrame trackFrame, int color, float width,
@@ -910,11 +916,12 @@ final class OrbitalMapScene implements AutoCloseable {
             }
         }
 
-        void ship(OrbitVector position, UUID id, boolean selected, boolean target) {
+        void ship(OrbitVector position, UUID id, boolean selected, boolean target, Font font) {
             var point = view.project(position);
             if (point != null && view.contains(point)) {
                 int color = selected ? SHIP : target ? TARGET : 0xcc8eabc6;
-                ships.add(new ShipIcon(point, id, view.hidden(point) ? color & 0x99ffffff : color, selected || target ? 2 : 1));
+                var label = Component.literal(ShipNameText.fit(names.get(id), font, Math.min(144, (bounds.right() - bounds.left()) / 2)));
+                ships.add(new ShipIcon(point, id, view.hidden(point) ? color & 0x99ffffff : color, selected || target ? 2 : 1, label));
             }
         }
 
@@ -980,6 +987,14 @@ final class OrbitalMapScene implements AutoCloseable {
 
         @Nullable
         UUID shipAt(double x, double y) {
+            if (!contains(x, y)) {
+                return null;
+            }
+            for (var label : shipLabels.entrySet()) {
+                if (label.getKey().contains(x, y)) {
+                    return label.getValue();
+                }
+            }
             UUID result = null;
             double nearest = OrbitalMapViewport.PICK_RADIUS * OrbitalMapViewport.PICK_RADIUS;
             double depth = Double.POSITIVE_INFINITY;
@@ -991,7 +1006,7 @@ final class OrbitalMapScene implements AutoCloseable {
                     depth = ship.point().z();
                 }
             }
-            return contains(x, y) ? result : null;
+            return result;
         }
 
         @Nullable
@@ -1086,6 +1101,7 @@ final class OrbitalMapScene implements AutoCloseable {
             var discs = new ArrayList<Rect>();
             var requests = new ArrayList<Request>();
             var shortMarks = new IdentityHashMap<Request, Mark>();
+            var namedShips = new IdentityHashMap<Request, UUID>();
             for (var globe : globes) {
                 var clip = view.sphereBounds(globe.sphere());
                 if (clip == null) {
@@ -1111,7 +1127,11 @@ final class OrbitalMapScene implements AutoCloseable {
                 }
             }
             for (var ship : ships) {
-                blockers.add(iconBounds(ship.point(), ship.radius()));
+                var anchor = iconBounds(ship.point(), ship.radius());
+                blockers.add(anchor);
+                var request = request(textWidth, lineHeight, ship.label(), Priority.SHIP, ship.color() | 0xff000000, anchor);
+                requests.add(request);
+                namedShips.put(request, ship.id());
             }
             for (var handle : handles) {
                 blockers.add(iconBounds(handle.point(), 2));
@@ -1132,6 +1152,10 @@ final class OrbitalMapScene implements AutoCloseable {
                 if (mark != null) {
                     markerLabels.put(label.bounds(), mark);
                 }
+                UUID ship = namedShips.get(label.request());
+                if (ship != null) {
+                    shipLabels.put(label.bounds(), ship);
+                }
             }
         }
 
@@ -1150,7 +1174,7 @@ final class OrbitalMapScene implements AutoCloseable {
                         .map(NodeIcon::text).findFirst().orElse(null);
             }
             if (ship != null) {
-                return text("vessel", shortId(ship));
+                return ShipNameText.tooltip(ship, text("vessel", names.get(ship).text()));
             }
             if (mark != null) {
                 return mark.text();
