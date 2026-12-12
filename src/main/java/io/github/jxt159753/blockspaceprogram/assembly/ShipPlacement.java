@@ -1,6 +1,8 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import com.mojang.math.OctahedralGroup;
+import io.github.jxt159753.blockspaceprogram.assembly.HullAssembly.HullBlockView;
+import io.github.jxt159753.blockspaceprogram.assembly.HullAssembly.HullContact;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Endpoint;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Link;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
@@ -12,6 +14,7 @@ import io.github.jxt159753.blockspaceprogram.part.PartType;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.ToIntFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
@@ -169,14 +172,22 @@ public final class ShipPlacement {
             return rejected(design, "part_limit", candidates);
         }
 
-        boolean separable = surfaceSeparator(marker(part, request.partMarker()));
+        int separator = surfaceSeparator(marker(part, request.partMarker())) ? request.partMarker() : -1;
         var nodes = new ArrayList<>(design.nodes());
         var links = new ArrayList<>(design.links());
+        ToIntFunction<BlockPos> owner = cell -> hullNodeAt(design.nodes(), cell);
+        var view = new HullBlockView(cell -> {
+            int index = owner.applyAsInt(cell);
+            if (index < 0) {
+                return null;
+            }
+            var hull = design.nodes().get(index);
+            return hull.hull().at(cell.subtract(hull.hullOrigin())).state();
+        });
         for (int copy = 0; copy < candidates.size(); copy++) {
             Node candidate = candidates.get(copy);
             BlockPos cell = blocks.get(copy);
-            int targetIndex = hullNodeAt(design.nodes(), cell);
-            if (targetIndex < 0) {
+            if (owner.applyAsInt(cell) < 0) {
                 return rejected(design, "world_symmetry_fit", candidates);
             }
             Direction normal = candidate.pose().rotation().rotate(source.normal()).getOpposite();
@@ -191,21 +202,17 @@ public final class ShipPlacement {
             if (overlapsParts(nodes, bounds)) {
                 return rejected(design, "overlap", candidates);
             }
-            Vec3 contact;
-            if (separable) {
-                contact = hullSeparatorContact(candidate, request.partMarker(), cell, normal);
-            } else {
-                contact = fitsHullFace(candidate, cell, normal) ? Vec3.atCenterOf(cell).relative(normal, 0.5) : null;
+            var selected = HullContact.match(candidate, cell, BlockPos.ZERO, normal, separator);
+            if (selected == null) {
+                return rejected(design, separator >= 0 ? "hull_separator_fit" : "hull_surface_fit", candidates);
             }
-            if (contact == null) {
-                return rejected(design, separable ? "hull_separator_fit" : "hull_surface_fit", candidates);
-            }
-            var hullAnchor = nodes.get(targetIndex).pose().localPoint(contact);
-            var partAnchor = candidate.pose().localPoint(contact);
-            links.add(new Link(new Endpoint(targetIndex, -1, normal, hullAnchor),
-                    new Endpoint(nodes.size(), separable ? request.partMarker() : -1, source.normal(), partAnchor),
-                    true, separable, separable ? 0 : -1));
+            int partIndex = nodes.size();
+            var contacts = HullAssembly.hullContacts(candidate, BlockPos.ZERO, List.of(), partIndex);
+            contacts.removeIf(face -> !HullAssembly.fullHullFace(view, view.getBlockState(face.block()), face));
+            // Preserve the selected face when it ties with an inferred contact.
+            contacts.addFirst(selected);
             nodes.add(candidate);
+            HullAssembly.linkPart(nodes, links, partIndex, contacts, owner, view::getBlockState);
         }
         return placed(design, nodes, links, 0);
     }

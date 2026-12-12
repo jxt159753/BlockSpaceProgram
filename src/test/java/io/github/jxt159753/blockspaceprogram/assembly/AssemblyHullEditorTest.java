@@ -14,6 +14,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor.Setting
 import io.github.jxt159753.blockspaceprogram.facility.FacilityLimit;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
 import io.github.jxt159753.blockspaceprogram.part.EnginePerformance;
+import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
@@ -65,6 +66,7 @@ import org.junit.Test;
 public class AssemblyHullEditorTest {
     private static MappedRegistry<Block> registry;
     private static Map<TagKey<Block>, List<Holder<Block>>> originalTags;
+    private static BlockState fuelTank;
     private static BlockState separator;
     private static BlockState noseCone;
     private static BlockState dockingMarker;
@@ -77,6 +79,8 @@ public class AssemblyHullEditorTest {
         registry = (MappedRegistry<Block>) BuiltInRegistries.BLOCK;
         registry.unfreeze();
         try {
+            fuelTank = Registry.register(registry, "bsp_test:editor_fuel_tank",
+                    new FuelTankBlock(BlockBehaviour.Properties.of())).defaultBlockState();
             separator = Registry.register(registry, "bsp_test:editor_separator",
                     new SeparatorTankBlock(BlockBehaviour.Properties.of())).defaultBlockState()
                     .setValue(BlockStateProperties.FACING, Direction.UP);
@@ -269,6 +273,123 @@ public class AssemblyHullEditorTest {
         assertNotNull(history.record(edited.design(), removed.design(), editor, editor, "remove"));
         assertEquals(edited.design(), roundTrip(history.undo().patch(), removed.design()));
         assertEquals(removed.design(), roundTrip(history.redo().patch(), edited.design()));
+    }
+
+    @Test
+    public void tankCapsReadTheHullMarkerBeforeAndAfterRebuilding() {
+        for (int diameter : List.of(4, 2)) {
+            var tank = ProceduralTank.create(diameter, diameter, 4, DyeColor.WHITE)
+                    .bake(ShellMaterial.get(ShellMaterial.Kind.TANK));
+            for (var hull : List.of(fuelTank, separator.setValue(BlockStateProperties.FACING, Direction.DOWN), separator)) {
+                boolean marked = hull == separator;
+                var deck = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(BlockPos.ZERO, hull));
+                var placed = placeOnHull(deck.design(), tank, BlockPos.ZERO, Direction.UP, -1, 1);
+                assertEquals(1, placed.links().size());
+                var link = placed.links().getFirst();
+                assertEquals(marked, link.separable());
+                assertEquals(marked ? 0 : -1, link.separationStage());
+                assertEquals(-1, link.second().marker());
+                assertEquals(Vec3.atBottomCenterOf(BlockPos.ZERO.above()), link.first().anchor());
+                assertTrue(link.cutFaces().isEmpty());
+
+                var rebuilt = build(placed, deck.settings(), Map.of(BlockPos.ZERO.east(), fuelTank));
+                assertEquals(placed.links(), rebuilt.design().links());
+                assertTrue(rebuilt.interstages().isEmpty());
+            }
+        }
+    }
+
+    @Test
+    public void thePartsOwnSeparatorKeepsItsOverlapRuleOnEitherHullFace() {
+        var box = PartFixtures.box(new BlockPos(1, 1, 1));
+        for (double x : List.of(0.5, 0.25)) {
+            var connector = new PartConnector(PartConnector.Kind.SEPARATION, new Vec3(x, 0, 0.5), Direction.DOWN, 1, 1);
+            var part = new Part(box.size(), box.properties(), box.centerOfMass(), box.inertia(), box.types(),
+                    List.of(connector), List.of(), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of());
+            for (var hull : List.of(fuelTank, separator)) {
+                var deck = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(BlockPos.ZERO, hull));
+                var placed = placeOnHull(deck.design(), part, BlockPos.ZERO, Direction.UP, 0, 1);
+                assertEquals(x == 0.5, ShipPlacement.fitsHullFace(placed.nodes().getLast(), BlockPos.ZERO, Direction.UP));
+                assertEquals(1, placed.links().size());
+                var link = placed.links().getFirst();
+                assertTrue(link.separable());
+                assertEquals(0, link.second().marker());
+                assertEquals(connector.center(), link.second().anchor());
+
+                var rebuilt = build(placed, deck.settings(), Map.of(BlockPos.ZERO.south(), fuelTank));
+                assertEquals(placed.links(), rebuilt.design().links());
+            }
+        }
+    }
+
+    @Test
+    public void symmetryReadsEachContactedHullFaceIndependently() {
+        var east = BlockPos.ZERO.east(2);
+        var deck = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(
+                BlockPos.ZERO, separator.setValue(BlockStateProperties.FACING, Direction.WEST),
+                BlockPos.ZERO.east(), fuelTank, east, fuelTank));
+        var placed = placeOnHull(deck.design(), enginePart(), east, Direction.EAST, -1, 2);
+        assertEquals(2, placed.links().size());
+        assertEquals(Direction.EAST, placed.links().getFirst().first().normal());
+        assertFalse(placed.links().getFirst().separable());
+        assertEquals(Direction.WEST, placed.links().getLast().first().normal());
+        assertTrue(placed.links().getLast().separable());
+
+        var rebuilt = build(placed, deck.settings(), Map.of(east.below(), fuelTank));
+        assertEquals(placed.links(), rebuilt.design().links());
+    }
+
+    @Test
+    public void aWidePartUsesOneContactPerHullAndPrefersAMarkedNeighboringFace() {
+        var center = BlockPos.ZERO.east();
+        var marked = center.east();
+        var deck = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(
+                BlockPos.ZERO, separator.setValue(BlockStateProperties.FACING, Direction.EAST),
+                center, fuelTank, marked, separator));
+        var placed = placeOnHull(deck.design(), enginePart(new BlockPos(3, 1, 3)), center, Direction.UP, -1, 1);
+        var partLinks = placed.links().stream().filter(link -> link.cutFaces().isEmpty()).toList();
+        assertEquals(2, partLinks.size());
+        assertEquals(2, partLinks.stream().map(link -> link.first().node()).distinct().count());
+        var separation = partLinks.getFirst();
+        assertTrue(separation.separable());
+        assertEquals(Vec3.atBottomCenterOf(marked.above()), separation.first().anchor());
+        assertFalse(partLinks.getLast().separable());
+
+        var rebuilt = build(placed, deck.settings(), Map.of(center.below(), fuelTank));
+        // The nodes may be reordered by the rebuild.
+        assertEquals(partLinks.stream().map(ShipDesign.Link::separable).toList(), rebuilt.design().links().stream()
+                .filter(link -> link.cutFaces().isEmpty()).map(ShipDesign.Link::separable).toList());
+        assertEquals(separation.first().anchor(), rebuilt.design().links().stream()
+                .filter(link -> link.separable() && link.cutFaces().isEmpty()).findFirst().orElseThrow().first().anchor());
+    }
+
+    @Test
+    public void savesTheChosenStageAndKeepsOldRigidBlueprintsOnLoad() {
+        var deck = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(BlockPos.ZERO, separator));
+        var tank = ProceduralTank.create(4, 4, 4, DyeColor.WHITE).bake(ShellMaterial.get(ShellMaterial.Kind.TANK));
+        var placed = placeOnHull(deck.design(), tank, BlockPos.ZERO, Direction.UP, -1, 1);
+        var staged = new ShipDesign(placed.nodes(), placed.links(), 4).moveSeparator(0, 3);
+        var edited = build(staged, deck.settings(), Map.of(BlockPos.ZERO.east(), Blocks.STONE.defaultBlockState()));
+        assertEquals(staged.links(), edited.design().links());
+        assertEquals(4, edited.design().stageCount());
+
+        var history = new AssemblyHistory();
+        var editor = new AssemblyDraft.Editor(deck.settings(), List.of());
+        assertNotNull(history.record(staged, edited.design(), editor, editor, "place"));
+        var undone = roundTrip(history.undo().patch(), edited.design());
+        assertEquals(staged, undone);
+        var redone = roundTrip(history.redo().patch(), undone);
+        assertEquals(edited.design(), redone);
+
+        var link = placed.links().getFirst();
+        var legacy = new ShipDesign(placed.nodes(),
+                List.of(new ShipDesign.Link(link.first(), link.second(), true, false, -1)), 1);
+        for (var design : List.of(placed, legacy, redone)) {
+            var tag = ShipDesign.CODEC.encodeStart(NbtOps.INSTANCE, design).getOrThrow();
+            var loaded = ShipDesign.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow();
+            assertEquals(design, loaded);
+            assertNull(AssemblyEditChecks.load(loaded, RegistryAccess.EMPTY));
+        }
     }
 
     @Test
@@ -677,6 +798,17 @@ public class AssemblyHullEditorTest {
     private static String failure(Component component) {
         assertNotNull(component);
         return ((TranslatableContents) component.getContents()).getKey().substring("assembly.blockspaceprogram.".length());
+    }
+
+    private static ShipDesign placeOnHull(ShipDesign design, Part part, BlockPos cell, Direction normal, int marker,
+            int symmetry) {
+        int target = new Grid(design).owner(cell);
+        var request = new ShipPlacement.Request(target, -1, marker, normal, normal.getOpposite(),
+                Vec3.atCenterOf(cell).relative(normal, 0.5), 0, symmetry);
+        var placed = ShipPlacement.place(design, part, request);
+        assertNull(AssemblyEditChecks.placement(placed, RegistryAccess.EMPTY));
+        assertTrue(placed.design().isValidLayout());
+        return placed.design();
     }
 
     private static ShipDesign withEngine(ShipDesign design, int node, BlockPos block, Direction face, int stages, int ignition) {
