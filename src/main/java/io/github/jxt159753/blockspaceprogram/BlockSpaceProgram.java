@@ -44,6 +44,7 @@ import io.github.jxt159753.blockspaceprogram.part.BatteryBlock;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
 import io.github.jxt159753.blockspaceprogram.part.CombustionChamberBlock;
 import io.github.jxt159753.blockspaceprogram.part.CommandSeatBlock;
+import io.github.jxt159753.blockspaceprogram.part.DockingInterfaceBlock;
 import io.github.jxt159753.blockspaceprogram.part.FairingBaseBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.HiddenHullRecovery;
@@ -227,7 +228,8 @@ public final class BlockSpaceProgram {
             BlockBehaviour.Properties.of().strength(3.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
     public static final DeferredBlock<FairingBaseBlock> FAIRING_BASE = BLOCKS.registerBlock("fairing_base",
             FairingBaseBlock::new, BlockBehaviour.Properties.of().strength(2.0F));
-    public static final DeferredBlock<PartConnectorBlock> DOCKING_INTERFACE = registerConnector("docking_interface", PartConnector.Kind.DOCKING);
+    public static final DeferredBlock<DockingInterfaceBlock> DOCKING_INTERFACE = BLOCKS.registerBlock(
+            "docking_interface", DockingInterfaceBlock::new, BlockBehaviour.Properties.of().strength(2.0F));
     public static final DeferredBlock<CombustionChamberBlock> COMBUSTION_CHAMBER = BLOCKS.registerBlock(
             "combustion_chamber", CombustionChamberBlock::new, BlockBehaviour.Properties.of().strength(3.0F).noOcclusion());
     public static final DeferredBlock<NozzleSegmentBlock> NOZZLE_SEGMENT = BLOCKS.registerBlock(
@@ -326,6 +328,7 @@ public final class BlockSpaceProgram {
         registerPartBlockItem(PROBE_CORE, 4);
         registerPartBlockItem(BATTERY, 2);
         registerPartBlockItem(SOLAR_PANEL, 2);
+        registerPartBlockItem(DOCKING_INTERFACE, 3);
         registerPartBlockItem(IRIS_HATCH, 2);
         registerPartBlockItem(BEARING, 2);
         registerPartBlockItem(HINGE, 2);

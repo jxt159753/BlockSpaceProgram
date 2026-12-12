@@ -17,6 +17,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings.Rotatio
 import io.github.jxt159753.blockspaceprogram.assembly.SmoothTankHulls;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
+import io.github.jxt159753.blockspaceprogram.part.DockingInterfaceBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.SmoothTankLayout.Problem;
@@ -468,7 +469,12 @@ public final class ShipWrenchClient {
             @Nullable PartMeshRenderer.BlockPreview ghost) {}
 
     /** Connected models see the whole proposed selection while the client world stays unchanged. */
-    private record ProposedBlockView(ClientLevel level, Map<BlockPos, BlockState> changes) implements BlockAndTintGetter {
+    record ProposedBlockView(ClientLevel level, Map<BlockPos, BlockState> changes,
+            Map<BlockPos, DockingInterfaceBlock.Piece> pieces) implements BlockAndTintGetter {
+        ProposedBlockView(ClientLevel level, Map<BlockPos, BlockState> changes) {
+            this(level, changes, DockingInterfaceBlock.profiles(changes));
+        }
+
         @Override
         public BlockState getBlockState(BlockPos pos) {
             var state = changes.get(pos);

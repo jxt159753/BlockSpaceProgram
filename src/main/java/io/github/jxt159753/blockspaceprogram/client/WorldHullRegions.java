@@ -5,6 +5,7 @@ import static io.github.jxt159753.blockspaceprogram.assembly.HullAssembly.cutNor
 import io.github.jxt159753.blockspaceprogram.assembly.HullAssembly;
 import io.github.jxt159753.blockspaceprogram.assembly.NoseConeAssembly;
 import io.github.jxt159753.blockspaceprogram.assembly.SmoothTankHulls;
+import io.github.jxt159753.blockspaceprogram.part.DockingInterfaceBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout.Match;
@@ -44,6 +45,7 @@ final class WorldHullRegions {
 
     final ClientLevel level;
     final WorldNoseCones noses;
+    final WorldDockingRings rings = new WorldDockingRings();
     private final LongSet loadedChunks = new LongOpenHashSet();
     private final LongLinkedOpenHashSet chunksToCheck = new LongLinkedOpenHashSet();
     private final Long2ObjectMap<LongSet> smoothByChunk = new Long2ObjectOpenHashMap<>();
@@ -80,6 +82,9 @@ final class WorldHullRegions {
     }
 
     void blockChanged(BlockPos pos, BlockState before, BlockState after) {
+        if (before.getBlock() instanceof DockingInterfaceBlock || after.getBlock() instanceof DockingInterfaceBlock) {
+            rings.changed(pos, after);
+        }
         boolean wasSmooth = FuelTankBlock.isSmooth(before);
         boolean isSmooth = FuelTankBlock.isSmooth(after);
         boolean wasNose = NoseConeBlock.isVisible(before);
@@ -201,6 +206,7 @@ final class WorldHullRegions {
         if (dependent != null) {
             List.copyOf(dependent).forEach(this::invalidate);
         }
+        rings.forget(key);
         smoothByChunk.remove(key);
         var previousNoses = nosesByChunk.remove(key);
         var chunk = loadedChunk(key);
@@ -217,7 +223,12 @@ final class WorldHullRegions {
         loadedChunks.add(key);
         var marks = new LongOpenHashSet();
         var noseMarks = new LongOpenHashSet();
-        chunk.findBlocks(state -> FuelTankBlock.isSmooth(state) || NoseConeBlock.isVisible(state), (pos, state) -> {
+        chunk.findBlocks(state -> FuelTankBlock.isSmooth(state) || NoseConeBlock.isVisible(state)
+                || state.getBlock() instanceof DockingInterfaceBlock, (pos, state) -> {
+            if (state.getBlock() instanceof DockingInterfaceBlock) {
+                rings.changed(pos, state);
+                return;
+            }
             long cell = pos.asLong();
             if (NoseConeBlock.isVisible(state)) {
                 noseMarks.add(cell);

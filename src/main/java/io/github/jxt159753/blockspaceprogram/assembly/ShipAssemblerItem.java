@@ -96,7 +96,7 @@ public final class ShipAssemblerItem extends Item {
             if (!(state.getBlock() instanceof ConnectedHullBlock hull)) {
                 return InteractionResult.PASS;
             }
-            if (context.getPlayer() instanceof ServerPlayer player) {
+            if (context.getPlayer() instanceof ServerPlayer player && !isHullEditLocked(level, pos)) {
                 useOnHull(player, pos, state, hull, settings);
             }
             return InteractionResult.sidedSuccess(level.isClientSide);

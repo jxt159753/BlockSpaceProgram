@@ -117,7 +117,7 @@ public abstract class ConnectedHullBlock extends Block implements HiddenHullBloc
     public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
         var stack = super.getCloneItemStack(level, pos, state);
         if (shape(visibleState(state)) == Shape.SMOOTH) {
-            stack.set(DataComponents.BLOCK_STATE, BlockItemStateProperties.EMPTY.with(SMOOTH_SHAPE, Shape.SMOOTH));
+            stack.set(DataComponents.BLOCK_STATE, BlockItemStateProperties.EMPTY.with(shapeProperty(), Shape.SMOOTH));
         }
         return stack;
     }
@@ -225,7 +225,8 @@ public abstract class ConnectedHullBlock extends Block implements HiddenHullBloc
     private static Shape nextShape(BlockState state) {
         return switch (shape(state)) {
             case SQUARE -> Shape.ROUNDED;
-            case ROUNDED -> state.hasProperty(SMOOTH_SHAPE) ? Shape.SMOOTH : Shape.SQUARE;
+            case ROUNDED -> ((ConnectedHullBlock) state.getBlock()).shapeProperty().getPossibleValues().contains(Shape.SMOOTH)
+                    ? Shape.SMOOTH : Shape.SQUARE;
             case SMOOTH, HIDDEN -> Shape.SQUARE;
         };
     }

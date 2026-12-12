@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 
 /** Fits docking markers in the block grid of one hull node. */
@@ -18,6 +19,14 @@ public final class DockingRingLayout {
     private DockingRingLayout() {}
 
     static Result find(Map<Cell, Face> markers, Predicate<Cell> hull) {
+        return find(markers, hull, (cells, square) -> {});
+    }
+
+    static void visitSquares(Map<Cell, Face> markers, BiConsumer<List<Cell>, Square> visitor) {
+        find(markers, cell -> false, visitor);
+    }
+
+    private static Result find(Map<Cell, Face> markers, Predicate<Cell> hull, BiConsumer<List<Cell>, Square> visitor) {
         var ports = new ArrayList<Port>();
         var rejected = new ArrayList<Rejected>();
         var remaining = new HashSet<>(markers.keySet());
@@ -52,6 +61,7 @@ public final class DockingRingLayout {
             var square = new Square(normal, normal.depth(start), minU, minV, size);
             var problem = size != maxV - minV + 1 ? Problem.NOT_SQUARE : square.problem(cells.size(), markers, hull);
             if (problem == null) {
+                visitor.accept(cells, square);
                 ports.add(square.port(cells.size() != size * size));
             } else {
                 rejected.add(new Rejected(List.copyOf(cells), problem));
@@ -98,11 +108,11 @@ public final class DockingRingLayout {
             };
         }
 
-        private int u(Cell cell) {
+        int u(Cell cell) {
             return axis == Axis.X ? cell.y() : cell.x();
         }
 
-        private int v(Cell cell) {
+        int v(Cell cell) {
             return axis == Axis.Z ? cell.y() : cell.z();
         }
 
@@ -115,7 +125,7 @@ public final class DockingRingLayout {
         }
     }
 
-    private record Square(Face normal, int depth, int u, int v, int size) {
+    record Square(Face normal, int depth, int u, int v, int size) {
         Problem problem(int count, Map<Cell, Face> markers, Predicate<Cell> hull) {
             if (size > MAX_SIZE) {
                 return Problem.SIZE;

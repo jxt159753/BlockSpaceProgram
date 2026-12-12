@@ -30,11 +30,15 @@ import org.jetbrains.annotations.Nullable;
 
 @EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID, value = Dist.CLIENT)
 public final class WorldHullShells {
-    private static @Nullable WorldHullRegions regions;
+    private static volatile @Nullable WorldHullRegions regions;
     private static volatile Snapshot snapshot = new Snapshot(null, Visibility.EMPTY);
     private static LongSet immediateRebuilds = LongSet.of();
 
     private WorldHullShells() {}
+
+    static WorldDockingRings rings() {
+        return regions == null ? null : regions.rings;
+    }
 
     static Visibility visibility(BlockAndTintGetter view) {
         var current = snapshot;
@@ -112,6 +116,7 @@ public final class WorldHullShells {
         boolean smoothTanks = ShipClientConfig.WORLD_TANK_SHELLS.get();
         boolean fitNoses = ShipClientConfig.WORLD_NOSE_SHELLS.get();
         var changed = cache.advance(smoothTanks || fitNoses ? BlockSpaceProgram.maxHullBlocks() : 0, smoothTanks, fitNoses);
+        cache.rings.publish(game.levelRenderer);
         cache.noses.advance(fitNoses);
         if (!changed.isEmpty()) {
             immediateRebuilds = changed;
