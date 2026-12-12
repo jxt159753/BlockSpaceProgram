@@ -280,6 +280,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
                 design = preview;
             }
         }
+        editor = editor.withCurrentNoseObstructions(design);
         hullGrid().faceConnected();
         refreshTableOptions();
         if (draft.loadFailed()) {
@@ -494,8 +495,10 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         }
         boolean blocked = ExhaustWarning.blocked(result.design(), design.nodes().size());
         ShipDesign before = design;
+        var beforeEditor = editor;
         design = result.design();
-        recordEdit(player, before, editor, "place");
+        editor = editor.withCurrentNoseObstructions(design);
+        recordEdit(player, before, beforeEditor, "place");
         if (blocked) {
             var warning = Component.translatable("assembly.blockspaceprogram." + ExhaustWarning.MESSAGE);
             if (result.skippedMirrors() > 0) {
@@ -638,9 +641,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
                     if (anchor != null && !hullGrid().contains(anchor)) {
                         design = ShipDesign.EMPTY;
                     }
-                    if (design.nodes().isEmpty()) {
-                        editor = AssemblyDraft.Editor.EMPTY;
-                    }
+                    editor = design.nodes().isEmpty() ? AssemblyDraft.Editor.EMPTY : editor.withCurrentNoseObstructions(design);
                     refreshTableOptions();
                 }
             }
@@ -668,7 +669,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
                     var change = payload.action() == Action.UNDO ? history.undo() : history.redo();
                     if (change != null) {
                         design = change.patch().apply(design);
-                        editor = change.editor();
+                        editor = change.editor().withCurrentNoseObstructions(design);
                         pendingPatch = change.patch();
                         refreshTableOptions();
                         saveDraft(player);

@@ -1,5 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
+import io.github.jxt159753.blockspaceprogram.assembly.ManeuverThrottle.Phase;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -48,7 +49,7 @@ public class OrbitalMapDragTest {
         var completed = new Burn(18, new OrbitVector(15, 0, 0));
         var plan = new ManeuverPlan();
         plan.setBurns(List.of(completed, SELECTED), null, null);
-        plan.markCompleted(completed);
+        plan.recordPhase(completed, Phase.COMPLETE);
 
         var path = OrbitalMapDrag.start(ORBIT, true, plan.pendingBurns(), SELECTED, OrbitVector.NORTH, 9);
         assertEquals(List.of(completed, SELECTED), plan.burns());

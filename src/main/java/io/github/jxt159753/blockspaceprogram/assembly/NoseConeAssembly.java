@@ -29,6 +29,7 @@ import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.dimension.DimensionType;
@@ -37,6 +38,7 @@ import org.jetbrains.annotations.Nullable;
 
 public final class NoseConeAssembly {
     public static final int MAX_HIGHLIGHTS = 16384;
+    private static final String BLOCKED_MESSAGE = "nose_cones.blockspaceprogram.blocked";
 
     private NoseConeAssembly() {}
 
@@ -101,19 +103,17 @@ public final class NoseConeAssembly {
                     var blocked = new HashSet<BlockPos>();
                     obstructions.find(pos, node, cells(node), blocked);
                     appendNose(nodes, links, hullOffset + owner, node);
-                    if (blocked.isEmpty()) {
-                        diagnostic = warnings.size() < AssemblyDiagnostic.MAX_ENTRIES ? warning(match, marker, origin, markers) : null;
-                    } else {
-                        diagnostic = new AssemblyDiagnostic(Severity.ERROR, message("blocked", blocked.size()),
-                                blocked.stream().sorted().limit(MAX_HIGHLIGHTS).toList(), List.of());
+                    diagnostic = blocked.isEmpty() ? null : blockedDiagnostic(blocked);
+                    if (warnings.size() < AssemblyDiagnostic.MAX_ENTRIES) {
+                        var warning = warning(match, marker, origin, markers);
+                        if (warning != null) {
+                            warnings.add(warning);
+                        }
                     }
                 }
             }
-            if (diagnostic != null) {
-                var entries = diagnostic.isError() ? errors : warnings;
-                if (entries.size() < AssemblyDiagnostic.MAX_ENTRIES) {
-                    entries.add(diagnostic);
-                }
+            if (diagnostic != null && errors.size() < AssemblyDiagnostic.MAX_ENTRIES) {
+                errors.add(diagnostic);
             }
         }
         errors.addAll(warnings);
@@ -192,6 +192,80 @@ public final class NoseConeAssembly {
     static Set<BlockPos> cells(Node node) {
         return ShipCollisionLayout.revolvedCells(node.shell().geometry(), node.pose().position(),
                 node.pose().rotation().rotate(Direction.UP), node.bounds());
+    }
+
+    private static Set<BlockPos> cells(Node node, Iterable<BlockPos> candidates) {
+        return ShipCollisionLayout.revolvedCells(node.shell().geometry(), node.pose().position(),
+                node.pose().rotation().rotate(Direction.UP), candidates);
+    }
+
+    static @Nullable AssemblyDiagnostic placementObstruction(List<Node> existing, List<Node> incoming) {
+        var noses = existing.stream().filter(NoseConeAssembly::isNose).toList();
+        if (noses.isEmpty()) {
+            return null;
+        }
+        var occupied = new HashSet<BlockPos>();
+        for (var part : incoming) {
+            // A collider can reach half a block beyond the cone's surface because the rule uses cell centers.
+            var bounds = part.bounds().inflate(0.5);
+            if (noses.stream().anyMatch(nose -> nose.bounds().intersects(bounds))) {
+                occupied.addAll(ShipCollisionLayout.rasterize(part.part(), part.pose().origin(), part.pose().rotation()).keySet());
+            }
+        }
+        var blocked = new HashSet<BlockPos>();
+        for (var nose : noses) {
+            blocked.addAll(cells(nose, occupied));
+        }
+        return blocked.isEmpty() ? null : blockedDiagnostic(blocked);
+    }
+
+    static List<AssemblyDiagnostic> obstructionDiagnostics(ShipDesign design) {
+        var noses = design.nodes().stream().filter(NoseConeAssembly::isNose).toList();
+        if (noses.isEmpty()) {
+            return List.of();
+        }
+        var grid = new AssemblyHullEditor.Grid(design);
+        var blocks = grid.blocks();
+        var parts = grid.partCollisionCells();
+        var occupied = new HashSet<>(blocks.keySet());
+        occupied.addAll(parts);
+
+        var diagnostics = new ArrayList<AssemblyDiagnostic>();
+        for (var nose : noses) {
+            var blocked = cells(nose, occupied);
+            var marker = marker(nose, blocks);
+            if (marker != null && !parts.contains(marker)) {
+                blocked.remove(marker);
+            }
+            if (!blocked.isEmpty()) {
+                diagnostics.add(blockedDiagnostic(blocked));
+            }
+        }
+        return diagnostics;
+    }
+
+    private static @Nullable BlockPos marker(Node nose, Map<BlockPos, BlockState> blocks) {
+        var position = nose.pose().position();
+        var appearance = nose.shell().nose().orElse(null);
+        // A full-width even deck has a single marker among the four blocks meeting at the saved axis.
+        for (var cell : BlockPos.betweenClosed(BlockPos.containing(position.add(-0.5, 0, -0.5)), BlockPos.containing(position))) {
+            var state = blocks.get(cell);
+            if (NoseConeLayout.centered(cell.getX(), cell.getZ(), position.x(), position.z())
+                    && NoseConeBlock.isMarker(state) && NoseConeBlock.appearance(state).equals(appearance)) {
+                return cell.immutable();
+            }
+        }
+        return null;
+    }
+
+    static boolean isObstruction(AssemblyDiagnostic diagnostic) {
+        return diagnostic.message().getContents() instanceof TranslatableContents message
+                && message.getKey().equals(BLOCKED_MESSAGE);
+    }
+
+    private static AssemblyDiagnostic blockedDiagnostic(Set<BlockPos> blocked) {
+        return new AssemblyDiagnostic(Severity.ERROR, Component.translatable(BLOCKED_MESSAGE, blocked.size()),
+                blocked.stream().sorted().limit(MAX_HIGHLIGHTS).toList(), List.of());
     }
 
     private static Direction direction(Cell from, Cell to) {

@@ -285,7 +285,7 @@ final class AssemblyViewport {
     Map<Marker, Integer> render(GuiGraphics graphics, Frame frame, ShipDesign design, List<ShipDesign.Node> incoming,
             boolean valid, @Nullable Hit hover, int targetMarker,
             @Nullable AssemblyHullEditor.Plan blockPreview, @Nullable Insertion insertion, @Nullable Focus focus,
-            @Nullable BlockPos interstageFallback) {
+            @Nullable BlockPos interstageFallback, @Nullable AssemblyDiagnostic placementObstruction) {
         graphics.fill(x, y, x + width, y + height, 0xFF131D2B);
         graphics.renderOutline(x, y, width, height, 0xFF3B4A60);
         graphics.enableScissor(x + 1, y + 1, x + width - 1, y + height - 1);
@@ -294,6 +294,10 @@ final class AssemblyViewport {
         AABB bounds = frame.bounds().minmax(design.bounds());
         if (diagnosticBounds != null) {
             bounds = bounds.minmax(diagnosticBounds);
+        }
+        var placementMarkers = placementObstruction == null ? null : new AssemblyDiagnosticMarkers(placementObstruction);
+        if (placementMarkers != null && placementMarkers.bounds() != null) {
+            bounds = bounds.minmax(placementMarkers.bounds());
         }
         for (var panel : solar(design).mounts()) {
             bounds = bounds.minmax(panel.extendedBounds());
@@ -385,7 +389,7 @@ final class AssemblyViewport {
             renderInsertion(insertion, pose, buffers, FastColor.ARGB32.color(144, previewColor));
         }
         buffers.endBatch();
-        renderDiagnosticFills(pose, buffers, frame, interstageFallback);
+        renderDiagnosticFills(pose, buffers, frame, interstageFallback, placementMarkers);
         count(legend, valid ? Marker.CAN_PLACE : Marker.CANNOT_PLACE,
                 incoming.size() + (insertion == null ? 0 : insertion.preview().copies().size()));
         renderSeparations(pose, buffers, focus == null ? -1 : focus.separation());
@@ -433,6 +437,10 @@ final class AssemblyViewport {
             count(legend, Marker.TARGET, 1);
         }
         renderDiagnosticOutlines(pose, overlay, interstageFallback);
+        if (placementMarkers != null) {
+            placementMarkers.outline(pose, overlay, true);
+            count(legend, Marker.ERROR, 1);
+        }
         int errors = (int) diagnostics.stream().filter(AssemblyDiagnostic::isError).count();
         count(legend, Marker.ERROR, errors);
         count(legend, Marker.WARNING, diagnostics.size() - errors);
@@ -445,8 +453,8 @@ final class AssemblyViewport {
     }
 
     private void renderDiagnosticFills(PoseStack pose, MultiBufferSource.BufferSource buffers, Frame frame,
-            @Nullable BlockPos interstageFallback) {
-        if (diagnosticMarkers.isEmpty() && interstageFallback == null) {
+            @Nullable BlockPos interstageFallback, @Nullable AssemblyDiagnosticMarkers placementMarkers) {
+        if (diagnosticMarkers.isEmpty() && interstageFallback == null && placementMarkers == null) {
             return;
         }
         var towardViewer = new Vec3(new Quaternionf(frame.view()).conjugate().transform(new Vector3f(0, 0, 1)));
@@ -472,6 +480,9 @@ final class AssemblyViewport {
         }
         if (!diagnosticMarkers.isEmpty()) {
             diagnosticMarkers.get(selectedDiagnostic).fill(pose, fills, towardViewer, true);
+        }
+        if (placementMarkers != null) {
+            placementMarkers.fill(pose, fills, towardViewer, true);
         }
         buffers.endBatch(PREVIEW_FILL);
     }

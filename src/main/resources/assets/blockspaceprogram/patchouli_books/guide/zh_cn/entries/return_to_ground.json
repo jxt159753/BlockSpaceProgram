@@ -31,7 +31,7 @@
     {
       "type": "patchouli:text",
       "title": "开启自动点火",
-      "text": "点「自动关」。确认这个节点显示「自动开」。"
+      "text": "点「自动关」。确认节点显示「等待点火」。"
     },
     {
       "type": "patchouli:text",
