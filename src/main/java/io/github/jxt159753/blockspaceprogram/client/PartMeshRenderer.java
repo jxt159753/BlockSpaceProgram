@@ -505,17 +505,24 @@ public final class PartMeshRenderer {
     }
 
     record HandoffHull(List<HandoffHullNode> nodes) {
-        void render(PoseStack poses, MultiBufferSource.BufferSource buffers, int[] lights) {
+        void render(PoseStack poses, MultiBufferSource.BufferSource buffers, int[] lights,
+                java.util.function.IntConsumer transform) {
             // The real hull uses terrain shaders, which don't apply the entity lighting rig.
             for (var node : nodes) {
+                poses.pushPose();
+                transform.accept(node.index());
                 drawBuffered(node.cutout(), RenderType.cutoutMipped(), poses.last(), buffers,
                         lights[node.index()], OverlayTexture.NO_OVERLAY, -1);
+                poses.popPose();
             }
             endTerrainBatch(buffers, RenderType.cutoutMipped(), GameRenderer.getRendertypeCutoutMippedShader());
             if (!BlockSpaceProgram.isIrisShadowPass()) {
                 for (var node : nodes) {
+                    poses.pushPose();
+                    transform.accept(node.index());
                     drawBuffered(node.translucent(), RenderType.translucent(), poses.last(), buffers,
                             lights[node.index()], OverlayTexture.NO_OVERLAY, -1);
+                    poses.popPose();
                 }
                 endTerrainBatch(buffers, RenderType.translucent(), GameRenderer.getRendertypeTranslucentShader());
             }

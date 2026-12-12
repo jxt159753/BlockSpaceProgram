@@ -7,6 +7,8 @@ import java.util.BitSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Quaterniondc;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
@@ -193,6 +195,11 @@ public record StagePerformance(double deltaV, double burnTime, Vector3dc thrust,
 
     static void addControlledVacuumEngines(VacuumPropulsion.Builder engines, int group, ShipDesign.Node node,
             int index, boolean ignited, boolean damaged, ShipEngineSettings settings) {
+        addControlledVacuumEngines(engines, group, node, index, ignited, damaged, settings, null);
+    }
+
+    static void addControlledVacuumEngines(VacuumPropulsion.Builder engines, int group, ShipDesign.Node node,
+            int index, boolean ignited, boolean damaged, ShipEngineSettings settings, @Nullable Quaterniondc segment) {
         if (!ignited || damaged) {
             return;
         }
@@ -201,17 +208,18 @@ public record StagePerformance(double deltaV, double burnTime, Vector3dc thrust,
             var setting = settings.get(index, i);
             // The vacuum simulation tracks fuel and electricity depletion across the burn.
             if (setting.opening() > 0) {
-                addVacuumEngine(engines, group, node, specs.get(i), setting.opening());
+                addVacuumEngine(engines, group, node, specs.get(i), setting.opening(), segment);
             }
         }
     }
 
     private static void addVacuumEngine(VacuumPropulsion.Builder engines, int group, ShipDesign.Node node,
-            PartEngine engine, double opening) {
+            PartEngine engine, double opening, @Nullable Quaterniondc segment) {
         var direction = node.thrustDirection(engine);
         var rating = engine.performance();
         double force = rating.thrust() * opening;
         var thrust = new Vector3d(direction.x, direction.y, direction.z).mul(force);
+        if (segment != null) segment.transform(thrust);
         engines.addEngine(group, thrust, fuelFlow(force, rating.vacuumSpecificImpulse()), engine.electricPower() * opening);
     }
 

@@ -31,7 +31,18 @@ public final class ShipDocking {
         }
     }
 
-    public record Port(Endpoint endpoint, Vec3 center, Direction normal, Direction tangent, int size) {
+    /** Current pose and extra point velocity in root coordinates. The Port itself retains construction geometry. */
+    public record Mount(Vec3 center, Quaterniondc rotation, Vec3 velocity) {}
+
+    public record Port(Endpoint endpoint, Vec3 center, Direction normal, Direction tangent, int size, @Nullable Mount mount) {
+        public Port(Endpoint endpoint, Vec3 center, Direction normal, Direction tangent, int size) {
+            this(endpoint, center, normal, tangent, size, null);
+        }
+
+        public Port mounted(Mount attachment) {
+            return new Port(endpoint, center, normal, tangent, size, attachment);
+        }
+
         public PortKey key() {
             return new PortKey(endpoint.node(), endpoint.marker());
         }
@@ -39,7 +50,11 @@ public final class ShipDocking {
 
     public record PortPair(PortKey own, PortKey target) {}
 
-    public record PositionedPort(Port port, Vec3 position, Vec3 velocity) {}
+    public record PositionedPort(Port port, Vec3 position, Vec3 velocity, Quaterniondc orientation) {
+        Quaterniond relativeTo(PositionedPort base) {
+            return base.orientation.difference(orientation, new Quaterniond());
+        }
+    }
 
     public record PortLayout(double mass, boolean hull, Vec3 localCenter, List<Port> ports) {}
 
@@ -71,8 +86,20 @@ public final class ShipDocking {
 
     static PositionedPort place(Port port, Vec3 center, Vec3 origin, Vec3 velocity, Vec3 angularVelocity,
             Quaterniondc orientation) {
-        var position = origin.add(vec(orientation.transform(vector(port.center()))));
-        return new PositionedPort(port, position, velocity.add(angularVelocity.cross(position.subtract(center))));
+        var mount = port.mount();
+        var position = origin.add(vec(orientation.transform(vector(mount == null ? port.center() : mount.center()))));
+        var speed = velocity.add(angularVelocity.cross(position.subtract(center)));
+        if (mount == null) return new PositionedPort(port, position, speed, orientation);
+        return new PositionedPort(port, position, speed.add(vec(orientation.transform(vector(mount.velocity())))),
+                orientation.mul(mount.rotation(), new Quaterniond()));
+    }
+
+    public static Port mounted(Port port, Vec3 center, Vec3 origin, Vec3 velocity, Vec3 angularVelocity,
+            Quaterniondc orientation, Vec3 position, Vec3 speed, Quaterniondc segmentOrientation) {
+        var offset = orientation.transformInverse(vector(position.subtract(origin)));
+        var extra = speed.subtract(velocity).subtract(angularVelocity.cross(position.subtract(center)));
+        return port.mounted(new Mount(vec(offset), orientation.difference(segmentOrientation, new Quaterniond()),
+                vec(orientation.transformInverse(vector(extra)))));
     }
 
     public static boolean isPrimary(UUID first, boolean firstPiloted, double firstMass,
@@ -93,8 +120,6 @@ public final class ShipDocking {
             @Nullable PortPair selected) {
         var velocityCorrection = relativeVelocity.subtract(own.velocity.subtract(target.velocity));
         boolean ownPrimary = isPrimary(own.id, own.piloted, own.mass, target.id, target.piloted, target.mass);
-        var relative = (ownPrimary ? own.orientation : target.orientation).conjugate(new Quaterniond())
-                .mul(ownPrimary ? target.orientation : own.orientation);
         var ownPorts = own.ports.stream().filter(port -> selected == null || port.key().equals(selected.own()))
                 .map(own::place).toList();
         if (ownPorts.isEmpty()) {
@@ -107,7 +132,7 @@ public final class ShipDocking {
                 continue;
             }
             var positioned = target.place(targetPort);
-            var normal = direction(target.orientation, targetPort.normal());
+            var normal = direction(positioned.orientation(), targetPort.normal());
             for (var ownPort : ownPorts) {
                 var port = ownPort.port();
                 if (port.size() != targetPort.size()) {
@@ -119,16 +144,19 @@ public final class ShipDocking {
                 if (miss > bestMiss) {
                     continue;
                 }
+                var relative = ownPrimary ? positioned.relativeTo(ownPort) : ownPort.relativeTo(positioned);
                 var frame = ownPrimary ? nearestAlignment(port, targetPort, relative, 0, target.hull)
                         : nearestAlignment(targetPort, port, relative, 0, own.hull);
                 if (frame == null) {
                     continue;
                 }
                 var rotation = new Quaterniond(PartPose.orientation(frame.rotation())).normalize();
-                var heading = new Quaterniond(target.orientation).mul(ownPrimary ? rotation.conjugate() : rotation).normalize();
+                var heading = new Quaterniond(positioned.orientation()).mul(ownPrimary ? rotation.conjugate() : rotation);
+                if (port.mount() != null) heading.div(port.mount().rotation());
+                heading.normalize();
                 double angle = DockingGeometry.angleDegrees(own.orientation, heading);
                 if (best == null || miss < bestMiss || angle < best.reading().angleDegrees()) {
-                    var tangent = direction(target.orientation, targetPort.tangent());
+                    var tangent = direction(positioned.orientation(), targetPort.tangent());
                     var reading = DockingGeometry.measure(offset, velocity, normal, tangent, angle);
                     best = new Approach(new PortPair(port.key(), targetPort.key()), reading, heading);
                     bestMiss = miss;

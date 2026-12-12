@@ -718,7 +718,7 @@ final class ShipFlightState {
         var propulsion = new VacuumPropulsion.Builder(fuel.length);
         for (int index = ignitedNodes.nextSetBit(0); index >= 0; index = ignitedNodes.nextSetBit(index + 1)) {
             StagePerformance.addControlledVacuumEngines(propulsion, fuelTransfer.group(index), design.nodes().get(index),
-                    index, true, isDamaged(index), engineSettings);
+                    index, true, isDamaged(index), engineSettings, dynamics == null ? null : dynamics.frame(index).rotation());
         }
         return propulsion.build(mass, groupFuel, remainingElectric()).estimate(Double.POSITIVE_INFINITY).deltaV();
     }

@@ -5,6 +5,7 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.LiveHandoff;
 import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
+import io.github.jxt159753.blockspaceprogram.assembly.JointFrames;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
 import io.github.jxt159753.blockspaceprogram.orbit.Orbit;
@@ -69,6 +70,7 @@ public final class LiveShipHandoff {
     private final @Nullable ShipOrbitCamera orbit;
     private final double orbitDistance;
     private final ShipDesign design;
+    private final JointFrames frames;
     private final BitSet damage;
     private final int[] lights;
     private @Nullable PartMeshRenderer.HandoffHull hull;
@@ -102,6 +104,7 @@ public final class LiveShipHandoff {
         var state = payload.state();
         var ship = source.ship();
         design = ship.design();
+        frames = JointFrames.inShip(design, state.jointPositions());
         damage = ship.damagedParts();
         view = source.view();
         initialPitch = game.player.getXRot();
@@ -321,7 +324,8 @@ public final class LiveShipHandoff {
             matchWeight = smooth(now - trackingAt, MATCH_NS);
             pose = matchWeight == 1 ? track : estimate.blend(track, matchWeight);
         }
-        aligned = matchWeight == 1 && actual != null && SableShipCamera.handoffReady(game, ship, payload.marker().seated());
+        aligned = matchWeight == 1 && actual != null && SableShipCamera.handoffReady(game, ship, payload.marker().seated())
+                && SableShipRendering.childrenReady(target, state.childPlots());
         if (!aligned) {
             alignedFrames = 0;
         } else if (alignedFrames >= 3) {
@@ -447,22 +451,27 @@ public final class LiveShipHandoff {
         stack.translate(offset.x, offset.y, offset.z);
         stack.mulPose(new Quaternionf(pose.orientation()));
         int baseLight = LevelRenderer.getLightColor(target, BlockPos.containing(position(pose.anchor())));
+        java.util.function.IntConsumer transform = node -> {
+            var frame = frames.at(node);
+            stack.translate(frame.origin().x(), frame.origin().y(), frame.origin().z());
+            stack.mulPose(new Quaternionf(frame.rotation()));
+        };
         for (int index = 0; index < lights.length; index++) {
-            var world = pose.toWorld(vector(design.nodes().get(index).bounds().getCenter()));
+            var world = pose.toWorld(frames.at(index).point(vector(design.nodes().get(index).bounds().getCenter())));
             lights[index] = SableShipRendering.partLight(target, BlockPos.containing(world.x, world.y, world.z), baseLight);
         }
         if (design.hasHull()) {
             if (hull == null) {
                 hull = PartMeshRenderer.bakeHandoffHull(design);
             }
-            hull.render(stack, buffers, lights);
+            hull.render(stack, buffers, lights, transform);
         }
-        PartRenderingClient.renderShipParts(design, damage, stack, buffers, true, index -> lights[index]);
-        solarPanels.render(damage, SableSolarPanelRenderer.time(), stack, buffers, index -> lights[index]);
+        PartRenderingClient.renderShipParts(design, damage, stack, buffers, true, index -> lights[index], transform);
+        solarPanels.render(damage, SableSolarPanelRenderer.time(), stack, buffers, index -> lights[index], transform);
         if (!shadow) {
             var ship = destination();
             var visuals = ship != null && ship.isFlyingShip() ? EnginePlumeRenderer.Visuals.capture(ship) : plumes;
-            EnginePlumeRenderer.render(visuals, design, payload.marker().ship(), camera.getPartialTickTime(), stack, buffers);
+            EnginePlumeRenderer.render(visuals, design, payload.marker().ship(), camera.getPartialTickTime(), stack, buffers, transform);
         }
         buffers.endBatch();
         stack.popPose();
@@ -569,7 +578,7 @@ public final class LiveShipHandoff {
 
     public static Iterable<?> visiblePlots(Iterable<?> plots) {
         var t = proxy();
-        return t == null ? plots : SableShipRendering.visiblePlots(plots, t.payload.state().plot());
+        return t == null ? plots : SableShipRendering.visiblePlots(plots, t.payload.state().plot(), t.payload.state().childPlots());
     }
 
     static boolean keepsSound(net.minecraft.client.resources.sounds.SoundInstance sound) {

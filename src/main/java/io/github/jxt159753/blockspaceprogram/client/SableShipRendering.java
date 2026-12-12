@@ -181,11 +181,21 @@ final class SableShipRendering {
         return null;
     }
 
-    static Iterable<?> visiblePlots(Iterable<?> plots, UUID hidden) {
+    static boolean childrenReady(ClientLevel level, List<UUID> children) {
+        if (children.isEmpty()) return true;
+        var container = SubLevelContainer.getContainer(level);
+        for (var id : children) {
+            if (container == null || !(container.getSubLevel(id) instanceof ClientSubLevel plot)
+                    || plot.isRemoved() || !plot.isFinalized()) return false;
+        }
+        return true;
+    }
+
+    static Iterable<?> visiblePlots(Iterable<?> plots, UUID hidden, List<UUID> children) {
         var visible = new ArrayList<>();
         for (var plot : plots) {
             if (!(plot instanceof ClientSubLevel subLevel)
-                    || !subLevel.getUniqueId().equals(hidden)) {
+                    || !subLevel.getUniqueId().equals(hidden) && !children.contains(subLevel.getUniqueId())) {
                 visible.add(plot);
             }
         }

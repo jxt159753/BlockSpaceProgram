@@ -413,8 +413,12 @@ public final class SableShipFlight implements ShipFlightControl {
 
     private static SableShipFlight spawn(AssembledShipEntity ship, ServerLevel level, ShipDesign design,
             ShipFlightState state, Vector3dc origin, Quaterniondc orientation, BuildMode buildMode) {
-        var joints = new SableShipJoints(ship, level, design, state, origin, orientation, buildMode,
-                null, ship.savedJoints());
+        return spawn(ship, level, design, state, origin, orientation, buildMode, ship.savedJoints());
+    }
+
+    private static SableShipFlight spawn(AssembledShipEntity ship, ServerLevel level, ShipDesign design,
+            ShipFlightState state, Vector3dc origin, Quaterniondc orientation, BuildMode buildMode, CompoundTag saved) {
+        var joints = new SableShipJoints(ship, level, design, state, origin, orientation, buildMode, null, saved);
         return new SableShipFlight(ship, joints, state, design, false);
     }
 
@@ -1027,8 +1031,11 @@ public final class SableShipFlight implements ShipFlightControl {
         List<Crew> crew = source.players().stream().filter(this::carries).map(player -> {
             Vec3 position = worldPosition(player);
             var seat = player.getVehicle() == ship ? ship.assignedSeat(player) : null;
+            var section = joints.find(Sable.HELPER.getTrackingOrVehicleSubLevel(player));
+            if (section == null) section = joints.find(Sable.HELPER.getContaining(player));
+            int node = section == null || section.members().isEmpty() ? 0 : section.members().getFirst();
             return new Crew(player, seat, position, velocityAt(position),
-                    player.getYRot(), player.getXRot(), hasHull && !player.isPassenger());
+                    player.getYRot(), player.getXRot(), hasHull && !player.isPassenger(), node);
         }).toList();
         var replacement = AssembledShipEntity.restoreHandoff(target, ship, after, reentry, buildMode);
         if (replacement == null) {
@@ -1052,7 +1059,9 @@ public final class SableShipFlight implements ShipFlightControl {
         Vec3 acceleration = destinationGravity.add(vec(rotation.transform(nonGravityAcceleration, new Vector3d())));
         var preview = new AssemblyNetworking.HandoffState(orbitTicks, next.bodyId(), sourceAnchor,
                 after.center(), next.worldPoint(Vec3.ZERO), new Quaternionf(after.orientation()), after.velocity(),
-                acceleration, after.angularVelocity(), region);
+                acceleration, after.angularVelocity(), region,
+                next.jointReadings().stream().map(ShipJoints.Reading::position).toList(),
+                next.joints.sections().stream().skip(1).map(section -> section.body().subLevel().getUniqueId()).toList());
         // Preserve the pilot's inputs while moving between seats, including a return to the source on failure.
         var pilot = seatedPilot();
         handoffPilot = pilot;
@@ -1067,7 +1076,7 @@ public final class SableShipFlight implements ShipFlightControl {
                 if (next.moveCrew(member, ship, position, velocity, rotation, preview)) {
                     moved.add(member);
                     if (member.standing()) {
-                        SableHullInteractions.awaitPlot(player, next.body.subLevel(), position);
+                        SableHullInteractions.awaitPlot(player, next.joints.body(member.node()).subLevel(), position);
                     }
                     if (member.seat() == null || next.mountAfterTravel(player, member.seat())) {
                         continue;
@@ -1077,7 +1086,7 @@ public final class SableShipFlight implements ShipFlightControl {
                     Vec3 savedVelocity = previous.standing() ? Vec3.ZERO : previous.velocity();
                     if (moveCrew(previous, replacement, previous.position(), savedVelocity, new Quaterniond(rotation).conjugate(), null)) {
                         if (previous.standing()) {
-                            SableHullInteractions.awaitPlot(previous.player(), body.subLevel(), previous.position());
+                            SableHullInteractions.awaitPlot(previous.player(), joints.body(previous.node()).subLevel(), previous.position());
                         } else if (previous.seat() != null) {
                             mountAfterTravel(previous.player(), previous.seat());
                         }
@@ -1087,7 +1096,10 @@ public final class SableShipFlight implements ShipFlightControl {
                 return null;
             }
             // A client that changed levels can reuse the source plot's network address in its new level.
-            moved.forEach(member -> body.subLevel().getTrackingPlayers().remove(member.player().getUUID()));
+            for (var section : joints.sections()) {
+                var tracking = section.body().subLevel().getTrackingPlayers();
+                moved.forEach(member -> tracking.remove(member.player().getUUID()));
+            }
             removeForOrbit();
             return replacement;
         } finally {
@@ -1841,6 +1853,14 @@ public final class SableShipFlight implements ShipFlightControl {
 
     /** Radius about the center of mass, independent of the orientation at the destination. */
     public double handoffRadius() {
+        if (joints.articulated()) {
+            var bounds = worldBounds();
+            var center = body.subLevel().logicalPose().position();
+            double x = Math.max(bounds.maxX - center.x(), center.x() - bounds.minX);
+            double y = Math.max(bounds.maxY - center.y(), center.y() - bounds.minY);
+            double z = Math.max(bounds.maxZ - center.z(), center.z() - bounds.minZ);
+            return Math.sqrt(x * x + y * y + z * z);
+        }
         var subLevel = body.subLevel();
         var bounds = subLevel.getPlot().getBoundingBox().toAABB();
         var center = subLevel.logicalPose().rotationPoint();
@@ -1851,6 +1871,10 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     public Motion motion() {
+        return motion(body);
+    }
+
+    private static Motion motion(ShipCollisionBody body) {
         var subLevel = body.subLevel();
         var pose = subLevel.logicalPose();
         var pipeline = body.pipeline();
@@ -1860,8 +1884,19 @@ public final class SableShipFlight implements ShipFlightControl {
 
     public Craft dockingCraft() {
         var motion = motion();
+        var origin = worldPoint(Vec3.ZERO);
+        var ports = ship.dockingPorts();
+        if (joints.articulated()) {
+            ports = ports.stream().map(port -> {
+                var part = joints.body(port.key().node());
+                if (part == body) return port;
+                var sample = samplePort(port, motion(part));
+                return ShipDocking.mounted(port, motion.center(), origin, motion.velocity(), motion.angularVelocity(),
+                        motion.orientation(), sample.position(), sample.velocity(), sample.orientation());
+            }).toList();
+        }
         return new Craft(ship.getUUID(), hasPilot(), mass(), ship.design().hasHull(), motion.center(),
-                worldPoint(Vec3.ZERO), motion.velocity(), motion.angularVelocity(), motion.orientation(), ship.dockingPorts());
+                origin, motion.velocity(), motion.angularVelocity(), motion.orientation(), ports);
     }
 
     record RendezvousClock(double tick, float tickRate) {}
@@ -1891,8 +1926,20 @@ public final class SableShipFlight implements ShipFlightControl {
         if (ports.isEmpty()) {
             return null;
         }
-        var state = new ShipFlightState(design, ShipPropellantData.read(shipData, source), damage, -1);
-        var blocks = SmoothTankHulls.plotBlocks(design, state.hull());
+        var frames = JointSnapshot.frames(design, shipData);
+        ports = ports.stream().map(port -> {
+            var frame = frames.at(port.key().node());
+            if (frame == frames.at(0)) return port;
+            return port.mounted(new ShipDocking.Mount(vec(frame.point(vector(port.center()))), frame.rotation(), Vec3.ZERO));
+        }).toList();
+        var root = ShipJoints.segments(design).getFirst();
+        var all = new ShipFlightState(design, ShipPropellantData.read(shipData, source), damage, -1);
+        var state = all;
+        if (root.size() != design.nodes().size()) {
+            var layout = design.subset(root, ShipJoints.activeLinks(design), BlockPos.ZERO);
+            state = all.fragment(layout, root, ShipDesign.indices(design.nodes().size(), root), -1, ShipDockingState.EMPTY);
+        }
+        var blocks = SmoothTankHulls.plotBlocks(state.layout(), state.hull());
         var weightedCenter = new Vector3d();
         var cellCenter = MassTracker.BLOCK_CENTER_OF_MASS.apply(EmptyBlockGetter.INSTANCE,
                 BlockSpaceProgram.SHIP_COLLISION_CELL.get().defaultBlockState());
@@ -1916,7 +1963,9 @@ public final class SableShipFlight implements ShipFlightControl {
             weightedCenter.fma(air.mass(), new Vector3d(pos.getX(), pos.getY(), pos.getZ()).add(airCenter));
             mass += air.mass();
         }
-        return mass > 0 ? new PortLayout(mass, design.hasHull(), vec(weightedCenter.div(mass)), List.copyOf(ports)) : null;
+        double total = state == all ? mass : design.nodes().stream().mapToDouble(ShipDesign.Node::dryMass).sum()
+                + all.remainingFuel();
+        return mass > 0 ? new PortLayout(total, design.hasHull(), vec(weightedCenter.div(mass)), List.copyOf(ports)) : null;
     }
 
     public boolean containsCrewPosition(Vec3 world) {
@@ -1963,11 +2012,16 @@ public final class SableShipFlight implements ShipFlightControl {
         return joints.mass();
     }
 
-    private ShipMomentum momentum(Motion motion, Vector3dc reference, WorldWrapping.XAxis wrapping) {
-        var mass = body.subLevel().getMassTracker();
-        var center = wrapping.nearestCopy(vec(reference), motion.center());
-        return ShipMomentum.of(mass.getMass(), mass.getInertiaTensor(), motion.orientation(), vector(center),
-                vector(motion.velocity()), vector(motion.angularVelocity()), reference);
+    private ShipMomentum momentum(Vector3dc reference, WorldWrapping.XAxis wrapping) {
+        var total = new ShipMomentum(new Vector3d(), new Vector3d());
+        for (var section : joints.sections()) {
+            var motion = motion(section.body());
+            var mass = section.body().subLevel().getMassTracker();
+            var center = wrapping.nearestCopy(vec(reference), motion.center());
+            total = total.add(ShipMomentum.of(mass.getMass(), mass.getInertiaTensor(), motion.orientation(), vector(center),
+                    vector(motion.velocity()), vector(motion.angularVelocity()), reference));
+        }
+        return total;
     }
 
     private List<Rider> riders() {
@@ -1984,13 +2038,16 @@ public final class SableShipFlight implements ShipFlightControl {
             if (player.isPassenger() || !carries(player)) {
                 continue;
             }
-            var position = body.subLevel().logicalPose().transformPositionInverse(vector(worldPosition(player)));
-            Vec3 local = vec(position).subtract(plotPosition());
+            var plot = joints.find(Sable.HELPER.getTrackingOrVehicleSubLevel(player));
+            if (plot == null) plot = joints.find(Sable.HELPER.getContaining(player));
+            var floorBody = plot == null ? body : plot.body();
+            var position = floorBody.subLevel().logicalPose().transformPositionInverse(vector(worldPosition(player)));
+            Vec3 local = vec(position).subtract(Vec3.atLowerCornerOf(floorBody.plotOrigin()));
             BlockPos floor = BlockPos.containing(local.add(0, -0.05, 0));
             int hull = -1;
             for (int index = 0; index < design.nodes().size(); index++) {
                 var node = design.nodes().get(index);
-                if (node.hull() != null) {
+                if (node.hull() != null && joints.body(index) == floorBody) {
                     if (node.hull().contains(floor.subtract(node.hullOrigin()))) {
                         hull = index;
                         break;
@@ -2015,10 +2072,10 @@ public final class SableShipFlight implements ShipFlightControl {
         }
     }
 
-    private void moveHullRider(ServerPlayer player, Vec3 local) {
-        Vec3 position = worldPoint(local);
+    private void moveHullRider(ServerPlayer player, int node, Vec3 local) {
+        Vec3 position = worldPoint(node, local);
         if (movePlayer(player, body.subLevel().getLevel(), position, Vec3.ZERO, player.getYRot(), player.getXRot())) {
-            SableHullInteractions.awaitPlot(player, body.subLevel(), position);
+            SableHullInteractions.awaitPlot(player, joints.body(node).subLevel(), position);
         }
     }
 
@@ -2477,11 +2534,13 @@ public final class SableShipFlight implements ShipFlightControl {
         var thrustAxis = new Quaterniond(orientation).mul(ship.pilotToShipRotation()).transformPositiveY(new Vector3d());
         double requested = controls.pilotThrottle();
         var massData = subLevel.getMassTracker();
-        double mass = massData.getMass();
+        var dynamics = joints.sample(gameTick, state);
+        double mass = dynamics == null ? massData.getMass() : dynamics.mass();
         boolean guidedPilot = pilot != null && pilot.getUUID().equals(maneuverPilot);
         boolean rcsEnabled = controls.rcsEnabled();
         var origin = body.plotOrigin();
-        var center = new Vector3d(massData.getCenterOfMass()).sub(origin.getX(), origin.getY(), origin.getZ());
+        var center = dynamics == null ? new Vector3d(massData.getCenterOfMass())
+                .sub(origin.getX(), origin.getY(), origin.getZ()) : dynamics.center();
         var translation = rcsEnabled && guidedPilot ? state.rcsTranslation(center, mass, probePower()) : null;
         var rcs = new ManeuverThrottle.Rcs(rcsEnabled, translation != null && translation.available(),
                 ShipServerConfig.MANEUVER_RCS_MAX_SECONDS.get(), ShipServerConfig.MANEUVER_RCS_TOLERANCE.get(),
@@ -2957,9 +3016,11 @@ public final class SableShipFlight implements ShipFlightControl {
         var released = ship.dockingState().released();
         ShipDesign closed = ShipDocking.closeAlignedPorts(design, state.damagedParts(), released);
         if (closed != design && !closed.equals(overBudgetClosure)) {
-            if (closed.flightLayoutBytes(ship.registryAccess()) <= ShipDesign.MAX_FLIGHT_LAYOUT_BYTES) {
+            if (ShipJoints.check(closed, ShipJoints.configuredLimit()) == null
+                    && closed.flightLayoutBytes(ship.registryAccess()) <= ShipDesign.MAX_FLIGHT_LAYOUT_BYTES) {
                 var link = closed.links().get(design.links().size());
-                Vec3 contact = worldPoint(design.nodes().get(link.first().node()).point(link.first().anchor()));
+                int node = link.first().node();
+                Vec3 contact = worldPoint(node, design.nodes().get(node).point(link.first().anchor()));
                 updateGraph(closed, state.stage(), ship.dockingState());
                 playShipSound(body.subLevel().getLevel(), BlockSpaceProgram.SHIP_DOCK, contact, 0.9F, this::carries);
                 design = closed;
@@ -2972,22 +3033,16 @@ public final class SableShipFlight implements ShipFlightControl {
             return null;
         }
         var motion = motion();
-        var origin = worldPoint(Vec3.ZERO);
         return new DockingShip(this, design, motion, worldBounds(), ports.stream()
-                .map(port -> placeDockingPort(port, motion, origin)).toList());
-    }
-
-    private static PositionedPort placeDockingPort(Port port, Motion motion, Vec3 origin) {
-        return ShipDocking.place(port, motion.center(), origin, motion.velocity(), motion.angularVelocity(), motion.orientation());
+                .map(port -> samplePort(port, motion(joints.body(port.key().node())))).toList());
     }
 
     private boolean tryDocking(DockingShip primary, DockingShip incoming, CaptureLimits limits, WorldWrapping.XAxis wrapping,
             boolean soft) {
         var rejection = dockingCountLimit(primary.layout, incoming.layout);
-        var relative = primary.relativeOrientation(incoming);
         for (var first : primary.ports) {
             for (var second : incoming.ports) {
-                var frame = dockingFrame(first, second, relative, limits, wrapping, incoming.layout.hasHull());
+                var frame = dockingFrame(first, second, limits, wrapping, incoming.layout.hasHull());
                 if (frame == null) {
                     continue;
                 }
@@ -3020,9 +3075,9 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     @Nullable
-    private static PartPose dockingFrame(PositionedPort first, PositionedPort second, Quaterniondc relative,
-            CaptureLimits limits, WorldWrapping.XAxis wrapping, boolean incomingHull) {
-        return ShipDocking.capture(first.port(), second.port(), relative, wrapping.delta(first.position(), second.position()),
+    private static PartPose dockingFrame(PositionedPort first, PositionedPort second, CaptureLimits limits,
+            WorldWrapping.XAxis wrapping, boolean incomingHull) {
+        return ShipDocking.capture(first.port(), second.port(), second.relativeTo(first), wrapping.delta(first.position(), second.position()),
                 second.velocity().subtract(first.velocity()), limits, incomingHull);
     }
 
@@ -3075,7 +3130,7 @@ public final class SableShipFlight implements ShipFlightControl {
         }
         int offset = primary.layout.nodes().size();
         var layout = ShipDocking.merge(primary.layout, incoming.layout, frame, first, second);
-        if (layout == null || !layout.isValidLayout() || !fitsDockedLayout(layout, offset, other, wrapping)) {
+        if (layout == null || !layout.isValidLayout()) {
             return null;
         }
         var ownState = ownDocking.snapshot(primary.layout, state.stage(), ship.dockingIdentity());
@@ -3087,6 +3142,7 @@ public final class SableShipFlight implements ShipFlightControl {
             rejectDocking(primary, incoming, contact, jointProblem.message(), key);
             return null;
         }
+        if (!fitsDockedLayout(layout, offset, other, wrapping)) return null;
         int bytes = layout.flightLayoutBytes(level.registryAccess());
         if (bytes > ShipDesign.MAX_FLIGHT_LAYOUT_BYTES) {
             rejectDocking(primary, incoming, contact, Component.translatable("docking.blockspaceprogram.layout_limit",
@@ -3103,14 +3159,17 @@ public final class SableShipFlight implements ShipFlightControl {
         int offset = primary.layout.nodes().size();
         var layout = plan.layout;
         var next = spawn(ship, level, layout, state.docked(layout, other.state, plan.damage, plan.docking),
-                vector(worldPoint(Vec3.ZERO)), primary.motion.orientation());
+                vector(worldPoint(Vec3.ZERO)), primary.motion.orientation(), BuildMode.PER_BLOCK, joints.docked(other.joints));
         try {
             var subLevel = next.body.subLevel();
             var center = subLevel.logicalPose().position();
-            var total = momentum(primary.motion, center, wrapping).add(other.momentum(incoming.motion, center, wrapping));
-            var mass = subLevel.getMassTracker();
-            next.setMotion(new Motion(vec(center), vec(total.velocity(mass.getMass())), primary.motion.orientation(),
-                    vec(total.spin(mass.getInverseInertiaTensor(), primary.motion.orientation()))));
+            var dynamics = next.joints.sample(level.getGameTime(), next.state);
+            var reference = dynamics == null ? center : vector(next.worldPoint(vec(dynamics.center())));
+            var total = momentum(reference, wrapping).add(other.momentum(reference, wrapping));
+            var inverse = dynamics == null ? subLevel.getMassTracker().getInverseInertiaTensor() : dynamics.inverse();
+            var spin = total.spin(inverse, primary.motion.orientation());
+            var velocity = total.velocity(next.mass()).add(spin.cross(center.sub(reference, new Vector3d()), new Vector3d()));
+            next.setMotion(new Motion(vec(center), vec(velocity), primary.motion.orientation(), vec(spin)));
         } catch (RuntimeException error) {
             next.removeBodyNow();
             throw error;
@@ -3138,23 +3197,28 @@ public final class SableShipFlight implements ShipFlightControl {
         next.attach();
         existing.forEach(rider -> next.moveRider(rider.player(), rider.seat()));
         other.riders().forEach(rider -> next.moveRider(rider.player(), rider.seat().atNode(rider.seat().node() + offset)));
-        standing.forEach(rider -> next.moveHullRider(rider.player(), rider.local()));
-        incomingStanding.forEach(rider -> next.moveHullRider(rider.player(), frame.point(rider.local())));
+        standing.forEach(rider -> next.moveHullRider(rider.player(), rider.node(), rider.local()));
+        incomingStanding.forEach(rider -> next.moveHullRider(rider.player(), offset + rider.node(), frame.point(rider.local())));
         other.removeForOrbit();
         removeBodyNow();
-        playShipSound(level, BlockSpaceProgram.SHIP_DOCK, next.worldPoint(first.center()), 0.9F, next::carries);
+        playShipSound(level, BlockSpaceProgram.SHIP_DOCK, next.worldPoint(first.key().node(), first.center()), 0.9F, next::carries);
     }
 
     private boolean fitsDockedLayout(ShipDesign layout, int offset, SableShipFlight other, WorldWrapping.XAxis wrapping) {
         var level = body.subLevel().getLevel();
-        for (var node : layout.nodes().subList(offset, layout.nodes().size())) {
-            var local = node.bounds();
-            Vec3 center = local.getCenter();
-            AABB world = new AABB(worldPoint(center), worldPoint(center));
+        var positions = new ArrayList<Double>();
+        for (var reading : jointReadings()) positions.add(reading.position());
+        for (var reading : other.jointReadings()) positions.add(reading.position());
+        var frames = JointFrames.inShip(layout, positions);
+        for (int index = offset; index < layout.nodes().size(); index++) {
+            var local = layout.nodes().get(index).bounds();
+            var frame = frames.at(index);
+            var center = worldPoint(vec(frame.point(vector(local.getCenter()))));
+            AABB world = new AABB(center, center);
             for (double x : new double[]{local.minX, local.maxX}) {
                 for (double y : new double[]{local.minY, local.maxY}) {
                     for (double z : new double[]{local.minZ, local.maxZ}) {
-                        Vec3 corner = worldPoint(new Vec3(x, y, z));
+                        Vec3 corner = worldPoint(vec(frame.point(new Vector3d(x, y, z))));
                         world = world.minmax(new AABB(corner, corner));
                     }
                 }
@@ -3166,7 +3230,7 @@ public final class SableShipFlight implements ShipFlightControl {
                 return false;
             }
             for (var neighbor : Sable.HELPER.getAllIntersecting(level, new BoundingBox3d(interior))) {
-                if (neighbor != body.subLevel() && neighbor != other.body.subLevel() && !neighbor.isRemoved()
+                if (joints.find(neighbor) == null && other.joints.find(neighbor) == null && !neighbor.isRemoved()
                         && wrapping.nearestCopy(world.getCenter(), neighbor.boundingBox().toMojang()).intersects(interior)) {
                     return false;
                 }
@@ -3224,7 +3288,8 @@ public final class SableShipFlight implements ShipFlightControl {
             var link = design.links().get(index);
             if (link.separable() && link.separationStage() == stage) {
                 cuts.add(index);
-                separation = separation.add(design.nodes().get(link.first().node()).point(link.first().anchor()));
+                int node = link.first().node();
+                separation = separation.add(worldPoint(node, design.nodes().get(node).point(link.first().anchor())));
             }
         }
         List<UUID> separatedShipIds = List.of();
@@ -3233,7 +3298,7 @@ public final class SableShipFlight implements ShipFlightControl {
             syncStatus(false);
         } else {
             var level = body.subLevel().getLevel();
-            Vec3 position = worldPoint(separation.scale(1.0 / cuts.size()));
+            Vec3 position = separation.scale(1.0 / cuts.size());
             var passengers = level.players().stream().filter(this::carries).toList();
             separatedShipIds = cutLinks(design, cuts, design.components(cuts), stage, ship.dockingState());
             if (!separatedShipIds.isEmpty() || cuts.stream().map(design.links()::get).anyMatch(link ->
@@ -3252,8 +3317,6 @@ public final class SableShipFlight implements ShipFlightControl {
             return List.of();
         }
         var level = body.subLevel().getLevel();
-        var previous = motion();
-        var angular = vector(previous.angularVelocity());
         var pilot = seatedPilot();
         var riders = riders();
         var standing = hullRiders(design);
@@ -3295,17 +3358,19 @@ public final class SableShipFlight implements ShipFlightControl {
                 int[] indices = ShipDesign.indices(design.nodes().size(), members);
                 var projection = docking.project(indices, stage, design.stageCount());
                 var layout = design.subset(members, cuts, frame, projection.stageCount(), projection::mapStage);
-                var orientation = new Quaterniond(previous.orientation())
+                var source = motion(joints.body(root));
+                var orientation = new Quaterniond(source.orientation())
                         .mul(new Quaterniond(PartPose.orientation(frame.rotation()))).normalize();
                 var fragmentState = state.fragment(layout, members, indices, projection.stage(), projection.state());
-                var next = spawn(owner, level, layout, fragmentState, vector(worldPoint(frame.position())), orientation);
+                var next = spawn(owner, level, layout, fragmentState, vector(worldPoint(root, frame.position())), orientation,
+                        BuildMode.PER_BLOCK, joints.fragment(indices));
                 next.airborne = airborne;
                 next.wrenchProtectionUntil = wrenchProtectionUntil;
                 fragments.add(new Fragment(next, layout, indices, projection.state(), frame));
                 var center = next.body.subLevel().logicalPose().position();
-                var offset = center.sub(vector(previous.center()), new Vector3d());
-                var linear = angular.cross(offset, new Vector3d()).add(vector(previous.velocity()));
-                next.setMotion(new Motion(vec(center), vec(linear), orientation, previous.angularVelocity()));
+                var offset = center.sub(vector(source.center()), new Vector3d());
+                var linear = vector(source.angularVelocity()).cross(offset).add(vector(source.velocity()));
+                next.setMotion(new Motion(vec(center), vec(linear), orientation, source.angularVelocity()));
             }
             for (int index : cuts) {
                 var link = design.links().get(index);
@@ -3317,11 +3382,13 @@ public final class SableShipFlight implements ShipFlightControl {
                     var from = fragments.get(first);
                     var to = fragments.get(second);
                     double impulse = SEPARATION_SPEED / (1 / from.flight.mass() + 1 / to.flight.mass());
-                    var push = previous.orientation().transform(new Vector3d(normal.getStepX(), normal.getStepY(), normal.getStepZ()))
-                            .mul(impulse);
-                    var anchor = worldPoint(node.point(link.first().anchor()));
-                    from.flight.push(anchor, push.negate(new Vector3d()));
-                    to.flight.push(anchor, push);
+                    int a = link.first().node();
+                    int b = link.second().node();
+                    var rotation = joints.body(a).subLevel().logicalPose().orientation();
+                    var push = rotation.transform(new Vector3d(normal.getStepX(), normal.getStepY(), normal.getStepZ())).mul(impulse);
+                    var anchor = worldPoint(a, node.point(link.first().anchor()));
+                    from.flight.push(from.indices[a], anchor, push.negate(new Vector3d()));
+                    to.flight.push(to.indices[b], anchor, push);
                 }
             }
             for (int index = 1; index < fragments.size(); index++) {
@@ -3377,11 +3444,11 @@ public final class SableShipFlight implements ShipFlightControl {
         }
         for (var rider : standing) {
             var fragment = fragments.get(componentForPart[rider.node()]);
-            fragment.flight.moveHullRider(rider.player(), fragment.frame.localPoint(rider.local()));
+            fragment.flight.moveHullRider(rider.player(), fragment.indices[rider.node()], fragment.frame.localPoint(rider.local()));
         }
         for (int node : shellDebris) {
             if (!state.isDamaged(node)) {
-                ejectShell(level, design.nodes().get(node), previous);
+                ejectShell(level, node, design.nodes().get(node));
             }
         }
         removeBodyNow();
@@ -3409,10 +3476,11 @@ public final class SableShipFlight implements ShipFlightControl {
         }
     }
 
-    private void ejectShell(ServerLevel level, ShipDesign.Node node, Motion previous) {
+    private void ejectShell(ServerLevel level, int index, ShipDesign.Node node) {
+        var previous = motion(joints.body(index));
         var shell = node.shell();
         var center = shell.sampleCenter();
-        var worldCenter = worldPoint(node.point(new Vec3(center.x(), center.y(), center.z())));
+        var worldCenter = worldPoint(index, node.point(new Vec3(center.x(), center.y(), center.z())));
         var rotation = new Quaterniond(previous.orientation()).mul(new Quaterniond(PartPose.orientation(node.pose().rotation())));
         var radial = rotation.transform(new Vector3d(0, 0, 1));
         var axis = rotation.transform(new Vector3d(0, 1, 0));
@@ -3427,7 +3495,8 @@ public final class SableShipFlight implements ShipFlightControl {
         ((ClipContextExtension) ray).sable$setDoNotProject(true);
     }
 
-    private void push(Vec3 worldAnchor, Vector3dc worldImpulse) {
+    private void push(int node, Vec3 worldAnchor, Vector3dc worldImpulse) {
+        var body = joints.body(node);
         var subLevel = body.subLevel();
         var pose = subLevel.logicalPose();
         var mass = subLevel.getMassTracker();
@@ -3881,10 +3950,6 @@ public final class SableShipFlight implements ShipFlightControl {
     private record DockingPlan(ShipDesign layout, ShipDockingState docking, BitSet damage) {}
 
     private record DockingShip(SableShipFlight flight, ShipDesign layout, Motion motion, AABB bounds, List<PositionedPort> ports) {
-        Quaterniond relativeOrientation(DockingShip other) {
-            return motion.orientation().conjugate(new Quaterniond()).mul(other.motion.orientation());
-        }
-
         @Nullable PositionedPort port(PortKey key) {
             return ports.stream().filter(port -> port.port().key().equals(key)).findFirst().orElse(null);
         }
@@ -3905,7 +3970,7 @@ public final class SableShipFlight implements ShipFlightControl {
             }
             var start = a.port(firstPort);
             var end = b.port(secondPort);
-            return start != null && end != null && ShipDocking.capture(start.port(), end.port(), a.relativeOrientation(b),
+            return start != null && end != null && ShipDocking.capture(start.port(), end.port(), end.relativeTo(start),
                     wrapping.delta(start.position(), end.position()), Vec3.ZERO, limits) != null;
         }
 
@@ -3921,8 +3986,8 @@ public final class SableShipFlight implements ShipFlightControl {
                 return false;
             }
             return first.isDockingPrimary(second)
-                    ? dockingFrame(start, end, a.relativeOrientation(b), limits, wrapping, b.layout.hasHull()) != null
-                    : dockingFrame(end, start, b.relativeOrientation(a), limits, wrapping, a.layout.hasHull()) != null;
+                    ? dockingFrame(start, end, limits, wrapping, b.layout.hasHull()) != null
+                    : dockingFrame(end, start, limits, wrapping, a.layout.hasHull()) != null;
         }
     }
 
@@ -3976,8 +4041,10 @@ public final class SableShipFlight implements ShipFlightControl {
                 return;
             }
             double maxSpeed = Math.max(ShipServerConfig.SOFT_CAPTURE_SPEED.get(), ShipServerConfig.DOCK_SPEED.get());
-            var firstMotion = primary.flight.motion();
-            var secondMotion = incoming.flight.motion();
+            var firstBody = primary.flight.joints.body(firstPort.key().node());
+            var secondBody = incoming.flight.joints.body(secondPort.key().node());
+            var firstMotion = motion(firstBody);
+            var secondMotion = motion(secondBody);
             var first = primary.flight.samplePort(firstPort, firstMotion);
             var second = incoming.flight.samplePort(secondPort, secondMotion);
             if (!afterStep || second.velocity().distanceToSqr(first.velocity()) > maxSpeed * maxSpeed) {
@@ -3994,8 +4061,8 @@ public final class SableShipFlight implements ShipFlightControl {
                     remaining = remaining <= seconds + 1e-9 ? 0 : remaining - seconds;
                     pull = SoftCaptureDynamics.pull(a, b, alignment, duration, maxSpeed);
                 }
-                primary.flight.applySoftCapture(firstMotion.orientation(), pull.first());
-                incoming.flight.applySoftCapture(secondMotion.orientation(), pull.second());
+                applySoftCapture(firstBody, firstMotion.orientation(), pull.first());
+                applySoftCapture(secondBody, secondMotion.orientation(), pull.second());
             }
             if (afterStep && remaining <= 0) {
                 stop(true);
@@ -4010,17 +4077,18 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     private PositionedPort samplePort(Port port, Motion motion) {
-        return placeDockingPort(port, motion, worldPoint(Vec3.ZERO));
+        return ShipDocking.place(port, motion.center(), worldPoint(port.key().node(), Vec3.ZERO), motion.velocity(),
+                motion.angularVelocity(), motion.orientation());
     }
 
     private SoftCaptureDynamics.Body softCaptureBody(Motion motion, PositionedPort port, Vec3 offset) {
-        var mass = body.subLevel().getMassTracker();
+        var mass = joints.body(port.port().key().node()).subLevel().getMassTracker();
         return new SoftCaptureDynamics.Body(vector(motion.center().add(offset)), vector(port.position().add(offset)),
                 vector(port.velocity()), motion.orientation(), vector(motion.angularVelocity()), mass.getInverseMass(),
                 mass.getInverseInertiaTensor());
     }
 
-    private void applySoftCapture(Quaterniondc orientation, SoftCaptureDynamics.Impulse impulse) {
+    private static void applySoftCapture(ShipCollisionBody body, Quaterniondc orientation, SoftCaptureDynamics.Impulse impulse) {
         body.pipeline().applyLinearAndAngularImpulse(body.subLevel(), orientation.transformInverse(impulse.linear()),
                 orientation.transformInverse(impulse.angular()), true);
     }
@@ -4038,7 +4106,7 @@ public final class SableShipFlight implements ShipFlightControl {
     public record RendezvousTarget(Vec3 separation, Vec3 relativeVelocity, @Nullable Craft craft) {}
 
     private record Crew(ServerPlayer player, @Nullable ShipSeat seat, Vec3 position, Vec3 velocity, float yaw, float pitch,
-            boolean standing) {}
+            boolean standing, int node) {}
 
     private record Rider(ServerPlayer player, ShipSeat seat) {}
 

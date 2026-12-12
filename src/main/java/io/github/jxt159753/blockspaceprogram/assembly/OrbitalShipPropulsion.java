@@ -3,6 +3,8 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 import io.github.jxt159753.blockspaceprogram.part.PartSolarPanel;
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -12,6 +14,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
 
 /** Reads and writes the same per-part propellant saved by the local flight entity. */
@@ -30,7 +33,7 @@ public final class OrbitalShipPropulsion {
     private final BitSet damage;
     private final BitSet deployedPanels;
     private final BitSet brokenPanels;
-    private final SolarPanelPower solar = new SolarPanelPower();
+    private final Map<Quaterniondc, SolarPanelPower> solar = new LinkedHashMap<>();
 
     private OrbitalShipPropulsion(CompoundTag shipData, ShipDesign design, int stage, ShipPropellantData saved,
             BitSet damage, ShipDockingState docking) {
@@ -42,13 +45,15 @@ public final class OrbitalShipPropulsion {
         landingLegs = ShipLandingLegs.savedStatus(design, AssembledShipEntity.readRetractedLandingLegs(shipData, sourceNodes), damage);
         deployedPanels = AssembledShipEntity.readDeployedSolarPanels(shipData, sourceNodes);
         brokenPanels = AssembledShipEntity.readBrokenSolarPanels(shipData, design);
+        var frames = JointSnapshot.frames(design, shipData);
         int panel = 0;
         for (int node = 0; node < design.nodes().size(); node++) {
             var part = design.nodes().get(node);
             for (var wing : part.solarPanels()) {
                 if (deployedPanels.get(node) && !damage.get(node) && !brokenPanels.get(panel)) {
                     var normal = part.pose().rotation().rotate(PartSolarPanel.positive(wing.axis()));
-                    solar.add(normal.getAxis().ordinal(), wing.performance().power());
+                    solar.computeIfAbsent(frames.at(node).rotation(), ignored -> new SolarPanelPower())
+                            .add(normal.getAxis().ordinal(), wing.performance().power());
                 }
                 panel++;
             }
@@ -79,7 +84,8 @@ public final class OrbitalShipPropulsion {
                 generation += node.generatorPower();
                 if (hasCommand) {
                     boolean ignited = ShipEngineIgnition.hasIgnited(index, node.engineStage(), stage, docking);
-                    StagePerformance.addControlledVacuumEngines(engines, group, node, index, ignited, false, settings);
+                    StagePerformance.addControlledVacuumEngines(engines, group, node, index, ignited, false, settings,
+                            frames.at(index).rotation());
                 }
             }
         }
@@ -203,11 +209,17 @@ public final class OrbitalShipPropulsion {
     }
 
     public boolean hasSolarPower() {
-        return solar.total() > 0;
+        return !solar.isEmpty();
     }
 
     public double solarPower(@Nullable Vec3 sun, Quaterniondc orientation) {
-        return sun == null ? 0 : solar.fromSun(sun.x, sun.y, sun.z, orientation);
+        if (sun == null) return 0;
+        double power = 0;
+        for (var section : solar.entrySet()) {
+            var pose = orientation.mul(section.getKey(), new Quaterniond());
+            power += section.getValue().fromSun(sun.x, sun.y, sun.z, pose);
+        }
+        return power;
     }
 
     public ShipFlightControl.Power power(double demand, double solarPower) {

@@ -19,8 +19,6 @@ import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Unit;
 import net.minecraft.world.phys.Vec3;
@@ -36,7 +34,6 @@ final class SableShipJoints {
     static final String OWNER = "BlockSpaceProgramShip";
     private static final String ORIGIN = "BlockSpaceProgramOrigin";
     private static final String BODIES = "Bodies";
-    private static final String MOTORS = "Motors";
     private final List<ShipJoints.Connection> links;
     private final int[] segments;
     private final JointMotion[] motors;
@@ -67,14 +64,9 @@ final class SableShipJoints {
             CompoundTag saved) {
         links = ShipJoints.connections(design);
         segments = links.isEmpty() ? new int[0] : ShipJoints.segmentIndices(design);
-        motors = new JointMotion[links.size()];
+        motors = JointSnapshot.read(links, saved);
         constraints = new PhysicsConstraintHandle[motors.length];
         sampledPositions = new double[motors.length];
-        var stored = saved.getList(MOTORS, Tag.TAG_COMPOUND);
-        for (int i = 0; i < motors.length; i++) {
-            motors[i] = new JointMotion(links.get(i).joint());
-            if (stored.size() == motors.length) motors[i].restore(stored.getCompound(i));
-        }
         var frames = JointFrames.resolve(new JointFrames.Frame(worldOrigin, orientation), links, segments,
                 i -> motors[i].position());
         var groups = links.isEmpty() ? List.of(List.<Integer>of()) : ShipJoints.segments(design);
@@ -256,13 +248,17 @@ final class SableShipJoints {
     }
 
     CompoundTag save() {
-        var saved = new CompoundTag();
-        if (!articulated()) return saved;
-        saved.put(BODIES, ids());
-        var list = new ListTag();
-        for (var motor : motors) list.add(motor.save());
-        saved.put(MOTORS, list);
+        var saved = JointSnapshot.write(motors);
+        if (articulated()) saved.put(BODIES, ids());
         return saved;
+    }
+
+    CompoundTag fragment(int[] indices) {
+        return JointSnapshot.fragment(links, motors, indices);
+    }
+
+    CompoundTag docked(SableShipJoints incoming) {
+        return JointSnapshot.docked(motors, incoming.motors);
     }
 
     void ticket(SubLevelLoadingTicketType<Unit> type, boolean enabled) {
