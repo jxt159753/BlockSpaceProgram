@@ -138,6 +138,54 @@ public final class AssembledShipEntity extends Entity {
     @Nullable private ShipDesign portDesign;
     @Nullable private CompoundTag portStatus;
     private List<ShipDocking.Port> openPorts = List.of();
+    private List<ShipJoints.Reading> jointReadings = List.of();
+    private final Set<ServerPlayer> jointObservers = new HashSet<>();
+
+    public List<ShipJoints.Reading> jointReadings() {
+        return jointReadings;
+    }
+
+    @Override
+    public void startSeenByPlayer(ServerPlayer player) {
+        super.startSeenByPlayer(player);
+        jointObservers.add(player);
+        if (!jointReadings.isEmpty()) {
+            JointNetworking.send(player, new JointNetworking.Update(getId(), true, jointReadings));
+        }
+    }
+
+    @Override
+    public void stopSeenByPlayer(ServerPlayer player) {
+        jointObservers.remove(player);
+        super.stopSeenByPlayer(player);
+    }
+
+    void updateJoints(JointNetworking.Update update) {
+        if (update.replace()) {
+            jointReadings = update.changes();
+            return;
+        }
+        var next = new java.util.ArrayList<>(jointReadings);
+        for (var entry : update.changes()) {
+            if (entry.number() > 0 && entry.number() <= next.size()) next.set(entry.number() - 1, entry);
+        }
+        jointReadings = List.copyOf(next);
+    }
+
+    private void syncJoints() {
+        var next = flight.jointReadings();
+        if (jointReadings.equals(next)) return;
+        var update = JointNetworking.changes(getId(), jointReadings, next);
+        if (!update.replace()) {
+            for (var entry : update.changes()) {
+                if (!entry.moving() && jointReadings.get(entry.number() - 1).moving()) {
+                    flight.playJointStop(flight.jointConnections().get(entry.number() - 1).joint().origin());
+                }
+            }
+        }
+        jointReadings = next;
+        for (var player : jointObservers) JointNetworking.send(player, update);
+    }
     private ShipMilestoneProgress milestones = new ShipMilestoneProgress();
     private CompoundTag seats = new CompoundTag();
     private long debrisSince = -1;
@@ -1479,6 +1527,7 @@ public final class AssembledShipEntity extends Entity {
             }
             if (flight != null) {
                 flight.tickControls();
+                if (flight != null && !isRemoved()) syncJoints();
             }
             if (controlReferenceNoticeAt >= 0 && server.getGameTime() >= controlReferenceNoticeAt) {
                 controlReferenceNoticeAt = -1;

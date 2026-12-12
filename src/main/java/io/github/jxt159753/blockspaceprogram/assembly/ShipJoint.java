@@ -13,7 +13,22 @@ import net.minecraft.world.phys.Vec3;
 
 /** Zero-pose geometry, captured motor performance and player settings for an active connection. */
 public record ShipJoint(boolean firstIsBase, Direction axis, Vec3 origin, List<BlockPos> blocks,
-                        JointPerformance performance, double target, double speed, int controlGroup) {
+                        JointPerformance performance, double target, double speed, int controlGroup, double spinRpm) {
+    public ShipJoint(boolean firstIsBase, Direction axis, Vec3 origin, List<BlockPos> blocks,
+            JointPerformance performance, double target, double speed, int controlGroup) {
+        this(firstIsBase, axis, origin, blocks, performance, target, speed, controlGroup, 0);
+    }
+
+    public boolean bearing() {
+        return performance.kind() == JointPerformance.Kind.ROTARY && performance.min().isEmpty();
+    }
+
+    boolean accepts(double preset, double rate, int group, double rpm) {
+        return Double.isFinite(preset) && performance.clampTarget(preset) == preset
+                && rate > 0 && rate <= performance.maxSpeed() && group >= 0 && group <= 4
+                && (rpm == 0 || bearing() && Math.abs(rpm) * 6 <= performance.maxSpeed());
+    }
+
     static final Codec<ShipJoint> CODEC = RecordCodecBuilder.<ShipJoint>create(instance -> instance.group(
             Codec.BOOL.fieldOf("first_is_base").forGetter(ShipJoint::firstIsBase),
             Direction.CODEC.fieldOf("axis").forGetter(ShipJoint::axis),
@@ -22,11 +37,12 @@ public record ShipJoint(boolean firstIsBase, Direction axis, Vec3 origin, List<B
             JointPerformance.CODEC.fieldOf("performance").forGetter(ShipJoint::performance),
             Codec.doubleRange(-Double.MAX_VALUE, Double.MAX_VALUE).fieldOf("target").forGetter(ShipJoint::target),
             Codec.doubleRange(Double.MIN_VALUE, Double.MAX_VALUE).fieldOf("speed").forGetter(ShipJoint::speed),
-            Codec.intRange(0, 4).optionalFieldOf("control_group", 0).forGetter(ShipJoint::controlGroup)
+            Codec.intRange(0, 4).optionalFieldOf("control_group", 0).forGetter(ShipJoint::controlGroup),
+            Codec.doubleRange(-Double.MAX_VALUE, Double.MAX_VALUE).optionalFieldOf("spin_rpm", 0.0).forGetter(ShipJoint::spinRpm)
     ).apply(instance, ShipJoint::new)).validate(joint ->
             !joint.blocks.isEmpty() && new HashSet<>(joint.blocks).size() == joint.blocks.size()
                     && Double.isFinite(joint.origin.x) && Double.isFinite(joint.origin.y) && Double.isFinite(joint.origin.z)
-                    && joint.performance.clampTarget(joint.target) == joint.target && joint.speed <= joint.performance.maxSpeed()
+                    && joint.accepts(joint.target, joint.speed, joint.controlGroup, joint.spinRpm)
                     ? DataResult.success(joint) : DataResult.error(() -> "Invalid ship joint geometry or settings"));
 
     public ShipJoint {
@@ -44,11 +60,11 @@ public record ShipJoint(boolean firstIsBase, Direction axis, Vec3 origin, List<B
     private ShipJoint transform(UnaryOperator<Direction> rotate, UnaryOperator<Vec3> point) {
         return new ShipJoint(firstIsBase, rotate.apply(axis), point.apply(origin),
                 blocks.stream().map(block -> BlockPos.containing(point.apply(Vec3.atCenterOf(block)))).toList(),
-                performance, target, speed, controlGroup);
+                performance, target, speed, controlGroup, spinRpm);
     }
 
     ShipJoint withBlocks(List<BlockPos> retained) {
-        return new ShipJoint(firstIsBase, axis, origin, retained, performance, target, speed, controlGroup);
+        return new ShipJoint(firstIsBase, axis, origin, retained, performance, target, speed, controlGroup, spinRpm);
     }
 
     ShipJoint withSettingsFrom(ShipJoint old, boolean sameBaseSide, boolean sameGeometry, boolean carriage) {
@@ -67,6 +83,8 @@ public record ShipJoint(boolean firstIsBase, Direction axis, Vec3 origin, List<B
             }
         }
         return new ShipJoint(firstIsBase, axis, origin, blocks, profile,
-                profile.clampTarget(preset), Math.min(old.speed, profile.maxSpeed()), old.controlGroup);
+                profile.clampTarget(preset), Math.min(old.speed, profile.maxSpeed()), old.controlGroup,
+                profile.min().isEmpty() ? Math.clamp(reversed ? -old.spinRpm : old.spinRpm,
+                        -profile.maxSpeed() / 6, profile.maxSpeed() / 6) : 0);
     }
 }

@@ -177,3 +177,31 @@ flight.releaseControl()
 | `bsp_ship_soi_changed` | 外设连接名、飞船 UUID、原天体 ID、新天体 ID |
 
 Java 调用方可在服务端用 `OrbitalFlightControl(server, shipId, ownerId)` 查询并控制已验证归属的飞船。轨道事件由 `ShipOrbitEvent` 发布。 [KubeJS 飞行事件](flight-kubejs.md)
+
+## 控制关节
+
+与 `setLandingLegs` 一样，使用已绑定飞船的飞控终端。无人驾驶的飞船也能接受指令。关节编号从 1 开始，与机构页一致。转动关节用度与度每秒，直线关节用米与米每秒。写入成功返回 `true`，编号或范围不适用时返回 `false`。
+
+| 调用 | 说明 |
+| --- | --- |
+| `getJoints()` | 每行包含 `number`、`kind`、`position`、`target`、`speed`、`maxSpeed`、`rpm`、`moving`、`locked`、`group`、`preset`。有行程限制时另有 `min` 和 `max`。 |
+| `setJoint(number, target [, speed])` | 设定目标，省略速度时沿用当前速度。 |
+| `spinJoint(number, rpm)` | 仅轴承。负值反转，0 停转。 |
+| `stopJoint(number)` | 立即保持当前位置。 |
+| `setJointGroup(group, preset)` | 组号 1 至 4。传入 true 到预设位或开始连续转动，false 回零或停转。 |
+
+用一号铰链把舱盖抬到 45°，最多等候 12 秒。
+
+```lua
+local flight = assert(peripheral.find("bsp_flight_terminal"))
+assert(flight.setJoint(1, 45, 15))
+for i = 1, 60 do
+    sleep(0.2)
+    local joint = assert(flight.getJoints()[1])
+    if not joint.moving then
+        print(joint.position)
+        break
+    end
+end
+flight.releaseControl()
+```

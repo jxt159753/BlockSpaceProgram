@@ -150,6 +150,7 @@ public final class ShipSoundClient {
     static final class FlightSounds {
         private final EngineLoop chemical = new EngineLoop(BlockSpaceProgram.SHIP_ENGINE_CHEMICAL.get());
         private final EngineLoop electric = new EngineLoop(BlockSpaceProgram.SHIP_ENGINE_ELECTRIC.get());
+        private final Loop joint = new Loop(BlockSpaceProgram.SHIP_JOINT_MOTOR.get());
         private final Loop rcs = new Loop(BlockSpaceProgram.SHIP_RCS.get());
         private final Loop reentry = new Loop(BlockSpaceProgram.SHIP_REENTRY.get());
         private boolean initialized;
@@ -192,6 +193,8 @@ public final class ShipSoundClient {
             lastTick = tick;
             chemical.update(tick, playback, chemicalThrust, initialized);
             electric.update(tick, playback, electricThrust, initialized);
+            boolean motor = ship.jointReadings().stream().anyMatch(reading -> reading.moving() && !reading.locked());
+            joint.update(tick, playback, motor ? design.bounds().getCenter() : Vec3.ZERO, motor ? 0.55F : 0, 24, false);
             double rcsPower = rcsThrust.thrust / 350;
             rcs.update(tick, playback, rcsThrust.center(), (float) (-0.65 * Math.expm1(-rcsPower)),
                     Math.min(36, 12 + 8 * Math.sqrt(rcsPower)), false);
@@ -204,6 +207,7 @@ public final class ShipSoundClient {
         void stop(SoundManager sounds) {
             chemical.loop.stop(sounds);
             electric.loop.stop(sounds);
+            joint.stop(sounds);
             rcs.stop(sounds);
             reentry.stop(sounds);
         }

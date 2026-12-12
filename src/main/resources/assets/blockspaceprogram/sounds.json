@@ -1,4 +1,12 @@
 {
+  "ship.joint.motor": {
+    "subtitle": "subtitles.blockspaceprogram.joint_motor",
+    "sounds": ["blockspaceprogram:ship/joint/motor"]
+  },
+  "ship.joint.stop": {
+    "subtitle": "subtitles.blockspaceprogram.joint_stop",
+    "sounds": ["blockspaceprogram:ship/joint/stop"]
+  },
   "item.jetpack.loop": {
     "subtitle": "subtitles.blockspaceprogram.jetpack_loop",
     "sounds": ["blockspaceprogram:ship/jetpack"]

@@ -529,6 +529,17 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         }
     }
 
+    void editJoint(ServerPlayer player, JointNetworking.Settings settings) {
+        if (isWorldAssembly() || readOnly || history == null || !accepts(player, settings.revision())) return;
+        var before = design;
+        design = JointControl.settings(before, settings.number(), settings.target(), settings.speed(),
+                settings.group(), settings.rpm());
+        if (before != design) {
+            recordEdit(player, before, editor, "joint");
+            sync(player, "", 0);
+        }
+    }
+
     void editHull(ServerPlayer player, int slot, AssemblyHullEditor.Request request) {
         if (history == null) {
             return;

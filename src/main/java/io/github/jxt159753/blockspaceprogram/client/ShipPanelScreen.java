@@ -12,7 +12,7 @@ import net.minecraft.network.chat.MutableComponent;
 import org.jetbrains.annotations.Nullable;
 
 abstract class ShipPanelScreen extends Screen {
-    enum Page { FUEL, ENGINES }
+    enum Page { FUEL, ENGINES, JOINTS }
 
     static final int LEFT = 8;
     static final int TOP = 8;
@@ -86,6 +86,8 @@ abstract class ShipPanelScreen extends Screen {
                 .bounds(LEFT + 6, TOP + 20, 76, 20).build()).active = page != Page.FUEL;
         addRenderableWidget(Button.builder(text("engines"), button -> ShipPanelClient.open(ship, Page.ENGINES))
                 .bounds(LEFT + 85, TOP + 20, 76, 20).build()).active = page != Page.ENGINES;
+        addRenderableWidget(Button.builder(text("joints"), button -> ShipPanelClient.open(ship, Page.JOINTS))
+                .bounds(LEFT + 164, TOP + 20, 76, 20).build()).active = page != Page.JOINTS && ShipPanelClient.canControlJoints(ship);
     }
 
     final void drawPanel(GuiGraphics graphics, int bottom) {

@@ -405,6 +405,75 @@ public class ShipJointsTest {
         assertTrue(inserted.design().isValidLayout());
     }
 
+    @Test
+    public void jointSettingsRejectForgedRangesAndSurviveReopening() {
+        var design = build(door()).design();
+        assertEquals(design, JointControl.settings(design, 1, -91, 15, 1, 0));
+        assertEquals(design, JointControl.settings(design, 1, 60, 31, 1, 0));
+        assertEquals(design, JointControl.settings(design, 1, 60, 15, 5, 0));
+        assertEquals(design, JointControl.settings(design, 1, 60, 15, 1, 3));
+        assertEquals(design, JointControl.settings(design, 1, Double.NaN, 15, 1, 0));
+        var edited = JointControl.settings(design, 1, 60, 15, 1, 0);
+        var link = ShipJoints.connections(edited).getFirst().joint();
+        assertEquals(60, link.target(), 0);
+        assertEquals(15, link.speed(), 0);
+        assertEquals(1, link.controlGroup());
+        assertEquals(edited, ShipDesign.CODEC.parse(NbtOps.INSTANCE,
+                ShipDesign.CODEC.encodeStart(NbtOps.INSTANCE, edited).getOrThrow()).getOrThrow());
+    }
+
+    @Test
+    public void previewDetectsFoldedDoorWithoutBlockingTheSavedPose() {
+        var design = build(door()).design();
+        var link = ShipJoints.connections(design).getFirst();
+        var preview = new JointPreview(design, link);
+        assertTrue(preview.moves(link.active()));
+        assertFalse(preview.moves(link.base()));
+        assertTrue(preview.collisions().isEmpty());
+        preview.move(-90);
+        boolean negative = !preview.collisions().isEmpty();
+        preview.move(90);
+        assertTrue(negative || !preview.collisions().isEmpty());
+        preview.move(0);
+        assertTrue(preview.collisions().isEmpty());
+        assertTrue(design.isValidLayout());
+    }
+
+    @Test
+    public void groupToggleUsesCommandedPresetAndSendsOnlyChangedStates() {
+        var design = JointControl.settings(build(door()).design(), 1, 60, 15, 1, 0);
+        var links = ShipJoints.connections(design);
+        var stowed = new ShipJoints.Reading(1, 0, 0, 15, 0, false, false);
+        var deploying = new ShipJoints.Reading(1, 30, 60, 15, 0, true, false);
+        assertTrue(JointControl.toPreset(links, List.of(stowed)));
+        assertFalse(JointControl.toPreset(links, List.of(deploying)));
+        var unchanged = new ShipJoints.Reading(2, 10, 10, 5, 0, false, false);
+        var delta = JointNetworking.changes(33, List.of(stowed, unchanged), List.of(deploying, unchanged));
+        assertFalse(delta.replace());
+        assertEquals(List.of(deploying), delta.changes());
+        var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
+        try {
+            JointNetworking.Update.CODEC.encode(buffer, delta);
+            assertEquals(delta, JointNetworking.Update.CODEC.decode(buffer));
+        } finally {
+            buffer.release();
+        }
+    }
+
+    @Test
+    public void signedBearingSpeedSurvivesBlueprintCodecAndAxisReversal() {
+        var design = build(Map.of(BlockPos.ZERO, bearing, BlockPos.ZERO.above(), Blocks.STONE.defaultBlockState())).design();
+        assertEquals(design, JointControl.settings(design, 1, 90, 20, 3, 6));
+        var edited = JointControl.settings(design, 1, 90, 20, 3, -3);
+        var joint = ShipJoints.connections(edited).getFirst().joint();
+        assertEquals(-3, joint.spinRpm(), 0);
+        var persisted = ShipJoint.CODEC.encodeStart(JsonOps.INSTANCE, joint).getOrThrow().getAsJsonObject();
+        assertEquals(joint, ShipJoint.CODEC.parse(JsonOps.INSTANCE, persisted).getOrThrow());
+        persisted.remove("spin_rpm");
+        assertEquals(0, ShipJoint.CODEC.parse(JsonOps.INSTANCE, persisted).getOrThrow().spinRpm(), 0);
+        assertEquals(3, joint.withSettingsFrom(joint, false, true, false).spinRpm(), 0);
+    }
+
     private static Map<BlockPos, BlockState> door() {
         var blocks = new LinkedHashMap<BlockPos, BlockState>();
         for (var block : BlockPos.betweenClosed(BlockPos.ZERO, new BlockPos(2, 2, 2))) {

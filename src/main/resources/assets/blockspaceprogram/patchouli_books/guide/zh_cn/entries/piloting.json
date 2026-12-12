@@ -60,6 +60,11 @@
     },
     {
       "type": "patchouli:text",
+      "title": "开合翻盖",
+      "text": "在装配台按住 Ctrl 点击铰链，设置预设位、速度和控制组。驾驶时按 $(k:key.blockspaceprogram.ship_panel)，在「机构」页切换控制组。电机运动时消耗电力。"
+    },
+    {
+      "type": "patchouli:text",
       "title": "维基",
       "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9)驾驶飞船$(/l)"
     }

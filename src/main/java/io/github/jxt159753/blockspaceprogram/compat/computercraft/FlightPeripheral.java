@@ -19,6 +19,8 @@ import io.github.jxt159753.blockspaceprogram.orbit.OrbitalFlightControl.OrbitTel
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSavedData.ManeuverResult;
 import io.github.jxt159753.blockspaceprogram.orbit.ShipOrbitEvent;
 import java.util.LinkedHashMap;
+import java.util.Optional;
+import io.github.jxt159753.blockspaceprogram.assembly.JointControl;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -294,6 +296,53 @@ public final class FlightPeripheral implements IPeripheral {
     @LuaFunction(mainThread = true)
     public final boolean stage(IComputerAccess computer) throws LuaException {
         return commandFlight(computer).requestStage();
+    }
+
+    @LuaFunction(mainThread = true)
+    public final List<Map<String, Object>> getJoints(IComputerAccess computer) throws LuaException {
+        var flight = commandFlight(computer);
+        var joints = flight.jointConnections();
+        return flight.jointReadings().stream().map(state -> {
+            var joint = joints.get(state.number() - 1).joint();
+            var result = new LinkedHashMap<String, Object>();
+            result.put("number", state.number());
+            result.put("kind", JointControl.kind(joint));
+            result.put("position", state.position());
+            result.put("target", state.target());
+            result.put("speed", state.speed());
+            result.put("rpm", state.rpm());
+            result.put("moving", state.moving());
+            result.put("locked", state.locked());
+            result.put("maxSpeed", joint.performance().maxSpeed());
+            result.put("group", joint.controlGroup());
+            result.put("preset", joint.target());
+            joint.performance().min().ifPresent(v -> result.put("min", v));
+            joint.performance().max().ifPresent(v -> result.put("max", v));
+            return (Map<String, Object>) result;
+        }).toList();
+    }
+
+    @LuaFunction(mainThread = true)
+    public final boolean setJoint(IComputerAccess computer, int number, double target, Optional<Double> speed) throws LuaException {
+        if (!Double.isFinite(target) || speed.isPresent() && (!(speed.get() > 0) || !Double.isFinite(speed.get()))) {
+            throw new LuaException("Expected a finite target and positive speed");
+        }
+        return commandFlight(computer).commandJoint(number, "target", target, speed.orElse(0.0));
+    }
+
+    @LuaFunction(mainThread = true)
+    public final boolean spinJoint(IComputerAccess computer, int number, double rpm) throws LuaException {
+        return Double.isFinite(rpm) && commandFlight(computer).commandJoint(number, "spin", rpm, 0);
+    }
+
+    @LuaFunction(mainThread = true)
+    public final boolean stopJoint(IComputerAccess computer, int number) throws LuaException {
+        return commandFlight(computer).commandJoint(number, "stop", 0, 0);
+    }
+
+    @LuaFunction(mainThread = true)
+    public final boolean setJointGroup(IComputerAccess computer, int group, boolean preset) throws LuaException {
+        return commandFlight(computer).setJointGroup(group, preset);
     }
 
     @LuaFunction(mainThread = true)

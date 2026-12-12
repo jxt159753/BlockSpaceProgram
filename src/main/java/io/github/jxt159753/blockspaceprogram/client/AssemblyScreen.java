@@ -1195,6 +1195,9 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                 refreshHull(design);
                 var frame = viewport.frame(design);
                 var hit = viewport.pick(frame, design, x, y);
+                if (hit != null && !hasShiftDown() && !menu.hullUpdatePending() && !menu.readOnly()
+                        && (hasControlDown() || selectedStack().isEmpty())
+                        && JointSettingsScreen.open(this, hit.block())) return true;
                 var blueprint = selectedInsertion();
                 if (blueprint != null) {
                     var aim = insertionAim(design, hit, frame, x, y);
