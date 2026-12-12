@@ -154,6 +154,10 @@ if (providers.gradleProperty('physicsDrop').isPresent()) {
     apply from: 'experiments/physics-drop/physics-drop.gradle'
 }
 
+if (providers.gradleProperty('boosterRecovery').isPresent()) {
+    apply from: 'experiments/booster-recovery/booster-recovery.gradle'
+}
+
 if (providers.gradleProperty('highAltitudeChunks').isPresent()) {
     apply from: 'experiments/high-altitude-chunks/high-altitude-chunks.gradle'
 }
