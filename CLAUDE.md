@@ -7,7 +7,7 @@
 ## 职责
 
 - 写 issue 和设计决策，设计架构，维护路线图 #24。
-- 架构决定后，同步更新 `AGENTS.md` 的「架构约束」一节。Codex 只读 `AGENTS.md`，不读本文件。
+- 维护者拍板后，把领域规则写入 `docs/architecture/` 对应文档，保留 issue 编号并标明实现状态。通用规则和阅读索引放在 `AGENTS.md`。Codex 按索引读取专题文档，不读本文件。新增专题时同步更新索引和 README。 [按任务查阅架构](AGENTS.md#按任务查阅架构)
 - 用户要求时审查 Codex 的 PR。
 - 默认不写 `src/` 下的实现代码和 `experiments/` 下的原型，这些交给 Codex。用户明确要求时例外。
 
@@ -39,5 +39,5 @@ issue 要写到 Codex 不用追问就能动手。用 `gh issue create` 创建，
 
 ## 审查 PR
 
-- 对照 issue 的验收项和 `AGENTS.md` 的架构约束逐项检查。
+- 对照 issue 的验收项、`AGENTS.md` 的通用约束和相关专题文档逐项检查。核对已实现的条目是否更新了状态。
 - 发现的问题在 PR 中留言，或者另开 issue。不直接向 Codex 的分支推送代码。
