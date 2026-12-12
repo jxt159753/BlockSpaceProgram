@@ -29,7 +29,12 @@ public final class ShipPlacement {
     public record Request(int target, int targetMarker, int partMarker, Direction targetNormal, Direction partNormal,
                           Vec3 hit, int turns, int symmetry) {}
 
-    public record Result(ShipDesign design, @Nullable String error, int skippedMirrors, List<Node> candidates) {}
+    public record Result(ShipDesign design, @Nullable String error, int skippedMirrors, List<Node> candidates,
+                         @Nullable AssemblyDiagnostic obstruction) {
+        public Result(ShipDesign design, @Nullable String error, int skippedMirrors, List<Node> candidates) {
+            this(design, error, skippedMirrors, candidates, null);
+        }
+    }
 
     public record Source(int marker, Direction normal) {}
 
@@ -218,8 +223,13 @@ public final class ShipPlacement {
     }
 
     private static Result placed(ShipDesign before, List<Node> nodes, List<Link> links, int skipped) {
+        var candidates = List.copyOf(nodes.subList(before.nodes().size(), nodes.size()));
+        var obstruction = NoseConeAssembly.placementObstruction(before.nodes(), candidates);
+        if (obstruction != null) {
+            return new Result(before, "nose_cone_blocked", 0, candidates, obstruction);
+        }
         var design = new ShipDesign(nodes, links, before.stageCount());
-        return new Result(design, null, skipped, design.nodes().subList(before.nodes().size(), nodes.size()));
+        return new Result(design, null, skipped, candidates);
     }
 
     private static Result rejected(ShipDesign design, String reason) {

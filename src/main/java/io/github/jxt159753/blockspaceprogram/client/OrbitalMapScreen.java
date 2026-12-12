@@ -9,6 +9,7 @@ import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapScene.predi
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.FuelTransferNetworking;
+import io.github.jxt159753.blockspaceprogram.assembly.ManeuverThrottle.Phase;
 import io.github.jxt159753.blockspaceprogram.assembly.OrbitalShipPropulsion;
 import io.github.jxt159753.blockspaceprogram.assembly.VacuumPropulsion;
 import io.github.jxt159753.blockspaceprogram.client.ClientOrbitalState.ManeuverPlan;
@@ -292,18 +293,34 @@ final class OrbitalMapScreen extends Screen {
     }
 
     private Button addAutomaticButton(Runnable toggle) {
-        int buttonWidth = Math.max(font.width(text("automatic_on")), font.width(text("automatic_off"))) + 10;
-        return addWidget(Button.builder(text("automatic_off"), button -> toggle.run())
+        var label = text("automatic_off");
+        int buttonWidth = font.width(label) + 10;
+        return addWidget(Button.builder(label, button -> toggle.run())
                 .tooltip(Tooltip.create(text("automatic_tip")))
                 .bounds(panelLeft + panelWidth - PANEL_PADDING - buttonWidth, 0, buttonWidth, BUTTON_HEIGHT).build());
     }
 
     private void updateAutomaticButton(Button button, @Nullable Burn burn, double now) {
         button.visible = livePlan != null && burn != null;
-        if (button.visible) {
-            button.setMessage(text(livePlan.automatic(burn) ? "automatic_on" : "automatic_off"));
-            button.active = !isExpired(burn, now);
+        if (!button.visible) {
+            return;
         }
+        var phase = livePlan.displayPhase(burn, now);
+        var label = switch (phase) {
+            case NONE, READY -> text("automatic_off");
+            default -> Component.translatable("flight.blockspaceprogram.instruments.maneuver." + phase.id());
+        };
+        boolean enabled = !isExpired(burn, now) && livePlan.canToggleAutomatic(burn);
+        if (!label.equals(button.getMessage()) || enabled != button.active) {
+            button.setMessage(label);
+            button.setWidth(font.width(label) + 10);
+            button.setX(panelLeft + panelWidth - PANEL_PADDING - button.getWidth());
+            var tip = phase == Phase.CANCELLED ? text("automatic_cancelled_tip",
+                    Component.keybind("key.blockspaceprogram.throttle_up"))
+                    : !enabled ? null : text(livePlan.canIgniteAutomatically(burn) ? "automatic_disable_tip" : "automatic_tip");
+            button.setTooltip(tip == null ? null : Tooltip.create(tip));
+        }
+        button.active = enabled;
     }
 
     private void toggleAutomatic(@Nullable Burn burn) {

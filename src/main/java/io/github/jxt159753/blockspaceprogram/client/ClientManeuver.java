@@ -11,6 +11,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.OrbitalShipPropulsion;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.ThrottleMode;
 import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
+import io.github.jxt159753.blockspaceprogram.client.ClientOrbitalState.ManeuverPlan;
 import io.github.jxt159753.blockspaceprogram.orbit.ManeuverBudget;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Burn;
@@ -50,17 +51,14 @@ public final class ClientManeuver {
     @Nullable private OrbitalMapShip plannedFrom;
     @Nullable private Vec3 direction;
     @Nullable private ManeuverStatus status;
-    @Nullable private ManeuverStatus report;
+    @Nullable private Report report;
     @Nullable private Burn sent;
     private double ignition = Double.NaN;
     private double remaining = Double.NaN;
-    private boolean automatic;
     private boolean sentAutomatic;
-    private boolean reportAutomatic;
     private boolean startedBurn;
     private boolean deleted;
     private int expiredAt = -1;
-    private int reportAt;
     private int ticks;
     private int lastSent;
 
@@ -145,17 +143,10 @@ public final class ClientManeuver {
         if (burn.equals(pilot.node)) {
             pilot.status = status;
         }
-        switch (status.phase()) {
-            case BURNING, TAPERING, COMPLETE, INTERRUPTED, MISSED, CANCELLED -> plan.markAutomaticAttempt(burn);
-            default -> {}
-        }
-        if (status.phase() == Phase.COMPLETE || status.phase() == Phase.MISSED) {
-            if (status.phase() == Phase.COMPLETE) {
-                plan.markCompleted(burn);
-            }
-            pilot.report = status;
-            pilot.reportAt = pilot.ticks;
-            pilot.reportAutomatic = plan.automatic(burn);
+        Phase previousPhase = plan.phase(burn);
+        plan.recordPhase(burn, status.phase());
+        if (ManeuverPlan.isOutcome(status.phase()) && status.phase() != previousPhase && plan.phase(burn) == status.phase()) {
+            pilot.report = new Report(burn, status, pilot.ticks, plan.automatic(burn));
         }
     }
 
@@ -169,19 +160,20 @@ public final class ClientManeuver {
         }
         boolean firing = !ship.firingEngines().isEmpty();
         boolean maneuverThrottle = ship.throttleMode() == ThrottleMode.MANEUVER;
-        Phase phase = status == null ? Phase.NONE : status.phase();
+        Phase phase = node == null ? Phase.NONE : plan.phase(node);
+        boolean ended = ManeuverPlan.isOutcome(phase);
         startedBurn |= execution != null && (phase == Phase.BURNING || phase == Phase.TAPERING
                 || firing && (maneuverThrottle || now >= ignition || ship.attitudeMode() == AttitudeMode.MANEUVER));
         if (node != null && node.seconds() < now && expiredAt < 0) {
             expiredAt = ticks;
         }
         // The lead time is estimated at full throttle. Paused or part-throttle burns can run past the node.
-        boolean controlledBurn = startedBurn && maneuverThrottle && phase != Phase.INTERRUPTED;
-        boolean finishing = controlledBurn || startedBurn && phase != Phase.CANCELLED && phase != Phase.INTERRUPTED
+        boolean controlledBurn = startedBurn && maneuverThrottle && !ended;
+        boolean finishing = controlledBurn || startedBurn && !ended
                 && (firing || now <= 2 * node.seconds() - ignition);
-        boolean awaitingDeadline = automatic && expiredAt >= 0 && ticks - expiredAt < 40 && phase != Phase.MISSED;
+        boolean awaitingDeadline = node != null && plan.canIgniteAutomatically(node) && expiredAt >= 0 && ticks - expiredAt < 40;
         var next = node != null && burns.contains(node) && !plan.completed(node) && (finishing || awaitingDeadline)
-                ? node : burns.stream().filter(burn -> burn.seconds() >= now && !plan.completed(burn)).findFirst().orElse(null);
+                ? node : plan.nextBurn(now);
         if (!Objects.equals(next, node)) {
             node = next;
             execution = null;
@@ -192,7 +184,6 @@ public final class ClientManeuver {
             startedBurn = false;
             expiredAt = -1;
         }
-        automatic = node != null && plan.automatic(node);
         ManeuverThrottle.Guidance message = null;
         direction = null;
         if (node != null && live != null) {
@@ -218,7 +209,7 @@ public final class ClientManeuver {
                         plan.canIgniteAutomatically(node));
             }
         }
-        boolean frequent = controlledBurn || now >= ignition - 5 && phase != Phase.MISSED && phase != Phase.CANCELLED
+        boolean frequent = controlledBurn || now >= ignition - 5 && !ended
                 || maneuverThrottle && firing;
         sync(game, message, frequent);
         ticks++;
@@ -262,7 +253,9 @@ public final class ClientManeuver {
         if (connection == null || !ManeuverGuidance.available(connection)) {
             return;
         }
-        if (sent != null && (deleted || message == null)) {
+        // Only abandon the server's node when it leaves the plan or guidance moves on without a replacement.
+        // Missing trajectory samples instead let the server's normal guidance timeout apply.
+        if (sent != null && (deleted || node == null)) {
             PacketDistributor.sendToServer(new ManeuverGuidance(ship.getId(), Optional.empty()));
             sent = null;
         }
@@ -281,32 +274,31 @@ public final class ClientManeuver {
         if (guidance == null || guidance.ship != ship || guidance.direction == null) {
             return null;
         }
-        var phase = guidance.status == null ? Phase.NONE : guidance.status.phase();
-        if (phase == Phase.NONE) {
-            phase = guidance.automatic ? Phase.WAITING : ship.throttleMode() == ThrottleMode.MANEUVER ? Phase.READY : phase;
+        var plan = ClientOrbitalState.maneuverPlan(ship.getUUID());
+        double now = ClientOrbitalState.orbitSeconds(partialTick);
+        var phase = plan.displayPhase(guidance.node, now);
+        if (phase == Phase.NONE && ship.throttleMode() == ThrottleMode.MANEUVER) {
+            phase = Phase.READY;
         }
         double fraction = Math.clamp(guidance.remaining / guidance.node.deltaV().length(), 0, 1);
-        double until = guidance.ignition - ClientOrbitalState.orbitSeconds(partialTick);
-        String countdown = Double.isNaN(until) ? "—" : until > 0 ? "T−" + OrbitalMapScreen.duration(until)
+        double until = guidance.ignition - now;
+        String countdown = ManeuverPlan.isOutcome(phase) || Double.isNaN(until) ? "—"
+                : until > 0 ? "T−" + OrbitalMapScreen.duration(until)
                 : "T+" + OrbitalMapScreen.duration(Math.floor(-until));
-        return new Guidance(guidance.direction, guidance.remaining, fraction, countdown, phase, guidance.automatic);
+        return new Guidance(guidance.direction, guidance.remaining, fraction, countdown, phase, plan.automatic(guidance.node));
     }
 
     @Nullable
     static Component status(AssembledShipEntity ship, float partialTick) {
-        var pilot = active;
-        var report = recentReport(ship);
-        if (report != null) {
-            var phase = phaseText(report.phase(), pilot.reportAutomatic);
-            return report.phase() == Phase.COMPLETE ? phase.append(" · ").append(remainingText(report.remaining())) : phase;
-        }
-        var guidance = guidance(ship, partialTick);
-        if (guidance == null) {
-            if (pilot != null && pilot.ship == ship && pilot.status != null && pilot.status.phase() == Phase.INTERRUPTED) {
-                return phaseText(Phase.INTERRUPTED, pilot.automatic);
-            }
+        var reading = hudReading(ship, partialTick, null);
+        if (reading == null) {
             return null;
         }
+        var phase = phaseText(reading.phase(), reading.automatic());
+        if (ManeuverPlan.isOutcome(reading.phase())) {
+            return reading.phase() == Phase.COMPLETE ? phase.append(" · ").append(remainingText(reading.remaining())) : phase;
+        }
+        var guidance = reading.guidance();
         var nose = SableShipCamera.pilotUp(ship, partialTick);
         if (nose == null) {
             return null;
@@ -314,24 +306,27 @@ public final class ClientManeuver {
         double angle = Math.toDegrees(Math.acos(Math.clamp(nose.dot(guidance.direction()), -1, 1)));
         var detail = Component.translatable(TEXT + "status", guidance.countdown(), remainingText(guidance.remaining()),
                 String.format(Locale.ROOT, "%.1f", angle));
-        return guidance.phase() == Phase.NONE ? detail : phaseText(guidance.phase(), guidance.automatic()).append(" · ").append(detail);
+        return reading.phase() == Phase.NONE ? detail : phase.append(" · ").append(detail);
     }
 
     static @Nullable HudReading hudReading(AssembledShipEntity ship, float partialTick, @Nullable Quaterniondc orientation) {
-        var guidance = guidance(ship, partialTick);
         var report = recentReport(ship);
-        if (guidance == null) {
-            if (report != null) {
-                return new HudReading(null, report.phase(), report.remaining(), Double.NaN, active.reportAutomatic);
-            }
-            if (active != null && active.ship == ship && active.status != null && active.status.phase() == Phase.INTERRUPTED) {
-                return new HudReading(null, Phase.INTERRUPTED, Double.NaN, Double.NaN, active.automatic);
-            }
-            return null;
+        if (report != null) {
+            return new HudReading(null, report.status().phase(), report.status().remaining(), Double.NaN, report.automatic());
         }
-        return new HudReading(guidance, report == null ? guidance.phase() : report.phase(),
-                report == null ? guidance.remaining() : report.remaining(), alignmentAngle(orientation, guidance.direction()),
-                report == null ? guidance.automatic() : active.reportAutomatic);
+        var guidance = guidance(ship, partialTick);
+        if (guidance != null) {
+            return new HudReading(guidance, guidance.phase(), guidance.remaining(),
+                    alignmentAngle(orientation, guidance.direction()), guidance.automatic());
+        }
+        if (active != null && active.ship == ship && active.node != null) {
+            var plan = ClientOrbitalState.maneuverPlan(ship.getUUID());
+            var phase = plan.displayPhase(active.node, ClientOrbitalState.orbitSeconds(partialTick));
+            if (ManeuverPlan.isOutcome(phase)) {
+                return new HudReading(null, phase, active.remaining, Double.NaN, plan.automatic(active.node));
+            }
+        }
+        return null;
     }
 
     private static double alignmentAngle(@Nullable Quaterniondc orientation, Vec3 direction) {
@@ -342,9 +337,20 @@ public final class ClientManeuver {
         return Math.toDegrees(Math.acos(Math.clamp(nose.dot(vector(direction)), -1, 1)));
     }
 
-    private static @Nullable ManeuverStatus recentReport(AssembledShipEntity ship) {
+    private static @Nullable Report recentReport(AssembledShipEntity ship) {
         var pilot = active;
-        return pilot != null && pilot.ship == ship && pilot.ticks - pilot.reportAt < REPORT_TICKS ? pilot.report : null;
+        if (pilot == null || pilot.ship != ship) {
+            return null;
+        }
+        var report = pilot.report;
+        if (report == null || pilot.ticks - report.tick() >= REPORT_TICKS) {
+            return null;
+        }
+        var plan = ClientOrbitalState.maneuverPlan(ship.getUUID());
+        if (pilot.startedBurn && pilot.node != null && !ManeuverPlan.isOutcome(plan.phase(pilot.node))) {
+            return null;
+        }
+        return plan.phase(report.node()) == report.status().phase() ? report : null;
     }
 
     private static MutableComponent phaseText(Phase phase, boolean automatic) {
@@ -357,6 +363,8 @@ public final class ClientManeuver {
     }
 
     record Guidance(Vec3 direction, double remaining, double fraction, String countdown, Phase phase, boolean automatic) {}
+
+    private record Report(Burn node, ManeuverStatus status, int tick, boolean automatic) {}
 
     record HudReading(@Nullable Guidance guidance, Phase phase, double remaining, double angle, boolean automatic) {
         HudReading withOrientation(Quaterniondc orientation) {

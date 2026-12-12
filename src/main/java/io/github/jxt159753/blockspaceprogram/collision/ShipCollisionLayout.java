@@ -82,8 +82,12 @@ public final class ShipCollisionLayout {
     public static Set<BlockPos> revolvedCells(RevolvedProfile profile, Vec3 origin, Direction axis, AABB bounds) {
         var first = BlockPos.containing(bounds.minX, bounds.minY, bounds.minZ);
         var last = BlockPos.containing(bounds.maxX, bounds.maxY, bounds.maxZ);
-        return ProceduralCollision.centersInside(profile, origin, Vec3.atLowerCornerOf(axis.getNormal()),
-                BlockPos.betweenClosed(first, last));
+        return revolvedCells(profile, origin, axis, BlockPos.betweenClosed(first, last));
+    }
+
+    public static Set<BlockPos> revolvedCells(RevolvedProfile profile, Vec3 origin, Direction axis,
+            Iterable<BlockPos> candidates) {
+        return ProceduralCollision.centersInside(profile, origin, Vec3.atLowerCornerOf(axis.getNormal()), candidates);
     }
 
     /** Rasterizes a part with unit total mass, distributed by occupied volume. */

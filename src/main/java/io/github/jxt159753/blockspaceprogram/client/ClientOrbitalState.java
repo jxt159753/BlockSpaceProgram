@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.assembly.ManeuverThrottle.Phase;
 import io.github.jxt159753.blockspaceprogram.orbit.FlightTrajectory;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitVector;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast;
@@ -10,11 +11,9 @@ import io.github.jxt159753.blockspaceprogram.orbit.OrbitalShipView;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSystem;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -150,9 +149,7 @@ public final class ClientOrbitalState {
 
     static final class ManeuverPlan {
         private List<Burn> burns = List.of();
-        private final Set<Burn> automatic = new HashSet<>();
-        private final Set<Burn> automaticAttempts = new HashSet<>();
-        private final Set<Burn> completed = new HashSet<>();
+        private final Map<Burn, NodeState> states = new HashMap<>();
         // Expired nodes stay at their last predicted position even if the map was closed when time passed.
         private final Map<Burn, NodePosition> positions = new HashMap<>();
 
@@ -165,45 +162,94 @@ public final class ClientOrbitalState {
         }
 
         void setBurns(List<Burn> next, @Nullable Burn previous, @Nullable Burn replacement) {
-            if (previous != null && automatic.remove(previous) && replacement != null) {
-                automatic.add(replacement);
-            }
-            if (previous != null && automaticAttempts.remove(previous) && replacement != null) {
-                automaticAttempts.add(replacement);
+            if (previous != null) {
+                var state = states.remove(previous);
+                if (state != null && replacement != null) {
+                    // A new time replaces the server's guidance, but keeps this node's outcome and attempt.
+                    if (previous.seconds() != replacement.seconds() && !isOutcome(state.phase())) {
+                        state = new NodeState(state.automatic(), state.attempted(), Phase.NONE);
+                    }
+                    states.put(replacement, state);
+                }
             }
             burns = OrbitalMapForecast.chronological(next);
             positions.keySet().retainAll(burns);
-            automatic.retainAll(burns);
-            automaticAttempts.retainAll(burns);
-            completed.retainAll(burns);
+            states.keySet().retainAll(burns);
+        }
+
+        @Nullable
+        Burn nextBurn(double now) {
+            Burn manualFallback = null;
+            for (var burn : burns) {
+                if (burn.seconds() < now || completed(burn)) {
+                    continue;
+                }
+                if (!isOutcome(phase(burn))) {
+                    return burn;
+                }
+                // An ended attempt can still guide a manual burn when it is the only remaining plan.
+                if (manualFallback == null) {
+                    manualFallback = burn;
+                }
+            }
+            return manualFallback;
         }
 
         boolean automatic(Burn burn) {
-            return automatic.contains(burn);
+            return state(burn).automatic();
         }
 
         boolean canIgniteAutomatically(Burn burn) {
-            return automatic(burn) && !automaticAttempts.contains(burn);
+            var state = state(burn);
+            return state.automatic() && !state.attempted();
         }
 
-        void markAutomaticAttempt(Burn burn) {
-            if (automatic(burn)) {
-                automaticAttempts.add(burn);
-            }
+        boolean canToggleAutomatic(Burn burn) {
+            return burns.contains(burn) && !state(burn).attempted();
         }
 
         void toggleAutomatic(Burn burn) {
-            if (!automatic.remove(burn)) {
-                automatic.add(burn);
+            if (canToggleAutomatic(burn)) {
+                states.put(burn, new NodeState(!automatic(burn), false, Phase.NONE));
+            }
+        }
+
+        void recordPhase(Burn burn, Phase phase) {
+            var state = state(burn);
+            boolean outcome = isOutcome(phase);
+            boolean burning = phase == Phase.BURNING || phase == Phase.TAPERING;
+            if (burns.contains(burn) && state.phase() != Phase.COMPLETE
+                    && (outcome || burning || !isOutcome(state.phase()))) {
+                // Manual continuation can advance the phase without making another automatic ignition available.
+                states.put(burn, new NodeState(state.automatic(), state.attempted() || burning || outcome, phase));
             }
         }
 
         boolean completed(Burn burn) {
-            return completed.contains(burn);
+            return state(burn).phase() == Phase.COMPLETE;
         }
 
-        void markCompleted(Burn burn) {
-            completed.add(burn);
+        Phase phase(Burn burn) {
+            var phase = state(burn).phase();
+            return switch (phase) {
+                case NONE, WAITING -> canIgniteAutomatically(burn) ? Phase.WAITING : Phase.NONE;
+                default -> phase;
+            };
+        }
+
+        Phase displayPhase(Burn burn, double now) {
+            return burn.seconds() < now && canIgniteAutomatically(burn) ? Phase.MISSED : phase(burn);
+        }
+
+        static boolean isOutcome(Phase phase) {
+            return switch (phase) {
+                case COMPLETE, INTERRUPTED, MISSED, CANCELLED -> true;
+                default -> false;
+            };
+        }
+
+        private NodeState state(Burn burn) {
+            return states.getOrDefault(burn, NodeState.DEFAULT);
         }
 
         @Nullable
@@ -218,5 +264,9 @@ public final class ClientOrbitalState {
         }
 
         record NodePosition(OrbitVector absolute, ResourceLocation center, double centerFrom) {}
+
+        private record NodeState(boolean automatic, boolean attempted, Phase phase) {
+            private static final NodeState DEFAULT = new NodeState(false, false, Phase.NONE);
+        }
     }
 }
