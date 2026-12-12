@@ -57,6 +57,10 @@ public final class ManeuverThrottle {
         takeManualControl();
     }
 
+    void forgetNode() {
+        nodeSeconds = Double.NaN;
+    }
+
     void cancel() {
         if (automaticBurn || guidance != null && guidance.automatic() && outcome == Phase.NONE) {
             outcome = Phase.CANCELLED;

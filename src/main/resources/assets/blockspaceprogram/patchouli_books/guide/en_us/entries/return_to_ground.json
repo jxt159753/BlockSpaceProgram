@@ -31,7 +31,7 @@
     {
       "type": "patchouli:text",
       "title": "Enable auto ignition",
-      "text": "Click Auto off. It changes to Auto on for this node."
+      "text": "Click Auto off. Confirm the node shows Ignition wait."
     },
     {
       "type": "patchouli:text",
