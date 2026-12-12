@@ -6,6 +6,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -137,10 +138,17 @@ public record AssemblyDraft(ShipDesign design, boolean loadFailed, Editor editor
             return AssemblyDiagnostic.firstError(diagnostics);
         }
 
+        Editor withCurrentNoseObstructions(ShipDesign design) {
+            var updated = new ArrayList<>(NoseConeAssembly.obstructionDiagnostics(design));
+            diagnostics.stream().filter(value -> !NoseConeAssembly.isObstruction(value)).forEach(updated::add);
+            var limited = AssemblyDiagnostic.limited(updated);
+            return limited.equals(diagnostics) ? this : new Editor(settings, limited);
+        }
+
         static Editor fromBlueprint(AssemblyHullEditor.Grid grid) {
             var settings = AssemblyHullEditor.Settings.fromBlueprint(grid);
             var warnings = AssemblyHullEditor.diagnose(grid, settings).stream().filter(value -> !value.isError()).toList();
-            return new Editor(settings, warnings);
+            return new Editor(settings, warnings).withCurrentNoseObstructions(grid.design());
         }
     }
 }
