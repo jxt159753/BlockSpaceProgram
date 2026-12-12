@@ -2232,7 +2232,7 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     private void tickPilotInput(ServerPlayer seated, long now) {
-        var input = pilotInput.consume(now);
+        var input = pilotInput.consume(now, !flights.frozenForWarp);
         if (input.pressed(ALIGN_MANEUVER)) {
             var mode = controls.toggledManeuverMode();
             if (mode == null) {
@@ -3118,8 +3118,10 @@ public final class SableShipFlight implements ShipFlightControl {
                 primary.flight.aligningPorts = new PortPair(aligningPorts.own().at(portNode), aligningPorts.target());
             }
         }
-        primary.flight.pilotInput.copyHeldFrom(pilotInput);
         primary.flight.landed = landed;
+        if (pilot != null && componentForPart[ship.assignedSeat(pilot).node()] == 0) {
+            primary.flight.pilotInput.copyForSeparation(pilotInput);
+        }
         if (pilot != null && (maneuverPilot == null || maneuverPilot.equals(pilot.getUUID()))) {
             var pilotFlight = fragments.get(componentForPart[ship.assignedSeat(pilot).node()]).flight;
             pilotFlight.inheritManeuverAfterSeparation(this);

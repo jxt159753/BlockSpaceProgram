@@ -8,13 +8,18 @@ final class ShipPilotInput {
 
     private int heldKeys;
     private int pressedKeys;
+    private int pendingStages;
     private int throttleUpPresses;
     private int throttleDownPresses;
     private long expiresAt = Long.MIN_VALUE;
 
     void update(int keys, long gameTime) {
         int held = keys & ~THROTTLE_PRESSES;
-        pressedKeys |= held & ~heldKeys;
+        int pressed = held & ~heldKeys;
+        pressedKeys |= pressed & ~STAGE;
+        if ((pressed & STAGE) != 0) {
+            pendingStages++;
+        }
         heldKeys = held;
         throttleUpPresses += Integer.bitCount(keys & THROTTLE_UP_PRESS);
         throttleDownPresses += Integer.bitCount(keys & THROTTLE_DOWN_PRESS);
@@ -26,19 +31,25 @@ final class ShipPilotInput {
     }
 
     boolean stagePending() {
-        return (pressedKeys & STAGE) != 0;
+        return pendingStages > 0;
     }
 
     int throttleKeys() {
         return heldKeys | (pressedKeys & CUTOFF);
     }
 
-    Tick consume(long gameTime) {
+    Tick consume(long gameTime, boolean canStage) {
         if (gameTime >= expiresAt) {
             heldKeys = releaseHeldKeys(heldKeys);
             clearPresses();
+            pendingStages = 0;
         }
-        var tick = new Tick(throttleKeys(), pressedKeys, throttleUpPresses, throttleDownPresses);
+        int pressed = pressedKeys;
+        if (canStage && stagePending()) {
+            pendingStages--;
+            pressed |= STAGE;
+        }
+        var tick = new Tick(throttleKeys(), pressed, throttleUpPresses, throttleDownPresses);
         clearPresses();
         return tick;
     }
@@ -46,6 +57,7 @@ final class ShipPilotInput {
     void clear() {
         heldKeys = 0;
         clearPresses();
+        pendingStages = 0;
         expiresAt = Long.MIN_VALUE;
     }
 
@@ -55,14 +67,16 @@ final class ShipPilotInput {
         throttleDownPresses = 0;
     }
 
-    void copyHeldFrom(ShipPilotInput source) {
-        copyFrom(source);
-        clearPresses();
+    void copyForSeparation(ShipPilotInput source) {
+        heldKeys = source.heldKeys;
+        pendingStages = source.pendingStages;
+        expiresAt = source.expiresAt;
     }
 
     void copyFrom(ShipPilotInput source) {
         heldKeys = source.heldKeys;
         pressedKeys = source.pressedKeys;
+        pendingStages = source.pendingStages;
         throttleUpPresses = source.throttleUpPresses;
         throttleDownPresses = source.throttleDownPresses;
         expiresAt = source.expiresAt;

@@ -105,7 +105,7 @@ public final class LiveShipHandoff {
         damage = ship.damagedParts();
         view = source.view();
         initialPitch = game.player.getXRot();
-        pilot = ship.getFirstPassenger() == game.player;
+        pilot = payload.marker().seated() && ship.isPilot(game.player);
         pilotToShip = ship.pilotToShipRotation();
         sampleTicks = state.orbitTicks();
         sampleAt = System.nanoTime();
@@ -170,6 +170,7 @@ public final class LiveShipHandoff {
         if (source != null && source.ship().level() == game.level && source.ship().design() != null
                 && source.ship().getUUID().equals(payload.marker().ship())) {
             active = new LiveShipHandoff(payload, level, source, game);
+            ShipFlightClient.handoffStarting(source.ship(), active.pilot);
         } else {
             HandoffTransition.receive(payload.marker());
         }
@@ -604,7 +605,7 @@ public final class LiveShipHandoff {
         active = null;
         if (t != null && t.matchedAt == 0) {
             FlightCaptionClient.resumeAfterHandoff();
-            ShipFlightClient.cancelHandoffStage();
+            ShipFlightClient.clearFlightButtons();
             if (t.loops != null) {
                 t.loops.stop(Minecraft.getInstance().getSoundManager());
             }
