@@ -286,6 +286,10 @@ public final class AssembledShipEntity extends Entity {
         setCustomName(identity.name().orElse(null));
     }
 
+    public boolean mayRename(ServerPlayer player) {
+        return isAlive() && !isBenchmark() && design() != null && ShipRemoval.canManage(player, owner);
+    }
+
     ShipDockingState dockingState() {
         return docking;
     }

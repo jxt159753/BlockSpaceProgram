@@ -26,6 +26,7 @@ import java.util.UUID;
 import java.util.function.BiConsumer;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.resources.ResourceLocation;
@@ -155,6 +156,17 @@ public final class OrbitalSavedData extends SavedData {
     void updateShipData(OrbitingShip ship, CompoundTag shipData) {
         ships.put(ship.id(), ship.withShipData(shipData));
         setDirty();
+    }
+
+    void renameShip(OrbitingShip ship, String name, HolderLookup.Provider registries) {
+        var tag = ship.shipData();
+        if (name.isEmpty()) {
+            tag.remove("CustomName");
+        } else {
+            tag.putString("CustomName", Component.Serializer.toJson(Component.literal(name), registries));
+        }
+        updateShipData(ship, tag);
+        changes.add(ship.id());
     }
 
     @Nullable

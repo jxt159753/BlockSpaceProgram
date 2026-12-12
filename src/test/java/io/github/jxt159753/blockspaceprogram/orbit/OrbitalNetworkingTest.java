@@ -2,15 +2,19 @@ package io.github.jxt159753.blockspaceprogram.orbit;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipNameNetworking;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipNameNetworking.Name;
 import io.github.jxt159753.blockspaceprogram.assembly.VacuumPropulsion;
 import io.github.jxt159753.blockspaceprogram.assembly.VacuumPropulsion.Drive;
 import io.github.jxt159753.blockspaceprogram.assembly.VacuumPropulsion.Group;
 import io.github.jxt159753.blockspaceprogram.client.ClientOrbitalState;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import io.netty.handler.codec.EncoderException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -107,6 +111,22 @@ public class OrbitalNetworkingTest {
         var view = new OrbitalShipView(orbit, Optional.empty(),
                 Optional.of(new VacuumPropulsion(500, 288, 600_000, groups)));
         assertEquals(view, roundTrip(OrbitalShipView.STREAM_CODEC, view));
+    }
+
+    @Test
+    public void namePacketsKeepShipUuidsAndBoundTheNumberOfEntries() {
+        var id = UUID.randomUUID();
+        var names = IntStream.range(0, ShipNameNetworking.BATCH_SIZE)
+                .mapToObj(i -> new Name(new UUID(0, i), "🚀".repeat(32))).toList();
+        var request = new OrbitalNetworking.RenameShip(id, " 逐月一号 A ");
+        assertEquals(request, roundTrip(OrbitalNetworking.RenameShip.CODEC, request));
+        var update = new OrbitalNetworking.ShipNameUpdate(false, names);
+        assertEquals(update, roundTrip(OrbitalNetworking.ShipNameUpdate.CODEC, update));
+        var clear = new OrbitalNetworking.ShipNameUpdate(true, List.of(new Name(id, "")));
+        assertEquals(clear, roundTrip(OrbitalNetworking.ShipNameUpdate.CODEC, clear));
+        var overLimit = new OrbitalNetworking.ShipNameUpdate(false, IntStream.rangeClosed(0, names.size())
+                .mapToObj(i -> new Name(new UUID(0, i), "")).toList());
+        assertThrows(EncoderException.class, () -> roundTrip(OrbitalNetworking.ShipNameUpdate.CODEC, overLimit));
     }
 
     @Test
