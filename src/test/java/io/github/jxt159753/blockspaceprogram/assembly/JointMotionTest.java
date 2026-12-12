@@ -166,7 +166,25 @@ public class JointMotionTest {
         motor.advance(1);
         motor.measure(18, false);
         assertEquals(18, Math.toDegrees(motor.advance(0)), 1e-10);
+        assertTrue(motor.moving());
+        assertFalse(motor.reading(1).moving());
         assertEquals(28, Math.toDegrees(motor.advance(0.5)), 1e-10);
+        assertTrue(motor.reading(1).moving());
         assertEquals(90, motor.target(), 0);
+    }
+
+    @Test
+    public void anUnpoweredBearingReportsStoppedUntilPowerReturns() {
+        var motor = new JointMotion(joint(Direction.NORTH, JointPerformance.BEARING));
+        assertTrue(motor.spin(3));
+        motor.advance(1);
+        motor.measure(0.9, false);
+        assertTrue(motor.reading(1).moving());
+        assertEquals(0.9, Math.toDegrees(motor.advance(0)), 1e-10);
+        assertFalse(motor.reading(1).moving());
+        assertEquals(3, motor.reading(1).rpm(), 0);
+        assertTrue(motor.moving());
+        assertTrue(Math.toDegrees(motor.advance(0.05)) > 0.9);
+        assertTrue(motor.reading(1).moving());
     }
 }
