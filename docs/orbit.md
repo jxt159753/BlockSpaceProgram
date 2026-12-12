@@ -36,6 +36,12 @@ seed = ""
 
 服务器管理员或单人存档房主可执行 `/bsp_star_system`，查看当前档位、实际种子、卫星根数和转移时间。
 
+## 轨道存档恢复
+
+读取 `data/blockspaceprogram_orbits.dat` 时，服务器逐条检查飞船记录。记录字段无效、中心天体不存在或已保存的布局无法读取时，只跳过该条记录。有效飞船保留原有轨道、姿态、燃料、电量和已提交的机动，星系和轨道时钟继续使用存档值。下次存盘时写回有效的记录。管理员可在 `logs/latest.log` 中搜索 `Skipping orbital ship record`，查看从 1 开始的记录序号、能读到的 UUID 和跳过原因。
+
+已有文件无法读取或找不到可用的飞船列表时，服务器中止启动并报错 `Could not load orbital saved data at`，保留原文件。日志给出文件路径。管理员可检查文件权限或用备份恢复后重新启动。 [存档恢复 #611](https://github.com/jxt159753/BlockSpaceProgram/issues/611)
+
 ## 调用方式
 
 - `OrbitElements.stateAt` 按时间计算位置与速度，`fromState` 从同刻的位置与速度求根数。根数以半通径和偏心率表达轨道大小，并提供半长轴、近点和远点。椭圆、抛物线和双曲线使用同一数据结构。 [JPL 开普勒方程](https://ssd.jpl.nasa.gov/planets/approx_pos.html)
