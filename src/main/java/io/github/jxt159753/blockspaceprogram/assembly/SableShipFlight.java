@@ -442,6 +442,16 @@ public final class SableShipFlight implements ShipFlightControl {
         return isActive() && joints.command(number, mode, value, speed, state.damagedParts());
     }
 
+    @Override
+    public List<ShipJoints.Connection> jointConnections() {
+        return ShipJoints.connections(ship.design());
+    }
+
+    void playJointStop(Vec3 point) {
+        playShipSound(body.subLevel().getLevel(), BlockSpaceProgram.SHIP_JOINT_STOP, worldPoint(point), 0.7F, this::carries);
+    }
+
+    @Override
     public List<ShipJoints.Reading> jointReadings() {
         return joints.readings();
     }

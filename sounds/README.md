@@ -22,3 +22,5 @@
 光圈舱门的 `ship/iris_hatch/open.ogg` 和 `close.ogg` 由 `generate.py` 中的 `hatch` 原创合成。电机扫频叠加减速棘轮噪声，首尾加入门锁冲击声。两段均为单声道 32 kHz Vorbis，各 0.59 秒，无外部采样。
 
 喷气背包循环声 `ship/jetpack.ogg` 由 `generate.py` 中的 `jetpack` 原创合成。两段带通噪声叠加低幅阀门谐波，使用整周期调制以便循环。单声道 32 kHz Vorbis，2 秒，无外部采样。
+
+关节电机和制动声由本项目用 `generate.py` 合成，沿用项目许可。单声道 32 kHz Vorbis。电机 `ship/joint/motor.ogg` 以周期调制的齿轮噪声叠加 233 Hz 和 466 Hz 谐波，循环 2 秒。制动 `ship/joint/stop.ogg` 用两段短促的金属撞击合成，长 0.38 秒。未使用外部采样。

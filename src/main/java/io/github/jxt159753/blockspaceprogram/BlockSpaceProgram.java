@@ -190,6 +190,8 @@ public final class BlockSpaceProgram {
     public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_REENTRY = registerShipSound("reentry");
     public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_STAGE_SEPARATE = registerShipSound("stage_separate", 32);
     public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_PARACHUTE_OPEN = registerShipSound("parachute_open", 24);
+    public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_JOINT_MOTOR = registerShipSound("joint.motor");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_JOINT_STOP = registerShipSound("joint.stop", 24);
     public static final DeferredHolder<SoundEvent, SoundEvent> SHIP_DOCK = registerShipSound("dock", 24);
     public static final DeferredHolder<SoundEvent, SoundEvent> SOLAR_PANEL_DEPLOY = registerShipSound("solar_panel.deploy", 24);
     public static final DeferredHolder<SoundEvent, SoundEvent> SOLAR_PANEL_RETRACT = registerShipSound("solar_panel.retract", 24);

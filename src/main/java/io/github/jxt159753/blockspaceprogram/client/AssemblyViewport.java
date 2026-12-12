@@ -61,6 +61,17 @@ final class AssemblyViewport {
                     .setCullState(RenderStateShard.NO_CULL)
                     .createCompositeState(false));
 
+    @Nullable private io.github.jxt159753.blockspaceprogram.assembly.JointPreview jointPreview;
+
+    void preview(io.github.jxt159753.blockspaceprogram.assembly.JointPreview preview) {
+        jointPreview = preview;
+    }
+
+    static void transform(PoseStack pose, io.github.jxt159753.blockspaceprogram.assembly.JointFrames.Frame frame) {
+        pose.translate(frame.origin().x(), frame.origin().y(), frame.origin().z());
+        pose.mulPose(new Quaternionf(frame.rotation()));
+    }
+
     private static View view = View.APPEARANCE;
 
     private final int x;
@@ -356,6 +367,15 @@ final class AssemblyViewport {
             renderModels(pose, buffers, design, tree, node -> 0, PartMeshRenderer.ViewportPass.NORMAL);
         }
         var legend = new EnumMap<Marker, Integer>(Marker.class);
+        if (jointPreview != null) {
+            var outline = buffers.getBuffer(PREVIEW_LINES);
+            for (var cell : jointPreview.collisions()) renderBox(pose, outline, new AABB(cell).inflate(0.01), 0xFFFF3939);
+            buffers.endBatch();
+            Lighting.setupFor3DItems();
+            pose.popPose();
+            graphics.disableScissor();
+            return legend;
+        }
         if (stacking) {
             count(legend, Marker.RECOVERED, recovered.cardinality());
             count(legend, Marker.BLUEPRINT, tree.size() - recovered.cardinality());
@@ -557,12 +577,13 @@ final class AssemblyViewport {
     private void renderModels(PoseStack pose, MultiBufferSource.BufferSource buffers, ShipDesign design,
             List<ShipDesign.Branch> tree, IntUnaryOperator style, PartMeshRenderer.ViewportPass pass) {
         if (hull != null) {
-            hull.renderBlocks(pose, buffers, style, pass);
+            hull.renderBlocks(pose, buffers, style, pass, jointPreview);
         }
         for (var branch : tree) {
             var node = design.nodes().get(branch.node());
             if (node.part() != null || node.shell() != null) {
                 pose.pushPose();
+                if (jointPreview != null && jointPreview.moves(branch.node())) transform(pose, jointPreview.frame());
                 applyPose(node.pose(), pose);
                 PartMeshRenderer.renderViewportPart(node, pose, buffers, style.applyAsInt(branch.node()), pass);
                 pose.popPose();

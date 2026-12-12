@@ -60,6 +60,11 @@
     },
     {
       "type": "patchouli:text",
+      "title": "Move a hatch",
+      "text": "Ctrl-click a hinge in the assembly table to set a preset, speed and group. While piloting, press $(k:key.blockspaceprogram.ship_panel) and select Joints to toggle the group. Moving motors draw power."
+    },
+    {
+      "type": "patchouli:text",
       "title": "Wiki",
       "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9)Piloting a ship (Simplified Chinese)$(/l)"
     }

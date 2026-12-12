@@ -43,6 +43,17 @@ public interface ShipFlightControl {
 
     boolean setLandingLegs(boolean deployed);
 
+    List<ShipJoints.Reading> jointReadings();
+
+    List<ShipJoints.Connection> jointConnections();
+
+    boolean commandJoint(int number, String mode, double value, double speed);
+
+    /** Null toggles the whole group from its current commanded state. */
+    default boolean setJointGroup(int group, @Nullable Boolean preset) {
+        return JointControl.group(this, group, preset);
+    }
+
     boolean setSolarPanels(boolean deployed);
 
     FuelTransfer.Reading fuelStatus();

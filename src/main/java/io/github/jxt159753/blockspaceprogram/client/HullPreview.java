@@ -184,14 +184,31 @@ final class HullPreview {
         return nodeBounds.get(node);
     }
 
-    void renderBlocks(PoseStack pose, MultiBufferSource buffers, IntUnaryOperator style, PartMeshRenderer.ViewportPass pass) {
+    void renderBlocks(PoseStack pose, MultiBufferSource buffers, IntUnaryOperator style, PartMeshRenderer.ViewportPass pass,
+            @Nullable io.github.jxt159753.blockspaceprogram.assembly.JointPreview preview) {
         for (var section : sections) {
             for (var mesh : section.meshes()) {
+                boolean movingMesh = preview != null && preview.moves(mesh.node());
+                if (movingMesh) {
+                    pose.pushPose();
+                    AssemblyViewport.transform(pose, preview.frame());
+                }
                 PartMeshRenderer.renderViewportBlocks(section.view(), mesh.mesh().blocks(), mesh.mesh(), pose, buffers,
                         style.applyAsInt(mesh.node()), pass);
+                if (movingMesh) pose.popPose();
             }
         }
-        PartMeshRenderer.renderViewportSmoothTanks(tanks, pose, buffers, style, pass);
+        if (preview == null) {
+            PartMeshRenderer.renderViewportSmoothTanks(tanks, pose, buffers, style, pass);
+        } else {
+            for (var shell : tanks.shells()) {
+                pose.pushPose();
+                if (preview.moves(shell.node())) AssemblyViewport.transform(pose, preview.frame());
+                var one = new SmoothTankHulls.Layout(List.of(shell), java.util.Set.of());
+                PartMeshRenderer.renderViewportSmoothTanks(one, pose, buffers, style, pass);
+                pose.popPose();
+            }
+        }
     }
 
     int arrowCount() {

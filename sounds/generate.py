@@ -105,6 +105,15 @@ def solar_break(t, metal, glass):
     return hinge + scatter * (0.27 * glass + 0.12 * sine(1717, t))
 
 
+def joint_motor(t, gears, whine):
+    teeth = 0.68 + 0.23 * sine(28, t) + 0.09 * sine(56, t)
+    return teeth * (0.19 * gears + 0.12 * whine) + 0.18 * sine(233, t, 0.1 * sine(3, t)) + 0.07 * sine(466, t)
+
+
+def joint_stop(t, brake, catch):
+    return strike(t, 23) * (0.40 * brake + 0.23 * sine(242 - 220 * t, t)) + strike(t - 0.063, 35) * (0.48 * catch + 0.16 * sine(710, t))
+
+
 def jetpack(t, gas, hiss):
     valve = 0.92 + 0.06 * sine(4, t) + 0.02 * sine(11, t)
     return valve * (0.28 * gas + 0.37 * hiss + 0.1 * sine(418, t, 0.12 * sine(6, t)))
@@ -164,6 +173,8 @@ def main():
         ("solar_panel/retract", 3.08, 46902, [(76, 1100), (570, 3900)],
          lambda t, gear, latch: solar_motor(t, gear, latch, True), False, 0.63),
         ("solar_panel/break", 0.44, 46903, [(120, 2100), (1300, 7800)], solar_break, False, 0.81),
+        ("joint/motor", 2.0, 49001, [(90, 680), (700, 1750)], joint_motor, True, 0.53),
+        ("joint/stop", 0.38, 49002, [(90, 680), (620, 3600)], joint_stop, False, 0.77),
         ("jetpack", 2.0, 52701, [(300, 1750), (1450, 5250)], jetpack, True, 0.6),
         ("iris_hatch/open", 0.59, 53101, [(170, 1700), (730, 4800)],
          lambda t, gear, metal: hatch(t, gear, metal, False), False, 0.73),

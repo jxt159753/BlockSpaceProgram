@@ -44,7 +44,25 @@ final class ShipPanelOutline {
         poses.translate(offset.x, offset.y, offset.z);
         poses.mulPose(new Quaternionf(pose.orientation()));
         poses.scale((float) scale.x(), (float) scale.y(), (float) scale.z());
-        draw(poses, lines, design, source, 0.25F, 0.83F, 1.0F);
+        if (screen instanceof JointPanelScreen joints && joints.hoveredJoint() != null) {
+            var frames = io.github.jxt159753.blockspaceprogram.assembly.JointControl.nodeFrames(design, ship.jointReadings());
+            for (int node : source) {
+                poses.pushPose();
+                AssemblyViewport.transform(poses, frames[node]);
+                draw(poses, lines, design, List.of(node), 0.25F, 0.83F, 1.0F);
+                poses.popPose();
+            }
+            var connection = joints.hoveredJoint();
+            poses.pushPose();
+            AssemblyViewport.transform(poses, frames[connection.base()]);
+            for (var block : connection.joint().blocks()) {
+                LevelRenderer.renderLineBox(poses, lines, new net.minecraft.world.phys.AABB(block).inflate(0.025),
+                        1.0F, 0.67F, 0.26F, 1.0F);
+            }
+            poses.popPose();
+        } else {
+            draw(poses, lines, design, source, 0.25F, 0.83F, 1.0F);
+        }
         draw(poses, lines, design, target, 1.0F, 0.67F, 0.26F);
         poses.popPose();
         buffers.endBatch(RenderType.lines());
