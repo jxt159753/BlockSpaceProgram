@@ -1910,7 +1910,7 @@ public final class SableShipFlight implements ShipFlightControl {
         var level = subLevel.getLevel();
         double control = probePower();
         var jets = controls.rcsEnabled() && !dampsUnattended(state.wheelTorque())
-                ? state.attitudeRcs(level.getServer().getTickCount(), control) : AttitudeRateController.JetTorque.NONE;
+                ? state.attitudeRcs(control) : AttitudeRateController.JetTorque.NONE;
         double gravity = gravityAt(PlanetFlightProperties.in(level), subLevel.logicalPose().position()).length();
         return state.engineReading(controls.enginesOn(), control, massData.getMass(), gravity, center, ship.pilotToShipRotation(), jets);
     }
@@ -3371,8 +3371,6 @@ public final class SableShipFlight implements ShipFlightControl {
             maxUpAcceleration = available.y / mass;
             maxThrustToWeight = gravity > 0 ? available.length() / (mass * gravity) : 0;
         }
-        var impulse = new Vector3d();
-        var moment = new Vector3d();
         double throttle = controls.resolveThrottle(throttleKeys, linearVelocity.y, hoverAcceleration, maxUpAcceleration, maxThrustToWeight);
         var pilotToShip = ship.pilotToShipRotation();
         // The local physics velocity omits the orbital frame's translation around the planet.
@@ -3386,44 +3384,23 @@ public final class SableShipFlight implements ShipFlightControl {
         var massData = subLevel.getMassTracker();
         var origin = body.plotOrigin();
         var center = new Vector3d(massData.getCenterOfMass()).sub(origin.getX(), origin.getY(), origin.getZ());
-        long tick = subLevel.getLevel().getServer().getTickCount();
-        var rcsTorque = rcsEnabled ? state.attitudeRcs(tick, controlPower) : AttitudeRateController.JetTorque.NONE;
-        var authority = new AttitudeRateController.Authority(massData.getInertiaTensor(), pilotToShip, wheelTorque, rcsTorque);
+        var wheel = new AttitudeRateController.Authority(massData.getInertiaTensor(), pilotToShip, wheelTorque,
+                AttitudeRateController.JetTorque.NONE);
         var limits = new AttitudeRateController.Limits(Math.toRadians(ShipServerConfig.ATTITUDE_STOP_DEGREES.get()),
                 Math.toRadians(ShipServerConfig.ATTITUDE_RATE_CAP_DEGREES_PER_SECOND.get()));
         int keys = pilotInput.heldKeys();
         var attitude = controls.prepareAttitude(keys, orientation, attitudePosition, attitudeVelocity, angularVelocity,
                 seconds, limits, pilotToShip, attitudeMode);
-        var requestedTorque = massData.getInertiaTensor().transform(attitude.apply(authority));
-        var rcs = rcsEnabled ? state.rcsCommand(tick, center, pilotToShip.transform(controls.resolveTranslation(keys)),
-                requestedTorque, wheelTorque) : null;
-        var wheel = rcs == null ? limitTorque(requestedTorque, wheelTorque) : rcs.wheelTorque();
         double ratedPower = wheelTorque > 0 ? state.wheelPower() : 0;
-        var usage = new AttitudeRateController.WheelUsage(ratedPower, massData.getInverseInertiaTensor(), authority);
-        double wheelDemand = usage.demand(wheel);
-        var wheelImpulse = new Vector3d();
-        var power = new ShipFlightState.PowerStep(generation, controlPower, wheelDemand, (scale, duration, force, torque) -> {
-            double wheelScale = ratedPower > 0 ? scale : 1;
-            var applied = wheelScale < 1 ? massData.getInertiaTensor().transform(attitude.apply(authority.withWheelScale(wheelScale)))
-                    : new Vector3d(rcs == null ? wheel : rcs.netTorque());
-            applied.sub(torque).add(center.cross(force, new Vector3d()));
-            limitTorque(applied, wheelTorque * wheelScale);
-            double draw = usage.demand(applied);
-            double budget = wheelDemand * scale;
-            if (draw > budget) {
-                applied.mul(budget / draw);
-                draw = budget;
-            }
-            wheelImpulse.fma(duration, applied);
-            return draw;
-        });
-        var rcsImpulse = new Vector3d();
-        var rcsMoment = new Vector3d();
-        var depletion = state.burn(controls.enginesOn() ? throttle : 0, Math.min(1, pressure), seconds, impulse, moment,
-                rcs == null ? List.of() : rcs.firings(), rcsImpulse, rcsMoment, power);
+        var usage = new AttitudeRateController.WheelUsage(ratedPower, massData.getInverseInertiaTensor(), wheel);
+        var steering = new ShipFlightState.Steering(rcsEnabled, center, pilotToShip.transform(controls.resolveTranslation(keys)),
+                wheel, usage, attitude);
+        var burn = state.burn(controls.enginesOn() ? throttle : 0, Math.min(1, pressure), seconds, generation, controlPower, steering);
         updateProbePower(generation, controlPower);
-        fuelDepleted |= depletion.fuel();
-        electricDepleted |= depletion.electric();
+        fuelDepleted |= burn.depletion().fuel();
+        electricDepleted |= burn.depletion().electric();
+        var impulse = burn.impulse();
+        var moment = burn.moment();
         thrust = impulse.length() / seconds;
         if (thrust > 0 && !isDebris()) {
             // Trajectory samples are stamped after the orbital clock advances at the end of the server tick.
@@ -3436,12 +3413,8 @@ public final class SableShipFlight implements ShipFlightControl {
         impulse.fma(seconds, parachuteForce);
         moment.fma(seconds, parachuteMoment);
         moment.sub(center.cross(impulse, new Vector3d()));
-        if (rcs != null) {
-            impulse.add(rcsImpulse);
-            rcsMoment.sub(center.cross(rcsImpulse, new Vector3d()));
-            moment.add(rcsMoment);
-        }
-        moment.add(wheelImpulse);
+        impulse.add(burn.rcsImpulse());
+        moment.add(burn.rcsMoment().sub(center.cross(burn.rcsImpulse(), new Vector3d()))).add(burn.wheelImpulse());
         boolean powered = impulse.lengthSquared() > 0 || moment.lengthSquared() > 0;
         if (orbitalGravity != null || planet != null) {
             // Apply only the difference from Sable's gravity, in the body's axes.
@@ -3474,11 +3447,6 @@ public final class SableShipFlight implements ShipFlightControl {
             }
         }
         restoring = false;
-    }
-
-    private static Vector3d limitTorque(Vector3d torque, double limit) {
-        double magnitude = torque.length();
-        return magnitude > limit ? torque.mul(limit / magnitude) : torque;
     }
 
     private void stepWrenchCarry(ShipWrenchCarry carry, Vector3dc velocity, Vector3dc spin,

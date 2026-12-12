@@ -72,7 +72,7 @@ final class RcsAllocator {
         }
     }
 
-    private static Vector3d limit(Vector3d vector, double radius) {
+    static Vector3d limit(Vector3d vector, double radius) {
         double length = vector.length();
         return length > radius ? vector.mul(radius / length) : vector;
     }

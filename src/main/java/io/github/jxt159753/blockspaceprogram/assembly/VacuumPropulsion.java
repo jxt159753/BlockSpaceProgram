@@ -142,7 +142,7 @@ public record VacuumPropulsion(double wetMass, double fuel, double electric, Lis
         /** Settle the segment returned by the most recent call to nextSegment. */
         public void consume(Segment segment) {
             consumed += segment.seconds() * supply.flowRate();
-            demand = supply.demand(0);
+            demand = supply.demand();
             double before = supply.electric();
             supply.consume(segment.seconds());
             settleCharge.accept(supply.electric() - before);

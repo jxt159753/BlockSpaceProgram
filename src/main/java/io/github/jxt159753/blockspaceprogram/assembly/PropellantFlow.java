@@ -2,7 +2,7 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 
 import java.util.Arrays;
 
-/** One full or partial throttle burn with fixed engine rates and shared electrical supply. */
+/** Fuel groups and shared electrical supply for successive constant-output burn segments. */
 final class PropellantFlow {
     private final double[] fuel;
     private final double[] chemicalFlow;
@@ -13,7 +13,7 @@ final class PropellantFlow {
     private double flowRate;
     private double generation;
     private double propulsionDemand;
-    private double auxiliaryDemand;
+    private double auxiliaryDraw;
     private ElectricalPower.Allocation allocation;
 
     PropellantFlow(int groups) {
@@ -27,6 +27,10 @@ final class PropellantFlow {
         this.electric = electric;
         this.capacity = capacity;
         Arrays.fill(fuel, 0);
+        clearEngines();
+    }
+
+    void clearEngines() {
         Arrays.fill(chemicalFlow, 0);
         Arrays.fill(electricFlow, 0);
         Arrays.fill(power, 0);
@@ -74,16 +78,30 @@ final class PropellantFlow {
         return fuel[group] > 0 && groupFlow(group) > 0;
     }
 
-    double nextSegment(double limit, double generation, double control, double auxiliaryDemand) {
-        this.generation = generation;
-        this.auxiliaryDemand = auxiliaryDemand;
-        propulsionDemand = 0;
+    private double propulsionDemand() {
+        double demand = 0;
         for (int group = 0; group < fuel.length; group++) {
             if (fuel[group] > 0) {
-                propulsionDemand += power[group];
+                demand += power[group];
             }
         }
-        allocation = ElectricalPower.allocate(electric, generation, control, propulsionDemand + auxiliaryDemand);
+        return demand;
+    }
+
+    ElectricalPower.Allocation allocate(double generation, double control, double additionalDemand) {
+        return ElectricalPower.allocate(electric, generation, control, propulsionDemand() + additionalDemand);
+    }
+
+    double nextSegment(double limit, double generation, double control, double auxiliaryDemand) {
+        var power = allocate(generation, control, auxiliaryDemand);
+        return nextSegment(limit, generation, power, auxiliaryDemand * power.deviceScale());
+    }
+
+    double nextSegment(double limit, double generation, ElectricalPower.Allocation power, double auxiliaryDraw) {
+        this.generation = generation;
+        this.auxiliaryDraw = auxiliaryDraw;
+        propulsionDemand = propulsionDemand();
+        allocation = power;
         flowRate = 0;
         for (int group = 0; group < fuel.length; group++) {
             double flow = groupFlow(group);
@@ -92,20 +110,16 @@ final class PropellantFlow {
                 limit = Math.min(limit, fuel[group] / flow);
             }
         }
-        double deficit = demand(auxiliaryDemand * allocation.deviceScale()) - generation;
+        double deficit = demand() - generation;
         return electric > 0 && deficit > 0 ? Math.min(limit, electric / deficit) : limit;
     }
 
-    double demand(double auxiliaryDraw) {
+    double demand() {
         return allocation.controlDraw() + propulsionDemand * allocation.deviceScale() + auxiliaryDraw;
     }
 
     /** Settle this segment and report when the last group supplying fuel ran dry. */
     boolean consume(double seconds) {
-        return consume(seconds, auxiliaryDemand * allocation.deviceScale());
-    }
-
-    boolean consume(double seconds, double auxiliaryDraw) {
         boolean fuelDepleted = false;
         boolean stillFeeding = false;
         for (int group = 0; group < fuel.length; group++) {
@@ -115,7 +129,7 @@ final class PropellantFlow {
                 stillFeeding |= fuel[group] > 0;
             }
         }
-        double net = generation - demand(auxiliaryDraw);
+        double net = generation - demand();
         electric = net < 0 ? remaining(electric, -net, seconds) : Math.min(capacity, electric + net * seconds);
         allocation = null;
         return fuelDepleted && !stillFeeding;
