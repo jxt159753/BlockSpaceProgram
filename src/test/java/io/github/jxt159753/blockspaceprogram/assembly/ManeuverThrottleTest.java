@@ -154,6 +154,24 @@ public class ManeuverThrottleTest {
     }
 
     @Test
+    public void cancelledTimeCanBeReusedAfterThePilotClearsTheNode() {
+        var controller = new ManeuverThrottle();
+        controller.accept(sample(1_100, 60, 60, true), 1_100);
+        controller.cancel();
+        controller.clearGuidance();
+        controller.accept(sample(1_200, 60, 60, true), 1_200);
+        var afterTimeout = update(controller, 1_200, false, 0, 0);
+        assertEquals(Phase.CANCELLED, afterTimeout.phase());
+        assertFalse(afterTimeout.ignite());
+
+        controller.clearGuidance();
+        controller.forgetNode();
+        assertTrue(controller.accept(sample(1_201, 60, 60, true), 1_201));
+        assertTrue(update(controller, 1_201, false, 0, 0).ignite());
+        assertFalse(update(controller, 1_202, true, 1, 0).ignite());
+    }
+
+    @Test
     public void unavailableThrustReplacesReadyAndAlignmentWithoutCancellingTheBurn() {
         var controller = new ManeuverThrottle();
         controller.accept(new Guidance(UP, new Vector3d(UP).mul(60), 1_199, Double.NaN, 65, 60, true), 1_199);

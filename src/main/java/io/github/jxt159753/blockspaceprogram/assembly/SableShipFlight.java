@@ -2141,6 +2141,8 @@ public final class SableShipFlight implements ShipFlightControl {
     void updateManeuverGuidance(ServerPlayer pilot, @Nullable ManeuverThrottle.Guidance guidance) {
         if (guidance == null) {
             clearManeuverGuidance(pilot);
+            maneuver.forgetNode();
+            lastManeuverStatus = null;
             return;
         }
         if (guidance.sampleTick() > orbitClock.applyAsLong(pilot.getServer())) {
