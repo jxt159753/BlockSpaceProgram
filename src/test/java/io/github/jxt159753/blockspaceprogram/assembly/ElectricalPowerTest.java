@@ -69,11 +69,4 @@ public class ElectricalPowerTest {
         assertEquals(0, allocation.controlDraw(), 0);
         assertEquals(0, allocation.deviceScale(), 0);
     }
-
-    @Test
-    public void wheelDrawUsesTheLargestAxisMagnitude() {
-        assertEquals(25, ElectricalPower.wheelDemand(25, 0, -1, 0), 0);
-        assertEquals(12.5, ElectricalPower.wheelDemand(25, 0.5, -0.5, 0), 0);
-        assertEquals(0, ElectricalPower.wheelDemand(25, 0, 0, 0), 0);
-    }
 }

@@ -16,7 +16,11 @@ public final class ShipRcs {
     record Thruster(int index, int part, int group, Vector3dc point, Vector3dc direction, Vector3dc moment,
                     double thrust, double fuelFlow, double electricPower) {
         RcsAllocator.Jet jet(Vector3dc center) {
-            return new RcsAllocator.Jet(point.sub(center, new Vector3d()), direction, thrust, fuelFlow);
+            return jet(center, 1);
+        }
+
+        RcsAllocator.Jet jet(Vector3dc center, double opening) {
+            return new RcsAllocator.Jet(point.sub(center, new Vector3d()), direction, thrust * opening, fuelFlow * opening);
         }
 
         boolean supplied(double[] groupFuel, boolean powered) {
@@ -24,9 +28,40 @@ public final class ShipRcs {
         }
     }
 
-    record Firing(Thruster thruster, double opening) {}
+    record Firing(Thruster thruster, double opening) {
+        double electricDraw() {
+            return thruster.electricPower() * opening;
+        }
 
-    record Command(List<Firing> firings, Vector3dc wheelTorque, Vector3dc netTorque) {}
+        double actualOpening(double deviceScale) {
+            return thruster.electricPower() > 0 ? opening * deviceScale : opening;
+        }
+    }
+
+    record Command(List<Firing> firings, Vector3dc wheelTorque) {
+        static final Command IDLE = new Command(List.of(), new Vector3d());
+    }
+
+    static Command allocate(List<Firing> limits, Vector3dc center, Vector3dc translation, Vector3dc torque,
+            double wheelLimit, double deviceScale) {
+        if (limits.isEmpty() || translation.lengthSquared() == 0 && torque.lengthSquared() <= wheelLimit * wheelLimit) {
+            return new Command(List.of(), RcsAllocator.limit(new Vector3d(torque), wheelLimit));
+        }
+        var jets = limits.stream().map(limit -> limit.thruster().jet(center, limit.actualOpening(deviceScale))).toList();
+        var force = new Vector3d(translation);
+        if (force.lengthSquared() > 0) {
+            force.normalize().mul(RcsAllocator.availableAlong(jets, force));
+        }
+        var result = RcsAllocator.allocate(jets, force, torque, wheelLimit);
+        var firings = new ArrayList<Firing>();
+        for (int i = 0; i < result.openings().length; i++) {
+            if (result.openings()[i] > 0) {
+                var limit = limits.get(i);
+                firings.add(new Firing(limit.thruster(), limit.opening() * result.openings()[i]));
+            }
+        }
+        return new Command(firings, result.wheelTorque());
+    }
 
     static List<Thruster> mounts(ShipDesign design, int[] groups) {
         var mounts = new ArrayList<Thruster>();
