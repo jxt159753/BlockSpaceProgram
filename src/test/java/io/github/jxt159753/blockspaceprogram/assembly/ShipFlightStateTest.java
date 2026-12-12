@@ -10,6 +10,7 @@ import io.github.jxt159753.blockspaceprogram.part.PartEngine;
 import io.github.jxt159753.blockspaceprogram.part.PartFixtures;
 import io.github.jxt159753.blockspaceprogram.part.PartRcsThruster;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
+import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Collections;
 import java.util.List;
@@ -21,6 +22,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix3d;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import org.junit.AfterClass;
@@ -220,9 +222,9 @@ public class ShipFlightStateTest {
         var charge = ShipPropellantData.encode(new double[]{0.1, 0});
         var state = new ShipFlightState(design, new ShipPropellantData(fuel, charge), new BitSet(), 0);
         var center = new Vector3d(1, 0.5, 0.5);
-        var initial = state.attitudeRcs(10, center, 0);
+        var initial = state.attitudeRcs(10, 0);
         assertEquals(400, initial.positive().y(), 0.05);
-        assertSame(initial, state.attitudeRcs(11, new Vector3d(center).add(0.1, 0, 0), 0));
+        assertSame(initial, state.attitudeRcs(11, 0));
 
         var torque = new Vector3d(0, 400, 0);
         var command = state.rcsCommand(11, center, new Vector3d(), torque, 0);
@@ -230,21 +232,120 @@ public class ShipFlightStateTest {
         state.burn(0, 0, 0.05, new Vector3d(), new Vector3d(), command.firings(), new Vector3d(), new Vector3d(),
                 ShipFlightState.PowerStep.OFF);
         assertEquals(0, state.remainingElectric(), 0);
-        assertSame(initial, state.attitudeRcs(11, center, 0));
-        assertEquals(0, state.attitudeRcs(12, center, 0).positive().y(), 0);
+        assertSame(initial, state.attitudeRcs(11, 0));
+        assertEquals(0, state.attitudeRcs(12, 0).positive().y(), 0);
         var remaining = state.rcsCommand(12, center, new Vector3d(), torque, 0);
         assertEquals(1, remaining.firings().size());
         assertEquals(1, remaining.firings().getFirst().thruster().part());
     }
 
+    @Test
+    public void manualRcsProducesBothSignsOfEachTorqueAtTheLiveCenterOfMass() {
+        var design = quadDesign();
+        var state = new ShipFlightState(design, ShipPropellantData.EMPTY, new BitSet(), 0);
+        var controls = new ShipFlightControls();
+        var rotation = new Quaterniond();
+        controls.setAttitudeMode(ShipFlightControl.AttitudeMode.MANUAL, rotation);
+        controls.setRcs(true);
+        var inertia = new Matrix3d().scaling(10_000);
+        var limits = new AttitudeRateController.Limits(Math.toRadians(5), Math.toRadians(90));
+        var expected = new Vector3d(1_400, 2_800, 1_400);
+        int[] positiveKeys = {ShipFlightInput.PITCH_DOWN, ShipFlightInput.YAW_LEFT, ShipFlightInput.ROLL_RIGHT};
+        int[] negativeKeys = {ShipFlightInput.PITCH_UP, ShipFlightInput.YAW_RIGHT, ShipFlightInput.ROLL_LEFT};
+        var geometricCenter = new Vector3d(0.5, 0.5, 0.5);
+        var cached = state.attitudeRcs(0, 0);
+        long tick = 1;
+        for (var center : List.of(geometricCenter, new Vector3d(0.5, 0.6, 0.5), new Vector3d(0.6, 0.6, 0.6))) {
+            var restored = new ShipFlightState(design, state.savePropellant(), new BitSet(), 0);
+            var torque = restored.attitudeRcs(tick, 0);
+            assertEquals(0, torque.positive().distance(expected), 1);
+            assertEquals(0, torque.negative().distance(expected), 1);
+            assertEquals(cached, torque);
+            for (int axis = 0; axis < 3; axis++) {
+                for (int sense : new int[]{-1, 1}) {
+                    assertSame(cached, state.attitudeRcs(tick, 0));
+                    var authority = new AttitudeRateController.Authority(inertia, rotation, 0, cached);
+                    int keys = (sense > 0 ? positiveKeys : negativeKeys)[axis];
+                    var requested = inertia.transform(controls.resolveAttitudeAcceleration(keys, rotation,
+                            new Vector3d(0, 1, 0), new Vector3d(), new Vector3d(), 0.05, limits, authority));
+                    var command = state.rcsCommand(tick++, center, controls.resolveTranslation(keys), requested, 0);
+                    var impulse = new Vector3d();
+                    var moment = new Vector3d();
+                    state.burn(0, 0, 0.05, new Vector3d(), new Vector3d(), command.firings(), impulse, moment,
+                            ShipFlightState.PowerStep.OFF);
+
+                    var actualTorque = moment.sub(center.cross(impulse, new Vector3d())).div(0.05);
+                    var expectedTorque = new Vector3d().setComponent(axis, sense * expected.get(axis));
+                    assertEquals(0, actualTorque.distance(expectedTorque), 1);
+                    assertEquals(0, impulse.div(0.05).length(), 0.01);
+                    assertTrue(Arrays.stream(state.rcsOpenings()).anyMatch(opening -> opening > 0.9));
+                }
+            }
+        }
+    }
+
+    @Test
+    public void rcsAuthorityRefreshesAfterFuelLossRefillAndStaging() {
+        var design = quadDesign();
+        var fuel = ShipPropellantData.encode(new double[]{100, 0.001, 0.001, 0.001});
+        var state = new ShipFlightState(design, new ShipPropellantData(fuel, ShipPropellantData.EMPTY.electric()),
+                new BitSet(), 0);
+        var full = state.attitudeRcs(0, 0);
+        assertEquals(2_800, full.positive().y(), 1);
+
+        var mounts = ShipRcs.mounts(design, StagePerformance.tankGroups(design));
+        var firings = mounts.stream().map(mount -> new ShipRcs.Firing(mount, 1)).toList();
+        state.burn(0, 0, 0.05, new Vector3d(), new Vector3d(), firings, new Vector3d(), new Vector3d(),
+                ShipFlightState.PowerStep.OFF);
+        var remainingFuel = state.savePropellant().fuel();
+        assertTrue(remainingFuel.getDouble(0) > 0);
+        for (int node = 1; node < design.nodes().size(); node++) {
+            assertEquals(0, remainingFuel.getDouble(node), 0);
+        }
+        assertSame(full, state.attitudeRcs(0, 0));
+        var singleQuad = state.attitudeRcs(1, 0);
+        assertEquals(AttitudeRateController.JetTorque.NONE, singleQuad);
+
+        var fragmentDesign = new ShipDesign(List.of(design.nodes().getFirst()), List.of(), 1);
+        var fragment = state.fragment(fragmentDesign, List.of(0), new int[]{0, -1, -1, -1}, 0, ShipDockingState.EMPTY);
+        assertEquals(singleQuad, fragment.attitudeRcs(1, 0));
+
+        state.refillPropellant();
+        assertSame(singleQuad, state.attitudeRcs(1, 0));
+        assertEquals(full, state.attitudeRcs(2, 0));
+
+        var damaged = new ShipFlightState(design, state.savePropellant(), bits(1, 2, 3), 0);
+        damaged.refillPropellant();
+        assertEquals(singleQuad, damaged.attitudeRcs(2, 0));
+    }
+
+    private static ShipDesign quadDesign() {
+        return new ShipDesign(List.of(
+                node(new BlockPos(2, 0, 0), -1, List.of(), quad(Direction.Axis.X)),
+                node(new BlockPos(-2, 0, 0), -1, List.of(), quad(Direction.Axis.X)),
+                node(new BlockPos(0, 0, 2), -1, List.of(), quad(Direction.Axis.Z)),
+                node(new BlockPos(0, 0, -2), -1, List.of(), quad(Direction.Axis.Z))),
+                List.of(link(1, true), link(2, true), link(3, true)), 2);
+    }
+
+    private static List<PartRcsThruster> quad(Direction.Axis mountingAxis) {
+        var performance = new PartRcsThruster.Performance(350, 220, 0);
+        return Arrays.stream(Direction.values()).filter(exhaust -> exhaust.getAxis() != mountingAxis)
+                .map(exhaust -> new PartRcsThruster(outlet(exhaust), performance)).toList();
+    }
+
     private static ShipDesign.Node node(int index, int stage, List<PartEngine> engines, List<PartRcsThruster> rcs) {
+        return node(new BlockPos(index, 0, 0), stage, engines, rcs);
+    }
+
+    private static ShipDesign.Node node(BlockPos position, int stage, List<PartEngine> engines, List<PartRcsThruster> rcs) {
         var sample = PartFixtures.box(new BlockPos(1, 1, 1));
         var props = new BlockPartProperties(60, Map.of(ResourceLocation.parse("blockspaceprogram:fuel"), 100.0),
                 0, 0, 0, 1, 0, 100, 0, 8);
         var part = new Part(sample.size(), props, sample.centerOfMass(), sample.inertia(),
                 engines.isEmpty() ? Set.of() : Set.of(PartType.ENGINE), List.of(), engines, Optional.empty(),
                 Optional.empty(), List.of(), rcs, List.of());
-        return new ShipDesign.Node(part, new PartPose(new BlockPos(index * 4, 0, 0), PartPose.ROOT.rotation()), stage);
+        return new ShipDesign.Node(part, new PartPose(position.multiply(4), PartPose.ROOT.rotation()), stage);
     }
 
     private static ShipDesign.Link link(int node, boolean separates) {

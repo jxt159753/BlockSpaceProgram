@@ -1910,7 +1910,7 @@ public final class SableShipFlight implements ShipFlightControl {
         var level = subLevel.getLevel();
         double control = probePower();
         var jets = controls.rcsEnabled() && !dampsUnattended(state.wheelTorque())
-                ? state.attitudeRcs(level.getServer().getTickCount(), center, control) : AttitudeRateController.JetTorque.NONE;
+                ? state.attitudeRcs(level.getServer().getTickCount(), control) : AttitudeRateController.JetTorque.NONE;
         double gravity = gravityAt(PlanetFlightProperties.in(level), subLevel.logicalPose().position()).length();
         return state.engineReading(controls.enginesOn(), control, massData.getMass(), gravity, center, ship.pilotToShipRotation(), jets);
     }
@@ -3383,7 +3383,7 @@ public final class SableShipFlight implements ShipFlightControl {
         var origin = body.plotOrigin();
         var center = new Vector3d(massData.getCenterOfMass()).sub(origin.getX(), origin.getY(), origin.getZ());
         long tick = subLevel.getLevel().getServer().getTickCount();
-        var rcsTorque = rcsEnabled ? state.attitudeRcs(tick, center, controlPower) : AttitudeRateController.JetTorque.NONE;
+        var rcsTorque = rcsEnabled ? state.attitudeRcs(tick, controlPower) : AttitudeRateController.JetTorque.NONE;
         var authority = new AttitudeRateController.Authority(massData.getInertiaTensor(), pilotToShip, wheelTorque, rcsTorque);
         var limits = new AttitudeRateController.Limits(Math.toRadians(ShipServerConfig.ATTITUDE_STOP_DEGREES.get()),
                 Math.toRadians(ShipServerConfig.ATTITUDE_RATE_CAP_DEGREES_PER_SECOND.get()));
