@@ -872,6 +872,11 @@ final class ShipFlightState {
     }
 
     Burn burn(double throttle, double pressure, double seconds, double generation, double control, @Nullable Steering steering) {
+        return burn(throttle, pressure, seconds, generation, control, steering, SeatPower.NONE);
+    }
+
+    Burn burn(double throttle, double pressure, double seconds, double generation, double control,
+            @Nullable Steering steering, SeatPower seats) {
         clearPropulsionEffects();
         collectGroupFuel();
         double charge = remainingElectric();
@@ -897,7 +902,7 @@ final class ShipFlightState {
                     ? rcsCommand(steering, supply.electric() > 0 || generation > control) : ShipRcs.Command.IDLE;
             double wheelDraw = steering == null ? 0 : steering.usage().demand(command.wheelTorque());
             double jetDraw = command.firings().stream().mapToDouble(ShipRcs.Firing::electricDraw).sum();
-            var allocation = supply.allocate(generation, control, wheelDraw + jetDraw);
+            var allocation = supply.allocate(generation, control, wheelDraw + jetDraw + seats.watts());
             double scale = allocation.deviceScale();
             if (steering != null && scale < 1 && wheelDraw + jetDraw > 0) {
                 command = limitRcsCommand(steering, command, wheelDraw, scale);
@@ -907,10 +912,11 @@ final class ShipFlightState {
                 var jet = firing.thruster();
                 supply.addEngine(jet.group(), jet.fuelFlow() * firing.opening(), firing.electricDraw());
             }
-            double duration = supply.nextSegment(remaining, generation, allocation, wheelDraw);
+            double duration = supply.nextSegment(remaining, generation, allocation, wheelDraw + seats.watts() * scale);
             if (!(duration > 0)) {
                 break;
             }
+            seats.supply(duration * scale);
             applyEngineImpulses(activeThrottle, scale, duration, impulse, moment);
             for (var firing : command.firings()) {
                 var jet = firing.thruster();

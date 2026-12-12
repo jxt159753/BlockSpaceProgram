@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "io.github.jxt159753.blockspaceprogram.orbit.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["RemotePilotPacketGuard", "RemotePilotPlayerMixin", "RemotePilotRideMixin", "RemotePilotVisibilityMixin",
+  "mixins": ["OrbitalDriftMixin", "RemotePilotPacketGuard", "RemotePilotPlayerMixin", "RemotePilotRideMixin", "RemotePilotVisibilityMixin",
     "RemotePlayerListAccess"],
   "client": ["ChunkMapMixin"],
   "injectors": { "defaultRequire": 1 }

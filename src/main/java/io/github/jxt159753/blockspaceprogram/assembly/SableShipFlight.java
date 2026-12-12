@@ -1785,6 +1785,11 @@ public final class SableShipFlight implements ShipFlightControl {
         return mass > 0 ? new PortLayout(mass, design.hasHull(), vec(weightedCenter.div(mass)), List.copyOf(ports)) : null;
     }
 
+    public boolean containsCrewPosition(Vec3 world) {
+        var local = body.subLevel().logicalPose().transformPositionInverse(vector(world));
+        return ship.design().bounds().inflate(1).contains(vec(local).subtract(plotPosition()));
+    }
+
     private Vec3 worldPoint(Vec3 local) {
         return vec(body.subLevel().logicalPose().transformPosition(vector(local.add(plotPosition()))));
     }
@@ -3421,7 +3426,8 @@ public final class SableShipFlight implements ShipFlightControl {
         var usage = new AttitudeRateController.WheelUsage(ratedPower, massData.getInverseInertiaTensor(), wheel);
         var steering = new ShipFlightState.Steering(rcsEnabled, center, pilotToShip.transform(controls.resolveTranslation(keys)),
                 wheel, usage, attitude);
-        var burn = state.burn(controls.enginesOn() ? throttle : 0, Math.min(1, pressure), seconds, generation, controlPower, steering);
+        var burn = state.burn(controls.enginesOn() ? throttle : 0, Math.min(1, pressure), seconds, generation, controlPower, steering,
+                SeatPower.forPassengers(ship, seconds));
         updateProbePower(generation, controlPower);
         fuelDepleted |= burn.depletion().fuel();
         electricDepleted |= burn.depletion().electric();

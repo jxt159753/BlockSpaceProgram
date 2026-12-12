@@ -1,4 +1,8 @@
 {
+  "item.jetpack.loop": {
+    "subtitle": "subtitles.blockspaceprogram.jetpack_loop",
+    "sounds": ["blockspaceprogram:ship/jetpack"]
+  },
   "block.iris_hatch.open": {
     "subtitle": "subtitles.blockspaceprogram.iris_open",
     "sounds": ["blockspaceprogram:ship/iris_hatch/open"]

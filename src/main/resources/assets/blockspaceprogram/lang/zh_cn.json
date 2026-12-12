@@ -1,6 +1,12 @@
 {
   "guide.blockspaceprogram.name": "方块太空计划新手手册",
   "guide.blockspaceprogram.landing_text": "从「新手训练」第一章$(l:start)开始$(/l)读起。卡住时查「常见问题」。第一次玩太空类游戏？先读「航天基础」的前 5 节。",
+  "item.blockspaceprogram.jetpack": "喷气背包",
+  "tooltip.blockspaceprogram.jetpack": "在轨道舱外和低重力天体上消耗电量飞行。",
+  "tooltip.blockspaceprogram.jetpack.usage.1": "穿在胸甲栏，双击跳跃键切换飞行。",
+  "tooltip.blockspaceprogram.jetpack.usage.2": "坐上飞船座位或使用 FE 设备充电。",
+  "tooltip.blockspaceprogram.jetpack_charge": "电量 %1$s / %2$s J",
+  "subtitles.blockspaceprogram.jetpack_loop": "喷气背包喷气",
   "block.blockspaceprogram.iris_hatch": "光圈舱门",
   "tooltip.blockspaceprogram.iris_hatch": "封闭船体或墙上的通道。",
   "tooltip.blockspaceprogram.iris_hatch.usage.1": "将同轴的舱门铺成 1×1、2×2 或 3×3 的实心方阵。",

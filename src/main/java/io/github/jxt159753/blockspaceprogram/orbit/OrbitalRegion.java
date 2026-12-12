@@ -52,7 +52,6 @@ public final class OrbitalRegion {
     private static final SavedData.Factory<Region> FACTORY = new SavedData.Factory<>(Region::new, Region::load);
     private static final String STORAGE_ID = "blockspaceprogram_orbital_region";
     private static final String PLAYER_RETURN = "BlockSpaceProgramOrbitalReturn";
-    private static final String EVA_FLIGHT = "BlockSpaceProgramEvaFlight";
     private static final ResourceLocation ZERO_GRAVITY =
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "orbital_gravity");
     private static final double REBASE_DISTANCE = 64;
@@ -1025,32 +1024,30 @@ public final class OrbitalRegion {
         ).apply(instance, ReturnOrbit::new));
     }
 
+    boolean insideShip(ServerPlayer player) {
+        var region = regionFor(player);
+        if (region == null) return false;
+        var position = SableShipFlight.worldPosition(player);
+        for (var entity : region.members.values()) {
+            if (entity instanceof AssembledShipEntity ship && !ship.isRemoved() && ship.level() == player.level()
+                    && ship.activeFlight() != null && ship.activeFlight().containsCrewPosition(position)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static void configurePlayer(ServerPlayer player, boolean inSpace) {
         var gravity = player.getAttribute(Attributes.GRAVITY);
-        var abilities = player.getAbilities();
-        var tag = player.getPersistentData();
         if (inSpace) {
             if (!gravity.hasModifier(ZERO_GRAVITY)) {
                 gravity.addTransientModifier(new AttributeModifier(ZERO_GRAVITY, -1,
                         AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
             }
-            // Vanilla flight gives EVA translation and exempts zero-gravity players from the flight kick.
-            if (!abilities.mayfly) {
-                abilities.mayfly = true;
-                tag.putBoolean(EVA_FLIGHT, true);
-                player.onUpdateAbilities();
-            }
         } else {
             gravity.removeModifier(ZERO_GRAVITY);
-            if (tag.getBoolean(EVA_FLIGHT)) {
-                tag.remove(EVA_FLIGHT);
-                if (!player.isCreative() && !player.isSpectator()) {
-                    abilities.mayfly = false;
-                    abilities.flying = false;
-                    player.onUpdateAbilities();
-                }
-            }
         }
+        EvaFlight.configure(player, inSpace);
     }
 
     List<OrbitalNetworking.Contact> contacts(OrbitalSavedData data) {

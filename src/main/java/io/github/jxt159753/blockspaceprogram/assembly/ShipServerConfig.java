@@ -6,6 +6,12 @@ import org.jetbrains.annotations.Nullable;
 
 public final class ShipServerConfig {
     public static final ModConfigSpec SPEC;
+    public static final ModConfigSpec.BooleanValue REQUIRE_JETPACK;
+    public static final ModConfigSpec.DoubleValue JETPACK_CAPACITY;
+    public static final ModConfigSpec.DoubleValue JETPACK_FLIGHT_POWER;
+    public static final ModConfigSpec.DoubleValue JETPACK_CHARGE_POWER;
+    public static final ModConfigSpec.DoubleValue JETPACK_MAX_GRAVITY;
+    public static final ModConfigSpec.DoubleValue JOULES_PER_FE;
     public static final FacilityConfig FACILITY;
     public static final ModConfigSpec.BooleanValue WEB_PREVIEW_ENABLED;
     public static final ModConfigSpec.ConfigValue<String> WEB_PREVIEW_ADDRESS;
@@ -103,6 +109,22 @@ public final class ShipServerConfig {
                 .define("allow_return_home", true);
         ALLOW_REMOTE_CONTROL = builder.comment("Allow eligible players to take remote control of ships with a working probe core.")
                 .define("allow_remote_control", true);
+        builder.pop();
+        builder.push("eva");
+        REQUIRE_JETPACK = builder.comment("Require a powered jetpack outside a ship in orbital space.")
+                .define("require_jetpack", true);
+        JETPACK_CAPACITY = builder.comment("Jetpack energy capacity in joules.")
+                .defineInRange("jetpack_capacity", 36000.0, 1.0, 1.0e12);
+        JETPACK_FLIGHT_POWER = builder.comment("Jetpack power draw in watts while flying.")
+                .defineInRange("jetpack_flight_power", 120.0, 0.0, 1.0e9);
+        JETPACK_CHARGE_POWER = builder.comment("Jetpack charge rate in watts, including FE input.")
+                .defineInRange("jetpack_charge_power", 400.0, 0.0, 1.0e9);
+        JETPACK_MAX_GRAVITY = builder.comment("Maximum surface gravity for jetpack flight, in m/s^2.")
+                .defineInRange("jetpack_max_gravity", 2.0, 0.0, 1.0e6);
+        builder.pop();
+        builder.push("power");
+        JOULES_PER_FE = builder.comment("Energy in joules supplied by one Forge Energy unit.")
+                .defineInRange("joules_per_fe", 1.0, 1.0e-6, 1.0e9);
         builder.pop();
         builder.push("wrench");
         CARRY_MAX_ACCELERATION = builder.comment("Maximum acceleration when carrying a ship, in metres per second squared.")

@@ -20,3 +20,5 @@
 循环素材的振荡器以整周期采样，噪声滤波在编码前跨首尾连续运行。
 
 光圈舱门的 `ship/iris_hatch/open.ogg` 和 `close.ogg` 由 `generate.py` 中的 `hatch` 原创合成。电机扫频叠加减速棘轮噪声，首尾加入门锁冲击声。两段均为单声道 32 kHz Vorbis，各 0.59 秒，无外部采样。
+
+喷气背包循环声 `ship/jetpack.ogg` 由 `generate.py` 中的 `jetpack` 原创合成。两段带通噪声叠加低幅阀门谐波，使用整周期调制以便循环。单声道 32 kHz Vorbis，2 秒，无外部采样。

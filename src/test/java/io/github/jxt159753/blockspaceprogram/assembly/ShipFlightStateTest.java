@@ -356,6 +356,30 @@ public class ShipFlightStateTest {
         assertEquals(0, remote.remainingElectric(), 0);
     }
 
+    @Test
+    public void seatsSharePartialPowerAfterControlWithoutCreatingEnergy() {
+        var state = quadFlight(quadDesign(0, 0, 0), 5);
+        var energy = new double[2];
+        var seats = SeatPower.combine(List.of(new SeatPower(400, j -> energy[0] += j),
+                new SeatPower(200, j -> energy[1] += j)));
+        state.burn(0, 0, 0.05, 160, 40, null, seats);
+        assertEquals(0, state.remainingElectric(), 1e-9);
+        assertEquals(5 + (160 - 40) * 0.05, energy[0] + energy[1], 1e-9);
+        assertEquals(2 * energy[1], energy[0], 1e-9);
+        state.burn(0, 0, 0.05, 30, 40, null, seats);
+        assertEquals(11, energy[0] + energy[1], 1e-9);
+    }
+
+    @Test
+    public void seatedChargeStopsAtBatteryDepletion() {
+        var state = quadFlight(quadDesign(0, 0, 0), 15);
+        var energy = new double[1];
+        var seats = new SeatPower(400, j -> energy[0] += j);
+        for (int i = 0; i < 20; ++i) state.burn(0, 0, 0.05, 0, 0, null, seats);
+        assertEquals(15, energy[0], 1e-9);
+        assertEquals(0, state.remainingElectric(), 0);
+    }
+
     private static ShipDesign quadDesign(double wheelTorque, double wheelPower, double jetPower) {
         var sample = PartFixtures.box(new BlockPos(5, 1, 5));
         var props = new BlockPartProperties(60, Map.of(ResourceLocation.parse("blockspaceprogram:fuel"), 100.0),

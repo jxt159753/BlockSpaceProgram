@@ -105,6 +105,11 @@ def solar_break(t, metal, glass):
     return hinge + scatter * (0.27 * glass + 0.12 * sine(1717, t))
 
 
+def jetpack(t, gas, hiss):
+    valve = 0.92 + 0.06 * sine(4, t) + 0.02 * sine(11, t)
+    return valve * (0.28 * gas + 0.37 * hiss + 0.1 * sine(418, t, 0.12 * sine(6, t)))
+
+
 def hatch(t, gear, metal, closing):
     tone = 385 - 212 * t if closing else 205 + 140 * t
     motor = attack(t, 0.018) * attack(max(0, 0.47 - t), 0.11)
@@ -159,6 +164,7 @@ def main():
         ("solar_panel/retract", 3.08, 46902, [(76, 1100), (570, 3900)],
          lambda t, gear, latch: solar_motor(t, gear, latch, True), False, 0.63),
         ("solar_panel/break", 0.44, 46903, [(120, 2100), (1300, 7800)], solar_break, False, 0.81),
+        ("jetpack", 2.0, 52701, [(300, 1750), (1450, 5250)], jetpack, True, 0.6),
         ("iris_hatch/open", 0.59, 53101, [(170, 1700), (730, 4800)],
          lambda t, gear, metal: hatch(t, gear, metal, False), False, 0.73),
         ("iris_hatch/close", 0.59, 53102, [(170, 1500), (730, 4800)],

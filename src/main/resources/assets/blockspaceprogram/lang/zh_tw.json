@@ -1,4 +1,10 @@
 {
+  "item.blockspaceprogram.jetpack": "噴氣背包",
+  "tooltip.blockspaceprogram.jetpack": "在軌道艙外和低重力天體上消耗電力飛行。",
+  "tooltip.blockspaceprogram.jetpack.usage.1": "穿在胸甲欄，連按兩下跳躍鍵切換飛行。",
+  "tooltip.blockspaceprogram.jetpack.usage.2": "坐上太空船座位或使用 FE 設備充電。",
+  "tooltip.blockspaceprogram.jetpack_charge": "電量 %1$s / %2$s J",
+  "subtitles.blockspaceprogram.jetpack_loop": "噴氣背包噴氣",
   "block.blockspaceprogram.iris_hatch": "光圈艙門",
   "tooltip.blockspaceprogram.iris_hatch": "封閉船體或牆上的通道。",
   "tooltip.blockspaceprogram.iris_hatch.usage.1": "將同軸的艙門鋪成 1×1、2×2 或 3×3 的實心方陣。",

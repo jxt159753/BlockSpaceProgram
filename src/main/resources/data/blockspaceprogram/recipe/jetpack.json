@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": ["IBI", "ILI", "C C"],
+  "key": {
+    "I": { "item": "minecraft:iron_ingot" },
+    "B": { "item": "blockspaceprogram:battery" },
+    "L": { "item": "minecraft:leather" },
+    "C": { "item": "minecraft:copper_ingot" }
+  },
+  "result": { "id": "blockspaceprogram:jetpack" }
+}

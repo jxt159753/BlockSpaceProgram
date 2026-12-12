@@ -75,6 +75,8 @@ public final class OrbitalNetworking {
     private OrbitalNetworking() {}
 
     public static void register(IEventBus modBus) {
+        EvaFlight.register();
+        NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onDimensionChange);
         modBus.addListener(OrbitalNetworking::registerPayloads);
         modBus.addListener(RemoteControlNetworking::register);
         NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onLevelLoad);
@@ -94,7 +96,6 @@ public final class OrbitalNetworking {
             SableShipFlight.setSunlightResolver(OrbitalSunlight::forFlight);
             SableShipFlight.setProbeControlRequest(RemoteControlSession::startFromHull);
             SableShipFlight.setRemotePilotReturn(RemoteControlSession::returnFromWreck);
-            NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onDimensionChange);
         }
     }
 
@@ -232,8 +233,9 @@ public final class OrbitalNetworking {
                 return;
             }
             PacketDistributor.sendToPlayer(player, new Clock(data.orbitTicks()));
-            if (!RemoteControlSession.recoverOnLogin(player) && ModList.get().isLoaded("sable")) {
-                OrbitalRegion.get(player.serverLevel().getServer()).onLogin(player, data);
+            if (!RemoteControlSession.recoverOnLogin(player)) {
+                if (ModList.get().isLoaded("sable")) OrbitalRegion.get(player.serverLevel().getServer()).onLogin(player, data);
+                else OrbitalRegion.configurePlayer(player, OrbitalRegion.inSpace(player));
             }
         }
     }

@@ -38,6 +38,7 @@ import io.github.jxt159753.blockspaceprogram.facility.FacilityCommands;
 import io.github.jxt159753.blockspaceprogram.facility.FacilityLevels;
 import io.github.jxt159753.blockspaceprogram.facility.FacilityOwnerResolver;
 import io.github.jxt159753.blockspaceprogram.orbit.BenchmarkNetworking;
+import io.github.jxt159753.blockspaceprogram.orbit.JetpackItem;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalNetworking;
 import io.github.jxt159753.blockspaceprogram.part.IrisHatchBlock;
 import io.github.jxt159753.blockspaceprogram.part.BatteryBlock;
@@ -82,6 +83,7 @@ import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -281,6 +283,17 @@ public final class BlockSpaceProgram {
             "ship_collision_cell", properties -> ModList.get().isLoaded("sable")
                     ? SableCollisionCellBlock.create(properties) : new CollisionCellBlock(properties),
             BlockBehaviour.Properties.of().strength(-1.0F, 3_600_000.0F).noOcclusion().noLootTable());
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Double>> JETPACK_CHARGE =
+            COMPONENTS.registerComponentType("jetpack_charge", builder -> builder.persistent(com.mojang.serialization.Codec.DOUBLE)
+                    .networkSynchronized(ByteBufCodecs.DOUBLE));
+    public static final DeferredItem<JetpackItem> JETPACK =
+            ITEMS.registerItem("jetpack", JetpackItem::new, new Item.Properties().stacksTo(1));
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Byte>> EVA_STATUS =
+            ATTACHMENTS.register("eva_status", () -> AttachmentType.builder(() -> (byte) 0).sync(ByteBufCodecs.BYTE).build());
+    public static final DeferredHolder<SoundEvent, SoundEvent> JETPACK_LOOP =
+            SOUNDS.register("item.jetpack.loop", SoundEvent::createVariableRangeEvent);
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> JETPACK_FLAME =
+            CLIENT_PARTICLES.register("jetpack_flame", () -> new SimpleParticleType(false));
     public static final DeferredItem<PartItem> PART = ITEMS.registerItem(
             "part", PartItem::new, new Item.Properties().stacksTo(1));
     public static final DeferredItem<ShipBlueprintItem> SHIP_BLUEPRINT = ITEMS.registerItem(
@@ -354,6 +367,7 @@ public final class BlockSpaceProgram {
                     output.accept(COMMAND_SEAT);
                     output.accept(PROBE_CORE);
                     output.accept(BATTERY);
+                    output.accept(JETPACK);
                     output.accept(SOLAR_PANEL);
                     output.accept(RADIOISOTOPE_GENERATOR);
                     output.accept(SEPARATION_INTERFACE);
@@ -414,6 +428,7 @@ public final class BlockSpaceProgram {
         FLUIDS.register(modBus);
         modBus.addListener((RegisterCapabilitiesEvent event) -> {
             event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, STORAGE_TANK_ENTITY.get(), (tank, side) -> tank.fluidHandler());
+            event.registerItem(Capabilities.EnergyStorage.ITEM, (stack, context) -> JetpackItem.energy(stack), JETPACK.get());
             event.registerItem(Capabilities.FluidHandler.ITEM, (stack, context) -> new FluidBucketWrapper(stack), FUEL_BUCKET.get());
         });
         modBus.addListener(BlockPartProperties::register);
