@@ -2,6 +2,7 @@ package io.github.jxt159753.blockspaceprogram.client;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.ManeuverThrottle.Phase;
+import io.github.jxt159753.blockspaceprogram.assembly.ManeuverThrottle.Plan;
 import io.github.jxt159753.blockspaceprogram.orbit.FlightTrajectory;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitVector;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast;
@@ -150,6 +151,7 @@ public final class ClientOrbitalState {
     static final class ManeuverPlan {
         private List<Burn> burns = List.of();
         private final Map<Burn, NodeState> states = new HashMap<>();
+        private final Map<Burn, Plan> executions = new HashMap<>();
         // Expired nodes stay at their last predicted position even if the map was closed when time passed.
         private final Map<Burn, NodePosition> positions = new HashMap<>();
 
@@ -175,6 +177,7 @@ public final class ClientOrbitalState {
             burns = OrbitalMapForecast.chronological(next);
             positions.keySet().retainAll(burns);
             states.keySet().retainAll(burns);
+            executions.keySet().retainAll(burns);
         }
 
         @Nullable
@@ -217,12 +220,22 @@ public final class ClientOrbitalState {
         void recordPhase(Burn burn, Phase phase) {
             var state = state(burn);
             boolean outcome = isOutcome(phase);
-            boolean burning = phase == Phase.BURNING || phase == Phase.TAPERING;
+            boolean burning = phase == Phase.BURNING || phase == Phase.TAPERING || phase == Phase.MANUAL_RCS;
             if (burns.contains(burn) && state.phase() != Phase.COMPLETE
                     && (outcome || burning || !isOutcome(state.phase()))) {
                 // Manual continuation can advance the phase without making another automatic ignition available.
                 states.put(burn, new NodeState(state.automatic(), state.attempted() || burning || outcome, phase));
             }
+        }
+
+        void recordExecution(Burn burn, Plan execution) {
+            if (burns.contains(burn)) {
+                executions.put(burn, execution);
+            }
+        }
+
+        @Nullable Plan execution(Burn burn) {
+            return executions.get(burn);
         }
 
         boolean completed(Burn burn) {

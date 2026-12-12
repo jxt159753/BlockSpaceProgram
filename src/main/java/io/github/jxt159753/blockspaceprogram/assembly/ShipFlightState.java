@@ -807,6 +807,12 @@ final class ShipFlightState {
         return rcsTorque;
     }
 
+    ShipRcs.Translation rcsTranslation(Vector3dc center, double mass, double control) {
+        attitudeRcs(control);
+        return ShipRcs.translationAuthority(suppliedRcs, center, mass, wheelTorque(), wheelPower(),
+                remainingElectric(), generation(), control);
+    }
+
     private ShipRcs.Command rcsCommand(Steering steering, boolean powered) {
         double wheelScale = powered || steering.usage().watts() == 0 ? 1 : 0;
         double wheelLimit = steering.wheel().wheelTorque() * wheelScale;

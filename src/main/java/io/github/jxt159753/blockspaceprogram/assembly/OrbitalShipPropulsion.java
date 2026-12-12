@@ -161,7 +161,7 @@ public final class OrbitalShipPropulsion {
                 groupFuel, ship.electric(), generation);
     }
 
-    private static boolean readFuelGroups(double[] fuel, @Nullable FuelTransfer.Reading reading) {
+    static boolean readFuelGroups(double[] fuel, @Nullable FuelTransfer.Reading reading) {
         if (reading == null) {
             return false;
         }

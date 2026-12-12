@@ -28,12 +28,12 @@ final class RcsAllocator {
         }
         var problem = new Problem(jets, wheelLimit, ORIGIN);
         if (force.lengthSquared() > 0) {
-            var along = problem.alongRequest(force, torque);
+            var along = problem.alongRequest(force, torque, true);
             if (along != null) {
                 return along;
             }
         }
-        return problem.solve(force, torque, null);
+        return problem.solve(force, torque, null, true);
     }
 
     static double availableAlong(List<Jet> jets, Vector3dc unit) {
@@ -41,12 +41,21 @@ final class RcsAllocator {
     }
 
     static double pureThrust(List<Jet> jets, Vector3dc unit, double wheelLimit) {
+        return translationThrust(jets, unit, wheelLimit, true);
+    }
+
+    static double translationThrust(List<Jet> jets, Vector3dc unit, double wheelLimit, boolean pure) {
         double available = availableAlong(jets, unit);
         if (available == 0) {
             return 0;
         }
-        var result = new Problem(jets, wheelLimit, ORIGIN).alongRequest(unit.mul(available, new Vector3d()), new Vector3d());
-        return result == null ? 0 : result.force.dot(unit);
+        var force = unit.mul(available, new Vector3d());
+        var problem = new Problem(jets, wheelLimit, ORIGIN);
+        var result = problem.alongRequest(force, ORIGIN, false);
+        if (result != null) {
+            return result.force.dot(unit);
+        }
+        return pure ? 0 : Math.max(0, problem.solve(force, ORIGIN, null, true).force.dot(unit));
     }
 
     static double pureTorque(List<Jet> jets, Vector3dc unit) {
@@ -122,7 +131,7 @@ final class RcsAllocator {
             }
         }
 
-        Result alongRequest(Vector3dc force, Vector3dc torque) {
+        Result alongRequest(Vector3dc force, Vector3dc torque, boolean minimizeFuel) {
             var unit = force.normalize(new Vector3d());
             double distance = force.length();
             // Axis capacities give a cheap upper bound on the length of the requested ray.
@@ -137,7 +146,7 @@ final class RcsAllocator {
                 return null;
             }
             var ray = new Ray(unit, 0, distance / scale);
-            var result = solve(unit.mul(distance, new Vector3d()), torque, ray);
+            var result = solve(unit.mul(distance, new Vector3d()), torque, ray, minimizeFuel);
             double achieved = result.force.dot(unit);
             if (achieved <= epsilon || result.force.distance(unit.mul(achieved, new Vector3d())) > epsilon
                     || result.torque.distance(torque) > epsilon / TORQUE_SCALE) {
@@ -155,7 +164,7 @@ final class RcsAllocator {
                 return 0;
             }
             var ray = new Ray(unit, 3, upper);
-            var result = solve(new Vector3d(), unit.mul(upper * scale / TORQUE_SCALE, new Vector3d()), ray);
+            var result = solve(new Vector3d(), unit.mul(upper * scale / TORQUE_SCALE, new Vector3d()), ray, true);
             double achieved = result.torque.dot(unit);
             double epsilon = TOLERANCE * scale;
             if (achieved <= epsilon / TORQUE_SCALE || result.force.length() > epsilon
@@ -166,7 +175,7 @@ final class RcsAllocator {
         }
 
         /** ADMM alternates the actuator bounds and the desired wrench in their respective spaces. */
-        Result solve(Vector3dc force, Vector3dc torque, Ray ray) {
+        Result solve(Vector3dc force, Vector3dc torque, Ray ray, boolean minimizeFuel) {
             var target = new double[DIMENSIONS];
             setWrench(target, force.div(scale, new Vector3d()), torque.mul(TORQUE_SCALE / scale, new Vector3d()));
             var wrench = target.clone();
@@ -199,8 +208,8 @@ final class RcsAllocator {
                     applied[3 + axis] += initialWheel.get(axis);
                 }
             }
-            // All jets along the demand are at their limits and the wheel can hold the requested torque.
-            if (ray != null && saturated && matches(applied, target)) {
+            // A feasible allocation at the ray's bound already gives its maximum force.
+            if (ray != null && (saturated || !minimizeFuel) && matches(applied, target)) {
                 return result(bounded, torque);
             }
             for (int iteration = 0; iteration < ITERATIONS; iteration++) {
@@ -220,7 +229,7 @@ final class RcsAllocator {
                     free[i] -= dot(columns[i], correction);
                     addScaled(applied, columns[i], free[i]);
                     if (i < jets.size()) {
-                        double next = Math.clamp(free[i] + actuatorDual[i] - costs[i], 0, 1);
+                        double next = Math.clamp(free[i] + actuatorDual[i] - (minimizeFuel ? costs[i] : 0), 0, 1);
                         error = Math.max(error, updateActuator(i, next, free, bounded, actuatorDual));
                     }
                 }
