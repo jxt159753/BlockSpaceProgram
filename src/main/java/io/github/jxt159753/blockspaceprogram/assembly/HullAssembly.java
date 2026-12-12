@@ -28,6 +28,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.ToIntFunction;
 import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction.Axis;
@@ -44,7 +46,10 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.CommonHooks;
@@ -195,8 +200,43 @@ public final class HullAssembly {
     }
 
     record HullContact(BlockPos block, Vec3 point, Direction normal, int marker) {
+        @Nullable
+        static HullContact match(Node part, BlockPos cell, BlockPos origin, Direction normal, int marker) {
+            Vec3 point = marker >= 0 ? ShipPlacement.hullSeparatorContact(part, marker, cell, normal)
+                    : ShipPlacement.fitsHullFace(part, cell, normal) ? Vec3.atCenterOf(cell).relative(normal, 0.5) : null;
+            return point == null ? null : new HullContact(cell.offset(origin), point, normal, marker);
+        }
+
         boolean separates(BlockState state) {
             return marker >= 0 || ShipPlacement.markedHullFace(state, normal);
+        }
+    }
+
+    record HullBlockView(Function<BlockPos, BlockState> stateAt) implements BlockGetter {
+        @Override
+        public BlockState getBlockState(BlockPos pos) {
+            var state = stateAt.apply(pos);
+            return state == null ? Blocks.AIR.defaultBlockState() : state;
+        }
+
+        @Override
+        public FluidState getFluidState(BlockPos pos) {
+            return getBlockState(pos).getFluidState();
+        }
+
+        @Override
+        public @Nullable BlockEntity getBlockEntity(BlockPos pos) {
+            return null;
+        }
+
+        @Override
+        public int getHeight() {
+            return DimensionType.Y_SIZE;
+        }
+
+        @Override
+        public int getMinBuildHeight() {
+            return DimensionType.MIN_Y;
         }
     }
 
@@ -487,15 +527,15 @@ public final class HullAssembly {
                 if (bounds.intersects(new AABB(local))) {
                     continue;
                 }
-                var block = local.offset(origin);
                 for (int marker : markers) {
-                    var anchor = ShipPlacement.hullSeparatorContact(part, marker, local, normal);
-                    if (anchor != null) {
-                        contacts.add(new HullContact(block, anchor, normal, marker));
+                    var contact = HullContact.match(part, local, origin, normal, marker);
+                    if (contact != null) {
+                        contacts.add(contact);
                     }
                 }
-                if (ShipPlacement.fitsHullFace(part, local, normal)) {
-                    contacts.add(new HullContact(block, Vec3.atCenterOf(local).relative(normal, 0.5), normal, -1));
+                var contact = HullContact.match(part, local, origin, normal, -1);
+                if (contact != null) {
+                    contacts.add(contact);
                 }
             }
         }
@@ -542,34 +582,38 @@ public final class HullAssembly {
             var second = new Endpoint(hullOffset + pair.second(), -1, anchor.normal().getOpposite(), anchor.center());
             links.add(new Link(first, second, true, true, 0, local));
         });
-        for (var contact : parts.contacts().entrySet()) {
-            int index = contact.getKey();
-            var node = nodes.get(index);
-            var faces = new ArrayList<>(contact.getValue());
-            // Prefer the part's own separator, then a marked hull face, then any full face.
-            faces.sort(Comparator.comparing((HullContact face) -> face.marker() < 0)
-                    .thenComparing(face -> !face.separates(structure.get(face.block()))));
-            var regionsLinked = new BitSet();
-            var usedMarkers = new BitSet();
-            for (var face : faces) {
-                int region = partition.owners().get(face.block());
-                if (regionsLinked.get(region) || face.marker() >= 0 && usedMarkers.get(face.marker())) {
-                    continue;
-                }
-                regionsLinked.set(region);
-                if (face.marker() >= 0) {
-                    usedMarkers.set(face.marker());
-                }
-                Direction normal = face.normal();
-                Vec3 anchor = face.point();
-                var hull = new Endpoint(hullOffset + region, -1, normal, anchor);
-                var attached = new Endpoint(index, face.marker(), node.pose().localDirection(normal.getOpposite()),
-                        node.pose().localPoint(anchor));
-                boolean separable = face.separates(structure.get(face.block()));
-                links.add(new Link(hull, attached, true, separable, separable ? 0 : -1));
-            }
-        }
+        parts.contacts().forEach((index, contacts) -> linkPart(nodes, links, index, contacts,
+                block -> hullOffset + partition.owners().get(block), structure::get));
         return new ShipDesign(nodes, links, parts.design().stageCount());
+    }
+
+    static void linkPart(List<Node> nodes, List<Link> links, int partIndex, List<HullContact> contacts,
+            ToIntFunction<BlockPos> owner, Function<BlockPos, BlockState> stateAt) {
+        var part = nodes.get(partIndex);
+        var faces = new ArrayList<>(contacts);
+        // Prefer the part's own separator, then a marked hull face, then any full face.
+        faces.sort(Comparator.comparing((HullContact face) -> face.marker() < 0)
+                .thenComparing(face -> !face.separates(stateAt.apply(face.block()))));
+        var linkedHulls = new BitSet();
+        var usedMarkers = new BitSet();
+        for (var face : faces) {
+            int hullIndex = owner.applyAsInt(face.block());
+            int marker = face.marker();
+            if (linkedHulls.get(hullIndex) || marker >= 0 && usedMarkers.get(marker)) {
+                continue;
+            }
+            linkedHulls.set(hullIndex);
+            if (marker >= 0) {
+                usedMarkers.set(marker);
+            }
+            Direction normal = face.normal();
+            Vec3 point = face.point();
+            var hull = new Endpoint(hullIndex, -1, normal, nodes.get(hullIndex).pose().localPoint(point));
+            var attached = new Endpoint(partIndex, marker, part.pose().localDirection(normal.getOpposite()),
+                    part.pose().localPoint(point));
+            boolean separable = face.separates(stateAt.apply(face.block()));
+            links.add(new Link(hull, attached, true, separable, separable ? 0 : -1));
+        }
     }
 
     private static PartPose pose(PlacedPartEntity part, Vec3 origin, WorldWrapping.XAxis wrapping) {

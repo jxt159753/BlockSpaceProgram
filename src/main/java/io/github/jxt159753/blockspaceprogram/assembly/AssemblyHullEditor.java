@@ -36,10 +36,8 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.dimension.DimensionType;
-import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -512,9 +510,9 @@ public final class AssemblyHullEditor {
         var nodes = new ArrayList<Node>();
         var links = new ArrayList<Link>();
         var contacts = new LinkedHashMap<Integer, List<HullAssembly.HullContact>>();
-        var view = new HullBlockView(blocks);
+        var view = new HullAssembly.HullBlockView(blocks::get);
         for (var source : sources) {
-            appendAttachedParts(source, view, nodes, links, contacts);
+            appendAttachedParts(source, blocks, view, nodes, links, contacts);
         }
         var groups = ShipDesign.components(nodes.size(), links, Set.of(), -1);
         if (anchor != null) {
@@ -537,7 +535,7 @@ public final class AssemblyHullEditor {
                 ShipDesign.remapLinks(links, indices, Set.of()), 1), attachments);
     }
 
-    private static void appendAttachedParts(StageSource source, HullBlockView view, List<Node> nodes,
+    private static void appendAttachedParts(StageSource source, Map<BlockPos, BlockState> blocks, BlockGetter view, List<Node> nodes,
             List<Link> links, Map<Integer, List<HullAssembly.HullContact>> contacts) {
         var design = source.grid().design;
         var frame = source.frame();
@@ -554,7 +552,7 @@ public final class AssemblyHullEditor {
             indices[index] = nodes.size();
             nodes.add(placed);
             var faces = HullAssembly.hullContacts(placed, BlockPos.ZERO, internal, index);
-            faces.removeIf(face -> !HullAssembly.fullHullFace(view, view.blocks().get(face.block()), face));
+            faces.removeIf(face -> !HullAssembly.fullHullFace(view, blocks.get(face.block()), face));
             contacts.put(indices[index], faces);
         }
         links.addAll(ShipDesign.remapLinks(internal, indices, Set.of()));
@@ -562,10 +560,10 @@ public final class AssemblyHullEditor {
             var first = design.nodes().get(link.first().node());
             var second = design.nodes().get(link.second().node());
             if (first.hull() != null && second.part() != null) {
-                retainContact(contacts.get(indices[link.second().node()]), view.blocks(), frame, first,
+                retainContact(contacts.get(indices[link.second().node()]), blocks, frame, first,
                         link.first(), link.second(), link.separable());
             } else if (second.hull() != null && first.part() != null) {
-                retainContact(contacts.get(indices[link.first().node()]), view.blocks(), frame, second,
+                retainContact(contacts.get(indices[link.first().node()]), blocks, frame, second,
                         link.second(), link.first(), link.separable());
             }
         }
@@ -573,42 +571,13 @@ public final class AssemblyHullEditor {
 
     private static void retainContact(List<HullAssembly.HullContact> contacts, Map<BlockPos, BlockState> blocks,
             PartPose frame, Node hull, Endpoint side, Endpoint part, boolean separable) {
-        if (separable && part.marker() < 0) {
-            return;
-        }
         // An explicitly placed part can have an existing attachment to a partial hull block.
         Vec3 position = frame.point(hull.point(side.anchor()));
         var normal = frame.rotation().rotate(side.normal());
         var pos = BlockPos.containing(position.relative(normal, -0.5));
-        if (blocks.containsKey(pos)) {
+        var state = blocks.get(pos);
+        if (state != null && (!separable || part.marker() >= 0 || ShipPlacement.markedHullFace(state, normal))) {
             contacts.addFirst(new HullAssembly.HullContact(pos, position, normal, part.marker()));
-        }
-    }
-
-    private record HullBlockView(Map<BlockPos, BlockState> blocks) implements BlockGetter {
-        @Override
-        public BlockState getBlockState(BlockPos pos) {
-            return blocks.getOrDefault(pos, AIR);
-        }
-
-        @Override
-        public FluidState getFluidState(BlockPos pos) {
-            return getBlockState(pos).getFluidState();
-        }
-
-        @Override
-        public @Nullable BlockEntity getBlockEntity(BlockPos pos) {
-            return null;
-        }
-
-        @Override
-        public int getHeight() {
-            return DimensionType.Y_SIZE;
-        }
-
-        @Override
-        public int getMinBuildHeight() {
-            return DimensionType.MIN_Y;
         }
     }
 
