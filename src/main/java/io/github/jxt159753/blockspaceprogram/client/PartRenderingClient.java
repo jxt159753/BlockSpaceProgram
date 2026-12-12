@@ -224,6 +224,7 @@ public final class PartRenderingClient {
                 if (sable) {
                     SableSolarPanelRenderer.render(entity, design, partialTick, poses, buffers, light);
                     TelescopicStrutRenderer.render(entity, design, partialTick, poses, buffers, light);
+                    SableGridFinRenderer.render(entity, design, partialTick, poses, buffers, light);
                 }
                 if (flying) {
                     ReentryFlameRenderer.render(entity, design, partialTick, poses, buffers);

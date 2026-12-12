@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "blockspaceprogram:block/grid_fin",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "blockspaceprogram:block/grid_fin",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "blockspaceprogram:block/grid_fin",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "blockspaceprogram:block/grid_fin",
+      "y": 270
+    }
+  }
+}

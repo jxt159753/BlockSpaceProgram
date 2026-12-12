@@ -22,6 +22,7 @@
     "blockspaceprogram:fairing_base",
     "blockspaceprogram:heat_shield",
     "blockspaceprogram:rcs_quad",
+    "blockspaceprogram:grid_fin",
     "blockspaceprogram:landing_leg",
     "blockspaceprogram:fuel_tank",
     "blockspaceprogram:nose_cone",

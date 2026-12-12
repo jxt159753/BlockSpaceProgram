@@ -61,6 +61,7 @@ public final class AssembledShipEntity extends Entity {
     private static final String IGNITION = "nodes";
     public static final String SAVED_OWNER_TAG = "ShipOwner";
     public static final String SAVED_DEBRIS_SINCE_TAG = "DebrisSince";
+    public static final String SAVED_GRID_FINS_TAG = "GridFinsDeployed";
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int NO_SAVED_STAGE = -2;
     private static final String DOCKING = BlockSpaceProgram.MOD_ID + ":docking";
@@ -507,6 +508,8 @@ public final class AssembledShipEntity extends Entity {
 
         boolean restored = false;
         try {
+            // In-session handoffs keep the target. An ordinary entity load always starts folded.
+            ship.setGridFinsDeployed(readGridFinsDeployed(tag));
             ship.bindFlight(SableShipFlight.rebuild(ship, level, design, ship.savedPropellant, motion, buildMode));
             ship.flight.setMotion(motion);
             AABB bounds = ship.flight.worldBounds();
@@ -727,6 +730,22 @@ public final class AssembledShipEntity extends Entity {
 
     public BitSet retractedLandingLegs() {
         return BitSet.valueOf(entityData.get(FLIGHT_EFFECTS).getLongArray(RETRACTED_LEGS));
+    }
+
+    public boolean gridFinsDeployed() {
+        return entityData.get(FLIGHT_EFFECTS).getBoolean(SAVED_GRID_FINS_TAG);
+    }
+
+    public static boolean readGridFinsDeployed(CompoundTag tag) {
+        return tag.contains(SAVED_GRID_FINS_TAG, Tag.TAG_BYTE) && tag.getByte(SAVED_GRID_FINS_TAG) == 1;
+    }
+
+    void setGridFinsDeployed(boolean deployed) {
+        if (deployed != gridFinsDeployed()) {
+            var effects = entityData.get(FLIGHT_EFFECTS).copy();
+            effects.putBoolean(SAVED_GRID_FINS_TAG, deployed);
+            entityData.set(FLIGHT_EFFECTS, effects);
+        }
     }
 
     public BitSet deployedSolarPanels() {
@@ -1624,6 +1643,7 @@ public final class AssembledShipEntity extends Entity {
             var damage = readDamagedParts(tag);
             setDamagedParts(source == null ? damage : source.remap(damage));
             setRetractedLandingLegs(readRetractedLandingLegs(tag, source));
+            setGridFinsDeployed(false);
             if (layout != null) {
                 setSolarPanels(readDeployedSolarPanels(tag, source), readBrokenSolarPanels(tag, layout));
             }
@@ -1663,6 +1683,7 @@ public final class AssembledShipEntity extends Entity {
             milestones.write(tag);
             tag.putLongArray(DAMAGE, entityData.get(DAMAGED_PARTS).getLongArray(DAMAGE));
             tag.putLongArray(RETRACTED_LEGS, entityData.get(FLIGHT_EFFECTS).getLongArray(RETRACTED_LEGS));
+            if (gridFinsDeployed()) tag.putBoolean(SAVED_GRID_FINS_TAG, true);
             var effects = entityData.get(FLIGHT_EFFECTS);
             if (effects.contains(DEPLOYED_SOLAR_PANELS)) {
                 tag.putLongArray(DEPLOYED_SOLAR_PANELS, effects.getLongArray(DEPLOYED_SOLAR_PANELS));

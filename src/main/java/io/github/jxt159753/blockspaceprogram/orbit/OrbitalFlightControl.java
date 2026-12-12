@@ -135,7 +135,8 @@ public final class OrbitalFlightControl {
         var body = data.system().body(ship.orbit().center());
         var state = orbital.state();
         double radius = state.position().length();
-        var snapshot = OrbitalShipPropulsion.read(server.registryAccess(), ship.shipData());
+        var shipData = ship.shipData();
+        var snapshot = OrbitalShipPropulsion.read(server.registryAccess(), shipData);
         var propulsion = snapshot == null ? null : snapshot.propulsion();
         var controls = data.handoffControls(shipId);
         var orientation = ship.orientation();
@@ -155,7 +156,7 @@ public final class OrbitalFlightControl {
                 profile == null ? null : profile.flight(), state.position().dot(state.velocity()) / radius, false, Vec3.ZERO,
                 snapshot == null ? ShipFlightControl.LandingLegStatus.RETRACTED : snapshot.landingLegs(),
                 snapshot == null ? SolarPanelDeployment.Status.RETRACTED : snapshot.solarPanelsStatus(),
-                snapshot == null ? 0 : snapshot.brokenSolarPanels());
+                snapshot == null ? 0 : snapshot.brokenSolarPanels(), AssembledShipEntity.readGridFinsDeployed(shipData));
     }
 
     public record Telemetry(ShipFlightControl.Telemetry flight, @Nullable OrbitTelemetry orbit,
