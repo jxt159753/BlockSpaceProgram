@@ -1,5 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import org.joml.Vector3d;
@@ -17,16 +18,64 @@ final class RcsAllocator {
 
     record Jet(Vector3dc arm, Vector3dc direction, double thrust, double fuelFlow) {}
 
-    record Result(double[] openings, Vector3dc wheelTorque, Vector3dc force, Vector3dc torque, double fuelFlow) {}
+    /** Signed forces in ship axes. Two components share one circular bound, e.g. a gimbal cone. */
+    record Actuator(int part, Vector3dc point, Vector3dc lateral, Vector3dc second) {
+        static Actuator single(int part, Vector3dc point, Vector3dc force) {
+            return new Actuator(part, point, force, ORIGIN);
+        }
+
+        static Actuator gimbal(int part, Vector3dc point, Vector3dc axis, double lateralLimit) {
+            var reference = Math.abs(axis.x()) < 0.9 ? new Vector3d(1, 0, 0) : new Vector3d(0, 1, 0);
+            var lateral = axis.cross(reference, new Vector3d()).normalize(lateralLimit);
+            return new Actuator(part, point, lateral, axis.cross(lateral, new Vector3d()));
+        }
+
+        int components() {
+            return second.lengthSquared() == 0 ? 1 : 2;
+        }
+
+        AttitudeRateController.SteeringTorque torque(Vector3dc center) {
+            var arm = point.sub(center, new Vector3d());
+            return new AttitudeRateController.SteeringTorque(arm.cross(lateral, new Vector3d()),
+                    arm.cross(second, new Vector3d()));
+        }
+
+        void addTorqueLimits(Vector3dc center, Vector3d total) {
+            var torque = torque(center);
+            var a = torque.first();
+            var b = torque.second();
+            total.add(Math.hypot(a.x(), b.x()), Math.hypot(a.y(), b.y()), Math.hypot(a.z(), b.z()));
+        }
+
+        Vector3d force(double[] bounded, int index) {
+            double x = bounded[index];
+            double y = components() == 1 ? 0 : bounded[index + 1];
+            double scale = 1 / Math.max(1, Math.hypot(x, y));
+            return lateral.mul(x * scale, new Vector3d()).fma(y * scale, second);
+        }
+    }
+
+    record Deflection(int part, Vector3dc point, Vector3dc force) {}
+
+    record Result(double[] openings, Vector3dc wheelTorque, Vector3dc force, Vector3dc torque, double fuelFlow,
+                  List<Deflection> deflections) {}
 
     private RcsAllocator() {}
 
     static Result allocate(List<Jet> jets, Vector3dc force, Vector3dc torque, double wheelLimit) {
-        var wheel = limit(new Vector3d(torque), wheelLimit);
-        if (jets.isEmpty() || (force.lengthSquared() == 0 && torque.lengthSquared() <= wheelLimit * wheelLimit)) {
-            return new Result(new double[jets.size()], wheel, new Vector3d(), wheel, 0);
+        return allocate(jets, force, torque, wheelLimit, List.of(), ORIGIN);
+    }
+
+    static Result allocate(List<Jet> jets, Vector3dc force, Vector3dc torque, double wheelLimit,
+            List<Actuator> actuators, Vector3dc center) {
+        // A translation request alone must never deflect an engine or a fin.
+        if (torque.lengthSquared() == 0) actuators = List.of();
+        if (jets.isEmpty() && actuators.isEmpty()
+                || force.lengthSquared() == 0 && torque.lengthSquared() <= wheelLimit * wheelLimit) {
+            var wheel = limit(new Vector3d(torque), wheelLimit);
+            return new Result(new double[jets.size()], wheel, new Vector3d(), wheel, 0, List.of());
         }
-        var problem = new Problem(jets, wheelLimit, ORIGIN);
+        var problem = new Problem(jets, wheelLimit, ORIGIN, actuators, center);
         if (force.lengthSquared() > 0) {
             var along = problem.alongRequest(force, torque, true);
             if (along != null) {
@@ -88,6 +137,9 @@ final class RcsAllocator {
 
     private static final class Problem {
         private final List<Jet> jets;
+        private final List<Actuator> actuators;
+        private final Vector3dc center;
+        private final int wheelIndex;
         private final double scale;
         private final double wheelLimit;
         private final double[] costs;
@@ -96,12 +148,25 @@ final class RcsAllocator {
         private final double[][] capacity = new double[3][2];
 
         Problem(List<Jet> jets, double wheelLimit, Vector3dc reference) {
+            this(jets, wheelLimit, reference, List.of(), ORIGIN);
+        }
+
+        Problem(List<Jet> jets, double wheelLimit, Vector3dc reference, List<Actuator> actuators, Vector3dc center) {
             this.jets = jets;
+            this.actuators = actuators;
+            this.center = center;
             this.wheelLimit = wheelLimit;
-            scale = jets.stream().mapToDouble(Jet::thrust).max().orElseThrow();
-            double maxFuel = jets.stream().mapToDouble(Jet::fuelFlow).max().orElseThrow();
+            wheelIndex = jets.size() + actuators.stream().mapToInt(Actuator::components).sum();
+            double largest = jets.stream().mapToDouble(Jet::thrust).max().orElse(0);
+            if (largest == 0) {
+                for (var actuator : actuators) {
+                    largest = Math.max(largest, actuator.lateral.length());
+                }
+            }
+            scale = largest > 0 ? largest : 1;
+            double maxFuel = jets.stream().mapToDouble(Jet::fuelFlow).max().orElse(0);
             costs = new double[jets.size()];
-            columns = new double[jets.size() + (wheelLimit > 0 ? 3 : 0)][DIMENSIONS];
+            columns = new double[wheelIndex + (wheelLimit > 0 ? 3 : 0)][DIMENSIONS];
             for (int i = 0; i < jets.size(); i++) {
                 Jet jet = jets.get(i);
                 var force = jet.direction.mul(jet.thrust / scale, new Vector3d());
@@ -113,8 +178,17 @@ final class RcsAllocator {
                 }
                 costs[i] = maxFuel > 0 ? FUEL_WEIGHT * (jet.fuelFlow / maxFuel) : 0;
             }
-            for (int i = jets.size(); i < columns.length; i++) {
-                columns[i][3 + i - jets.size()] = 1;
+            // Only torque participates in the attitude solve. Apply the physical side force afterwards.
+            int next = jets.size();
+            for (var actuator : actuators) {
+                var arm = actuator.point.sub(center, new Vector3d());
+                setWrench(columns[next++], ORIGIN, arm.cross(actuator.lateral, new Vector3d()).mul(TORQUE_SCALE / scale));
+                if (actuator.components() == 2) {
+                    setWrench(columns[next++], ORIGIN, arm.cross(actuator.second, new Vector3d()).mul(TORQUE_SCALE / scale));
+                }
+            }
+            for (int i = wheelIndex; i < columns.length; i++) {
+                columns[i][3 + i - wheelIndex] = 1;
             }
             // Factor I + A A^T once. Its size depends on the wrench, independently of the jet count.
             for (int row = 0; row < DIMENSIONS; row++) {
@@ -147,8 +221,10 @@ final class RcsAllocator {
             }
             var ray = new Ray(unit, 0, distance / scale);
             var result = solve(unit.mul(distance, new Vector3d()), torque, ray, minimizeFuel);
-            double achieved = result.force.dot(unit);
-            if (achieved <= epsilon || result.force.distance(unit.mul(achieved, new Vector3d())) > epsilon
+            var translation = new Vector3d(result.force);
+            for (var deflection : result.deflections) translation.sub(deflection.force);
+            double achieved = translation.dot(unit);
+            if (achieved <= epsilon || translation.distance(unit.mul(achieved, new Vector3d())) > epsilon
                     || result.torque.distance(torque) > epsilon / TORQUE_SCALE) {
                 return null;
             }
@@ -204,7 +280,7 @@ final class RcsAllocator {
                     target[5] - applied[5]), wheelRadius);
             if (wheelRadius > 0) {
                 for (int axis = 0; axis < 3; axis++) {
-                    bounded[jets.size() + axis] = initialWheel.get(axis);
+                    bounded[wheelIndex + axis] = initialWheel.get(axis);
                     applied[3 + axis] += initialWheel.get(axis);
                 }
             }
@@ -231,10 +307,13 @@ final class RcsAllocator {
                     if (i < jets.size()) {
                         double next = Math.clamp(free[i] + actuatorDual[i] - (minimizeFuel ? costs[i] : 0), 0, 1);
                         error = Math.max(error, updateActuator(i, next, free, bounded, actuatorDual));
+                    } else if (i < wheelIndex) {
+                        double next = Math.clamp(free[i] + actuatorDual[i], -1, 1);
+                        error = Math.max(error, updateActuator(i, next, free, bounded, actuatorDual));
                     }
                 }
-                if (columns.length > jets.size()) {
-                    int i = jets.size();
+                if (columns.length > wheelIndex) {
+                    int i = wheelIndex;
                     var wheel = limit(new Vector3d(free[i] + actuatorDual[i],
                             free[i + 1] + actuatorDual[i + 1], free[i + 2] + actuatorDual[i + 2]), wheelRadius);
                     for (int axis = 0; axis < 3; axis++) {
@@ -269,8 +348,18 @@ final class RcsAllocator {
             }
             var actualForce = new Vector3d(applied[0], applied[1], applied[2]).mul(scale);
             var jetTorque = new Vector3d(applied[3], applied[4], applied[5]).mul(scale / TORQUE_SCALE);
+            var deflections = new ArrayList<Deflection>(actuators.size());
+            int index = jets.size();
+            for (var actuator : actuators) {
+                var side = actuator.force(bounded, index);
+                index += actuator.components();
+                if (side.lengthSquared() == 0) continue;
+                deflections.add(new Deflection(actuator.part, actuator.point, side));
+                actualForce.add(side);
+                jetTorque.add(actuator.point.sub(center, new Vector3d()).cross(side));
+            }
             var wheel = limit(torque.sub(jetTorque, new Vector3d()), wheelLimit);
-            return new Result(openings, wheel, actualForce, jetTorque.add(wheel), fuel);
+            return new Result(openings, wheel, actualForce, jetTorque.add(wheel), fuel, deflections);
         }
 
         private void solveNormal(double[] result) {

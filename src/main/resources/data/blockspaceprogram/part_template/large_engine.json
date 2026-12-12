@@ -21,6 +21,7 @@
       },
       "performance": {
         "thrust": 20000,
+        "gimbal_degrees": 4,
         "vacuum_specific_impulse": 350,
         "sea_level_specific_impulse": 235
       },
@@ -33,6 +34,7 @@
       },
       "performance": {
         "thrust": 20000,
+        "gimbal_degrees": 4,
         "vacuum_specific_impulse": 350,
         "sea_level_specific_impulse": 235
       },
@@ -45,6 +47,7 @@
       },
       "performance": {
         "thrust": 20000,
+        "gimbal_degrees": 4,
         "vacuum_specific_impulse": 350,
         "sea_level_specific_impulse": 235
       },
@@ -57,6 +60,7 @@
       },
       "performance": {
         "thrust": 20000,
+        "gimbal_degrees": 4,
         "vacuum_specific_impulse": 350,
         "sea_level_specific_impulse": 235
       },

@@ -21,6 +21,7 @@
       },
       "performance": {
         "thrust": 70000,
+        "gimbal_degrees": 3,
         "vacuum_specific_impulse": 390,
         "sea_level_specific_impulse": 150
       },

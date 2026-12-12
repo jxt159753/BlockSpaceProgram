@@ -67,6 +67,23 @@ public class ModularEnginesTest {
     }
 
     @Test
+    public void sharedOutletUsesTheSmallestChamberGimbalLimit() {
+        var blocks = square(2);
+        var chamber = Blocks.DISPENSER.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.DOWN);
+        for (int i = 0; i < 4; i++) {
+            blocks.add(new HullBlock(new BlockPos(i % 2, 1, i / 2),
+                    chamber.setValue(BlockStateProperties.TRIGGERED, i == 2)));
+        }
+        var engines = ModularEngines.bake(blocks,
+                state -> state.is(Blocks.OBSERVER) ? Direction.DOWN : null,
+                state -> state.is(Blocks.DISPENSER) ? new ModularEngines.Chamber(PROFILE.thrust(), 0,
+                        PROFILE.tiers(), state.getValue(BlockStateProperties.TRIGGERED) ? 3 : 5) : null);
+        assertEquals(1, engines.size());
+        assertEquals(3, engines.getFirst().performance().gimbalDegrees(), 0);
+        assertEquals(160_000 * Math.sin(Math.toRadians(3)), engines.getFirst().performance().lateralThrust(), 1e-8);
+    }
+
+    @Test
     public void rejectsPartialOffCenterAndMixedRoundLayouts() {
         assertInvalid("C.", "..");
         assertInvalid("...", "C..", "...");

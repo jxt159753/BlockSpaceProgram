@@ -1,5 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
+import java.util.List;
 import org.joml.Matrix3dc;
 import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
@@ -16,6 +17,10 @@ final class AttitudeRateController {
 
     record JetTorque(Vector3dc positive, Vector3dc negative) {
         static final JetTorque NONE = new JetTorque(new Vector3d(), new Vector3d());
+
+        JetTorque withSymmetric(Vector3dc limits) {
+            return new JetTorque(positive.add(limits, new Vector3d()), negative.add(limits, new Vector3d()));
+        }
 
         // Intersect the requested ray with the convex hull of the six attainable pure torques.
         double along(Vector3dc direction) {
@@ -34,9 +39,21 @@ final class AttitudeRateController {
         }
     }
 
-    record Authority(Matrix3dc inertia, Quaterniondc pilotToShipRotation, double wheelTorque, JetTorque jets, double wheelScale) {
+    /** Torque from two signed inputs sharing a circular limit. The second may be zero. */
+    record SteeringTorque(Vector3dc first, Vector3dc second) {
+        double along(Vector3dc axis) {
+            return Math.hypot(first.dot(axis), second.dot(axis));
+        }
+    }
+
+    record Authority(Matrix3dc inertia, Quaterniondc pilotToShipRotation, double wheelTorque, JetTorque jets,
+                     double wheelScale, List<SteeringTorque> steering) {
         Authority(Matrix3dc inertia, Quaterniondc pilotToShipRotation, double wheelTorque, JetTorque jets) {
             this(inertia, pilotToShipRotation, wheelTorque, jets, 1);
+        }
+
+        Authority(Matrix3dc inertia, Quaterniondc pilotToShipRotation, double wheelTorque, JetTorque jets, double wheelScale) {
+            this(inertia, pilotToShipRotation, wheelTorque, jets, wheelScale, List.of());
         }
 
         double along(Vector3dc pilotDirection) {
@@ -51,6 +68,8 @@ final class AttitudeRateController {
             }
             double wheel = Math.min(wheelTorque, required * MAX_ACCELERATION) * wheelScale;
             double available = wheel + jets.along(torque.div(required));
+            // Each disk contributes its projection, independently of tiny errors on an unsteerable axis.
+            for (var actuator : steering) available += actuator.along(torque);
             return Math.min(MAX_ACCELERATION, available / required);
         }
 
