@@ -55,6 +55,17 @@ public class ShipRcsTest {
         assertEquals(350, ShipRcs.pureTranslation(design, 1_500)[Direction.EAST.ordinal()], 0.05);
     }
 
+    @Test
+    public void translationCommandKeepsFractionalOpeningThroughAllocation() {
+        var center = new Vector3d(0.5);
+        var design = design(List.of(thruster(new Vec3(0, 0.5, 0.5), Direction.WEST)));
+        var mounts = ShipRcs.mounts(design, new int[]{0});
+        var limits = mounts.stream().map(jet -> new ShipRcs.Firing(jet, 1)).toList();
+        var command = ShipRcs.allocate(limits, center, new Vector3d(0.25, 0, 0), new Vector3d(), 0, 1);
+        assertEquals(1, command.firings().size());
+        assertEquals(0.25, command.firings().getFirst().opening(), 2e-4);
+    }
+
     private static ShipDesign design(List<PartRcsThruster> rcs) {
         var sample = PartFixtures.box(new BlockPos(1, 1, 1));
         var properties = new BlockPartProperties(60, Map.of(ResourceLocation.parse("blockspaceprogram:fuel"), 40.0),

@@ -483,10 +483,7 @@ public final class ShipFlightClient {
             if (orbit != null && Double.isFinite(orbit.periapsis())) {
                 lines.add(Component.translatable("flight.blockspaceprogram.orbit_heights", Math.round(orbit.altitude()), Math.round(orbit.periapsis())));
             }
-            var maneuver = ClientManeuver.status(ship, partialTick);
-            if (maneuver != null) {
-                lines.add(maneuver);
-            }
+            ClientManeuver.addHudLines(lines, ship, partialTick);
             ClientRendezvous.addHudLines(lines, ship, partialTick);
             return new Hud(lines);
         }

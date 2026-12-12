@@ -140,6 +140,20 @@ public class RcsAllocatorTest {
         assertEquals(800, result.force().x(), EPSILON);
         assertEquals(0, result.force().y(), 0);
         assertEquals(200, result.force().z(), EPSILON);
+        var direction = new Vector3d(1, 1, 0).normalize();
+        assertEquals(0, RcsAllocator.pureThrust(jets, direction, 0), 0);
+        assertEquals(400 / Math.sqrt(2), RcsAllocator.translationThrust(jets, direction, 0, false), EPSILON);
+    }
+
+    @Test
+    public void nearAxialRcsCorrectionRetainsAuthority() {
+        var jets = new ArrayList<RcsAllocator.Jet>();
+        for (int side : new int[]{-1, 1}) {
+            jets.addAll(quad(new Vector3d(2 * side, 0.02, 0), 1, 2));
+            jets.addAll(quad(new Vector3d(0, 0.02, 2 * side), 0, 1));
+        }
+        var direction = new Vector3d(0.00024, 1, 0.00001).normalize();
+        assertEquals(1_400 / direction.y, RcsAllocator.pureThrust(jets, direction, 4_000), EPSILON);
     }
 
     @Test

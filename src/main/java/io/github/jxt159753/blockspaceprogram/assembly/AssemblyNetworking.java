@@ -110,7 +110,7 @@ public final class AssemblyNetworking {
                 }
             }
         });
-        registrar.optional().playToClient(ManeuverStatus.TYPE, ManeuverStatus.CODEC,
+        registrar.optional().versioned("2").playToClient(ManeuverStatus.TYPE, ManeuverStatus.CODEC,
                 (payload, context) -> ClientManeuver.receiveStatus(payload));
         registrar.optional().playToClient(Handoff.TYPE, Handoff.CODEC, (payload, context) -> {
             ShipFlightClient.closeModeWheel(payload.ship());
@@ -967,16 +967,21 @@ public final class AssemblyNetworking {
     }
 
     public record ManeuverStatus(int shipId, double nodeSeconds, ManeuverThrottle.Phase phase, Vec3 direction,
-                                 double remaining) implements CustomPacketPayload {
+                                 Vec3 residualVelocity, ManeuverThrottle.Plan plan, double ignitionSeconds)
+            implements CustomPacketPayload {
         private static final Type<ManeuverStatus> TYPE = payloadType("maneuver_status");
         private static final StreamCodec<FriendlyByteBuf, ManeuverStatus> CODEC = StreamCodec.of((buf, payload) -> {
             buf.writeVarInt(payload.shipId());
             buf.writeDouble(payload.nodeSeconds());
             buf.writeEnum(payload.phase());
             buf.writeVec3(payload.direction());
-            buf.writeDouble(payload.remaining());
+            buf.writeVec3(payload.residualVelocity());
+            buf.writeEnum(payload.plan().method());
+            buf.writeDouble(payload.plan().rcsSeconds());
+            buf.writeDouble(payload.ignitionSeconds());
         }, buf -> new ManeuverStatus(buf.readVarInt(), buf.readDouble(), buf.readEnum(ManeuverThrottle.Phase.class),
-                buf.readVec3(), buf.readDouble()));
+                buf.readVec3(), buf.readVec3(), new ManeuverThrottle.Plan(buf.readEnum(ManeuverThrottle.Method.class),
+                        buf.readDouble()), buf.readDouble()));
 
         void send(ServerPlayer pilot) {
             if (NetworkRegistry.hasChannel(pilot.connection, TYPE.id())) {

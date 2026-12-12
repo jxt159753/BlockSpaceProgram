@@ -98,7 +98,7 @@
     {
       "type": "patchouli:text",
       "title": "沿节点点火",
-      "text": "关地图，用 $(k:key.blockspaceprogram.align_maneuver) 对准。选「机动节点」节流并按点火倒计时执行。完成后核对实际轨道的目标一侧。"
+      "text": "关地图，用 $(k:key.blockspaceprogram.align_maneuver) 选机动姿态。选「机动节点」节流，按倒计时执行。若有提示，先开启 RCS。完成后核对实际轨道的目标一侧。"
     },
     {
       "type": "patchouli:text",

@@ -53,8 +53,8 @@ public final class ClientManeuver {
     @Nullable private ManeuverStatus status;
     @Nullable private Report report;
     @Nullable private Burn sent;
-    private double ignition = Double.NaN;
-    private double remaining = Double.NaN;
+    private double engineIgnition = Double.NaN;
+    @Nullable private Vec3 residual;
     private boolean sentAutomatic;
     private boolean startedBurn;
     private boolean deleted;
@@ -145,6 +145,7 @@ public final class ClientManeuver {
         }
         Phase previousPhase = plan.phase(burn);
         plan.recordPhase(burn, status.phase());
+        plan.recordExecution(burn, status.plan());
         if (ManeuverPlan.isOutcome(status.phase()) && status.phase() != previousPhase && plan.phase(burn) == status.phase()) {
             pilot.report = new Report(burn, status, pilot.ticks, plan.automatic(burn));
         }
@@ -162,15 +163,15 @@ public final class ClientManeuver {
         boolean maneuverThrottle = ship.throttleMode() == ThrottleMode.MANEUVER;
         Phase phase = node == null ? Phase.NONE : plan.phase(node);
         boolean ended = ManeuverPlan.isOutcome(phase);
-        startedBurn |= execution != null && (phase == Phase.BURNING || phase == Phase.TAPERING
-                || firing && (maneuverThrottle || now >= ignition || ship.attitudeMode() == AttitudeMode.MANEUVER));
+        startedBurn |= execution != null && (phase == Phase.BURNING || phase == Phase.TAPERING || phase == Phase.MANUAL_RCS
+                || firing && (maneuverThrottle || now >= ignition() || ship.attitudeMode() == AttitudeMode.MANEUVER));
         if (node != null && node.seconds() < now && expiredAt < 0) {
             expiredAt = ticks;
         }
         // The lead time is estimated at full throttle. Paused or part-throttle burns can run past the node.
-        boolean controlledBurn = startedBurn && maneuverThrottle && !ended;
+        boolean controlledBurn = (startedBurn || phase == Phase.NEEDS_RCS) && maneuverThrottle && !ended;
         boolean finishing = controlledBurn || startedBurn && !ended
-                && (firing || now <= 2 * node.seconds() - ignition);
+                && (firing || now <= 2 * node.seconds() - ignition());
         boolean awaitingDeadline = node != null && plan.canIgniteAutomatically(node) && expiredAt >= 0 && ticks - expiredAt < 40;
         var next = node != null && burns.contains(node) && !plan.completed(node) && (finishing || awaitingDeadline)
                 ? node : plan.nextBurn(now);
@@ -178,8 +179,8 @@ public final class ClientManeuver {
             node = next;
             execution = null;
             plannedFrom = null;
-            ignition = Double.NaN;
-            remaining = Double.NaN;
+            engineIgnition = Double.NaN;
+            residual = null;
             status = null;
             startedBurn = false;
             expiredAt = -1;
@@ -190,10 +191,10 @@ public final class ClientManeuver {
             if (ticks % 20 == 0 && !(game.screen instanceof OrbitalMapScreen || game.screen instanceof FuelTransferScreen)) {
                 FuelTransferClient.requestReading(ship);
             }
-            if (plannedFrom != live && (execution == null || !startedBurn && !(now >= ignition - 5))) {
+            if (plannedFrom != live && (execution == null || !startedBurn && !(now >= ignition() - 5))) {
                 prepare(live, now);
             }
-            var toWorld = execution == null ? null : worldAxes(now);
+            var toWorld = execution == null ? null : worldAxes(ship, now);
             if (toWorld != null) {
                 var sample = live.sample();
                 var plannedDirection = toWorld.apply(OrbitalMapOrbits.minecraftVector(execution.direction())).normalize();
@@ -203,14 +204,13 @@ public final class ClientManeuver {
                 var deltaV = toWorld.apply(OrbitalMapOrbits.minecraftVector(execution.remainingVelocity(sample.seconds(),
                         OrbitalMapOrbits.motion(sample.state()), gravitationalParameter)));
                 direction = status != null && status.direction().lengthSqr() > 0 ? status.direction() : plannedDirection;
-                remaining = status != null ? status.remaining() : startedBurn ? deltaV.length() : node.deltaV().length();
+                residual = status != null ? status.residualVelocity() : startedBurn ? deltaV : plannedDirection.scale(node.deltaV().length());
                 message = new ManeuverThrottle.Guidance(vector(plannedDirection),
-                        vector(deltaV), sample.orbitTicks(), ignition, node.seconds(), node.deltaV().length(),
+                        vector(deltaV), sample.orbitTicks(), engineIgnition, node.seconds(), node.deltaV().length(),
                         plan.canIgniteAutomatically(node));
             }
         }
-        boolean frequent = controlledBurn || now >= ignition - 5 && !ended
-                || maneuverThrottle && firing;
+        boolean frequent = controlledBurn || now >= ignition() - 5 && !ended || maneuverThrottle && firing;
         sync(game, message, frequent);
         ticks++;
     }
@@ -223,12 +223,16 @@ public final class ClientManeuver {
         if (execution != null) {
             var propulsion = OrbitalShipPropulsion.estimateLive(ship, FuelTransferClient.reading(ship));
             var budget = propulsion == null ? null : ManeuverBudget.estimate(propulsion, List.of(node), node, now);
-            ignition = budget == null || budget.seconds() <= 0 ? Double.NaN : budget.ignitionSeconds(node);
+            engineIgnition = budget == null || budget.seconds() <= 0 ? Double.NaN : budget.ignitionSeconds(node);
         }
     }
 
+    private double ignition() {
+        return status == null ? engineIgnition : status.ignitionSeconds();
+    }
+
     @Nullable
-    private UnaryOperator<Vec3> worldAxes(double now) {
+    static UnaryOperator<Vec3> worldAxes(AssembledShipEntity ship, double now) {
         var level = ship.level();
         if (level.dimension().equals(BlockSpaceProgram.ORBITAL_SPACE)) {
             return OrbitalRegion::toLocal;
@@ -271,7 +275,7 @@ public final class ClientManeuver {
     @Nullable
     static Guidance guidance(AssembledShipEntity ship, float partialTick) {
         var guidance = active;
-        if (guidance == null || guidance.ship != ship || guidance.direction == null) {
+        if (guidance == null || guidance.ship != ship || guidance.direction == null || guidance.residual == null) {
             return null;
         }
         var plan = ClientOrbitalState.maneuverPlan(ship.getUUID());
@@ -280,61 +284,64 @@ public final class ClientManeuver {
         if (phase == Phase.NONE && ship.throttleMode() == ThrottleMode.MANEUVER) {
             phase = Phase.READY;
         }
-        double fraction = Math.clamp(guidance.remaining / guidance.node.deltaV().length(), 0, 1);
-        double until = guidance.ignition - now;
+        double remaining = guidance.residual.length();
+        double fraction = Math.clamp(remaining / guidance.node.deltaV().length(), 0, 1);
+        double until = guidance.ignition() - now;
         String countdown = ManeuverPlan.isOutcome(phase) || Double.isNaN(until) ? "—"
                 : until > 0 ? "T−" + OrbitalMapScreen.duration(until)
                 : "T+" + OrbitalMapScreen.duration(Math.floor(-until));
-        return new Guidance(guidance.direction, guidance.remaining, fraction, countdown, phase, plan.automatic(guidance.node));
+        return new Guidance(guidance.direction, remaining, fraction, countdown, phase, plan.automatic(guidance.node));
     }
 
-    @Nullable
-    static Component status(AssembledShipEntity ship, float partialTick) {
-        var reading = hudReading(ship, partialTick, null);
+    static void addHudLines(List<Component> lines, AssembledShipEntity ship, float partialTick) {
+        var reading = hudReading(ship, partialTick, SableShipCamera.pilotOrientation(ship, partialTick));
         if (reading == null) {
-            return null;
+            return;
+        }
+        // The legacy overlay places each new line above the preceding one.
+        if (reading.hint() != null) {
+            lines.add(reading.hint());
+        }
+        var components = reading.components();
+        if (components != null) {
+            lines.add(components);
         }
         var phase = phaseText(reading.phase(), reading.automatic());
-        if (ManeuverPlan.isOutcome(reading.phase())) {
-            return reading.phase() == Phase.COMPLETE ? phase.append(" · ").append(remainingText(reading.remaining())) : phase;
-        }
         var guidance = reading.guidance();
-        var nose = SableShipCamera.pilotUp(ship, partialTick);
-        if (nose == null) {
-            return null;
+        if (ManeuverPlan.isOutcome(reading.phase())) {
+            lines.add(reading.phase() == Phase.COMPLETE ? phase.append(" · ").append(remainingText(reading.remaining())) : phase);
+        } else if (guidance != null) {
+            double angle = reading.angle();
+            var detail = Double.isFinite(angle)
+                    ? Component.translatable(TEXT + "status", guidance.countdown(), remainingText(guidance.remaining()),
+                            String.format(Locale.ROOT, "%.1f", angle))
+                    : Component.translatable(TEXT + "bar", String.format(Locale.ROOT, "%.2f", guidance.remaining()), guidance.countdown());
+            lines.add(reading.phase() == Phase.NONE ? detail : phase.append(" · ").append(detail));
         }
-        double angle = Math.toDegrees(Math.acos(Math.clamp(nose.dot(guidance.direction()), -1, 1)));
-        var detail = Component.translatable(TEXT + "status", guidance.countdown(), remainingText(guidance.remaining()),
-                String.format(Locale.ROOT, "%.1f", angle));
-        return reading.phase() == Phase.NONE ? detail : phase.append(" · ").append(detail);
     }
 
     static @Nullable HudReading hudReading(AssembledShipEntity ship, float partialTick, @Nullable Quaterniondc orientation) {
         var report = recentReport(ship);
         if (report != null) {
-            return new HudReading(null, report.status().phase(), report.status().remaining(), Double.NaN, report.automatic());
+            return new HudReading(null, report.status().phase(), report.status().residualVelocity(), orientation,
+                    report.automatic(), false, null);
         }
         var guidance = guidance(ship, partialTick);
         if (guidance != null) {
-            return new HudReading(guidance, guidance.phase(), guidance.remaining(),
-                    alignmentAngle(orientation, guidance.direction()), guidance.automatic());
+            var execution = active.status == null ? ManeuverThrottle.Plan.MAIN_ENGINE : active.status.plan();
+            var hint = guidance.phase() == Phase.NEEDS_RCS ? Component.translatable(TEXT + "needs_rcs",
+                    String.format(Locale.ROOT, "%.2f", ManeuverThrottle.tolerance(active.node.deltaV().length()))) : null;
+            return new HudReading(guidance, guidance.phase(), active.residual, orientation, guidance.automatic(),
+                    execution.method() == ManeuverThrottle.Method.RCS, hint);
         }
         if (active != null && active.ship == ship && active.node != null) {
             var plan = ClientOrbitalState.maneuverPlan(ship.getUUID());
             var phase = plan.displayPhase(active.node, ClientOrbitalState.orbitSeconds(partialTick));
             if (ManeuverPlan.isOutcome(phase)) {
-                return new HudReading(null, phase, active.remaining, Double.NaN, plan.automatic(active.node));
+                return new HudReading(null, phase, active.residual, orientation, plan.automatic(active.node), false, null);
             }
         }
         return null;
-    }
-
-    private static double alignmentAngle(@Nullable Quaterniondc orientation, Vec3 direction) {
-        if (orientation == null) {
-            return Double.NaN;
-        }
-        var nose = orientation.transformPositiveY(new Vector3d());
-        return Math.toDegrees(Math.acos(Math.clamp(nose.dot(vector(direction)), -1, 1)));
     }
 
     private static @Nullable Report recentReport(AssembledShipEntity ship) {
@@ -354,7 +361,8 @@ public final class ClientManeuver {
     }
 
     private static MutableComponent phaseText(Phase phase, boolean automatic) {
-        var state = Component.translatable(TEXT + phase.id());
+        var state = Component.translatable(phase == Phase.NEEDS_RCS
+                ? "flight.blockspaceprogram.instruments.maneuver.needs_rcs" : TEXT + phase.id());
         return automatic ? Component.translatable(TEXT + "automatic").append(" · ").append(state) : state;
     }
 
@@ -366,10 +374,34 @@ public final class ClientManeuver {
 
     private record Report(Burn node, ManeuverStatus status, int tick, boolean automatic) {}
 
-    record HudReading(@Nullable Guidance guidance, Phase phase, double remaining, double angle, boolean automatic) {
+    record HudReading(@Nullable Guidance guidance, Phase phase, @Nullable Vec3 residual, @Nullable Quaterniondc orientation,
+                      boolean automatic, boolean pureRcs, @Nullable Component hint) {
+        double remaining() {
+            return residual == null ? Double.NaN : residual.length();
+        }
+
+        double angle() {
+            if (pureRcs || phase == Phase.NEEDS_RCS || guidance == null || orientation == null) {
+                return Double.NaN;
+            }
+            var nose = orientation.transformPositiveY(new Vector3d());
+            return Math.toDegrees(Math.acos(Math.clamp(nose.dot(vector(guidance.direction())), -1, 1)));
+        }
+
+        @Nullable Component components() {
+            if (residual == null || orientation == null) {
+                return null;
+            }
+            var local = orientation.transformInverse(vector(residual));
+            return Component.translatable(TEXT + "components", signed(-local.z), signed(local.x), signed(local.y));
+        }
+
+        private static String signed(double value) {
+            return String.format(Locale.ROOT, "%+.2f", Math.abs(value) < 0.005 ? 0 : value);
+        }
+
         HudReading withOrientation(Quaterniondc orientation) {
-            return guidance == null ? this : new HudReading(guidance, phase, remaining,
-                    alignmentAngle(orientation, guidance.direction()), automatic);
+            return new HudReading(guidance, phase, residual, orientation, automatic, pureRcs, hint);
         }
     }
 }

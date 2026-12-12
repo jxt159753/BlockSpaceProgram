@@ -10,7 +10,10 @@ import dev.ryanhcode.sable.mixinterface.player_freezing.PlayerFreezeExtension;
 import dev.ryanhcode.sable.physics.config.dimension_physics.DimensionPhysicsData;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.FuelTransfer;
+import io.github.jxt159753.blockspaceprogram.assembly.ManeuverThrottle;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipRcs;
 import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
 import java.util.function.Predicate;
 import net.minecraft.Util;
@@ -364,6 +367,17 @@ public final class SableShipCamera {
         }
         var timing = container.getInterpolation();
         return Mth.lerp(partialTick, timing.lastInterpolationTick, timing.mostRecentInterpolationTick);
+    }
+
+    static ManeuverThrottle.Plan estimateManeuver(AssembledShipEntity ship, @Nullable FuelTransfer.Reading reading,
+            Vec3 worldDirection, double deltaV, double generation) {
+        if (!(Sable.HELPER.getContaining(ship) instanceof ClientSubLevel plot) || !plot.isFinalized()) {
+            return ManeuverThrottle.Plan.MAIN_ENGINE;
+        }
+        var pose = plot.logicalPose();
+        var center = pose.rotationPoint().sub(ship.getX(), ship.getY(), ship.getZ(), new Vector3d());
+        var unit = pose.orientation().transformInverse(new Vector3d(worldDirection.x, worldDirection.y, worldDirection.z));
+        return ShipRcs.estimateManeuver(ship, reading, center, unit, deltaV, generation);
     }
 
     @Nullable

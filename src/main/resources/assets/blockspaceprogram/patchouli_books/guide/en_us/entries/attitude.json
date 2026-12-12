@@ -74,7 +74,7 @@
     {
       "type": "patchouli:text",
       "title": "3 Planned burns",
-      "text": "$(bold)Maneuver$(reset)$(br)Points along the selected burn. Use it before ignition. $(k:key.blockspaceprogram.align_maneuver) also selects it."
+      "text": "$(bold)Maneuver$(reset)$(br)Points along a main engine burn. Holds heading for RCS-only nodes. Use $(k:key.blockspaceprogram.align_maneuver) to select it."
     },
     {
       "type": "patchouli:text",

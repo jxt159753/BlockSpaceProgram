@@ -26,6 +26,7 @@ public final class ShipFlightControls {
     // Keep the target ship pose when a different seat takes control.
     private final Quaterniond shipHeading = new Quaterniond();
     @Nullable private Vector3dc maneuverDirection;
+    private boolean maneuverHoldsHeading;
     @Nullable private Vector3dc targetDirection;
     @Nullable private Quaterniondc dockingHeading;
     private boolean computerAttitude;
@@ -53,6 +54,13 @@ public final class ShipFlightControls {
 
     AttitudeMode effectiveAttitudeMode(boolean damp) {
         return damp ? AttitudeMode.KILL_ROTATION : attitudeMode;
+    }
+
+    void setManeuverHoldsHeading(boolean hold, Quaterniondc orientation) {
+        if (hold && !maneuverHoldsHeading && attitudeMode == AttitudeMode.MANEUVER) {
+            setAttitudeMode(AttitudeMode.MANEUVER, orientation);
+        }
+        maneuverHoldsHeading = hold;
     }
 
     boolean dampsUnattended(boolean piloted, double wheelTorque) {
@@ -419,6 +427,9 @@ public final class ShipFlightControls {
     Function<AttitudeRateController.Authority, Vector3d> prepareAttitude(int keys, Quaterniondc shipOrientation,
             Vector3dc position, Vector3dc velocity, Vector3dc angularVelocity, double seconds,
             AttitudeRateController.Limits limits, Quaterniondc pilotToShip, AttitudeMode mode) {
+        if (mode == AttitudeMode.MANEUVER && maneuverHoldsHeading) {
+            mode = AttitudeMode.HOLD;
+        }
         var pilot = new Vector3d(axis(keys, PITCH_DOWN, PITCH_UP), axis(keys, YAW_LEFT, YAW_RIGHT),
                 axis(keys, ROLL_RIGHT, ROLL_LEFT));
         if (mode == AttitudeMode.MANUAL) {
