@@ -1,0 +1,23 @@
+sourceSets {
+    orbitalEdit {
+        java.srcDirs = ['experiments/orbital-edit/java']
+    }
+}
+
+neoForge.addModdingDependenciesTo(sourceSets.orbitalEdit)
+neoForge.mods[mod_id].sourceSet(sourceSets.orbitalEdit)
+neoForge.runs.register('orbitalEdit') {
+    server()
+    gameDirectory = file('runs/orbitalEdit')
+    programArgument '--nogui'
+}
+
+tasks.named('runOrbitalEdit', JavaExec) {
+    standardInput = System.in
+}
+
+dependencies {
+    orbitalEditCompileOnly sourceSets.main.output
+}
+
+configurations.orbitalEditCompileOnly.extendsFrom(configurations.compileOnly)

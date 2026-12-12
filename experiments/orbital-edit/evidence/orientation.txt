@@ -1,0 +1,54 @@
+Unnormalized
+Edit probe verified uuid=cd6a6b32-8738-4144-acaa-8c4843e3cc9c dimension=blockspaceprogram:orbital_space marker=Block{minecraft:gold_block} fuel=50.0 blocks=10
+Edit probe ray i=0 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=up status=BLOCK norm2=1.0
+Edit probe ray i=1 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=east status=BLOCK norm2=1.0
+Edit probe ray i=16 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=up status=BLOCK norm2=0.9998984540598195
+Edit probe ray i=17 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=east status=BLOCK norm2=0.9993908790116467
+Edit probe ray i=18 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=up status=BLOCK norm2=0.996350834977598
+Edit probe ray i=19 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=east status=BLOCK norm2=0.9783037867268036
+Edit probe ray i=20 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=up status=BLOCK norm2=0.8766826411251282
+Edit probe ray i=21 target=BlockPos{x=20481032, y=129, z=20481032} hit=BlockPos{x=18, y=80, z=6} face=north status=MISS norm2=0.45399852721208434
+Edit probe ray i=22 target=BlockPos{x=20481032, y=129, z=20481032} hit=BlockPos{x=18, y=80, z=6} face=up status=MISS norm2=0.008756421607064645
+Edit probe ray i=23 target=BlockPos{x=20481032, y=129, z=20481032} hit=BlockPos{x=18, y=80, z=6} face=north status=MISS norm2=4.5077516779902574E-13
+Edit probe ray i=24 target=BlockPos{x=20481032, y=129, z=20481032} hit=BlockPos{x=18, y=80, z=6} face=up status=MISS norm2=8.389960231982382E-75
+Edit probe ray i=25 target=BlockPos{x=20481032, y=129, z=20481032} hit=BlockPos{x=0, y=0, z=0} face=north status=MISS norm2=0.0
+Edit probe ray i=26 target=BlockPos{x=20481032, y=129, z=20481032} hit=BlockPos{x=0, y=0, z=0} face=north status=MISS norm2=0.0
+Edit probe ray i=27 target=BlockPos{x=20481032, y=129, z=20481032} hit=BlockPos{x=0, y=0, z=0} face=north status=MISS norm2=0.0
+Edit probe ray i=28 target=BlockPos{x=20481032, y=129, z=20481032} hit=BlockPos{x=0, y=0, z=0} face=north status=MISS norm2=0.0
+Edit probe ray i=29 target=BlockPos{x=20481032, y=129, z=20481032} hit=BlockPos{x=0, y=0, z=0} face=north status=MISS norm2=0.0
+Edit probe ray i=30 target=BlockPos{x=20481032, y=129, z=20481032} hit=BlockPos{x=0, y=0, z=0} face=north status=MISS norm2=0.0
+Edit probe ray i=31 target=BlockPos{x=20481032, y=129, z=20481032} hit=BlockPos{x=0, y=0, z=0} face=north status=MISS norm2=0.0
+Edit probe moving rays hits=21/32 correct faces=21/32
+Edit probe failed: restore
+Normalized
+Edit probe verified uuid=cd6a6b32-8738-4144-acaa-8c4843e3cc9c dimension=blockspaceprogram:orbital_space marker=Block{minecraft:gold_block} fuel=50.0 blocks=10
+Edit probe ray i=0 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=up status=BLOCK norm2=1.0
+Edit probe ray i=1 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=east status=BLOCK norm2=1.0
+Edit probe ray i=16 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=up status=BLOCK norm2=1.0
+Edit probe ray i=17 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=east status=BLOCK norm2=1.0
+Edit probe ray i=18 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=up status=BLOCK norm2=1.0
+Edit probe ray i=19 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=east status=BLOCK norm2=1.0000000000000004
+Edit probe ray i=20 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=up status=BLOCK norm2=1.0
+Edit probe ray i=21 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=east status=BLOCK norm2=0.9999999999999999
+Edit probe ray i=22 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=up status=BLOCK norm2=1.0
+Edit probe ray i=23 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=east status=BLOCK norm2=1.0
+Edit probe ray i=24 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=up status=BLOCK norm2=1.0000000000000004
+Edit probe ray i=25 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=east status=BLOCK norm2=1.0
+Edit probe ray i=26 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=up status=BLOCK norm2=1.0000000000000002
+Edit probe ray i=27 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=east status=BLOCK norm2=1.0000000000000002
+Edit probe ray i=28 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=up status=BLOCK norm2=1.0
+Edit probe ray i=29 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=east status=BLOCK norm2=1.0
+Edit probe ray i=30 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=up status=BLOCK norm2=0.9999999999999999
+Edit probe ray i=31 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=east status=BLOCK norm2=0.9999999999999999
+Edit probe moving rays hits=32/32 correct faces=32/32
+Edit probe changed BlockPos{x=0, y=2, z=0} to Block{minecraft:copper_block} fuel=50.0 mass=98.0 originShift=0.0 m
+Edit probe changed BlockPos{x=0, y=2, z=0} to Block{minecraft:air} fuel=50.0 mass=97.0 originShift=0.0 m
+Edit probe verified uuid=cd6a6b32-8738-4144-acaa-8c4843e3cc9c dimension=blockspaceprogram:orbital_space marker=Block{minecraft:gold_block} fuel=50.0 blocks=10
+Edit probe changed BlockPos{x=1, y=1, z=0} to Block{minecraft:copper_block} fuel=50.0 mass=98.0 originShift=0.0 m
+Edit probe orbital edit uuid=cd6a6b32-8738-4144-acaa-8c4843e3cc9c dimension=blockspaceprogram:orbital_space copper=BlockPos{x=1, y=1, z=0} fuel=50.0 blocks=11
+Edit probe restore complete; restart before moon
+Lunar restore
+Edit probe orbital edit uuid=cd6a6b32-8738-4144-acaa-8c4843e3cc9c dimension=blockspaceprogram:moon copper=BlockPos{x=1, y=1, z=0} fuel=50.0 blocks=11
+Edit probe changed BlockPos{x=1, y=1, z=0} to Block{minecraft:air} fuel=50.0 mass=97.0 originShift=0.0 m
+Edit probe verified uuid=cd6a6b32-8738-4144-acaa-8c4843e3cc9c dimension=blockspaceprogram:moon marker=Block{minecraft:gold_block} fuel=50.0 blocks=10
+Edit probe moon complete

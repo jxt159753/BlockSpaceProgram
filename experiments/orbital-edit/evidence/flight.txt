@@ -1,0 +1,34 @@
+Edit probe contact original self=36.0 merged=36.0 cy=0.5 inertia=(30.000000004466692,54.00000002332975,30.000000018863016) height=1.0200000000000031
+Edit probe default stone mass=2.0
+Edit probe contact added self=38.0 merged=38.0 cy=0.4473684210526301 inertia=(32.22807017990529,54.33333335666308,32.22807019430161) height=1.0200004577636719
+Edit probe contact added+2 self=38.0 merged=38.0 cy=0.4473684210526301 inertia=(32.22807017990529,54.33333335666308,32.22807019430161) height=0.9924394714593348
+Edit probe contact supported self=38.0 merged=38.0 cy=0.4473684210526301 inertia=(32.22807017990529,54.33333335666308,32.22807019430161) height=0.9974176507248629
+Edit probe default stone mass=2.0
+Edit probe contact removed self=36.0 merged=36.0 cy=0.5 inertia=(30.000000004466692,54.00000002332975,30.000000018863012) height=0.9974176507248629
+Edit probe contact removed+2 self=36.0 merged=36.0 cy=0.5 inertia=(30.000000004466692,54.00000002332975,30.000000018863012) height=0.9416618347169603
+Edit probe contact settled self=36.0 merged=36.0 cy=0.5 inertia=(30.000000004466692,54.00000002332975,30.000000018863012) height=-3.8146808797989706E-5
+Edit probe contact corrected self=40.0 merged=40.0 cy=0.39999999999997726 inertia=(34.26666667291228,54.66666668631624,34.26666668007048) height=-3.8146808797989706E-5
+Edit probe physics: settled height difference=0.9974557975336609 m
+Edit probe launched uuid=cd6a6b32-8738-4144-acaa-8c4843e3cc9c ground=-60 fuel=100.0
+Edit probe stationary after 20 ticks, angular speed=4.477516305124104E-5
+Edit probe changed BlockPos{x=1, y=0, z=0} to Block{minecraft:stone_bricks} fuel=50.0 mass=82.0 originShift=0.0 m
+Edit probe changed BlockPos{x=1, y=0, z=0} to Block{blockspaceprogram:fuel_tank}[color=white,shape=square] fuel=50.0 mass=96.0 originShift=0.0 m
+Edit probe changed BlockPos{x=0, y=1, z=0} to Block{minecraft:gold_block} fuel=50.0 mass=97.0 originShift=0.0 m
+Edit probe verified uuid=cd6a6b32-8738-4144-acaa-8c4843e3cc9c dimension=minecraft:overworld marker=Block{minecraft:gold_block} fuel=50.0 blocks=10
+Edit probe stored uuid=cd6a6b32-8738-4144-acaa-8c4843e3cc9c ready for server restart
+Edit probe verified uuid=cd6a6b32-8738-4144-acaa-8c4843e3cc9c dimension=blockspaceprogram:orbital_space marker=Block{minecraft:gold_block} fuel=50.0 blocks=10
+Edit probe ray i=0 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=up status=BLOCK
+Edit probe ray i=1 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=east status=BLOCK
+Edit probe ray i=16 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=up status=BLOCK
+Edit probe ray i=17 target=BlockPos{x=20481032, y=129, z=20481032} hit=MutableBlockPos{x=20481032, y=129, z=20481032} face=east status=BLOCK
+Edit probe moving rays hits=32/32 correct faces=32/32
+Edit probe changed BlockPos{x=0, y=2, z=0} to Block{minecraft:copper_block} fuel=50.0 mass=98.0 originShift=0.0 m
+Edit probe changed BlockPos{x=0, y=2, z=0} to Block{minecraft:air} fuel=50.0 mass=97.0 originShift=0.0 m
+Edit probe verified uuid=cd6a6b32-8738-4144-acaa-8c4843e3cc9c dimension=blockspaceprogram:orbital_space marker=Block{minecraft:gold_block} fuel=50.0 blocks=10
+Edit probe changed BlockPos{x=1, y=1, z=0} to Block{minecraft:copper_block} fuel=50.0 mass=98.0 originShift=0.0 m
+Edit probe orbital edit uuid=cd6a6b32-8738-4144-acaa-8c4843e3cc9c dimension=blockspaceprogram:orbital_space copper=BlockPos{x=1, y=1, z=0} fuel=50.0 blocks=11
+Edit probe restore complete; restart before moon
+Edit probe orbital edit uuid=cd6a6b32-8738-4144-acaa-8c4843e3cc9c dimension=blockspaceprogram:moon copper=BlockPos{x=1, y=1, z=0} fuel=50.0 blocks=11
+Edit probe changed BlockPos{x=1, y=1, z=0} to Block{minecraft:air} fuel=50.0 mass=97.0 originShift=0.0 m
+Edit probe verified uuid=cd6a6b32-8738-4144-acaa-8c4843e3cc9c dimension=blockspaceprogram:moon marker=Block{minecraft:gold_block} fuel=50.0 blocks=10
+Edit probe moon complete
