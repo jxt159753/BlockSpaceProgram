@@ -21,6 +21,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -32,8 +33,10 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.entity.EntityMountEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
@@ -43,9 +46,10 @@ import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightInput.*;
 
 @EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID, value = Dist.CLIENT)
 public final class ShipFlightClient {
+    private static @Nullable AssembledShipEntity buttonShip;
     private static int pendingStages;
-    private static @Nullable AssembledShipEntity stageShip;
-    private static boolean releaseStage;
+    private static boolean cutoffPressed;
+    private static boolean cutoffHeld;
     private static final KeyMapping ROLL_LEFT_KEY = key("roll_left", GLFW.GLFW_KEY_Z);
     private static final KeyMapping ROLL_RIGHT_KEY = key("roll_right", GLFW.GLFW_KEY_C);
     private static final KeyMapping THROTTLE_UP_KEY = key("throttle_up", GLFW.GLFW_KEY_R);
@@ -126,11 +130,14 @@ public final class ShipFlightClient {
             alignManeuver = false;
         }
         if (LiveShipHandoff.proxyActive()) {
+            if (!flightButtonsAvailable(game)) {
+                clearFlightButtons();
+            }
             FlightAcceleration.tick(null);
             return;
         }
         if (game.player == null || !(game.player.getVehicle() instanceof AssembledShipEntity ship) || !ship.isFlyingShip()) {
-            cancelHandoffStage();
+            clearFlightButtons();
             ClientManeuver.tick(game, null);
             ClientRendezvous.tick(game, null, 0);
             FlightAcceleration.tick(null);
@@ -143,17 +150,23 @@ public final class ShipFlightClient {
         } else {
             FlightAcceleration.tick(null);
         }
-        ClientManeuver.tick(game, ship.isPilot(game.player) ? ship : null);
+        boolean pilot = ship.isPilot(game.player);
+        ClientManeuver.tick(game, pilot ? ship : null);
         ClientRendezvous.tick(game, ship, cycleTarget);
+        if (buttonShip != ship || !pilot || !flightButtonsAvailable(game)) {
+            clearFlightButtons();
+        }
         var options = game.options;
         int keys = 0;
+        int stages = 0;
+        boolean cutoff = false;
         if (game.screen == null) {
             keys = flag(options.keyUp, PITCH_UP) | flag(options.keyDown, PITCH_DOWN)
                     | flag(options.keyLeft, YAW_LEFT) | flag(options.keyRight, YAW_RIGHT)
                     | flag(ROLL_LEFT_KEY, ROLL_LEFT) | flag(ROLL_RIGHT_KEY, ROLL_RIGHT)
-                    | flag(THROTTLE_UP_KEY, THROTTLE_UP) | flag(THROTTLE_DOWN_KEY, THROTTLE_DOWN) | flag(CUTOFF_KEY, CUTOFF)
+                    | flag(THROTTLE_UP_KEY, THROTTLE_UP) | flag(THROTTLE_DOWN_KEY, THROTTLE_DOWN)
+                    | (cutoffHeld ? flag(CUTOFF_KEY, CUTOFF) : 0)
                     | (toggleEngines ? TOGGLE_ENGINES : 0) | flag(TOGGLE_ENGINES_KEY, TOGGLE_ENGINES)
-                    | flag(options.keyJump, STAGE)
                     | (alignManeuver ? ALIGN_MANEUVER : 0) | flag(ALIGN_MANEUVER_KEY, ALIGN_MANEUVER)
                     | flag(TRANSLATE_LEFT_KEY, TRANSLATE_LEFT) | flag(TRANSLATE_RIGHT_KEY, TRANSLATE_RIGHT)
                     | flag(TRANSLATE_UP_KEY, TRANSLATE_UP) | flag(TRANSLATE_DOWN_KEY, TRANSLATE_DOWN)
@@ -161,30 +174,16 @@ public final class ShipFlightClient {
                     | (toggleRcs ? TOGGLE_RCS : 0) | flag(TOGGLE_RCS_KEY, TOGGLE_RCS)
                     | (toggleLandingLegs ? TOGGLE_LANDING_LEGS : 0) | flag(LANDING_LEGS_KEY, TOGGLE_LANDING_LEGS)
                     | (toggleSolarPanels ? TOGGLE_SOLAR_PANELS : 0) | flag(SOLAR_PANELS_KEY, TOGGLE_SOLAR_PANELS);
+            stages = pendingStages;
+            cutoff = cutoffPressed;
+            pendingStages = 0;
+            cutoffPressed = false;
         } else {
             upPresses = 0;
             downPresses = 0;
         }
-        if (stageShip != null && stageShip != ship) {
-            cancelHandoffStage();
-        } else if (stageShip == ship && pendingStages > 0 && !(game.screen instanceof ShipFlightModeWheel)) {
-            keys = keys & ~STAGE;
-            if (!releaseStage) {
-                keys |= STAGE;
-                pendingStages--;
-            }
-            releaseStage = !releaseStage;
-            if (pendingStages == 0) {
-                stageShip = null;
-            }
-        }
-        // Keep presses separate from the held state so a release and press between ticks still count.
-        int packets = Math.max(1, Math.max(upPresses, downPresses));
-        for (int index = 0; index < packets; index++) {
-            int presses = (index < upPresses ? THROTTLE_UP_PRESS : 0)
-                    | (index < downPresses ? THROTTLE_DOWN_PRESS : 0);
-            PacketDistributor.sendToServer(new ShipFlightInput(ship.getId(), keys | presses));
-        }
+        FlightInputPackets.send(keys, upPresses, downPresses, cutoff, stages,
+                packetKeys -> PacketDistributor.sendToServer(new ShipFlightInput(ship.getId(), packetKeys)));
     }
 
     @SubscribeEvent
@@ -247,37 +246,95 @@ public final class ShipFlightClient {
         }
     }
 
-    @SubscribeEvent
-    public static void bufferKeyboardStage(InputEvent.Key event) {
-        if (event.getAction() == GLFW.GLFW_PRESS && LiveShipHandoff.canBufferStage()
-                && Minecraft.getInstance().options.keyJump.matches(event.getKey(), event.getScanCode())) {
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void keyboardFlightButton(InputEvent.Key event) {
+        flightButton(InputConstants.getKey(event.getKey(), event.getScanCode()), event.getAction());
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void mouseFlightButton(InputEvent.MouseButton.Pre event) {
+        flightButton(InputConstants.Type.MOUSE.getOrCreate(event.getButton()), event.getAction());
+    }
+
+    private static void flightButton(InputConstants.Key key, int action) {
+        if (action == GLFW.GLFW_RELEASE && key.equals(CUTOFF_KEY.getKey())) {
+            cutoffHeld = false;
+        }
+        var game = Minecraft.getInstance();
+        if (action != GLFW.GLFW_PRESS || !flightButtonsAvailable(game)) {
+            return;
+        }
+        var jump = game.options.keyJump;
+        if (LiveShipHandoff.proxyActive()) {
+            // The transparent loading screen disables the vanilla in-game key context.
+            if (LiveShipHandoff.canBufferStage() && key != InputConstants.UNKNOWN && key.equals(jump.getKey())
+                    && jump.getKeyModifier().isActive(jump.getKeyConflictContext())) {
+                pendingStages++;
+            }
+            return;
+        }
+        boolean stage = jump.isActiveAndMatches(key);
+        boolean cutoff = CUTOFF_KEY.isActiveAndMatches(key);
+        if ((!stage && !cutoff) || game.screen != null || game.player == null
+                || !(game.player.getVehicle() instanceof AssembledShipEntity ship)
+                || !ship.isFlyingShip() || !ship.isPilot(game.player)) {
+            return;
+        }
+        if (buttonShip != ship) {
+            clearFlightButtons();
+            buttonShip = ship;
+        }
+        if (stage) {
             pendingStages++;
+        }
+        if (cutoff) {
+            cutoffPressed = true;
+            cutoffHeld = true;
         }
     }
 
-    @SubscribeEvent
-    public static void bufferMouseStage(InputEvent.MouseButton.Post event) {
-        if (event.getAction() == GLFW.GLFW_PRESS && LiveShipHandoff.canBufferStage()
-                && Minecraft.getInstance().options.keyJump.matchesMouse(event.getButton())) {
-            pendingStages++;
+    private static boolean flightButtonsAvailable(Minecraft game) {
+        return game.getOverlay() == null && game.isWindowActive()
+                && (game.screen == null || LiveShipHandoff.transparent(game.screen));
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void clearButtonsOnScreenOpen(ScreenEvent.Opening event) {
+        if (event.getNewScreen() != null && !LiveShipHandoff.transparent(event.getNewScreen())) {
+            clearFlightButtons();
         }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void clearButtonsOnMountChange(EntityMountEvent event) {
+        if (event.getLevel().isClientSide() && event.getEntityMounting() == Minecraft.getInstance().player
+                && (!(event.getEntityBeingMounted() instanceof AssembledShipEntity ship)
+                        || !LiveShipHandoff.hides(ship.getUUID()))) {
+            clearFlightButtons();
+        }
+    }
+
+    static void handoffStarting(AssembledShipEntity source, boolean pilot) {
+        if (!pilot || buttonShip != source) {
+            clearFlightButtons();
+        }
+        buttonShip = null;
     }
 
     static void handoffReady(AssembledShipEntity ship) {
-        if (pendingStages > 0) {
-            stageShip = ship;
-            releaseStage = true;
-        }
+        buttonShip = ship;
     }
 
-    static void cancelHandoffStage() {
+    static void clearFlightButtons() {
+        buttonShip = null;
         pendingStages = 0;
-        stageShip = null;
+        cutoffPressed = false;
+        cutoffHeld = false;
     }
 
     @SubscribeEvent
     public static void disconnect(ClientPlayerNetworkEvent.LoggingOut event) {
-        cancelHandoffStage();
+        clearFlightButtons();
         ClientRendezvous.disconnect();
         FuelTransferClient.disconnect();
         FlightStagingReadouts.clear();

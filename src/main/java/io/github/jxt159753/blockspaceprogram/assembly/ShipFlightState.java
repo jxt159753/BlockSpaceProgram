@@ -820,22 +820,22 @@ final class ShipFlightState {
         return new ShipEngineControl.Reading(fuelTransfer.layout(), entries, balance);
     }
 
-    private void updateRcsSupply(Vector3dc center, IntPredicate fueled, boolean powered) {
+    private void updateRcsSupply(IntPredicate fueled, boolean powered) {
         var supplied = rcsThrusters.stream()
                 .filter(mount -> !isDamaged(mount.part()) && fueled.test(mount.group()) && (powered || mount.electricPower() == 0))
                 .toList();
         if (!supplied.equals(suppliedRcs)) {
             suppliedRcs = supplied;
             fullRcsOpenings = supplied.stream().map(mount -> new ShipRcs.Firing(mount, 1)).toList();
-            // Moving the centre of mass does not change a torque with zero net force.
-            rcsTorque = AttitudeRcsAuthority.solve(supplied.stream().map(mount -> mount.jet(center)).toList());
+            var origin = new Vector3d();
+            rcsTorque = AttitudeRcsAuthority.solve(supplied.stream().map(mount -> mount.jet(origin)).toList());
             lastRcsRequest = null;
         }
     }
 
-    AttitudeRateController.JetTorque attitudeRcs(Vector3dc center, double control) {
+    AttitudeRateController.JetTorque attitudeRcs(double control) {
         collectGroupFuel();
-        updateRcsSupply(center, group -> groupFuel[group] > 0, remainingElectric() > 0 || generation() > control);
+        updateRcsSupply(group -> groupFuel[group] > 0, remainingElectric() > 0 || generation() > control);
         return rcsTorque;
     }
 
@@ -846,7 +846,7 @@ final class ShipFlightState {
             var torque = steering.torque(AttitudeRateController.JetTorque.NONE, wheelScale);
             return new ShipRcs.Command(List.of(), RcsAllocator.limit(torque, wheelLimit));
         }
-        updateRcsSupply(steering.center(), group -> supply.fuel(group) > 0, powered);
+        updateRcsSupply(group -> supply.fuel(group) > 0, powered);
         var torque = steering.torque(rcsTorque, wheelScale);
         var request = new RcsRequest(steering.center(), steering.translation(), torque, wheelLimit);
         if (!request.equals(lastRcsRequest)) {

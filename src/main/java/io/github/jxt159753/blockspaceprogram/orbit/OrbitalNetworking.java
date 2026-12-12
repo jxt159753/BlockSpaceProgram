@@ -287,10 +287,11 @@ public final class OrbitalNetworking {
         var region = space == null ? null : OrbitalRegion.get(server);
         double previousSeconds = data.orbitSeconds();
         var frozenLevel = warp.frozenLevel();
-        int step = warp.nextStep(server, data);
+        Map<ResourceLocation, Double> descentRadii = sable ? ShipOrbitHandoff.descentRadii(server, data.system()) : Map.of();
+        int step = warp.nextStep(server, data, descentRadii);
         boolean warped = step > 1;
         // Run listeners after committing the orbital updates and leaving the active-ship iterator.
-        var advance = data.advanceTicks(server.registryAccess(), step);
+        var advance = data.advanceTicks(server.registryAccess(), step, descentRadii);
         if (sable && frozenLevel != null && step > 0) {
             SableShipFlight.chargePausedPhysics(frozenLevel, previousSeconds, data.orbitSeconds());
         }
@@ -299,7 +300,7 @@ public final class OrbitalNetworking {
             OrbitalMilestones.soiChanged(data, crossing);
         }
         if (sable) {
-            ShipOrbitHandoff.tick(server, data, previousSeconds, warped);
+            ShipOrbitHandoff.tick(server, data, previousSeconds, warped, descentRadii);
         }
         warp.sampleClock(server, data.orbitTicks());
         var changes = data.takeChanges();
@@ -320,7 +321,9 @@ public final class OrbitalNetworking {
                         player.getVehicle() instanceof AssembledShipEntity && RendezvousInput.available(player.connection)))) {
             contacts = new ArrayList<>(region.contacts(data));
             for (var ship : data.ships()) {
-                contacts.add(new Contact(ship.id(), data.system().absoluteState(ship.orbit(), data.orbitSeconds())));
+                if (data.pendingDescent(ship.id()) == null) {
+                    contacts.add(new Contact(ship.id(), data.system().absoluteState(ship.orbit(), data.orbitSeconds())));
+                }
             }
         }
         boolean sendTrajectories = sable && server.getTickCount() % TRAJECTORY_INTERVAL == 0;

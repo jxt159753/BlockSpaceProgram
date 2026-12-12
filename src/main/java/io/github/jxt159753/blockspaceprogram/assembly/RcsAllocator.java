@@ -13,6 +13,7 @@ final class RcsAllocator {
     private static final double TOLERANCE = 1e-6;
     private static final int ITERATIONS = 384;
     private static final int DIMENSIONS = 6;
+    private static final Vector3dc ORIGIN = new Vector3d();
 
     record Jet(Vector3dc arm, Vector3dc direction, double thrust, double fuelFlow) {}
 
@@ -25,7 +26,7 @@ final class RcsAllocator {
         if (jets.isEmpty() || (force.lengthSquared() == 0 && torque.lengthSquared() <= wheelLimit * wheelLimit)) {
             return new Result(new double[jets.size()], wheel, new Vector3d(), wheel, 0);
         }
-        var problem = new Problem(jets, wheelLimit);
+        var problem = new Problem(jets, wheelLimit, ORIGIN);
         if (force.lengthSquared() > 0) {
             var along = problem.alongRequest(force, torque);
             if (along != null) {
@@ -44,16 +45,21 @@ final class RcsAllocator {
         if (available == 0) {
             return 0;
         }
-        var result = new Problem(jets, wheelLimit).alongRequest(unit.mul(available, new Vector3d()), new Vector3d());
+        var result = new Problem(jets, wheelLimit, ORIGIN).alongRequest(unit.mul(available, new Vector3d()), new Vector3d());
         return result == null ? 0 : result.force.dot(unit);
     }
 
     static double pureTorque(List<Jet> jets, Vector3dc unit) {
-        double upper = 0;
-        for (var jet : jets) {
-            upper += Math.max(0, jet.arm.cross(jet.direction, new Vector3d()).dot(unit)) * jet.thrust;
+        if (jets.isEmpty()) {
+            return 0;
         }
-        return upper > 0 ? new Problem(jets, 0).alongTorque(unit, upper) : 0;
+        // A zero-force torque is independent of the origin. Center the solve on the outlets
+        // so changes in the caller's reference point cannot affect convergence.
+        var reference = new Vector3d();
+        for (var jet : jets) {
+            reference.add(jet.arm);
+        }
+        return new Problem(jets, 0, reference.div(jets.size())).alongTorque(unit);
     }
 
     private record Ray(Vector3dc direction, int offset, double distance) {
@@ -80,7 +86,7 @@ final class RcsAllocator {
         private final double[][] lower = new double[DIMENSIONS][DIMENSIONS];
         private final double[][] capacity = new double[3][2];
 
-        Problem(List<Jet> jets, double wheelLimit) {
+        Problem(List<Jet> jets, double wheelLimit, Vector3dc reference) {
             this.jets = jets;
             this.wheelLimit = wheelLimit;
             scale = jets.stream().mapToDouble(Jet::thrust).max().orElseThrow();
@@ -90,7 +96,7 @@ final class RcsAllocator {
             for (int i = 0; i < jets.size(); i++) {
                 Jet jet = jets.get(i);
                 var force = jet.direction.mul(jet.thrust / scale, new Vector3d());
-                var torque = jet.arm.cross(force, new Vector3d()).mul(TORQUE_SCALE);
+                var torque = jet.arm.sub(reference, new Vector3d()).cross(force).mul(TORQUE_SCALE);
                 setWrench(columns[i], force, torque);
                 for (int axis = 0; axis < 3; axis++) {
                     double component = force.get(axis);
@@ -140,9 +146,16 @@ final class RcsAllocator {
             return result;
         }
 
-        double alongTorque(Vector3dc unit, double upper) {
-            var ray = new Ray(unit, 3, upper * TORQUE_SCALE / scale);
-            var result = solve(new Vector3d(), unit.mul(upper, new Vector3d()), ray);
+        double alongTorque(Vector3dc unit) {
+            double upper = 0;
+            for (var column : columns) {
+                upper += Math.max(0, column[3] * unit.x() + column[4] * unit.y() + column[5] * unit.z());
+            }
+            if (upper == 0) {
+                return 0;
+            }
+            var ray = new Ray(unit, 3, upper);
+            var result = solve(new Vector3d(), unit.mul(upper * scale / TORQUE_SCALE, new Vector3d()), ray);
             double achieved = result.torque.dot(unit);
             double epsilon = TOLERANCE * scale;
             if (achieved <= epsilon / TORQUE_SCALE || result.force.length() > epsilon

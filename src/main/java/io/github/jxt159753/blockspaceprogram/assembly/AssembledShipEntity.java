@@ -876,8 +876,7 @@ public final class AssembledShipEntity extends Entity {
     }
 
     void acceptFlightInput(ServerPlayer pilot, int keys) {
-        if (flight != null && getFirstPassenger() == pilot && pilot.isAlive() && !pilot.isSpectator()
-                && (!isProbePilot(pilot) || isPilot(pilot) && flight.hasProbeControlPower())) {
+        if (flight != null && canSelectFlightMode(pilot, flight)) {
             flight.updateInput(keys, level().getGameTime());
         }
     }

@@ -1907,10 +1907,11 @@ public final class SableShipFlight implements ShipFlightControl {
         var massData = subLevel.getMassTracker();
         var origin = body.plotOrigin();
         var center = new Vector3d(massData.getCenterOfMass()).sub(origin.getX(), origin.getY(), origin.getZ());
+        var level = subLevel.getLevel();
         double control = probePower();
         var jets = controls.rcsEnabled() && !dampsUnattended(state.wheelTorque())
-                ? state.attitudeRcs(center, control) : AttitudeRateController.JetTorque.NONE;
-        double gravity = gravityAt(PlanetFlightProperties.in(subLevel.getLevel()), subLevel.logicalPose().position()).length();
+                ? state.attitudeRcs(control) : AttitudeRateController.JetTorque.NONE;
+        double gravity = gravityAt(PlanetFlightProperties.in(level), subLevel.logicalPose().position()).length();
         return state.engineReading(controls.enginesOn(), control, massData.getMass(), gravity, center, ship.pilotToShipRotation(), jets);
     }
 
@@ -2231,7 +2232,7 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     private void tickPilotInput(ServerPlayer seated, long now) {
-        var input = pilotInput.consume(now);
+        var input = pilotInput.consume(now, !flights.frozenForWarp);
         if (input.pressed(ALIGN_MANEUVER)) {
             var mode = controls.toggledManeuverMode();
             if (mode == null) {
@@ -3117,8 +3118,10 @@ public final class SableShipFlight implements ShipFlightControl {
                 primary.flight.aligningPorts = new PortPair(aligningPorts.own().at(portNode), aligningPorts.target());
             }
         }
-        primary.flight.pilotInput.copyHeldFrom(pilotInput);
         primary.flight.landed = landed;
+        if (pilot != null && componentForPart[ship.assignedSeat(pilot).node()] == 0) {
+            primary.flight.pilotInput.copyForSeparation(pilotInput);
+        }
         if (pilot != null && (maneuverPilot == null || maneuverPilot.equals(pilot.getUUID()))) {
             var pilotFlight = fragments.get(componentForPart[ship.assignedSeat(pilot).node()]).flight;
             pilotFlight.inheritManeuverAfterSeparation(this);
