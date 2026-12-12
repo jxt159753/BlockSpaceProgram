@@ -6,6 +6,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
 import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight;
 import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight.Motion;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipServerConfig;
 import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.BuildMode;
 import java.util.ArrayList;
@@ -332,6 +333,10 @@ final class ShipOrbitHandoff {
     @Nullable
     static AssembledShipEntity restoreFlight(OrbitalSavedData data, ServerLevel level, OrbitingShip ship, Motion motion,
             Quaterniondc rotation, boolean reentry) {
+        long gameTime = level.getServer().overworld().getGameTime();
+        if (ship.debrisExpired(gameTime, ShipServerConfig.debrisLifetimeTicks())) {
+            return null;
+        }
         var restored = AssembledShipEntity.restoreFromOrbit(level, ship.id(), ship.shipData(), motion, reentry);
         var controls = data.handoffControls(ship.id());
         if (restored != null && controls != null) {

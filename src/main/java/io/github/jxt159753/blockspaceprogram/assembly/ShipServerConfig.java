@@ -221,6 +221,10 @@ public final class ShipServerConfig {
         return dockingLimits.softCapture(SOFT_CAPTURE_DISTANCE.get(), SOFT_CAPTURE_SPEED.get(), SOFT_CAPTURE_ANGLE.get());
     }
 
+    public static long debrisLifetimeTicks() {
+        return LIFETIME.get() * 20L;
+    }
+
     public static double orbitEntryDistance() {
         return ORBIT_ENTRY_DISTANCE.get();
     }

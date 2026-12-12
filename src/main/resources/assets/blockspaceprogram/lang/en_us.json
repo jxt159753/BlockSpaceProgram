@@ -71,6 +71,8 @@
   "remote.blockspaceprogram.connection_lost": "Remote control lost. You have been returned.",
   "remote.blockspaceprogram.power_lost": "Probe core out of power. Throttle cut and RCS disabled.",
   "remote.blockspaceprogram.exit_first": "Press %s to end remote piloting first.",
+  "remote.blockspaceprogram.return_delayed": "Still waiting for the remote piloting return. Use %s to exit at your respawn point.",
+  "remote.blockspaceprogram.returned_to_spawn": "Remote piloting ended. You have returned to your respawn point.",
   "fml.menu.mods.info.description.blockspaceprogram": "A Minecraft mod about building spacecraft from blocks and flying them into orbit.",
   "block.blockspaceprogram.assembly_table": "Assembly Table",
   "block.blockspaceprogram.launch_pad": "Launch Pad",

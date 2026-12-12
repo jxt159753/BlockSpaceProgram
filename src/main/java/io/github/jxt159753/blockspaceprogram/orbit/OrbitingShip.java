@@ -73,6 +73,11 @@ public record OrbitingShip(UUID id, Orbit orbit, Quaterniond orientation, Vec3 a
         return shipData.contains("CustomName") ? shipData.getString("CustomName") : null;
     }
 
+    boolean debrisExpired(long gameTime, long lifetimeTicks) {
+        long since = AssembledShipEntity.readDebrisSince(shipData);
+        return lifetimeTicks > 0 && since >= 0 && gameTime - since >= lifetimeTicks;
+    }
+
     public OrbitingShip withOrbit(Orbit next) {
         return new OrbitingShip(id, next, orientation, angularVelocity, shipData, maneuver, maneuverProgress);
     }

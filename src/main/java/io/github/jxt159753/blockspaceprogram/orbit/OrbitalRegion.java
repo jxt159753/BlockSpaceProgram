@@ -528,7 +528,7 @@ public final class OrbitalRegion {
             }
         }
         for (var player : space.players()) {
-            if (!player.isAlive() || player.getPersistentData().contains(PLAYER_RETURN)) {
+            if (!player.isAlive() || player.getPersistentData().contains(PLAYER_RETURN) || RemoteControlSession.waitingOffShip(player)) {
                 continue;
             }
             var region = regionFor(player);
@@ -549,7 +549,7 @@ public final class OrbitalRegion {
     private Set<Region> occupiedRegions(ServerLevel space) {
         var occupied = new LinkedHashSet<Region>();
         for (var player : space.players()) {
-            if (player.isAlive() && !player.getPersistentData().contains(PLAYER_RETURN)) {
+            if (player.isAlive() && !player.getPersistentData().contains(PLAYER_RETURN) && !RemoteControlSession.waitingOffShip(player)) {
                 var region = regionFor(player);
                 if (region != null) {
                     occupied.add(region);
@@ -1003,6 +1003,9 @@ public final class OrbitalRegion {
             var frame = region.entryFrame(data, orbit);
             var local = frame.local(absolute);
             if (atRest) {
+                if (!ShipOrbitHandoff.validPosition(space, local.position())) {
+                    return false;
+                }
                 space.getChunkAt(BlockPos.containing(local.position()));
             }
             if (SableShipFlight.movePlayer(player, space, local.position(), atRest ? Vec3.ZERO : local.velocity(), yaw, pitch)) {

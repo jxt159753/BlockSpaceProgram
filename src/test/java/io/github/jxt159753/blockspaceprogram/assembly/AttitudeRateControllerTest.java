@@ -53,6 +53,19 @@ public class AttitudeRateControllerTest {
     }
 
     @Test
+    public void wheelDrawUsesTheLargestPilotAxisAndLimitsOverratedTorque() {
+        var inertia = new Matrix3d().scaling(800);
+        var rotation = new Quaterniond().rotateZ(Math.PI / 2);
+        var authority = new Authority(inertia, rotation, 4_000, JetTorque.NONE);
+        var usage = new AttitudeRateController.WheelUsage(200, inertia.invert(new Matrix3d()), authority);
+        assertEquals(100, usage.demand(rotation.transform(new Vector3d(600, -600, 0))), EPSILON);
+        assertEquals(0, usage.demand(new Vector3d()), EPSILON);
+        var limited = usage.limitDraw(rotation.transform(new Vector3d(2_400, 1_200, 0)), 100);
+        assertEquals(100, usage.demand(limited), EPSILON);
+        assertEquals(0, limited.distance(rotation.transform(new Vector3d(600, 300, 0))), EPSILON);
+    }
+
+    @Test
     public void attitudeErrorChoosesTheShortestRotation() {
         var target = new Quaterniond().rotateX(Math.toRadians(350));
         var error = AttitudeRateController.rotationError(new Quaterniond(), target);

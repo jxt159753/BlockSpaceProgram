@@ -12,6 +12,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.Port;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.PortLayout;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipRemoval;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipRemoveEvent.Source;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipServerConfig;
 import io.github.jxt159753.blockspaceprogram.client.ClientOrbitalState;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapClient;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalRegionClient;
@@ -85,12 +86,14 @@ public final class OrbitalNetworking {
         NeoForge.EVENT_BUS.addListener(OrbitalNetworking::afterServerTick);
         NeoForge.EVENT_BUS.addListener(OrbitalTimeWarp::register);
         NeoForge.EVENT_BUS.addListener(ShipOrbitCommands::register);
+        NeoForge.EVENT_BUS.addListener(RemoteControlSession::registerCommands);
         ShipRemoval.setOrbitalCleanup((server, ship) -> OrbitalSavedData.get(server).remove(ship));
         if (ModList.get().isLoaded("sable")) {
             SableShipFlight.setOrbitClock(server -> OrbitalSavedData.get(server).orbitTicks());
             SableShipFlight.setOrbitalTargetResolver(OrbitalRendezvous::resolve);
             SableShipFlight.setSunlightResolver(OrbitalSunlight::forFlight);
             SableShipFlight.setProbeControlRequest(RemoteControlSession::startFromHull);
+            SableShipFlight.setRemotePilotReturn(RemoteControlSession::returnFromWreck);
             NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onDimensionChange);
         }
     }
@@ -259,11 +262,13 @@ public final class OrbitalNetworking {
 
     private static void onStarted(ServerStartedEvent event) {
         var server = event.getServer();
-        for (var body : OrbitalSavedData.get(server).system().bodies()) {
+        var data = OrbitalSavedData.get(server);
+        for (var body : data.system().bodies()) {
             if (server.getLevel(ResourceKey.create(Registries.DIMENSION, body.dimension())) == null) {
                 LOGGER.warn("Celestial body {} has no loaded dimension {}", body.id(), body.dimension());
             }
         }
+        data.removeExpiredDebris(server.overworld().getGameTime(), ShipServerConfig.debrisLifetimeTicks());
         OrbitalTimeWarp.restoreOnReopen(server);
     }
 
@@ -290,6 +295,10 @@ public final class OrbitalNetworking {
     private static void afterServerTick(ServerTickEvent.Post event) {
         var server = event.getServer();
         OrbitalSavedData data = OrbitalSavedData.get(server);
+        long gameTime = server.overworld().getGameTime();
+        if (gameTime % OrbitalSavedData.TICKS_PER_SECOND == 0) {
+            data.removeExpiredDebris(gameTime, ShipServerConfig.debrisLifetimeTicks());
+        }
         var warp = data.timeWarp();
         warp.checkSession(server);
         boolean sable = ModList.get().isLoaded("sable");

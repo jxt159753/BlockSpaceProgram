@@ -17,11 +17,6 @@ final class ElectricalPower {
         return new Allocation(generation >= control, controlDraw, scale);
     }
 
-    static double wheelDemand(double ratedPower, double pitch, double yaw, double roll) {
-        double peak = Math.max(Math.abs(pitch), Math.max(Math.abs(yaw), Math.abs(roll)));
-        return ratedPower * Math.min(1, peak);
-    }
-
     /** Fill or drain each battery by the same fraction of its free space or remaining charge. */
     static void balance(double[] stored, double[] capacity, double change) {
         if (change == 0) {

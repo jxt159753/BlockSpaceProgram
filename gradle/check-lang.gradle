@@ -16,6 +16,11 @@ abstract class CheckLang extends DefaultTask {
     @PathSensitive(PathSensitivity.RELATIVE)
     abstract DirectoryProperty getLanguageDirectory()
 
+    @InputDirectory
+    @Optional
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract DirectoryProperty getBaselineLanguageDirectory()
+
     @TaskAction
     void checkLanguages() {
         Map<String, File> files = new TreeMap<>()
@@ -32,6 +37,8 @@ abstract class CheckLang extends DefaultTask {
         }
 
         Map<String, Set<Integer>> english = readLanguage(ENGLISH, files[ENGLISH])
+        File baselineDir = baselineLanguageDirectory.orNull?.asFile
+        Set<String> baselineEnglish = baselineDir == null ? null : readBaselineKeys(ENGLISH, new File(baselineDir, ENGLISH))
         List<String> errors = []
         files.remove(ENGLISH)
         for (Map.Entry<String, File> entry : files.entrySet()) {
@@ -39,11 +46,10 @@ abstract class CheckLang extends DefaultTask {
             Map<String, Set<Integer>> translations = readLanguage(name, entry.value)
             Set<String> missing = english.keySet() - translations.keySet()
             if (!missing.empty) {
-                String message = "${name}: missing keys from ${ENGLISH}: ${missing.join(', ')}"
                 if (name == SIMPLIFIED_CHINESE) {
-                    errors.add(message)
+                    errors.add("${name}: missing keys from ${ENGLISH}: ${missing.join(', ')}")
                 } else {
-                    logger.warn(message)
+                    reportMissingKeys(name, missing, baselineDir, baselineEnglish)
                 }
             }
 
@@ -59,6 +65,38 @@ abstract class CheckLang extends DefaultTask {
 
         if (!errors.empty) {
             throw new GradleException(errors.join(System.lineSeparator()))
+        }
+    }
+
+    private void reportMissingKeys(String name, Set<String> missing, File baselineDir, Set<String> baselineEnglish) {
+        logger.warn("${name}: missing keys from ${ENGLISH}: ${missing.size()} (run ./gradlew checkLang --rerun --info for the full list)")
+        logger.info("${name}: missing keys from ${ENGLISH}\n  ${missing.join('\n  ')}")
+        if (baselineEnglish == null) {
+            return
+        }
+
+        File previous = new File(baselineDir, name)
+        Set<String> previousMissing = [] as Set
+        if (previous.isFile()) {
+            Set<String> previousKeys = readBaselineKeys(name, previous)
+            if (previousKeys == null) {
+                return
+            }
+            previousMissing = baselineEnglish - previousKeys
+        }
+
+        Set<String> newlyMissing = missing - previousMissing
+        if (!newlyMissing.empty) {
+            logger.warn("${name}: newly missing keys (${newlyMissing.size()}): ${newlyMissing.join(', ')}")
+        }
+    }
+
+    private Set<String> readBaselineKeys(String name, File file) {
+        try {
+            return readLanguage(name, file).keySet()
+        } catch (GradleException error) {
+            logger.info("Cannot compare ${name} against the language baseline. ${error.message}")
+            return null
         }
     }
 
@@ -147,10 +185,12 @@ abstract class CheckLang extends DefaultTask {
     }
 }
 
+def projectDirectory = layout.projectDirectory
 def checkLang = tasks.register('checkLang', CheckLang) {
     group = 'verification'
     description = 'Checks language file syntax, translation keys, and placeholder arguments.'
-    languageDirectory.set(layout.projectDirectory.dir('src/main/resources/assets/blockspaceprogram/lang'))
+    languageDirectory.set(projectDirectory.dir('src/main/resources/assets/blockspaceprogram/lang'))
+    baselineLanguageDirectory.set(providers.gradleProperty('checkLangBaselineDir').map { projectDirectory.dir(it) })
     // Allow Gradle to skip unchanged inputs for this verification task without output files.
     outputs.upToDateWhen { true }
 }
