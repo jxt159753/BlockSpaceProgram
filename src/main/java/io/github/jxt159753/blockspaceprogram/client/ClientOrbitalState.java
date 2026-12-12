@@ -161,6 +161,10 @@ public final class ClientOrbitalState {
             return burns;
         }
 
+        List<Burn> pendingBurns() {
+            return burns.stream().filter(burn -> !completed(burn)).toList();
+        }
+
         void setBurns(List<Burn> next, @Nullable Burn previous, @Nullable Burn replacement) {
             if (previous != null && automatic.remove(previous) && replacement != null) {
                 automatic.add(replacement);
