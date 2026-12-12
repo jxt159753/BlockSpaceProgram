@@ -160,7 +160,7 @@ Closes #<编号>
 
 ### 可选依赖
 
-- Sable 类型只在专门的类中引用，例如 `SableShipFlight`、`ShipCollisionBody` 和 `SableShipRendering`。其他代码先用 `ModList.get().isLoaded("sable")` 判断，再调用这些类。用 `git grep -nF dev.ryanhcode.sable -- src/main/java` 核对引用点。
+- Sable 类型只在专门的类中引用，例如 `SableShipFlight`、`SableShipJoints`、`ShipCollisionBody` 和 `SableShipRendering`。其他代码先用 `ModList.get().isLoaded("sable")` 判断，再调用这些类。用 `git grep -nF dev.ryanhcode.sable -- src/main/java` 核对引用点。
 - 注入 Sable 内部类的 mixin 用 `@Pseudo` 按类名指定目标，不引用 Sable 的类。目前只有 `HandoffPlotVisibilityMixin`，在替身期间隐藏真实船体的子层级（#326）。新增这类 mixin 前，先在 issue 中说明为什么不能用 Sable 的公开接口。
 - 其他模组的联动放在 `compat/<模组 ID>` 包中，入口同样用 `isLoaded` 守住，不拆成单独的 JAR。已接入 CC:Tweaked（#42、#44）、Iris（#51、#52）、FTB Teams（#21、#69）、Exotic Worlds（#165）和 Distant Horizons（#298、#319）。AE2（#529）已决定，待实现。 [供电接口](docs/architecture/propulsion.md#地面供电与喷气背包充电)
 - 包结构表中的包不能引用 `compat`。联动的实现由主类在 `isLoaded` 判断后接入。例如 `facility` 定义解析等级归属的接口，装了 FTB Teams 时，主类把它换成 `compat/ftbteams` 中的实现。

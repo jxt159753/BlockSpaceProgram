@@ -114,6 +114,8 @@ public final class AssembledShipEntity extends Entity {
             AssembledShipEntity.class, EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<CompoundTag> ENGINE_SETTINGS = SynchedEntityData.defineId(
             AssembledShipEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    private static final EntityDataAccessor<CompoundTag> JOINT_PLOTS = SynchedEntityData.defineId(
+            AssembledShipEntity.class, EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<Integer> CONTROL_REFERENCE = SynchedEntityData.defineId(
             AssembledShipEntity.class, EntityDataSerializers.INT);
     private static final String MANEUVER_THROTTLE = "maneuver_throttle";
@@ -127,6 +129,8 @@ public final class AssembledShipEntity extends Entity {
     private SableShipFlight flight;
     @Nullable
     private UUID bodyId;
+    private CompoundTag savedJoints = new CompoundTag();
+    @Nullable private int[] rigidSegments;
     private ShipPropellantData savedPropellant = ShipPropellantData.EMPTY;
     private ShipDockingState docking = ShipDockingState.EMPTY;
     @Nullable private CompoundTag engineSettingsTag;
@@ -165,6 +169,7 @@ public final class AssembledShipEntity extends Entity {
         builder.define(ENGINES_ON, true);
         builder.define(IGNITED_NODES, new CompoundTag());
         builder.define(ENGINE_SETTINGS, new CompoundTag());
+        builder.define(JOINT_PLOTS, new CompoundTag());
         builder.define(CONTROL_REFERENCE, ShipControlReference.PILOT_SEAT);
     }
 
@@ -500,6 +505,8 @@ public final class AssembledShipEntity extends Entity {
         this.flight = flight;
         triedFlight = true;
         bodyId = flight.bodyId();
+        entityData.set(JOINT_PLOTS, flight.jointPlotIds());
+        savedJoints = new CompoundTag();
         savedPropellant = ShipPropellantData.EMPTY;
         if (!flight.isDebris()) {
             debrisSince = -1;
@@ -510,6 +517,27 @@ public final class AssembledShipEntity extends Entity {
         entityData.set(SEAT, flight.seat().toVector3f());
         setDamagedParts(flight.damagedParts());
         flight.syncStatus(true);
+    }
+
+    CompoundTag savedJoints() {
+        return savedJoints;
+    }
+
+    public int rigidSegment(int node) {
+        if (node < 0 || entityData.get(JOINT_PLOTS).isEmpty()) return 0;
+        if (rigidSegments == null) {
+            var layout = design();
+            if (layout == null) return 0;
+            rigidSegments = ShipJoints.segmentIndices(layout);
+        }
+        return node < rigidSegments.length ? rigidSegments[node] : 0;
+    }
+
+    @Nullable
+    public UUID jointPlotId(int segment) {
+        var plots = entityData.get(JOINT_PLOTS);
+        var key = Integer.toString(segment);
+        return plots.hasUUID(key) ? plots.getUUID(key) : null;
     }
 
     public boolean isFlyingShip() {
@@ -983,6 +1011,7 @@ public final class AssembledShipEntity extends Entity {
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
         if (BLUEPRINT.equals(key)) {
+            rigidSegments = null;
             seats = entityData.get(BLUEPRINT).getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
                     .copyTag().getCompound(SEATS);
             var design = design();
@@ -1154,7 +1183,7 @@ public final class AssembledShipEntity extends Entity {
             flight.removeWithStandingPlayers();
         } else {
             if (bodyId != null && level() instanceof ServerLevel level && ModList.get().isLoaded("sable")) {
-                SableShipFlight.discardSavedBody(level, bodyId, getUUID());
+                SableShipJoints.discardSaved(level, getUUID(), bodyId, savedJoints);
             }
             discard();
         }
@@ -1165,7 +1194,11 @@ public final class AssembledShipEntity extends Entity {
         var design = design();
         var seat = assignedSeat(passenger);
         if (seat.id() != 0 && design != null && seat.existsIn(design)) {
-            return ShipFlightState.seat(design, seat);
+            var point = ShipFlightState.seat(design, seat);
+            if (rigidSegment(seat.node()) != 0 && ModList.get().isLoaded("sable")) {
+                return SableShipJoints.attachment(this, seat.node(), point);
+            }
+            return point;
         }
         return new Vec3(entityData.get(SEAT));
     }
@@ -1326,7 +1359,12 @@ public final class AssembledShipEntity extends Entity {
         if (seat == null && reference == ShipControlReference.PILOT_SEAT) {
             seat = closestAvailableSeat(null);
         }
-        return ShipControlReference.rotation(layout, reference, seat);
+        var rotation = ShipControlReference.rotation(layout, reference, seat);
+        int node = reference == ShipControlReference.PILOT_SEAT && seat != null ? seat.node() : reference;
+        if (rigidSegment(node) != 0 && ModList.get().isLoaded("sable")) {
+            SableShipJoints.rotateControls(this, node, rotation);
+        }
+        return rotation;
     }
 
     boolean canPilotFrom(ShipSeat seat) {
@@ -1426,7 +1464,7 @@ public final class AssembledShipEntity extends Entity {
         if (level() instanceof ServerLevel server) {
             if (design() == null) {
                 if (bodyId != null && ModList.get().isLoaded("sable")) {
-                    SableShipFlight.discardSavedBody(server, bodyId, getUUID());
+                    SableShipJoints.discardSaved(server, getUUID(), bodyId, savedJoints);
                 }
                 discard();
                 return;
@@ -1524,6 +1562,7 @@ public final class AssembledShipEntity extends Entity {
         }
         if (tag.hasUUID("FlightBody")) {
             bodyId = tag.getUUID("FlightBody");
+            savedJoints = tag.getCompound("FlightJoints");
             savedPropellant = ShipPropellantData.read(tag, source);
             milestones = ShipMilestoneProgress.read(tag);
             entityData.set(FLYING, true);
@@ -1568,6 +1607,8 @@ public final class AssembledShipEntity extends Entity {
         }
         if (bodyId != null) {
             tag.putUUID("FlightBody", bodyId);
+            var joints = flight == null ? savedJoints : flight.saveJoints();
+            if (!joints.isEmpty()) tag.put("FlightJoints", joints);
             (flight == null ? savedPropellant : flight.savePropellant()).write(tag);
             engineSettings().write(tag);
             milestones.write(tag);

@@ -6,6 +6,7 @@ import dev.ryanhcode.sable.mixinterface.clip_overwrite.ClipContextExtension;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntPredicate;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -32,7 +33,15 @@ final class ShipLandingGear {
     private boolean grounded;
 
     ShipLandingGear(ShipDesign design) {
-        legs = ShipLandingLeg.mounts(design).stream().map(Leg::new).toList();
+        this(design, node -> true);
+    }
+
+    ShipLandingGear(ShipDesign design, IntPredicate includes) {
+        legs = ShipLandingLeg.mounts(design).stream().filter(mount -> includes.test(mount.node())).map(Leg::new).toList();
+    }
+
+    boolean hasLegs() {
+        return !legs.isEmpty();
     }
 
     boolean grounded() {

@@ -36,7 +36,10 @@ final class ShipFlightState {
     private static final double MASSLESS_FRAGMENT_DRY_MASS = 0.01;
     private final ShipDesign design;
     private final List<Engine> engines = new ArrayList<>();
-    private final List<ShipRcs.Thruster> rcsThrusters;
+    private List<ShipRcs.Thruster> rcsThrusters;
+    @Nullable private JointDynamics dynamics;
+    private List<Engine> restEngines;
+    private List<ShipRcs.Thruster> restThrusters;
     private final BitSet firingEngines = new BitSet();
     private final double[] rcsOpenings;
     private final List<Tank> tanks = new ArrayList<>();
@@ -497,6 +500,44 @@ final class ShipFlightState {
         return docked;
     }
 
+    void setDynamics(JointDynamics current) {
+        if (dynamics == current) return;
+        if (dynamics == null) {
+            restEngines = List.copyOf(engines);
+            restThrusters = rcsThrusters;
+        }
+        dynamics = current;
+        for (int i = 0; i < restEngines.size(); i++) {
+            var engine = restEngines.get(i);
+            var frame = current.frame(engine.key.node());
+            var point = frame.point(engine.point);
+            var direction = frame.rotation().transform(engine.direction, new Vector3d());
+            engines.set(i, new Engine(engine.key, engine.group, engine.spec, direction, point,
+                    point.cross(direction, new Vector3d()), engine.lateral));
+        }
+        rcsThrusters = restThrusters.stream().map(jet -> {
+            var frame = current.frame(jet.part());
+            var point = frame.point(jet.point());
+            var direction = frame.rotation().transform(jet.direction(), new Vector3d());
+            return new ShipRcs.Thruster(jet.index(), jet.part(), jet.group(), point, direction,
+                    point.cross(direction, new Vector3d()), jet.thrust(), jet.fuelFlow(), jet.electricPower());
+        }).toList();
+        lastRcsRequest = null;
+    }
+
+    private void distributeWheelImpulse(Vector3dc impulse) {
+        if (dynamics == null || impulse.lengthSquared() == 0) return;
+        double total = wheelTorque();
+        if (total <= 0) return;
+        double seatTorque = ShipServerConfig.COMMAND_POD_WHEEL_TORQUE.get();
+        for (int i = 0; i < partWheelTorque.length; i++) {
+            if (!isDamaged(i)) {
+                double torque = partWheelTorque[i] + (seatedNodes.get(i) ? seatTorque : 0);
+                if (torque > 0) dynamics.load(i).torque(impulse, torque / total);
+            }
+        }
+    }
+
     double wheelTorque() {
         double torque = ShipServerConfig.COMMAND_POD_WHEEL_TORQUE.get() * ShipNodeBits.workingCount(seatedNodes, damagedParts);
         for (int i = 0; i < partWheelTorque.length; i++) {
@@ -581,6 +622,17 @@ final class ShipFlightState {
         }
     }
 
+    void forwardDamage(ShipFlightState target, List<Integer> members) {
+        if (target == this) return;
+        for (int part = pendingDamage.nextSetBit(0); part >= 0; part = pendingDamage.nextSetBit(part + 1)) {
+            int node = members.get(part);
+            var impact = pendingImpacts[part];
+            if (impact == null) target.pendingDamage.set(node);
+            else target.recordImpact(node, impact.point(), impact.excess());
+        }
+        applyDamage();
+    }
+
     void recordPenetration(ShipImpact.Penetration penetration) {
         for (int part = penetrationTargets.nextSetBit(0); part >= 0; part = penetrationTargets.nextSetBit(part + 1)) {
             if (pendingDamage.get(part)) {
@@ -629,6 +681,10 @@ final class ShipFlightState {
     }
 
     record DamagedNode(int index, double remainingFuel, @Nullable Vector3dc impactPoint) {}
+
+    ShipDesign layout() {
+        return design;
+    }
 
     AeroProjection aerodynamics() {
         return aerodynamics;
@@ -958,11 +1014,14 @@ final class ShipFlightState {
                 double magnitude = jet.thrust() * opening * duration;
                 rcsImpulse.fma(magnitude, jet.direction());
                 rcsMoment.fma(magnitude, jet.moment());
+                if (dynamics != null) dynamics.load(jet.part()).add(jet.direction(), jet.moment(), magnitude);
                 rcsOpenings[jet.index()] += opening * (duration / seconds);
             }
             for (var side : command.deflections()) {
                 sideImpulse.fma(duration, side.force());
-                sideMoment.fma(duration, side.point().cross(side.force(), new Vector3d()));
+                var torque = side.point().cross(side.force(), new Vector3d());
+                sideMoment.fma(duration, torque);
+                if (dynamics != null) dynamics.load(side.part()).add(side.force(), torque, duration);
             }
             wheelImpulse.fma(duration, command.wheelTorque());
             drawn += supply.demand() * duration;
@@ -984,6 +1043,7 @@ final class ShipFlightState {
         }
         demand = drawn / seconds;
         var depletion = fuelDepleted || electricDepleted ? new Depletion(fuelDepleted, electricDepleted) : Depletion.NONE;
+        distributeWheelImpulse(wheelImpulse);
         return new Burn(impulse, moment, rcsImpulse, rcsMoment, wheelImpulse, sideImpulse, sideMoment, depletion);
     }
 
@@ -1010,6 +1070,7 @@ final class ShipFlightState {
                 double magnitude = engine.spec.performance().thrust() * output * seconds;
                 impulse.fma(magnitude, engine.direction);
                 moment.fma(magnitude, engine.moment);
+                if (dynamics != null) dynamics.load(engine.key.node()).add(engine.direction, engine.moment, magnitude);
                 firingEngines.set(index);
             }
         }
@@ -1045,7 +1106,7 @@ final class ShipFlightState {
         }
     }
 
-    void commitFuelMass(ShipCollisionBody body) {
+    void commitFuelMass(SableShipJoints joints) {
         if (!fuelMassDirty) {
             return;
         }
@@ -1053,16 +1114,23 @@ final class ShipFlightState {
         for (Tank tank : tanks) {
             double change = fuel[tank.part] - committedFuel[tank.part];
             if (change > 0) {
-                applyFuelMassChange(tank, body, change);
+                applyFuelMassChange(tank, joints.body(tank.part), change);
             }
         }
         for (Tank tank : tanks) {
             double change = fuel[tank.part] - committedFuel[tank.part];
             if (change < 0) {
-                applyFuelMassChange(tank, body, change);
+                applyFuelMassChange(tank, joints.body(tank.part), change);
             }
         }
-        body.subLevel().updateMergedMassData(0);
+        for (var section : joints.sections()) {
+            section.body().subLevel().updateMergedMassData(0);
+            for (int i = 0; i < section.members().size(); i++) {
+                // The local thermal model needs current propellant, while the ship owns all fuel transfers.
+                section.state().fuel[i] = fuel[section.members().get(i)];
+            }
+        }
+        joints.invalidateMass();
         fuelMassDirty = false;
     }
 

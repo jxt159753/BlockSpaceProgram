@@ -65,14 +65,16 @@ final class SableSolarPanelRenderer {
         var visuals = visuals(ship, design, partialTick);
         var plot = Sable.HELPER.getContainingClient(ship);
         if (plot != null && !visuals.wings.isEmpty()) {
-            var pose = plot.renderPose(partialTick);
-            var origin = ship.getPosition(partialTick);
             var damage = ship.damagedParts();
             var vertices = buffers.getBuffer(SolarPanelModel.SOLID);
             for (var wing : visuals.wings) {
-                var root = pose.transformPosition(origin.add(wing.panel.root().relative(wing.panel.facing(), 0.125)));
+                var root = SableShipRendering.world(ship, wing.panel.node(), partialTick,
+                        wing.panel.root().relative(wing.panel.facing(), 0.125));
                 int wingLight = SableShipRendering.partLight(ship.level(), BlockPos.containing(root), light);
+                stack.pushPose();
+                SableShipRendering.transform(ship, wing.panel.node(), partialTick, stack);
                 wing.render(visuals.broken, damage, time, stack, vertices, wingLight);
+                stack.popPose();
             }
         }
     }
