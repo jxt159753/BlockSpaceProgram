@@ -20,6 +20,8 @@ final class JointMotion {
     private double requestedRpm;
     private double ramp;
     private boolean locked;
+    // A paused motor keeps requesting power so it can resume without another command.
+    private boolean unpowered;
 
     JointMotion(ShipJoint joint) {
         profile = joint.performance();
@@ -44,7 +46,7 @@ final class JointMotion {
     }
 
     ShipJoints.Reading reading(int number) {
-        return new ShipJoints.Reading(number, position, target, speed, requestedRpm, moving(), locked);
+        return new ShipJoints.Reading(number, position, target, speed, requestedRpm, !unpowered && moving(), locked);
     }
 
     boolean setSpeed(double value) {
@@ -100,7 +102,8 @@ final class JointMotion {
 
     /** Rapier takes an angle in radians, not an absolute winding number. */
     double advance(double seconds) {
-        if (seconds == 0 && moving()) {
+        unpowered = seconds == 0 && moving();
+        if (unpowered) {
             setPoint = position;
             return units(position);
         }
