@@ -558,7 +558,7 @@ final class OrbitalMapScene implements AutoCloseable {
     }
 
     private static boolean expired(Data data, Burn burn, double now) {
-        return !data.armed() && burn.seconds() < now;
+        return !data.armed() && burn.seconds() < now || data.plan() != null && data.plan().completed(burn);
     }
 
     @Nullable
