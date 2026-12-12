@@ -1,0 +1,24 @@
+Station 16000 wire=194035 saved=37511 mergeMs=11.763248 saveMs=28.79961 loadMs=45.630458
+Station 16000 spawnMs=6619.824969 bounds=AABB[-128.0, -62.0, -62.0] -> [128.0, 63.0, 63.0]
+Station 16000 ticks=800 avgMs=45.86634782875 medianMs=33.692062 p95Ms=83.57979 maxMs=1340.185603
+Station 16000 discardMs=0.454483
+Station 32000 wire=386035 saved=66169 mergeMs=61.888049 saveMs=207.545145 loadMs=101.1967
+Station 32000 spawnMs=5607.497488 bounds=AABB[-128.0, -62.0, -62.0] -> [128.0, 63.0, 63.0]
+Station 32000 ticks=800 avgMs=36.189398887500005 medianMs=29.804778 p95Ms=74.428807 maxMs=551.845555
+Station 32000 discardMs=0.218924
+Station 64000 wire=770035 saved=124876 mergeMs=54.217213 saveMs=396.973509 loadMs=110.085071
+Station 64000 spawnMs=5814.647054 bounds=AABB[-128.0, -62.0, -110.0] -> [128.0, 63.0, 111.0]
+Station 64000 interrupted at tick 709
+Station 64000 discardMs=0.215399
+Station 64000 wire=770035 saved=124876 mergeMs=31.701076 saveMs=150.022098 loadMs=51.712665
+Station 64000 spawnMs=5141.1048 bounds=AABB[-128.0, -62.0, -110.0] -> [128.0, 63.0, 111.0]
+Station 64000 ticks=800 avgMs=42.088194252499996 medianMs=35.283104 p95Ms=80.181115 maxMs=703.929113
+Station 64000 discardMs=0.169571
+Station 32000 wire=386035 saved=66169 mergeMs=15.372898 saveMs=177.842834 loadMs=73.280938
+Station 32000 spawnMs=2079.402729 bounds=AABB[-128.0, -62.0, -62.0] -> [128.0, 63.0, 63.0]
+Station 32000 ticks=1300 avgMs=25.95925631923077 medianMs=11.871383 p95Ms=56.744229 maxMs=984.027003
+Station 32000 discardMs=0.246815
+Station 64000 wire=770035 saved=124876 mergeMs=3.588622 saveMs=242.659296 loadMs=21.970352
+Station 64000 spawnMs=1493.724737 bounds=AABB[-128.0, -62.0, -110.0] -> [128.0, 63.0, 111.0]
+Station 64000 ticks=800 avgMs=20.91589998 medianMs=9.618958 p95Ms=54.749451 maxMs=603.261534
+Station 64000 discardMs=0.216681

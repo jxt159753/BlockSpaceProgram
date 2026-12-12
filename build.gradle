@@ -205,3 +205,7 @@ if (providers.gradleProperty('padFueling').isPresent()) {
 if (providers.gradleProperty('planetMaterials').isPresent()) {
     apply from: 'experiments/planet-materials/planet-materials.gradle'
 }
+
+if (providers.gradleProperty('stationScale').isPresent()) {
+    apply from: 'experiments/station-scale/station-scale.gradle'
+}
