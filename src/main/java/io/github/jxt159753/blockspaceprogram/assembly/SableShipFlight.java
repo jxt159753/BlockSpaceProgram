@@ -146,8 +146,8 @@ public final class SableShipFlight implements ShipFlightControl {
     private ShipFlightState state;
     @Nullable private ShipDesign overBudgetClosure;
     private final ShipFlightControls controls;
-    private final ShipLandingGear landingGear;
-    private final ShipGridFins gridFins;
+    private ShipLandingGear landingGear;
+    private ShipGridFins gridFins;
     private final Flights flights;
     private final List<PartImpact> partImpacts = new ArrayList<>();
     @Nullable private UnaryOperator<Vec3> orbitalGravity;
@@ -242,6 +242,7 @@ public final class SableShipFlight implements ShipFlightControl {
         });
         NeoForge.EVENT_BUS.addListener(ShipDockingCommands::register);
         SableHullInteractions.register();
+        SableOrbitalEdits.register();
         NeoForge.EVENT_BUS.addListener((ForgeSablePrePhysicsTickEvent event) -> {
             var physics = event.getPhysicsSystem();
             var flights = LEVELS.get(physics.getLevel());
@@ -559,7 +560,8 @@ public final class SableShipFlight implements ShipFlightControl {
 
     static boolean hasHullAt(ServerLevel level, BlockPos pos) {
         var flights = LEVELS.get(level);
-        var flight = flights == null ? null : flights.plots.get(Sable.HELPER.getContaining(level, pos));
+        if (flights == null || flights.plots.isEmpty()) return false;
+        var flight = flights.plots.get(Sable.HELPER.getContaining(level, pos));
         return flight != null && flight.isActive() && !flight.state.hull().isEmpty();
     }
 
@@ -669,7 +671,12 @@ public final class SableShipFlight implements ShipFlightControl {
         }
     }
 
+    void cancelEdits() {
+        SableOrbitalEdits.cancel(ship);
+    }
+
     void detach() {
+        cancelEdits();
         setRemoteTicket(false);
         clearWrenchCarry();
         if (softCapture != null) {
@@ -792,6 +799,75 @@ public final class SableShipFlight implements ShipFlightControl {
         }
         var motion = motion();
         return stationary(motion);
+    }
+
+    OrbitalEditRules.Failure editFailure() {
+        if (!isActive() || ship.activeFlight() != this || isDebris() || ship.isBenchmark() || disassembling
+                || restoring || outOfWorld || isWrenchCarried() || flights.frozenForWarp || stagePending()) {
+            return OrbitalEditRules.Failure.UNAVAILABLE;
+        }
+        return OrbitalEditRules.flight(isInSpace() && orbitalGravity != null, isLandedAndStationary(),
+                motion().angularVelocity().length(), thrust > 0 || !state.firingEngines().isEmpty(),
+                jointReadings().stream().anyMatch(ShipJoints.Reading::moving), softCapture != null);
+    }
+
+    @Nullable
+    ShipCollisionBody editBody(BlockPos hit) {
+        var section = joints.find(Sable.HELPER.getContaining(ship.level(), hit));
+        return section != null && section.state().hull().containsKey(hit.subtract(section.body().plotOrigin()))
+                ? section.body() : null;
+    }
+
+    ShipFlightState editState() {
+        return state;
+    }
+
+    private static ShipCollisionBody.HullLayout collision(ShipFlightState physical) {
+        return new ShipCollisionBody.HullLayout(physical.cells(), SmoothTankHulls.plotBlocks(physical.layout(), physical.hull()),
+                physical.airMass());
+    }
+
+    /** Prepare all replacement systems before touching a live plot. Preserve joints, pilots, tickets and control. */
+    void applyHullEdit(ShipFlightState updated, int node, long version) {
+        var original = state;
+        var layout = updated.layout();
+        var previousVersion = ship.editVersion(node);
+        int segment = ship.rigidSegment(node);
+        var old = joints.sections().get(segment);
+        var replacement = joints.editedSection(segment, updated);
+        var before = collision(old.state());
+        var after = collision(replacement.state());
+        var oldFins = gridFins;
+        var fins = new ShipGridFins(layout, gridFins.deployed());
+        fins.inheritEdited(gridFins);
+        try {
+            old.body().editHull(before.blocks(), after, () -> {
+                // Committed fuel can differ from the mass at construction. Reconstruct only when rolling back.
+                var restored = original.withGraph(original.layout(), original.stage(), ship.dockingState());
+                return collision(joints.editedSection(segment, restored).state());
+            }, () -> {
+                state = updated;
+                gridFins = fins;
+                joints.sections().set(segment, replacement);
+                joints.invalidateMass();
+                landingGear = joints.sections().getFirst().gear();
+                ship.applyHullEdit(layout, node, version);
+                refreshSolarPower(ship.level().getGameTime());
+                syncStatus(true);
+                ship.clearInvalidControlReference();
+            });
+        } catch (RuntimeException error) {
+            if (state == updated) {
+                state = original;
+                gridFins = oldFins;
+                joints.sections().set(segment, old);
+                joints.invalidateMass();
+                landingGear = joints.sections().getFirst().gear();
+                ship.applyHullEdit(original.layout(), node, previousVersion);
+                syncStatus(true);
+            }
+            throw error;
+        }
     }
 
     public static void freezeOrbitalPhysics(ServerLevel level, boolean freeze) {
@@ -1156,6 +1232,7 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     public void removeForOrbit() {
+        cancelEdits();
         ship.getSelfAndPassengers().filter(entity -> !(entity instanceof Player)).toList().reversed().forEach(Entity::discard);
         removeBodyNow();
     }
@@ -1430,6 +1507,7 @@ public final class SableShipFlight implements ShipFlightControl {
         BlockPos origin = BlockPos.containing(worldPoint(Vec3.ZERO).add(0.5, 0.5, 0.5));
         var design = ship.design();
         BitSet damaged = state.damagedParts();
+        cancelEdits();
         disassembling = true;
         try {
             var placementRejection = ShipDisassembly.place(player, design, damaged, origin, rotation,
@@ -3073,6 +3151,8 @@ public final class SableShipFlight implements ShipFlightControl {
                     if (plan == null) {
                         continue;
                     }
+                    cancelEdits();
+                    incoming.flight.cancelEdits();
                     if (soft) {
                         new SoftCapture(primary, incoming, first.port(), second.port(), contact, frame, wrapping).start();
                     } else {
@@ -3273,6 +3353,7 @@ public final class SableShipFlight implements ShipFlightControl {
         if (isWrenchCarried() || index < 0 || index >= layout.links().size() || !layout.links().get(index).docking()) {
             return false;
         }
+        cancelEdits();
         var cuts = Set.of(index);
         var components = layout.components(cuts);
         var link = layout.links().get(index);
@@ -3285,6 +3366,7 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     private void updateGraph(ShipDesign updated, int stage, ShipDockingState docking) {
+        cancelEdits();
         state = state.withGraph(updated, stage, docking);
         ship.setFlightDesign(updated);
         ship.setDockingState(docking);
@@ -3298,6 +3380,7 @@ public final class SableShipFlight implements ShipFlightControl {
         if (stage >= design.stageCount() || body.subLevel().isRemoved()) {
             return null;
         }
+        cancelEdits();
         Set<Integer> cuts = new HashSet<>();
         Vec3 separation = Vec3.ZERO;
         for (int index = 0; index < design.links().size(); index++) {

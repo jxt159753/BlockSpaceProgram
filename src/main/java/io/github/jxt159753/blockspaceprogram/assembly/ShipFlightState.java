@@ -456,11 +456,35 @@ final class ShipFlightState {
     }
 
     ShipFlightState withGraph(ShipDesign design, int stage, ShipDockingState docking) {
-        var updated = new ShipFlightState(design, savePropellant(), damagedParts, stage, docking, landingLegs.retracted(), engineSettings);
+        return withGraph(design, stage, docking, -1);
+    }
+
+    // Match by the mounted device, not by its ordinal: inserting a wing may shift all later wings.
+    static <T> int[] previousMounts(List<T> before, List<T> after) {
+        var indices = HashMap.<T, Integer>newHashMap(before.size());
+        for (int i = 0; i < before.size(); i++) indices.put(before.get(i), i);
+        return after.stream().mapToInt(mount -> indices.getOrDefault(mount, -1)).toArray();
+    }
+
+    ShipFlightState withGraph(ShipDesign design, int stage, ShipDockingState docking, int edited) {
+        var settings = engineSettings;
+        if (edited >= 0) {
+            settings = settings.editNode(edited, previousMounts(this.design.nodes().get(edited).engines(),
+                    design.nodes().get(edited).engines()));
+        }
+        var updated = new ShipFlightState(design, savePropellant(), damagedParts, stage, docking, landingLegs.retracted(), settings);
         updated.fuelTransfer.inherit(fuelTransfer.order());
         for (int index = 0; index < fuel.length; index++) {
-            updated.parachutes.copyNode(parachutes, index, index);
             updated.reentry.copyNode(reentry, index, index);
+            if (index == edited) {
+                var before = this.design.nodes().get(index);
+                var after = design.nodes().get(index);
+                updated.parachutes.editNode(parachutes, index, previousMounts(before.parachutes(), after.parachutes()));
+                updated.landingLegs.editNode(landingLegs, index, previousMounts(before.landingLegs(), after.landingLegs()));
+                updated.solarPanels.editNode(solarPanels, index, previousMounts(before.solarPanels(), after.solarPanels()));
+                continue;
+            }
+            updated.parachutes.copyNode(parachutes, index, index);
             updated.landingLegs.copyProgress(landingLegs, index, index);
             updated.solarPanels.copyNode(solarPanels, index, index);
         }
@@ -738,6 +762,14 @@ final class ShipFlightState {
                     index, true, isDamaged(index), engineSettings, dynamics == null ? null : dynamics.frame(index).rotation());
         }
         return propulsion.build(mass, groupFuel, remainingElectric()).estimate(Double.POSITIVE_INFINITY).deltaV();
+    }
+
+    double nodeFuel(int node) {
+        return fuel[node];
+    }
+
+    double nodeElectric(int node) {
+        return electric[node];
     }
 
     double remainingFuel() {

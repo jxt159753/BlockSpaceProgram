@@ -65,6 +65,11 @@
     },
     {
       "type": "patchouli:text",
+      "title": "Orbital building",
+      "text": "With Sable, owners, teammates and operators can edit a ship in local orbital physics or after landing.$(br2)Stop thrust, joint motion and soft capture. Slow rotation below 0.05 rad/s. Use a block on the hull or mine one. Gold outlines mark pending placements. Stay close until confirmed."
+    },
+    {
+      "type": "patchouli:text",
       "title": "Wiki",
       "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9)Piloting a ship (Simplified Chinese)$(/l)"
     }

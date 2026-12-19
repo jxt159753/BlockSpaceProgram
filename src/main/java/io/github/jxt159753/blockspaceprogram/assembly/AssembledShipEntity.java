@@ -66,6 +66,8 @@ public final class AssembledShipEntity extends Entity {
     private static final int NO_SAVED_STAGE = -2;
     private static final String DOCKING = BlockSpaceProgram.MOD_ID + ":docking";
     private static final String SEATS = BlockSpaceProgram.MOD_ID + ":seats";
+    private static final String EDIT_VERSIONS = BlockSpaceProgram.MOD_ID + ":edit_versions";
+    private long[] editVersions = new long[0];
     private static final String LAST_SEAT = BlockSpaceProgram.MOD_ID + ":last_seat";
     private static final String DAMAGE = "DamagedParts";
     private static final String SAVED_CONTROL_REFERENCE = "ControlReference";
@@ -243,12 +245,39 @@ public final class AssembledShipEntity extends Entity {
         entityData.set(BLUEPRINT, stack.copyWithCount(1));
     }
 
+    long editVersion(int node) {
+        return node >= 0 && node < editVersions.length ? editVersions[node] : 0;
+    }
+
+    Set<ServerPlayer> observers() {
+        return Set.copyOf(jointObservers);
+    }
+
+    /** Late trackers get this complete stack. Existing trackers get a node patch, not a dirty BLUEPRINT. */
+    void applyHullEdit(ShipDesign layout, int node, long version) {
+        var versions = Arrays.copyOf(editVersions, layout.nodes().size());
+        versions[node] = version;
+        var stack = entityData.get(BLUEPRINT);
+        stack.remove(BlockSpaceProgram.SHIP_DESIGN);
+        stack.set(BlockSpaceProgram.FLIGHT_LAYOUT, layout);
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, data -> data.putLongArray(EDIT_VERSIONS, versions));
+        onSyncedDataUpdated(BLUEPRINT);
+    }
+
+    void resendBlueprint(ServerPlayer player) {
+        var value = SynchedEntityData.DataValue.create(BLUEPRINT, entityData.get(BLUEPRINT));
+        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket(getId(), List.of(value)));
+    }
+
     void setFlightDesign(ShipDesign layout) {
         var stack = new ItemStack(BlockSpaceProgram.SHIP_BLUEPRINT.get());
         stack.set(BlockSpaceProgram.FLIGHT_LAYOUT, layout);
-        if (!seats.isEmpty()) {
-            CustomData.update(DataComponents.CUSTOM_DATA, stack, data -> data.put(SEATS, seats.copy()));
-        }
+        var versions = new long[layout.nodes().size()];
+        Arrays.fill(versions, random.nextLong() >>> 2);
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, data -> {
+            if (!seats.isEmpty()) data.put(SEATS, seats.copy());
+            data.putLongArray(EDIT_VERSIONS, versions);
+        });
         setBlueprint(stack);
     }
 
@@ -589,6 +618,12 @@ public final class AssembledShipEntity extends Entity {
         var plots = entityData.get(JOINT_PLOTS);
         var key = Integer.toString(segment);
         return plots.hasUUID(key) ? plots.getUUID(key) : null;
+    }
+
+    public int jointOriginY(int segment, int fallback) {
+        var plots = entityData.get(JOINT_PLOTS);
+        var name = "OriginY" + segment;
+        return plots.contains(name) ? plots.getInt(name) : fallback;
     }
 
     public boolean isFlyingShip() {
@@ -968,10 +1003,14 @@ public final class AssembledShipEntity extends Entity {
         return entityData.get(ENGINES_ON);
     }
 
+    void setPropellant(double fuel, double electric) {
+        entityData.set(FUEL, (float) fuel);
+        entityData.set(ELECTRIC, Double.doubleToLongBits(electric));
+    }
+
     void setFlightStatus(float fuel, double electric, int stage, boolean rcsEnabled, ShipFlightControl.AttitudeMode mode) {
         entityData.set(THROTTLE, (int) Math.round(100 * flightControls.throttle()));
-        entityData.set(FUEL, fuel);
-        entityData.set(ELECTRIC, Double.doubleToLongBits(electric));
+        setPropellant(fuel, electric);
         entityData.set(ACTIVE_STAGE, stage);
         boolean normalOrRadial = mode.tracksNormalOrRadial();
         // Clients that only know the original modes read HOLD from the base field.
@@ -1079,8 +1118,9 @@ public final class AssembledShipEntity extends Entity {
         super.onSyncedDataUpdated(key);
         if (BLUEPRINT.equals(key)) {
             rigidSegments = null;
-            seats = entityData.get(BLUEPRINT).getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
-                    .copyTag().getCompound(SEATS);
+            var data = entityData.get(BLUEPRINT).getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+            seats = data.getCompound(SEATS);
+            editVersions = data.getLongArray(EDIT_VERSIONS);
             var design = design();
             localRenderBounds = design == null ? null : design.bounds();
             reapplyPosition();
@@ -1663,6 +1703,7 @@ public final class AssembledShipEntity extends Entity {
 
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
+        if (flight != null) flight.cancelEdits();
         if (!transferringBlueprint) {
             tag.put("Blueprint", entityData.get(BLUEPRINT).saveOptional(registryAccess()));
         }

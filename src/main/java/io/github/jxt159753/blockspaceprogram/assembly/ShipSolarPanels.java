@@ -42,6 +42,17 @@ final class ShipSolarPanels {
         }
     }
 
+    void editNode(ShipSolarPanels source, int node, int[] previous) {
+        for (int i = 0; i < previous.length; i++) {
+            if (previous[i] < 0) continue;
+            int from = source.offsets[node] + previous[i];
+            int to = offsets[node] + i;
+            deployed.set(node, source.deployed.get(node));
+            progress[to] = source.progress[from];
+            broken.set(to, source.broken.get(from));
+        }
+    }
+
     void copyNode(ShipSolarPanels source, int from, int to) {
         invalidatePower();
         int start = offsets[to];

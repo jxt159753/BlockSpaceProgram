@@ -65,6 +65,11 @@
     },
     {
       "type": "patchouli:text",
+      "title": "在轨建造",
+      "text": "装有 Sable 时，船主、同队玩家和管理员可以在轨道局部物理区或着陆停稳后改装船体。$(br2)关掉发动机，等角速度低于 0.05 rad/s，关节与对接吸附停下。手持方块右击船体，或用工具挖掘。金色线框表示待确认。等约 1 秒，成功才扣方块。"
+    },
+    {
+      "type": "patchouli:text",
       "title": "维基",
       "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9)驾驶飞船$(/l)"
     }

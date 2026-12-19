@@ -58,6 +58,15 @@ public final class ShipGridFins {
         return deployment.deployed();
     }
 
+    void inheritEdited(ShipGridFins source) {
+        if (mounts.isEmpty()) return;
+        deployment.copyFrom(source.deployment);
+        int[] previous = ShipFlightState.previousMounts(source.mounts, mounts);
+        for (int i = 0; i < previous.length; i++) {
+            if (previous[i] >= 0) phases[i] = source.phases[previous[i]];
+        }
+    }
+
     void inherit(ShipGridFins source, int offset) {
         if (source.mounts.isEmpty()) return;
         if (offset == 0) deployment.copyFrom(source.deployment);
