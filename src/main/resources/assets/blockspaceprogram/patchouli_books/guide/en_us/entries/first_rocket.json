@@ -24,13 +24,13 @@
       "type": "patchouli:crafting",
       "anchor": "tank",
       "recipe": "blockspaceprogram:fuel_tank",
-      "text": "Craft once for 4 $(l:first_rocket#tank)$(bold)Fuel Tanks$(/l)$(reset)."
+      "text": "Mine Raw Titanium near Y 0 on the home world with a stone pickaxe and smelt it into ingots. Craft once for 4 $(l:first_rocket#tank)$(bold)Fuel Tanks$(/l)$(reset)."
     },
     {
       "type": "patchouli:crafting",
       "anchor": "chamber",
       "recipe": "blockspaceprogram:combustion_chamber",
-      "text": "Make 1 $(l:first_rocket#chamber)$(bold)Combustion Chamber$(/l)$(reset)."
+      "text": "Set aside one more Titanium Ingot to make 1 $(l:first_rocket#chamber)$(bold)Combustion Chamber$(/l)$(reset)."
     },
     {
       "type": "patchouli:crafting",

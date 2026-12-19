@@ -44,4 +44,7 @@
 - 母星的平均太阳日保持 1,200 s，惯性自转周期为 1,200 × T ÷ (T + 1,200)，T 为公转周期。生成轨道时设定本初子午线，使历元时的平黄经与原版 `dayTime` 对齐。`dayTime` 照常每刻加 1，天空中的太阳按恒星的真实方向画。
 - 天空、地图、太阳圆盘和太阳能板的阳光方向都由恒星的位置计算，先减去参考点的位置再转成浮点数。太阳能板的光强见[电力](propulsion.md#电力)。
 - 本模组自带两颗行星，霜棱 `blockspaceprogram:rime` 和烁岩 `blockspaceprogram:cinder`，参数见 #664。行星上不放矿。
-- 每个天体的生物群系都有标签 `#blockspaceprogram:bodies/<路径>`，整合包按它放置天体独有的矿物。本模组只用 biome modifier 在母星生成钛矿（#456、#663）。天体材料的档位规则写在 `docs/` 中，由整合包遵守。
+
+## 天体材料
+
+母星和卫星的生物群系分别有 `#blockspaceprogram:bodies/overworld` 和 `#blockspaceprogram:bodies/moon` 标签。本模组只在母星用 biome modifier 生成钛矿（#456、#663）。整合包按天体标签布矿，遵守[材料和配方的档位规则](../celestial-bodies.md#天体材料与钛矿)。

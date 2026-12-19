@@ -27,6 +27,8 @@
     "blockspaceprogram:fuel_tank",
     "blockspaceprogram:nose_cone",
     "blockspaceprogram:separator_tank",
-    "blockspaceprogram:storage_tank"
+    "blockspaceprogram:storage_tank",
+    "blockspaceprogram:titanium_ore",
+    "blockspaceprogram:deepslate_titanium_ore"
   ]
 }

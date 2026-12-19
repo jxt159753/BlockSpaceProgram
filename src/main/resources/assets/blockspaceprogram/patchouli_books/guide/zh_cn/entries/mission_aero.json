@@ -18,7 +18,7 @@
       "type": "patchouli:crafting",
       "recipe": "blockspaceprogram:fairing_base",
       "anchor": "fairing_base",
-      "text": "整流罩从底座开始包住上方的载荷。"
+      "text": "备好铁锭和钛锭来做底座。整流罩从底座开始包住上方的载荷。"
     },
     {
       "type": "patchouli:text",
