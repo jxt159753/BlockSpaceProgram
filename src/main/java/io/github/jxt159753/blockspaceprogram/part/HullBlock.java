@@ -10,8 +10,11 @@ public record HullBlock(BlockPos pos, BlockState state) {
     public HullBlock {
         pos = pos.immutable();
     }
+
     public static boolean canCapture(BlockGetter level, BlockPos pos, BlockState state) {
-        return !state.hasBlockEntity() && state.getFluidState().isEmpty() && state.getDestroySpeed(level, pos) >= 0
+        // The hatch tile only renders the blades. Its entire persistent state is in the block state.
+        return (!state.hasBlockEntity() || state.getBlock() instanceof IrisHatchBlock)
+                && state.getFluidState().isEmpty() && state.getDestroySpeed(level, pos) >= 0
                 && state.getBlock().asItem() instanceof BlockItem item && item.getBlock() == state.getBlock();
     }
 }
