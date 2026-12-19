@@ -296,7 +296,8 @@ public final class AssemblyNetworking {
             buffer.writeDouble(material.dragCoefficient());
             buffer.writeDouble(material.fuelDensity());
         }, buffer -> new TankMaterial(buffer.readVarInt(), new ShellMaterial(buffer.readDouble(), buffer.readDouble(),
-                buffer.readDouble(), buffer.readDouble(), buffer.readDouble())));
+                buffer.readDouble(), buffer.readDouble(), buffer.readDouble(),
+                ShellMaterial.get(ShellMaterial.Kind.TANK).impactResistance())));
 
         @Override
         public Type<TankMaterial> type() {
@@ -710,7 +711,7 @@ public final class AssemblyNetworking {
         }
 
         private static boolean hasStageAssignment(ShipDesign.Node node) {
-            return node.shell() == null || EnvelopeFairings.isLobe(node) || NoseConeAssembly.isNose(node);
+            return node.shell() == null || EnvelopeFairings.isLobe(node) || MarkerShellAssembly.hasCells(node);
         }
 
         @Nullable
@@ -812,7 +813,7 @@ public final class AssemblyNetworking {
         // NBT charges Java objects and field names as well as the bytes sent for each face.
         private static final StreamCodec<RegistryFriendlyByteBuf, List<AssemblyDiagnostic>> DIAGNOSTICS_CODEC =
                 ByteBufCodecs.fromCodecWithRegistries(AssemblyDiagnostic.LIST_CODEC,
-                        () -> NbtAccounter.create(512L * NoseConeAssembly.MAX_HIGHLIGHTS));
+                        () -> NbtAccounter.create(512L * MarkerShellAssembly.MAX_HIGHLIGHTS));
         public State(int container, int revision, ShipDesign design, String message, int count,
                 @Nullable Component notice, double seaLevelDensity, double surfaceGravity, Map<BlockPos, Axis> fairingSeams,
                 Map<Integer, Interstage.Status> interstages) {

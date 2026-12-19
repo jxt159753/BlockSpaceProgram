@@ -3,12 +3,13 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 import io.github.jxt159753.blockspaceprogram.assembly.AeroProjection.Grid;
 import io.github.jxt159753.blockspaceprogram.assembly.AeroProjection.Side;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
-import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.ProfileProjection;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Point;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Quad;
+import io.github.jxt159753.blockspaceprogram.part.ShellMarkerBlock;
 import java.util.List;
 import java.util.function.IntPredicate;
+import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -55,11 +56,16 @@ final class ShipAerodynamics {
     }
 
     private static void addProfile(Grid grid, ShipDesign.Node node, int index, List<Quad> mesh, double axisOffset, double drag) {
-        ProfileProjection.rasterize(mesh, point -> {
+        UnaryOperator<Point> transform = point -> {
             var transformed = node.point(new Vec3(point.x() + axisOffset, point.y(), point.z() + axisOffset));
             return new Point(transformed.x, transformed.y, transformed.z);
-        }, (axis, positive, depth, u, v) ->
-                grid.addFace(AeroProjection.Side.of(axis, positive ? 1 : -1), depth, u, v, 1, index, drag));
+        };
+        ProfileProjection.FaceConsumer consumer = (axis, positive, depth, u, v) ->
+                grid.addFace(Side.of(axis, positive ? 1 : -1), depth, u, v, 1, index, drag);
+        ProfileProjection.rasterize(mesh, transform, consumer);
+        if (MarkerShellAssembly.isShield(node)) {
+            ProfileProjection.shieldFace(node.shell().profile().radius(), transform, consumer);
+        }
     }
 
     static BlockPos shipQuarter(ShipDesign.Node node, BlockPos modelPoint) {
@@ -69,7 +75,7 @@ final class ShipAerodynamics {
     private static void addHull(Grid grid, ShipDesign.Node node, int index) {
         var origin = node.hullOrigin();
         node.hull().forEach((pos, material) -> {
-            if (!NoseConeBlock.isMarker(material.state())) {
+            if (!ShellMarkerBlock.isMarker(material.state())) {
                 BlockPos corner = origin.offset(pos);
                 grid.addBlock(corner.getX(), corner.getY(), corner.getZ(), 1, index,
                         BlockPartProperties.get(material.state()).dragCoefficient());

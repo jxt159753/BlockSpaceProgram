@@ -119,11 +119,6 @@
       "mass": 20.0,
       "heat_resistance": 800.0,
       "impact_resistance": 6.0
-    },
-    "blockspaceprogram:heat_shield": {
-      "mass": 350.0,
-      "heat_resistance": 1600.0,
-      "impact_resistance": 10.0
     }
   }
 }

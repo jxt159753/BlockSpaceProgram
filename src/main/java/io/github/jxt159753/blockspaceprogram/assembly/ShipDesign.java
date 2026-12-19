@@ -593,7 +593,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
     }
 
     public boolean isSaveableBlueprint() {
-        return hasBlueprintLayout() && NoseConeAssembly.obstructionDiagnostics(this).isEmpty();
+        return hasBlueprintLayout() && MarkerShellAssembly.obstructionDiagnostics(this).isEmpty();
     }
 
     boolean hasBlueprintLayout() {

@@ -25,6 +25,33 @@ public final class ProfileProjection {
         }
     }
 
+    /**
+     * A heat shield's windward footprint also covers a square deck's corners. Its remaining five
+     * views are left untouched. Ship part poses map each local axis onto a signed grid axis.
+     */
+    public static void shieldFace(double radius, UnaryOperator<Point> transform, FaceConsumer consumer) {
+        var tip = transform.apply(new Point(0, 0, 0));
+        var top = transform.apply(new Point(0, 1, 0));
+        double half = CELLS_PER_METRE * radius;
+        for (int axis = 0; axis < 3; axis++) {
+            double depth = coordinate(tip, axis);
+            double outward = depth - coordinate(top, axis);
+            if (Math.abs(outward) < EPSILON) {
+                continue;
+            }
+            double u = coordinate(tip, (axis + 1) % 3), v = coordinate(tip, (axis + 2) % 3);
+            int firstU = firstCell(u - half), lastU = lastCell(u + half);
+            int firstV = firstCell(v - half), lastV = lastCell(v + half);
+            int face = outward > 0 ? (int) Math.ceil(depth - EPSILON) : (int) Math.floor(depth + EPSILON);
+            for (int i = firstU; i <= lastU; i++) {
+                for (int j = firstV; j <= lastV; j++) {
+                    consumer.face(axis, outward > 0, face, i, j);
+                }
+            }
+            return;
+        }
+    }
+
     private static void triangle(int axis, Point a, Point b, Point c, FaceConsumer consumer) {
         int u = (axis + 1) % 3, v = (axis + 2) % 3;
         double au = coordinate(a, u), av = coordinate(a, v);

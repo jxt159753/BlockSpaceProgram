@@ -7,9 +7,9 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.HullBlock;
-import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartSummary;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
+import io.github.jxt159753.blockspaceprogram.part.ShellMarkerBlock;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
@@ -353,7 +353,7 @@ public final class HullRegion {
     }
 
     private static BlockState visibleState(BlockState state) {
-        return NoseConeBlock.visibleState(ConnectedHullBlock.visibleState(state));
+        return ShellMarkerBlock.visibleState(ConnectedHullBlock.visibleState(state));
     }
 
     private record Storage(List<Material> palette, LongList positions, IntList indices, Optional<PartSummary> summary) {

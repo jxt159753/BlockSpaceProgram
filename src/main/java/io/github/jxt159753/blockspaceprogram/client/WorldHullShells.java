@@ -50,7 +50,7 @@ public final class WorldHullShells {
     private static @Nullable WorldHullRegions forLevel(@Nullable ClientLevel level) {
         if (snapshot.level() != level) {
             if (regions != null) {
-                regions.noses.close();
+                regions.markers.close();
             }
             regions = level == null ? null : new WorldHullRegions(level);
             snapshot = new Snapshot(level, Visibility.EMPTY);
@@ -97,12 +97,12 @@ public final class WorldHullShells {
 
     static void reloadMeshes() {
         if (regions != null) {
-            regions.noses.reloadMeshes();
+            regions.markers.reloadMeshes();
         }
     }
 
     static Set<BlockPos> noseCells(ClientLevel level, BlockPos pos) {
-        return regions != null && regions.level == level ? regions.noses.cells(pos) : Set.of(pos);
+        return regions != null && regions.level == level ? regions.markers.cells(pos) : Set.of(pos);
     }
 
     @SubscribeEvent
@@ -115,9 +115,11 @@ public final class WorldHullShells {
         }
         boolean smoothTanks = ShipClientConfig.WORLD_TANK_SHELLS.get();
         boolean fitNoses = ShipClientConfig.WORLD_NOSE_SHELLS.get();
-        var changed = cache.advance(smoothTanks || fitNoses ? BlockSpaceProgram.maxHullBlocks() : 0, smoothTanks, fitNoses);
+        boolean fitShields = ShipClientConfig.WORLD_HEAT_SHIELDS.get();
+        boolean fitMarkers = fitNoses || fitShields;
+        var changed = cache.advance(smoothTanks || fitMarkers ? BlockSpaceProgram.maxHullBlocks() : 0, smoothTanks, fitMarkers);
         cache.rings.publish(game.levelRenderer);
-        cache.noses.advance(fitNoses);
+        cache.markers.advance(fitNoses, fitShields);
         if (!changed.isEmpty()) {
             immediateRebuilds = changed;
             snapshot = new Snapshot(cache.level, cache.visibility());
@@ -167,7 +169,7 @@ public final class WorldHullShells {
         if (drawn) {
             buffers.endBatch(Sheets.cutoutBlockSheet());
         }
-        regions.noses.draw(poses, camera, frustum, shadow);
+        regions.markers.draw(poses, camera, frustum, shadow);
     }
 
     private record Snapshot(@Nullable ClientLevel level, Visibility visibility) {}

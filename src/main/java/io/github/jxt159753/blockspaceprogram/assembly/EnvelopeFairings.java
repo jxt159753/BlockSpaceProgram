@@ -67,7 +67,7 @@ final class EnvelopeFairings {
                 if (report) {
                     var path = HullAssembly.shortestBypass(partition, position.above(), position);
                     error = new AssemblyDiagnostic(Severity.ERROR, message("same_section"), path.stream()
-                            .limit(NoseConeAssembly.MAX_HIGHLIGHTS).map(cell -> cell.subtract(origin)).toList(),
+                            .limit(MarkerShellAssembly.MAX_HIGHLIGHTS).map(cell -> cell.subtract(origin)).toList(),
                             List.of(new CutFace(id, Direction.UP)));
                 }
             } else if (joint == null) {
@@ -201,7 +201,7 @@ final class EnvelopeFairings {
                 }
             }
         }
-        return cells.stream().sorted().limit(NoseConeAssembly.MAX_HIGHLIGHTS).toList();
+        return cells.stream().sorted().limit(MarkerShellAssembly.MAX_HIGHLIGHTS).toList();
     }
 
     private static AssemblyDiagnostic bypass(ShipDesign design, List<Branch> tree, int support) {

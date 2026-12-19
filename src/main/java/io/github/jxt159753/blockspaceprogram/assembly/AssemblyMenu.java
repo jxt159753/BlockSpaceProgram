@@ -294,12 +294,12 @@ public final class AssemblyMenu extends AbstractContainerMenu {
             editor = new AssemblyDraft.Editor(AssemblyHullEditor.Settings.fromBlueprint(hullGrid()), editor.diagnostics());
         }
         if (editor.layoutError() != null) {
-            var preview = NoseConeAssembly.withUnsupportedPreviews(design, hullGrid().blocks());
+            var preview = MarkerShellAssembly.withUnsupportedPreviews(design, hullGrid().blocks());
             if (preview != design && AssemblyEditChecks.layout(preview, player.registryAccess()) == null) {
                 design = preview;
             }
         }
-        editor = editor.withCurrentNoseObstructions(design);
+        editor = editor.withCurrentShellObstructions(design);
         hullGrid().faceConnected();
         refreshTableOptions();
         if (draft.loadFailed()) {
@@ -516,7 +516,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         ShipDesign before = design;
         var beforeEditor = editor;
         design = result.design();
-        editor = editor.withCurrentNoseObstructions(design);
+        editor = editor.withCurrentShellObstructions(design);
         recordEdit(player, before, beforeEditor, "place");
         if (blocked) {
             var warning = Component.translatable("assembly.blockspaceprogram." + ExhaustWarning.MESSAGE);
@@ -671,7 +671,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
                     if (anchor != null && !hullGrid().contains(anchor)) {
                         design = ShipDesign.EMPTY;
                     }
-                    editor = design.nodes().isEmpty() ? AssemblyDraft.Editor.EMPTY : editor.withCurrentNoseObstructions(design);
+                    editor = design.nodes().isEmpty() ? AssemblyDraft.Editor.EMPTY : editor.withCurrentShellObstructions(design);
                     refreshTableOptions();
                 }
             }
@@ -699,7 +699,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
                     var change = payload.action() == Action.UNDO ? history.undo() : history.redo();
                     if (change != null) {
                         design = change.patch().apply(design);
-                        editor = change.editor().withCurrentNoseObstructions(design);
+                        editor = change.editor().withCurrentShellObstructions(design);
                         pendingPatch = change.patch();
                         refreshTableOptions();
                         saveDraft(player);

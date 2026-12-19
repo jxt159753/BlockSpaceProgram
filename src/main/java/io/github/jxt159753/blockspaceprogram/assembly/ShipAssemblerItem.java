@@ -87,7 +87,7 @@ public final class ShipAssemblerItem extends Item {
                 }
                 return InteractionResult.sidedSuccess(level.isClientSide);
             }
-            if (NoseConeBlock.isVisible(state)) {
+            if (NoseConeBlock.isVisibleNose(state)) {
                 if (context.getPlayer() instanceof ServerPlayer player && !isHullEditLocked(level, pos)) {
                     useOnNose(player, pos, state, settings);
                 }
@@ -138,7 +138,7 @@ public final class ShipAssemblerItem extends Item {
     private static void useOnNose(ServerPlayer player, BlockPos pos, BlockState state, ShipWrenchSettings settings) {
         var level = player.serverLevel();
         switch (settings.mode()) {
-            case VIEW -> player.displayClientMessage(NoseConeAssembly.inspect(level, pos, state), true);
+            case VIEW -> player.displayClientMessage(MarkerShellAssembly.inspect(level, pos, state), true);
             case SHAPE -> cycleNoseStyle(player, pos, state);
             case PAINT -> ConnectedHullBlock.edit(level, player, Map.of(pos, state), NoseConeBlock.COLOR, settings.color());
             default -> {}

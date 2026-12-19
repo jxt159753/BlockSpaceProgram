@@ -21,13 +21,23 @@
     {
       "type": "patchouli:text",
       "anchor": "capsule",
-      "title": "制作返回舱",
-      "text": "在分离器上放$(l:first_orbit#capsule)$(bold)隔热罩$(/l)$(reset)。分离后它是返回舱露出的底面。"
+      "title": "垫高一格",
+      "text": "在第二个分离接口上垫一块泥土，给隔热罩留一格位置。"
     },
     {
       "type": "patchouli:text",
       "title": "安装返回伞",
-      "text": "把降落伞装在隔热罩上。伞包应位于罩面上方。"
+      "text": "把降落伞放在泥土上。伞包应在分离接口正上方两格。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "拆掉垫块",
+      "text": "挖掉泥土。伞包和分离接口之间空出一格。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "安装隔热罩",
+      "text": "从侧面瞄准伞包底面，拿着$(bold)隔热罩$(reset)按 $(k:key.use)。深色罩面朝下，分离后保护返回舱。"
     },
     {
       "type": "patchouli:text",
@@ -37,7 +47,7 @@
     {
       "type": "patchouli:text",
       "title": "核对组装预览",
-      "text": "用扳手的「组装」模式按 $(k:key.use)。预览应有 25 个方块、3 个船体节点、满油 1,651 kg、燃料 800 kg。"
+      "text": "用扳手的「组装」模式按 $(k:key.use)。检查 25 个方块、3 个船体节点和 800 kg 燃料。开启自动级间段时，满油约 1,356 kg。"
     },
     {
       "type": "patchouli:text",

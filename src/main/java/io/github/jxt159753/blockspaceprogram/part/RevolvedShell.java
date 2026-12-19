@@ -61,6 +61,9 @@ public record RevolvedShell(Kind kind, RevolvedProfile profile, double mass, dou
         } else if (shell.fairingStyle().isPresent()) {
             return DataResult.error(() -> "Fairing style on a different shell kind");
         }
+        if (shell.kind() == Kind.HEAT_SHIELD && !HeatShieldProfile.valid(shell.profile())) {
+            return DataResult.error(() -> "Invalid heat shield profile");
+        }
         if (shell.kind() != Kind.INTERSTAGE && shell.color().isPresent()) {
             return DataResult.error(() -> "Interstage color on a different shell kind");
         }

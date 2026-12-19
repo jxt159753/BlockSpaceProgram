@@ -51,7 +51,7 @@
     {
       "type": "patchouli:text",
       "title": "Separate the capsule",
-      "text": "Press $(k:key.jump) once. Stage 3 drops the engine section. The $(l:first_orbit#capsule)$(bold)heat shield$(/l)$(reset), chute and seat stay together."
+      "text": "Press $(k:key.jump) once. Stage 3 drops the engine section. The 1 m $(l:first_orbit#capsule)$(bold)heat shield$(/l)$(reset), chute and seat stay together. They weigh about 80.54 kg in all."
     },
     {
       "type": "patchouli:text",
@@ -77,7 +77,7 @@
     {
       "type": "patchouli:text",
       "title": "Check touchdown",
-      "text": "Watch vertical speed. On level ground the example capsule slowed below 4 m/s before touchdown. Check that the damage count stays at zero."
+      "text": "Watch vertical speed. Aim for less than 4 m/s down before touchdown on level ground. Check for zero damage once the capsule settles."
     },
     {
       "type": "patchouli:text",

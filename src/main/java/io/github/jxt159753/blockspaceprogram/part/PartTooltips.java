@@ -51,6 +51,10 @@ public final class PartTooltips {
     }
 
     public static void appendBlockStats(BlockState state, List<Component> tooltip) {
+        // Marker values describe the invisible block. The fitted shell owns the flight properties.
+        if (ShellMarkerBlock.isMarker(state)) {
+            return;
+        }
         var properties = BlockPartProperties.get(state);
         var defaults = BlockPartProperties.DEFAULT;
         addStat(tooltip, "mass", properties.mass(), defaults.mass(), "kg");
