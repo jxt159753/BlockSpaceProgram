@@ -197,6 +197,12 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
         }
     }
 
+    ShipDesign replaceHull(int index, Node replacement) {
+        var changed = new ArrayList<>(nodes);
+        changed.set(index, replacement);
+        return new ShipDesign(changed, links, stageCount);
+    }
+
     public double fullMass() {
         return nodes.stream()
                 .mapToDouble(node -> node.dryMass() + StagePerformance.fuelCapacity(node))
@@ -266,7 +272,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
                 new Node(part.orElse(null), pose, engine, parachute, hull.orElse(null), shell.orElse(null))))
                 .validate(node -> node.hasGeometry() ? DataResult.success(node)
                         : DataResult.error(() -> "A ship node needs one geometry type"));
-        private static final Codec<Node> CODEC = new Codec<>() {
+        static final Codec<Node> CODEC = new Codec<>() {
             @Override
             public <T> DataResult<Pair<Node, T>> decode(DynamicOps<T> ops, T input) {
                 var decoded = STORAGE.decode(ops, input);
@@ -330,6 +336,12 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
 
         Node withStages(int engine, int parachute) {
             return new Node(part, pose, engine, parachute, hull, shell);
+        }
+
+        Node withHull(HullRegion replacement) {
+            var types = replacement.summary().types();
+            return new Node(null, pose, types.contains(PartType.ENGINE) ? Math.max(0, engineStage) : -1,
+                    types.contains(PartType.PARACHUTE) ? Math.max(0, parachuteStage) : -1, replacement, null);
         }
 
         private boolean hasGeometry() {

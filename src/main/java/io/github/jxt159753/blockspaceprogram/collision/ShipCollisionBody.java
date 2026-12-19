@@ -18,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
@@ -257,14 +258,62 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
         }
         placeBlocks(positions, cells, hull);
         extras.forEach(pos -> setPlotBlock(pos, Blocks.AIR.defaultBlockState(), HULL_UPDATE_FLAGS));
+        applyMass(new HullLayout(cells, hull, airMass), origin, orientation, previousCenter, linear, angular);
+    }
+
+    public record HullLayout(Map<BlockPos, Cell> cells, Map<BlockPos, SolidBlock> blocks, List<AirMass> airMass) {}
+
+    /**
+     * The plot and rigid body must survive a live edit. Only rewrite changed states so that, for example,
+     * an open hatch elsewhere stays open. Rebuild mass from the current resource totals in both directions.
+     */
+    public void editHull(Map<BlockPos, SolidBlock> before, HullLayout after, Supplier<HullLayout> restore, Runnable publish) {
+        var changes = new LinkedHashMap<BlockPos, BlockState>();
+        after.blocks().forEach((pos, block) -> {
+            var old = before.get(pos);
+            if (old == null || old.state() != block.state()) changes.put(pos, block.state());
+        });
+        before.keySet().stream().filter(pos -> !after.blocks().containsKey(pos))
+                .forEach(pos -> changes.put(pos, Blocks.AIR.defaultBlockState()));
+        if (changes.isEmpty()) throw new IllegalArgumentException("Empty ship edit");
+        missingPlotChunks(changes.keySet()).forEach(subLevel.getPlot()::newEmptyChunk);
+        var previous = new LinkedHashMap<BlockPos, BlockState>();
+        for (var pos : changes.keySet()) {
+            var absolute = plotOrigin.offset(pos);
+            var state = plotChunk(absolute).getBlockState(absolute);
+            var expected = before.get(pos);
+            if (expected == null ? !state.isAir() : !state.is(expected.state().getBlock())) {
+                throw new IllegalStateException("Ship block no longer matches its layout at " + pos);
+            }
+            previous.put(pos, state);
+        }
+
+        var pose = subLevel.logicalPose();
+        var origin = pose.transformPosition(new Vector3d(plotOrigin.getX(), plotOrigin.getY(), plotOrigin.getZ()));
+        var orientation = new Quaterniond(pose.orientation());
+        var center = new Vector3d(pose.position());
+        var linear = pipeline().getLinearVelocity(subLevel, new Vector3d());
+        var angular = pipeline().getAngularVelocity(subLevel, new Vector3d());
+        try {
+            changes.forEach((pos, state) -> setPlotBlock(pos, state, HULL_UPDATE_FLAGS));
+            applyMass(after, origin, orientation, center, linear, angular);
+            publish.run();
+        } catch (RuntimeException error) {
+            previous.forEach((pos, state) -> setPlotBlock(pos, state, HULL_UPDATE_FLAGS));
+            applyMass(restore.get(), origin, orientation, center, linear, angular);
+            throw error;
+        }
+    }
+
+    private void applyMass(HullLayout layout, Vector3dc origin, Quaterniondc orientation, Vector3dc center,
+            Vector3dc linear, Vector3dc angular) {
         subLevel.buildMassTracker();
-        assignMass(cells, hull, airMass);
+        assignMass(layout.cells(), layout.blocks(), layout.airMass());
         positionFromOrigin(origin, orientation);
-        // Keep the velocity at every ship-local point when the center of mass moves.
-        var centerShift = subLevel.logicalPose().position().sub(previousCenter, new Vector3d());
-        linear.add(angular.cross(centerShift, new Vector3d()));
-        pipeline.resetVelocity(subLevel);
-        pipeline.addLinearAndAngularVelocity(subLevel, linear, angular);
+        var shift = subLevel.logicalPose().position().sub(center, new Vector3d());
+        var velocity = angular.cross(shift, new Vector3d()).add(linear);
+        pipeline().resetVelocity(subLevel);
+        pipeline().addLinearAndAngularVelocity(subLevel, velocity, new Vector3d(angular));
     }
 
     /** Restores the ship's mass after Sable builds its tracker from block defaults. */
@@ -279,7 +328,8 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
         airMass.forEach(mass -> changeAirMass(mass, 1));
         hull.forEach((pos, block) -> {
             BlockPos absolute = plotOrigin.offset(pos);
-            double difference = block.mass() - PhysicsBlockPropertyHelper.getMass(level, absolute, block.state());
+            var state = plotChunk(absolute).getBlockState(absolute);
+            double difference = block.mass() - PhysicsBlockPropertyHelper.getMass(level, absolute, state);
             if (difference != 0) {
                 changeHullBlockMass(pos, difference);
             }

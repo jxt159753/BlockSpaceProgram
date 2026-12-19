@@ -1,5 +1,7 @@
 # 停稳飞船上的局部编辑
 
+正式实现见 [#666](https://github.com/jxt159753/BlockSpaceProgram/issues/666)。当前构建已移除 `-PorbitalEdit` 开关。下文保留原始实验记录，复现时使用提交 `6ee29f75`。
+
 [设计决策 #585](https://github.com/jxt159753/BlockSpaceProgram/issues/585) 的服务器实验，基线 `73d040d4`。按维护者授权确定采用 A，允许直接编辑停稳飞船的单个节点。锁定分段、关节和接口，每节点每秒合批一次。服务端校验权限与库存，恢复自定义方块质量和惯量。B 还需要锚定、卸载和保存轨道世界方块，C 保留现有发射与对接。大站规模限制另见 [#586](https://github.com/jxt159753/BlockSpaceProgram/issues/586)。
 
 ## 实验范围

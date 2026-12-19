@@ -10,7 +10,9 @@ import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
 import io.github.jxt159753.blockspaceprogram.part.HeatShieldBlock;
 import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import io.github.jxt159753.blockspaceprogram.part.JointBlock;
+import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import io.github.jxt159753.blockspaceprogram.part.ShellMarkerBlock;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
@@ -42,6 +44,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -52,6 +55,95 @@ public final class AssemblyHullEditor {
             Rotation.COUNTERCLOCKWISE_90};
 
     private AssemblyHullEditor() {}
+
+    /**
+     * A live edit cannot move the origin, renumber nodes, or regenerate joins as a table edit can.
+     * Reuse the table capture on just that region, preserving every other node and its stage numbers.
+     * Both the authority and the delta receiver use positions relative to the edited node.
+     */
+    static @Nullable ShipDesign editFlightNode(ShipDesign design, int index, Map<BlockPos, BlockState> changes) {
+        var before = design.nodes().get(index);
+        var structure = HashMap.<BlockPos, BlockState>newHashMap(before.hull().size() + changes.size());
+        before.hull().forEachBlock(structure::put);
+        var markers = markerFits(structure);
+        boolean removing = false;
+        for (var entry : changes.entrySet()) {
+            if (entry.getValue().isAir()) {
+                if (structure.remove(entry.getKey()) == null) return null;
+                removing = true;
+            } else if (structure.putIfAbsent(entry.getKey(), entry.getValue()) != null) {
+                return null;
+            }
+        }
+        if (structure.isEmpty() || !markers.isEmpty() && !markers.equals(markerFits(structure))
+                || intersectsShell(design, before.hullOrigin(), changes)) return null;
+        // Existing separator or joint markers can create new cut planes even when the edit is ordinary stone.
+        if (structure.values().stream().anyMatch(state -> HullAssembly.cutNormal(state) != null)) {
+            var partition = HullAssembly.split(structure);
+            if (partition.regions().size() != 1 || partition.jointProblem() != null) return null;
+        } else if (removing) {
+            var cells = HashSet.<OrbitalEditRules.Cell>newHashSet(structure.size());
+            structure.keySet().forEach(pos -> cells.add(new OrbitalEditRules.Cell(pos.getX(), pos.getY(), pos.getZ())));
+            if (!OrbitalEditRules.connected(cells)) return null;
+        }
+
+        var diagnostics = new ArrayList<AssemblyDiagnostic>();
+        HullRegion hull;
+        try {
+            hull = HullRegion.capture(structure, BlockPos.ZERO, Vec3.atCenterOf(before.hull().firstBlock()), diagnostics);
+        } catch (ModularEngines.SharedNozzle | ModularEngines.InvalidChamberSquare | IllegalStateException error) {
+            return null;
+        }
+        if (AssemblyDiagnostic.firstError(diagnostics) != null) return null;
+        var updated = design.replaceHull(index, before.withHull(hull));
+        if (!updated.isValidLayout() || design.hasCommandNode() && !updated.hasCommandNode()
+                || !MarkerShellAssembly.obstructionDiagnostics(updated).isEmpty()) return null;
+        return updated;
+    }
+
+    // A marker's support is an ordinary block. Refitting to a different axis or diameter would
+    // also edit its separate shell node, which is outside the scope of this batch.
+    private static Map<BlockPos, NoseConeLayout.Fit> markerFits(Map<BlockPos, BlockState> blocks) {
+        var markers = new HashSet<BlockPos>();
+        blocks.forEach((pos, state) -> {
+            if (ShellMarkerBlock.isMarker(state)) markers.add(pos);
+        });
+        if (markers.isEmpty()) return Map.of();
+        var fits = new HashMap<BlockPos, NoseConeLayout.Fit>();
+        MarkerShellAssembly.fit(blocks, markers, HullAssembly.markerCuts(blocks))
+                .forEach((pos, match) -> fits.put(pos, match.fit()));
+        return fits;
+    }
+
+    /** Hollow shells have no Sable cells. Test each added cube in the shell's own frame. */
+    private static boolean intersectsShell(ShipDesign design, BlockPos origin, Map<BlockPos, BlockState> changes) {
+        for (var node : design.nodes()) {
+            var shell = node.shell();
+            if (shell == null || shell.kind() != ShellMaterial.Kind.INTERSTAGE && shell.kind() != ShellMaterial.Kind.FAIRING) {
+                continue;
+            }
+            var profile = shell.geometry();
+            var bounds = node.bounds();
+            for (var entry : changes.entrySet()) {
+                var pos = origin.offset(entry.getKey());
+                if (entry.getValue().isAir() || !bounds.intersects(new AABB(pos))) continue;
+                var center = node.pose().localPoint(Vec3.atCenterOf(pos));
+                var rings = profile.rings();
+                double low = Math.max(center.y - 0.5, rings.getFirst().y());
+                double high = Math.min(center.y + 0.5, rings.getLast().y());
+                if (low >= high) continue;
+                double bottom = profile.radiusAt(low), top = profile.radiusAt(high);
+                double min = Math.min(bottom, top), max = Math.max(bottom, top);
+                for (var ring : rings) {
+                    if (ring.y() < low || ring.y() > high) continue;
+                    min = Math.min(min, ring.radius());
+                    max = Math.max(max, ring.radius());
+                }
+                if (OrbitalEditRules.intersectsWall(center.x, center.z, min, max)) return true;
+            }
+        }
+        return false;
+    }
 
     public enum Operation { PLACE, REPLACE, REMOVE, ROTATE, SHAPE, PAINT, EXTRUDE }
 

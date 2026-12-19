@@ -135,6 +135,20 @@ final class SableShipJoints {
         }
     }
 
+    Section editedSection(int segment, ShipFlightState state) {
+        var design = state.layout();
+        var current = sections.get(segment);
+        var members = current.members();
+        var physical = state;
+        if (articulated()) {
+            var layout = design.subset(members, ShipJoints.activeLinks(design), BlockPos.ZERO);
+            physical = state.fragment(layout, members, ShipDesign.indices(design.nodes().size(), members),
+                    state.stage(), ShipDockingState.EMPTY);
+        }
+        var gear = new ShipLandingGear(design, node -> !articulated() || segments[node] == segment);
+        return new Section(current.body(), physical, members, gear);
+    }
+
     void invalidateMass() {
         massDirty = true;
     }
@@ -243,6 +257,7 @@ final class SableShipJoints {
         var ids = new CompoundTag();
         for (int i = 1; i < sections.size(); i++) {
             ids.putUUID(Integer.toString(i), sections.get(i).body().subLevel().getUniqueId());
+            ids.putInt("OriginY" + i, sections.get(i).body().plotOrigin().getY());
         }
         return ids;
     }

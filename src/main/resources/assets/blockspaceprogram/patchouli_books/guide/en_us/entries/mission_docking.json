@@ -124,6 +124,11 @@
     },
     {
       "type": "patchouli:text",
+      "title": "Refit a station",
+      "text": "Wait for docking to lock. Keep ports clear. Staging, docking or leaving local physics cancels pending changes.$(br2)Transfer excess fuel before removing a tank. Excess fuel and charge are lost when capacity shrinks. Replacing the tank restores only capacity."
+    },
+    {
+      "type": "patchouli:text",
       "title": "Wiki",
       "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AF%B9%E6%8E%A5%E4%B8%8E%E7%A9%BA%E9%97%B4%E7%AB%99#%E4%B8%8E%E6%97%A0%E4%BA%BA%E5%8D%AB%E6%98%9F%E4%BA%A4%E4%BC%9A)Rendezvous with the satellite (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AF%B9%E6%8E%A5%E4%B8%8E%E7%A9%BA%E9%97%B4%E7%AB%99#%E6%9C%80%E5%90%8E%E5%87%A0%E6%A0%BC)The final metres (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AF%B9%E6%8E%A5%E4%B8%8E%E7%A9%BA%E9%97%B4%E7%AB%99#%E5%AF%B9%E6%8E%A5%E5%90%8E%E5%8A%A0%E6%B2%B9)Transfer fuel (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AF%B9%E6%8E%A5%E4%B8%8E%E7%A9%BA%E9%97%B4%E7%AB%99#%E8%A7%A3%E5%BC%80%E5%92%8C%E5%86%8D%E6%AC%A1%E5%AF%B9%E6%8E%A5)Release the link (Simplified Chinese)$(/l)"
     }

@@ -44,6 +44,7 @@ public final class ShipServerConfig {
     public static final ModConfigSpec.BooleanValue ALLOW_REMOTE_CONTROL;
     static final int DEFAULT_MAX_HULL_BLOCKS = 8192;
     public static final ModConfigSpec.IntValue MAX_HULL_BLOCKS;
+    static final ModConfigSpec.DoubleValue ORBITAL_EDIT_BUDGET;
     static final ModConfigSpec.IntValue STORAGE_TANK_CAPACITY;
     static final ModConfigSpec.IntValue STORAGE_TANK_MAX_HEIGHT;
     static final int DEFAULT_MAX_JOINTS = 16;
@@ -152,6 +153,11 @@ public final class ShipServerConfig {
         builder.push("hull");
         MAX_HULL_BLOCKS = builder.comment("Maximum blocks in a connected hull, fuel tank group, or the square bounding a heat shield.")
                 .defineInRange("maxBlocks", DEFAULT_MAX_HULL_BLOCKS, 1, Integer.MAX_VALUE);
+        builder.pop();
+        builder.push("orbital_edit");
+        ORBITAL_EDIT_BUDGET = builder.comment("Milliseconds per server tick for committing ready hull edits.",
+                        "A single node batch is atomic and may take longer than this budget.")
+                .defineInRange("tick_budget_ms", 5.0, 0.1, 50.0);
         builder.pop();
         builder.push("storage_tank");
         STORAGE_TANK_CAPACITY = builder.comment("Ground fuel tank capacity per block, in millibuckets.")
