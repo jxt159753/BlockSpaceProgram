@@ -45,6 +45,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 ### 分支与提交
 
 - 从最新的 `main` 拉出 `codex/issue-<编号>-<英文短名>` 分支，一个 issue 对应一个分支和一个 PR。
+- 带 `0.5.0` 标签的 issue 改从最新的 `dev/0.5.0` 拉分支，PR 也以 `dev/0.5.0` 为目标。
 - 提交信息和 PR 标题用中文，以动词开头概括改动，例如「实现飞船分级分离与残骸管理」。
 - 不提交 `runs/`、`build/` 和 `.claude/settings.local.json`。
 
