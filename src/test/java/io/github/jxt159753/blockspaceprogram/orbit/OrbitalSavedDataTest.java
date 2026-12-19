@@ -34,8 +34,10 @@ import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.storage.DimensionDataStorage;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.loading.LoadingModList;
 import net.neoforged.neoforge.common.IOUtilities;
 import org.joml.Quaterniond;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Rule;
@@ -52,12 +54,19 @@ public class OrbitalSavedDataTest {
     @BeforeClass
     public static void detectGameVersion() {
         SharedConstants.tryDetectVersion();
+        LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
         Bootstrap.bootStrap();
     }
 
     @Before
     public void createDataDirectory() throws IOException {
         worldData.newFolder("data");
+    }
+
+    @After
+    public void finishBackgroundReadsBeforeDeletingTemporaryWorld() {
+        // NeoForge also schedules temporary-file cleanup when reading a saved-data file.
+        IOUtilities.waitUntilIOWorkerComplete();
     }
 
     @Test
