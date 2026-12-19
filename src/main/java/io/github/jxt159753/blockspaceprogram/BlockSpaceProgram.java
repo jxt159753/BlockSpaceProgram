@@ -55,6 +55,7 @@ import io.github.jxt159753.blockspaceprogram.part.JointBlock;
 import io.github.jxt159753.blockspaceprogram.part.JointPerformance;
 import io.github.jxt159753.blockspaceprogram.part.LandingLegBlock;
 import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
+import io.github.jxt159753.blockspaceprogram.part.HeatShieldBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeStyleNetworking;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeStyles;
@@ -265,8 +266,9 @@ public final class BlockSpaceProgram {
     public static final DeferredBlock<RcsQuadBlock> RCS_QUAD = BLOCKS.registerBlock(
             "rcs_quad", RcsQuadBlock::new,
             BlockBehaviour.Properties.of().strength(3.0F, 6.0F).requiresCorrectToolForDrops().noOcclusion());
-    public static final DeferredBlock<Block> HEAT_SHIELD = BLOCKS.registerSimpleBlock(
-            "heat_shield", BlockBehaviour.Properties.of().strength(3.0F, 6.0F).requiresCorrectToolForDrops());
+    public static final DeferredBlock<HeatShieldBlock> HEAT_SHIELD = BLOCKS.registerBlock(
+            "heat_shield", HeatShieldBlock::new, BlockBehaviour.Properties.of().strength(3.0F, 6.0F)
+                    .requiresCorrectToolForDrops().noOcclusion());
     public static final DeferredBlock<FuelTankBlock> FUEL_TANK = BLOCKS.registerBlock(
             "fuel_tank", FuelTankBlock::new,
             BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());

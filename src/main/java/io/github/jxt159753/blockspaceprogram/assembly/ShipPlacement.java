@@ -224,9 +224,9 @@ public final class ShipPlacement {
 
     private static Result placed(ShipDesign before, List<Node> nodes, List<Link> links, int skipped) {
         var candidates = List.copyOf(nodes.subList(before.nodes().size(), nodes.size()));
-        var obstruction = NoseConeAssembly.placementObstruction(before.nodes(), candidates);
+        var obstruction = MarkerShellAssembly.placementObstruction(before.nodes(), candidates);
         if (obstruction != null) {
-            return new Result(before, "nose_cone_blocked", 0, candidates, obstruction);
+            return new Result(before, MarkerShellAssembly.obstructionKey(obstruction), 0, candidates, obstruction);
         }
         var design = new ShipDesign(nodes, links, before.stageCount());
         return new Result(design, null, skipped, candidates);

@@ -15,6 +15,17 @@ public final class NoseConeLayout {
 
     private NoseConeLayout() {}
 
+    /** The marker is above the deck for a nose and below it for a shield. */
+    public enum Mount {
+        NOSE(1), SHIELD(-1);
+
+        private final int offset;
+
+        Mount(int offset) {
+            this.offset = offset;
+        }
+    }
+
     public static Map<Cell, Fit> fit(Set<Cell> markers, Predicate<Cell> structural,
             BiPredicate<Cell, Cell> connected) {
         var fits = new LinkedHashMap<Cell, Fit>();
@@ -24,24 +35,29 @@ public final class NoseConeLayout {
 
     public static Map<Cell, Match> match(Set<Cell> targets, Predicate<Cell> hasMarker, Predicate<Cell> structural,
             BiPredicate<Cell, Cell> connected) {
+        return match(Mount.NOSE, targets, hasMarker, structural, connected);
+    }
+
+    public static Map<Cell, Match> match(Mount mount, Set<Cell> targets, Predicate<Cell> hasMarker,
+            Predicate<Cell> structural, BiPredicate<Cell, Cell> connected) {
         var matches = new LinkedHashMap<Cell, Match>();
         var layers = new HashMap<Cell, Layer>();
         for (var marker : targets) {
-            var support = new Cell(marker.x(), marker.y() - 1, marker.z());
+            var support = new Cell(marker.x(), marker.y() - mount.offset, marker.z());
             if (!structural.test(support)) {
                 matches.put(marker, new Match(fallback(marker, Issue.NO_SUPPORT), Set.of(support), Set.of()));
                 continue;
             }
             var layer = layers.get(support);
             if (layer == null) {
-                layer = findLayer(support, hasMarker, structural, connected, layers);
+                layer = findLayer(mount, support, hasMarker, structural, connected, layers);
             }
-            matches.put(marker, new Match(layer.fit(marker), layer.dependencies, layer.cells));
+            matches.put(marker, new Match(layer.fit(mount, marker), layer.dependencies, layer.cells));
         }
         return matches;
     }
 
-    private static Layer findLayer(Cell support, Predicate<Cell> hasMarker, Predicate<Cell> structural,
+    private static Layer findLayer(Mount mount, Cell support, Predicate<Cell> hasMarker, Predicate<Cell> structural,
             BiPredicate<Cell, Cell> connected, Map<Cell, Layer> layers) {
         var layer = new Layer(support);
         var pending = new ArrayDeque<Cell>();
@@ -49,10 +65,10 @@ public final class NoseConeLayout {
         pending.add(support);
         while (!pending.isEmpty()) {
             var cell = pending.remove();
-            var above = new Cell(cell.x(), cell.y() + 1, cell.z());
+            var marker = new Cell(cell.x(), cell.y() + mount.offset, cell.z());
             layer.dependencies.add(cell);
-            layer.dependencies.add(above);
-            layer.include(cell, hasMarker.test(above));
+            layer.dependencies.add(marker);
+            layer.include(cell, hasMarker.test(marker));
             for (int[] offset : NEIGHBORS) {
                 var next = new Cell(cell.x() + offset[0], cell.y(), cell.z() + offset[1]);
                 layer.dependencies.add(next);
@@ -105,20 +121,24 @@ public final class NoseConeLayout {
             }
         }
 
-        private Fit fit(Cell marker) {
+        private Fit fit(Mount mount, Cell marker) {
             int size = maxX - minX + 1;
-            if (size != maxZ - minZ + 1 || (long) size * size != count) {
-                return fallback(marker, Issue.IRREGULAR);
-            }
-            if (markers > 1) {
+            boolean square = size == maxZ - minZ + 1 && (long) size * size == count;
+            if (markers > 1 && (square || mount == Mount.SHIELD)) {
                 return fallback(marker, Issue.MULTIPLE);
             }
             double x = minX + size / 2.0;
             double z = minZ + size / 2.0;
-            if (!centered(marker.x(), marker.z(), x, z)) {
-                return fallback(marker, Issue.OFF_CENTER);
+            if (square && centered(marker.x(), marker.z(), x, z)) {
+                return new Fit(x, marker.y(), z, size, Issue.NONE);
             }
-            return new Fit(x, marker.y(), z, size, Issue.NONE);
+            if (mount == Mount.NOSE) {
+                return fallback(marker, square ? Issue.OFF_CENTER : Issue.IRREGULAR);
+            }
+            // On an asymmetric deck the axis stays at the marker, even for an off-centre square.
+            double axisX = marker.x() + 0.5, axisZ = marker.z() + 0.5;
+            var layer = cells.stream().map(cell -> new HullLayerRadius.Cell(cell.x(), cell.z())).toList();
+            return new Fit(axisX, marker.y(), axisZ, 2 * HullLayerRadius.fit(layer, axisX, axisZ), Issue.NONE);
         }
     }
 }

@@ -61,7 +61,6 @@
 | 燃烧室 | 900 K |
 | 喷管段 | 1,000 K |
 | 核电池 | 1,200 K |
-| 隔热罩 | 1,600 K |
 
 组装船体时累加各方块的电量容量。没有燃烧室时，节点的 `electric_power` 取有推力方块的功率加权平均值，权重为各方块的推力。汇总功率与汇总推力一起平分给各个带标签的喷口。有燃烧室时，推力、比冲和耗电由 `engine_performance` 提供。内置燃烧室的额定推力为 40,000 N。拼装发动机的功率按台记录，功率大于零的发动机同时消耗燃料和电力。 [拼装发动机](engines.md)
 
@@ -72,9 +71,17 @@
 | 整块燃料储箱 `fuel_tank`、分离储箱 `separator_tank` | 4 m/s |
 | 燃烧室 `combustion_chamber`、喷管段 `nozzle_segment`、四向 RCS `rcs_quad`、降落伞 `parachute` | 6 m/s |
 | 指令舱座椅 `command_seat`、无人控制核心 `probe_core` | 7 m/s |
-| 着陆支架 `landing_leg`、隔热罩 `heat_shield` | 10 m/s |
+| 着陆支架 `landing_leg` | 10 m/s |
 | 五种内置成品发动机模板、核电池 `radioisotope_generator` | 8 m/s |
 | 原版方块及其他未配置的方块 | 6 m/s |
+
+## 外壳材料
+
+数据包在 `data/blockspaceprogram/shell_material/<种类>.json` 中定义外壳材料。`surface_density` 是面密度，单位 kg/m²。`heat_resistance` 是耐热温度，单位 K。`drag_coefficient` 是阻力系数。程序化储箱另用 `volume_density` 和 `fuel_density` 指定结构和燃料的体积密度，单位 kg/m³。
+
+可选的 `impact_resistance` 是碰撞格的耐冲击速度，单位 m/s，取非负有限值。缺省时，隔热罩为 10 m/s，程序化储箱为 6 m/s，鼻锥不会因直接撞击受损。级间段和包络整流罩没有碰撞格。程序化储箱生成时保存耐冲击速度。鼻锥和隔热罩建立飞行状态时读取当前值。
+
+隔热罩标记方块质量为 0。外壳本身从 `heat_shield.json` 取得材料参数，默认面密度 15 kg/m²，耐热温度 1,600 K，阻力系数 1.0。 [制作与装配隔热罩](vab.md#制作与装配隔热罩)
 
 ## 电池和发电
 

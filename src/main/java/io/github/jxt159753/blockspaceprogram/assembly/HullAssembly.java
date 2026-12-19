@@ -12,10 +12,10 @@ import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import io.github.jxt159753.blockspaceprogram.part.JointBlock;
 import io.github.jxt159753.blockspaceprogram.part.JointPerformance;
 import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
-import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeStyles;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
+import io.github.jxt159753.blockspaceprogram.part.ShellMarkerBlock;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import io.github.jxt159753.blockspaceprogram.part.SlideRailBlock;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -103,7 +103,7 @@ public final class HullAssembly {
         var layout = build(structure, start, click, attached, seams, level.getHeight(), ShipDesign.MAX_HULL_NODES, true,
                 structure.size() == initialBlocks,
                 (marker, shell, cells, blocked) ->
-                        NoseConeAssembly.findWorldObstructions(level, start, wrapping, marker, shell, cells, blocked));
+                        MarkerShellAssembly.findWorldObstructions(level, start, wrapping, marker, shell, cells, blocked));
         var design = layout.design();
         if (design == null) {
             return new Inspection(null, layout.error());
@@ -119,7 +119,7 @@ public final class HullAssembly {
     /** Builds the same hull graph for a surveyed world and for an assembly table. */
     static Layout build(Map<BlockPos, BlockState> structure, BlockPos origin, Vec3 selection,
             AttachedParts parts, Map<BlockPos, Axis> seams, int maxHeight, int maxHullNodes, boolean requireCommand,
-            boolean faceConnected, NoseConeAssembly.Obstructions obstructions) {
+            boolean faceConnected, MarkerShellAssembly.Obstructions obstructions) {
         var partition = split(structure, faceConnected);
         if (partition.regions().size() > maxHullNodes
                 || parts.design().nodes().size() + partition.regions().size() > ShipDesign.MAX_ASSEMBLY_NODES) {
@@ -140,12 +140,12 @@ public final class HullAssembly {
         var graph = design(regions, partition, structure, origin, parts);
         var envelopes = EnvelopeFairings.attach(graph.design(), structure, origin, seams, partition,
                 ShellMaterial.get(ShellMaterial.Kind.FAIRING), NoseConeStyles.server());
-        var noses = NoseConeAssembly.attach(envelopes.design(), structure, partition.owners(),
+        var markerShells = MarkerShellAssembly.attach(envelopes.design(), structure, partition.owners(),
                 parts.design().nodes().size(), origin, maxHeight, obstructions);
-        var raw = noses.design();
+        var raw = markerShells.design();
         var fairings = HullFairings.groups(raw);
         var diagnostics = new ArrayList<>(envelopes.diagnostics());
-        diagnostics.addAll(noses.diagnostics());
+        diagnostics.addAll(markerShells.diagnostics());
         diagnostics.addAll(dockingDiagnostics);
         diagnostics.addAll(bypassDiagnostics(structure, origin, partition));
         var jointProblem = partition.jointProblem() == null ? graph.problem() : partition.jointProblem();
@@ -187,7 +187,7 @@ public final class HullAssembly {
                     var cells = new ArrayList<BlockPos>();
                     var offset = ordered.nodes().get(index).hullOrigin();
                     hull.forEachBlock((cell, state) -> {
-                        if (cells.size() < NoseConeAssembly.MAX_HIGHLIGHTS) {
+                        if (cells.size() < MarkerShellAssembly.MAX_HIGHLIGHTS) {
                             cells.add(cell.offset(offset));
                         }
                     });
@@ -954,7 +954,7 @@ public final class HullAssembly {
         return faces;
     }
 
-    public static Set<CutFace> noseConeCuts(Map<BlockPos, BlockState> structure) {
+    public static Set<CutFace> markerCuts(Map<BlockPos, BlockState> structure) {
         boolean verticalJoints = structure.values().stream().anyMatch(state -> {
             var output = JointBlock.output(state);
             return output != null && output.getAxis().isVertical();
@@ -969,20 +969,20 @@ public final class HullAssembly {
         var faces = planeFaces(structure, indexCells(structure));
         for (var face : faces) {
             if (face.normal().getAxis().isHorizontal()) {
-                addNoseCuts(cuts, face);
+                addMarkerCuts(cuts, face);
             }
         }
         if (verticalJoints) {
             for (var plane : jointPlanes(faces)) {
                 if (!plane.hasSeparator() && plane.faces().getFirst().normal().getAxis().isVertical()) {
-                    plane.faces().forEach(face -> addNoseCuts(cuts, face));
+                    plane.faces().forEach(face -> addMarkerCuts(cuts, face));
                 }
             }
         }
         return cuts;
     }
 
-    private static void addNoseCuts(Set<CutFace> cuts, PlaneFace face) {
+    private static void addMarkerCuts(Set<CutFace> cuts, PlaneFace face) {
         cuts.add(new CutFace(face.from().pos, face.normal()));
         cuts.add(new CutFace(face.to().pos, face.normal().getOpposite()));
     }
@@ -993,8 +993,8 @@ public final class HullAssembly {
         return joint == null ? separationNormal(state) : joint;
     }
 
-    static boolean noseConeSupport(@Nullable BlockState state) {
-        return structural(state) && !NoseConeBlock.isMarker(state);
+    static boolean markerSupport(@Nullable BlockState state) {
+        return structural(state) && !ShellMarkerBlock.isMarker(state);
     }
 
     private static void addPlaneFace(List<PlaneFace> faces, Cell from, Cell to, Direction normal) {
@@ -1033,13 +1033,13 @@ public final class HullAssembly {
             var faces = patches.get(cut);
             if (faces == null) {
                 faces = bypassPatch(partition, cut);
-                var local = faces.stream().limit(NoseConeAssembly.MAX_HIGHLIGHTS)
+                var local = faces.stream().limit(MarkerShellAssembly.MAX_HIGHLIGHTS)
                         .map(face -> new CutFace(face.block().subtract(origin), face.normal())).toList();
                 faces.forEach(face -> patches.put(face, local));
                 faces = local;
             }
             var path = shortestBypass(partition, cut.block(), cut.block().relative(cut.normal()));
-            var cells = path.stream().limit(NoseConeAssembly.MAX_HIGHLIGHTS).map(pos -> pos.subtract(origin)).toList();
+            var cells = path.stream().limit(MarkerShellAssembly.MAX_HIGHLIGHTS).map(pos -> pos.subtract(origin)).toList();
             diagnostics.add(new AssemblyDiagnostic(AssemblyDiagnostic.Severity.WARNING,
                     message("hull_bypass_warning"), cells, faces));
             if (diagnostics.size() == AssemblyDiagnostic.MAX_ENTRIES) {

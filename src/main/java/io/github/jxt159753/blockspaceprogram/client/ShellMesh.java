@@ -32,7 +32,42 @@ final class ShellMesh {
             case INTERSTAGE -> SmoothTankMesh.bakeInterstage(shell, vertices);
             case FAIRING -> bakeShell(shell, sprite("fairing_shell"), vertices);
             case TANK -> bakeShell(shell, sprite("fuel_tank_paint"), vertices);
+            case HEAT_SHIELD -> bakeHeatShield(shell.profile(), vertices);
             case NOSE_CONE -> NoseConeMesh.bake(shell, sprite("nose_cone_skin"), vertices);
+        }
+    }
+
+    static void bakeHeatShield(RevolvedProfile profile, VertexConsumer vertices) {
+        var cap = sprite("heat_shield");
+        var skirt = sprite("heat_shield_skirt");
+        var mesh = profile.mesh(0, 2 * Math.PI, false);
+        double radius = profile.radius();
+        int skirtStart = mesh.size() - RevolvedProfile.SECTORS;
+        // Project tiles across the whole cap. Reverse the winding and normals for the exposed inside.
+        for (int i = 0; i < skirtStart; i++) {
+            var q = mesh.get(i);
+            putCapVertex(vertices, cap, q.a(), 0, radius, 1);
+            putCapVertex(vertices, cap, q.b(), 0, radius, 1);
+            putCapVertex(vertices, cap, q.c(), 0, radius, 1);
+            putCapVertex(vertices, cap, q.d(), 0, radius, 1);
+            putCapVertex(vertices, cap, q.d(), 0, radius, -1);
+            putCapVertex(vertices, cap, q.c(), 0, radius, -1);
+            putCapVertex(vertices, cap, q.b(), 0, radius, -1);
+            putCapVertex(vertices, cap, q.a(), 0, radius, -1);
+        }
+        int span = Mth.clamp((int) Math.round(RevolvedProfile.SECTORS / (Math.PI * radius)), 1, RevolvedProfile.SECTORS);
+        for (int i = skirtStart; i < mesh.size(); i++) {
+            var q = mesh.get(i);
+            int sector = (i - skirtStart) % span;
+            float u0 = skirt.getU((float) sector / span), u1 = skirt.getU((float) (sector + 1) / span);
+            putLit(vertices, q.a(), u0, skirt.getV1(), -1, 1);
+            putLit(vertices, q.b(), u0, skirt.getV0(), -1, 1);
+            putLit(vertices, q.c(), u1, skirt.getV0(), -1, 1);
+            putLit(vertices, q.d(), u1, skirt.getV1(), -1, 1);
+            putLit(vertices, q.d(), u1, skirt.getV1(), -1, -1);
+            putLit(vertices, q.c(), u1, skirt.getV0(), -1, -1);
+            putLit(vertices, q.b(), u0, skirt.getV0(), -1, -1);
+            putLit(vertices, q.a(), u0, skirt.getV1(), -1, -1);
         }
     }
 
@@ -89,10 +124,10 @@ final class ShellMesh {
         for (int i = RevolvedProfile.SECTORS; i < mesh.size(); i++) {
             var quad = mesh.get(i);
             double radius = quad.a().normal().y() < 0 ? rings.getFirst().radius() : rings.getLast().radius();
-            putCapVertex(vertices, cap, quad.a(), axis, radius);
-            putCapVertex(vertices, cap, quad.b(), axis, radius);
-            putCapVertex(vertices, cap, quad.c(), axis, radius);
-            putCapVertex(vertices, cap, quad.d(), axis, radius);
+            putCapVertex(vertices, cap, quad.a(), axis, radius, 1);
+            putCapVertex(vertices, cap, quad.b(), axis, radius, 1);
+            putCapVertex(vertices, cap, quad.c(), axis, radius, 1);
+            putCapVertex(vertices, cap, quad.d(), axis, radius, 1);
         }
     }
 
@@ -112,10 +147,10 @@ final class ShellMesh {
     }
 
     private static void putCapVertex(VertexConsumer vertices, TextureAtlasSprite sprite, Vertex vertex, double axis,
-            double radius) {
+            double radius, int side) {
         float u = sprite.getU((float) (vertex.position().x() / (2 * radius) + 0.5));
         float v = sprite.getV((float) (vertex.position().z() / (2 * radius) + 0.5));
-        put(vertices, vertex, u, v, 1, axis, -1, 0);
+        put(vertices, vertex, u, v, side, axis, -1, 0);
     }
 
     static Vertex atHeight(Vertex a, Vertex b, double y) {

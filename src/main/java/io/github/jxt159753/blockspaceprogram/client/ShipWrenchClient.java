@@ -323,7 +323,7 @@ public final class ShipWrenchClient {
             return;
         }
         var settings = ShipWrenchSettings.get(game.player.getItemInHand(hand));
-        if (NoseConeBlock.isVisible(state) && (settings.mode() == Mode.SHAPE || settings.mode() == Mode.VIEW)) {
+        if (NoseConeBlock.isVisibleNose(state) && (settings.mode() == Mode.SHAPE || settings.mode() == Mode.VIEW)) {
             preview = null;
             var cells = WorldHullShells.noseCells(game.level, pos);
             if (!cells.isEmpty()) {

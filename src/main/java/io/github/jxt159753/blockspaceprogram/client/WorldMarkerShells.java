@@ -9,13 +9,15 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout;
+import io.github.jxt159753.blockspaceprogram.part.HeatShieldBlock;
+import io.github.jxt159753.blockspaceprogram.part.HeatShieldProfile;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
-import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock.Appearance;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout.Fit;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout.Match;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeProfile;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeStyles;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile;
+import io.github.jxt159753.blockspaceprogram.part.ShellMarkerBlock;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
@@ -39,12 +41,12 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL30;
 
-/** Keeps fitted world noses and shares a GPU mesh between instances of the same shape and paint. */
-final class WorldNoseCones implements AutoCloseable {
+/** Keeps fitted world noses and heat shields and shares a GPU mesh between instances of the same shape and paint. */
+final class WorldMarkerShells implements AutoCloseable {
     private static final long MESH_BUDGET_NS = 2_000_000;
 
     private final ClientLevel level;
-    private final Long2ObjectMap<Appearance> markers = new Long2ObjectOpenHashMap<>();
+    private final Long2ObjectMap<BlockState> markers = new Long2ObjectOpenHashMap<>();
     private final Long2ObjectMap<Match> matches = new Long2ObjectOpenHashMap<>();
     private final Long2ObjectMap<Instance> instances = new Long2ObjectOpenHashMap<>();
     private final LongLinkedOpenHashSet pending = new LongLinkedOpenHashSet();
@@ -52,21 +54,21 @@ final class WorldNoseCones implements AutoCloseable {
     private final Matrix4f view = new Matrix4f();
     private final Matrix4f localView = new Matrix4f();
     private @Nullable NoseConeStyles.Settings settings;
-    private boolean fullSize;
+    private boolean fullNoses;
+    private boolean fullShields;
     private boolean iris;
     private boolean reloadMeshes;
 
-    WorldNoseCones(ClientLevel level) {
+    WorldMarkerShells(ClientLevel level) {
         this.level = level;
     }
 
     void track(long cell, BlockState state) {
-        if (!NoseConeBlock.isVisible(state)) {
+        if (!ShellMarkerBlock.isVisible(state)) {
             untrack(cell);
             return;
         }
-        var appearance = NoseConeBlock.appearance(state);
-        if (!appearance.equals(markers.put(cell, appearance))) {
+        if (state != markers.put(cell, state)) {
             pending.add(cell);
         }
     }
@@ -95,7 +97,7 @@ final class WorldNoseCones implements AutoCloseable {
         reloadMeshes = true;
     }
 
-    void advance(boolean fullSize) {
+    void advance(boolean fullNoses, boolean fullShields) {
         var next = NoseConeStyles.client();
         boolean irisNow = BlockSpaceProgram.isIrisShaderPackInUse();
         if (reloadMeshes || iris != irisNow) {
@@ -104,8 +106,9 @@ final class WorldNoseCones implements AutoCloseable {
             close();
             pending.addAll(markers.keySet());
         }
-        if (this.fullSize != fullSize || !next.equals(settings)) {
-            this.fullSize = fullSize;
+        if (this.fullNoses != fullNoses || this.fullShields != fullShields || !next.equals(settings)) {
+            this.fullNoses = fullNoses;
+            this.fullShields = fullShields;
             settings = next;
             pending.addAll(markers.keySet());
         }
@@ -116,19 +119,22 @@ final class WorldNoseCones implements AutoCloseable {
     }
 
     private void update(long cell, NoseConeStyles.Settings settings) {
-        var appearance = markers.get(cell);
+        var state = markers.get(cell);
+        boolean shield = state.getBlock() instanceof HeatShieldBlock;
+        boolean fullSize = shield ? fullShields : fullNoses;
         var marker = BlockPos.of(cell);
         var match = fullSize ? matches.get(cell) : null;
         Fit fit = match == null ? null : match.fit();
         double diameter = fit == null ? 1 : fit.diameter();
-        double height = diameter * settings.values(appearance.style()).lengthRatio();
+        double ratio = shield ? 1 : settings.values(NoseConeBlock.appearance(state).style()).lengthRatio();
+        double height = shield ? 1 : diameter * ratio;
         if (!fullSize || height > level.getHeight()) {
             fit = null;
             diameter = 1;
-            height = Math.min(1, settings.values(appearance.style()).lengthRatio());
+            height = Math.min(1, ratio);
         }
         var origin = fit == null ? Vec3.atBottomCenterOf(marker) : new Vec3(fit.x(), fit.y(), fit.z());
-        var key = new MeshKey(appearance, diameter, height);
+        var key = new MeshKey(state, diameter, height, shield && !fullSize);
         var previous = instances.get(cell);
         if (previous != null && previous.mesh.key.equals(key) && previous.origin.equals(origin)) {
             return;
@@ -211,7 +217,7 @@ final class WorldNoseCones implements AutoCloseable {
         }
     }
 
-    private record MeshKey(Appearance appearance, double diameter, double height) {}
+    private record MeshKey(BlockState state, double diameter, double height, boolean plate) {}
 
     private static final class Mesh {
         private final MeshKey key;
@@ -222,11 +228,17 @@ final class WorldNoseCones implements AutoCloseable {
 
         private Mesh(MeshKey key) {
             this.key = key;
-            var control = NoseConeProfile.control(key.diameter(), key.height() / key.diameter());
-            profile = key.appearance().style().silhouette().tessellate(control);
             try (var storage = new ByteBufferBuilder(4096)) {
                 var vertices = new BufferBuilder(storage, VertexFormat.Mode.QUADS, Sheets.cutoutBlockSheet().format());
-                NoseConeMesh.bake(key.appearance(), profile, ShellMesh.sprite("nose_cone_skin"), vertices);
+                if (key.state().getBlock() instanceof HeatShieldBlock) {
+                    profile = key.plate() ? HeatShieldProfile.plate() : HeatShieldProfile.create(key.diameter());
+                    ShellMesh.bakeHeatShield(profile, vertices);
+                } else {
+                    var appearance = NoseConeBlock.appearance(key.state());
+                    var control = NoseConeProfile.control(key.diameter(), key.height() / key.diameter());
+                    profile = appearance.style().silhouette().tessellate(control);
+                    NoseConeMesh.bake(appearance, profile, ShellMesh.sprite("nose_cone_skin"), vertices);
+                }
                 try (var data = vertices.buildOrThrow()) {
                     lightAttribute = data.drawState().format().getElements().indexOf(VertexFormatElement.UV2);
                     buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
@@ -263,7 +275,8 @@ final class WorldNoseCones implements AutoCloseable {
             double radius = mesh.key.diameter() / 2;
             bounds = new AABB(origin.x - radius, origin.y, origin.z - radius,
                     origin.x + radius, origin.y + mesh.key.height(), origin.z + radius);
-            lightSample = BlockPos.containing(origin.x, bounds.maxY, origin.z);
+            lightSample = mesh.key.state().getBlock() instanceof HeatShieldBlock ? marker.below()
+                    : BlockPos.containing(origin.x, bounds.maxY, origin.z);
         }
 
         private int light(ClientLevel level) {

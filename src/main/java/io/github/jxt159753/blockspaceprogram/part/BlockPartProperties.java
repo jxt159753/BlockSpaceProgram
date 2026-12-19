@@ -31,7 +31,7 @@ public record BlockPartProperties(
 
     static final double DEFAULT_DRAG_COEFFICIENT = 1.0;
     private static final double DEFAULT_MASS = 1.0;
-    private static final double DEFAULT_IMPACT_RESISTANCE = 6.0;
+    static final double DEFAULT_IMPACT_RESISTANCE = 6.0;
     static final BlockPartProperties DEFAULT = new BlockPartProperties(
             DEFAULT_MASS, Map.of(), 0, 0, 0, DEFAULT_DRAG_COEFFICIENT, 0, 0, 0, DEFAULT_IMPACT_RESISTANCE, 0);
     private static final BlockPartProperties AIR = new BlockPartProperties(0, Map.of(), 0, 0, 0, 0, 0, 0, 0, 0, 0);
@@ -92,7 +92,7 @@ public record BlockPartProperties(
 
     /** Looks up the current data map value. */
     public static BlockPartProperties get(BlockState state) {
-        if (state.isAir() || NoseConeBlock.isMarker(state)) {
+        if (state.isAir() || ShellMarkerBlock.isMarker(state)) {
             return AIR;
         }
         return Objects.requireNonNullElse(state.getBlockHolder().getData(DATA_MAP), DEFAULT);

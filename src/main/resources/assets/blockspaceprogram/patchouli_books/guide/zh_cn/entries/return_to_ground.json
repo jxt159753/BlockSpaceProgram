@@ -51,7 +51,7 @@
     {
       "type": "patchouli:text",
       "title": "分离返回舱",
-      "text": "按一次 $(k:key.jump)。第 3 级抛掉发动机段，留下相连的$(l:first_orbit#capsule)$(bold)隔热罩$(/l)$(reset)、降落伞和座椅。"
+      "text": "按一次 $(k:key.jump)。第 3 级抛掉发动机段。直径 1 m 的$(l:first_orbit#capsule)$(bold)隔热罩$(/l)$(reset)和伞、座椅一起留在返回舱，总重约 80.54 kg。"
     },
     {
       "type": "patchouli:text",
@@ -77,7 +77,7 @@
     {
       "type": "patchouli:text",
       "title": "确认触地",
-      "text": "看垂直速度。本例返回舱在平地触地前的下降速度应低于 4 m/s。确认损坏数仍为 0。"
+      "text": "看垂直速度。平地触地前争取把下降速度降到 4 m/s 以下。停稳后检查损坏数是否为 0。"
     },
     {
       "type": "patchouli:text",

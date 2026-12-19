@@ -138,9 +138,9 @@ public record AssemblyDraft(ShipDesign design, boolean loadFailed, Editor editor
             return AssemblyDiagnostic.firstError(diagnostics);
         }
 
-        Editor withCurrentNoseObstructions(ShipDesign design) {
-            var updated = new ArrayList<>(NoseConeAssembly.obstructionDiagnostics(design));
-            diagnostics.stream().filter(value -> !NoseConeAssembly.isObstruction(value)).forEach(updated::add);
+        Editor withCurrentShellObstructions(ShipDesign design) {
+            var updated = new ArrayList<>(MarkerShellAssembly.obstructionDiagnostics(design));
+            diagnostics.stream().filter(value -> !MarkerShellAssembly.isObstruction(value)).forEach(updated::add);
             var limited = AssemblyDiagnostic.limited(updated);
             return limited.equals(diagnostics) ? this : new Editor(settings, limited);
         }
@@ -148,7 +148,7 @@ public record AssemblyDraft(ShipDesign design, boolean loadFailed, Editor editor
         static Editor fromBlueprint(AssemblyHullEditor.Grid grid) {
             var settings = AssemblyHullEditor.Settings.fromBlueprint(grid);
             var warnings = AssemblyHullEditor.diagnose(grid, settings).stream().filter(value -> !value.isError()).toList();
-            return new Editor(settings, warnings).withCurrentNoseObstructions(grid.design());
+            return new Editor(settings, warnings).withCurrentShellObstructions(grid.design());
         }
     }
 }

@@ -6,8 +6,10 @@ import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout.Cell;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
-import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
+import io.github.jxt159753.blockspaceprogram.part.HeatShieldBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartEngine;
+import io.github.jxt159753.blockspaceprogram.part.ShellMarkerBlock;
+import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
@@ -157,8 +159,11 @@ final class ShipFlightState {
                     double fraction = capacity > 0 ? (material.fuelCapacity() + unassigned) / capacity : 0;
                     hullBlocks.put(cell, new SolidBlock(material.state(), material.mass() + remaining * fraction));
                     var shape = material.state().getCollisionShape(EmptyBlockGetter.INSTANCE, cell);
-                    impactCells.add(boxAt(cell, new AABB(0, 0, 0, 1, 1, 1)));
-                    if (NoseConeBlock.isMarker(material.state())) {
+                    // Penetration through the one-metre shield must travel past its marker to hit the hull.
+                    if (!(material.state().getBlock() instanceof HeatShieldBlock)) {
+                        impactCells.add(boxAt(cell, new AABB(0, 0, 0, 1, 1, 1)));
+                    }
+                    if (ShellMarkerBlock.isMarker(material.state())) {
                         var box = addCollisionBox(cell, new AABB(0, 0, 0, 1, 1, 1));
                         hullImpactBoxes.add(new HullImpactBox(part, box, Double.POSITIVE_INFINITY));
                     } else if (!shape.isEmpty()) {
@@ -210,15 +215,27 @@ final class ShipFlightState {
             hullBlocks.put(first.getKey(), new SolidBlock(first.getValue().state(), first.getValue().mass() + extraMass));
         }
         hull = hullBlocks;
-        var noseCell = new Cell(BlockPos.ZERO, new BlockPos(4, 4, 4), 0);
+        var shellCell = new Cell(BlockPos.ZERO, new BlockPos(4, 4, 4), 0);
         for (int index = 0; index < count; index++) {
             var node = design.nodes().get(index);
-            if (NoseConeAssembly.isNose(node)) {
+            if (MarkerShellAssembly.hasCells(node)) {
                 var impactCells = new ArrayList<GroundContact.Box>();
-                for (var pos : NoseConeAssembly.cells(node)) {
-                    if (!hullBlocks.containsKey(pos) && cells.putIfAbsent(pos, noseCell) == null) {
-                        impactCells.add(impactCellBox(pos, noseCell));
+                double resistance = ShellMaterial.get(node.shell().kind()).impactResistance();
+                hullResistance[index] = resistance;
+                for (var pos : MarkerShellAssembly.cells(node)) {
+                    var existing = hullBlocks.get(pos);
+                    if (existing == null) {
+                        if (cells.putIfAbsent(pos, shellCell) != null) {
+                            continue;
+                        }
+                    } else if (!Double.isFinite(resistance) || !ShellMarkerBlock.isMarker(existing.state())) {
+                        continue;
                     }
+                    var box = impactCellBox(pos, shellCell);
+                    if (Double.isFinite(resistance)) {
+                        hullImpactBoxes.add(new HullImpactBox(index, box, resistance));
+                    }
+                    impactCells.add(box);
                 }
                 setImpactRegion(index, impactCells);
             }

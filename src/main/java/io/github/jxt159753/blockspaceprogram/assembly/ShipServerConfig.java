@@ -42,6 +42,7 @@ public final class ShipServerConfig {
     static final ModConfigSpec.BooleanValue ALLOW_REFUEL;
     public static final ModConfigSpec.BooleanValue ALLOW_RETURN_HOME;
     public static final ModConfigSpec.BooleanValue ALLOW_REMOTE_CONTROL;
+    static final int DEFAULT_MAX_HULL_BLOCKS = 8192;
     public static final ModConfigSpec.IntValue MAX_HULL_BLOCKS;
     static final ModConfigSpec.IntValue STORAGE_TANK_CAPACITY;
     static final ModConfigSpec.IntValue STORAGE_TANK_MAX_HEIGHT;
@@ -149,8 +150,8 @@ public final class ShipServerConfig {
                 .define("allow_refuel", true);
         builder.pop();
         builder.push("hull");
-        MAX_HULL_BLOCKS = builder.comment("Maximum blocks in a connected hull or fuel tank group.")
-                .defineInRange("maxBlocks", 8192, 1, Integer.MAX_VALUE);
+        MAX_HULL_BLOCKS = builder.comment("Maximum blocks in a connected hull, fuel tank group, or the square bounding a heat shield.")
+                .defineInRange("maxBlocks", DEFAULT_MAX_HULL_BLOCKS, 1, Integer.MAX_VALUE);
         builder.pop();
         builder.push("storage_tank");
         STORAGE_TANK_CAPACITY = builder.comment("Ground fuel tank capacity per block, in millibuckets.")

@@ -6,7 +6,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Lower Pe into the atmosphere to slow down. A deep pass reaches thick air at high speed and $(bold)reentry heating$(reset) can damage the hull. A shallow pass may skip back out. Face the heat shield into the airflow to protect the hull behind it."
+      "text": "Lower Pe into the air to slow down. A deep pass can cause $(bold)reentry heating$(reset) damage. A shallow one can skip out.$(br2)Fit one shield under the center of the capsule. Face it into the airflow. It takes the heat and covers all four corners."
     },
     {
       "type": "patchouli:image",

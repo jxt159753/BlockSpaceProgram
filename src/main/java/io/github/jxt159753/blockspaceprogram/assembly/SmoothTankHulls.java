@@ -5,7 +5,7 @@ import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock.Shape;
-import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
+import io.github.jxt159753.blockspaceprogram.part.ShellMarkerBlock;
 import io.github.jxt159753.blockspaceprogram.part.SmoothTankLayout;
 import io.github.jxt159753.blockspaceprogram.part.SmoothTankLayout.Cell;
 import io.github.jxt159753.blockspaceprogram.part.SmoothTankLayout.Problem;
@@ -53,14 +53,14 @@ public final class SmoothTankHulls {
 
     static Map<BlockPos, SolidBlock> plotBlocks(ShipDesign design, Map<BlockPos, SolidBlock> hull) {
         var covered = layout(design).covered();
-        if (covered.isEmpty() && hull.values().stream().noneMatch(block -> NoseConeBlock.isMarker(block.state()))) {
+        if (covered.isEmpty() && hull.values().stream().noneMatch(block -> ShellMarkerBlock.isMarker(block.state()))) {
             return hull;
         }
         var blocks = new LinkedHashMap<>(hull);
         covered.forEach(pos -> blocks.computeIfPresent(pos,
                 (cell, block) -> new SolidBlock(block.state().setValue(ConnectedHullBlock.SMOOTH_SHAPE, Shape.HIDDEN), block.mass())));
-        blocks.replaceAll((pos, block) -> NoseConeBlock.isVisible(block.state())
-                ? new SolidBlock(block.state().setValue(NoseConeBlock.HIDDEN, true), block.mass()) : block);
+        blocks.replaceAll((pos, block) -> ShellMarkerBlock.isVisible(block.state())
+                ? new SolidBlock(block.state().setValue(ShellMarkerBlock.HIDDEN, true), block.mass()) : block);
         return blocks;
     }
 

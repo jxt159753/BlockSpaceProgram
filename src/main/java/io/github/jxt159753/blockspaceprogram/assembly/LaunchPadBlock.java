@@ -100,9 +100,9 @@ public final class LaunchPadBlock extends LandingTargetBlock {
                 continue;
             }
             if (node.shell() != null) {
-                if (NoseConeAssembly.isNose(node)) {
+                if (MarkerShellAssembly.hasCells(node)) {
                     var base = BlockPos.containing(origin);
-                    if (NoseConeAssembly.cells(node).stream()
+                    if (MarkerShellAssembly.cells(node).stream()
                             .anyMatch(cell -> !isHullCellFree(level, base.offset(cell), hasSable, replaced))) {
                         return false;
                     }

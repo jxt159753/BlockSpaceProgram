@@ -21,13 +21,23 @@
     {
       "type": "patchouli:text",
       "anchor": "capsule",
-      "title": "Fit the shield",
-      "text": "Place the $(l:first_orbit#capsule)$(bold)Heat Shield$(/l)$(reset) on that separator. After separation it becomes the capsule’s exposed base."
+      "title": "Make a Spacer",
+      "text": "Place one dirt block on top of the second separator. This reserves a space for the heat shield."
     },
     {
       "type": "patchouli:text",
-      "title": "Fit the parachute",
-      "text": "Place the parachute on the shield. The pack is above the shield."
+      "title": "Fit the Chute",
+      "text": "Place the parachute on the dirt. The pack should sit two blocks above the separator."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Remove the Spacer",
+      "text": "Break the dirt. Look for a one-block gap between the pack and the separator."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fit the Shield",
+      "text": "From the side, aim at the underside of the pack. Hold the $(bold)Heat Shield$(reset) and press $(k:key.use). The dark face points down to protect the capsule after separation."
     },
     {
       "type": "patchouli:text",
@@ -37,7 +47,7 @@
     {
       "type": "patchouli:text",
       "title": "Verify the preview",
-      "text": "Use the wrench in Assemble mode with $(k:key.use). Look for 25 blocks, three hull nodes, 1,651 kg wet and 800 kg of fuel."
+      "text": "Use the wrench in Assemble mode with $(k:key.use). Check for 25 blocks, three hull nodes and 800 kg of fuel. With automatic interstages on, wet mass is about 1,356 kg."
     },
     {
       "type": "patchouli:text",

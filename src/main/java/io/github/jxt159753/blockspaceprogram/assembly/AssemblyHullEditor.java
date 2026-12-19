@@ -7,10 +7,12 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
+import io.github.jxt159753.blockspaceprogram.part.HeatShieldBlock;
 import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import io.github.jxt159753.blockspaceprogram.part.JointBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
+import io.github.jxt159753.blockspaceprogram.part.ShellMarkerBlock;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
@@ -174,6 +176,10 @@ public final class AssemblyHullEditor {
                 }
                 if (position.distanceToSqr(Vec3.atCenterOf(copy)) > 1e-10) {
                     error = message("hull_edit_symmetry_grid");
+                } else if (state.getBlock() instanceof HeatShieldBlock
+                        && (request.face() != Direction.DOWN
+                        || !ShellMarkerBlock.canAttachTo(EmptyBlockGetter.INSTANCE, copy.above(), blocks.get(copy.above())))) {
+                    error = Component.translatable("heat_shields.blockspaceprogram.no_support");
                 } else if (previous != null || (replace ? collision.contains(copy) : occupied(copy))) {
                     error = message("hull_edit_occupied");
                 } else if (!empty && !blocks.containsKey(replace ? copy : copy.relative(spin.rotate(request.face()).getOpposite()))) {
@@ -189,7 +195,7 @@ public final class AssemblyHullEditor {
         private Plan appearance(Request request, @Nullable BlockState state, int limit) {
             boolean shape = request.operation() == Operation.SHAPE;
             if (state == null || !(state.getBlock() instanceof ConnectedHullBlock)
-                    && !(shape ? state.hasProperty(NoseConeBlock.STYLE) : NoseConeBlock.isVisible(state))) {
+                    && !(shape ? state.hasProperty(NoseConeBlock.STYLE) : NoseConeBlock.isVisibleNose(state))) {
                 return Plan.rejected("hull_edit_appearance");
             }
             var target = request.target();
@@ -279,8 +285,8 @@ public final class AssemblyHullEditor {
         Set<BlockPos> insertionCollisionCells() {
             if (insertionCollisions == null) {
                 insertionCollisions = new HashSet<>(collision);
-                design.nodes().stream().filter(NoseConeAssembly::isNose)
-                        .forEach(node -> insertionCollisions.addAll(NoseConeAssembly.cells(node)));
+                design.nodes().stream().filter(MarkerShellAssembly::hasCells)
+                        .forEach(node -> insertionCollisions.addAll(MarkerShellAssembly.cells(node)));
             }
             return insertionCollisions;
         }
@@ -447,7 +453,7 @@ public final class AssemblyHullEditor {
             return Result.rejected(settings, message("hull_node_limit", ShipDesign.MAX_ASSEMBLY_NODES));
         }
         var applied = new Settings(settings.anchor(), layout.seams(), disabled);
-        var design = layout.error() == null ? preview.design() : NoseConeAssembly.withUnsupportedPreviews(preview.design(), blocks);
+        var design = layout.error() == null ? preview.design() : MarkerShellAssembly.withUnsupportedPreviews(preview.design(), blocks);
         return new Result(design, applied, layout.interstages(), layout.diagnostics());
     }
 

@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout.Cell;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout.Fit;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout.Issue;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout.Mount;
 import java.util.HashSet;
 import java.util.Set;
 import org.junit.Test;
@@ -60,6 +61,49 @@ public class NoseConeLayoutTest {
         assertEquals(Issue.MULTIPLE, match.fit().issue());
         assertTrue(match.dependencies().contains(other));
         assertTrue(match.dependencies().contains(new Cell(MARKER.x() - 2, 0, MARKER.z())));
+    }
+
+    @Test
+    public void shieldCentersOnOddSquaresAndEveryCenterCellOfEvenSquares() {
+        for (int size : new int[]{1, 3, 4, 5}) {
+            var layer = rectangle(size, size);
+            int offset = size % 2 == 0 ? 1 : 0;
+            for (int dx = 0; dx <= offset; dx++) {
+                for (int dz = 0; dz <= offset; dz++) {
+                    var marker = new Cell(MARKER.x() + dx, -1, MARKER.z() + dz);
+                    var match = NoseConeLayout.match(Mount.SHIELD, Set.of(marker), marker::equals, layer::contains,
+                            (a, b) -> true).get(marker);
+                    double center = (1 + offset) * 0.5;
+                    assertEquals(new Fit(MARKER.x() + center, -1, MARKER.z() + center, size, Issue.NONE), match.fit());
+                    assertEquals(layer, match.layer());
+                }
+            }
+        }
+    }
+
+    @Test
+    public void shieldCoversFarthestCornerAndHonorsCutsAndOtherMarkers() {
+        var marker = new Cell(0, -1, 0);
+        var second = new Cell(2, -1, 0);
+        var layer = Set.of(new Cell(0, 0, 0), new Cell(1, 0, 0), new Cell(2, 0, 0), new Cell(0, 0, 1));
+        var fit = NoseConeLayout.match(Mount.SHIELD, Set.of(marker), marker::equals, layer::contains,
+                (a, b) -> true).get(marker);
+        assertEquals(new Fit(0.5, -1, 0.5, 2 * Math.hypot(2.5, 0.5), Issue.NONE), fit.fit());
+        assertTrue(fit.dependencies().contains(second));
+        var markers = Set.of(marker, second);
+        var duplicate = NoseConeLayout.match(Mount.SHIELD, Set.of(marker), markers::contains, layer::contains,
+                (a, b) -> true).get(marker);
+        assertEquals(NoseConeLayout.fallback(marker, Issue.MULTIPLE), duplicate.fit());
+        var cut = NoseConeLayout.match(Mount.SHIELD, markers, markers::contains, layer::contains,
+                (a, b) -> a.x() < 2 && b.x() < 2);
+        assertEquals(2 * Math.hypot(1.5, 0.5), cut.get(marker).fit().diameter(), 0);
+        assertEquals(NoseConeLayout.fallback(second, Issue.NONE), cut.get(second).fit());
+        var square = rectangle(3, 3);
+        var edge = new Cell(MARKER.x() + 1, -1, MARKER.z());
+        var offCenter = NoseConeLayout.match(Mount.SHIELD, Set.of(edge), edge::equals, square::contains,
+                (a, b) -> true).get(edge).fit();
+        assertEquals(2 * Math.hypot(2.5, 1.5), offCenter.diameter(), 0);
+        assertEquals(edge.x() + 0.5, offCenter.x(), 0);
     }
 
     private static Set<Cell> rectangle(int width, int length) {
