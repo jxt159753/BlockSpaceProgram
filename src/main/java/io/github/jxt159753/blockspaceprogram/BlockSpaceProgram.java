@@ -105,6 +105,7 @@ import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -275,6 +276,12 @@ public final class BlockSpaceProgram {
     public static final DeferredBlock<SeparatorTankBlock> SEPARATOR_TANK = BLOCKS.registerBlock(
             "separator_tank", SeparatorTankBlock::new,
             BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
+    public static final DeferredBlock<Block> TITANIUM_ORE = BLOCKS.registerSimpleBlock(
+            "titanium_ore", BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_ORE));
+    public static final DeferredBlock<Block> DEEPSLATE_TITANIUM_ORE = BLOCKS.registerSimpleBlock(
+            "deepslate_titanium_ore", BlockBehaviour.Properties.ofFullCopy(Blocks.DEEPSLATE_IRON_ORE));
+    public static final DeferredItem<Item> RAW_TITANIUM = registerMaterial("raw_titanium");
+    public static final DeferredItem<Item> TITANIUM_INGOT = registerMaterial("titanium_ingot");
     public static final DeferredHolder<FluidType, FluidType> FUEL_TYPE = FLUID_TYPES.register("fuel", () -> new FluidType(
             FluidType.Properties.create().descriptionId("fluid.blockspaceprogram.fuel").canExtinguish(true)
                     .sound(SoundActions.BUCKET_FILL, SoundEvents.BUCKET_FILL)
@@ -385,6 +392,8 @@ public final class BlockSpaceProgram {
         registerPartBlockItem(NOSE_CONE, 2);
         registerPartBlockItem(SEPARATOR_TANK, 2);
         registerPartBlockItem(STORAGE_TANK, 3);
+        registerPartBlockItem(TITANIUM_ORE, 2);
+        registerPartBlockItem(DEEPSLATE_TITANIUM_ORE, 2);
         CREATIVE_TABS.register("main", () -> CreativeModeTab.builder()
                 .title(Component.translatable("itemGroup.blockspaceprogram.main"))
                 .icon(() -> new ItemStack(LAUNCH_PAD.get()))
@@ -423,6 +432,10 @@ public final class BlockSpaceProgram {
                     output.accept(LAUNCH_PAD);
                     output.accept(LANDING_TARGET);
                     output.accept(FLIGHT_TERMINAL);
+                    output.accept(TITANIUM_ORE);
+                    output.accept(DEEPSLATE_TITANIUM_ORE);
+                    output.accept(RAW_TITANIUM);
+                    output.accept(TITANIUM_INGOT);
                 })
                 .build());
     }
@@ -535,6 +548,15 @@ public final class BlockSpaceProgram {
                 BlockBehaviour.Properties.of().strength(2.0F));
         registerPartBlockItem(block, 2);
         return block;
+    }
+
+    private static DeferredItem<Item> registerMaterial(String name) {
+        return ITEMS.registerItem(name, properties -> new Item(properties) {
+            @Override
+            public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+                PartTooltips.appendDescription(tooltip, name, 1);
+            }
+        });
     }
 
     private static void registerPartBlockItem(DeferredBlock<? extends Block> block, int usageLines) {

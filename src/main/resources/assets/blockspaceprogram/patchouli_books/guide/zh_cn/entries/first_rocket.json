@@ -24,13 +24,13 @@
       "type": "patchouli:crafting",
       "anchor": "tank",
       "recipe": "blockspaceprogram:fuel_tank",
-      "text": "合成一次，得到 4 块$(l:first_rocket#tank)$(bold)燃料储箱$(/l)$(reset)。"
+      "text": "在母星接近 Y 0 的地方用石镐挖粗钛，烧成钛锭。合成一次，得到 4 块$(l:first_rocket#tank)$(bold)燃料储箱$(/l)$(reset)。"
     },
     {
       "type": "patchouli:crafting",
       "anchor": "chamber",
       "recipe": "blockspaceprogram:combustion_chamber",
-      "text": "合成 1 个$(l:first_rocket#chamber)$(bold)燃烧室$(/l)$(reset)。"
+      "text": "再留一枚钛锭，合成 1 个$(l:first_rocket#chamber)$(bold)燃烧室$(/l)$(reset)。"
     },
     {
       "type": "patchouli:crafting",

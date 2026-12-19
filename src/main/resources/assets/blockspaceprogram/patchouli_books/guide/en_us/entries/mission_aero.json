@@ -18,7 +18,7 @@
       "type": "patchouli:crafting",
       "recipe": "blockspaceprogram:fairing_base",
       "anchor": "fairing_base",
-      "text": "The shell starts at the base and wraps around the payload above it."
+      "text": "Keep iron and titanium ingots handy for the base. The shell starts at the base and wraps around the payload above it."
     },
     {
       "type": "patchouli:text",

@@ -44,3 +44,34 @@
 
 2. 启用数据包并重启服务器。登录后，轨道地图会显示母星和两颗卫星。
 3. 如果要为新天体提供地表，定义 `example:outer_moon` 维度，或用 `dimension` 指定一个维度。该维度的近地飞行参数和外观由同 ID 的 `ship_flight` 文件提供。 [飞行参数](flight.md)
+
+## 天体材料与钛矿
+
+整合包添加天体材料和配方时，按下列规则确定档位，避免玩家必须先到达目的地才能造出前往那里的飞船。
+
+1. 天体按到达所需的 Δv 从低到高排档，母星为 0 档，卫星为 1 档。
+2. 一种材料的档位取出产它的天体中最低的档位。原版材料一律为 0 档。
+3. 物品的档位取配方中各材料档位的最大值。
+4. 前往 n 档天体所必需的零件只能用低于 n 档的材料合成。
+
+例如，钛在母星出产，属于 0 档，可以用来造登月用的储箱。若一种合金必须用卫星独有的矿物制造，它至少是 1 档，可以做登月后的升级件。
+
+### 生成与覆盖
+
+生物群系标签 `#blockspaceprogram:bodies/overworld` 默认包含 `#minecraft:is_overworld`，`#blockspaceprogram:bodies/moon` 默认包含 `blockspaceprogram:moon`。整合包可以在 NeoForge 生物群系修改器的 `biomes` 字段使用这些标签。共用同一生物群系的维度也会受到修改。
+
+`blockspaceprogram:titanium_ore` 在母星的 `underground_ores` 阶段每区块尝试 5 次，矿脉大小为 5。起点在 Y −48 至 48 之间按三角分布抽取，靠近 Y 0 的概率较高。矿脉边缘可能超出此范围。[专用服的区块采样结果](evidence/issue-663/README.md)
+
+石头和深板岩分别按原版的 `#minecraft:stone_ore_replaceables` 和 `#minecraft:deepslate_ore_replaceables` 判定，生成钛矿石和深层钛矿石。卫星上没有钛矿。
+
+若要替换投放规则，用优先级更高的数据包覆盖 `data/blockspaceprogram/neoforge/biome_modifier/titanium_ore.json`。要完全停用生成，写入下列内容并重启服务器。已有区块不会改变。
+
+```json
+{"type": "neoforge:none"}
+```
+
+### 通用标签与配方
+
+两种矿石都加入方块和物品标签 `c:ores/titanium`、`c:ores`，并按岩层分别加入 `c:ores_in_ground/stone` 和 `c:ores_in_ground/deepslate`。用石镐或更好的镐开采，通常掉落 1 个粗钛，时运可以增加数量，精准采集保留原矿。粗钛加入 `c:raw_materials/titanium` 和 `c:raw_materials`，钛锭加入 `c:ingots/titanium` 和 `c:ingots`。
+
+熔炉和高炉接受 `#c:raw_materials/titanium` 或 `#c:ores/titanium` 中的物品。每个输入冶炼成 1 枚钛锭，提供 0.7 经验，熔炉用 200 游戏刻，高炉用 100 游戏刻。燃料储箱、燃烧室、整流罩底座和中型发动机分别消耗 4、1、1 和 4 枚 `#c:ingots/titanium`。整合包可以让其他模组的钛锭加入同一个标签，也可以自行添加粉碎和洗矿等工艺。
