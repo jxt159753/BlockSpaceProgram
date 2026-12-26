@@ -4,7 +4,9 @@ import static io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock.sepa
 
 import io.github.jxt159753.blockspaceprogram.assembly.HullAssembly;
 import io.github.jxt159753.blockspaceprogram.assembly.NoseConeAssembly;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipAssemblerItem;
 import io.github.jxt159753.blockspaceprogram.assembly.SmoothTankHulls;
+import io.github.jxt159753.blockspaceprogram.part.FairingBaseBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout.Match;
@@ -44,6 +46,7 @@ final class WorldHullRegions {
 
     final ClientLevel level;
     final WorldNoseCones noses;
+    final WorldFairings fairings;
     private final LongSet loadedChunks = new LongOpenHashSet();
     private final LongLinkedOpenHashSet chunksToCheck = new LongLinkedOpenHashSet();
     private final Long2ObjectMap<LongSet> smoothByChunk = new Long2ObjectOpenHashMap<>();
@@ -69,6 +72,7 @@ final class WorldHullRegions {
     WorldHullRegions(ClientLevel level) {
         this.level = level;
         noses = new WorldNoseCones(level);
+        fairings = new WorldFairings(level);
     }
 
     void chunkChanged(ChunkPos chunk) {
@@ -80,6 +84,11 @@ final class WorldHullRegions {
     }
 
     void blockChanged(BlockPos pos, BlockState before, BlockState after) {
+        fairings.blockChanged(pos);
+        if (before.getBlock() instanceof FairingBaseBlock || after.getBlock() instanceof FairingBaseBlock) {
+            fairings.track(pos.immutable(), after.getBlock() instanceof FairingBaseBlock
+                    && !ShipAssemblerItem.isHullEditLocked(level, pos));
+        }
         boolean wasSmooth = FuelTankBlock.isSmooth(before);
         boolean isSmooth = FuelTankBlock.isSmooth(after);
         boolean wasNose = NoseConeBlock.isVisible(before);
@@ -165,6 +174,7 @@ final class WorldHullRegions {
         while (!chunksToCheck.isEmpty() && System.nanoTime() < deadline) {
             refreshChunk(chunksToCheck.removeFirstLong());
         }
+        fairings.advance(deadline);
         if (limit == 0) {
             seeds.clear();
             return publish();
@@ -209,6 +219,7 @@ final class WorldHullRegions {
         }
         if (chunk == null) {
             loadedChunks.remove(key);
+            fairings.chunkChanged(key, null);
             if (previousNoses != null) {
                 previousNoses.forEach(noses::untrack);
             }
@@ -217,15 +228,22 @@ final class WorldHullRegions {
         loadedChunks.add(key);
         var marks = new LongOpenHashSet();
         var noseMarks = new LongOpenHashSet();
-        chunk.findBlocks(state -> FuelTankBlock.isSmooth(state) || NoseConeBlock.isVisible(state), (pos, state) -> {
+        var bases = new LongOpenHashSet();
+        chunk.findBlocks(state -> FuelTankBlock.isSmooth(state) || NoseConeBlock.isVisible(state)
+                || state.getBlock() instanceof FairingBaseBlock, (pos, state) -> {
             long cell = pos.asLong();
-            if (NoseConeBlock.isVisible(state)) {
+            if (state.getBlock() instanceof FairingBaseBlock) {
+                if (!ShipAssemblerItem.isHullEditLocked(level, pos)) {
+                    bases.add(cell);
+                }
+            } else if (NoseConeBlock.isVisible(state)) {
                 noseMarks.add(cell);
                 noses.track(cell, state);
             } else {
                 marks.add(cell);
             }
         });
+        fairings.chunkChanged(key, bases);
         if (previousNoses != null) {
             previousNoses.forEach((long cell) -> {
                 if (!noseMarks.contains(cell)) {

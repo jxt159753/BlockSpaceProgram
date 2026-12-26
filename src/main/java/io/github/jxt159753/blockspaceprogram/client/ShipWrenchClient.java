@@ -75,6 +75,7 @@ public final class ShipWrenchClient {
     private static final int INVALID_COLOR = 0xFFFF4040;
     private static final Direction[] SIDES = Direction.values();
     private static Preview preview;
+    private static @Nullable Component fairingError;
     private static boolean singleUsePressed;
     @Nullable private static Carry carry;
 
@@ -158,6 +159,13 @@ public final class ShipWrenchClient {
                 || game.player == null || heldHand(game.player) == null) {
             preview = null;
         }
+        var error = game.screen == null && game.level != null && game.player != null && heldHand(game.player) != null
+                && game.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
+                ? WorldHullShells.fairingError(game.level, hit.getBlockPos()) : null;
+        if (error != null && (!error.equals(fairingError) || game.player.tickCount % 40 == 0)) {
+            game.player.displayClientMessage(error, true);
+        }
+        fairingError = error;
     }
 
     public static void receiveCarry(WrenchCarryState state) {

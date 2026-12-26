@@ -71,7 +71,7 @@ final class SableSolarPanelRenderer {
             var vertices = buffers.getBuffer(SolarPanelModel.SOLID);
             for (var wing : visuals.wings) {
                 var root = pose.transformPosition(origin.add(wing.panel.root().relative(wing.panel.facing(), 0.125)));
-                int wingLight = SableShipRendering.partLight(ship.level(), BlockPos.containing(root), light);
+                int wingLight = PartRenderingClient.partLight(ship.level(), BlockPos.containing(root), light);
                 wing.render(visuals.broken, damage, time, stack, vertices, wingLight);
             }
         }

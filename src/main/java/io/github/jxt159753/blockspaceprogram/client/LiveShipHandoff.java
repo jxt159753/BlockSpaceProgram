@@ -449,7 +449,7 @@ public final class LiveShipHandoff {
         int baseLight = LevelRenderer.getLightColor(target, BlockPos.containing(position(pose.anchor())));
         for (int index = 0; index < lights.length; index++) {
             var world = pose.toWorld(vector(design.nodes().get(index).bounds().getCenter()));
-            lights[index] = SableShipRendering.partLight(target, BlockPos.containing(world.x, world.y, world.z), baseLight);
+            lights[index] = PartRenderingClient.partLight(target, BlockPos.containing(world.x, world.y, world.z), baseLight);
         }
         if (design.hasHull()) {
             if (hull == null) {

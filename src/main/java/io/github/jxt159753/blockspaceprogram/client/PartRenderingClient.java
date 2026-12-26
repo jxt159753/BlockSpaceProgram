@@ -12,6 +12,8 @@ import io.github.jxt159753.blockspaceprogram.assembly.PlacedPartEntity;
 import java.io.IOException;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -20,10 +22,12 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
@@ -144,6 +148,12 @@ public final class PartRenderingClient {
         public ResourceLocation getTextureLocation(PlacedPartEntity entity) {
             return TextureAtlas.LOCATION_BLOCKS;
         }
+    }
+
+    static int partLight(Level level, BlockPos position, int light) {
+        int worldLight = LevelRenderer.getLightColor(level, position);
+        return LightTexture.pack(Math.max(LightTexture.block(light), LightTexture.block(worldLight)),
+                LightTexture.sky(worldLight));
     }
 
     static void renderShipParts(ShipDesign design, BitSet damage, PoseStack poses, MultiBufferSource buffers,
