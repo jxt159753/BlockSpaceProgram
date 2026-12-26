@@ -198,3 +198,7 @@ if (providers.gradleProperty('ascentHitches').isPresent()) {
 if (providers.gradleProperty('stationScale').isPresent()) {
     apply from: 'experiments/station-scale/station-scale.gradle'
 }
+
+if (providers.gradleProperty('flightComputer').isPresent()) {
+    apply from: 'experiments/flight-computer/flight-computer.gradle'
+}

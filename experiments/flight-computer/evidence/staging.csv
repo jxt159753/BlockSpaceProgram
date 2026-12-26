@@ -1,0 +1,11 @@
+profile,run,result,ready_tick,no_thrust_tick,separation_tick,delay_s,detached,remaining_kg,changes,final_stage,empty_ticks
+serial,1,spent,8237,8237,8248,0.55,1,200.0,1,1,45
+parallel,1,spent,9958,,9969,0.55,2,146.2350164,1,1,45
+serial,2,spent,68221,68221,68232,0.55,1,200.0,1,1,45
+parallel,2,spent,69942,,69953,0.55,2,146.2350164,1,1,45
+serial,3,spent,71338,71338,71349,0.55,1,200.0,1,1,45
+parallel,3,spent,73061,,73072,0.55,2,146.2350164,1,1,45
+serial,4,spent,74458,74458,74468,0.5,1,200.0,1,1,44
+parallel,4,spent,76183,,76194,0.55,2,146.2350164,1,1,45
+serial,5,spent,1279,1279,1290,0.55,1,200.0,1,1,45
+parallel,5,spent,3002,,3013,0.55,2,146.2350164,1,1,45
