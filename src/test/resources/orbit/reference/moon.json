@@ -1,0 +1,23 @@
+{
+  "parking_altitude": 2000,
+  "stages": [
+    {
+      "engine": "large_engine",
+      "blocks": {
+        "fuel_tank": 27,
+        "separation_interface": 1
+      }
+    },
+    {
+      "engine": "sea_level_engine",
+      "blocks": {
+        "fuel_tank": 9,
+        "command_seat": 1,
+        "probe_core": 1,
+        "radioisotope_generator": 1,
+        "landing_leg": 4,
+        "parachute": 8
+      }
+    }
+  ]
+}

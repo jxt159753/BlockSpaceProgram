@@ -6,6 +6,9 @@ uniform vec3 BodyDirection;
 uniform float Radius;
 uniform vec3 LightDirection;
 uniform vec3 SkySunDirection;
+uniform vec3 SkyTint;
+uniform vec3 ShellExtinction;
+uniform int DrySurface;
 uniform vec3 SolarColor;
 uniform vec3 BodyPole;
 uniform vec3 PrimeMeridian;
@@ -49,7 +52,6 @@ uniform float SurfaceDetailStrength;
 in vec2 screenPosition;
 out vec4 fragColor;
 
-const vec3 SHELL_EXTINCTION = vec3(0.047, 0.085, 0.145);
 const vec3 CLOUD_COLOR = vec3(0.92, 0.94, 0.97);
 const vec2 CLOUD_THRESHOLDS = vec2(0.47, 0.66);
 const vec3 WATER_GLINT = vec3(1.0, 0.91, 0.75);
@@ -59,7 +61,9 @@ const float HORIZON_ROUNDING_TOLERANCE = 2e-7;
 vec3 atmosphere(vec3 ray) {
     float daylight = smoothstep(-0.18, 0.15, SkySunDirection.y);
     float horizonGlow = exp(-5.0 * abs(ray.y));
-    vec3 day = mix(vec3(0.26, 0.50, 0.86), vec3(0.68, 0.78, 0.88), horizonGlow);
+    vec3 zenith = SkyTint + vec3(0.11, 0.04, 0.0);
+    vec3 horizon = 0.5 * SkyTint + vec3(0.605, 0.55, 0.45);
+    vec3 day = mix(zenith, horizon, horizonGlow);
     day = mix(day, vec3(0.37, 0.42, 0.46), Weather * 0.75);
     float twilight = max(0.0, 1.0 - abs(SkySunDirection.y) * 5.0);
     float towardSun = pow(max(0.0, dot(ray, SkySunDirection)), 4.0);
@@ -107,12 +111,12 @@ Air traceAtmosphere(vec3 ray, float alongRay, float shellDiscriminant, float sur
     float falloffLength = rise / (sqrt(radialOffset * radialOffset + rise) + radialOffset);
     vec2 span = vec2(closest - near, far - closest) / falloffLength;
     float column = density * (falloffLength / scaleHeight) * (2.0 - exp(-span.x) - exp(-span.y));
-    vec3 transmission = exp(-column * SHELL_EXTINCTION);
+    vec3 transmission = exp(-column * ShellExtinction);
 
     float sun = dot(position, LightDirection) / radius;
     float illumination = smoothstep(-0.012, 0.12, sun);
     vec3 tint = mix(LimbTwilightColor, LimbDayColor, smoothstep(0.12, 0.40, sun));
-    return Air(tint * (illumination * (1.0 - transmission.b)), transmission);
+    return Air(tint * (illumination * (1.0 - min(transmission.r, min(transmission.g, transmission.b)))), transmission);
 }
 
 const float TWO_PI = 6.28318530718;
@@ -304,7 +308,19 @@ float cloudOpacity(vec3 point, float footprint) {
     return CloudOpacity * smoothstep(CLOUD_THRESHOLDS.x, CLOUD_THRESHOLDS.y, pattern);
 }
 
-vec4 proceduralSurface(vec3 normal) {
+vec4 proceduralSurface(vec3 normal, float footprint) {
+    if (DrySurface != 0) {
+        // The single-biome planets have no sampled map. Vary their terrain in
+        // body-fixed space so the same ridges appear in orbit and on the map.
+        float elevation = filteredSurfaceNoise(normal, 5.0, footprint)
+                        + 0.55 * filteredSurfaceNoise(normal, 13.0, footprint)
+                        + 0.25 * filteredSurfaceNoise(normal, 43.0, footprint);
+        float width = max(0.04, footprint * 2.0);
+        float terraces = 0.33 * smoothstep(-0.18 - width, -0.18 + width, elevation)
+                       + 0.30 * smoothstep(-width, width, elevation)
+                       + 0.37 * smoothstep(0.14 - width, 0.14 + width, elevation);
+        return vec4(mix(MareColor, HighlandColor, terraces), 0.0);
+    }
     float relief = sin(6.0 * normal.x + sin(8.0 * normal.z)) * sin(7.0 * normal.z - 4.0 * normal.y);
     relief += 0.34 * sin(19.0 * normal.x - 17.0 * normal.y) * cos(23.0 * normal.z);
     relief += 0.12 * cos(47.0 * normal.y + 41.0 * normal.z) * sin(43.0 * normal.x);
@@ -318,7 +334,7 @@ vec4 proceduralSurface(vec3 normal) {
 }
 
 vec3 atmosphericSurface(vec3 normal, vec3 ray, vec3 worldNormal, float light, float footprint, float distance) {
-    vec4 surface = SurfaceMapWeight < 1.0 ? proceduralSurface(normal) : vec4(0.0);
+    vec4 surface = SurfaceMapWeight < 1.0 ? proceduralSurface(normal, footprint) : vec4(0.0);
     vec2 uv = surfaceUV(normal);
     if (SurfaceMapWeight > 0.0) {
         surface = mix(surface, mappedSurface(normal, uv, footprint), SurfaceMapWeight);

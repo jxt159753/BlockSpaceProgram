@@ -121,6 +121,7 @@ record CelestialBodyDefinition(ResourceLocation id, @Nullable ResourceLocation p
     private static final class BuiltIn {
         private static final List<CelestialBodyDefinition> BODIES =
                 List.of(readBundled(OrbitalSystem.STAR), readBundled(OrbitalSystem.MOTHER_PLANET),
+                        readBundled(OrbitalSystem.CINDER), readBundled(OrbitalSystem.RIME),
                         readBundled(OrbitalSystem.MOON));
     }
 

@@ -4,6 +4,7 @@ package io.github.jxt159753.blockspaceprogram.client;
 public final class AscentSky {
     // The vanilla cloud geometry is four blocks thick.
     private static final double CLOUD_THICKNESS = 4;
+    private static final double STANDARD_AIR_DENSITY = 1.225;
 
     private AscentSky() {}
 
@@ -20,6 +21,11 @@ public final class AscentSky {
 
     static float horizonY(double radiusRatio) {
         return (float) -Math.sqrt(1 - radiusRatio * radiusRatio);
+    }
+
+    static float atmosphericDensity(double relativeDensity, double seaLevelDensity) {
+        // Keep a dense atmosphere opaque at ground level while preserving its falloff with height.
+        return (float) Math.sqrt(relativeDensity * Math.min(1, seaLevelDensity / STANDARD_AIR_DENSITY));
     }
 
     static float skyDensity(float density, float globeOpacity) {

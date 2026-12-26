@@ -46,6 +46,17 @@ public class CelestialBodyDefinitionTest {
         assertEquals(1200, HOME.rotation().periodSeconds(), 0);
         assertEquals(75_392, MOON.worldWidth());
         assertTrue(MOON.rotation().tidallyLocked());
+        var system = StarSystem.LEGACY.createSystem(CelestialBodyDefinition.builtIn());
+        var rime = system.body(OrbitalSystem.RIME);
+        var cinder = system.body(OrbitalSystem.CINDER);
+        assertEquals(OrbitalSystem.RIME, rime.dimension());
+        assertEquals(OrbitalSystem.CINDER, cinder.dimension());
+        assertEquals(201_056, rime.worldWidth());
+        assertEquals(282_736, cinder.worldWidth());
+        assertEquals(1800, rime.rotation().periodSeconds(), 0);
+        assertEquals(2100, cinder.rotation().periodSeconds(), 0);
+        assertEquals(3.5, rime.gravitationalParameter() / (rime.radius() * rime.radius()), 1e-9);
+        assertEquals(7.2, cinder.gravitationalParameter() / (cinder.radius() * cinder.radius()), 1e-9);
     }
 
     @Test

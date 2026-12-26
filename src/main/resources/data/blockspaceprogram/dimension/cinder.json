@@ -1,0 +1,11 @@
+{
+  "type": "blockspaceprogram:cinder",
+  "generator": {
+    "type": "minecraft:noise",
+    "settings": "blockspaceprogram:cinder",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "blockspaceprogram:cinder"
+    }
+  }
+}

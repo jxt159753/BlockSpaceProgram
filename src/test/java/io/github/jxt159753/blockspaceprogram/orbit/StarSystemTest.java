@@ -61,17 +61,25 @@ public class StarSystemTest {
             for (Shape shape : Shape.values()) {
                 for (long seed = 0; seed < 1_000; seed++) {
                     var system = generate(spacing, shape, seed);
-                    var earth = system.body(OrbitalSystem.MOTHER_PLANET).orbit();
-                    assertEquals(OrbitalSystem.STAR, earth.center());
-                    assertEquals(77_000_000, earth.elements().semiMajorAxis(), 1e-6);
+                    var again = generate(spacing, shape, seed);
+                    for (var id : List.of(OrbitalSystem.MOTHER_PLANET, OrbitalSystem.RIME, OrbitalSystem.CINDER)) {
+                        var planet = system.body(id).orbit();
+                        var elements = planet.elements();
+                        assertEquals(OrbitalSystem.STAR, planet.center());
+                        assertEquals(planet, again.body(id).orbit());
+                        assertTrue(elements.eccentricity() <= (shape == Shape.REGULAR ? 0 : 0.05));
+                        assertTrue(elements.inclination() <= (shape == Shape.REGULAR ? 0 : Math.toRadians(5)));
+                        assertTrue(elements.meanAnomalyAtEpoch() >= 0 && elements.meanAnomalyAtEpoch() < 2 * Math.PI);
+                    }
+                    assertEquals(77_000_000, system.body(OrbitalSystem.MOTHER_PLANET).orbit().elements().semiMajorAxis(), 1e-6);
+                    assertEquals(115_500_000, system.body(OrbitalSystem.RIME).orbit().elements().semiMajorAxis(), 1e-6);
+                    assertEquals(55_440_000, system.body(OrbitalSystem.CINDER).orbit().elements().semiMajorAxis(), 1e-6);
                     assertEquals(1_500_975, system.sphereOfInfluence(OrbitalSystem.MOTHER_PLANET), 1.0);
-                    assertTrue(earth.elements().eccentricity() <= (shape == Shape.REGULAR ? 0 : 0.05));
-                    assertTrue(earth.elements().inclination() <= (shape == Shape.REGULAR ? 0 : Math.toRadians(5)));
                     var moon = system.body(OrbitalSystem.MOON).orbit();
                     var orbit = moon.elements();
                     assertTrue(orbit.apoapsis() + system.sphereOfInfluence(OrbitalSystem.MOON)
                             < system.sphereOfInfluence(OrbitalSystem.MOTHER_PLANET));
-                    assertEquals(moon, generate(spacing, shape, seed).body(OrbitalSystem.MOON).orbit());
+                    assertEquals(moon, again.body(OrbitalSystem.MOON).orbit());
                     assertTrue(system.sphereOfInfluence(OrbitalSystem.MOON) > 12_000);
                     assertTrue(orbit.semiMajorAxis() >= range.min() && orbit.semiMajorAxis() <= range.max());
                     assertTrue(orbit.meanAnomalyAtEpoch() >= 0 && orbit.meanAnomalyAtEpoch() < 2 * Math.PI);

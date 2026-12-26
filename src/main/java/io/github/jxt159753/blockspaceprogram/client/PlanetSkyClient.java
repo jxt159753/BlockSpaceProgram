@@ -334,7 +334,8 @@ public final class PlanetSkyClient {
             }
             observer = LiveShipHandoff.correctSky(observer);
         }
-        float density = region == null ? (float) Math.sqrt(planet.relativeDensityAt(position.y)) : 0;
+        float density = region == null
+                ? AscentSky.atmosphericDensity(planet.relativeDensityAt(position.y), planet.seaLevelDensity()) : 0;
         if (density > 0 && (isFoggy || observer == null)) {
             return false;
         }
@@ -368,6 +369,7 @@ public final class PlanetSkyClient {
         var appearance = appearance(dimension);
         var air = appearance.atmosphere();
         setColor("AmbientExtinction", air.extinction());
+        setColor("SkyTint", air.limbDayColor());
         shader.safeGetUniform("LunarHaloStrength").set(air.halo());
         // The DH compositor owns tinting while integrated, including the fade to zero when it stops drawing.
         float tint = afterShaderPack && distantTerrain == null && region == null && globeOpacity > 0
@@ -538,10 +540,9 @@ public final class PlanetSkyClient {
             // Compute the cutoff before rounding the radius ratio for the shader.
             shader.safeGetUniform("Horizon").set(AscentSky.horizonY(relativeRadius));
         }
-        if (disc.mode() == ROCKY_BODY || disc.mode() == LOCAL_AIRLESS_GLOBE) {
-            setColor("HighlandColor", appearance.moonSurface().highlandColor());
-            setColor("MareColor", appearance.moonSurface().mareColor());
-        } else {
+        setColor("HighlandColor", appearance.moonSurface().highlandColor());
+        setColor("MareColor", appearance.moonSurface().mareColor());
+        if (disc.mode() != ROCKY_BODY && disc.mode() != LOCAL_AIRLESS_GLOBE) {
             var properties = disc.properties();
             float height = 0;
             float scale = 0;
@@ -556,6 +557,8 @@ public final class PlanetSkyClient {
                     ? (float) (4.0 * viewDistance() / disc.distance()) : 0.0F);
             setColor("LimbDayColor", appearance.atmosphere().limbDayColor());
             setColor("LimbTwilightColor", appearance.atmosphere().limbTwilightColor());
+            setColor("ShellExtinction", appearance.atmosphere().extinction());
+            shader.safeGetUniform("DrySurface").set(appearance.moonSurface().equals(Appearance.DEFAULT.moonSurface()) ? 0 : 1);
             shader.safeGetUniform("CloudOpacity").set(appearance.cloudOpacity());
             shader.safeGetUniform("WaterGlintStrength").set(appearance.waterGlintStrength());
         }

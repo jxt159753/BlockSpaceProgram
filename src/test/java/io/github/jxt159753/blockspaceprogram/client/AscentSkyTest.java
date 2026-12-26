@@ -4,6 +4,15 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class AscentSkyTest {
+    @Test public void thinAtmospheresRevealStarsAtSeaLevel() {
+        assertEquals(0, AscentSky.atmosphericDensity(1, 0), 0);
+        assertEquals(Math.sqrt(0.15 / 1.225), AscentSky.atmosphericDensity(1, 0.15), 1e-6);
+        assertEquals(1, AscentSky.atmosphericDensity(1, 1.225), 0);
+        assertEquals(1, AscentSky.atmosphericDensity(1, 2), 0);
+        assertEquals(0.5, AscentSky.atmosphericDensity(0.25, 2), 0);
+        assertEquals(0, AscentSky.atmosphericDensity(0, 2), 0);
+    }
+
     @Test public void airlessGlobeIsOpaqueAtEveryHeight() {
         for (int distance : new int[] {192, 512}) {
             for (int altitude : new int[] {-20, 0, 2, 50, 100, 150, 300, 500, 1500}) {

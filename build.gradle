@@ -195,10 +195,6 @@ if (providers.gradleProperty('ascentHitches').isPresent()) {
     apply from: 'experiments/ascent-hitches/ascent-hitches.gradle'
 }
 
-if (providers.gradleProperty('planetMaterials').isPresent()) {
-    apply from: 'experiments/planet-materials/planet-materials.gradle'
-}
-
 if (providers.gradleProperty('stationScale').isPresent()) {
     apply from: 'experiments/station-scale/station-scale.gradle'
 }

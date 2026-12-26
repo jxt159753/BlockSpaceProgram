@@ -18,6 +18,8 @@ public final class OrbitalSystem {
     public static final ResourceLocation STAR = ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "star");
     public static final ResourceLocation MOTHER_PLANET = ResourceLocation.withDefaultNamespace("overworld");
     public static final ResourceLocation MOON = ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "moon");
+    public static final ResourceLocation RIME = ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "rime");
+    public static final ResourceLocation CINDER = ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "cinder");
     static final OrbitElements LEGACY_MOON_ORBIT = OrbitElements.fromSemiMajorAxis(360_000, 0, 0, 0, 0, 0, 0);
     private static final OrbitalState ORIGIN = new OrbitalState(Vec3.ZERO, Vec3.ZERO);
     private static final double CROSSING_TIME_TOLERANCE = 1e-6;
