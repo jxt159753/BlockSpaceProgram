@@ -2,6 +2,7 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.CutFace;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Link;
+import io.github.jxt159753.blockspaceprogram.part.JointPerformance;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -17,7 +18,14 @@ public final class ShipJoints {
 
     private ShipJoints() {}
 
-    public record Connection(int number, int link, int base, int active, ShipJoint joint) {}
+    public record Connection(int number, int link, int base, int active, ShipJoint joint) {
+        /** Only a carriage carries its motor along the moving side of the cut. */
+        public int motorNode(ShipDesign design) {
+            boolean carriage = joint.performance().kind() == JointPerformance.Kind.LINEAR
+                    && joint.axis().getAxis() != design.links().get(link).first().normal().getAxis();
+            return carriage ? active : base;
+        }
+    }
 
     public record Reading(int number, double position, double target, double speed, double rpm,
                           boolean moving, boolean locked) {}

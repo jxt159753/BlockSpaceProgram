@@ -1,190 +1,122 @@
-"""Generate the original ship sounds with Python 3 and FFmpeg (libvorbis)."""
+"""Edit the original mono recordings in source/ and encode the game's Vorbis assets."""
 
-import io
+from array import array
 import math
 from pathlib import Path
-import random
-import struct
 import subprocess
-import wave
+import sys
 
 
 RATE = 32_000
-OUTPUT = Path(__file__).resolve().parents[1] / "src/main/resources/assets/blockspaceprogram/sounds/ship"
+ROOT = Path(__file__).resolve().parent
+OUTPUT = ROOT.parent / "src/main/resources/assets/blockspaceprogram/sounds/ship"
+PCM = "f32le" if sys.byteorder == "little" else "f32be"
 
 
-def lowpass(samples, cutoff):
-    decay = math.exp(-math.tau * cutoff / RATE)
-    previous = 0
-    # Warm up with one full period so the filter also wraps across the loop seam.
-    for sample in samples:
-        previous = decay * previous + (1 - decay) * sample
-    filtered = []
-    for sample in samples:
-        previous = decay * previous + (1 - decay) * sample
-        filtered.append(previous)
-    return filtered
+def clip(source, start, end, low, high, speed=1):
+    """Cut in source seconds, change playback rate, then remove rumble and sharp highs."""
+    filters = f"asetrate={round(RATE * speed)},aresample={RATE},highpass=f={low},lowpass=f={high}"
+    data = subprocess.check_output([
+        "ffmpeg", "-v", "error", "-ss", str(start), "-to", str(end), "-i", ROOT / "source" / f"{source}.flac",
+        "-af", filters, "-ac", "1", "-f", PCM, "-",
+    ])
+    return array("f", data)
 
 
-def noise_band(samples, low, high):
-    high_cut = lowpass(lowpass(samples, high), high)
-    low_cut = lowpass(lowpass(high_cut, low), low)
-    band = [top - bottom for top, bottom in zip(high_cut, low_cut)]
-    rms = math.sqrt(sum(sample * sample for sample in band) / len(band))
-    return [sample / rms for sample in band]
+def level(samples, db, *, rms=False):
+    amplitude = (math.sqrt(sum(x * x for x in samples) / len(samples)) if rms else max(map(abs, samples)))
+    gain = 10 ** (db / 20) / amplitude
+    return [x * gain for x in samples]
 
 
-def sine(frequency, time, phase=0):
-    return math.sin(math.tau * frequency * time + phase)
+def layer(main, detail, delay=0, fade=0):
+    start = round(delay * RATE)
+    end = min(len(main), start + len(detail))
+    for i in range(start, end):
+        gain = min(1, (end - 1 - i) / (fade * RATE)) if fade else 1
+        main[i] += detail[i - start] * gain
+    return main
 
 
-def attack(time, duration):
-    return min(time / duration, 1)
-
-
-def strike(time, decay):
-    return attack(max(0, time), 0.004) * math.exp(-decay * max(0, time))
-
-
-def chemical(t, bass, fire, crackle):
-    pulse = 0.87 + 0.09 * sine(4.5, t) + 0.04 * sine(13.25, t, 0.5)
-    return pulse * (0.50 * bass + 0.30 * fire + 0.13 * crackle) + 0.12 * sine(57, t)
-
-
-def electric(t, air, hiss):
-    pulse = 0.84 + 0.12 * sine(6, t) + 0.04 * sine(17, t)
-    tone = 0.28 * sine(233, t, 0.3 * sine(13, t)) + 0.16 * sine(466, t) + 0.05 * sine(694, t)
-    return pulse * (tone + 0.21 * air + 0.09 * hiss)
-
-
-def rcs(t, air, hiss):
-    return (0.90 + 0.07 * sine(8.5, t) + 0.03 * sine(16, t)) * (0.20 * air + 0.55 * hiss)
-
-
-def reentry(t, buffeting, wind, edge):
-    gust = 0.83 + 0.11 * sine(3.25, t) + 0.06 * sine(7.5, t)
-    return gust * (0.43 * buffeting + 0.40 * wind) + 0.14 * edge
-
-
-def ignition(t, bass, gas, spark):
-    flame = attack(t, 0.07) * math.exp(-6.6 * t)
-    starter = strike(t - 0.015, 46)
-    return flame * (0.58 * bass + 0.54 * gas + 0.14 * sine(86, t)) + 0.48 * starter * spark
-
-
-def separation(t, bass, crack):
-    pop = strike(t, 29) * (0.52 * bass + 0.43 * crack + 0.26 * sine(118, t))
-    release = strike(t - 0.065, 17) * (0.36 * bass + 0.20 * sine(347, t) + 0.10 * sine(691, t))
-    return pop + release
-
-
-def parachute(t, cloth, snap):
-    flap = attack(t, 0.12) * math.exp(-5.4 * t) * (0.77 + 0.23 * sine(15, t))
-    line = strike(t - 0.11, 30) + 0.6 * strike(t - 0.23, 29)
-    return 0.64 * flap * cloth + 0.30 * line * snap
-
-
-def dock(t, impact, metal):
-    clank = strike(t, 19) * (0.50 * impact + 0.32 * sine(325, t) + 0.14 * sine(887, t))
-    lock = strike(t - 0.091, 24) * (0.26 * metal + 0.26 * sine(463, t) + 0.15 * sine(1201, t))
-    return clank + lock
-
-
-def solar_motor(t, gear, latch, retracting):
-    rate = 188 - 38 * t if retracting else 126 + 45 * t
-    motor = attack(t, 0.10) * min(1, max(0, (2.8 - t) / 0.23))
-    rattle = 0.61 + 0.22 * sine(19, t) + 0.13 * sine(33, t)
-    start = strike(t, 23) * (0.32 * latch + 0.26 * sine(589, t))
-    stop = strike(t - 2.87, 24) * (0.46 * latch + 0.24 * sine(411, t))
-    return start + motor * (0.32 * gear * rattle + 0.21 * sine(rate, t) + 0.10 * sine(rate * 2, t)) + stop
-
-
-def solar_break(t, metal, glass):
-    hinge = strike(t, 32) * (0.55 * metal + 0.33 * sine(224, t) + 0.19 * sine(784, t))
-    scatter = sum(strike(t - delay, 21) for delay in (0.024, 0.076, 0.13))
-    return hinge + scatter * (0.27 * glass + 0.12 * sine(1717, t))
-
-
-def joint_motor(t, gears, whine):
-    teeth = 0.68 + 0.23 * sine(28, t) + 0.09 * sine(56, t)
-    return teeth * (0.19 * gears + 0.12 * whine) + 0.18 * sine(233, t, 0.1 * sine(3, t)) + 0.07 * sine(466, t)
-
-
-def joint_stop(t, brake, catch):
-    return strike(t, 23) * (0.40 * brake + 0.23 * sine(242 - 220 * t, t)) + strike(t - 0.063, 35) * (0.48 * catch + 0.16 * sine(710, t))
-
-
-def jetpack(t, gas, hiss):
-    valve = 0.92 + 0.06 * sine(4, t) + 0.02 * sine(11, t)
-    return valve * (0.28 * gas + 0.37 * hiss + 0.1 * sine(418, t, 0.12 * sine(6, t)))
-
-
-def hatch(t, gear, metal, closing):
-    tone = 385 - 212 * t if closing else 205 + 140 * t
-    motor = attack(t, 0.018) * attack(max(0, 0.47 - t), 0.11)
-    ratchet = 0.6 + 0.4 * sine(36 - 26 * t, t)
-    latch = strike(t, 35) + strike(t - 0.445, 30) * (1.3 if closing else 0.75)
-    return motor * (0.25 * sine(tone, t) + 0.34 * ratchet * gear) + latch * (0.53 * metal + 0.4 * sine(155, t))
-
-
-def explosion(t, bass, blast, crackle):
-    shock = strike(t, 23) * (0.47 * blast + 0.38 * crackle)
-    tail = attack(t, 0.025) * math.exp(-3.8 * t)
-    rumble = 0.66 * bass + 0.23 * blast + 0.20 * sine(63, t, 1.8 * math.exp(-6 * t))
-    return shock + tail * rumble
-
-
-def generate(path, seconds, seed, bands, blend, loop, peak):
-    count = round(seconds * RATE)
-    rng = random.Random(seed)
-    white = [rng.uniform(-1, 1) for _ in range(count)]
-    layers = [noise_band(white, low, high) for low, high in bands]
-    signal = [math.tanh(blend(index / RATE, *parts)) for index, parts in enumerate(zip(*layers))]
-    if not loop:
-        fade = round(0.035 * RATE)
-        for index in range(fade):
-            signal[-1 - index] *= index / fade
-    scale = peak * 32767 / max(abs(sample) for sample in signal)
-    pcm = struct.pack(f"<{count}h", *(round(sample * scale) for sample in signal))
-    wav = io.BytesIO()
-    with wave.open(wav, "wb") as audio:
-        audio.setparams((1, 2, RATE, count, "NONE", "not compressed"))
-        audio.writeframes(pcm)
+def write(name, samples):
+    path = OUTPUT / f"{name}.ogg"
     path.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(
-        ["ffmpeg", "-v", "error", "-y", "-f", "wav", "-i", "pipe:0", "-map_metadata", "-1",
-         "-c:a", "libvorbis", "-q:a", "5", "-fflags", "+bitexact", str(path)],
-        input=wav.getvalue(), check=True,
-    )
+    peak = max(map(abs, samples))
+    if not 0 < peak < 0.9:
+        raise ValueError(f"{name} peak {peak}")
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-y", "-f", PCM, "-ar", str(RATE), "-ac", "1", "-i", "-",
+        "-c:a", "libvorbis", "-q:a", "5", "-bitexact", path,
+    ], input=array("f", samples).tobytes(), check=True)
+    print(f"{name:24} {len(samples) / RATE:5.2f} s  {20 * math.log10(peak):5.1f} dBFS")
 
 
-def main():
-    clips = [
-        ("engine/chemical", 4.0, 18601, [(18, 130), (115, 740), (580, 2850)], chemical, True, 0.91),
-        ("engine/electric", 3.0, 18602, [(150, 1040), (780, 4700)], electric, True, 0.72),
-        ("engine/ignite", 0.59, 18603, [(24, 220), (180, 970), (1200, 5200)], ignition, False, 0.88),
-        ("rcs", 2.0, 18604, [(180, 1150), (790, 5700)], rcs, True, 0.72),
-        ("reentry", 4.0, 18605, [(23, 140), (110, 1100), (780, 4100)], reentry, True, 0.82),
-        ("stage_separate", 0.48, 18606, [(40, 390), (570, 5000)], separation, False, 0.88),
-        ("parachute_open", 0.82, 18607, [(180, 2100), (880, 4800)], parachute, False, 0.79),
-        ("dock", 0.59, 18608, [(55, 440), (400, 3500)], dock, False, 0.80),
-        ("solar_panel/deploy", 3.08, 46901, [(76, 1100), (570, 3900)],
-         lambda t, gear, latch: solar_motor(t, gear, latch, False), False, 0.63),
-        ("solar_panel/retract", 3.08, 46902, [(76, 1100), (570, 3900)],
-         lambda t, gear, latch: solar_motor(t, gear, latch, True), False, 0.63),
-        ("solar_panel/break", 0.44, 46903, [(120, 2100), (1300, 7800)], solar_break, False, 0.81),
-        ("joint/motor", 2.0, 49001, [(90, 680), (700, 1750)], joint_motor, True, 0.53),
-        ("joint/stop", 0.38, 49002, [(90, 680), (620, 3600)], joint_stop, False, 0.77),
-        ("jetpack", 2.0, 52701, [(300, 1750), (1450, 5250)], jetpack, True, 0.6),
-        ("iris_hatch/open", 0.59, 53101, [(170, 1700), (730, 4800)],
-         lambda t, gear, metal: hatch(t, gear, metal, False), False, 0.73),
-        ("iris_hatch/close", 0.59, 53102, [(170, 1500), (730, 4800)],
-         lambda t, gear, metal: hatch(t, gear, metal, True), False, 0.78),
-        ("explosion", 1.64, 18609, [(18, 155), (120, 720), (570, 4050)], explosion, False, 0.94),
-    ]
-    for name, *parameters in clips:
-        generate(OUTPUT / (name + ".ogg"), *parameters)
+def loop(name, samples, db, overlap=0.55):
+    # Crossfade the tail into the head, then wrap at a continuous part of the source.
+    n = round(overlap * RATE)
+    if len(samples) <= 2 * n:
+        raise ValueError(f"Insufficient overlap for {name}")
+    body = list(samples[n:])
+    for i in range(n):
+        angle = math.pi * i / (2 * (n - 1))
+        body[i - n] = body[i - n] * math.cos(angle) + samples[i] * math.sin(angle)
+    write(name, level(body, db, rms=True))
+
+
+def shot(name, samples, peak, attack=0.005, tail=0.08):
+    for i in range(len(samples)):
+        gain = min(1, i / (attack * RATE), (len(samples) - 1 - i) / (tail * RATE))
+        samples[i] *= math.sin(gain * math.pi / 2) ** 2
+    write(name, level(samples, peak))
+
+
+def generate():
+    # Long layers are balanced by RMS. Transient layers use peak levels.
+    loop("joint/motor", clip("servo", 0.55, 6.7, 80, 2400), -24)
+    shot("joint/stop", clip("servo", 7.185, 7.54, 100, 3900, 0.90), -9)
+    loop("engine/chemical", clip("rocket", 3.6, 9.8, 38, 3700), -19, 0.9)
+    electric = level(clip("ion", 2.35, 7.9, 90, 3400), -23, rms=True)
+    layer(electric, level(clip("gas", 1, 5.6, 350, 2450, 0.72), -38, rms=True))
+    loop("engine/electric", electric, -23)
+    shot("engine/ignite", clip("rocket", 1.01, 1.69, 45, 3500), -5, tail=0.40)
+    jets = level(clip("gas", 0.5, 3.55, 180, 2550, 0.68), -30, rms=True)
+    layer(jets, level(clip("pack", 1, 6, 270, 3000), -27, rms=True))
+    loop("rcs", jets, -27)
+    air = level(clip("wind", 2.1, 9.75, 50, 3100), -20, rms=True)
+    layer(air, level(clip("pack", 0.25, 6.48, 270, 1850, 0.78), -36, rms=True))
+    loop("reentry", air, -20, 0.85)
+    pack = level(clip("pack", 0.4, 6.1, 140, 1800), -23, rms=True)
+    layer(pack, level(clip("ion", 0.75, 7.95, 95, 1300, 1.16), -26, rms=True))
+    loop("jetpack", pack, -24)
+
+    release = level(clip("latches", 4.91, 5.62, 65, 4800, 0.84), -6)
+    layer(release, level(clip("rocket", 0.095, 0.61, 55, 2200), -9))
+    shot("stage_separate", release, -5)
+    dock = level(clip("latches", 2.24, 3.08, 65, 4100, 0.78), -6)
+    layer(dock, level(clip("hatch", 0.69, 1.25, 60, 720, 0.72), -10))
+    shot("dock", dock, -5)
+    shot("parachute_open", clip("cloth", 0.21, 1.72, 45, 5500), -5, tail=0.25)
+    shot("explosion", clip("blast", 0.04, 2.58, 34, 4400), -4, tail=0.45)
+
+    # The sliding seal and the latch sit near opposite ends of the opening and closing strokes.
+    opening = level(clip("hatch", 0.68, 1.28, 85, 3900), -6)
+    layer(opening, level(clip("gas", 0.1, 0.48, 190, 2000, 0.8), -23), 0.08, fade=0.30)
+    shot("iris_hatch/open", opening, -7, tail=0.25)
+    closing = level(clip("hatch", 2.09, 2.69, 75, 3900), -6)
+    layer(closing, level(clip("gas", 0.12, 0.43, 160, 1850, 0.79), -24), fade=0.24)
+    shot("iris_hatch/close", closing, -7)
+
+    for name, start, end, speed, motor in [
+        ("deploy", 0.10, 2.80, 0.9, 0.7),
+        ("retract", 4.0, 6.88, 0.96, 3.9),
+    ]:
+        panel = level(clip("panel", start, end, 90, 3900, speed), -9)
+        layer(panel, level(clip("servo", motor, motor + 3, 135, 2000), -28, rms=True), fade=0.35)
+        shot(f"solar_panel/{name}", panel, -9, attack=0.14, tail=0.16)
+    snap = level(clip("fracture", 0.15, 0.62, 120, 5600, 0.81), -6)
+    layer(snap, level(clip("latches", 0.14, 0.49, 80, 2800, 0.68), -9))
+    shot("solar_panel/break", snap, -7)
 
 
 if __name__ == "__main__":
-    main()
+    generate()

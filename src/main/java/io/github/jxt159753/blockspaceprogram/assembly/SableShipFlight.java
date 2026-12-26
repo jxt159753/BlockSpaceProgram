@@ -143,6 +143,7 @@ public final class SableShipFlight implements ShipFlightControl {
     private final AssembledShipEntity ship;
     private final ShipCollisionBody body;
     private final SableShipJoints joints;
+    private final ShipSoundMix.OneShots<Holder<SoundEvent>> soundBursts = new ShipSoundMix.OneShots<>();
     private ShipFlightState state;
     @Nullable private ShipDesign overBudgetClosure;
     private final ShipFlightControls controls;
@@ -450,8 +451,9 @@ public final class SableShipFlight implements ShipFlightControl {
         return ShipJoints.connections(ship.design());
     }
 
-    void playJointStop(Vec3 point) {
-        playShipSound(body.subLevel().getLevel(), BlockSpaceProgram.SHIP_JOINT_STOP, worldPoint(point), 0.7F, this::carries);
+    void playJointStop(ShipJoints.Connection joint) {
+        var point = worldPoint(joint.motorNode(ship.design()), joint.joint().origin());
+        playShipSound(body.subLevel().getLevel(), BlockSpaceProgram.SHIP_JOINT_STOP, point, 0.55F, this::carries);
     }
 
     @Override
@@ -2078,10 +2080,12 @@ public final class SableShipFlight implements ShipFlightControl {
         return vec(body.subLevel().logicalPose().transformPosition(vector(local.add(plotPosition()))));
     }
 
-    private static void playShipSound(ServerLevel level, Holder<SoundEvent> sound, Vec3 position, float volume,
+    private void playShipSound(ServerLevel level, Holder<SoundEvent> sound, Vec3 position, float volume,
             Predicate<ServerPlayer> onboard) {
         float density = (float) relativeDensity(level, PlanetFlightProperties.in(level), vector(position));
         double range = sound.value().getRange(volume);
+        // Motors can settle a few ticks apart or briefly cross their position tolerance again.
+        int quietTicks = sound == BlockSpaceProgram.SHIP_JOINT_STOP ? 6 : 1;
         long seed = level.random.nextLong();
         var wrapping = WorldWrapping.in(level);
         for (var player : level.players()) {
@@ -2092,7 +2096,7 @@ public final class SableShipFlight implements ShipFlightControl {
             }
             boolean carried = onboard.test(player);
             float gain = volume * ShipSoundMix.gain(density, carried);
-            if (gain > 0) {
+            if (gain > 0 && soundBursts.first(player.getId(), sound, level.getGameTime(), quietTicks)) {
                 player.connection.send(new ClientboundSoundPacket(sound, SoundSource.NEUTRAL, center.x, center.y, center.z,
                         gain, ShipSoundMix.pitch(density, carried), seed));
             }
