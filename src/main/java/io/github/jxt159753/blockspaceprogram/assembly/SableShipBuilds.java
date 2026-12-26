@@ -6,6 +6,7 @@ import dev.ryanhcode.sable.companion.math.BoundingBox3d;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody;
 import java.util.BitSet;
+import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -17,6 +18,8 @@ import java.util.function.Function;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.level.ChunkPos;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
@@ -31,6 +34,8 @@ import org.slf4j.Logger;
 final class SableShipBuilds {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Map<MinecraftServer, Map<UUID, Job>> QUEUES = new IdentityHashMap<>();
+    private static final TicketType<ChunkPos> RESTORE_TICKET = TicketType.create(
+            "blockspaceprogram:restore", Comparator.comparingLong(ChunkPos::toLong), 3);
     // Contact scans normally collect a ready ship within five ticks.
     private static final int READY_TIMEOUT = 40;
 
@@ -66,6 +71,14 @@ final class SableShipBuilds {
                 var tag = plot.getUserDataTag();
                 if (tag == null || !tag.hasUUID(SableShipJoints.OWNER) || !largePlot(plot, threshold)) continue;
                 var chunks = new BoundingBox3d().set(plot.boundingBox()).expand(1).chunkBoundsFrom();
+                // Request the footprint together at Sable's ENTITY_TICKING level. Its own tickets
+                // take over on the first step, before these temporary startup tickets expire.
+                for (int x = chunks.minX(); x <= chunks.maxX(); x++) {
+                    for (int z = chunks.minZ(); z <= chunks.maxZ(); z++) {
+                        var chunk = new ChunkPos(x, z);
+                        level.getChunkSource().addRegionTicket(RESTORE_TICKET, chunk, 2, chunk);
+                    }
+                }
                 for (int x = chunks.minX(); x <= chunks.maxX(); x++) {
                     for (int z = chunks.minZ(); z <= chunks.maxZ(); z++) level.getChunk(x, z);
                 }
