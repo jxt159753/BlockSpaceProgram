@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.client;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
+import dev.ryanhcode.sable.sublevel.SubLevel;
 import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
 import dev.ryanhcode.sable.companion.math.BoundingBox3d;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
@@ -118,10 +119,11 @@ final class SableShipRendering {
             return ship;
         }
         var plot = Sable.HELPER.getTrackingOrVehicleSubLevel(player);
-        if (plot == null) {
-            return null;
-        }
-        for (var entity : game.level.entitiesForRendering()) {
+        return plot == null ? null : shipInPlot(game.level, plot);
+    }
+
+    static @Nullable AssembledShipEntity shipInPlot(ClientLevel level, SubLevel plot) {
+        for (var entity : level.entitiesForRendering()) {
             if (entity instanceof AssembledShipEntity ship && Sable.HELPER.getContainingClient(ship) == plot) {
                 return ship;
             }

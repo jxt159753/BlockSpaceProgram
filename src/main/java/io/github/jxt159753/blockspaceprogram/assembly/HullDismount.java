@@ -21,6 +21,19 @@ final class HullDismount {
                 Mth.ceil(bounds.maxX) - 1, Mth.ceil(bounds.maxY) - 1, Mth.ceil(bounds.maxZ) - 1);
     }
 
+    static boolean isCabinAir(BoundingBox bounds, BlockPos cell, Predicate<BlockPos> occupied) {
+        if (!bounds.isInside(cell) || occupied.test(cell)) {
+            return false;
+        }
+        // The bounded exterior search alone can run out of cells above a large open deck.
+        for (BlockPos above = cell.above(); above.getY() <= bounds.maxY(); above = above.above()) {
+            if (occupied.test(above)) {
+                return !reachesExterior(bounds, cell, occupied);
+            }
+        }
+        return false;
+    }
+
     static boolean reachesExterior(BoundingBox bounds, BlockPos start, Predicate<BlockPos> occupied) {
         if (occupied.test(start)) {
             return false;

@@ -37,6 +37,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityMountEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
@@ -107,6 +108,7 @@ public final class ShipFlightClient {
         event.register(SOLAR_PANELS_KEY);
         if (ModList.get().isLoaded("sable")) {
             SableShipCamera.register(event);
+            NeoForge.EVENT_BUS.addListener(SableCabinMovement::afterTravel);
         }
     }
 
