@@ -68,6 +68,11 @@ public interface ShipFlightControl {
     /** Keeps one remote controller and its ship loaded while the supplied connection is live. */
     RemoteResult claimRemote(BooleanSupplier connection);
 
+    /** Uses the same exclusive lease for instrumentation without taking over guidance. */
+    default RemoteResult claimRemoteForRead(BooleanSupplier connection) {
+        return claimRemote(connection);
+    }
+
     boolean releaseRemote(BooleanSupplier connection);
 
     enum AttitudeMode {

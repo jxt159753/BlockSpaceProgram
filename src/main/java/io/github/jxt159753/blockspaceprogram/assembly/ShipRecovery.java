@@ -58,14 +58,14 @@ final class ShipRecovery {
     }
 
     ShipRecovery(AssembledShipEntity ship, int command, Vec3 target, @Nullable ServerPlayer pilot,
-            Quaterniondc orientation, Vector3dc thrust, Vector3dc center, double descentArea) {
+            Quaterniondc orientation, Vector3dc thrust, Vector3dc center, double descentArea, BoosterRecovery.Tuning tuning) {
         this.ship = ship;
         this.level = (ServerLevel) ship.level();
         this.command = command;
         this.target = target;
         this.pilot = pilot == null ? null : pilot.getUUID();
         var plan = ship.design().nodes().get(command).recovery();
-        this.program = new BoosterRecovery(ShipServerConfig.RECOVERY.tuning(), plan.reserveKg());
+        this.program = new BoosterRecovery(tuning, plan.reserveKg());
         this.start = level.getGameTime();
         this.descentArea = descentArea;
         var axis = thrust.normalize(new Vector3d());
@@ -117,6 +117,21 @@ final class ShipRecovery {
         if (player != null) AssemblyNetworking.sendFlightCaption(player, stage.id(), caption);
     }
 
+    void updatePrediction(@Nullable LandingReport report, Vec3 position, Vec3 velocity) {
+        ship.setLandingReport(report);
+        if (report == null) {
+            predictionTick = Long.MIN_VALUE;
+            return;
+        }
+        // Horizontal ballistic travel is parallel to velocity. Its effective duration
+        // lets us account for thrust between the ten-tick prediction samples.
+        predictionTick = report.gameTime();
+        var travel = WorldWrapping.in(level).delta(position, report.impact());
+        double speed = velocity.horizontalDistanceSqr();
+        drift = speed < 1e-6 ? report.seconds() : Math.clamp(
+                (travel.x * velocity.x + travel.z * velocity.z) / speed, 0, report.seconds());
+    }
+
     Phase tick(ShipFlightControl control, ShipFlightState state, Vec3 position, Vec3 velocity,
             Quaterniondc orientation, Vector3d thrust, double mass, boolean touching, boolean settled) {
         var profile = PlanetFlightProperties.profile(level.dimension().location());
@@ -128,17 +143,7 @@ final class ShipRecovery {
         long tick = level.getGameTime();
         var wrapping = WorldWrapping.in(level);
         var offset = wrapping.delta(position, target);
-        var report = ship.landingReport();
-        if (report != null && report.gameTime() != predictionTick) {
-            predictionTick = report.gameTime();
-            // Horizontal ballistic travel is parallel to velocity. Its effective duration
-            // lets us account for thrust between the ten-tick prediction samples.
-            var travel = wrapping.delta(position, report.impact());
-            double speed = velocity.horizontalDistanceSqr();
-            drift = speed < 1e-6 ? report.seconds() : Math.clamp(
-                    (travel.x * velocity.x + travel.z * velocity.z) / speed, 0, report.seconds());
-        }
-        double seconds = Math.max(0, drift - (predictionTick == Long.MIN_VALUE ? 0 : (tick - predictionTick) * 0.05));
+        double seconds = predictionTick == Long.MIN_VALUE ? 0 : Math.max(0, drift - (tick - predictionTick) * 0.05);
         double terrain = LandingReport.ground(level, wrapping, position.x, position.z);
         double height = position.y - (Double.isFinite(terrain) ? terrain : target.y) - clearance;
         double acceleration = thrust.length() / mass;
@@ -148,7 +153,7 @@ final class ShipRecovery {
                 velocity.x, velocity.y, velocity.z, offset.x - seconds * velocity.x, offset.z - seconds * velocity.z,
                 seconds, axis, planet.gravityAt(position.y),
                 0.5 * planet.seaLevelDensity() * planet.relativeDensityAt(position.y) * velocity.lengthSqr(),
-                acceleration, state.fuelTransfer().fuelForNode(command), touching, settled, report == null && !touching && !settled));
+                acceleration, state.fuelTransfer().fuelForNode(command), touching, settled, predictionTick == Long.MIN_VALUE));
         if (order.phase() == Phase.ABORTED || order.phase() == Phase.LANDED) return order.phase();
         applying = true;
         try {

@@ -367,7 +367,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
             return (part != null ? 1 : 0) + (hull != null ? 1 : 0) + (shell != null ? 1 : 0) == 1;
         }
 
-        boolean isCommandNode() {
+        public boolean isCommandNode() {
             var summary = hull == null ? null : hull.summary();
             return part != null ? PartType.hasCommandNode(part.types())
                     : summary != null && PartType.hasCommandNode(summary.types());

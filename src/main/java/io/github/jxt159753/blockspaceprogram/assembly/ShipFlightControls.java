@@ -110,7 +110,7 @@ public final class ShipFlightControls {
         remote = connection;
     }
 
-    public boolean checkConnection(Quaterniondc orientation) {
+    public boolean checkConnection(@Nullable Quaterniondc orientation) {
         if (remote == null || remote.getAsBoolean()) {
             return false;
         }
@@ -118,7 +118,7 @@ public final class ShipFlightControls {
         return true;
     }
 
-    public boolean releaseRemote(BooleanSupplier connection, Quaterniondc orientation) {
+    public boolean releaseRemote(BooleanSupplier connection, @Nullable Quaterniondc orientation) {
         if (remote == null || remote != connection) {
             return false;
         }
@@ -126,9 +126,10 @@ public final class ShipFlightControls {
         return true;
     }
 
-    void disconnect(Quaterniondc orientation) {
+    // A computer observing automatic recovery owns the lease but not the flight controls.
+    void disconnect(@Nullable Quaterniondc orientation) {
         remote = null;
-        holdAtZeroThrottle(orientation);
+        if (orientation != null) holdAtZeroThrottle(orientation);
     }
 
     void holdAtZeroThrottle(Quaterniondc orientation) {

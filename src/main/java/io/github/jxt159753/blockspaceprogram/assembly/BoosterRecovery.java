@@ -23,7 +23,7 @@ final class BoosterRecovery {
     record Observation(double elapsed, double height, double x, double z, double vx, double vy, double vz,
                        double errorX, double errorZ, double driftSeconds, Vector3dc thrustAxis,
                        double gravity, double pressure, double acceleration, double fuel,
-                       boolean touching, boolean settled, boolean interrupted) {}
+                       boolean touching, boolean settled, boolean missingPrediction) {}
 
     record Command(Phase phase, Vector3dc direction, double throttle, boolean legs) {}
 
@@ -47,12 +47,14 @@ final class BoosterRecovery {
 
     Command step(Observation s) {
         if (phase == Phase.ABORTED || phase == Phase.LANDED) return off(phase);
-        if (s.interrupted || s.fuel <= 0 || s.elapsed >= tuning.timeoutSeconds
+        if (s.fuel <= 0 || s.elapsed >= tuning.timeoutSeconds
                 || s.elapsed >= tuning.separationSeconds && !(s.acceleration > 0)) return off(Phase.ABORTED);
         if (s.touching || phase == Phase.SETTLE) {
             return off(s.settled && s.touching ? Phase.LANDED : Phase.SETTLE);
         }
         if (s.elapsed < tuning.separationSeconds) return new Command(phase, s.thrustAxis, 0, false);
+        // The first coast needs no prediction. Contact also clears it, even during a small rebound.
+        if (s.missingPrediction) return off(Phase.ABORTED);
 
         double error = Math.hypot(s.errorX, s.errorZ);
         double available = s.acceleration - s.gravity;

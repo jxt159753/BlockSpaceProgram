@@ -33,8 +33,12 @@ public record RecoveryPlan(Target target, int reserveKg) {
         if (design.nodes().stream().noneMatch(node -> node.recovery().enabled())) return design;
         for (var section : sections(design)) {
             var plan = design.nodes().get(section.command()).recovery();
-            if (plan.reserveKg() > section.capacity()) {
-                design = section.apply(design, new RecoveryPlan(plan.target(), section.capacity()));
+            int reserve = Math.min(plan.reserveKg(), section.capacity());
+            for (int index : section.members()) {
+                if (reserve != plan.reserveKg() || index != section.command() && design.nodes().get(index).recovery().enabled()) {
+                    design = section.apply(design, new RecoveryPlan(plan.target(), reserve));
+                    break;
+                }
             }
         }
         return design;
@@ -54,7 +58,9 @@ public record RecoveryPlan(Target target, int reserveKg) {
                 var node = design.nodes().get(index);
                 members.add(index);
                 capacity += StagePerformance.fuelCapacity(node);
-                if (node.isCommandNode() && (command < 0 || node.recovery().enabled())) command = index;
+                // Merging two segments can bring two plans together. Prefer the first planned command.
+                if (node.isCommandNode() && (command < 0 || node.recovery().enabled()
+                        && !design.nodes().get(command).recovery().enabled())) command = index;
             }
             if (command >= 0) {
                 result.add(new Section(command, separation[group], List.copyOf(members), (int) capacity));

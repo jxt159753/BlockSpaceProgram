@@ -227,9 +227,12 @@ final class ShipFlightState {
         committedFuel = fuel.clone();
         int[] separation = StagePerformance.separationStages(design, groups);
         fuelTransfer = new FuelTransfer(groups, separation, capacities, fuel, damagedParts);
+        var plannedGroups = new BitSet();
         for (int i = 0; i < count; i++) {
             var node = design.nodes().get(i);
-            if (node.recovery().enabled() && separation[groups[i]] > stage && node.isCommandNode()) {
+            if (node.recovery().enabled() && separation[groups[i]] > stage && node.isCommandNode()
+                    && !plannedGroups.get(groups[i])) {
+                plannedGroups.set(groups[i]);
                 recoveryNodes.set(i);
                 aboveReserve.set(i, fuelTransfer.fuelForNode(i) > node.recovery().reserveKg());
             }

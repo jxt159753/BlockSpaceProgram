@@ -48,6 +48,33 @@ public class RecoveryPlanTest {
     }
 
     @Test
+    public void mergingPlannedSectionsKeepsOnlyTheFirstPlannedCommand() {
+        var base = recoverableRocket();
+        var command = base.nodes().get(2);
+        var other = new RecoveryPlan(Target.DOWNRANGE, 20);
+        var joined = new ShipDesign(List.of(base.nodes().getFirst(), command.withRecovery(HOME),
+                command.withRecovery(other)), base.links(), base.stageCount());
+        assertEquals(1, RecoveryPlan.sections(joined).getFirst().command());
+        var fitted = RecoveryPlan.fit(joined);
+        assertEquals(HOME, fitted.nodes().get(1).recovery());
+        assertEquals(RecoveryPlan.NONE, fitted.nodes().get(2).recovery());
+        assertSame(fitted, RecoveryPlan.fit(fitted));
+    }
+
+    @Test
+    public void aTankEditThatClampsAnotherNodeNeedsTheWholeLayout() {
+        var base = recoverableRocket();
+        var before = RecoveryPlan.sections(base).getFirst().apply(base, HOME);
+        var smaller = before.replaceHull(1, node(0, 0, 0, 0));
+        assertEquals(20, smaller.nodes().get(2).recovery().reserveKg());
+        assertTrue(OrbitalEditNetworking.changedOtherPlans(before, smaller, 1));
+        assertFalse(OrbitalEditNetworking.changedOtherPlans(before, smaller, 2));
+        var restored = smaller.replaceHull(1, before.nodes().get(1));
+        assertEquals(20, restored.nodes().get(2).recovery().reserveKg());
+        assertFalse(OrbitalEditNetworking.changedOtherPlans(smaller, restored, 1));
+    }
+
+    @Test
     public void planSurvivesNodeStorageStageChangesAndBothPatchDirections() {
         var before = recoverableRocket();
         var after = RecoveryPlan.sections(before).getFirst().apply(before, HOME);

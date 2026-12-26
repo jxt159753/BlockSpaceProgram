@@ -12,12 +12,12 @@ import static org.junit.Assert.*;
 public class BoosterRecoveryTest {
     private final BoosterRecovery program = new BoosterRecovery(Tuning.DEFAULT, 1_000);
     private double time = 3, height = 2_000, vy = 120, vx, error, pressure, fuel = 1_000;
-    private boolean contact, stopped, interrupted;
+    private boolean contact, stopped, missingPrediction;
     private Vector3dc axis = new Vector3d(0, 1, 0);
 
     private Observation sample() {
         return new Observation(time, height, error + vx * 10, 0, vx, vy, 0, error, 0, 10,
-                axis, 10, pressure, 40, fuel, contact, stopped, interrupted);
+                axis, 10, pressure, 40, fuel, contact, stopped, missingPrediction);
     }
 
     @Test
@@ -117,22 +117,47 @@ public class BoosterRecoveryTest {
     @Test
     public void aBounceDoesNotReigniteOrClaimLandingBeforeTheLegsSettle() {
         contact = true;
+        missingPrediction = true;
         var cutoff = program.step(sample());
         assertEquals(SETTLE, cutoff.phase());
         assertEquals(0, cutoff.throttle(), 0);
         contact = false;
-        assertEquals(SETTLE, program.step(sample()).phase());
+        vy = 0.1;
+        var rebound = program.step(sample());
+        assertEquals(SETTLE, rebound.phase());
+        assertEquals(0, rebound.throttle(), 0);
         contact = stopped = true;
         assertEquals(LANDED, program.step(sample()).phase());
-        interrupted = true;
+        contact = false;
         assertEquals(LANDED, program.step(sample()).phase());
     }
 
     @Test
-    public void interruptionExhaustionAndTimeoutAreTerminal() {
-        interrupted = true;
+    public void restingOnTheHullAloneIsNotARecoveryAndContactDoesNotMaskFailure() {
+        stopped = missingPrediction = true;
         assertEquals(ABORTED, program.step(sample()).phase());
-        interrupted = false;
+        var rebound = new BoosterRecovery(Tuning.DEFAULT, 100);
+        stopped = false;
+        contact = true;
+        assertEquals(SETTLE, rebound.step(sample()).phase());
+        fuel = 0;
+        assertEquals(ABORTED, rebound.step(sample()).phase());
+    }
+
+    @Test
+    public void firstPredictionIsDueBeforeTheFirstSteeringCommand() {
+        time = 0;
+        missingPrediction = true;
+        assertEquals(SEPARATE, program.step(sample()).phase());
+        time = 2;
+        assertEquals(ABORTED, program.step(sample()).phase());
+    }
+
+    @Test
+    public void lostPredictionExhaustionAndTimeoutAreTerminal() {
+        missingPrediction = true;
+        assertEquals(ABORTED, program.step(sample()).phase());
+        missingPrediction = false;
         assertEquals(ABORTED, program.step(sample()).phase());
         assertEquals(0, program.step(sample()).throttle(), 0);
         fuel = 0;

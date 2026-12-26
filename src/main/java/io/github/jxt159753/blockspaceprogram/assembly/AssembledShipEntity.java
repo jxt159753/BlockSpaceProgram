@@ -1766,7 +1766,8 @@ public final class AssembledShipEntity extends Entity {
         super.remove(reason);
         if (flight != null && reason.shouldDestroy()) {
             flight.discard();
-            if (isBenchmark()) {
+            // During shutdown Sable has no next physics tick to drain its removal queue before saving.
+            if (isBenchmark() || level() instanceof ServerLevel server && !server.getServer().isRunning()) {
                 flight.removeBodyNow();
             }
         }

@@ -114,6 +114,7 @@ public final class SableShipFlight implements ShipFlightControl {
     private static final int LANDING_CONTACT_TICKS = 5;
     private static final double GAME_TICK_SECONDS = 0.05;
     private static final int PROPULSION_SYNC_TICKS = 4;
+    private static final int LANDING_REPORT_TICKS = 10;
     private static final double DISASSEMBLY_SPEED = 0.05;
     private static final double DISASSEMBLY_SPIN = 0.01;
     private static final double DISASSEMBLY_ANGLE = Math.toRadians(10);
@@ -226,7 +227,7 @@ public final class SableShipFlight implements ShipFlightControl {
         });
         NeoForge.EVENT_BUS.addListener((LevelEvent.Unload event) -> LEVELS.remove(event.getLevel()));
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent event) ->
-                LEVELS.values().forEach(flights -> flights.active.values().forEach(flight -> {
+                LEVELS.values().forEach(flights -> List.copyOf(flights.active.values()).forEach(flight -> {
                     flight.finishRecovery(BoosterRecovery.Phase.ABORTED);
                     flight.setRemoteTicket(false);
                     flight.clearWrenchCarry();
@@ -2734,29 +2735,28 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     private void updateLandingReport(long now) {
-        if (landed || isDebris() || isInSpace() || !hasPilot() && controls.remote() == null && recovery == null) {
+        if (landed || isDebris() || isInSpace() || !hasPilot() && controls.remote() == null) {
             ship.setLandingReport(null);
             return;
         }
-        // Spread concurrent pilots across ticks without changing each ship's update interval.
-        if ((now + ship.getId()) % 10 != 0) return;
-        sampleLandingReport();
+        if (predictionDue(now)) ship.setLandingReport(predictLanding(motion(), mass()));
     }
 
-    private void sampleLandingReport() {
+    private boolean predictionDue(long now) {
+        // Spread concurrent pilots and recovering stages over the same ten-tick interval.
+        return (now + ship.getId()) % LANDING_REPORT_TICKS == 0;
+    }
+
+    private @Nullable LandingReport predictLanding(Motion motion, double mass) {
         var level = body.subLevel().getLevel();
         var profile = PlanetFlightProperties.profile(level.dimension().location());
-        if (profile == null) {
-            ship.setLandingReport(null);
-            return;
-        }
-        var motion = motion();
+        if (profile == null) return null;
         var windward = vector(motion.velocity());
         if (windward.lengthSquared() == 0) windward.set(0, -1, 0);
         motion.orientation().transformInverse(windward.normalize());
         double dragArea = state.aerodynamics().dragArea(windward);
         if (recovery != null) dragArea = recovery.predictionArea(motion.velocity().y, dragArea);
-        ship.setLandingReport(LandingReport.sample(level, profile, motion.center(), motion.velocity(), dragArea / mass()));
+        return LandingReport.sample(level, profile, motion.center(), motion.velocity(), dragArea / mass);
     }
 
     public static boolean recovering(MinecraftServer server) {
@@ -2774,21 +2774,27 @@ public final class SableShipFlight implements ShipFlightControl {
             ShipRecovery.warn(pilot, "limit");
             return;
         }
-        sampleLandingReport();
-        var target = ShipRecovery.target(ship, node.recovery().target(), ship.landingReport(), pilot);
+        var motion = motion();
+        var mode = node.recovery().target();
+        // Only a downrange target needs the impact point at separation. A short coast
+        // may end before the first regular prediction, so sample that case immediately too.
+        var tuning = ShipServerConfig.RECOVERY.tuning();
+        var initial = mode == RecoveryPlan.Target.DOWNRANGE || tuning.separationSeconds() < LANDING_REPORT_TICKS * 0.05
+                ? predictLanding(motion, mass()) : null;
+        var target = ShipRecovery.target(ship, mode, initial, pilot);
         if (target == null) return;
         var thrust = state.availableThrust(probePower());
         if (thrust.lengthSquared() == 0 || !state.landingLegs().hasWorkingLegs(state.damagedParts())) {
             ShipRecovery.warn(pilot, "unavailable");
             return;
         }
-        var motion = motion();
         var center = motion.orientation().transformInverse(vector(motion.center().subtract(worldPoint(Vec3.ZERO))));
         double area = state.aerodynamics().dragArea(thrust.normalize(new Vector3d()).negate());
         for (var fin : gridFins.mounts()) {
             if (!state.isDamaged(fin.node())) area += fin.performance().area() * fin.performance().dragCoefficient();
         }
-        recovery = new ShipRecovery(ship, command, target, pilot, motion.orientation(), thrust, center, area);
+        recovery = new ShipRecovery(ship, command, target, pilot, motion.orientation(), thrust, center, area, tuning);
+        recovery.updatePrediction(initial, motion.center(), motion.velocity());
         flights.recovering.add(this);
         joints.ticket(RECOVERY_TICKET, true);
         controls.holdAtZeroThrottle(motion.orientation());
@@ -2799,16 +2805,21 @@ public final class SableShipFlight implements ShipFlightControl {
 
     private void tickRecovery() {
         if (recovery == null || !isActive()) return;
+        checkRemoteControl();
         if (carriesPlayer()) {
             interruptRecovery();
             return;
         }
         updateFlightEvents();
         if (recovery == null) return;
-        updateLandingReport(ship.level().getGameTime());
         var motion = motion();
+        double mass = mass();
+        long now = ship.level().getGameTime();
+        if (landed || predictionDue(now)) {
+            recovery.updatePrediction(landed ? null : predictLanding(motion, mass), motion.center(), motion.velocity());
+        }
         var phase = recovery.tick(this, state, motion.center(), motion.velocity(), motion.orientation(),
-                state.availableThrust(probePower()), mass(), joints.grounded(), landed && stationary(motion));
+                state.availableThrust(probePower()), mass, joints.grounded(), landed && stationary(motion));
         if (phase == BoosterRecovery.Phase.ABORTED || phase == BoosterRecovery.Phase.LANDED) finishRecovery(phase);
         syncStatus(false);
     }
@@ -3133,6 +3144,13 @@ public final class SableShipFlight implements ShipFlightControl {
 
     @Override
     public RemoteResult claimRemote(BooleanSupplier connection) {
+        var result = claimRemoteForRead(connection);
+        if (result == RemoteResult.CONNECTED) interruptRecovery();
+        return result;
+    }
+
+    @Override
+    public RemoteResult claimRemoteForRead(BooleanSupplier connection) {
         checkRemoteControl();
         if (controls.remote() == connection) {
             return RemoteResult.CONNECTED;
@@ -3143,7 +3161,6 @@ public final class SableShipFlight implements ShipFlightControl {
         if (!hasRemoteTicketCapacity()) {
             return RemoteResult.TICKET_LIMIT;
         }
-        interruptRecovery();
         controls.connect(connection);
         setRemoteTicket(true);
         return RemoteResult.CONNECTED;
@@ -3151,7 +3168,7 @@ public final class SableShipFlight implements ShipFlightControl {
 
     @Override
     public boolean releaseRemote(BooleanSupplier connection) {
-        if (!controls.releaseRemote(connection, shipOrientation())) {
+        if (!controls.releaseRemote(connection, recovery == null ? shipOrientation() : null)) {
             return false;
         }
         setRemoteTicket(false);
@@ -3164,7 +3181,7 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     private void checkRemoteControl() {
-        if (controls.checkConnection(shipOrientation())) {
+        if (controls.remote() != null && controls.checkConnection(recovery == null ? shipOrientation() : null)) {
             setRemoteTicket(false);
         }
     }

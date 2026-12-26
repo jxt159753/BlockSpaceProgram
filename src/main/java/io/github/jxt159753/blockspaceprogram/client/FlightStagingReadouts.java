@@ -126,8 +126,10 @@ record FlightStagingReadouts(List<Stage> stages, int nextStage, int firstIgnitio
                 total += segment.fuel();
                 if (segment.separationStage() > currentStage && segment.capacity() > 0) {
                     for (int node : segment.nodes()) {
-                        var plan = design.nodes().get(node).recovery();
-                        if (!damaged.get(node) && plan.enabled()) {
+                        var command = design.nodes().get(node);
+                        var plan = command.recovery();
+                        if (plan.enabled() && command.isCommandNode()) {
+                            if (damaged.get(node)) break;
                             reserves.add(new Reserve(segment.id(), fraction,
                                     FlightInstrumentReadouts.fraction(plan.reserveKg(), segment.capacity())));
                             break;

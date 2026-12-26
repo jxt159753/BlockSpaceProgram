@@ -336,6 +336,21 @@ public class ShipFlightControlsTest {
     }
 
     @Test
+    public void releasingAnObservationLeaseKeepsRecoveryThrust() {
+        var controls = new ShipFlightControls();
+        controls.setThrottle(DIRECT, 0.65);
+        controls.connect(() -> true);
+        assertFalse(controls.releaseRemote(() -> true, null));
+        assertTrue(controls.releaseRemote(controls.remote(), null));
+        assertEquals(0.65, controls.resolveThrottle(0, 0, 0, 0, 0), 0);
+
+        controls.connect(() -> false);
+        assertTrue(controls.checkConnection(null));
+        assertEquals(0.65, controls.resolveThrottle(0, 0, 0, 0, 0), 0);
+        assertFalse(controls.checkConnection(null));
+    }
+
+    @Test
     public void remoteLossCutsThrustAndCapturesCurrentHeading() {
         var controls = new ShipFlightControls();
         var connected = new AtomicBoolean(true);

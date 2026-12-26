@@ -193,7 +193,7 @@ public final class FlightPeripheral implements IPeripheral {
 
     @LuaFunction(mainThread = true)
     public final List<Map<String, Object>> getEngines(IComputerAccess computer) throws LuaException {
-        return commandFlight(computer).engineReading().engines().stream().map(engine -> Map.<String, Object>of(
+        return connectedFlight(computer, true).engineReading().engines().stream().map(engine -> Map.<String, Object>of(
                 "number", engine.number(), "node", engine.node() + 1, "segment", engine.segment(),
                 "stage", engine.stage() + 1, "status", engine.status().id(), "enabled", engine.setting().enabled(),
                 "limit", engine.setting().limit() / 100.0, "thrust", engine.thrust(), "direction", vector(engine.direction()),
@@ -223,7 +223,7 @@ public final class FlightPeripheral implements IPeripheral {
 
     @LuaFunction(mainThread = true)
     public final int getControlReference(IComputerAccess computer) throws LuaException {
-        return commandFlight(computer).getControlReference();
+        return connectedFlight(computer, true).getControlReference();
     }
 
     @LuaFunction(mainThread = true)
@@ -302,7 +302,7 @@ public final class FlightPeripheral implements IPeripheral {
 
     @LuaFunction(mainThread = true)
     public final List<Map<String, Object>> getJoints(IComputerAccess computer) throws LuaException {
-        var flight = commandFlight(computer);
+        var flight = connectedFlight(computer, true);
         var joints = flight.jointConnections();
         return flight.jointReadings().stream().map(state -> {
             var joint = joints.get(state.number() - 1).joint();
@@ -420,6 +420,10 @@ public final class FlightPeripheral implements IPeripheral {
     }
 
     private ShipFlightControl commandFlight(IComputerAccess computer) throws LuaException {
+        return connectedFlight(computer, false);
+    }
+
+    private ShipFlightControl connectedFlight(IComputerAccess computer, boolean readOnly) throws LuaException {
         var flight = boundFlight();
         var attachment = computers.get(computer);
         if (attachment == null) {
@@ -429,7 +433,8 @@ public final class FlightPeripheral implements IPeripheral {
         if (attachment.connection == null || attachment.connection.revision != revision) {
             attachment.connection = new Connection(computer, attachment, revision);
         }
-        return switch (flight.claimRemote(attachment.connection)) {
+        var result = readOnly ? flight.claimRemoteForRead(attachment.connection) : flight.claimRemote(attachment.connection);
+        return switch (result) {
             case CONNECTED -> flight;
             case BUSY -> throw new LuaException("Another computer controls this ship");
             case TICKET_LIMIT -> throw new LuaException("Remote flight load limit reached in this dimension");
