@@ -50,8 +50,7 @@ public final class ShipPlotBuild {
     public static ShipPlotBuild begin(ServerLevel level, String name, HullLayout layout,
             @Nullable ShipCollisionBody saved) {
         long start = System.nanoTime();
-        var positions = layout.cells().isEmpty() ? layout.blocks().keySet()
-                : ShipCollisionBody.positions(layout.cells(), layout.blocks());
+        var positions = ShipCollisionBody.positions(layout.cells(), layout.blocks());
         var body = saved != null ? saved : ShipCollisionBody.allocate(level, name, layout.cells(), layout.blocks(),
                 layout.airMass(), positions, new Vector3d(), new Quaterniond());
         var build = new ShipPlotBuild(body, positions, layout, saved != null);
@@ -245,22 +244,19 @@ public final class ShipPlotBuild {
     private void assignMass() {
         var plot = body.subLevel();
         var level = plot.getLevel();
-        // Only callback writes added Sable's default masses. The raw sections have already
-        // been accounted for. Avoid scanning the empty cells inside the full ship bounds.
-        if (!suspended) {
-            layout.cells().forEach((pos, cell) -> {
-                if (cell.mass() > 0) body.changeCellMass(pos, cell, cell.mass());
+        // A suspended body already has its final mass. Only callback writes add defaults.
+        // Restoring a saved plot instead applies the difference once at each occupied cell.
+        if (suspended) {
+            deferred.forEach((pos, state) -> {
+                if (state.isAir()) return;
+                var absolute = body.plotOrigin().offset(pos);
+                double previous = PhysicsBlockPropertyHelper.getMass(level, absolute, state);
+                if (previous > 0) body.changeHullBlockMass(pos, -previous);
             });
-            layout.airMass().forEach(mass -> body.changeAirMass(mass, 1));
-            layout.blocks().forEach((pos, block) -> body.changeHullBlockMass(pos, block.mass()));
+            plot.updateMergedMassData(0);
+        } else {
+            body.assignMass(layout.cells(), layout.blocks(), layout.airMass(), deferred::containsKey);
         }
-        deferred.forEach((pos, state) -> {
-            if (state.isAir()) return;
-            var absolute = body.plotOrigin().offset(pos);
-            double previous = PhysicsBlockPropertyHelper.getMass(level, absolute, state);
-            if (previous > 0) body.changeHullBlockMass(pos, -previous);
-        });
-        plot.updateMergedMassData(0);
         plot.logicalPose().rotationPoint().set(plot.getMassTracker().getCenterOfMass());
         body.pipeline().onStatsChanged(plot);
     }

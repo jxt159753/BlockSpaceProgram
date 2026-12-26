@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -88,10 +89,10 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
         if (!Double.isFinite(mass) || mass <= 0) {
             throw new IllegalArgumentException("A ship needs positive, finite mass");
         }
-        int lowest = positions.stream().mapToInt(BlockPos::getY).min().orElseThrow();
-        int highest = positions.stream().mapToInt(BlockPos::getY).max().orElseThrow();
-        int minOriginY = level.getMinBuildHeight() - lowest;
-        int maxOriginY = level.getMaxBuildHeight() - 1 - highest;
+        if (positions.isEmpty()) throw new IllegalArgumentException("A ship needs a collision plot");
+        var heights = positions.stream().mapToInt(BlockPos::getY).summaryStatistics();
+        int minOriginY = level.getMinBuildHeight() - heights.getMin();
+        int maxOriginY = level.getMaxBuildHeight() - 1 - heights.getMax();
         if (minOriginY > maxOriginY) {
             throw new IllegalArgumentException("Collision cells exceed the ship plot height");
         }
@@ -110,6 +111,9 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
     }
 
     static Set<BlockPos> positions(Map<BlockPos, Cell> cells, Map<BlockPos, SolidBlock> hull) {
+        // Hull-only staging fragments already have a unique position set.
+        if (cells.isEmpty()) return hull.keySet();
+        if (hull.isEmpty()) return cells.keySet();
         var positions = new HashSet<>(cells.keySet());
         positions.addAll(hull.keySet());
         if (positions.size() != cells.size() + hull.size()) {
@@ -259,7 +263,12 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
     }
 
     /** Restores the ship's mass after Sable builds its tracker from block defaults. */
-    void assignMass(Map<BlockPos, Cell> cells, Map<BlockPos, SolidBlock> hull, List<AirMass> airMass) {
+    private void assignMass(Map<BlockPos, Cell> cells, Map<BlockPos, SolidBlock> hull, List<AirMass> airMass) {
+        assignMass(cells, hull, airMass, pos -> true);
+    }
+
+    void assignMass(Map<BlockPos, Cell> cells, Map<BlockPos, SolidBlock> hull, List<AirMass> airMass,
+            Predicate<BlockPos> hasDefaultMass) {
         ServerLevel level = subLevel.getLevel();
         // Add the part mass before removing the defaults so the tracker keeps a positive total.
         cells.forEach((pos, cell) -> {
@@ -271,12 +280,14 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
         hull.forEach((pos, block) -> {
             BlockPos absolute = plotOrigin.offset(pos);
             var state = plotChunk(absolute).getBlockState(absolute);
-            double difference = block.mass() - PhysicsBlockPropertyHelper.getMass(level, absolute, state);
+            double difference = block.mass();
+            if (hasDefaultMass.test(pos)) difference -= PhysicsBlockPropertyHelper.getMass(level, absolute, state);
             if (difference != 0) {
-                changeHullBlockMass(pos, difference);
+                applyHullBlockMass(absolute, state, difference);
             }
         });
         cells.keySet().forEach(pos -> {
+            if (!hasDefaultMass.test(pos)) return;
             BlockPos absolute = plotOrigin.offset(pos);
             var state = plotChunk(absolute).getBlockState(absolute);
             double mass = PhysicsBlockPropertyHelper.getMass(level, absolute, state);
@@ -297,8 +308,11 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
 
     public void changeHullBlockMass(BlockPos pos, double change) {
         BlockPos absolute = plotOrigin.offset(pos);
+        applyHullBlockMass(absolute, plotChunk(absolute).getBlockState(absolute), change);
+    }
+
+    private void applyHullBlockMass(BlockPos absolute, BlockState state, double change) {
         ServerLevel level = subLevel.getLevel();
-        var state = plotChunk(absolute).getBlockState(absolute);
         subLevel.getSelfMassTracker().addBlockMass(level, state, absolute, change,
                 PhysicsBlockPropertyHelper.getInertia(level, absolute, state));
     }
