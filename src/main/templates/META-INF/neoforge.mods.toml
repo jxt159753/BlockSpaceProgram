@@ -46,6 +46,12 @@ ordering = "AFTER"
 side = "BOTH"
 
 [[dependencies.${mod_id}]]
+modId = "ae2"
+type = "optional"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
 modId = "computercraft"
 type = "optional"
 versionRange = "[${cc_tweaked_version},)"

@@ -131,7 +131,7 @@
     {
       "type": "patchouli:text",
       "title": "Ground charging",
-      "text": "New batteries start full by default. If the ship starts empty, place a ground power port beside it and feed FE into any face.$(br2)Wait for touchdown. A teal light means power is flowing. A battery and a seat take about 50 seconds to fill."
+      "text": "If the ship starts empty, place a ground power port beside it. Supply FE on any face, or connect an ME cable with AE2.$(br2)Wait for touchdown. A teal light means power is flowing. A battery and a seat take about 50 seconds to fill."
     },
     {
       "type": "patchouli:text",

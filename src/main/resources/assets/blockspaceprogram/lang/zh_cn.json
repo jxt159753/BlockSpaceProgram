@@ -23,6 +23,7 @@
   "tooltip.blockspaceprogram.jetpack": "在轨道舱外和低重力天体上消耗电量飞行。",
   "tooltip.blockspaceprogram.jetpack.usage.1": "穿在胸甲栏，双击跳跃键切换飞行。",
   "tooltip.blockspaceprogram.jetpack.usage.2": "坐上飞船座位或使用 FE 设备充电。",
+  "tooltip.blockspaceprogram.jetpack_ae": "ME 电量 %1$s / %2$s %3$s",
   "tooltip.blockspaceprogram.jetpack_charge": "电量 %1$s / %2$s J",
   "subtitles.blockspaceprogram.jetpack_loop": "喷气背包喷气",
   "subtitles.blockspaceprogram.iris_open": "光圈舱门开启",
