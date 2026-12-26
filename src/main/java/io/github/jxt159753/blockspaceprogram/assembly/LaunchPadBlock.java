@@ -11,17 +11,49 @@ import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import org.jetbrains.annotations.Nullable;
 
-public final class LaunchPadBlock extends LandingTargetBlock {
+public final class LaunchPadBlock extends LandingTargetBlock implements EntityBlock {
     public LaunchPadBlock(Properties properties) {
         super(properties, true);
+    }
+
+    @Override
+    public Inlet newBlockEntity(BlockPos pos, BlockState state) {
+        return new Inlet(pos, state);
+    }
+
+    // Create 6.0.10 checks for a block entity before asking NeoForge for the fluid capability.
+    // No tank, ticker or saved fluid: all intake goes to the connected pad's shared budget.
+    public static final class Inlet extends BlockEntity implements IFluidHandler {
+        public Inlet(BlockPos pos, BlockState state) {
+            super(BlockSpaceProgram.LAUNCH_PAD_ENTITY.get(), pos, state);
+        }
+
+        @Override public int getTanks() { return 1; }
+        @Override public FluidStack getFluidInTank(int tank) { return FluidStack.EMPTY; }
+        @Override public int getTankCapacity(int tank) { return Integer.MAX_VALUE; }
+        @Override public boolean isFluidValid(int tank, FluidStack fluid) {
+            return !fluid.isEmpty() && RocketFuel.lookup(fluid.getFluid()) != null;
+        }
+        @Override public FluidStack drain(FluidStack stack, FluidAction action) { return FluidStack.EMPTY; }
+        @Override public FluidStack drain(int amount, FluidAction action) { return FluidStack.EMPTY; }
+
+        @Override
+        public int fill(FluidStack stack, FluidAction action) {
+            return level instanceof ServerLevel server && !isRemoved() && isFluidValid(0, stack)
+                    ? PadFueling.push(server, worldPosition, stack, action) : 0;
+        }
     }
 
     @Override

@@ -65,6 +65,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     private HullAssembly.Snapshot hullSnapshot;
     @Nullable private PadStacking stack;
     @Nullable private Integer stackPlane;
+    private double recoveredFuel;
     private Map<BlockPos, Axis> clientFairingSeams = Map.of();
     private boolean hullUpdatePending;
     private final Set<BlockPos> disabledInterstages = new HashSet<>();
@@ -122,7 +123,10 @@ public final class AssemblyMenu extends AbstractContainerMenu {
             return menu;
         }, Component.translatable("assembly.blockspaceprogram.hull_preview")), buffer -> {
             writeOpenData(buffer, player, false);
-            if (stack != null) buffer.writeVarInt(stack.plane());
+            if (stack != null) {
+                buffer.writeVarInt(stack.plane());
+                buffer.writeDouble(stack.recoveredFuel());
+            }
         });
         if (opened.isPresent() && player.containerMenu instanceof AssemblyMenu menu && menu.hullTarget == target) {
             menu.sync(player, menu.hullExhaustWarning(target, snapshot));
@@ -159,13 +163,20 @@ public final class AssemblyMenu extends AbstractContainerMenu {
 
     public static AssemblyMenu hullClient(int id, Inventory inventory, @Nullable RegistryFriendlyByteBuf data) {
         var menu = client(id, inventory, BlockSpaceProgram.HULL_PREVIEW_MENU.get(), data);
-        if (data != null && data.isReadable()) menu.stackPlane = data.readVarInt();
+        if (data != null && data.isReadable()) {
+            menu.stackPlane = data.readVarInt();
+            if (data.readableBytes() >= Double.BYTES) menu.recoveredFuel = data.readDouble();
+        }
         return menu;
     }
 
     @Nullable
     public Integer stackPlane() {
         return stackPlane;
+    }
+
+    public double recoveredFuel() {
+        return recoveredFuel;
     }
 
     private static AssemblyMenu client(int id, Inventory inventory, MenuType<AssemblyMenu> type,

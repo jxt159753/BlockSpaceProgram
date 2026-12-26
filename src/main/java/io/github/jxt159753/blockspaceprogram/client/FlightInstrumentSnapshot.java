@@ -31,7 +31,8 @@ record FlightInstrumentSnapshot(ShipAttitudeHud.TrackingFrame tracking, Navigati
                 : design == null ? Double.NaN : FlightInstrumentReadouts.fraction(ship.fuel(), design.fuelCapacity());
         var resources = new Resources(ship.throttle() / 100.0, fuel,
                 design == null ? Double.NaN : FlightInstrumentReadouts.fraction(ship.electric(), design.electricCapacity(ship.damagedParts())),
-                ship.netPower());
+                ship.netPower(), ship.onLaunchPad() && design != null
+                        ? new Pad(ship.fuel(), design.fuelCapacity(), ship.fuelingRate()) : null);
         var panels = design == null ? null : SableSolarPanelRenderer.visuals(ship, design, partialTick);
         var status = new Status(ship.throttleMode(), ship.enginesOn(), ship.rcsEnabled(), ship.activeStage(),
                 ship.reentryHeatRatio(), ship.damagedPartCount(), SableLandingLegRenderer.status(ship, design),
@@ -160,7 +161,9 @@ record FlightInstrumentSnapshot(ShipAttitudeHud.TrackingFrame tracking, Navigati
         return enabled < total ? enabled + "/" + total : null;
     }
 
-    record Resources(double throttle, double fuel, double electric, double netPower) {}
+    record Pad(double fuel, double capacity, float rate) {}
+
+    record Resources(double throttle, double fuel, double electric, double netPower, @Nullable Pad pad) {}
 
     record Navigation(boolean orbital, double altitude, double horizontalSpeed, double heightAboveGround,
                       double acceleration, double dynamicPressure, @Nullable OrbitReadings orbit) {}

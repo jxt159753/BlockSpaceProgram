@@ -1148,7 +1148,7 @@ final class ShipFlightState {
     record Burn(Vector3d impulse, Vector3d moment, Vector3d rcsImpulse, Vector3d rcsMoment, Vector3d wheelImpulse,
             Vector3d sideImpulse, Vector3d sideMoment, Depletion depletion) {}
 
-    private void setFuel(int part, double remaining) {
+    void setFuel(int part, double remaining) {
         if (fuel[part] != remaining) {
             fuel[part] = remaining;
             fuelMassDirty = true;

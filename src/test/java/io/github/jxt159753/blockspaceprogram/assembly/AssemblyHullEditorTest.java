@@ -896,12 +896,14 @@ public class AssemblyHullEditorTest {
         var design = result.snapshot().design();
         var saved = new ShipPropellantData(ShipPropellantData.encode(new double[] {0, 11.5}),
                 ShipPropellantData.encode(new double[] {0, 0}));
-        var next = stack.propellant(design, saved);
+        var next = stack.propellant(design, saved, false);
+        var dry = stack.propellant(design, saved, true);
         for (int i = 0; i < design.nodes().size(); i++) {
             var node = design.nodes().get(i);
             if (node.part() == null) continue;
             double expected = node.bounds().minY < stack.plane() ? 11.5 : StagePerformance.fuelCapacity(node);
             assertEquals(expected, next.fuel().getDouble(i), 1e-8);
+            assertEquals(node.bounds().minY < stack.plane() ? 11.5 : 0, dry.fuel().getDouble(i), 1e-8);
         }
         var amounts = new double[] {0, 0, 1200};
         StackedAssembly.distribute(amounts, ShipPropellantData.encode(new double[] {500, 120}),

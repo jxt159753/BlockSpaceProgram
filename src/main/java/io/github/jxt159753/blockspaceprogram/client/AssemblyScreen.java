@@ -184,7 +184,9 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                 && NetworkRegistry.hasChannel(connection, AssemblyNetworking.ToggleInterstage.TYPE.id());
         if (menu.isWorldAssembly()) {
             assemble = button(LEFT, height - LEFT - 20, viewWidth, "world_assemble",
-                    menu.stackPlane() == null ? "world_assemble_tip" : "stack_assemble_tip",
+                    ShipServerConfig.supplyFuel()
+                            ? (menu.stackPlane() == null ? "world_supply_tip" : "stack_supply_tip")
+                            : (menu.stackPlane() == null ? "world_assemble_tip" : "stack_assemble_tip"),
                     this::assemble);
             assemble.active = !menu.design().nodes().isEmpty();
             return;
@@ -374,8 +376,10 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                 graphics.drawString(font, text("hull_nodes", design.hullNodeCount(), ShipDesign.MAX_HULL_NODES),
                         LEFT, TOOLS_Y + 23, WHITE);
             }
-            graphics.drawString(font, text("world_fuel_capacity", facility.quantity(fuelCapacity)),
-                    LEFT, viewTop - 12, WHITE);
+            var initialFuel = ShipServerConfig.supplyFuel()
+                    ? text("world_supply", facility.quantity(menu.recoveredFuel()), facility.quantity(fuelCapacity))
+                    : text("world_fuel_capacity", facility.quantity(fuelCapacity));
+            graphics.drawString(font, initialFuel, LEFT, viewTop - 12, WHITE);
             if (!menu.readOnly()) {
                 assemble.active = !menu.hullUpdatePending() && !design.nodes().isEmpty()
                         && !menu.hasAssemblyErrors();
@@ -910,7 +914,9 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         boolean overwrite = saved && canEditHull;
         boolean confirm = overwrite && menu.confirmingOverwrite(selectedSlot);
         save.setMessage(text(confirm ? "confirm_overwrite" : overwrite ? "overwrite" : "save"));
-        save.setTooltip(Tooltip.create(text(overwrite ? "overwrite_tip" : "save_tip")));
+        var tip = text(overwrite ? "overwrite_tip" : "save_tip").copy();
+        if (ShipServerConfig.supplyFuel()) tip.append("\n").append(text("world_supply_tip"));
+        save.setTooltip(Tooltip.create(tip));
         save.active = blueprint && (!saved || overwrite) && !menu.design().nodes().isEmpty() && !menu.hullUpdatePending()
                 && !menu.hasAssemblyErrors();
         load.active = saved && !menu.hullUpdatePending();

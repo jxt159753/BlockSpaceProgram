@@ -369,7 +369,9 @@ final class ShipFlightInstruments {
         int trajectory = orbit == null ? 0 : 32 + (Double.isFinite(orbit.period()) ? 13 : 0);
         var landing = data.landing();
         int descent = landing == null ? 0 : 2 * PAD + ROW * landing.rows();
-        int readings = Math.max(trajectory, descent);
+        var pad = data.resources().pad();
+        int fueling = pad == null ? 0 : 2 * PAD + 2 * ROW;
+        int readings = Math.max(fueling, Math.max(trajectory, descent));
         var placement = layout.systems(controls + (readings == 0 ? 0 : GAP + readings));
         if (placement.scale() == 0) {
             return;
@@ -388,11 +390,18 @@ final class ShipFlightInstruments {
         if (pilot != null) {
             drawPilotMode(pilot, 71);
         }
+        if (readings > 0) g.pose().translate(0, controls + GAP, 0);
         if (orbit != null) {
-            g.pose().translate(0, controls + GAP, 0);
             drawOrbit(orbit, trajectory);
+        } else if (pad != null) {
+            panel(SYSTEMS_WIDTH, fueling);
+            var fuel = text("staging.pad", rounded(pad.fuel()), rounded(pad.capacity()));
+            var rate = pad.rate() < 0 ? text("staging.moving")
+                    : pad.rate() > 0 ? text("staging.rate", String.format(Locale.ROOT, "%.2f", pad.rate()))
+                    : text(pad.fuel() >= pad.capacity() - 0.001 ? "staging.full" : "staging.no_source");
+            left(fuel, PAD, PAD, SYSTEMS_WIDTH - 2 * PAD, 0.85F, MAIN);
+            left(rate, PAD, PAD + ROW, SYSTEMS_WIDTH - 2 * PAD, 0.85F, pad.rate() > 0 ? DISPLAY : MUTED);
         } else if (landing != null) {
-            g.pose().translate(0, controls + GAP, 0);
             panel(SYSTEMS_WIDTH, descent);
             drawLanding(landing);
         }

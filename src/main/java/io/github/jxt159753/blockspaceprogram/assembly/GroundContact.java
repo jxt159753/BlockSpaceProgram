@@ -54,6 +54,11 @@ final class GroundContact {
 
     static boolean supported(List<Box> cells, Vector3dc origin, Quaterniondc rotation, double reach,
             Function<Box, Iterable<Box>> terrain) {
+        return supported(cells, origin, rotation, reach, terrain, EPSILON, box -> true);
+    }
+
+    static boolean supported(List<Box> cells, Vector3dc origin, Quaterniondc rotation, double reach,
+            Function<Box, Iterable<Box>> terrain, double tolerance, java.util.function.Predicate<Box> accept) {
         var up = rotation.transformInverse(UP, new Vector3d());
         double lowest = Double.POSITIVE_INFINITY;
         for (var cell : cells) {
@@ -66,7 +71,7 @@ final class GroundContact {
         var half = new Vector3d();
         for (var cell : cells) {
             double bottom = cell.bottom(up);
-            if (bottom > lowest + EPSILON) {
+            if (bottom > lowest + tolerance) {
                 continue;
             }
             cell.halfExtents(half);
@@ -85,9 +90,10 @@ final class GroundContact {
                 double surfaceY = Math.min(ground.maxY, footY);
                 var top = new Vector3d((ground.minX + ground.maxX) * 0.5, surfaceY + reach * 0.5,
                         (ground.minZ + ground.maxZ) * 0.5);
-                var extent = new Vector3d((ground.maxX - ground.minX) * 0.5 - EPSILON, reach * 0.5 + EPSILON,
-                        (ground.maxZ - ground.minZ) * 0.5 - EPSILON);
-                if (Intersectiond.testObOb(center, xAxis, yAxis, zAxis, half, top, EAST, UP, SOUTH, extent)) {
+                var extent = new Vector3d((ground.maxX - ground.minX) * 0.5 - tolerance, reach * 0.5 + EPSILON,
+                        (ground.maxZ - ground.minZ) * 0.5 - tolerance);
+                if (Intersectiond.testObOb(center, xAxis, yAxis, zAxis, half, top, EAST, UP, SOUTH, extent)
+                        && accept.test(ground)) {
                     return true;
                 }
             }

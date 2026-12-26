@@ -45,7 +45,7 @@
     {
       "type": "patchouli:text",
       "title": "1 加满油电",
-      "text": "$(bold)加满$(reset)$(br)飞船静止至少 1 秒后，为完好段加满燃料和电量。服务器可关闭。"
+      "text": "$(bold)加满$(reset)$(br)飞船静止至少 1 秒后，为完好段加满燃料和电量。仅限创造模式。"
     },
     {
       "type": "patchouli:text",

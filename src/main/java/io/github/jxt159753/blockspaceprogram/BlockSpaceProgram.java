@@ -217,6 +217,9 @@ public final class BlockSpaceProgram {
             "assembly_table", AssemblyTableBlock::new, BlockBehaviour.Properties.of().strength(2.5F));
     public static final DeferredBlock<LaunchPadBlock> LAUNCH_PAD = BLOCKS.registerBlock(
             "launch_pad", LaunchPadBlock::new, BlockBehaviour.Properties.of().strength(3.0F));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LaunchPadBlock.Inlet>> LAUNCH_PAD_ENTITY =
+            BLOCK_ENTITIES.register("launch_pad",
+                    () -> BlockEntityType.Builder.of(LaunchPadBlock.Inlet::new, LAUNCH_PAD.get()).build(null));
     public static final DeferredBlock<LandingTargetBlock> LANDING_TARGET = BLOCKS.registerBlock(
             "landing_target", LandingTargetBlock::new, BlockBehaviour.Properties.of().strength(3.0F)
                     .sound(SoundType.METAL).requiresCorrectToolForDrops());
@@ -376,7 +379,7 @@ public final class BlockSpaceProgram {
         registerPartBlockItem(RAIL_CARRIAGE, 2);
         registerPartBlockItem(RADIOISOTOPE_GENERATOR, 2);
         registerPartBlockItem(ASSEMBLY_TABLE, 2);
-        registerPartBlockItem(LAUNCH_PAD, 3);
+        registerPartBlockItem(LAUNCH_PAD, 4);
         registerPartBlockItem(LANDING_TARGET, 2);
         registerPartBlockItem(FLIGHT_TERMINAL, 2);
         registerPartBlockItem(COMBUSTION_CHAMBER, 2);
@@ -468,6 +471,7 @@ public final class BlockSpaceProgram {
         FLUID_TYPES.register(modBus);
         FLUIDS.register(modBus);
         modBus.addListener((RegisterCapabilitiesEvent event) -> {
+            event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, LAUNCH_PAD_ENTITY.get(), (pad, side) -> pad);
             event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, STORAGE_TANK_ENTITY.get(), (tank, side) -> tank.fluidHandler());
             event.registerItem(Capabilities.EnergyStorage.ITEM, (stack, context) -> JetpackItem.energy(stack), JETPACK.get());
             event.registerItem(Capabilities.FluidHandler.ITEM, (stack, context) -> new FluidBucketWrapper(stack), FUEL_BUCKET.get());

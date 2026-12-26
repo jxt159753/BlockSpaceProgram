@@ -498,17 +498,33 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     private boolean touchesLaunchPad(Set<BlockPos> pads, WorldWrapping.XAxis wrapping) {
-        if (landingGear.hasGroundContact(body, state, false, pos -> pads.contains(wrapping.fold(pos)))) return true;
+        return visitSupports(wrapping, pads::contains);
+    }
+
+    void collectPadContacts(WorldWrapping.XAxis wrapping, java.util.function.Consumer<BlockPos> consumer) {
+        if (isInSpace() || !landed && motion().velocity().lengthSqr() > 1) return;
+        visitSupports(wrapping, pos -> {
+            consumer.accept(pos);
+            return false;
+        });
+    }
+
+    private boolean visitSupports(WorldWrapping.XAxis wrapping, java.util.function.Predicate<BlockPos> visit) {
+        if (landingGear.hasGroundContact(body, state, false, pos -> visit.test(wrapping.fold(pos)))) return true;
         var pose = body.subLevel().logicalPose();
         var origin = pose.transformPosition(vector(plotPosition()));
-        return GroundContact.supported(state.collisionBoxes(), origin, pose.orientation(), feet -> {
+        return GroundContact.supported(state.collisionBoxes(), origin, pose.orientation(), GroundContact.REACH, feet -> {
             var boxes = new ArrayList<GroundContact.Box>();
             for (var cell : BlockPos.betweenClosed(BlockPos.containing(feet.minX(), feet.minY(), feet.minZ()),
                     BlockPos.containing(feet.maxX(), feet.maxY(), feet.maxZ()))) {
-                if (pads.contains(wrapping.fold(cell))) boxes.add(contactBox(new AABB(cell)));
+                var pos = wrapping.fold(cell);
+                if (ship.level().hasChunkAt(pos) && ship.level().getBlockState(pos).is(BlockSpaceProgram.LAUNCH_PAD.get())) {
+                    boxes.add(contactBox(new AABB(cell)));
+                }
             }
             return boxes;
-        });
+        // Ignore sub-millimetre solver jitter both along the deck and between adjacent feet.
+        }, 0.001, box -> visit.test(wrapping.fold(BlockPos.containing(box.minX(), box.minY(), box.minZ()))));
     }
 
     BlockPos stackOrigin() {
@@ -1532,6 +1548,16 @@ public final class SableShipFlight implements ShipFlightControl {
         } finally {
             disassembling = false;
         }
+    }
+
+    double nodeFuel(int index) {
+        return state.nodeFuel(index);
+    }
+
+    void acceptPadFuel(double[] amounts) {
+        for (int i = 0; i < amounts.length; i++) state.setFuel(i, amounts[i]);
+        state.commitFuelMass(joints);
+        syncStatus(false);
     }
 
     Component refuel(ServerPlayer player) {

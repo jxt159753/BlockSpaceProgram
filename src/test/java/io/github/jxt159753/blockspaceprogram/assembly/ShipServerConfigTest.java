@@ -8,12 +8,18 @@ import static org.junit.Assert.assertTrue;
 
 public class ShipServerConfigTest {
     @Test
-    public void refuelIsEnabledByDefaultAndCanBeDisabled() {
+    public void padSupplyIsOptionalAndSupersedesTheWrenchConfig() {
         var config = CommentedConfig.inMemory();
         ShipServerConfig.SPEC.correct(config);
-        assertEquals(true, config.get("wrench.allow_refuel"));
-
-        config.set("wrench.allow_refuel", false);
+        assertEquals("full", config.get("flight.launch_fuel"));
+        assertEquals(50.0, config.get("flight.fueling_rate"), 0);
+        config.set("flight.launch_fuel", "supply");
+        for (boolean legacy : new boolean[] {true, false}) {
+            config.set("wrench.allow_refuel", legacy);
+            ShipServerConfig.SPEC.correct(config);
+            assertEquals("supply", config.get("flight.launch_fuel"));
+            assertTrue(!config.contains("wrench.allow_refuel"));
+        }
         assertTrue(ShipServerConfig.SPEC.isCorrect(config));
     }
 
