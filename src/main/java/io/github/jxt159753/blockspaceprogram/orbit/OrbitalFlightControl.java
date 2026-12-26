@@ -156,7 +156,7 @@ public final class OrbitalFlightControl {
                 profile == null ? null : profile.flight(), state.position().dot(state.velocity()) / radius, false, Vec3.ZERO,
                 snapshot == null ? ShipFlightControl.LandingLegStatus.RETRACTED : snapshot.landingLegs(),
                 snapshot == null ? SolarPanelDeployment.Status.RETRACTED : snapshot.solarPanelsStatus(),
-                snapshot == null ? 0 : snapshot.brokenSolarPanels(), AssembledShipEntity.readGridFinsDeployed(shipData));
+                snapshot == null ? 0 : snapshot.brokenSolarPanels(), AssembledShipEntity.readGridFinsDeployed(shipData), "idle");
     }
 
     public record Telemetry(ShipFlightControl.Telemetry flight, @Nullable OrbitTelemetry orbit,
@@ -167,6 +167,6 @@ public final class OrbitalFlightControl {
                                  double period, boolean onRails, Optional<ManeuverNode> maneuver, boolean queued) {}
 
     public enum WarpResult {
-        STARTED, MULTIPLAYER, FORBIDDEN, NOT_IN_ORBIT, UNSAFE_POSITION, NOT_COASTING, INVALID_TIME, BUSY
+        STARTED, MULTIPLAYER, FORBIDDEN, NOT_IN_ORBIT, UNSAFE_POSITION, NOT_COASTING, RECOVERY, INVALID_TIME, BUSY
     }
 }

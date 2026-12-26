@@ -33,6 +33,17 @@ public final class ShipStagingFixture {
                 node(40, 0, 0, 0), node(40, 0, 0, 0)), List.of(link(0, 1, 2), link(1, 2, 1), link(1, 3, 1)), 4);
     }
 
+    public static ShipDesign recoverableRocket() {
+        var core = node(100, 0, 0, 0);
+        var tank = node(40, 0, 0, 0);
+        var engine = node(20, 0, 0, 0).part();
+        var probe = new Part(engine.size(), engine.properties(), engine.centerOfMass(), engine.inertia(),
+                Set.of(PartType.ENGINE, PartType.PROBE_CORE, PartType.FUEL_TANK), List.of(), engine.engines(),
+                Optional.empty(), Optional.empty(), List.of(), List.of(), List.of());
+        var command = ShipDesign.Node.placed(probe, PartPose.ROOT);
+        return new ShipDesign(List.of(core, tank, command), List.of(link(0, 1, 1), link(1, 2, -1)), 2);
+    }
+
     static ShipDesign.Node node(double fuel, double electric, double draw, int stage) {
         var sample = PartFixtures.box(new BlockPos(1, 1, 1));
         double isp = 1_000 / VacuumPropulsion.STANDARD_GRAVITY;

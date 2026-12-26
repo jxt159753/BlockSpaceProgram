@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 import com.mojang.math.OctahedralGroup;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor.Grid;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -102,7 +103,7 @@ final class StackedAssembly {
         var selection = upper.design().hasCommandNode() ? command(upper, upperFrame) : command(lower, lowerFrame);
         var layout = AssemblyHullEditor.buildLayout(blocks, selection, parts, seams, true, false);
         if (layout.error() != null) return new HullAssembly.Inspection(null, layout.error());
-        var design = layout.design();
+        var design = restoreRecovery(layout.design());
         boolean joined = false;
         for (var node : design.nodes()) {
             if (node.shell() == null && node.bounds().minY < plane && node.bounds().maxY > plane) {
@@ -141,11 +142,27 @@ final class StackedAssembly {
         for (var node : grid.design().nodes()) {
             if (!node.isCommandNode()) continue;
             if (node.hull() == null) return frame.point(node.bounds().getCenter());
-            var seats = node.hull().commandSeats();
-            var block = seats.isEmpty() ? node.hull().probeCore() : seats.getFirst();
-            if (block != null) return frame.point(Vec3.atCenterOf(node.hullOrigin().offset(block.pos())));
+            var cell = node.commandCell();
+            if (cell != null) return frame.point(Vec3.atCenterOf(cell));
         }
         return frame.position();
+    }
+
+    // The hull builder creates fresh nodes. Match the actual control block even
+    // when the recovered stage was rotated or the new command node is above it.
+    private ShipDesign restoreRecovery(ShipDesign design) {
+        var nodes = new ArrayList<>(design.nodes());
+        for (int i = 0; i < nodes.size(); i++) {
+            var node = nodes.get(i);
+            var cell = node.commandCell();
+            if (cell == null) continue;
+            boolean above = cell.getY() >= plane;
+            var grid = above ? upper : lower;
+            var frame = above ? upperFrame : lowerFrame;
+            int source = grid.owner(BlockPos.containing(frame.localPoint(Vec3.atCenterOf(cell))));
+            if (source >= 0) nodes.set(i, node.withRecovery(grid.design().nodes().get(source).recovery()));
+        }
+        return RecoveryPlan.fit(new ShipDesign(nodes, design.links(), design.stageCount()));
     }
 
     /** Map by physical cells and part poses, never by the new node order or a shared pool. */

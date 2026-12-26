@@ -187,6 +187,7 @@ final class PadStacking {
             ship.discard();
             return message("payment_changed");
         }
+        ship.rememberLaunchPad(pad.start());
         flight.removeWithStandingPlayers();
         ship.activeFlight().initializeLandingLegs();
         player.displayClientMessage(message("stack_success"), true);

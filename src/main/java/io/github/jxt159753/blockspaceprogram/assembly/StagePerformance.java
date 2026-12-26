@@ -169,6 +169,21 @@ public record StagePerformance(double deltaV, double burnTime, Vector3dc thrust,
         return cut ? design.tree(detached) : attached;
     }
 
+    static int[] separationStages(ShipDesign design, int[] groups) {
+        int[] stages = new int[groups.length];
+        Arrays.fill(stages, -1);
+        for (var branch : design.tree(Set.of())) {
+            int group = groups[branch.node()];
+            if (branch.parent() >= 0 && group != 0 && group != groups[branch.parent()]) {
+                int stage = design.links().get(branch.link()).separationStage();
+                if (stage >= 0 && (stages[group] < 0 || stage < stages[group])) {
+                    stages[group] = stage;
+                }
+            }
+        }
+        return stages;
+    }
+
     static int[] tankGroups(ShipDesign design) {
         var separators = new HashSet<Integer>();
         for (int i = 0; i < design.links().size(); i++) {

@@ -394,11 +394,14 @@ public final class AssemblyNetworking {
     }
 
     static void sendFlightCaption(AssembledShipEntity ship, String stage, Component caption) {
-        var payload = new FlightCaption(stage, caption);
         for (var passenger : ship.getPassengers()) {
-            if (passenger instanceof ServerPlayer player && NetworkRegistry.hasChannel(player.connection, FlightCaption.TYPE.id())) {
-                PacketDistributor.sendToPlayer(player, payload);
-            }
+            if (passenger instanceof ServerPlayer player) sendFlightCaption(player, stage, caption);
+        }
+    }
+
+    static void sendFlightCaption(ServerPlayer player, String stage, Component caption) {
+        if (NetworkRegistry.hasChannel(player.connection, FlightCaption.TYPE.id())) {
+            PacketDistributor.sendToPlayer(player, new FlightCaption(stage, caption));
         }
     }
 
@@ -555,7 +558,8 @@ public final class AssemblyNetworking {
     }
 
     public enum Action {
-        REMOVE, ADD_STAGE, REMOVE_STAGE, MOVE_ENGINE, MOVE_SEPARATOR, SAVE, LOAD, ASSEMBLE, MOVE_PARACHUTE, UNDO, REDO, OVERWRITE
+        REMOVE, ADD_STAGE, REMOVE_STAGE, MOVE_ENGINE, MOVE_SEPARATOR, SAVE, LOAD, ASSEMBLE, MOVE_PARACHUTE, UNDO, REDO, OVERWRITE,
+        RECOVERY_NONE, RECOVERY_HOME, RECOVERY_DOWNRANGE
     }
 
     public record Place(int container, int revision, int slot, ShipPlacement.Request request) implements CustomPacketPayload {
@@ -681,7 +685,19 @@ public final class AssemblyNetworking {
     }
 
     public record ConfirmHull(int container, int revision, int stageCount, List<NodeStages> nodes,
-            List<Integer> separators, Map<BlockPos, Axis> fairingSeams) implements CustomPacketPayload {
+            List<Integer> separators, Map<BlockPos, Axis> fairingSeams, Map<Integer, RecoveryPlan> recoveries)
+            implements CustomPacketPayload {
+        public ConfirmHull(int container, int revision, int stageCount, List<NodeStages> nodes,
+                List<Integer> separators, Map<BlockPos, Axis> fairingSeams) {
+            this(container, revision, stageCount, nodes, separators, fairingSeams, Map.of());
+        }
+
+        private static final StreamCodec<FriendlyByteBuf, Map<Integer, RecoveryPlan>> RECOVERIES = ByteBufCodecs.map(
+                HashMap::new, ByteBufCodecs.VAR_INT, StreamCodec.of((FriendlyByteBuf buffer, RecoveryPlan plan) -> {
+                    buffer.writeEnum(plan.target());
+                    buffer.writeVarInt(plan.reserveKg());
+                }, buffer -> new RecoveryPlan(buffer.readEnum(RecoveryPlan.Target.class), buffer.readVarInt())),
+                ShipDesign.MAX_ASSEMBLY_NODES);
         private static final Type<ConfirmHull> TYPE = payloadType("hull_preview_confirm");
         private static final StreamCodec<FriendlyByteBuf, List<NodeStages>> NODE_STAGES =
                 NodeStages.CODEC.apply(ByteBufCodecs.list(ShipDesign.MAX_ASSEMBLY_NODES));
@@ -693,22 +709,29 @@ public final class AssemblyNetworking {
             buffer.writeVarInt(payload.stageCount());
             NODE_STAGES.encode(buffer, payload.nodes());
             SEPARATOR_STAGES.encode(buffer, payload.separators());
-            if (!payload.fairingSeams().isEmpty()) {
+            if (!payload.fairingSeams().isEmpty() || !payload.recoveries().isEmpty()) {
                 FAIRING_SEAMS_CODEC.encode(buffer, payload.fairingSeams());
+                if (!payload.recoveries().isEmpty()) RECOVERIES.encode(buffer, payload.recoveries());
             }
         }, buffer -> new ConfirmHull(buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(),
                 NODE_STAGES.decode(buffer), SEPARATOR_STAGES.decode(buffer),
-                buffer.isReadable() ? Map.copyOf(FAIRING_SEAMS_CODEC.decode(buffer)) : Map.of()));
+                buffer.isReadable() ? Map.copyOf(FAIRING_SEAMS_CODEC.decode(buffer)) : Map.of(),
+                buffer.isReadable() ? Map.copyOf(RECOVERIES.decode(buffer)) : Map.of()));
 
         public static ConfirmHull of(AssemblyMenu menu) {
             var design = menu.design();
+            var plans = new HashMap<Integer, RecoveryPlan>();
+            for (var section : RecoveryPlan.sections(design)) {
+                var plan = design.nodes().get(section.command()).recovery();
+                if (plan.enabled()) plans.put(section.command(), plan);
+            }
             // Optional rigid shells are appended by the server and have no staging actions.
             return new ConfirmHull(menu.containerId, menu.revision(), design.stageCount(),
                     design.nodes().stream().filter(ConfirmHull::hasStageAssignment)
                             .map(node -> new NodeStages(node.engineStage(), node.parachuteStage())).toList(),
                     design.links().stream().filter(link -> hasStageAssignment(design.nodes().get(link.first().node()))
                             && hasStageAssignment(design.nodes().get(link.second().node())))
-                            .map(ShipDesign.Link::separationStage).toList(), menu.fairingSeams());
+                            .map(ShipDesign.Link::separationStage).toList(), menu.fairingSeams(), Map.copyOf(plans));
         }
 
         private static boolean hasStageAssignment(ShipDesign.Node node) {
@@ -745,7 +768,17 @@ public final class AssemblyNetworking {
                     return null;
                 }
             }
-            return new ShipDesign(stagedNodes, stagedLinks, stageCount);
+            var result = new ShipDesign(stagedNodes, stagedLinks, stageCount);
+            int applied = 0;
+            for (var section : RecoveryPlan.sections(result)) {
+                var plan = recoveries.get(section.command());
+                if (plan != null) {
+                    if (!plan.enabled() || plan.reserveKg() < 0 || plan.reserveKg() > section.capacity()) return null;
+                    applied++;
+                }
+                result = section.apply(result, plan == null ? RecoveryPlan.NONE : plan);
+            }
+            return applied == recoveries.size() ? result : null;
         }
 
         private boolean validStage(int original, int stage) {

@@ -16,6 +16,7 @@ import java.util.function.BooleanSupplier;
 import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -130,6 +131,7 @@ public final class AssembledShipEntity extends Entity {
     private AABB localRenderBounds;
     @Nullable
     private UUID owner;
+    @Nullable private GlobalPos launchPad;
     @Nullable
     private SableShipFlight flight;
     @Nullable
@@ -372,17 +374,33 @@ public final class AssembledShipEntity extends Entity {
         return milestones;
     }
 
+    void rememberLaunchPad(@Nullable BlockPos pad) {
+        launchPad = pad == null ? null : GlobalPos.of(level().dimension(), pad.immutable());
+        if (pad == null && !docking.stages().isEmpty()) setDockingState(docking.withoutLaunchPads());
+    }
+
+    void inheritLaunchPad(AssembledShipEntity parent, int node) {
+        var original = parent.dockingState().originalShip(node);
+        launchPad = original.isPresent() ? original.get().launchPad().orElse(null) : parent.launchPad;
+    }
+
+    @Nullable BlockPos launchPad() {
+        return launchPad != null && level().dimension().equals(launchPad.dimension()) ? launchPad.pos() : null;
+    }
+
     void inheritOwner(AssembledShipEntity primary) {
         owner = primary.owner;
     }
 
     ShipDockingState.Identity dockingIdentity() {
-        return new ShipDockingState.Identity(getUUID(), Optional.ofNullable(owner), Optional.ofNullable(getCustomName()));
+        return new ShipDockingState.Identity(getUUID(), Optional.ofNullable(owner), Optional.ofNullable(getCustomName()),
+                Optional.ofNullable(launchPad));
     }
 
     void restoreDockingIdentity(ShipDockingState.Identity identity) {
         setUUID(identity.id());
         owner = identity.owner().orElse(null);
+        launchPad = identity.launchPad().orElse(null);
         setCustomName(identity.name().orElse(null));
     }
 
@@ -1642,6 +1660,7 @@ public final class AssembledShipEntity extends Entity {
             }
         }
         super.addPassenger(passenger);
+        if (flight != null && passenger instanceof Player) flight.interruptRecovery();
         updateSeatBodyYaw(passenger, true);
     }
 
@@ -1747,7 +1766,8 @@ public final class AssembledShipEntity extends Entity {
         super.remove(reason);
         if (flight != null && reason.shouldDestroy()) {
             flight.discard();
-            if (isBenchmark()) {
+            // During shutdown Sable has no next physics tick to drain its removal queue before saving.
+            if (isBenchmark() || level() instanceof ServerLevel server && !server.getServer().isRunning()) {
                 flight.removeBodyNow();
             }
         }
@@ -1787,6 +1807,10 @@ public final class AssembledShipEntity extends Entity {
             LOGGER.warn("Discarding ship {} with an invalid saved layout", getUUID());
         }
         owner = tag.hasUUID(SAVED_OWNER_TAG) ? tag.getUUID(SAVED_OWNER_TAG) : null;
+        launchPad = tag.contains("LaunchPad", Tag.TAG_COMPOUND)
+                ? GlobalPos.CODEC.parse(NbtOps.INSTANCE, tag.getCompound("LaunchPad"))
+                        .resultOrPartial(error -> LOGGER.warn("Invalid launch pad for {}: {}", getUUID(), error)).orElse(null)
+                : null;
         var savedDocking = readEntityDockingState(registryAccess(), getPersistentData(), source, getUUID());
         if (savedDocking != null) {
             docking = savedDocking;
@@ -1838,6 +1862,9 @@ public final class AssembledShipEntity extends Entity {
         tag.putByte("LaunchRotation", entityData.get(LAUNCH_ROTATION));
         if (owner != null) {
             tag.putUUID(SAVED_OWNER_TAG, owner);
+        }
+        if (launchPad != null) {
+            tag.put("LaunchPad", GlobalPos.CODEC.encodeStart(NbtOps.INSTANCE, launchPad).getOrThrow());
         }
         int reference = controlReference();
         if (reference != ShipControlReference.PILOT_SEAT) {

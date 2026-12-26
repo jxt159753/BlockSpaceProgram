@@ -26,6 +26,22 @@ public class LandingSitesTest {
     }
 
     @Test
+    public void recoverySearchIgnoresPadsAtTheImpactAndIncludesMarkersExactlyAtTheLimit() {
+        var sites = new LandingSites();
+        var pad = new BlockPos(450, 63, 0);
+        sites.update(pad, true, true);
+        var point = Vec3.atBottomCenterOf(pad.above());
+        assertNull(sites.nearestMarker(point, 1_000, NONE));
+        sites.update(pad.east(1000), false, true);
+        assertEquals(point.add(1_000, 0, 0), sites.nearestMarker(point, 1_000, NONE));
+        var wrapping = new WorldWrapping.XAxis(1000);
+        sites.update(new BlockPos(-499, 63, 0), false, true);
+        sites.update(pad.east(1000), false, false);
+        assertEquals(new Vec3(-498.5, 64, 0.5), sites.nearestMarker(point, 51, wrapping));
+        assertNull(sites.nearestMarker(point, 50, wrapping));
+    }
+
+    @Test
     public void removingTheBridgeRecomputesTwoPadCenters() {
         var sites = new LandingSites();
         for (int x = 0; x < 5; x++) sites.update(new BlockPos(x, 63, 0), true, true);

@@ -108,6 +108,7 @@ public final class LaunchPadBlock extends LandingTargetBlock implements EntityBl
         if (ship == null) {
             return reject(player, "spawn");
         }
+        ship.rememberLaunchPad(pad);
         // Entity-join listeners run inline and may change inventory before the spawn returns.
         if (payment != null && !payment.commit(player)) {
             ship.discard();

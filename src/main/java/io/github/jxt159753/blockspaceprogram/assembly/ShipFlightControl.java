@@ -39,6 +39,9 @@ public interface ShipFlightControl {
 
     void holdAttitude(double pitch, double yaw, double roll);
 
+    /** Hold a hull orientation in the world frame, independent of the currently selected seat. */
+    void holdShipOrientation(Quaterniondc orientation);
+
     boolean requestStage();
 
     boolean setLandingLegs(boolean deployed);
@@ -64,6 +67,11 @@ public interface ShipFlightControl {
 
     /** Keeps one remote controller and its ship loaded while the supplied connection is live. */
     RemoteResult claimRemote(BooleanSupplier connection);
+
+    /** Uses the same exclusive lease for instrumentation without taking over guidance. */
+    default RemoteResult claimRemoteForRead(BooleanSupplier connection) {
+        return claimRemote(connection);
+    }
 
     boolean releaseRemote(BooleanSupplier connection);
 
@@ -137,5 +145,5 @@ public interface ShipFlightControl {
                      AttitudeMode attitudeMode, ThrottleMode throttleMode, Vec3 axes, boolean landed,
                      @Nullable PlanetFlightProperties planet, double verticalSpeed, boolean rcs, Vec3 translation,
                      LandingLegStatus landingLegs, SolarPanelDeployment.Status solarPanels, int solarPanelsBroken,
-                     boolean gridFinsDeployed) {}
+                     boolean gridFinsDeployed, String recoveryPhase) {}
 }

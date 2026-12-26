@@ -58,6 +58,7 @@
 | `impactEstimated` | 是否因未加载地形使用了海平面估计。无预测时为 `nil` |
 | `landingTarget` | 所选着陆标或发射台的目标坐标 `{x, y, z}`。无目标时为 `nil` |
 | `landing_legs` | 有完好的支腿正在收放时为 `moving`。收放完成后，至少一条完好的支腿展开时为 `deployed`，其余情况为 `retracted` |
+| `recoveryPhase` | [无人一级回收](flight.md#无人一级回收)的当前阶段。依次可能为 `separate`、`return`、`coast`、`entry`、`land`、`settle`。没有运行时为 `idle`，包括已完成、中止和按轨道数据传播的飞船。电脑发出实体飞船控制指令会中止回收 |
 | `grid_fins_deployed` | 全船栅格舵的自动展开指令。开始展开时为 `true`，开始收起或没有栅格舵时为 `false` |
 | `solar_panels` | 有完好的翼面正在收放时为 `moving`。收放完成后，至少一块完好的太阳能板展开时为 `deployed`，其余情况为 `retracted` |
 | `solar_panels_broken` | 已折断的太阳能板块数 |
@@ -68,6 +69,8 @@
 电脑可用 `os.pullEvent()` 读取 `bsp_ship_fuel_depleted`、`bsp_ship_electric_depleted`、`bsp_ship_landed` 或 `bsp_ship_stage`。参数依次为事件名、外设连接名、飞船 UUID 和当前级。燃料事件表示正在供油的组耗尽。电量事件对应 `ShipFlightEvent.Kind.ELECTRIC_DEPLETED`，在实体飞船的储电降到零时发出。
 
 驾驶员按住某一姿态轴或平移轴的键时，该轴由驾驶员控制。按 `X` 把节流归零并切回手动，保留发动机开关。驾驶员可用左 `Alt` 切换与 `setEngines(on)` 相同的开关。已绑定的飞船跨维度或进入轨道层时，终端仍可查询遥测。发动机开关、节流和姿态设定值随船交接。机动节点节流在交接后回到手动 0%，机动节点姿态回到保持航向。飞船按轨道数据传播时，物理飞控暂停，已排队的无人机动由轨道层执行。恢复实体后，RCS 为关闭状态。节流、发动机开关、姿态、分级和 RCS 指令需要已加载的实体飞船。
+
+回收期间，`getEngines()`、`getControlReference()` 和 `getJoints()` 仍需取得独占控制权和加载票。只读查询、交还权限和断线不打断回收。通过飞控终端发送节流、姿态、分级等实体控制指令时，电脑接管飞船，回收程序中止。
 
 电脑关机、断开线路、终端拆除或所在区块卸载后，飞船关闭节流、清除电脑的平移指令，并保持当时的姿态。船在轨道数据中时，可用 `releaseControl()` 主动交还之前取得的控制权。终端绑定随存档保存，控制权与设定值在重启后重置。读档后 `engines` 为 `true`，节流为 0。
 

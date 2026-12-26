@@ -336,6 +336,21 @@ public class ShipFlightControlsTest {
     }
 
     @Test
+    public void releasingAnObservationLeaseKeepsRecoveryThrust() {
+        var controls = new ShipFlightControls();
+        controls.setThrottle(DIRECT, 0.65);
+        controls.connect(() -> true);
+        assertFalse(controls.releaseRemote(() -> true, null));
+        assertTrue(controls.releaseRemote(controls.remote(), null));
+        assertEquals(0.65, controls.resolveThrottle(0, 0, 0, 0, 0), 0);
+
+        controls.connect(() -> false);
+        assertTrue(controls.checkConnection(null));
+        assertEquals(0.65, controls.resolveThrottle(0, 0, 0, 0, 0), 0);
+        assertFalse(controls.checkConnection(null));
+    }
+
+    @Test
     public void remoteLossCutsThrustAndCapturesCurrentHeading() {
         var controls = new ShipFlightControls();
         var connected = new AtomicBoolean(true);
@@ -395,6 +410,30 @@ public class ShipFlightControlsTest {
         var correction = controls.resolveAttitudeAcceleration(0, disturbed, SURFACE_UP, STILL, STILL, 0.05, LIMITS, authority);
         assertTrue(correction.x() < 0);
         assertEquals(0, correction.z(), 1e-9);
+    }
+
+    @Test
+    public void endingRecoveryInOrbitCannotReigniteOnReentryOrCutTheSourceEarly() {
+        var source = new ShipFlightControls();
+        source.useComputerAttitude();
+        source.setRcs(true);
+        source.setThrottle(DIRECT, 0.25);
+        var orientation = new Quaterniond().rotationX(0.7);
+        assertEquals(0.25, source.resolveThrottle(0, 0, 0, 0, 0), 0);
+
+        var snapshot = new ShipFlightControls();
+        snapshot.inheritForHandoff(source, new Quaterniond(), orientation);
+        snapshot.endRecovery(orientation);
+        assertEquals(0.25, source.throttle(), 0);
+        assertTrue(source.rcsEnabled());
+        assertFalse(snapshot.rcsEnabled());
+        assertEquals(0, snapshot.throttle(), 0);
+
+        var restored = new ShipFlightControls();
+        restored.inheritForHandoff(snapshot, new Quaterniond(), orientation);
+        assertEquals(MANUAL, restored.throttleMode());
+        assertEquals(0, restored.resolveThrottle(0, 0, 0, 0, 0), 0);
+        assertTrue(restored.dampsUnattended(false, 500));
     }
 
     @Test

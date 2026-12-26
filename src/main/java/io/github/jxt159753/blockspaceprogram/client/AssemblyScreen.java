@@ -11,6 +11,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.BlueprintInsertion;
 import io.github.jxt159753.blockspaceprogram.assembly.HullFairings;
 import io.github.jxt159753.blockspaceprogram.assembly.Interstage;
 import io.github.jxt159753.blockspaceprogram.assembly.PartPose;
+import io.github.jxt159753.blockspaceprogram.assembly.RecoveryPlan;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipPlacement;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipRcs;
@@ -643,6 +644,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         wheelPower = design.nodes().stream().mapToDouble(node -> node.wheelPower(seatPower)).sum();
         powerCardHeight = POWER_CARD_HEIGHT + (viewport.solar(design).mounts().isEmpty() ? 0 : 20);
         var metrics = StagePerformance.calculate(design);
+        var recoveries = RecoveryPlan.sections(design);
         var actions = ShipStageActions.calculate(design);
         List<StageCard> updated = new ArrayList<>();
         int y = powerCardHeight + 4;
@@ -664,7 +666,9 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             var descent = stageActions.stream().anyMatch(action -> action.action() == Action.MOVE_PARACHUTE)
                     ? parachuteDescent(performance) : null;
             boolean lowLaunchTwr = stage == actions.firstIgnitionStage() && performance.thrustToWeight() < 1;
-            var card = new StageCard(stage, y, performance, descent, stageActions, lowLaunchTwr);
+            var rows = recoveries.stream().filter(section -> section.stage() == stageIndex)
+                    .map(section -> new RecoveryRow(section, design)).toList();
+            var card = new StageCard(stage, y, performance, descent, stageActions, lowLaunchTwr, rows);
             updated.add(card);
             y += card.height() + 4;
         }
@@ -789,6 +793,14 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                     graphics.drawCenteredString(font, label, left + FAIRING_BUTTON_WIDTH / 2, y + 2, disabled ? MUTED : WHITE);
                 }
                 y += CHIP;
+            }
+            for (var row : card.recoveries()) {
+                boolean hover = !menu.readOnly() && !menu.hullUpdatePending() && mouseX >= stageLeft + 3 && mouseX < right - 3
+                        && mouseY >= Math.max(y, viewTop) && mouseY < Math.min(y + RecoveryRow.HEIGHT - 2, viewBottom);
+                graphics.fill(stageLeft + 3, y, right - 3, y + RecoveryRow.HEIGHT - 2, hover ? 0xFF357C83 : 0xFF285057);
+                graphics.drawString(font, row.title(), stageLeft + 7, y + 2, WHITE);
+                graphics.drawString(font, row.details(), stageLeft + 7, y + 13, 0xFFACDDFF);
+                y += RecoveryRow.HEIGHT;
             }
         }
         int controlY = viewTop + rcsCardTop - stageScroll;
@@ -1174,6 +1186,15 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             }
             StageCard card = stageAt(x, y);
             if (card != null && !menu.readOnly()) {
+                // A sync can replace the layout between drawing a row and clicking it.
+                if (shownDesign != menu.design()) return true;
+                int offset = (int) y - (viewTop + card.top() - stageScroll) - card.statsHeight() - card.actions().size() * CHIP;
+                if (!menu.hullUpdatePending() && x >= stageLeft + 3 && x < width - LEFT - 3 && offset >= 0
+                        && offset / RecoveryRow.HEIGHT < card.recoveries().size() && offset % RecoveryRow.HEIGHT < RecoveryRow.HEIGHT - 2) {
+                    var row = card.recoveries().get(offset / RecoveryRow.HEIGHT);
+                    minecraft.setScreen(new RecoverySettingsScreen(this, row.section()));
+                    return true;
+                }
                 var action = stageActionAt(card, y);
                 if (action != null && !menu.hullUpdatePending()) {
                     if (overStageButton(x)) {
@@ -1321,7 +1342,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         return false;
     }
 
-    private void edit(Action action, int index, int stage) {
+    void edit(Action action, int index, int stage) {
         if (menu.isHullPreview()) {
             menu.editHullStages(action, index, stage);
         } else if (!menu.hullUpdatePending()) {
@@ -1358,14 +1379,28 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         }
     }
 
+    private record RecoveryRow(RecoveryPlan.Section section, Component title, Component details) {
+        static final int HEIGHT = 26;
+
+        RecoveryRow(RecoveryPlan.Section section, ShipDesign design) {
+            this(section, design, design.nodes().get(section.command()).recovery());
+        }
+
+        private RecoveryRow(RecoveryPlan.Section section, ShipDesign design, RecoveryPlan plan) {
+            this(section, text("recovery.row", section.command() + 1, RecoverySettingsScreen.label(plan.target())),
+                    plan.enabled() ? text("recovery.readout", plan.reserveKg(), Math.round(section.deltaV(design, plan.reserveKg())))
+                            : text("recovery.edit"));
+        }
+    }
+
     private record StageCard(int stage, int top, StagePerformance performance, Component descent, List<StageAction> actions,
-            boolean lowLaunchTwr) {
+            boolean lowLaunchTwr, List<RecoveryRow> recoveries) {
         int statsHeight() {
             return STATS + (descent == null ? 0 : 11);
         }
 
         int height() {
-            return statsHeight() + actions.size() * CHIP + 2;
+            return statsHeight() + actions.size() * CHIP + recoveries.size() * RecoveryRow.HEIGHT + 2;
         }
     }
 }

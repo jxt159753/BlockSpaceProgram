@@ -323,7 +323,7 @@ public final class WorldAssembly extends SavedData {
         }
         var design = new ShipDesign(nodes, ShipDesign.remapLinks(group.links(), indices, Set.of()), group.stageCount());
         return (readOnly ? design.isValidLayout() : design.isValid())
-                ? new Inspection(new Snapshot(group, List.copyOf(orderedParts), design, root.position(), root.rotation()), "")
+                ? new Inspection(new Snapshot(group, List.copyOf(orderedParts), RecoveryPlan.fit(design), root.position(), root.rotation()), "")
                 : new Inspection(null, "world_group");
     }
 
@@ -335,11 +335,12 @@ public final class WorldAssembly extends SavedData {
         }
     }
 
-    record Member(UUID id, int engineStage, int parachuteStage) {
+    record Member(UUID id, int engineStage, int parachuteStage, RecoveryPlan recovery) {
         static final Codec<Member> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 UUIDUtil.CODEC.fieldOf("entity").forGetter(Member::id),
                 ShipDesign.STAGE.fieldOf("engine_stage").forGetter(Member::engineStage),
-                ShipDesign.STAGE.optionalFieldOf("parachute_stage", -1).forGetter(Member::parachuteStage)
+                ShipDesign.STAGE.optionalFieldOf("parachute_stage", -1).forGetter(Member::parachuteStage),
+                RecoveryPlan.CODEC.optionalFieldOf("recovery", RecoveryPlan.NONE).forGetter(Member::recovery)
         ).apply(instance, Member::new));
 
         static Member placed(PlacedPartEntity part) {
@@ -347,11 +348,11 @@ public final class WorldAssembly extends SavedData {
         }
 
         static Member from(PlacedPartEntity part, ShipDesign.Node node) {
-            return new Member(part.getUUID(), node.engineStage(), node.parachuteStage());
+            return new Member(part.getUUID(), node.engineStage(), node.parachuteStage(), node.recovery());
         }
 
         ShipDesign.Node node(PlacedPartEntity part, PartPose pose) {
-            return new ShipDesign.Node(part.part(), pose, engineStage, parachuteStage);
+            return new ShipDesign.Node(part.part(), pose, engineStage, parachuteStage).withRecovery(recovery);
         }
     }
 

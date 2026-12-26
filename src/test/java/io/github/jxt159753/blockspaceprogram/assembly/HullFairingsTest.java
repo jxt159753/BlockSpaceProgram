@@ -73,7 +73,7 @@ public class HullFairingsTest {
     @Test
     public void worldPartGraphRequiresTheLeaderAndACompleteBoundedTree() {
         var members = IntStream.range(0, ShipDesign.MAX_PARTS)
-                .mapToObj(index -> new WorldAssembly.Member(new UUID(0, index + 1), 0, -1)).toList();
+                .mapToObj(index -> new WorldAssembly.Member(new UUID(0, index + 1), 0, -1, RecoveryPlan.NONE)).toList();
         var links = IntStream.range(1, members.size()).mapToObj(index -> new ShipDesign.Link(
                 new ShipDesign.Endpoint(index - 1, -1, Direction.UP, new Vec3(0.5, 1, 0.5)),
                 new ShipDesign.Endpoint(index, -1, Direction.DOWN, new Vec3(0.5, 0, 0.5)), true, false, -1)).toList();
@@ -165,12 +165,17 @@ public class HullFairingsTest {
         var staged = new ShipDesign(initial.nodes(), initial.links(), initial.stageCount() + 1)
                 .moveSeparator(group.links().getFirst(), initial.stageCount());
         assertEquals(List.of(initial.stageCount(), initial.stageCount()), stages(staged, group));
+        var nodes = new ArrayList<>(staged.nodes());
+        var plan = new RecoveryPlan(RecoveryPlan.Target.HOME, 50);
+        nodes.set(0, nodes.getFirst().withRecovery(plan));
+        staged = new ShipDesign(nodes, staged.links(), staged.stageCount());
 
         var switched = rocket(Map.of(group.id(), Axis.Z), base);
         var next = HullFairings.groups(switched).getFirst();
         assertDirections(switched, next, Axis.X);
         var retained = HullFairings.retainStages(staged, switched, group, next);
         assertEquals(staged.stageCount(), retained.stageCount());
+        assertEquals(plan, retained.nodes().getFirst().recovery());
         assertEquals(stages(staged, group), stages(retained, next));
 
         var settings = AssemblyHullEditor.Settings.fromBlueprint(new AssemblyHullEditor.Grid(retained));

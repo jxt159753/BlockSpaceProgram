@@ -16,7 +16,7 @@ public record LandingReport(Vec3 impact, double seconds, boolean estimated, @Nul
         var handoff = profile.handoff().orElse(null);
         double ceiling = handoff == null ? Double.POSITIVE_INFINITY : planet.seaLevel() + handoff.ascent();
         var environment = new LandingPrediction.Environment(planet.seaLevel(), level.getMaxBuildHeight(), ceiling,
-                planet::gravityAt, y -> planet.seaLevelDensity() * planet.relativeDensityAt(y),
+                planet::gravityAt, planet.densityProfile(),
                 (x, z) -> ground(level, wrapping, x, z));
         var result = LandingPrediction.predict(environment, position.x, position.y, position.z,
                 velocity.x, velocity.y, velocity.z, areaPerMass);

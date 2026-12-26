@@ -250,7 +250,10 @@ public final class OrbitalEditNetworking {
         return OrbitalSnapshot.checksum(encode(ship.registryAccess(), node));
     }
 
-    static Delta prepare(AssembledShipEntity ship, ShipFlightState updated, int node, Map<BlockPos, BlockState> changes) {
+    static @Nullable Delta prepare(AssembledShipEntity ship, ShipFlightState updated, int node, Map<BlockPos, BlockState> changes) {
+        // A tank edit can also clamp a different node's reserve. A snapshot of just this hull
+        // could then miss that change if a later edit has already restored the tank.
+        if (changedOtherPlans(ship.design(), updated.layout(), node)) return null;
         var before = ship.design().nodes().get(node);
         var after = updated.layout().nodes().get(node);
         long baseline = ship.editVersion(node);
@@ -266,12 +269,19 @@ public final class OrbitalEditNetworking {
         }
     }
 
-    static void broadcast(AssembledShipEntity ship, Delta delta) {
+    static boolean changedOtherPlans(ShipDesign before, ShipDesign after, int node) {
+        for (int i = 0; i < before.nodes().size(); i++) {
+            if (i != node && !before.nodes().get(i).recovery().equals(after.nodes().get(i).recovery())) return true;
+        }
+        return false;
+    }
+
+    static void broadcast(AssembledShipEntity ship, @Nullable Delta delta) {
         // Payment and the plot have already committed. A broken connection cannot invalidate the edit
         // or prevent other observers from receiving it.
         for (var player : ship.observers()) {
             try {
-                if (available(player.connection)) PacketDistributor.sendToPlayer(player, delta);
+                if (delta != null && available(player.connection)) PacketDistributor.sendToPlayer(player, delta);
                 else ship.resendBlueprint(player);
             } catch (RuntimeException error) {
                 LogUtils.getLogger().warn("Could not send orbital edit to {}", player.getUUID(), error);

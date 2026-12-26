@@ -123,6 +123,7 @@ public final class FlightPeripheral implements IPeripheral {
         }
         result.put("landing_legs", data.landingLegs().id());
         result.put("grid_fins_deployed", data.gridFinsDeployed());
+        result.put("recoveryPhase", data.recoveryPhase());
         result.put("solar_panels", data.solarPanels().id());
         result.put("solar_panels_broken", data.solarPanelsBroken());
         var planet = data.planet();
@@ -192,7 +193,7 @@ public final class FlightPeripheral implements IPeripheral {
 
     @LuaFunction(mainThread = true)
     public final List<Map<String, Object>> getEngines(IComputerAccess computer) throws LuaException {
-        return commandFlight(computer).engineReading().engines().stream().map(engine -> Map.<String, Object>of(
+        return connectedFlight(computer, true).engineReading().engines().stream().map(engine -> Map.<String, Object>of(
                 "number", engine.number(), "node", engine.node() + 1, "segment", engine.segment(),
                 "stage", engine.stage() + 1, "status", engine.status().id(), "enabled", engine.setting().enabled(),
                 "limit", engine.setting().limit() / 100.0, "thrust", engine.thrust(), "direction", vector(engine.direction()),
@@ -222,7 +223,7 @@ public final class FlightPeripheral implements IPeripheral {
 
     @LuaFunction(mainThread = true)
     public final int getControlReference(IComputerAccess computer) throws LuaException {
-        return commandFlight(computer).getControlReference();
+        return connectedFlight(computer, true).getControlReference();
     }
 
     @LuaFunction(mainThread = true)
@@ -301,7 +302,7 @@ public final class FlightPeripheral implements IPeripheral {
 
     @LuaFunction(mainThread = true)
     public final List<Map<String, Object>> getJoints(IComputerAccess computer) throws LuaException {
-        var flight = commandFlight(computer);
+        var flight = connectedFlight(computer, true);
         var joints = flight.jointConnections();
         return flight.jointReadings().stream().map(state -> {
             var joint = joints.get(state.number() - 1).joint();
@@ -397,6 +398,7 @@ public final class FlightPeripheral implements IPeripheral {
             case FORBIDDEN -> throw new LuaException("Only the singleplayer owner may request time warp");
             case NOT_IN_ORBIT -> throw new LuaException("The bound ship is not in orbit");
             case UNSAFE_POSITION -> throw new LuaException("Time warp requires standing on the ground, sitting in a stationary landed ship, or coasting in orbit");
+            case RECOVERY -> throw new LuaException("Wait for booster recovery to finish before time warp");
             case NOT_COASTING -> throw new LuaException("Cut throttle and finish staging or fuel transfer in the current dimension before time warp");
             case INVALID_TIME -> throw new LuaException("Expected a future orbital time in seconds");
             case BUSY -> throw new LuaException("The orbital region is running a benchmark");
@@ -418,6 +420,10 @@ public final class FlightPeripheral implements IPeripheral {
     }
 
     private ShipFlightControl commandFlight(IComputerAccess computer) throws LuaException {
+        return connectedFlight(computer, false);
+    }
+
+    private ShipFlightControl connectedFlight(IComputerAccess computer, boolean readOnly) throws LuaException {
         var flight = boundFlight();
         var attachment = computers.get(computer);
         if (attachment == null) {
@@ -427,7 +433,8 @@ public final class FlightPeripheral implements IPeripheral {
         if (attachment.connection == null || attachment.connection.revision != revision) {
             attachment.connection = new Connection(computer, attachment, revision);
         }
-        return switch (flight.claimRemote(attachment.connection)) {
+        var result = readOnly ? flight.claimRemoteForRead(attachment.connection) : flight.claimRemote(attachment.connection);
+        return switch (result) {
             case CONNECTED -> flight;
             case BUSY -> throw new LuaException("Another computer controls this ship");
             case TICKET_LIMIT -> throw new LuaException("Remote flight load limit reached in this dimension");

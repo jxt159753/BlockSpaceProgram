@@ -765,6 +765,11 @@ public final class AssemblyHullEditor {
             int previous = overlappingNode(owners, oldNodes, node);
             if (previous >= 0) {
                 var source = oldNodes.get(previous);
+                if (node.isCommandNode()) {
+                    var cell = node.commandCell();
+                    int command = cell == null ? previous : owners.get(cell.asLong());
+                    if (command >= 0) node = node.withRecovery(oldNodes.get(command).recovery());
+                }
                 node = node.withStages(node.engineStage() >= 0 && source.engineStage() >= 0 ? source.engineStage() : node.engineStage(),
                         node.parachuteStage() >= 0 && source.parachuteStage() >= 0 ? source.parachuteStage() : node.parachuteStage());
             }
