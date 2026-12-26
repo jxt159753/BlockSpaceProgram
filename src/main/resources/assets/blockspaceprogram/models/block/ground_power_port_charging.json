@@ -1,0 +1,6 @@
+{
+  "parent": "blockspaceprogram:block/ground_power_port",
+  "textures": {
+    "lamp": "blockspaceprogram:block/ground_power_port_on"
+  }
+}

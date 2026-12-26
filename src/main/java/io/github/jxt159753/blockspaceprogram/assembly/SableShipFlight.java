@@ -144,6 +144,8 @@ public final class SableShipFlight implements ShipFlightControl {
     private final ShipCollisionBody body;
     private final SableShipJoints joints;
     private final ShipSoundMix.OneShots<Holder<SoundEvent>> soundBursts = new ShipSoundMix.OneShots<>();
+    private long groundChargeTick;
+    private double groundWatts;
     private ShipFlightState state;
     @Nullable private ShipDesign overBudgetClosure;
     private final ShipFlightControls controls;
@@ -487,6 +489,32 @@ public final class SableShipFlight implements ShipFlightControl {
             }
         }
         return false;
+    }
+
+    static List<AssembledShipEntity> groundPowerTargets(ServerLevel level) {
+        var flights = LEVELS.get(level);
+        if (flights == null) return List.of();
+        return flights.active.values().stream().filter(flight -> flight.isActive() && flight.landed
+                && !flight.isInSpace() && !flight.isWrenchCarried() && !flight.ship.isBenchmark()
+                && flight.motion().velocity().lengthSqr() <= 0.25)
+                .map(flight -> flight.ship).sorted(Comparator.comparing(AssembledShipEntity::getUUID)).toList();
+    }
+
+    double chargeFromGround(Vec3 port, double offered) {
+        var level = body.subLevel().getLevel();
+        var near = WorldWrapping.in(level).nearestCopy(motion().center(), port);
+        // Include the upper face of the half-open AABB after the inverse pose transform.
+        if (!withinHull(near, 1.5 + 1e-7)) return 0;
+        double accepted = state.chargeFromGround(offered);
+        if (accepted > 0) {
+            // Report the last one-second sample without counting it as onboard generation in the next physics step.
+            long tick = level.getGameTime();
+            if (groundChargeTick != tick) groundWatts = 0;
+            groundChargeTick = tick;
+            groundWatts += accepted;
+            syncStatus(false);
+        }
+        return accepted;
     }
 
     static List<AssembledShipEntity> onLaunchPads(ServerLevel level, Set<BlockPos> pads) {
@@ -2098,11 +2126,16 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     public boolean containsCrewPosition(Vec3 world) {
+        return withinHull(world, 1);
+    }
+
+    private boolean withinHull(Vec3 world, double margin) {
         for (var section : joints.sections()) {
             var plot = section.body();
             var local = plot.subLevel().logicalPose().transformPositionInverse(vector(world));
             var layout = joints.articulated() ? section.state().layout() : ship.design();
-            if (layout.bounds().inflate(1).contains(vec(local).subtract(Vec3.atLowerCornerOf(plot.plotOrigin())))) return true;
+            var point = vec(local).subtract(Vec3.atLowerCornerOf(plot.plotOrigin()));
+            if (layout.bounds().inflate(margin).contains(point)) return true;
         }
         return false;
     }
@@ -2729,7 +2762,7 @@ public final class SableShipFlight implements ShipFlightControl {
         }
         ship.setFlightStatus((float) state.remainingFuel(), power.stored(), state.stage(),
                 controls.rcsEnabled() && !damp, mode);
-        ship.setNetPower(power.net());
+        ship.setNetPower(power.net() + (ship.level().getGameTime() - groundChargeTick < 20 ? groundWatts : 0));
         ship.setParachuteStates(state.parachutes().snapshot());
         if (newFlightState) {
             ship.setRetractedLandingLegs(state.landingLegs().retracted());

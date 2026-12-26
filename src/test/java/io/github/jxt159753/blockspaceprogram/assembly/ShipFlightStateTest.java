@@ -75,6 +75,24 @@ public class ShipFlightStateTest {
     }
 
     @Test
+    public void groundPortsShareHeadroomAndDebitOnlyWhatIntactBatteriesReceive() {
+        var design = new ShipDesign(List.of(
+                node(0, -1, List.of(), List.of()),
+                node(1, -1, List.of(), List.of()),
+                node(2, -1, List.of(), List.of())), List.of(link(1, true), link(2, false)), 2);
+        var initial = new ShipPropellantData(ShipPropellantData.encode(new double[]{60, 0, 0}),
+                ShipPropellantData.encode(new double[]{0, 50, 75}));
+        var state = new ShipFlightState(design, initial, bits(2), 0);
+        assertEquals(75, state.chargeFromGround(75), 0);
+        assertEquals(ShipPropellantData.encode(new double[]{50, 75, 0}), state.savePropellant().electric());
+        assertEquals(75, state.chargeFromGround(200), 0);
+        assertEquals(ShipPropellantData.encode(new double[]{100, 100, 0}), state.savePropellant().electric());
+        assertEquals(0, state.chargeFromGround(200), 0);
+        assertEquals(0, state.generation(), 0);
+        assertEquals(60, state.remainingFuel(), 0);
+    }
+
+    @Test
     public void recordsEngineImpulsesInNodeAndOutletOrder() {
         var chemical = engine(Direction.EAST, 0);
         var electric = engine(Direction.DOWN, 100);

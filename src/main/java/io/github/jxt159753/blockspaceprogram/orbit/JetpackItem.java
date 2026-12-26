@@ -97,12 +97,8 @@ public class JetpackItem extends Item implements Equipable {
         return watts > 0 ? new SeatPower(watts, joules -> setCharge(pack, charge(pack) + joules)) : SeatPower.NONE;
     }
 
-    private static double joulesPerFe() {
-        return ShipServerConfig.SPEC.isLoaded() ? ShipServerConfig.JOULES_PER_FE.get() : 1;
-    }
-
     private static int fe(double joules) {
-        return (int) Math.floor(joules / joulesPerFe());
+        return (int) Math.floor(joules / ShipServerConfig.joulesPerFe());
     }
 
     public static IEnergyStorage energy(ItemStack stack) {
@@ -135,7 +131,7 @@ public class JetpackItem extends Item implements Equipable {
             double watts = ShipServerConfig.SPEC.isLoaded() ? ShipServerConfig.JETPACK_CHARGE_POWER.get() : 400;
             double stored = charge(stack);
             int accepted = intake.receive(tick, maxReceive, fe(capacity() - stored), fe(watts / 20), simulate);
-            if (accepted > 0 && !simulate) setCharge(stack, stored + accepted * joulesPerFe());
+            if (accepted > 0 && !simulate) setCharge(stack, stored + accepted * ShipServerConfig.joulesPerFe());
             return accepted;
         }
 

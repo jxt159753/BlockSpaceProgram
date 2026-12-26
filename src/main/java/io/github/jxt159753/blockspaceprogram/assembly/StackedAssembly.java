@@ -149,7 +149,7 @@ final class StackedAssembly {
     }
 
     /** Map by physical cells and part poses, never by the new node order or a shared pool. */
-    ShipPropellantData propellant(ShipDesign result, ShipPropellantData remaining, boolean supplyFuel) {
+    ShipPropellantData propellant(ShipDesign result, ShipPropellantData remaining, boolean supplyFuel, boolean supplyPower) {
         int sources = lower.design().nodes().size();
         int targets = result.nodes().size();
         var fuel = new double[targets];
@@ -161,7 +161,7 @@ final class StackedAssembly {
             var node = result.nodes().get(index);
             if (node.bounds().minY >= plane) {
                 fuel[index] = supplyFuel ? 0 : StagePerformance.fuelCapacity(node);
-                electric[index] = StagePerformance.electricCapacity(node);
+                electric[index] = supplyPower ? 0 : StagePerformance.electricCapacity(node);
             } else if (node.hull() != null) {
                 node.hull().forEach((pos, material) -> {
                     var center = Vec3.atCenterOf(node.hullOrigin().offset(pos));

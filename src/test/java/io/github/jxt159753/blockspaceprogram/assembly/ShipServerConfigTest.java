@@ -24,6 +24,23 @@ public class ShipServerConfigTest {
     }
 
     @Test
+    public void chargingPolicyIsIndependentOfLaunchFuel() {
+        var config = CommentedConfig.inMemory();
+        ShipServerConfig.SPEC.correct(config);
+        assertEquals("full", config.get("flight.launch_power"));
+        assertEquals(5000.0, config.get("power.ground_charge_power"), 0);
+        assertEquals(1.0, config.get("power.joules_per_fe"), 0);
+        config.set("flight.launch_power", "supply");
+        assertTrue(ShipServerConfig.SPEC.isCorrect(config));
+        assertEquals("full", config.get("flight.launch_fuel"));
+        config.set("flight.launch_power", "invalid");
+        config.set("power.ground_charge_power", -1.0);
+        ShipServerConfig.SPEC.correct(config);
+        assertEquals("full", config.get("flight.launch_power"));
+        assertTrue(config.<Double>get("power.ground_charge_power") >= 0);
+    }
+
+    @Test
     public void attitudeLimitsHaveDefaultsAndAcceptTheConfiguredRange() {
         var config = CommentedConfig.inMemory();
         ShipServerConfig.SPEC.correct(config);

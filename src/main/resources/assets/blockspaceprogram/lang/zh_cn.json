@@ -1289,5 +1289,11 @@
   "flight.blockspaceprogram.instruments.staging.rate": "加注 %s kg/s",
   "flight.blockspaceprogram.instruments.staging.moving": "飞船没有停稳",
   "flight.blockspaceprogram.instruments.staging.full": "已加满",
-  "flight.blockspaceprogram.instruments.staging.no_source": "台面没有燃料来源"
+  "flight.blockspaceprogram.instruments.staging.no_source": "台面没有燃料来源",
+  "block.blockspaceprogram.ground_power_port": "地面供电口",
+  "tooltip.blockspaceprogram.ground_power_port": "用 FE 给附近已着陆的飞船充电。",
+  "tooltip.blockspaceprogram.ground_power_port.usage.1": "放在飞船旁。任意一面都可接入 FE。",
+  "tooltip.blockspaceprogram.ground_power_port.usage.2": "等飞船停稳。侧面的青灯亮起时正在充电。",
+  "tooltip.blockspaceprogram.ground_power_port.usage.3": "缓冲容量 20 kJ，默认每秒送出 5 kJ。",
+  "assembly.blockspaceprogram.world_power_tip": "新造电池无电。可在地面供电口旁充电。"
 }
