@@ -1186,6 +1186,8 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             }
             StageCard card = stageAt(x, y);
             if (card != null && !menu.readOnly()) {
+                // A sync can replace the layout between drawing a row and clicking it.
+                if (shownDesign != menu.design()) return true;
                 int offset = (int) y - (viewTop + card.top() - stageScroll) - card.statsHeight() - card.actions().size() * CHIP;
                 if (!menu.hullUpdatePending() && x >= stageLeft + 3 && x < width - LEFT - 3 && offset >= 0
                         && offset / RecoveryRow.HEIGHT < card.recoveries().size() && offset % RecoveryRow.HEIGHT < RecoveryRow.HEIGHT - 2) {

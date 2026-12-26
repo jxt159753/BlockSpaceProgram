@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.client;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.Action;
 import io.github.jxt159753.blockspaceprogram.assembly.RecoveryPlan;
 import io.github.jxt159753.blockspaceprogram.assembly.RecoveryPlan.Target;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -13,6 +14,7 @@ import net.minecraft.network.chat.Component;
 final class RecoverySettingsScreen extends Screen {
     private final AssemblyScreen parent;
     private final RecoveryPlan.Section section;
+    private final ShipDesign design;
     private final int revision;
     private Target target;
     private EditBox fuel;
@@ -25,7 +27,8 @@ final class RecoverySettingsScreen extends Screen {
         this.parent = parent;
         this.section = section;
         revision = parent.getMenu().revision();
-        var plan = parent.getMenu().design().nodes().get(section.command()).recovery();
+        design = parent.getMenu().design();
+        var plan = design.nodes().get(section.command()).recovery();
         target = plan.target();
         reserve = plan.reserveKg();
     }
@@ -61,7 +64,7 @@ final class RecoverySettingsScreen extends Screen {
         long kg = fuel.getValue().isEmpty() ? -1 : Long.parseLong(fuel.getValue());
         save.active = !enabled || kg >= 0 && kg <= section.capacity();
         reserve = enabled && save.active ? (int) kg : 0;
-        deltaV = section.deltaV(parent.getMenu().design(), reserve);
+        deltaV = section.deltaV(design, reserve);
     }
 
     private void save() {

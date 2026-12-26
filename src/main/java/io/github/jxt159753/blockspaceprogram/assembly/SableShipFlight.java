@@ -1348,6 +1348,9 @@ public final class SableShipFlight implements ShipFlightControl {
     public ShipFlightControls handoffControls(Quaterniondc rotation, Quaterniondc orientation) {
         var snapshot = new ShipFlightControls();
         snapshot.inheritForHandoff(controls, rotation, orientation);
+        // The source still needs its controls if storing the orbit fails. Its
+        // recovery program cannot follow the snapshot back into physical flight.
+        if (recovery != null) snapshot.endRecovery(orientation);
         return snapshot;
     }
 

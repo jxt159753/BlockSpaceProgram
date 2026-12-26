@@ -413,6 +413,30 @@ public class ShipFlightControlsTest {
     }
 
     @Test
+    public void endingRecoveryInOrbitCannotReigniteOnReentryOrCutTheSourceEarly() {
+        var source = new ShipFlightControls();
+        source.useComputerAttitude();
+        source.setRcs(true);
+        source.setThrottle(DIRECT, 0.25);
+        var orientation = new Quaterniond().rotationX(0.7);
+        assertEquals(0.25, source.resolveThrottle(0, 0, 0, 0, 0), 0);
+
+        var snapshot = new ShipFlightControls();
+        snapshot.inheritForHandoff(source, new Quaterniond(), orientation);
+        snapshot.endRecovery(orientation);
+        assertEquals(0.25, source.throttle(), 0);
+        assertTrue(source.rcsEnabled());
+        assertFalse(snapshot.rcsEnabled());
+        assertEquals(0, snapshot.throttle(), 0);
+
+        var restored = new ShipFlightControls();
+        restored.inheritForHandoff(snapshot, new Quaterniond(), orientation);
+        assertEquals(MANUAL, restored.throttleMode());
+        assertEquals(0, restored.resolveThrottle(0, 0, 0, 0, 0), 0);
+        assertTrue(restored.dampsUnattended(false, 500));
+    }
+
+    @Test
     public void handoffKeepsTheRemoteControllerAndItsSetpoints() {
         var source = new ShipFlightControls();
         var connected = new AtomicBoolean(true);
