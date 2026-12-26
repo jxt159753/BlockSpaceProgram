@@ -25,7 +25,12 @@
     {
       "type": "patchouli:text",
       "title": "1 改方块船体",
-      "text": "$(bold)外形$(reset)$(br)切换选中储箱的外形。$(br2)$(bold)涂装$(reset)$(br)用轮盘中央选中的颜色给选区涂装。$(br2)$(bold)旋转$(reset)$(br)用轮盘中央选中的方向旋转选区。"
+      "text": "$(bold)外形$(reset)$(br)切换储箱或对接口的外形。$(br2)$(bold)涂装$(reset)$(br)用轮盘中央选中的颜色给选区涂装。$(br2)$(bold)旋转$(reset)$(br)用轮盘中央选中的方向旋转选区。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 对接与舱门",
+      "text": "$(bold)功能$(reset)$(br)用对接口拼满 4×4 方阵，金环朝外。选「整组」，右击中心任一格。外圈负责对接，中央 2×2 变成一扇光圈舱门。$(br2)关门也能对接。空手右击开门，两边的门都打开后就能走过去。"
     },
     {
       "type": "patchouli:text",

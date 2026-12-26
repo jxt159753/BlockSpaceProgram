@@ -36,7 +36,7 @@ public final class OrbitalEditClient {
         var game = Minecraft.getInstance();
         if (!event.isUseItem() || !available(game) || !(game.hitResult instanceof BlockHitResult hit)
                 || hit.getType() != HitResult.Type.BLOCK || !game.player.isShiftKeyDown()
-                && game.level.getBlockState(hit.getBlockPos()).is(HullAssembly.HULL_INTERACTIVE)) return;
+                && HullAssembly.isInteractive(game.level.getBlockState(hit.getBlockPos()))) return;
         var hand = event.getHand();
         if (hand == InteractionHand.MAIN_HAND && game.player.getMainHandItem().isEmpty()) hand = InteractionHand.OFF_HAND;
         if (game.player.getItemInHand(hand).getItem() instanceof BlockItem

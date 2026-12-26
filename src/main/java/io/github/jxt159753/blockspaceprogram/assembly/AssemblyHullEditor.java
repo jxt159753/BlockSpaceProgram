@@ -7,6 +7,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
+import io.github.jxt159753.blockspaceprogram.part.DockingInterfaceBlock;
 import io.github.jxt159753.blockspaceprogram.part.HeatShieldBlock;
 import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import io.github.jxt159753.blockspaceprogram.part.JointBlock;
@@ -145,7 +146,7 @@ public final class AssemblyHullEditor {
         return false;
     }
 
-    public enum Operation { PLACE, REPLACE, REMOVE, ROTATE, SHAPE, PAINT, EXTRUDE }
+    public enum Operation { PLACE, REPLACE, REMOVE, ROTATE, SHAPE, PAINT, EXTRUDE, FUNCTION }
 
     public record Request(Operation operation, BlockPos target, Direction face, Direction direction,
                           Scope scope, DyeColor color, int symmetry) {}
@@ -199,7 +200,7 @@ public final class AssemblyHullEditor {
                     var result = ShipWrenchRotation.plan(blocks, target, state, request.scope(), limit, request.direction());
                     yield new Plan(result.changes(), result.error());
                 }
-                case SHAPE, PAINT -> appearance(request, state, limit);
+                case SHAPE, PAINT, FUNCTION -> editSelection(request, state, limit);
                 case EXTRUDE -> {
                     if (state == null) {
                         yield Plan.rejected("hull_edit_target");
@@ -284,7 +285,10 @@ public final class AssemblyHullEditor {
             return new Plan(candidates, error);
         }
 
-        private Plan appearance(Request request, @Nullable BlockState state, int limit) {
+        private Plan editSelection(Request request, @Nullable BlockState state, int limit) {
+            if (request.operation() == Operation.FUNCTION && (state == null || !(state.getBlock() instanceof DockingInterfaceBlock))) {
+                return Plan.rejected("hull_edit_function");
+            }
             boolean shape = request.operation() == Operation.SHAPE;
             if (state == null || !(state.getBlock() instanceof ConnectedHullBlock)
                     && !(shape ? state.hasProperty(NoseConeBlock.STYLE) : NoseConeBlock.isVisibleNose(state))) {
@@ -296,6 +300,9 @@ public final class AssemblyHullEditor {
                     : new ConnectedHullBlock.Selection(Map.of(target, state), null);
             if (selected.error() != null) {
                 return new Plan(Map.of(), selected.error());
+            }
+            if (request.operation() == Operation.FUNCTION) {
+                return new Plan(DockingInterfaceBlock.switchFunction(selected.blocks(), target), null);
             }
             var changed = shape ? ConnectedHullBlock.shaped(selected.blocks(), state)
                     : ConnectedHullBlock.painted(selected.blocks(), request.color());

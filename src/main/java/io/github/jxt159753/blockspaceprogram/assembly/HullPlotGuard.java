@@ -1,5 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
+import io.github.jxt159753.blockspaceprogram.part.DockingInterfaceBlock;
 import java.util.function.BiPredicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -23,7 +24,10 @@ public final class HullPlotGuard {
     public static boolean blocks(Level level, BlockPos pos, BlockState next) {
         if (!locked(level, pos)) return false;
         var old = level.getBlockState(pos);
-        return old != next && !(old.is(HullAssembly.HULL_INTERACTIVE) && next.is(old.getBlock())
-                && next.getFluidState().isEmpty());
+        if (old == next) return false;
+        if (!HullAssembly.isInteractive(old) || !next.is(old.getBlock()) || !next.getFluidState().isEmpty()) return true;
+        // A hatch may open or close, but cannot be repurposed or reoriented during flight.
+        return DockingInterfaceBlock.isHatch(old) && (!DockingInterfaceBlock.isHatch(next)
+                || old.setValue(DockingInterfaceBlock.MODE, next.getValue(DockingInterfaceBlock.MODE)) != next);
     }
 }

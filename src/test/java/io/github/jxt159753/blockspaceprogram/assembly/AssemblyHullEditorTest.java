@@ -14,13 +14,13 @@ import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor.Request
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor.Settings;
 import io.github.jxt159753.blockspaceprogram.facility.FacilityLimit;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
+import io.github.jxt159753.blockspaceprogram.part.DockingInterfaceBlock;
 import io.github.jxt159753.blockspaceprogram.part.EnginePerformance;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.HeatShieldBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
-import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartEngine;
 import io.github.jxt159753.blockspaceprogram.part.PartFixtures;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
@@ -99,7 +99,7 @@ public class AssemblyHullEditorTest {
             heatShield = Registry.register(registry, "bsp_test:editor_heat_shield",
                     new HeatShieldBlock(BlockBehaviour.Properties.of())).defaultBlockState();
             dockingMarker = Registry.register(registry, "bsp_test:editor_docking_marker",
-                    new PartConnectorBlock(BlockBehaviour.Properties.of(), PartConnector.Kind.DOCKING)).defaultBlockState();
+                    new DockingInterfaceBlock(BlockBehaviour.Properties.of())).defaultBlockState();
         } finally {
             registry.freeze();
         }
@@ -142,6 +142,37 @@ public class AssemblyHullEditorTest {
         assertEquals(draft, AssemblyDraft.SERIALIZER.read(holder, saved, RegistryAccess.EMPTY));
         assertEquals(ShipDesign.EMPTY, build(replacedAgain.design(), replacedAgain.settings(),
                 Map.of(BlockPos.ZERO, Blocks.AIR.defaultBlockState())).design());
+    }
+
+    @Test
+    public void switchesOnlyTheCenterInTheEditorAndKeepsWorldAssemblyInSync() {
+        var cells = new LinkedHashMap<BlockPos, BlockState>();
+        var anchor = BlockPos.ZERO;
+        cells.put(anchor, Blocks.IRON_BLOCK.defaultBlockState());
+        for (int x = 1; x <= 4; x++) {
+            for (int z = 0; z < 4; z++) cells.put(new BlockPos(x, 0, z), dockingMarker);
+        }
+        var draft = AssemblyHullEditor.apply(new Grid(ShipDesign.EMPTY), Settings.EMPTY, cells, 24);
+        var grid = new Grid(draft.design());
+        var target = new BlockPos(2, 0, 2);
+        var request = new Request(Operation.FUNCTION, target, Direction.UP, Direction.UP, Scope.GROUP, DyeColor.WHITE, 1);
+        var plan = grid.plan(request, ItemStack.EMPTY, 24);
+        assertNull(plan.error());
+        assertEquals(4, plan.blocks().size());
+        assertTrue(plan.blocks().values().stream().allMatch(DockingInterfaceBlock::isHatch));
+        var edited = build(draft.design(), draft.settings(), plan.blocks());
+        assertTrue(edited.diagnostics().isEmpty());
+        var port = edited.design().nodes().getFirst().hull().summary().dockingPorts().getFirst();
+        assertTrue(port.hollow());
+        cells.putAll(plan.blocks());
+        var world = HullAssembly.build(cells, anchor, Vec3.atCenterOf(anchor), HullAssembly.AttachedParts.EMPTY,
+                Map.of(), 384, ShipDesign.MAX_HULL_NODES, true, true, (marker, shell, positions, blocked) -> {});
+        assertTrue(world.diagnostics().isEmpty());
+        assertEquals(port, world.design().nodes().getFirst().hull().summary().dockingPorts().getFirst());
+        var restore = new Grid(edited.design()).plan(request, ItemStack.EMPTY, 24);
+        assertEquals(plan.blocks().keySet(), restore.blocks().keySet());
+        assertTrue(restore.blocks().values().stream().allMatch(DockingInterfaceBlock::isPort));
+        assertNotNull(grid.plan(request(Operation.FUNCTION, anchor, Direction.UP, 1), ItemStack.EMPTY, 24).error());
     }
 
     @Test

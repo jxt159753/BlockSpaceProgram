@@ -41,7 +41,6 @@ import io.github.jxt159753.blockspaceprogram.facility.FacilityOwnerResolver;
 import io.github.jxt159753.blockspaceprogram.orbit.BenchmarkNetworking;
 import io.github.jxt159753.blockspaceprogram.orbit.JetpackItem;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalNetworking;
-import io.github.jxt159753.blockspaceprogram.part.IrisHatchBlock;
 import io.github.jxt159753.blockspaceprogram.part.BatteryBlock;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
 import io.github.jxt159753.blockspaceprogram.part.CombustionChamberBlock;
@@ -51,6 +50,7 @@ import io.github.jxt159753.blockspaceprogram.part.FairingBaseBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.GridFinBlock;
 import io.github.jxt159753.blockspaceprogram.part.HiddenHullRecovery;
+import io.github.jxt159753.blockspaceprogram.part.IrisHatch;
 import io.github.jxt159753.blockspaceprogram.part.JointBlock;
 import io.github.jxt159753.blockspaceprogram.part.JointPerformance;
 import io.github.jxt159753.blockspaceprogram.part.LandingLegBlock;
@@ -226,11 +226,6 @@ public final class BlockSpaceProgram {
             BLOCK_ENTITIES.register("flight_terminal",
                     () -> BlockEntityType.Builder.of(FlightTerminalBlockEntity::new, FLIGHT_TERMINAL.get()).build(null));
     public static final DeferredBlock<PartConnectorBlock> SEPARATION_INTERFACE = registerConnector("separation_interface", PartConnector.Kind.SEPARATION);
-    public static final DeferredBlock<IrisHatchBlock> IRIS_HATCH = BLOCKS.registerBlock("iris_hatch", IrisHatchBlock::new,
-            BlockBehaviour.Properties.of().strength(3.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<IrisHatchBlock.Tile>> IRIS_HATCH_ENTITY =
-            BLOCK_ENTITIES.register("iris_hatch",
-                    () -> BlockEntityType.Builder.of(IrisHatchBlock.Tile::new, IRIS_HATCH.get()).build(null));
     public static final DeferredHolder<SoundEvent, SoundEvent> IRIS_OPEN =
             SOUNDS.register("block.iris_hatch.open", SoundEvent::createVariableRangeEvent);
     public static final DeferredHolder<SoundEvent, SoundEvent> IRIS_CLOSE =
@@ -251,6 +246,9 @@ public final class BlockSpaceProgram {
             FairingBaseBlock::new, BlockBehaviour.Properties.of().strength(2.0F));
     public static final DeferredBlock<DockingInterfaceBlock> DOCKING_INTERFACE = BLOCKS.registerBlock(
             "docking_interface", DockingInterfaceBlock::new, BlockBehaviour.Properties.of().strength(2.0F));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<IrisHatch>> IRIS_HATCH_ENTITY =
+            BLOCK_ENTITIES.register("iris_hatch",
+                    () -> BlockEntityType.Builder.of(IrisHatch::new, DOCKING_INTERFACE.get()).build(null));
     public static final DeferredBlock<CombustionChamberBlock> COMBUSTION_CHAMBER = BLOCKS.registerBlock(
             "combustion_chamber", CombustionChamberBlock::new, BlockBehaviour.Properties.of().strength(3.0F).noOcclusion());
     public static final DeferredBlock<NozzleSegmentBlock> NOZZLE_SEGMENT = BLOCKS.registerBlock(
@@ -370,8 +368,7 @@ public final class BlockSpaceProgram {
         registerPartBlockItem(PROBE_CORE, 4);
         registerPartBlockItem(BATTERY, 2);
         registerPartBlockItem(SOLAR_PANEL, 2);
-        registerPartBlockItem(DOCKING_INTERFACE, 3);
-        registerPartBlockItem(IRIS_HATCH, 2);
+        registerPartBlockItem(DOCKING_INTERFACE, 5);
         registerPartBlockItem(BEARING, 2);
         registerPartBlockItem(HINGE, 2);
         registerPartBlockItem(TELESCOPIC_STRUT, 2);
@@ -413,7 +410,6 @@ public final class BlockSpaceProgram {
                     output.accept(SLIDE_RAIL);
                     output.accept(RAIL_CARRIAGE);
                     output.accept(DOCKING_INTERFACE);
-                    output.accept(IRIS_HATCH);
                     output.accept(COMBUSTION_CHAMBER);
                     output.accept(NOZZLE_SEGMENT);
                     output.accept(PARACHUTE);

@@ -25,7 +25,12 @@
     {
       "type": "patchouli:text",
       "title": "1 Edit a hull",
-      "text": "$(bold)Shape$(reset)$(br)Changes the outline of the selected tanks.$(br2)$(bold)Paint$(reset)$(br)Applies the colour picked in the center.$(br2)$(bold)Rotate$(reset)$(br)Uses the direction picked in the center."
+      "text": "$(bold)Shape$(reset)$(br)Changes tank and docking interface profiles.$(br2)$(bold)Paint$(reset)$(br)Applies the colour picked in the center.$(br2)$(bold)Rotate$(reset)$(br)Uses the direction picked in the center."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "1 Docking and hatches",
+      "text": "$(bold)Function$(reset)$(br)Fill a 4×4 square with docking interfaces facing out. Pick Group and use the wrench on a center block. The outer ring docks, and the inner 2×2 becomes a hatch.$(br2)Right-click the hatch empty-handed to open it. You can dock with both hatches closed."
     },
     {
       "type": "patchouli:text",

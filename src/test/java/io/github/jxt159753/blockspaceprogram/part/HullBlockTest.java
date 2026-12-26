@@ -1,6 +1,8 @@
 package io.github.jxt159753.blockspaceprogram.part;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.List;
@@ -17,13 +19,12 @@ import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockBehaviour;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.fml.loading.LoadingModList;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
 public class HullBlockTest {
-    private static Block hatch;
+    private static DockingInterfaceBlock port;
 
     @BeforeClass
     public static void bootstrap() {
@@ -35,8 +36,8 @@ public class HullBlockTest {
         blocks.unfreeze();
         items.unfreeze();
         try {
-            hatch = Registry.register(blocks, "bsp_test:iris_hatch", new IrisHatchBlock(BlockBehaviour.Properties.of()));
-            var item = Registry.register(items, "bsp_test:iris_hatch", new BlockItem(hatch, new Item.Properties()));
+            port = Registry.register(blocks, "bsp_test:hatch_port", new DockingInterfaceBlock(BlockBehaviour.Properties.of()));
+            var item = Registry.register(items, "bsp_test:hatch_port", new BlockItem(port, new Item.Properties()));
             item.registerBlocks(Item.BY_BLOCK, item);
         } finally {
             items.freeze();
@@ -48,10 +49,19 @@ public class HullBlockTest {
     public void allowsTheStatelessHatchInEitherPositionWithoutAllowingStorage() {
         var level = EmptyBlockGetter.INSTANCE;
         var pos = BlockPos.ZERO;
-        var state = hatch.defaultBlockState();
-        assertTrue(state.hasBlockEntity());
+        var state = port.defaultBlockState();
+        assertTrue(DockingInterfaceBlock.isPort(state));
         assertTrue(HullBlock.canCapture(level, pos, state));
-        assertTrue(HullBlock.canCapture(level, pos, state.setValue(BlockStateProperties.OPEN, true)));
+        assertNull(port.newBlockEntity(pos, state));
+        for (var mode : DockingInterfaceBlock.Mode.values()) {
+            var cell = state.setValue(DockingInterfaceBlock.MODE, mode);
+            assertTrue(HullBlock.canCapture(level, pos, cell));
+            boolean open = mode == DockingInterfaceBlock.Mode.OPEN;
+            assertEquals(open, cell.getCollisionShape(level, pos).isEmpty());
+            assertEquals(open, cell.getOcclusionShape(level, pos).isEmpty());
+            assertEquals(open, cell.propagatesSkylightDown(level, pos));
+            assertEquals(open, cell.getLightBlock(level, pos) == 0);
+        }
         assertTrue(HullBlock.canCapture(level, pos, Blocks.IRON_BLOCK.defaultBlockState()));
         assertFalse(HullBlock.canCapture(level, pos, Blocks.CHEST.defaultBlockState()));
         assertFalse(HullBlock.canCapture(level, pos, Blocks.FURNACE.defaultBlockState()));

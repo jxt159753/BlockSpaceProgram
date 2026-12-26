@@ -4,6 +4,7 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings.Mode;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
+import io.github.jxt159753.blockspaceprogram.part.DockingInterfaceBlock;
 import io.github.jxt159753.blockspaceprogram.part.FairingBaseBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartTooltips;
@@ -44,11 +45,12 @@ public final class ShipAssemblerItem extends Item {
         tooltip.add(Component.translatable("tooltip.blockspaceprogram.ship_assembler.usage.1", Component.keybind(WHEEL_KEY))
                 .withStyle(ChatFormatting.GRAY));
         if (PartTooltips.appendDescription(tooltip, "ship_assembler", 0)) {
-            for (int line = 2; line <= 11; line++) {
+            for (int line = 2; line <= 12; line++) {
                 tooltip.add(PartTooltips.text("ship_assembler.usage." + line));
             }
         } else {
             switch (settings.mode()) {
+                case FUNCTION -> tooltip.add(PartTooltips.text("ship_assembler.usage.12"));
                 case CARRY -> tooltip.add(PartTooltips.text("ship_assembler.usage.9"));
                 case DELETE -> tooltip.add(PartTooltips.text("ship_assembler.usage.10"));
                 case REFUEL -> tooltip.add(PartTooltips.text("ship_assembler.usage.11"));
@@ -81,6 +83,12 @@ public final class ShipAssemblerItem extends Item {
         }
         if (settings.mode().usesScope()) {
             var state = level.getBlockState(pos);
+            if (settings.mode() == Mode.FUNCTION && !(state.getBlock() instanceof DockingInterfaceBlock)) {
+                if (context.getPlayer() instanceof ServerPlayer player) {
+                    player.displayClientMessage(Component.translatable("assembly.blockspaceprogram.hull_edit_function"), true);
+                }
+                return InteractionResult.sidedSuccess(level.isClientSide);
+            }
             if (settings.mode() == Mode.SHAPE && state.getBlock() instanceof FairingBaseBlock) {
                 if (context.getPlayer() instanceof ServerPlayer player && !isHullEditLocked(level, pos)) {
                     cycleNoseStyle(player, pos, state);
@@ -164,6 +172,14 @@ public final class ShipAssemblerItem extends Item {
         var blocks = selection.blocks();
         switch (settings.mode()) {
             case VIEW -> player.displayClientMessage(hull.selectionStatus(blocks.values()), true);
+            case FUNCTION -> {
+                var changes = DockingInterfaceBlock.switchFunction(blocks, pos);
+                if (ConnectedHullBlock.apply(level, player, blocks, changes)) {
+                    var key = DockingInterfaceBlock.isPort(state) ? "hatch" : "port";
+                    player.displayClientMessage(Component.translatable("docking_interface.blockspaceprogram." + key,
+                            changes.size()), true);
+                }
+            }
             case SHAPE -> ConnectedHullBlock.editShape(level, player, blocks, state);
             case PAINT -> ConnectedHullBlock.apply(level, player, blocks, ConnectedHullBlock.painted(blocks, settings.color()));
             default -> {}

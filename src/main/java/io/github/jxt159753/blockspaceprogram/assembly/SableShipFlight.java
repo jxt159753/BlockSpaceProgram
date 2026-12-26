@@ -588,7 +588,7 @@ public final class SableShipFlight implements ShipFlightControl {
     InteractionResult boardFromHull(ServerPlayer player, BlockHitResult hit) {
         var pos = hit.getBlockPos();
         if (player.isSpectator() || player.getVehicle() == ship || isDebris()
-                || player.serverLevel().getBlockState(pos).is(HullAssembly.HULL_INTERACTIVE)) {
+                || HullAssembly.isInteractive(player.serverLevel().getBlockState(pos))) {
             return InteractionResult.PASS;
         }
         ShipSeat seat;

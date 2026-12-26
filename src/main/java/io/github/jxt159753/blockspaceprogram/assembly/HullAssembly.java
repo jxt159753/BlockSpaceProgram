@@ -8,6 +8,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.CutFace;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Endpoint;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Link;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
+import io.github.jxt159753.blockspaceprogram.part.DockingInterfaceBlock;
 import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import io.github.jxt159753.blockspaceprogram.part.JointBlock;
 import io.github.jxt159753.blockspaceprogram.part.JointPerformance;
@@ -68,6 +69,10 @@ public final class HullAssembly {
     private static final Direction[] SIDES = Direction.values();
 
     private HullAssembly() {}
+
+    public static boolean isInteractive(BlockState state) {
+        return state.is(HULL_INTERACTIVE) && !DockingInterfaceBlock.isPort(state);
+    }
 
     static Inspection inspect(Target target) {
         return inspect(target, Map.of());
