@@ -460,7 +460,7 @@ public final class LiveShipHandoff {
         };
         for (int index = 0; index < lights.length; index++) {
             var world = pose.toWorld(frames.at(index).point(vector(design.nodes().get(index).bounds().getCenter())));
-            lights[index] = SableShipRendering.partLight(target, BlockPos.containing(world.x, world.y, world.z), baseLight);
+            lights[index] = PartRenderingClient.partLight(target, BlockPos.containing(world.x, world.y, world.z), baseLight);
         }
         if (design.hasHull()) {
             if (hull == null) {

@@ -205,7 +205,7 @@ public final class WorldAssembly extends SavedData {
                     .flatMap(link -> Stream.of(link.first(), link.second()))
                     .filter(endpoint -> endpoint.node() == node && endpoint.marker() >= 0)
                     .mapToInt(ShipDesign.Endpoint::marker).toArray();
-            part.setGroupInfo(group.members().size(), markers);
+            part.setGroupInfo(group.members().size(), markers, group);
         }
     }
 

@@ -14,6 +14,7 @@ import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -64,6 +65,15 @@ public final class HullRegion {
 
     static HullRegion capture(Map<BlockPos, BlockState> structure, BlockPos origin) {
         return capture(structure, origin, Vec3.atCenterOf(origin), new ArrayList<>());
+    }
+
+    /** A fitting worker only needs geometry. Do not resolve flight data maps, seats or engine summaries here. */
+    static HullRegion geometry(Map<BlockPos, BlockState> structure, BlockPos origin) {
+        var cells = HashMap.<BlockPos, Material>newHashMap(structure.size());
+        var palette = new HashMap<BlockState, Material>();
+        structure.forEach((pos, state) -> cells.put(pos.subtract(origin),
+                palette.computeIfAbsent(state, key -> new Material(key, 0, 0, false))));
+        return restore(cells, new Header(Collections.min(cells.keySet()), Optional.empty(), Optional.empty()));
     }
 
     static HullRegion capture(Map<BlockPos, BlockState> structure, BlockPos origin, Vec3 selection,
@@ -145,7 +155,7 @@ public final class HullRegion {
             if (block.commandSeat()) {
                 seats.add(new HullBlock(BlockPos.of(position), block.state()));
             }
-            if (core == null && PartType.isProbeCore(block.state())) {
+            if (storage.summary().isPresent() && core == null && PartType.isProbeCore(block.state())) {
                 core = new HullBlock(BlockPos.of(position), block.state());
             }
             int x = BlockPos.getX(position), y = BlockPos.getY(position), z = BlockPos.getZ(position);

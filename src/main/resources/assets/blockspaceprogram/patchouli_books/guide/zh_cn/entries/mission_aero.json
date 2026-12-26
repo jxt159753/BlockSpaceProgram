@@ -53,7 +53,7 @@
     {
       "type": "patchouli:text",
       "title": "换上整流罩底座",
-      "text": "重搭同一艘船，用$(l:mission_aero#fairing_base)整流罩底座$(/l)替换甲板中心上的第一块木板。让标示面朝上。高支柱给罩壁留出了变宽的空间。"
+      "text": "重搭同一艘船，用$(l:mission_aero#fairing_base)整流罩底座$(/l)替换甲板中心上的第一块木板。让标示面朝上。高支柱给罩壁留出了变宽的空间。$(br2)靠近时，近侧的一瓣会让开。按 $(k:key.blockspaceprogram.world_fairings) 可隐藏或显示整个罩。"
     },
     {
       "type": "patchouli:text",
