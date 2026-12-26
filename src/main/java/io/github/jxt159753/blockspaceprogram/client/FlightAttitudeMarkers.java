@@ -101,6 +101,33 @@ final class FlightAttitudeMarkers {
         }
     }
 
+    static void boresight(VertexConsumer vertices, Matrix4f matrix, int x, int y) {
+        // Outline both wings so the boresight stays visible against the horizon.
+        int outline = 0xB0080E12;
+        int amber = FlightInstrumentReadouts.AMBER;
+        for (int sign = -1; sign <= 1; sign += 2) {
+            int wing = sign < 0 ? x - 15 : x + 6;
+            int tip = sign < 0 ? x - 7 : x + 6;
+            rect(vertices, matrix, wing - 1, y - 1, wing + 10, y + 2, outline);
+            rect(vertices, matrix, tip - 1, y + 2, tip + 2, y + 4, outline);
+            rect(vertices, matrix, wing, y, wing + 9, y + 1, amber);
+            rect(vertices, matrix, tip, y + 1, tip + 1, y + 3, amber);
+        }
+        rect(vertices, matrix, x - 1, y - 1, x + 1, y + 1, amber);
+    }
+
+    static void rect(VertexConsumer vertices, Matrix4f matrix, int left, int top, int right, int bottom, int color) {
+        quad(vertices, matrix, left, top, left, bottom, right, bottom, right, top, color, color);
+    }
+
+    static void rollIndex(VertexConsumer vertices, Matrix4f matrix, int radius) {
+        // Point out at the fixed scale. The dark outline separates the index from overlapping flight symbols.
+        int outline = 0xFF0B1216;
+        int ivory = 0xFFFFF8DD;
+        quad(vertices, matrix, 0, -radius - 5, -3.5, -radius + 0.5, 3.5, -radius + 0.5, 0, -radius - 5, outline, outline);
+        quad(vertices, matrix, 0, -radius - 4.5, -2.5, -radius, 2.5, -radius, 0, -radius - 4.5, ivory, ivory);
+    }
+
     static void cross(VertexConsumer vertices, Matrix4f matrix, double x, double y, double radius, int color) {
         line(vertices, matrix, x - radius, y, x + radius, y, color);
         line(vertices, matrix, x, y - radius, x, y + radius, color);

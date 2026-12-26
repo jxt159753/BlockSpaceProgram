@@ -166,7 +166,7 @@
     {
       "type": "patchouli:text",
       "title": "关闭发动机",
-      "text": "按 $(k:key.blockspaceprogram.toggle_engines)。节流条下方显示红色「关」，此时可以在台面上预设节流。"
+      "text": "按 $(k:key.blockspaceprogram.toggle_engines)。右上角的节流杆下方显示红色「关」，此时可以在台面上预设节流。"
     },
     {
       "type": "patchouli:text",

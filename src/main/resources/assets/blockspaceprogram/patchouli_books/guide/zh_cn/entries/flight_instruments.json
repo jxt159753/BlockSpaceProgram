@@ -6,16 +6,16 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "入座后看右下角。对照旁页的编号读仪表。转向标记见$(l:attitude)姿态球与姿态模式$(/l)。"
+      "text": "登船后按 $(k:key.blockspaceprogram.cycle_hud_detail) 切换详细、精简和极简。游戏会记住选择。$(br2)详细档的$(l:attitude)姿态球$(/l)在快捷栏上方。速度在左下，海拔在右下。右上显示节流、燃料和电量。$(br2)精简收起分级列表和轨道预报。极简只看速度、海拔和警示。"
     },
     {
       "type": "patchouli:image",
-      "title": "右下角仪表",
+      "title": "飞行仪表",
       "images": [
         "blockspaceprogram:textures/gui/guide/instruments.png"
       ],
       "border": true,
-      "text": "1 读数 · 2 竖条$(br)3 状态 · 4 模式"
+      "text": "1 速度和高度 · 2 动力$(br)3 状态 · 4 模式"
     },
     {
       "type": "patchouli:text",
@@ -25,17 +25,17 @@
     {
       "type": "patchouli:text",
       "title": "1 在轨读数",
-      "text": "Ap 和 Pe 分别是轨道的最高、最低海拔。点火前看倒计时。选了交会目标后，上方另有目标距离和相对速度。"
+      "text": "右侧的 Ap 和 Pe 分别是轨道的最高、最低海拔。点火前看倒计时。选了交会目标后，左侧另有目标距离和相对速度。"
     },
     {
       "type": "patchouli:text",
       "title": "2 节流和燃料",
-      "text": "左条是节流设定，红色「关」表示主发动机停用。中条显示有发动机点火的各分离段里油量比例最低的一段。低于 10% 转红。"
+      "text": "右上角的竖杆显示节流设定，每小格为 10%。红色「关」表示主发动机停用。上方横条显示有发动机点火的各分离段里油量比例最低的一段。低于 10% 转红。"
     },
     {
       "type": "patchouli:text",
       "title": "2 电量",
-      "text": "右条是剩余电量，低于 10% 转红。条下的瓦数是发电减去耗电的净值。"
+      "text": "下方横条是剩余电量，低于 10% 转红。条下的瓦数是发电减去耗电的净值。"
     },
     {
       "type": "patchouli:text",
@@ -50,12 +50,12 @@
     {
       "type": "patchouli:text",
       "title": "4 模式和热量",
-      "text": "这里看当前姿态、控制参考和节流模式。竖条上方出现热量时，百分比表示最接近耐热极限的节点。同一处也会提示损坏。"
+      "text": "状态灯下方显示节流模式、姿态模式和控制参考。电量条下方的热量百分比取最接近耐热极限的节点。同一处也会提示损坏。"
     },
     {
       "type": "patchouli:text",
       "title": "维基",
-      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9#%E7%9C%8B%E5%8F%B3%E4%B8%8B%E8%A7%92%E7%9A%84%E9%A3%9E%E8%A1%8C%E4%BB%AA%E8%A1%A8)看飞行仪表$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9#%E5%B9%B3%E7%A7%BB%E8%A7%86%E8%A7%92%E5%92%8C%E8%AD%A6%E7%A4%BA)状态和警示$(/l)"
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9#%E7%9C%8B%E9%A3%9E%E8%A1%8C%E4%BB%AA%E8%A1%A8)看飞行仪表$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9#%E5%B9%B3%E7%A7%BB%E8%A7%86%E8%A7%92%E5%92%8C%E8%AD%A6%E7%A4%BA)状态和警示$(/l)"
     }
   ]
 }

@@ -8,6 +8,7 @@ final class ShipClientConfig {
     static final ModConfigSpec.DoubleValue SHAKE_STRENGTH;
     static final ModConfigSpec.BooleanValue CAPTIONS_ENABLED;
     static final ModConfigSpec.BooleanValue FLIGHT_INSTRUMENTS;
+    static final ModConfigSpec.EnumValue<FlightHudDetail> HUD_DETAIL;
     static final ModConfigSpec.DoubleValue NIGHT_SIDE_BRIGHTNESS;
     static final ModConfigSpec.DoubleValue ENCOUNTER_PERIAPSIS_RATIO;
     static final ModConfigSpec.BooleanValue WORLD_TANK_SHELLS;
@@ -26,9 +27,12 @@ final class ShipClientConfig {
                 .define("enabled", true);
         builder.pop();
         builder.translation("configuration.blockspaceprogram.hud").push("hud");
-        FLIGHT_INSTRUMENTS = builder.comment("Show flight instruments in the lower right. Turn off to use the centered text HUD.")
+        FLIGHT_INSTRUMENTS = builder.comment("Show the attitude sphere at the bottom center and flight instruments on both sides. Turn off to use centered text.")
                 .translation("configuration.blockspaceprogram.hud.flight_instruments")
                 .define("flight_instruments", true);
+        HUD_DETAIL = builder.comment("Flight instrument detail. Use the HUD detail key while aboard to cycle modes.")
+                .translation("configuration.blockspaceprogram.hud.detail")
+                .defineEnum("detail", FlightHudDetail.FULL);
         builder.pop();
         builder.translation("configuration.blockspaceprogram.orbit_map").push("orbit_map");
         NIGHT_SIDE_BRIGHTNESS = builder

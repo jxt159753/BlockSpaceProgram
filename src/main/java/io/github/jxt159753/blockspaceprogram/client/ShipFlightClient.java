@@ -26,6 +26,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
@@ -35,6 +36,7 @@ import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityMountEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
@@ -46,6 +48,7 @@ import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightInput.*;
 
 @EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID, value = Dist.CLIENT)
 public final class ShipFlightClient {
+    private static int flightChatBottom = Integer.MAX_VALUE;
     private static @Nullable AssembledShipEntity buttonShip;
     private static int pendingStages;
     private static boolean cutoffPressed;
@@ -58,6 +61,8 @@ public final class ShipFlightClient {
     private static final KeyMapping TOGGLE_ENGINES_KEY = new KeyMapping("key.blockspaceprogram.toggle_engines",
             FlightKeyContext.PILOT, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, "key.categories.blockspaceprogram");
     private static final KeyMapping ATTITUDE_KEY = key("cycle_attitude", GLFW.GLFW_KEY_J);
+    private static final KeyMapping HUD_DETAIL_KEY = new KeyMapping("key.blockspaceprogram.cycle_hud_detail",
+            KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F6, "key.categories.blockspaceprogram");
     private static final KeyMapping TARGET_KEY = key("cycle_target", GLFW.GLFW_KEY_RIGHT_BRACKET);
     private static final KeyMapping ALIGN_MANEUVER_KEY = new KeyMapping("key.blockspaceprogram.align_maneuver",
             FlightKeyContext.PILOT, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F7, "key.categories.blockspaceprogram");
@@ -87,6 +92,7 @@ public final class ShipFlightClient {
         event.register(CUTOFF_KEY);
         event.register(TOGGLE_ENGINES_KEY);
         event.register(ATTITUDE_KEY);
+        event.register(HUD_DETAIL_KEY);
         event.register(TARGET_KEY);
         event.register(ALIGN_MANEUVER_KEY);
         event.register(THROTTLE_MODE_KEY);
@@ -112,6 +118,10 @@ public final class ShipFlightClient {
     @SubscribeEvent
     public static void sendInput(ClientTickEvent.Post event) {
         var game = Minecraft.getInstance();
+        int hudPresses = consumePresses(HUD_DETAIL_KEY);
+        if (hudPresses > 0) {
+            cycleHudDetail(game, hudPresses);
+        }
         int upPresses = consumePresses(THROTTLE_UP_KEY);
         int downPresses = consumePresses(THROTTLE_DOWN_KEY);
         boolean toggleEngines = TOGGLE_ENGINES_KEY.consumeClick();
@@ -186,6 +196,21 @@ public final class ShipFlightClient {
                 packetKeys -> PacketDistributor.sendToServer(new ShipFlightInput(ship.getId(), packetKeys)));
     }
 
+    private static void cycleHudDetail(Minecraft game, int presses) {
+        if (game.player == null || game.screen != null || game.getOverlay() != null || game.options.hideGui
+                || !ModList.get().isLoaded("sable") || !ShipClientConfig.FLIGHT_INSTRUMENTS.getAsBoolean()) {
+            return;
+        }
+        if (!LiveShipHandoff.proxyActive()
+                && !(game.player.getVehicle() instanceof AssembledShipEntity ship && ship.isFlyingShip())) {
+            return;
+        }
+        var detail = ShipClientConfig.HUD_DETAIL.get().advance(presses);
+        ShipClientConfig.HUD_DETAIL.set(detail);
+        ShipClientConfig.HUD_DETAIL.save();
+        game.gui.setOverlayMessage(Component.translatable("flight.blockspaceprogram.hud_detail", detail.getTranslatedName()), false);
+    }
+
     @SubscribeEvent
     public static void discardRepeatedClicks(InputEvent.Key event) {
         if (event.getAction() != GLFW.GLFW_REPEAT || Minecraft.getInstance().screen != null) {
@@ -201,6 +226,9 @@ public final class ShipFlightClient {
         }
         if (TARGET_KEY.isActiveAndMatches(key)) {
             TARGET_KEY.consumeClick();
+        }
+        if (HUD_DETAIL_KEY.isActiveAndMatches(key)) {
+            HUD_DETAIL_KEY.consumeClick();
         }
         if (SOLAR_PANELS_KEY.isActiveAndMatches(key)) {
             SOLAR_PANELS_KEY.consumeClick();
@@ -363,6 +391,7 @@ public final class ShipFlightClient {
 
     @SubscribeEvent
     public static void beginLandingEquipmentFrame(RenderFrameEvent.Pre event) {
+        flightChatBottom = Integer.MAX_VALUE;
         if (ModList.get().isLoaded("sable")) {
             boolean paused = Minecraft.getInstance().isPaused();
             SableParachuteRenderer.beginFrame(paused);
@@ -395,7 +424,7 @@ public final class ShipFlightClient {
     public static void registerHud(RegisterGuiLayersEvent event) {
         event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "flight_status"),
                 (graphics, tick) -> renderHud(graphics, Minecraft.getInstance(), tick.getGameTimeDeltaPartialTick(false)));
-        event.registerAbove(VanillaGuiLayers.SUBTITLE_OVERLAY,
+        event.registerBelow(VanillaGuiLayers.SELECTED_ITEM_NAME,
                 ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "flight_instruments"),
                 (graphics, tick) -> renderInstruments(graphics, Minecraft.getInstance(), tick.getGameTimeDeltaPartialTick(false)));
     }
@@ -435,7 +464,39 @@ public final class ShipFlightClient {
             }
             int chatHeight = (int) Math.ceil(ChatComponent.getHeight(game.options.chatHeightUnfocused().get())
                     * game.gui.getChat().getScale());
-            ShipFlightInstruments.render(graphics, game.font, hud, subtitleRows, usableHeight, chatHeight);
+            boolean survival = game.gameMode != null && game.gameMode.canHurtPlayer();
+            int bars = Math.max(game.gui.leftHeight, game.gui.rightHeight);
+            int clearance = survival ? Math.max(43, bars - 6) : 25;
+            int effectsHeight = 0;
+            for (var effect : game.player.getActiveEffects()) {
+                if (effect.showIcon()) {
+                    effectsHeight = Math.max(effectsHeight, effect.getEffect().value().isBeneficial() ? 26 : 52);
+                }
+            }
+            var detail = ShipClientConfig.HUD_DETAIL.get();
+            var nav = hud.navigation();
+            var rows = detail.rows(nav.horizontalSpeed(), nav.heightAboveGround(), nav.dynamicPressure());
+            var layout = FlightInstrumentLayout.place(graphics.guiWidth(), usableHeight, clearance,
+                            !game.player.getOffhandItem().isEmpty(), subtitleRows, effectsHeight)
+                    .withTapeHeights(rows.speedHeight(), rows.altitudeHeight());
+            ShipFlightInstruments.render(graphics, game.font, hud, layout, chatHeight, detail, rows);
+            boolean dial = detail.showsDial(hud.pilot() != null) && layout.dial().scale() > 0;
+            flightChatBottom = layout.chatBottom(graphics.guiHeight(), game.gui.getChat().getWidth() + 8, dial);
+            if (dial) {
+                // NeoForge positions item names and action bar messages above the occupied hotbar height.
+                int occupied = layout.messageHeight(graphics.guiHeight(), flightChatBottom, survival);
+                game.gui.leftHeight = Math.max(game.gui.leftHeight, occupied);
+                game.gui.rightHeight = Math.max(game.gui.rightHeight, occupied);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void positionChat(CustomizeGuiOverlayEvent.Chat event) {
+        if (event.getPosY() > flightChatBottom) {
+            // Gui.renderChat divides the requested offset by the player's chat scale.
+            float scale = (float) Minecraft.getInstance().gui.getChat().getScale();
+            event.setPosY(event.getPosY() - Math.round((event.getPosY() - flightChatBottom) * scale));
         }
     }
 

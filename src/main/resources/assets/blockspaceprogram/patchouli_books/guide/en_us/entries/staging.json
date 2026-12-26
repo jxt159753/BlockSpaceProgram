@@ -20,7 +20,7 @@
     {
       "type": "patchouli:text",
       "title": "1 Totals · 2 Current",
-      "text": "At the top read remaining Δv and fuel for the whole ship. The bright band is the current stage. The available fuel for its feed segment is listed there."
+      "text": "The top two lines show remaining Δv and fuel for the whole ship. The solid amber square marks the current stage. Its row shows how much fuel remains in the segments feeding its engines."
     },
     {
       "type": "patchouli:text",
