@@ -1,8 +1,12 @@
 {
-  "parent": "minecraft:block/cube_bottom_top",
+  "parent": "minecraft:block/cube",
   "textures": {
-    "side": "blockspaceprogram:block/assembly_table_side",
-    "top": "blockspaceprogram:block/assembly_table_top",
-    "bottom": "blockspaceprogram:block/assembly_table_bottom"
+    "particle": "#north",
+    "north": "blockspaceprogram:block/assembly_table_side",
+    "south": "#north",
+    "east": "blockspaceprogram:block/assembly_table_end",
+    "west": "#east",
+    "up": "blockspaceprogram:block/assembly_table_top",
+    "down": "blockspaceprogram:block/assembly_table_bottom"
   }
 }

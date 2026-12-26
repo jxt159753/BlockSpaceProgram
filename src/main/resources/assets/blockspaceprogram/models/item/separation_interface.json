@@ -1,3 +1,4 @@
 {
+  "gui_light": "front",
   "parent": "blockspaceprogram:block/separation_interface"
 }

@@ -1,8 +1,12 @@
 {
-  "parent": "minecraft:block/cube_bottom_top",
+  "parent": "minecraft:block/cube",
   "textures": {
-    "side": "blockspaceprogram:block/flight_terminal_side",
-    "top": "blockspaceprogram:block/flight_terminal_top",
-    "bottom": "blockspaceprogram:block/flight_terminal_bottom"
+    "particle": "#north",
+    "north": "blockspaceprogram:block/flight_terminal_side",
+    "south": "#north",
+    "east": "blockspaceprogram:block/flight_terminal_end",
+    "west": "#east",
+    "up": "blockspaceprogram:block/flight_terminal_top",
+    "down": "blockspaceprogram:block/flight_terminal_bottom"
   }
 }

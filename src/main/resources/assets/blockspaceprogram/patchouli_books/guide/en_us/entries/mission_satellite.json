@@ -55,12 +55,12 @@
     {
       "type": "patchouli:text",
       "title": "Build the east ring",
-      "text": "Build a 4×4 hollow ring along the east faces of upper tanks 2–5, counting from below. Extend it one block north and two south of the stack. Face all 12 gold faces east."
+      "text": "Build a 4×4 hollow ring along the east faces of upper tanks 2–5, counting from below. Extend it one block north and two south of the stack. Face all 12 marked sides east. Check for one continuous gold seal."
     },
     {
       "type": "patchouli:text",
       "title": "Build the west ring",
-      "text": "Build the second ring at the same height, two blocks north and one south of the stack. Face the gold west. Keep both 2×2 openings clear in front."
+      "text": "Build the second ring at the same height, two blocks north and one south of the stack. Face the marked sides west. Keep both 2×2 openings clear in front."
     },
     {
       "type": "patchouli:image",

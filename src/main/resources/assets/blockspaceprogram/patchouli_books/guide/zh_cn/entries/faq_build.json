@@ -54,7 +54,7 @@
       "type": "patchouli:text",
       "anchor": "separator_direction",
       "title": "分离器朝向不对",
-      "text": "分离器红面朝向不对。$(br2)普通放置时红面背离所贴方块。$(br2)按住 $(k:key.sneak) 放置，让红面朝向所贴方块。"
+      "text": "红白斜纹标出切口。红面朝上时，两段上下弹开。$(br2)普通放置时红面背离所贴方块。$(br2)按住 $(k:key.sneak) 放置，让红面朝向所贴方块。"
     },
     {
       "type": "patchouli:text",

@@ -92,7 +92,7 @@
             16,
             16
           ],
-          "texture": 2,
+          "texture": 0,
           "cullface": "down"
         }
       },
@@ -109,42 +109,42 @@
       "folder": "block",
       "namespace": "blockspaceprogram",
       "id": "side",
-      "width": 16,
-      "height": 16,
+      "width": 32,
+      "height": 32,
       "uv_width": 16,
       "uv_height": 16,
       "particle": true,
       "internal": true,
       "uuid": "4315a882-2ed2-5a68-afe2-1db15f9a69b0",
-      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAjElEQVR42mNU0DBnIAWwMDAwRCdnE6l66dypLAwMDO8+fPL1sO7vmYJHaWFJTn52LtQGBgaG/p4pz1++wKMBbhwTA4mABZnz/PkjrIokJeWwa9Axwh5ib58/x67hyrmTozZgs4EJHvOS4hJs//5jRZLiEoUlORCVjAoa5qrqOudPHyYmmnn4BBlJTd4AhERBad/g6/AAAAAASUVORK5CYII="
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAtElEQVR42mOo7lv8f6CwqUfsfwYQIyK7AYzVjF3gbFpimD0oDgAJ0sMByPagOGD62v1gTGsHINuDEQX0xnAHgBgDhRlsPKPg8UJvLCCrh9sBzNyiVMPy6oakOQCkSVBSmaoYmyOwOgBmeUHzDKphh+AMrI4g6ABqpXayHQDSSC1MsgNogUkOgdE0MJoGRtPAaBoYmWkA5ghqpwGiq2NkR4A0UQuT3CKiW5NstGc02jMa8T0jAKexywLA4RmFAAAAAElFTkSuQmCC"
     },
     {
       "name": "battery_front.png",
       "folder": "block",
       "namespace": "blockspaceprogram",
       "id": "front",
-      "width": 16,
-      "height": 16,
+      "width": 32,
+      "height": 32,
       "uv_width": 16,
       "uv_height": 16,
       "particle": false,
       "internal": true,
       "uuid": "b61916b5-4c5e-5353-9be3-563a38794f22",
-      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAx0lEQVR42mNU0DBnIAWwMDAwRCdnE6l66dypLAwMDO8+fPL1sO7vmYJHaWFJTn52LtQGBgaG/p4pz1++wKMBbhwTA4mABc569vRuWFoRVkWrZvVJiktgseE8h9iOi6cfasvvuHiaN1Bvx8XTNnlOOy6eRlZDspMo8AMDA8PtSRUMDAwnTx5mYGCY63mYgYEhT+cwTg1S0sok28DAwBCblogmsnjWfHwa0KRx2lBYkkNk0mBU0DBXVdc5f/owMR7g4RNkJDV5AwAXXDqGg5ESWwAAAABJRU5ErkJggg=="
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABE0lEQVR42mOo7lv8f6CwqUfsfwYQIyK7AYzVjF3g7P/pcVjxUXU5uBp07BacghWzCaugqIPZg+IAkCC6A56622FgQg6AmYOMkR2AbA+KA6av3Q/GtHYAsj0YUYCMYcGNDeNzAMgybBibergDQIyBwgw2nlEowcXEJUIzrKBhhGKXgKweqgNAigQllf+vPXwVjhunrwSLUUsc2REoDoBZDtMISyzoBlJDHOYIrA4QCEz4r7F97//W/0//G93a9V90Ut9/IbtAqomPOmDUAaMOGHXA4HeAYHoZbfFoFAz+NDBQ1TF6gwSkAYaRDaRUHGeDBNkRIEW0whhNskHbM6IlJqpnREvLieoZ0QoT3TOiBx4UPSMAzdeA/wVBCZ0AAAAASUVORK5CYII="
     },
     {
       "name": "battery_top.png",
       "folder": "block",
       "namespace": "blockspaceprogram",
       "id": "top",
-      "width": 16,
-      "height": 16,
+      "width": 32,
+      "height": 32,
       "uv_width": 16,
       "uv_height": 16,
       "particle": false,
       "internal": true,
       "uuid": "55a5cc30-864e-56ce-b2b1-c1924ddf7267",
-      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAiklEQVR42mNU0DBnIAWwMDAwRCdnE6l66dypLAwMDO8+fPL1sO7vmYJHaWFJTn52LtQGBgaG/p4pz1++wKMBbhwTA4kAXcOOyeE7JodjslE8jQyu7t8GZy8+yUbYBpKdNAg0oHu6eN1nRLwuWUw9GwpLcohMGowKGuaq6jrnTx8mxngePkFGUpM3AMobKYAQZasSAAAAAElFTkSuQmCC"
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABCUlEQVR42mOw8E74P1C4onvBfwYQIyK7YUAwTgfY+8RSHfNKaRN2wPS1+8FYzdiFJhhmPk4H0MpidIzVAaBggknS2nJYdGB1AD3w8HfAnWcvwXhoOwBmCDZMyGJCeoaGA0bTwKDIhgzM/CjYwNyZoOGndVVQ8P/ECPIcALJQTFYTA+NzBMjCp+52GBjdEQQdALM8q2ESCj5y6w1OR8As31NhgIL/X+rCcARRDgBZCKs+kTHIEbgcALLw5dJYDAxyxKgDRh1AkgOQHQGyEBkTyoawlI+CSc2GyI4AWYiMiSmIQBYi46FTFNOrWY7VAQPeLIc5gB7NcqK6ZqBgojYmum9I984piDFQGAAr+/vA/8fu3AAAAABJRU5ErkJggg=="
     }
   ]
 }

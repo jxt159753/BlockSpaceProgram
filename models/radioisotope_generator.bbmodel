@@ -38,38 +38,38 @@
         "north": {
           "uv": [
             0,
-            0,
+            1,
             16,
-            16
+            4
           ],
-          "texture": 2
+          "texture": 0
         },
         "east": {
           "uv": [
             0,
-            0,
+            1,
             16,
-            16
+            4
           ],
-          "texture": 2
+          "texture": 0
         },
         "south": {
           "uv": [
             0,
-            0,
+            1,
             16,
-            16
+            4
           ],
-          "texture": 2
+          "texture": 0
         },
         "west": {
           "uv": [
             0,
-            0,
+            1,
             16,
-            16
+            4
           ],
-          "texture": 2
+          "texture": 0
         },
         "up": {
           "uv": [
@@ -78,7 +78,7 @@
             16,
             16
           ],
-          "texture": 2
+          "texture": 0
         },
         "down": {
           "uv": [
@@ -87,7 +87,7 @@
             16,
             16
           ],
-          "texture": 2
+          "texture": 0
         }
       },
       "uuid": "7c8837dd-5ba4-5164-a4bb-0f735d4bcdc8",
@@ -120,38 +120,38 @@
         "north": {
           "uv": [
             0,
-            0,
+            1,
             16,
-            16
+            4
           ],
-          "texture": 2
+          "texture": 0
         },
         "east": {
           "uv": [
             0,
-            0,
+            1,
             16,
-            16
+            4
           ],
-          "texture": 2
+          "texture": 0
         },
         "south": {
           "uv": [
             0,
-            0,
+            1,
             16,
-            16
+            4
           ],
-          "texture": 2
+          "texture": 0
         },
         "west": {
           "uv": [
             0,
-            0,
+            1,
             16,
-            16
+            4
           ],
-          "texture": 2
+          "texture": 0
         },
         "up": {
           "uv": [
@@ -169,7 +169,7 @@
             16,
             16
           ],
-          "texture": 2
+          "texture": 0
         }
       },
       "uuid": "3220d6e9-3319-5057-b425-5aa543ed3111",
@@ -202,38 +202,38 @@
         "north": {
           "uv": [
             0,
-            0,
+            12,
             16,
-            16
+            13.5
           ],
-          "texture": 2
+          "texture": 0
         },
         "east": {
           "uv": [
             0,
-            0,
+            12,
             16,
-            16
+            13.5
           ],
-          "texture": 2
+          "texture": 0
         },
         "south": {
           "uv": [
             0,
-            0,
+            12,
             16,
-            16
+            13.5
           ],
-          "texture": 2
+          "texture": 0
         },
         "west": {
           "uv": [
             0,
-            0,
+            12,
             16,
-            16
+            13.5
           ],
-          "texture": 2
+          "texture": 0
         },
         "up": {
           "uv": [
@@ -242,7 +242,7 @@
             16,
             16
           ],
-          "texture": 2
+          "texture": 0
         },
         "down": {
           "uv": [
@@ -251,7 +251,7 @@
             16,
             16
           ],
-          "texture": 2
+          "texture": 0
         }
       },
       "uuid": "0260a821-663e-5856-aad8-a4559461b35a",
@@ -284,38 +284,38 @@
         "north": {
           "uv": [
             0,
-            0,
+            12,
             16,
-            16
+            13.5
           ],
-          "texture": 2
+          "texture": 0
         },
         "east": {
           "uv": [
             0,
-            0,
+            12,
             16,
-            16
+            13.5
           ],
-          "texture": 2
+          "texture": 0
         },
         "south": {
           "uv": [
             0,
-            0,
+            12,
             16,
-            16
+            13.5
           ],
-          "texture": 2
+          "texture": 0
         },
         "west": {
           "uv": [
             0,
-            0,
+            12,
             16,
-            16
+            13.5
           ],
-          "texture": 2
+          "texture": 0
         },
         "up": {
           "uv": [
@@ -324,7 +324,7 @@
             16,
             16
           ],
-          "texture": 2
+          "texture": 0
         },
         "down": {
           "uv": [
@@ -333,7 +333,7 @@
             16,
             16
           ],
-          "texture": 2
+          "texture": 0
         }
       },
       "uuid": "131aacbb-3d93-5e18-b116-f8f05850714b",
@@ -1703,42 +1703,42 @@
       "folder": "block",
       "namespace": "blockspaceprogram",
       "id": "barrel",
-      "width": 16,
-      "height": 16,
+      "width": 32,
+      "height": 32,
       "uv_width": 16,
       "uv_height": 16,
       "particle": true,
       "internal": true,
       "uuid": "43bab889-0a40-5578-bb09-c973c25ddc85",
-      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAeklEQVR42mP0MTFhIAUwMZAIWPJdlK087e5dPv3iyXf8Snccu+NhpUKyDaQ7Cc4qW38Fj7quQB10DQwMDAfbTbGqtq88jcUGiMThtdm2wVMJOwk5iA6vzUZWgaafBc0ANGk0zYRDCdN5CBsW5ZoSjDty4oFkDYw0T60ASXAj3ZugW8cAAAAASUVORK5CYII="
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAaklEQVR42mM4mW36fyAxA4j4PDmHIO7UZKK6OhQH7Iszx4thBlNT3eBwwP+7nf8HCp+rVoc6YE3EgODB4wAQY6DwaC4YdcCoA0YdMOqAUQeMOmDUAaNtwtE24WgugDsAJEAIU1sd3AEDiQFImvTMVgrrfgAAAABJRU5ErkJggg=="
     },
     {
       "name": "radioisotope_generator_fins.png",
       "folder": "block",
       "namespace": "blockspaceprogram",
       "id": "fins",
-      "width": 16,
-      "height": 16,
+      "width": 32,
+      "height": 32,
       "uv_width": 16,
       "uv_height": 16,
       "particle": false,
       "internal": true,
       "uuid": "86dfd158-b6cc-542b-a7ad-eaa3b1c0f165",
-      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAASElEQVR42mNc1lI5ed0hBuJAkosuCwMDg7u5AQOx4C8LAwPDhat3iFQubaHIwsDAcPPFCyI1eDMosjAwMIQ724w6adRJFDsJACJ5K+Dq3E5kAAAAAElFTkSuQmCC"
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAT0lEQVR42mOIic/5P1BYTdPsPwOI4egSOCAY7gAQY6Awg6Ck8v+BxAyjaWA0DYymgdE0MJoGRtPAaBoYTQOjaWA0DYymgdE0MJoGRnwaAADuxstbssnCnwAAAABJRU5ErkJggg=="
     },
     {
       "name": "radioisotope_generator_cap.png",
       "folder": "block",
       "namespace": "blockspaceprogram",
       "id": "cap",
-      "width": 16,
-      "height": 16,
+      "width": 32,
+      "height": 32,
       "uv_width": 16,
       "uv_height": 16,
       "particle": false,
       "internal": true,
       "uuid": "1d930531-395e-56e6-8f66-f903df30b020",
-      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAArUlEQVR42mMMMLNiIAWwMDAwzK8JIlJ1Yss6FgYGhl3LN7m2tz9aNRePUrmw5N2VlQwMDEwQPn7VyApYkEWn77mPVXWmiyKKH5DBhVc/0EQMxDjQPY0G0j3M4eyZO06iyTJhdYN/hKl/hClWKSYGEgELVtGNK06ToAHT3fg0oIUJAQ3I4Y0LMMFjHr86uALGADOrSGWW9Xd+EhNEPxiZWRgYGJbf/cPAyExksAIA0EopXI3swhsAAAAASUVORK5CYII="
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABLUlEQVR42tXXvQrCMBAH8M4OgqPoJjjp5OKik5svICiOLr6DuLoLvoSOzr6Fg4OvEjmhcinX+0iCocNBCWn+P22bj+J12rlcdRi3XAEX1/U0S3mA1f7ohpOF12G+3ERXuzfyxsQ5HgAaMQBuLttiCyNwjge43B7f4sLdcyvW+9xnETiHfAfY8PtMVRKCfAdShVsQHiBluBYhAsrwTnfwKym02pdCqABUuBVQhxAB+G+vDsghuL4YwQKkcCuAQkQDKISmrwlgCdcikgCoQO1jSArQtgcDQj437cSUBFD3CP4KCJ2amw+wfp4mgAYRAlBPxRKCm2zqEObFiENYAcHLsXZl1K6AIsCyK9L8evOWLPumFB8YOAQMLhUX3oyDCUbAzbGFxxQPJlkOp3CRqz6koaTJnbaj8wAAAABJRU5ErkJggg=="
     }
   ]
 }

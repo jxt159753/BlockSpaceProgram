@@ -54,7 +54,7 @@
       "type": "patchouli:text",
       "anchor": "separator_direction",
       "title": "Wrong separator face",
-      "text": "The red face points the wrong way.$(br2)Normal placement faces away from the clicked block.$(br2)Hold $(k:key.sneak) while placing to face the clicked block."
+      "text": "Stripes mark the cut. A red plate facing up separates the stages vertically.$(br2)The plate faces away from the clicked block. Hold $(k:key.sneak) while placing to face it toward the block."
     },
     {
       "type": "patchouli:text",
