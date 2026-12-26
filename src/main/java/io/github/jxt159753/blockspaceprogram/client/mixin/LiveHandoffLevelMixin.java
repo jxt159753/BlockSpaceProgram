@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import io.github.jxt159753.blockspaceprogram.client.LiveShipHandoff;
+import io.github.jxt159753.blockspaceprogram.client.SableCabinMovement;
 import io.github.jxt159753.blockspaceprogram.client.ShipSoundClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
@@ -14,9 +15,12 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.sounds.MusicManager;
 import net.minecraft.client.sounds.SoundManager;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.neoforged.fml.ModList;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Minecraft.class)
@@ -59,7 +63,17 @@ abstract class LiveHandoffLevelMixin {
     }
 
     @Mixin(ClientPacketListener.class)
-    abstract static class Respawn {
+    abstract static class Packets {
+        @ModifyVariable(method = "handleMovePlayer", argsOnly = true, at = @At(value = "INVOKE",
+                target = "Lnet/minecraft/world/entity/player/Player;getDeltaMovement()Lnet/minecraft/world/phys/Vec3;"))
+        private ClientboundPlayerPositionPacket bsp$resolveSeatTransfer(ClientboundPlayerPositionPacket packet) {
+            // Sable 2.0.6 uses an absolute position packet with id -1 for mounting in a plot.
+            if (packet.getId() != -1 || !packet.getRelativeArguments().isEmpty() || !ModList.get().isLoaded("sable")) {
+                return packet;
+            }
+            return SableCabinMovement.resolveSeatTransfer(Minecraft.getInstance().player, packet);
+        }
+
         @WrapWithCondition(method = "handleRespawn", at = @At(value = "INVOKE", target =
                 "Lnet/minecraft/client/sounds/MusicManager;stopPlaying()V"))
         private boolean bsp$shouldStopMusic(MusicManager music) {
