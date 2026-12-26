@@ -105,10 +105,12 @@ final class ShipRecovery {
             case LANDED -> Stage.RECOVERY_LANDED;
             case ABORTED -> Stage.RECOVERY_ABORTED;
         };
-        var caption = phase == Phase.LANDED ? stage.caption(String.format(Locale.ROOT, "%.1f",
-                WorldWrapping.in(level).delta(ship.dimensionCenter(), target).horizontalDistance())) : stage.caption();
-        send(pilot, stage, caption);
-        if (!Objects.equals(pilot, ship.owner())) send(ship.owner(), stage, caption);
+        if (pilot != null || ship.owner() != null) {
+            var caption = phase == Phase.LANDED ? stage.caption(String.format(Locale.ROOT, "%.1f",
+                    WorldWrapping.in(level).delta(ship.dimensionCenter(), target).horizontalDistance())) : stage.caption();
+            send(pilot, stage, caption);
+            if (!Objects.equals(pilot, ship.owner())) send(ship.owner(), stage, caption);
+        }
         ShipMilestoneEvent.post(stage, ship.getUUID(), ship.owner(), level.dimension().location());
     }
 

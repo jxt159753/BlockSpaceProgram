@@ -2084,6 +2084,8 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     private void hold() {
+        // Docking and handoff freeze the old body before the replacement is published.
+        finishRecovery(BoosterRecovery.Phase.ABORTED);
         cancelEdits();
         if (softCapture != null) softCapture.stop(false);
         joints.detach();
