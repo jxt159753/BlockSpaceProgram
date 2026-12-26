@@ -324,6 +324,7 @@ public final class AssembledShipEntity extends Entity {
         if (ModList.get().isLoaded("sable")) {
             SableShipFlight.register();
         }
+        GroundPowerPortBlockEntity.register();
         PadFueling.register();
         NeoForge.EVENT_BUS.addListener(PlanetFlightProperties::register);
         PlanetEntityGravity.register();

@@ -12,7 +12,8 @@ record ShipPropellantData(ListTag fuel, ListTag electric) {
 
     static ShipPropellantData launch(ShipDesign design) {
         var fuel = ShipServerConfig.supplyFuel() ? encode(new double[design.nodes().size()]) : new ListTag();
-        return new ShipPropellantData(fuel, new ListTag());
+        var electric = ShipServerConfig.supplyPower() ? encode(new double[design.nodes().size()]) : new ListTag();
+        return new ShipPropellantData(fuel, electric);
     }
 
     ShipPropellantData normalized(ShipDesign design) {

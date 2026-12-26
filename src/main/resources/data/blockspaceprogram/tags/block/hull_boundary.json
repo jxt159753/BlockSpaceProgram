@@ -2,6 +2,7 @@
   "values": [
     "blockspaceprogram:launch_pad",
     "blockspaceprogram:landing_target",
+    "blockspaceprogram:ground_power_port",
     "blockspaceprogram:storage_tank",
     "minecraft:scaffolding",
     "#minecraft:dirt",

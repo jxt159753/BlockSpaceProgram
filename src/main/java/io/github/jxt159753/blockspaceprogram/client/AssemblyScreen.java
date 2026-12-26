@@ -183,11 +183,13 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         canToggleInterstages = (menu.isHullPreview() || canEditHull) && connection != null
                 && NetworkRegistry.hasChannel(connection, AssemblyNetworking.ToggleInterstage.TYPE.id());
         if (menu.isWorldAssembly()) {
-            assemble = button(LEFT, height - LEFT - 20, viewWidth, "world_assemble",
-                    ShipServerConfig.supplyFuel()
-                            ? (menu.stackPlane() == null ? "world_supply_tip" : "stack_supply_tip")
-                            : (menu.stackPlane() == null ? "world_assemble_tip" : "stack_assemble_tip"),
-                    this::assemble);
+            String tip = ShipServerConfig.supplyFuel()
+                    ? (menu.stackPlane() == null ? "world_supply_tip" : "stack_supply_tip")
+                    : (menu.stackPlane() == null ? "world_assemble_tip" : "stack_assemble_tip");
+            assemble = button(LEFT, height - LEFT - 20, viewWidth, "world_assemble", tip, this::assemble);
+            if (ShipServerConfig.supplyPower()) {
+                assemble.setTooltip(Tooltip.create(text(tip).copy().append("\n").append(text("world_power_tip"))));
+            }
             assemble.active = !menu.design().nodes().isEmpty();
             return;
         }
@@ -915,6 +917,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         boolean confirm = overwrite && menu.confirmingOverwrite(selectedSlot);
         save.setMessage(text(confirm ? "confirm_overwrite" : overwrite ? "overwrite" : "save"));
         var tip = text(overwrite ? "overwrite_tip" : "save_tip").copy();
+        if (ShipServerConfig.supplyPower()) tip.append("\n").append(text("world_power_tip"));
         if (ShipServerConfig.supplyFuel()) tip.append("\n").append(text("world_supply_tip"));
         save.setTooltip(Tooltip.create(tip));
         save.active = blueprint && (!saved || overwrite) && !menu.design().nodes().isEmpty() && !menu.hullUpdatePending()

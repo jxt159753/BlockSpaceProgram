@@ -896,8 +896,8 @@ public class AssemblyHullEditorTest {
         var design = result.snapshot().design();
         var saved = new ShipPropellantData(ShipPropellantData.encode(new double[] {0, 11.5}),
                 ShipPropellantData.encode(new double[] {0, 0}));
-        var next = stack.propellant(design, saved, false);
-        var dry = stack.propellant(design, saved, true);
+        var next = stack.propellant(design, saved, false, false);
+        var dry = stack.propellant(design, saved, true, true);
         for (int i = 0; i < design.nodes().size(); i++) {
             var node = design.nodes().get(i);
             if (node.part() == null) continue;

@@ -39,6 +39,8 @@ public final class ShipServerConfig {
     static final ModConfigSpec.DoubleValue CARRY_MAX_ACCELERATION;
     static final ModConfigSpec.DoubleValue CARRY_MAX_SPEED;
     static final ModConfigSpec.DoubleValue CARRY_MAX_HEIGHT;
+    private static final ModConfigSpec.ConfigValue<String> LAUNCH_POWER;
+    static final ModConfigSpec.DoubleValue GROUND_CHARGE_POWER;
     private static final ModConfigSpec.ConfigValue<String> LAUNCH_FUEL;
     static final ModConfigSpec.DoubleValue FUELING_RATE;
 
@@ -90,6 +92,8 @@ public final class ShipServerConfig {
                 .defineInRange("target_radius", 2_000.0, 0.0, Double.MAX_VALUE);
         builder.pop();
         builder.push("flight");
+        LAUNCH_POWER = builder.comment("New batteries start full or require charging, including command seats and probe cores.")
+                .define("launch_power", "full", ShipServerConfig::launchPolicy);
         LAUNCH_FUEL = builder.comment("New tanks start full or require launch pad supply.")
                 .define("launch_fuel", "full", ShipServerConfig::launchPolicy);
         FUELING_RATE = builder.comment("Combined launch pad throughput in kg per second per connected pad.")
@@ -143,6 +147,8 @@ public final class ShipServerConfig {
                 .defineInRange("jetpack_max_gravity", 2.0, 0.0, 1.0e6);
         builder.pop();
         builder.push("power");
+        GROUND_CHARGE_POWER = builder.comment("Maximum charging power in watts per ground power port.")
+                .defineInRange("ground_charge_power", 5_000.0, 0.0, 1.0e9);
         JOULES_PER_FE = builder.comment("Energy in joules supplied by one Forge Energy unit.")
                 .defineInRange("joules_per_fe", 1.0, 1.0e-6, 1.0e9);
         builder.pop();
@@ -284,6 +290,14 @@ public final class ShipServerConfig {
 
     private static boolean launchPolicy(Object value) {
         return "full".equals(value) || "supply".equals(value);
+    }
+
+    public static double joulesPerFe() {
+        return SPEC.isLoaded() ? JOULES_PER_FE.get() : 1;
+    }
+
+    public static boolean supplyPower() {
+        return "supply".equals(LAUNCH_POWER.get());
     }
 
     public static boolean supplyFuel() {

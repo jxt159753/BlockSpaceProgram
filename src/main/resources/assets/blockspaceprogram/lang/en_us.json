@@ -1289,5 +1289,11 @@
   "flight.blockspaceprogram.instruments.staging.rate": "Filling %s kg/s",
   "flight.blockspaceprogram.instruments.staging.moving": "Ship still moving",
   "flight.blockspaceprogram.instruments.staging.full": "Tanks full",
-  "flight.blockspaceprogram.instruments.staging.no_source": "No fuel supply"
+  "flight.blockspaceprogram.instruments.staging.no_source": "No fuel supply",
+  "block.blockspaceprogram.ground_power_port": "Ground Power Port",
+  "tooltip.blockspaceprogram.ground_power_port": "Charges nearby landed ships from FE.",
+  "tooltip.blockspaceprogram.ground_power_port.usage.1": "Place beside a ship. Connect FE to any face.",
+  "tooltip.blockspaceprogram.ground_power_port.usage.2": "Let the ship settle. The teal light shows active charging.",
+  "tooltip.blockspaceprogram.ground_power_port.usage.3": "Buffers 20 kJ and delivers up to 5 kJ per second by default.",
+  "assembly.blockspaceprogram.world_power_tip": "New batteries start empty. Charge near a ground power port."
 }

@@ -9,6 +9,8 @@ import io.github.jxt159753.blockspaceprogram.assembly.AssemblyTableBlock;
 import io.github.jxt159753.blockspaceprogram.assembly.FlightTerminalBlock;
 import io.github.jxt159753.blockspaceprogram.assembly.FlightTerminalBlockEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.FlightTerminalMenu;
+import io.github.jxt159753.blockspaceprogram.assembly.GroundPowerPortBlock;
+import io.github.jxt159753.blockspaceprogram.assembly.GroundPowerPortBlockEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.LandingTargetBlock;
 import io.github.jxt159753.blockspaceprogram.assembly.LaunchPadBlock;
 import io.github.jxt159753.blockspaceprogram.assembly.PartItem;
@@ -303,6 +305,11 @@ public final class BlockSpaceProgram {
                     PartTooltips.appendDescription(tooltip, "fuel_bucket", 1);
                 }
             }, new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1));
+    public static final DeferredBlock<GroundPowerPortBlock> GROUND_POWER_PORT = BLOCKS.registerBlock("ground_power_port",
+            GroundPowerPortBlock::new, BlockBehaviour.Properties.of().strength(2, 6).sound(SoundType.METAL).noOcclusion());
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<GroundPowerPortBlockEntity>> GROUND_POWER_PORT_ENTITY =
+            BLOCK_ENTITIES.register("ground_power_port",
+                    () -> BlockEntityType.Builder.of(GroundPowerPortBlockEntity::new, GROUND_POWER_PORT.get()).build(null));
     public static final DeferredBlock<StorageTankBlock> STORAGE_TANK = BLOCKS.registerBlock("storage_tank",
             StorageTankBlock::new, BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL)
                     .requiresCorrectToolForDrops().noOcclusion().pushReaction(PushReaction.BLOCK));
@@ -393,6 +400,7 @@ public final class BlockSpaceProgram {
         registerPartBlockItem(FUEL_TANK, 2);
         registerPartBlockItem(NOSE_CONE, 2);
         registerPartBlockItem(SEPARATOR_TANK, 2);
+        registerPartBlockItem(GROUND_POWER_PORT, 3);
         registerPartBlockItem(STORAGE_TANK, 3);
         registerPartBlockItem(TITANIUM_ORE, 2);
         registerPartBlockItem(DEEPSLATE_TITANIUM_ORE, 2);
@@ -424,6 +432,7 @@ public final class BlockSpaceProgram {
                     output.accept(FUEL_TANK);
                     output.accept(NOSE_CONE);
                     output.accept(SEPARATOR_TANK);
+                    output.accept(GROUND_POWER_PORT);
                     output.accept(STORAGE_TANK);
                     output.accept(FUEL_BUCKET);
                     output.acceptAll(PartTemplate.builtInStacks(parameters.holders()));
@@ -473,6 +482,7 @@ public final class BlockSpaceProgram {
         modBus.addListener((RegisterCapabilitiesEvent event) -> {
             event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, LAUNCH_PAD_ENTITY.get(), (pad, side) -> pad);
             event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, STORAGE_TANK_ENTITY.get(), (tank, side) -> tank.fluidHandler());
+            event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, GROUND_POWER_PORT_ENTITY.get(), (port, side) -> port);
             event.registerItem(Capabilities.EnergyStorage.ITEM, (stack, context) -> JetpackItem.energy(stack), JETPACK.get());
             event.registerItem(Capabilities.FluidHandler.ITEM, (stack, context) -> new FluidBucketWrapper(stack), FUEL_BUCKET.get());
         });

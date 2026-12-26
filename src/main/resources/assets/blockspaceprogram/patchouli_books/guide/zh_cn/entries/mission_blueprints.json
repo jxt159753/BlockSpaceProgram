@@ -130,6 +130,11 @@
     },
     {
       "type": "patchouli:text",
+      "title": "给新船充电",
+      "text": "新船的电池默认为满电。如果仪表显示空电，将地面供电口放在船身旁，任意一面接入 FE。$(br2)等船停稳。侧面青灯亮起时，电量会增加。一块电池加一个座椅，默认约 50 秒充满。"
+    },
+    {
+      "type": "patchouli:text",
       "title": "Wiki",
       "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%A3%85%E9%85%8D%E5%8F%B0%E4%B8%8E%E8%93%9D%E5%9B%BE#%E5%9C%A8%E8%A3%85%E9%85%8D%E5%8F%B0%E9%80%A0%E4%B8%A4%E7%BA%A7%E7%81%AB%E7%AE%AD)在装配台造两级火箭$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%A3%85%E9%85%8D%E5%8F%B0%E4%B8%8E%E8%93%9D%E5%9B%BE#%E4%BF%9D%E5%AD%98%E5%B9%B6%E5%9C%A8%E5%8F%91%E5%B0%84%E5%8F%B0%E5%BB%BA%E9%80%A0)保存并在发射台建造$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%A3%85%E9%85%8D%E5%8F%B0%E4%B8%8E%E8%93%9D%E5%9B%BE#%E4%BF%9D%E5%AD%98%E7%99%BB%E6%9C%88%E7%81%AB%E7%AE%AD%E5%B9%B6%E9%87%8D%E5%A4%8D%E5%8F%91%E5%B0%84)保存登月火箭并重复发射$(/l)"
     }

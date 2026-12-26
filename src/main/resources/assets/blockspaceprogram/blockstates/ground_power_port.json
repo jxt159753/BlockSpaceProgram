@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "charging=false": {
+      "model": "blockspaceprogram:block/ground_power_port"
+    },
+    "charging=true": {
+      "model": "blockspaceprogram:block/ground_power_port_charging"
+    }
+  }
+}

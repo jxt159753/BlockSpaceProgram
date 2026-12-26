@@ -610,6 +610,10 @@ final class ShipFlightState {
         return new ShipFlightControl.Power(remainingElectric(), Arrays.stream(electricCapacity).sum(), generation(), demand);
     }
 
+    double chargeFromGround(double offered) {
+        return ElectricalPower.charge(electric, electricCapacity, offered);
+    }
+
     void charge(double generation, double seconds) {
         ElectricalPower.balance(electric, electricCapacity, generation * seconds);
         demand = 0;

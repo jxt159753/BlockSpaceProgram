@@ -176,7 +176,7 @@ final class PadStacking {
         var saved = flight.savePropellant();
         // Keep the original body until both the spawn and the debit succeed, as entity join can be cancelled.
         var ship = AssembledShipEntity.spawn(level, output, position(), OctahedralGroup.IDENTITY,
-                player.getUUID(), layout.propellant(design, saved, ShipServerConfig.supplyFuel()));
+                player.getUUID(), layout.propellant(design, saved, ShipServerConfig.supplyFuel(), ShipServerConfig.supplyPower()));
         if (ship == null) return message("spawn");
         if (ship.isRemoved() || ship.activeFlight() == null || sourceRejection(player) != null
                 || !saved.equals(flight.savePropellant())) {
