@@ -6,29 +6,25 @@ import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.companion.math.Pose3d;
 import dev.ryanhcode.sable.physics.config.block_properties.PhysicsBlockPropertyHelper;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
-import dev.ryanhcode.sable.sublevel.plot.PlotChunkHolder;
 import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout.Cell;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout.PartBox;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
@@ -37,7 +33,7 @@ import org.joml.Vector3dc;
 
 /** A generated Sable body. Its owner manages the lifetime and regenerates it from the part layout. */
 public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLevel subLevel, BlockPos plotOrigin) {
-    private static final int HULL_UPDATE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+    static final int HULL_UPDATE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
     public enum BuildMode { PER_BLOCK, BATCHED }
 
@@ -64,17 +60,39 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
     public static ShipCollisionBody spawn(ServerLevel level, String name, Map<BlockPos, Cell> cells,
             Map<BlockPos, SolidBlock> hull, List<AirMass> airMass, Vector3dc worldOrigin, Quaterniondc orientation,
             BuildMode buildMode) {
+        var positions = positions(cells, hull);
+        var body = allocate(level, name, cells, hull, airMass, positions, worldOrigin, orientation);
+        try {
+            if (buildMode == BuildMode.BATCHED) {
+                var build = new ShipPlotBuild(body, positions, new HullLayout(cells, hull, airMass), false);
+                while (!build.step(Long.MAX_VALUE)) {
+                    // Synchronous callers publish the entire batch before returning.
+                }
+            } else {
+                body.placeBlocks(positions, cells, hull);
+                body.assignMass(cells, hull, airMass);
+            }
+            body.positionFromOrigin(worldOrigin, orientation);
+            return body;
+        } catch (RuntimeException error) {
+            body.remove();
+            throw error;
+        }
+    }
+
+    static ShipCollisionBody allocate(ServerLevel level, String name, Map<BlockPos, Cell> cells,
+            Map<BlockPos, SolidBlock> hull, List<AirMass> airMass, Set<BlockPos> positions,
+            Vector3dc worldOrigin, Quaterniondc orientation) {
         double mass = cells.values().stream().mapToDouble(Cell::mass).sum()
                 + hull.values().stream().mapToDouble(SolidBlock::mass).sum()
                 + airMass.stream().mapToDouble(AirMass::mass).sum();
         if (!Double.isFinite(mass) || mass <= 0) {
             throw new IllegalArgumentException("A ship needs positive, finite mass");
         }
-        var positions = positions(cells, hull);
-        int lowest = positions.stream().mapToInt(BlockPos::getY).min().orElseThrow();
-        int highest = positions.stream().mapToInt(BlockPos::getY).max().orElseThrow();
-        int minOriginY = level.getMinBuildHeight() - lowest;
-        int maxOriginY = level.getMaxBuildHeight() - 1 - highest;
+        if (positions.isEmpty()) throw new IllegalArgumentException("A ship needs a collision plot");
+        var heights = positions.stream().mapToInt(BlockPos::getY).summaryStatistics();
+        int minOriginY = level.getMinBuildHeight() - heights.getMin();
+        int maxOriginY = level.getMaxBuildHeight() - 1 - heights.getMax();
         if (minOriginY > maxOriginY) {
             throw new IllegalArgumentException("Collision cells exceed the ship plot height");
         }
@@ -88,28 +106,14 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
         BlockPos plotCenter = plot.getCenterBlock();
         BlockPos origin = plotCenter.atY(Math.clamp(plotCenter.getY(), minOriginY, maxOriginY));
         ShipCollisionBody body = new ShipCollisionBody(container, subLevel, origin);
-        try {
-            subLevel.setName(name);
-            if (buildMode == BuildMode.BATCHED) {
-                body.placeBlocksInBatches(positions, cells, hull);
-                subLevel.buildMassTracker();
-            } else {
-                body.placeBlocks(positions, cells, hull);
-            }
-            body.assignMass(cells, hull, airMass);
-            if (buildMode == BuildMode.BATCHED) {
-                subLevel.logicalPose().rotationPoint().set(subLevel.getMassTracker().getCenterOfMass());
-                body.pipeline().onStatsChanged(subLevel);
-            }
-            body.positionFromOrigin(worldOrigin, orientation);
-            return body;
-        } catch (RuntimeException error) {
-            body.remove();
-            throw error;
-        }
+        subLevel.setName(name);
+        return body;
     }
 
-    private static Set<BlockPos> positions(Map<BlockPos, Cell> cells, Map<BlockPos, SolidBlock> hull) {
+    static Set<BlockPos> positions(Map<BlockPos, Cell> cells, Map<BlockPos, SolidBlock> hull) {
+        // Hull-only staging fragments already have a unique position set.
+        if (cells.isEmpty()) return hull.keySet();
+        if (hull.isEmpty()) return cells.keySet();
         var positions = new HashSet<>(cells.keySet());
         positions.addAll(hull.keySet());
         if (positions.size() != cells.size() + hull.size()) {
@@ -125,7 +129,7 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
         hull.forEach((pos, block) -> setPlotBlock(pos, block.state(), HULL_UPDATE_FLAGS));
     }
 
-    private Set<ChunkPos> missingPlotChunks(Set<BlockPos> positions) {
+    Set<ChunkPos> missingPlotChunks(Set<BlockPos> positions) {
         var plot = subLevel.getPlot();
         Set<ChunkPos> missing = new HashSet<>();
         for (BlockPos pos : positions) {
@@ -141,65 +145,7 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
         return missing;
     }
 
-    private void placeBlocksInBatches(Set<BlockPos> positions, Map<BlockPos, Cell> cells,
-            Map<BlockPos, SolidBlock> hull) {
-        var level = subLevel.getLevel();
-        var plot = subLevel.getPlot();
-        var missing = missingPlotChunks(positions);
-        var chunks = new HashMap<ChunkPos, LevelChunk>();
-        var deferred = new LinkedHashMap<BlockPos, BlockState>();
-        var collisionBlock = BlockSpaceProgram.SHIP_COLLISION_CELL.get();
-        cells.forEach((pos, cell) -> fillBatchBlock(pos, collisionBlock.state(cell), missing, chunks, deferred));
-        hull.forEach((pos, block) -> fillBatchBlock(pos, block.state(), missing, chunks, deferred));
-
-        for (var chunk : chunks.values()) {
-            Heightmap.primeHeightmaps(chunk, ChunkStatus.FULL.heightmapsAfter());
-            var pos = chunk.getPos();
-            plot.addChunkHolder(plot.toLocal(pos), PlotChunkHolder.create(level, pos, plot.getLightEngine(), chunk), true);
-            chunk.setUnsaved(true);
-        }
-        if (!chunks.isEmpty()) {
-            var pipeline = pipeline();
-            // Rapier must initialize the body's plot bounds before registering its collision sections.
-            pipeline.onStatsChanged(subLevel);
-            var tickets = container.physicsSystem().getTicketManager();
-            for (var chunk : chunks.values()) {
-                var pos = chunk.getPos();
-                for (int index = 0; index < chunk.getSectionsCount(); index++) {
-                    var section = chunk.getSection(index);
-                    if (!section.hasOnlyAir()) {
-                        int y = chunk.getSectionYFromSectionIndex(index);
-                        tickets.addTicketForSection(level, SectionPos.of(pos, y));
-                        pipeline.handleChunkSectionAddition(section, pos.x, y, pos.z, true);
-                    }
-                }
-            }
-        }
-        missing.removeAll(chunks.keySet());
-        missing.forEach(plot::newEmptyChunk);
-        deferred.forEach((pos, state) -> setPlotBlock(pos, state, cells.containsKey(pos)
-                ? Block.UPDATE_CLIENTS : HULL_UPDATE_FLAGS));
-    }
-
-    private void fillBatchBlock(BlockPos pos, BlockState state, Set<ChunkPos> missing,
-            Map<ChunkPos, LevelChunk> chunks, Map<BlockPos, BlockState> deferred) {
-        var absolute = plotOrigin.offset(pos);
-        var chunkPos = new ChunkPos(absolute);
-        var block = state.getBlock();
-        // Use normal writes for existing chunks, fluids and blocks that may need placement callbacks.
-        boolean plainBlock = block.getClass() == Block.class || block == BlockSpaceProgram.SHIP_COLLISION_CELL.get();
-        if (!plainBlock || state.isAir() || state.hasBlockEntity() || !state.getFluidState().isEmpty()
-                || !missing.contains(chunkPos)) {
-            deferred.put(pos, state);
-            return;
-        }
-        var chunk = chunks.computeIfAbsent(chunkPos, key -> new LevelChunk(subLevel.getLevel(), key));
-        var section = chunk.getSection(chunk.getSectionIndex(absolute.getY()));
-        section.setBlockState(SectionPos.sectionRelative(absolute.getX()), SectionPos.sectionRelative(absolute.getY()),
-                SectionPos.sectionRelative(absolute.getZ()), state);
-    }
-
-    private void setPlotBlock(BlockPos pos, BlockState state, int flags) {
+    void setPlotBlock(BlockPos pos, BlockState state, int flags) {
         BlockPos absolute = plotOrigin.offset(pos);
         // The level's chunk cache can still point at the previous plot when its slot is reused this tick.
         var chunk = plotChunk(absolute);
@@ -218,7 +164,7 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
         return plot.getChunkHolder(plot.toLocal(new ChunkPos(absolute))).getChunk();
     }
 
-    private void positionFromOrigin(Vector3dc worldOrigin, Quaterniondc orientation) {
+    void positionFromOrigin(Vector3dc worldOrigin, Quaterniondc orientation) {
         // Sable positions the center of mass, while the layout is relative to the ship origin.
         Vector3d center = new Vector3d(subLevel.getMassTracker().getCenterOfMass());
         Vector3d position = orientation.transform(center.sub(plotOrigin.getX(), plotOrigin.getY(), plotOrigin.getZ()))
@@ -318,6 +264,11 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
 
     /** Restores the ship's mass after Sable builds its tracker from block defaults. */
     private void assignMass(Map<BlockPos, Cell> cells, Map<BlockPos, SolidBlock> hull, List<AirMass> airMass) {
+        assignMass(cells, hull, airMass, pos -> true);
+    }
+
+    void assignMass(Map<BlockPos, Cell> cells, Map<BlockPos, SolidBlock> hull, List<AirMass> airMass,
+            Predicate<BlockPos> hasDefaultMass) {
         ServerLevel level = subLevel.getLevel();
         // Add the part mass before removing the defaults so the tracker keeps a positive total.
         cells.forEach((pos, cell) -> {
@@ -329,12 +280,14 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
         hull.forEach((pos, block) -> {
             BlockPos absolute = plotOrigin.offset(pos);
             var state = plotChunk(absolute).getBlockState(absolute);
-            double difference = block.mass() - PhysicsBlockPropertyHelper.getMass(level, absolute, state);
+            double difference = block.mass();
+            if (hasDefaultMass.test(pos)) difference -= PhysicsBlockPropertyHelper.getMass(level, absolute, state);
             if (difference != 0) {
-                changeHullBlockMass(pos, difference);
+                applyHullBlockMass(absolute, state, difference);
             }
         });
         cells.keySet().forEach(pos -> {
+            if (!hasDefaultMass.test(pos)) return;
             BlockPos absolute = plotOrigin.offset(pos);
             var state = plotChunk(absolute).getBlockState(absolute);
             double mass = PhysicsBlockPropertyHelper.getMass(level, absolute, state);
@@ -355,8 +308,11 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
 
     public void changeHullBlockMass(BlockPos pos, double change) {
         BlockPos absolute = plotOrigin.offset(pos);
+        applyHullBlockMass(absolute, plotChunk(absolute).getBlockState(absolute), change);
+    }
+
+    private void applyHullBlockMass(BlockPos absolute, BlockState state, double change) {
         ServerLevel level = subLevel.getLevel();
-        var state = plotChunk(absolute).getBlockState(absolute);
         subLevel.getSelfMassTracker().addBlockMass(level, state, absolute, change,
                 PhysicsBlockPropertyHelper.getInertia(level, absolute, state));
     }
@@ -364,6 +320,15 @@ public record ShipCollisionBody(ServerSubLevelContainer container, ServerSubLeve
     public void changeAirMass(AirMass air, double multiplier) {
         subLevel.getSelfMassTracker().addBlockMass(subLevel.getLevel(), Blocks.AIR.defaultBlockState(),
                 plotOrigin.offset(air.position()), air.mass() * multiplier, air.inertiaPerUnitMass());
+    }
+
+    /** Separate construction slots by the width of a plot, well above the flight and orbital planes.
+     * Do not use the storage coordinates themselves: they lose precision in the native solver. */
+    public Vector3d isolationPosition() {
+        int width = 16 << container.getLogPlotSize();
+        var first = container.getOrigin();
+        return new Vector3d(plotOrigin.getX() - first.x * width, subLevel.getLevel().getMaxBuildHeight() + 8.0 * width,
+                plotOrigin.getZ() - first.y * width);
     }
 
     public PhysicsPipeline pipeline() {

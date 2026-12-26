@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 import io.github.jxt159753.blockspaceprogram.assembly.AeroProjection.Side;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
 import io.github.jxt159753.blockspaceprogram.part.PartFixtures;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.SharedConstants;
@@ -10,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.fml.loading.LoadingModList;
 import org.joml.Vector3d;
 import org.junit.BeforeClass;
@@ -25,6 +27,29 @@ public class ShipAerodynamicsTest {
         SharedConstants.tryDetectVersion();
         LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
         Bootstrap.bootStrap();
+    }
+
+    @Test
+    public void incrementalProjectionMatchesAllSixFacesAcrossBatchBoundaries() {
+        var cells = new HashMap<BlockPos, BlockState>();
+        for (int x = -12; x <= 12; x++) {
+            for (int z = -12; z <= 12; z++) cells.put(new BlockPos(x, x % 3, z), Blocks.STONE.defaultBlockState());
+        }
+        var hull = HullRegion.capture(cells, BlockPos.ZERO);
+        var design = new ShipDesign(List.of(Node.hull(hull, BlockPos.ZERO),
+                Node.hull(hull, new BlockPos(5, 12, 3)), Node.hull(hull, new BlockPos(10, 24, 6))), List.of(), 1);
+        var projected = new ShipAerodynamics.Projection(design, i -> i == 1);
+        assertFalse(projected.advance(Long.MIN_VALUE));
+        assertTrue(projected.advance(Long.MAX_VALUE));
+        var actual = projected.summarize();
+        var expected = ShipAerodynamics.project(design, i -> i == 1);
+        for (var side : Side.values()) {
+            assertEquals(expected.area(side), actual.area(side), 0);
+            for (int i = 0; i < 3; i++) assertEquals(expected.exposedArea(side, i), actual.exposedArea(side, i), 0);
+        }
+        var wind = new Vector3d(4, -2, 5).normalize();
+        assertEquals(expected.dragArea(wind), actual.dragArea(wind), 0);
+        assertEquals(expected.centerOfPressure(wind, new Vector3d()), actual.centerOfPressure(wind, new Vector3d()));
     }
 
     @Test

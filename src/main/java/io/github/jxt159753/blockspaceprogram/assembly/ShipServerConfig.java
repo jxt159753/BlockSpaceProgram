@@ -66,11 +66,14 @@ public final class ShipServerConfig {
     static final ModConfigSpec.DoubleValue SOFT_CAPTURE_SECONDS;
     static final ModConfigSpec.IntValue MAX_MERGED_PARTS;
     static final ModConfigSpec.IntValue MAX_MERGED_HULL_NODES;
+    static final ModConfigSpec.IntValue MAX_MERGED_HULL_BLOCKS;
+    static final ModConfigSpec.IntValue MAX_MERGED_LENGTH;
     static final ModConfigSpec.IntValue MAX_MERGED_STAGES;
     private static final ModConfigSpec.DoubleValue ORBIT_ENTRY_DISTANCE;
     private static final ModConfigSpec.DoubleValue ORBIT_EXIT_DISTANCE;
     private static final ModConfigSpec.DoubleValue ORBIT_ENTRY_SPEED;
     private static final ModConfigSpec.IntValue BATCH_BUILD_MIN_HULL_BLOCKS;
+    static final ModConfigSpec.DoubleValue BUILD_BUDGET_MILLIS;
     private static final ModConfigSpec.ConfigValue<String> STAR_SYSTEM_SPACING;
     private static final ModConfigSpec.ConfigValue<String> STAR_SYSTEM_SHAPE;
     private static final ModConfigSpec.ConfigValue<String> STAR_SYSTEM_SEED;
@@ -214,6 +217,10 @@ public final class ShipServerConfig {
                 .defineInRange("maxMergedParts", 72, ShipDesign.MAX_PARTS, ShipDesign.MAX_MERGED_PARTS);
         MAX_MERGED_HULL_NODES = builder.comment("Maximum number of hull nodes after docking.")
                 .defineInRange("maxMergedHullNodes", 54, ShipDesign.MAX_HULL_NODES, ShipDesign.MAX_MERGED_HULL_NODES);
+        MAX_MERGED_HULL_BLOCKS = builder.comment("Maximum number of hull blocks after docking.")
+                .defineInRange("maxMergedHullBlocks", 64_000, 1, Integer.MAX_VALUE);
+        MAX_MERGED_LENGTH = builder.comment("Maximum side of the merged ship's bounding box in metres.")
+                .defineInRange("maxMergedLength", 256, 1, Integer.MAX_VALUE);
         MAX_MERGED_STAGES = builder.comment("Maximum number of stages after docking.")
                 .defineInRange("maxMergedStages", 144, ShipDesign.MAX_STAGES, ShipDesign.MAX_MERGED_STAGES);
         builder.pop();
@@ -225,9 +232,11 @@ public final class ShipServerConfig {
                 .defineInRange("exitDistance", 1_200.0, 2.0, 4_001.0);
         ORBIT_ENTRY_SPEED = builder.comment("Maximum relative speed in metres per second for entry or merging orbital regions.")
                 .defineInRange("maxEntrySpeed", 40.0, 0.0, 1_000.0);
-        BATCH_BUILD_MIN_HULL_BLOCKS = builder.comment("Minimum hull blocks for batch construction during a crewed Overworld ascent into orbit.",
+        BATCH_BUILD_MIN_HULL_BLOCKS = builder.comment("Minimum hull blocks for incremental construction during orbit entry, loading, docking or dimension changes.",
                         "0 always uses per-block construction.")
                 .defineInRange("batchBuildMinHullBlocks", 3_000, 0, Integer.MAX_VALUE);
+        BUILD_BUDGET_MILLIS = builder.comment("Milliseconds per server tick shared by incremental ship plot writes.")
+                .defineInRange("buildBudgetMillis", 30.0, 1.0, 100.0);
         builder.pop();
         FACILITY = new FacilityConfig(builder);
         builder.comment("Saved when creating a world and reused to generate orbits for added celestial bodies.").push("star_system");
@@ -306,6 +315,11 @@ public final class ShipServerConfig {
 
     public static int batchBuildMinHullBlocks() {
         return BATCH_BUILD_MIN_HULL_BLOCKS.get();
+    }
+
+    public static boolean incrementalBuild(ShipDesign design) {
+        int threshold = batchBuildMinHullBlocks();
+        return threshold > 0 && design.hullBlockCount() >= threshold;
     }
 
     public static String starSystemSpacing() {

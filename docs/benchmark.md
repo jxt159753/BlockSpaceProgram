@@ -12,9 +12,11 @@
 | `/bsp_bench render all` | 每轮按 `empty`、`armor_stands`、`parts` 的顺序测量，共 3 轮 |
 | `/bsp_bench ships <船数> <每船零件数> landed` | 平地上的飞船。安装 Sable 时由刚体解算，停稳后可休眠。未安装 Sable 时生成静态飞船 |
 | `/bsp_bench ships <船数> <每船零件数> drifting` | 轨道局部物理区内的飞船。需要 Sable。每艘船以绕竖直轴 `0.2 rad/s` 的初始角速度自转 |
+| `/bsp_bench station <格数> [采样刻数]` | 在轨道空间分刻建造[参考空间站](#参考空间站)，需要 Sable |
+| `/bsp_bench station stop` | 提前结束参考空间站测量 |
 | `/bsp_bench clear` | 取消当前测量，移除场景对象并恢复执行者 |
 
-除 `clear` 外，命令末尾可加 `[预热秒数] [采样秒数]`。默认预热 12 秒、采样 25 秒。预热范围为 0 至 300 秒，采样范围为 1 至 300 秒。例如 `/bsp_bench render parts 5 10` 预热 5 秒、采样 10 秒。
+`render` 和 `ships` 命令末尾可加 `[预热秒数] [采样秒数]`。默认预热 12 秒、采样 25 秒。预热范围为 0 至 300 秒，采样范围为 1 至 300 秒。例如 `/bsp_bench render parts 5 10` 预热 5 秒、采样 10 秒。
 
 压力测试支持 1 至 64 艘船，每艘船 1 至 50 个零件，数量包含指令舱。命令直接生成样船。采样期间执行者以旁观模式使用固定相机。测量结束或取消时，命令清理场景并恢复执行者的游戏模式、维度、位置和朝向。
 
@@ -38,7 +40,7 @@
 
 ## 输出
 
-客户端和服务端各自在 `<游戏目录>/blockspaceprogram/benchmarks/` 写入 JSON。同一测量的两个文件共用含 UTC 时间、场景、档位和轮次的文件名主体，以 `_client.json` 和 `_server.json` 区分。聊天栏显示每侧的中位数、P95 和文件路径。
+`render` 和 `ships` 的客户端与服务端各自在 `<游戏目录>/blockspaceprogram/benchmarks/` 写入 JSON。同一测量的两个文件共用含 UTC 时间、场景、档位和轮次的文件名主体，以 `_client.json` 和 `_server.json` 区分。聊天栏显示每侧的中位数、P95 和文件路径。
 
 | 字段 | 内容 |
 | --- | --- |
@@ -118,6 +120,22 @@
 
 8,000 块单船在两种状态下的 MSPT P95 均为 1.5 ms，帧耗时 P95 最高为 1.698 ms。建议保留 `hull.maxBlocks = 8192`。该档组装单次耗时约 142 ms，多艘大船连续组装的峰值尚未测量。 [船体方块 #83](https://github.com/jxt159753/BlockSpaceProgram/issues/83)
 
-## 巨型空间站原型
+## 参考空间站
 
-仅在 `-PstationScale` 开发试验下使用 `/bsp_bench station 16000 800`。规模可换为 32000 或 64000，最后一项为采样刻数，提前中止用 `/bsp_bench station stop`。需要 Sable、独立测试存档和一位有权限的创造模式玩家。[操作方法与实测结果](../experiments/station-scale/README.md)
+1. 在装有 Sable 的独立测试存档里，确保只有一名权限等级 2 的创造模式玩家在线，玩家已离座，轨道物理区空闲。
+2. 输入 `/bsp_bench station 16000 800`。第一项可选 `16000`、`32000` 或 `64000`。第二项为采样游戏刻数，默认 600，范围 20–12,000。场景将观察者移到距空间站中心约 256 m 的位置，停止时间加速，并按分刻建造流程生成真实飞船。
+3. 建完后预热 100 刻。看到服务端日志输出 `discardMs` 且玩家返回原维度后，再测下一档。可用 `/bsp_bench station stop` 或 `/bsp_bench clear` 提前结束。
+
+各档使用相同的 256 m 中空主轴和直径 120 m 的环，通过改变四片翼的面积调整方块数。基准直接构造两个带对接口的船体节点。玩家手工组装上限保持不变。 [原型和历史数据](../experiments/station-scale/README.md)
+
+`station` 的计时写到服务端日志，耗时单位为毫秒。建议同时记录实际客户端的帧率、显存和画面设置。
+
+| 日志字段 | 口径 |
+| --- | --- |
+| `wire`、`saved` | 飞行布局同步字节数、压缩的布局 NBT 字节数 |
+| `mergeMs`、`saveMs`、`loadMs` | 两半合并、布局序列化与压缩、解压与校验 |
+| `buildTicks`、`elapsedMs` | 从提交建造请求到发布的刻数和墙钟时间，包含刻间等待 |
+| `writeMs`、`peakWriteMs` | 方块写入、区块光照和放置回调的累计耗时与单刻峰值 |
+| `collisionMassMs`、`projectionMs` | 构造飞行状态、碰撞体和质量分布的累计耗时，六向气动投影另计 |
+| `networkEncodeMs`、`publishToTrackingMs` | 用飞行布局网络编码器生成同步数据的耗时、发布到服务端跟踪观察者的间隔。两项均不含往返延迟。 |
+| `avgMs`、`medianMs`、`p95Ms`、`maxMs` | 建造和预热结束后，采样期间每个服务端游戏刻的平均值、中位数、P95 和最大值 |
