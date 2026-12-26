@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
@@ -37,22 +38,58 @@ public class ShipOrbitCameraTest {
     }
 
     @Test
-    public void yawOrbitsAroundTheCamerasUpAfterPitching() {
+    public void yawUsesTheReferenceUpAndAddsNoRollAfterPitching() {
+        var ship = new Quaterniond().rotationXYZ(1.2, 0.4, -0.6);
+        for (boolean locked : new boolean[] {true, false}) {
+            var frame = locked ? ship : new Quaterniond();
+            var camera = new ShipOrbitCamera(locked, frame, ship);
+            camera.turn(0, -300);
+            camera.turn(600, 0);
+            var yawed = new Quaterniond(frame).rotateY(-Math.PI / 2);
+            assertSameRotation(new Quaterniond(yawed).rotateX(Math.PI / 4), camera.rotation(ship));
+
+            camera.turn(0, 300);
+            assertSameRotation(yawed, camera.rotation(ship));
+            camera.turn(1800, 0);
+            assertSameRotation(frame, camera.rotation(ship));
+        }
+    }
+
+    @Test
+    public void horizontalInputFollowsTheScreenThroughRepeatedFlips() {
+        var ship = new Quaterniond().rotationZ(Math.PI);
+        for (boolean locked : new boolean[] {true, false}) {
+            var frame = locked ? ship : new Quaterniond();
+            var up = frame.transformPositiveY(new Vector3d());
+            for (int pitch : new int[] {-80, 80}) {
+                var camera = new ShipOrbitCamera(locked, frame, ship);
+                // 12 degrees per step crosses each pole mid-drag, twice in each direction.
+                for (int step = 0; step < 60; step++) {
+                    var right = camera.rotation(ship).transformPositiveX(new Vector3d());
+                    int yaw = step % 2 == 0 ? 20 : -20;
+                    camera.turn(yaw, pitch);
+                    var view = camera.rotation(ship);
+                    var forward = view.transform(new Vector3d(0, 0, -1));
+                    assertTrue(yaw * forward.dot(right) > 0);
+                    assertEquals(0, view.transformPositiveX(new Vector3d()).dot(up), 1e-10);
+                }
+            }
+        }
+    }
+
+    @Test
+    public void atThePoleYawKeepsTheViewVerticalAndUsesTheApproachDirection() {
         var identity = new Quaterniond();
-        var camera = new ShipOrbitCamera(false, identity, identity);
-        camera.turn(0, -600);
-        var start = camera.rotation(identity);
-        var up = start.transform(new Vector3d(0, 1, 0));
-        var forward = start.transform(new Vector3d(0, 0, -1));
-
-        camera.turn(600, 0);
-        var turned = camera.rotation(identity);
-        assertEquals(0, up.distance(turned.transform(new Vector3d(0, 1, 0))), 1e-10);
-        var expectedForward = new Quaterniond().rotationAxis(-Math.PI / 2, up.x, up.y, up.z).transform(forward);
-        assertEquals(0, expectedForward.distance(turned.transform(new Vector3d(0, 0, -1))), 1e-10);
-
-        camera.turn(1800, 0);
-        assertSameRotation(start, camera.rotation(identity));
+        for (int approach : new int[] {-1, 1}) {
+            var start = new Quaterniond().rotateX(Math.toRadians(90 - approach * 15));
+            var camera = new ShipOrbitCamera(false, start, identity);
+            camera.turn(0, -approach * 100);
+            for (int step = 1; step <= 4; step++) {
+                camera.turn(600, 0);
+                var expected = new Quaterniond().rotationY(-approach * step * Math.PI / 2).rotateX(Math.PI / 2);
+                assertSameRotation(expected, camera.rotation(identity));
+            }
+        }
     }
 
     @Test
