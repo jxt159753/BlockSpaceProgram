@@ -1,0 +1,23 @@
+sourceSets.main.java.srcDir('experiments/flight-computer/java')
+sourceSets.main.resources.srcDir('experiments/flight-computer/resources')
+sourceSets.test.java.srcDir('experiments/flight-computer/test')
+
+tasks.named('processResources', ProcessResources) {
+    filesMatching('data/blockspaceprogram/tags/block/hull_interactive.json') {
+        filter { String line -> line.replace('"values": [', '"values": [ "#blockspaceprogram:ship_computers",') }
+    }
+    from('experiments/ascent-hitches/resources') {
+        include 'data/bsp_ascent_hitches/structure/small_powered_pad.nbt'
+    }
+}
+
+neoForge.runs.register('flightComputerServer') {
+    server()
+    gameDirectory = file('runs/flightComputer/server')
+    programArgument '--nogui'
+    jvmArgument '-Dbsp588.track=true'
+}
+
+tasks.named('runFlightComputerServer', JavaExec) {
+    standardInput = System.in
+}
