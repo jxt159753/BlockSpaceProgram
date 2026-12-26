@@ -15,7 +15,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import org.jetbrains.annotations.Nullable;
 
 record FlightStagingReadouts(List<Stage> stages, int nextStage, int firstIgnitionStage, double gravity,
-        double totalDeltaV, double totalFuel, double currentFuel, double fuelFraction) {
+        double totalDeltaV, double currentFuel, double fuelFraction) {
     private static @Nullable Input previous;
     private static @Nullable FlightStagingReadouts cached;
 
@@ -69,7 +69,6 @@ record FlightStagingReadouts(List<Stage> stages, int nextStage, int firstIgnitio
         var selection = performance.isEmpty() ? FuelSelection.UNAVAILABLE
                 : selectFuel(design, current, input.damaged(), input.ignited(), input.settings(), fuel.segments());
         double totalDeltaV = performance.isEmpty() ? Double.NaN : performance.stream().mapToDouble(StagePerformance::deltaV).sum();
-        double totalFuel = performance.isEmpty() ? Double.NaN : fuel.segments().stream().mapToDouble(FuelTransfer.Segment::fuel).sum();
         var stages = new ArrayList<Stage>();
         for (int stage = first; stage < design.stageCount(); stage++) {
             int ignitions = 0;
@@ -92,7 +91,7 @@ record FlightStagingReadouts(List<Stage> stages, int nextStage, int firstIgnitio
             stages.add(new Stage(stage, ignitions, separation, parachute, fairing, metrics));
         }
         return new FlightStagingReadouts(List.copyOf(stages), Math.max(first, current + 1), actions.firstIgnitionStage(), input.gravity(),
-                totalDeltaV, totalFuel, selection.currentFuel(), selection.fraction());
+                totalDeltaV, selection.currentFuel(), selection.fraction());
     }
 
     static FuelSelection selectFuel(ShipDesign design, int currentStage, BitSet damaged, BitSet ignited,

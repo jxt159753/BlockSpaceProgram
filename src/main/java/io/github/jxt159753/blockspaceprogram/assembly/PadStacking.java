@@ -84,6 +84,10 @@ final class PadStacking {
 
     private static List<AssembledShipEntity> onPad(ServerLevel level, BlockPos start) {
         if (!level.getBlockState(start).is(BlockSpaceProgram.LAUNCH_PAD.get())) return List.of();
+        return SableShipFlight.onLaunchPads(level, connectedPads(level, start));
+    }
+
+    static Set<BlockPos> connectedPads(ServerLevel level, BlockPos start) {
         var wrapping = WorldWrapping.in(level);
         Set<BlockPos> pads = new HashSet<>();
         var queue = new ArrayDeque<BlockPos>();
@@ -100,7 +104,11 @@ final class PadStacking {
                 }
             }
         }
-        return SableShipFlight.onLaunchPads(level, pads);
+        return pads;
+    }
+
+    double recoveredFuel() {
+        return source.propellant().fuel();
     }
 
     int plane() {
@@ -168,7 +176,7 @@ final class PadStacking {
         var saved = flight.savePropellant();
         // Keep the original body until both the spawn and the debit succeed, as entity join can be cancelled.
         var ship = AssembledShipEntity.spawn(level, output, position(), OctahedralGroup.IDENTITY,
-                player.getUUID(), layout.propellant(design, saved));
+                player.getUUID(), layout.propellant(design, saved, ShipServerConfig.supplyFuel()));
         if (ship == null) return message("spawn");
         if (ship.isRemoved() || ship.activeFlight() == null || sourceRejection(player) != null
                 || !saved.equals(flight.savePropellant())) {

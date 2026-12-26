@@ -6,6 +6,9 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings.Mode;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings.RotationDirection;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
+import java.util.Arrays;
+import java.util.List;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.RenderType;
@@ -19,7 +22,6 @@ import static io.github.jxt159753.blockspaceprogram.client.RadialWheel.ACTIVE;
 import static io.github.jxt159753.blockspaceprogram.client.RadialWheel.INACTIVE;
 
 final class ShipWrenchWheel extends Screen {
-    private static final Mode[] MODES = Mode.values();
     private static final Scope[] SCOPES = Scope.values();
     private static final RotationDirection[] DIRECTIONS = RotationDirection.values();
     private static final int INNER = 34;
@@ -32,6 +34,7 @@ final class ShipWrenchWheel extends Screen {
     private static final int DIRECTION_HEIGHT = 14;
     private static final int DIRECTION_HALF_HEIGHT = 3 * DIRECTION_HEIGHT / 2;
 
+    private final List<Mode> modes;
     private final InteractionHand hand;
     private final ItemStack stack;
     private Mode mode;
@@ -44,7 +47,10 @@ final class ShipWrenchWheel extends Screen {
         this.hand = hand;
         this.stack = stack;
         var settings = ShipWrenchSettings.get(stack);
-        mode = settings.mode();
+        var player = Minecraft.getInstance().player;
+        modes = Arrays.stream(Mode.values()).filter(value -> value != Mode.REFUEL
+                || player != null && player.isCreative()).toList();
+        mode = modes.contains(settings.mode()) ? settings.mode() : Mode.ASSEMBLE;
         scope = settings.scope();
         color = settings.color();
         direction = settings.direction();
@@ -88,7 +94,7 @@ final class ShipWrenchWheel extends Screen {
         double dy = (y - height / 2.0) / scale();
         double radius = Math.hypot(dx, dy);
         if (radius >= SPLIT && radius <= OUTER) {
-            mode = MODES[RadialWheel.sector(dx, dy, MODES.length)];
+            mode = modes.get(RadialWheel.sector(dx, dy, modes.size()));
         } else if (mode.usesScope() && radius >= scopeInnerRadius() && radius < SPLIT) {
             scope = SCOPES[RadialWheel.sector(dx, dy, SCOPES.length)];
         } else if (mode == Mode.PAINT && dx >= -PALETTE_HALF && dx < PALETTE_HALF && dy >= -PALETTE_HALF && dy < PALETTE_HALF) {
@@ -126,13 +132,14 @@ final class ShipWrenchWheel extends Screen {
         poses.scale(scale(), scale(), 1.0F);
         var vertices = graphics.bufferSource().getBuffer(RenderType.gui());
         var matrix = poses.last().pose();
-        drawBand(vertices, matrix, SPLIT + 1, OUTER, MODES.length, mode.ordinal());
+        drawBand(vertices, matrix, SPLIT + 1, OUTER, modes.size(), modes.indexOf(mode));
         if (mode.usesScope()) {
             drawBand(vertices, matrix, scopeInnerRadius(), SPLIT - 1, SCOPES.length, scope.ordinal());
         }
         graphics.flush();
-        for (var value : MODES) {
-            drawLabel(graphics, value.label(), value.ordinal(), MODES.length, (SPLIT + OUTER) / 2, value == mode);
+        for (int i = 0; i < modes.size(); i++) {
+            var value = modes.get(i);
+            drawLabel(graphics, value.label(), i, modes.size(), (SPLIT + OUTER) / 2, value == mode);
         }
         if (mode.usesScope()) {
             for (var value : SCOPES) {

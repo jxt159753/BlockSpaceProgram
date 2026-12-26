@@ -18,6 +18,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.LongArrayTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
@@ -285,22 +286,25 @@ public final class AssembledShipEntity extends Entity {
     public static AssembledShipEntity spawnBenchmark(ServerLevel level, ShipDesign design, Vec3 origin) {
         var blueprint = new ItemStack(BlockSpaceProgram.SHIP_BLUEPRINT.get());
         blueprint.set(BlockSpaceProgram.BENCHMARK_LAYOUT, design);
-        return spawn(level, blueprint, origin, OctahedralGroup.IDENTITY, null);
+        return spawn(level, blueprint, origin, OctahedralGroup.IDENTITY, null, ShipPropellantData.EMPTY);
     }
 
     @Nullable
     static AssembledShipEntity spawn(ServerLevel level, ItemStack blueprint, Vec3 origin, OctahedralGroup rotation,
             @Nullable UUID owner) {
-        return spawn(level, blueprint, origin, rotation, owner, ShipPropellantData.EMPTY);
+        return spawn(level, blueprint, origin, rotation, owner, null);
     }
 
     @Nullable
     static AssembledShipEntity spawn(ServerLevel level, ItemStack blueprint, Vec3 origin, OctahedralGroup rotation,
-            @Nullable UUID owner, ShipPropellantData propellant) {
+            @Nullable UUID owner, @Nullable ShipPropellantData propellant) {
         var ship = new AssembledShipEntity(BlockSpaceProgram.ASSEMBLED_SHIP.get(), level);
         ship.owner = owner;
-        ship.savedPropellant = propellant;
         ship.setBlueprint(blueprint);
+        var design = ship.design();
+        if (design == null) return null;
+        ship.savedPropellant = propellant == null ? ShipPropellantData.launch(design) : propellant;
+        if (!ModList.get().isLoaded("sable")) ship.syncStaticPropellant(design);
         ship.entityData.set(LAUNCH_ROTATION, (byte) rotation.ordinal());
         ship.setPos(origin);
         ship.triedFlight = true;
@@ -320,6 +324,7 @@ public final class AssembledShipEntity extends Entity {
         if (ModList.get().isLoaded("sable")) {
             SableShipFlight.register();
         }
+        PadFueling.register();
         NeoForge.EVENT_BUS.addListener(PlanetFlightProperties::register);
         PlanetEntityGravity.register();
     }
@@ -1013,6 +1018,41 @@ public final class AssembledShipEntity extends Entity {
         return entityData.get(ENGINES_ON);
     }
 
+    private void syncStaticPropellant(ShipDesign design) {
+        savedPropellant = savedPropellant.normalized(design);
+        setPropellant(savedPropellant.fuel().stream().mapToDouble(tag -> ((DoubleTag) tag).getAsDouble()).sum(),
+                savedPropellant.electric().stream().mapToDouble(tag -> ((DoubleTag) tag).getAsDouble()).sum());
+    }
+
+    double padFuel(int node) {
+        return flight == null ? savedPropellant.fuel().getDouble(node) : flight.nodeFuel(node);
+    }
+
+    void acceptPadFuel(double[] amounts) {
+        if (flight != null) {
+            flight.acceptPadFuel(amounts);
+        } else {
+            savedPropellant = new ShipPropellantData(ShipPropellantData.encode(amounts), savedPropellant.electric());
+            setPropellant(Arrays.stream(amounts).sum(), electric());
+        }
+    }
+
+    public float fuelingRate() {
+        return entityData.get(FLIGHT_EFFECTS).getFloat("PadRate");
+    }
+
+    public boolean onLaunchPad() {
+        return entityData.get(FLIGHT_EFFECTS).contains("PadRate");
+    }
+
+    void setPadStatus(boolean onPad, float rate) {
+        if (onLaunchPad() == onPad && (!onPad || fuelingRate() == rate)) return;
+        var effects = entityData.get(FLIGHT_EFFECTS).copy();
+        if (onPad) effects.putFloat("PadRate", rate);
+        else effects.remove("PadRate");
+        entityData.set(FLIGHT_EFFECTS, effects);
+    }
+
     void setPropellant(double fuel, double electric) {
         entityData.set(FUEL, (float) fuel);
         entityData.set(ELECTRIC, Double.doubleToLongBits(electric));
@@ -1184,7 +1224,7 @@ public final class AssembledShipEntity extends Entity {
     }
 
     private Component tryRefuel(ServerPlayer player) {
-        if (!ShipServerConfig.ALLOW_REFUEL.get()) {
+        if (!player.isCreative()) {
             return Component.translatable("wrench.blockspaceprogram.refuel_disabled");
         }
         if (!ModList.get().isLoaded("sable")) {
@@ -1608,6 +1648,7 @@ public final class AssembledShipEntity extends Entity {
     @Override
     public void onAddedToLevel() {
         super.onAddedToLevel();
+        if (level() instanceof ServerLevel server && !isBenchmark()) PadFueling.add(server, this);
         if (flight != null) {
             flight.attach();
         }
@@ -1616,6 +1657,7 @@ public final class AssembledShipEntity extends Entity {
     @Override
     public void onRemovedFromLevel() {
         super.onRemovedFromLevel();
+        if (level() instanceof ServerLevel server) PadFueling.remove(server, this);
         if (flight != null) {
             flight.detach();
         }
@@ -1678,10 +1720,11 @@ public final class AssembledShipEntity extends Entity {
                 setDockingState(docking);
             }
         }
+        savedPropellant = ShipPropellantData.read(tag, source);
+        if (layout != null && !tag.hasUUID("FlightBody")) syncStaticPropellant(layout);
         if (tag.hasUUID("FlightBody")) {
             bodyId = tag.getUUID("FlightBody");
             savedJoints = tag.getCompound("FlightJoints");
-            savedPropellant = ShipPropellantData.read(tag, source);
             milestones = ShipMilestoneProgress.read(tag);
             entityData.set(FLYING, true);
             int savedStage = readFlightStage(tag);
@@ -1717,6 +1760,7 @@ public final class AssembledShipEntity extends Entity {
         if (!transferringBlueprint) {
             tag.put("Blueprint", entityData.get(BLUEPRINT).saveOptional(registryAccess()));
         }
+        (flight == null ? savedPropellant : flight.savePropellant()).write(tag);
         tag.putByte("LaunchRotation", entityData.get(LAUNCH_ROTATION));
         if (owner != null) {
             tag.putUUID(SAVED_OWNER_TAG, owner);
@@ -1729,7 +1773,6 @@ public final class AssembledShipEntity extends Entity {
             tag.putUUID("FlightBody", bodyId);
             var joints = flight == null ? savedJoints : flight.saveJoints();
             if (!joints.isEmpty()) tag.put("FlightJoints", joints);
-            (flight == null ? savedPropellant : flight.savePropellant()).write(tag);
             engineSettings().write(tag);
             milestones.write(tag);
             tag.putLongArray(DAMAGE, entityData.get(DAMAGED_PARTS).getLongArray(DAMAGE));

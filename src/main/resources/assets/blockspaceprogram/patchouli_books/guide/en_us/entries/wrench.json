@@ -45,7 +45,7 @@
     {
       "type": "patchouli:text",
       "title": "1 Refill",
-      "text": "$(bold)Refuel$(reset)$(br)Refills fuel and power in intact sections after the ship has been still for at least one second. Servers can disable it."
+      "text": "$(bold)Refuel$(reset)$(br)Refills fuel and power in intact sections after the ship has been still for at least one second. Creative mode only."
     },
     {
       "type": "patchouli:text",

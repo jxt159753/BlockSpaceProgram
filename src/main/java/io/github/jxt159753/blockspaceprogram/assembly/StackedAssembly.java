@@ -149,7 +149,7 @@ final class StackedAssembly {
     }
 
     /** Map by physical cells and part poses, never by the new node order or a shared pool. */
-    ShipPropellantData propellant(ShipDesign result, ShipPropellantData remaining) {
+    ShipPropellantData propellant(ShipDesign result, ShipPropellantData remaining, boolean supplyFuel) {
         int sources = lower.design().nodes().size();
         int targets = result.nodes().size();
         var fuel = new double[targets];
@@ -160,7 +160,7 @@ final class StackedAssembly {
             int target = index;
             var node = result.nodes().get(index);
             if (node.bounds().minY >= plane) {
-                fuel[index] = StagePerformance.fuelCapacity(node);
+                fuel[index] = supplyFuel ? 0 : StagePerformance.fuelCapacity(node);
                 electric[index] = StagePerformance.electricCapacity(node);
             } else if (node.hull() != null) {
                 node.hull().forEach((pos, material) -> {

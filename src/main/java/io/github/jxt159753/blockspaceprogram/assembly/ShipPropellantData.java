@@ -10,6 +10,23 @@ import org.jetbrains.annotations.Nullable;
 record ShipPropellantData(ListTag fuel, ListTag electric) {
     static final ShipPropellantData EMPTY = new ShipPropellantData(new ListTag(), new ListTag());
 
+    static ShipPropellantData launch(ShipDesign design) {
+        var fuel = ShipServerConfig.supplyFuel() ? encode(new double[design.nodes().size()]) : new ListTag();
+        return new ShipPropellantData(fuel, new ListTag());
+    }
+
+    ShipPropellantData normalized(ShipDesign design) {
+        int count = design.nodes().size();
+        double[] kg = new double[count];
+        double[] joules = new double[count];
+        for (int index = 0; index < count; index++) {
+            var node = design.nodes().get(index);
+            kg[index] = initialAmount(fuel, count, index, StagePerformance.fuelCapacity(node), false);
+            joules[index] = initialAmount(electric, count, index, StagePerformance.electricCapacity(node), false);
+        }
+        return new ShipPropellantData(encode(kg), encode(joules));
+    }
+
     static ShipPropellantData read(CompoundTag tag, @Nullable ShipDesign.SourceNodes source) {
         var fuel = tag.getList("Fuel", Tag.TAG_DOUBLE);
         var electric = tag.getList("Electric", Tag.TAG_DOUBLE);

@@ -39,7 +39,9 @@ public final class ShipServerConfig {
     static final ModConfigSpec.DoubleValue CARRY_MAX_ACCELERATION;
     static final ModConfigSpec.DoubleValue CARRY_MAX_SPEED;
     static final ModConfigSpec.DoubleValue CARRY_MAX_HEIGHT;
-    static final ModConfigSpec.BooleanValue ALLOW_REFUEL;
+    private static final ModConfigSpec.ConfigValue<String> LAUNCH_FUEL;
+    static final ModConfigSpec.DoubleValue FUELING_RATE;
+
     public static final ModConfigSpec.BooleanValue ALLOW_RETURN_HOME;
     public static final ModConfigSpec.BooleanValue ALLOW_REMOTE_CONTROL;
     static final int DEFAULT_MAX_HULL_BLOCKS = 8192;
@@ -88,6 +90,10 @@ public final class ShipServerConfig {
                 .defineInRange("target_radius", 2_000.0, 0.0, Double.MAX_VALUE);
         builder.pop();
         builder.push("flight");
+        LAUNCH_FUEL = builder.comment("New tanks start full or require launch pad supply.")
+                .define("launch_fuel", "full", ShipServerConfig::launchPolicy);
+        FUELING_RATE = builder.comment("Combined launch pad throughput in kg per second per connected pad.")
+                .defineInRange("fueling_rate", 50.0, 0.0, 1.0e9);
         MAX_REMOTE_SHIPS = builder.comment("Maximum ships kept loaded by a remote flight controller per dimension.")
                 .defineInRange("maxRemoteShips", 8, 0, Integer.MAX_VALUE);
         COMMAND_POD_WHEEL_TORQUE = builder.comment("Reaction wheel torque per intact node with a command seat, in newton-metres.")
@@ -147,8 +153,6 @@ public final class ShipServerConfig {
                 .defineInRange("carry_max_speed", 5.0, 0.1, 32.0);
         CARRY_MAX_HEIGHT = builder.comment("Maximum target height above the initial grab point, in metres.")
                 .defineInRange("carry_max_height", 16.0, 0.0, 32.0);
-        ALLOW_REFUEL = builder.comment("Allow the ship wrench to refill fuel and electricity on stationary ships. Removed in 0.5.0.")
-                .define("allow_refuel", true);
         builder.pop();
         builder.push("hull");
         MAX_HULL_BLOCKS = builder.comment("Maximum blocks in a connected hull, fuel tank group, or the square bounding a heat shield.")
@@ -276,6 +280,14 @@ public final class ShipServerConfig {
 
     public static double orbitEntrySpeed() {
         return ORBIT_ENTRY_SPEED.get();
+    }
+
+    private static boolean launchPolicy(Object value) {
+        return "full".equals(value) || "supply".equals(value);
+    }
+
+    public static boolean supplyFuel() {
+        return "supply".equals(LAUNCH_FUEL.get());
     }
 
     public static int batchBuildMinHullBlocks() {

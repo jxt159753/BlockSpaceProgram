@@ -369,7 +369,8 @@ public final class AssemblyNetworking {
             }
             var stack = player.getItemInHand(hands[hand]);
             var settings = ShipWrenchSettings.fromIds(mode, scope, color, direction);
-            if (stack.is(BlockSpaceProgram.SHIP_ASSEMBLER.get()) && settings != null) {
+            if (stack.is(BlockSpaceProgram.SHIP_ASSEMBLER.get()) && settings != null
+                    && (settings.mode() != ShipWrenchSettings.Mode.REFUEL || player.isCreative())) {
                 stack.set(BlockSpaceProgram.SHIP_WRENCH_SETTINGS, settings);
                 player.getInventory().setChanged();
             }

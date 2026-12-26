@@ -10,6 +10,7 @@ import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartTooltips;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -27,6 +28,12 @@ import net.neoforged.fml.ModList;
 public final class ShipAssemblerItem extends Item {
     public static final String WHEEL_KEY = "key.blockspaceprogram.ship_wrench";
 
+    private static BooleanSupplier creativeTooltips = () -> false;
+
+    public static void setCreativeTooltips(BooleanSupplier check) {
+        creativeTooltips = check;
+    }
+
     public ShipAssemblerItem(Properties properties) {
         super(properties);
     }
@@ -34,6 +41,7 @@ public final class ShipAssemblerItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         var settings = ShipWrenchSettings.get(stack);
+        boolean creative = creativeTooltips.getAsBoolean();
         var summary = switch (settings.mode()) {
             case ROTATE -> Component.translatable("wrench.blockspaceprogram.rotation_settings", settings.mode().label(),
                     settings.scope().label(), settings.direction().label());
@@ -41,19 +49,21 @@ public final class ShipAssemblerItem extends Item {
             case CARRY, DELETE, REFUEL -> settings.mode().label();
             default -> Component.translatable("wrench.blockspaceprogram.settings", settings.mode().label(), settings.scope().label());
         };
-        tooltip.add(summary.copy().withStyle(ChatFormatting.GRAY));
+        if (settings.mode() != Mode.REFUEL || creative) tooltip.add(summary.copy().withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("tooltip.blockspaceprogram.ship_assembler.usage.1", Component.keybind(WHEEL_KEY))
                 .withStyle(ChatFormatting.GRAY));
         if (PartTooltips.appendDescription(tooltip, "ship_assembler", 0)) {
             for (int line = 2; line <= 12; line++) {
-                tooltip.add(PartTooltips.text("ship_assembler.usage." + line));
+                if (line != 11 || creative) tooltip.add(PartTooltips.text("ship_assembler.usage." + line));
             }
         } else {
             switch (settings.mode()) {
                 case FUNCTION -> tooltip.add(PartTooltips.text("ship_assembler.usage.12"));
                 case CARRY -> tooltip.add(PartTooltips.text("ship_assembler.usage.9"));
                 case DELETE -> tooltip.add(PartTooltips.text("ship_assembler.usage.10"));
-                case REFUEL -> tooltip.add(PartTooltips.text("ship_assembler.usage.11"));
+                case REFUEL -> {
+                    if (creative) tooltip.add(PartTooltips.text("ship_assembler.usage.11"));
+                }
                 default -> {}
             }
             tooltip.add(PartTooltips.detailsHint());
