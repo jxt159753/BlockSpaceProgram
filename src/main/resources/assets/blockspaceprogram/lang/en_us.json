@@ -23,6 +23,7 @@
   "tooltip.blockspaceprogram.jetpack": "Enables powered flight outside ships in orbit and on low-gravity worlds.",
   "tooltip.blockspaceprogram.jetpack.usage.1": "Wear it in the chest slot and double-tap jump to toggle flight.",
   "tooltip.blockspaceprogram.jetpack.usage.2": "Charge it in a ship seat or with a Forge Energy charger.",
+  "tooltip.blockspaceprogram.jetpack_ae": "ME charge %1$s / %2$s %3$s",
   "tooltip.blockspaceprogram.jetpack_charge": "Charge: %1$s / %2$s J",
   "subtitles.blockspaceprogram.jetpack_loop": "Jetpack hisses",
   "subtitles.blockspaceprogram.iris_open": "Iris hatch opens",

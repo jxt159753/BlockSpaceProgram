@@ -31,6 +31,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
 import io.github.jxt159753.blockspaceprogram.client.PlanetSkyClient;
 import io.github.jxt159753.blockspaceprogram.client.ShaderPackTint;
 import io.github.jxt159753.blockspaceprogram.collision.CollisionCellBlock;
+import io.github.jxt159753.blockspaceprogram.compat.ae2.AE2Power;
 import io.github.jxt159753.blockspaceprogram.compat.computercraft.FlightPeripheral;
 import io.github.jxt159753.blockspaceprogram.compat.distanthorizons.DistantHorizonsAscent;
 import io.github.jxt159753.blockspaceprogram.compat.exotic_worlds.ExoticWorldsCompat;
@@ -324,7 +325,8 @@ public final class BlockSpaceProgram {
             COMPONENTS.registerComponentType("jetpack_charge", builder -> builder.persistent(com.mojang.serialization.Codec.DOUBLE)
                     .networkSynchronized(ByteBufCodecs.DOUBLE));
     public static final DeferredItem<JetpackItem> JETPACK =
-            ITEMS.registerItem("jetpack", JetpackItem::new, new Item.Properties().stacksTo(1));
+            ITEMS.registerItem("jetpack", properties -> ModList.get().isLoaded("ae2")
+                    ? AE2Power.jetpack(properties) : new JetpackItem(properties), new Item.Properties().stacksTo(1));
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Byte>> EVA_STATUS =
             ATTACHMENTS.register("eva_status", () -> AttachmentType.builder(() -> (byte) 0).sync(ByteBufCodecs.BYTE).build());
     public static final DeferredHolder<SoundEvent, SoundEvent> JETPACK_LOOP =
@@ -502,6 +504,9 @@ public final class BlockSpaceProgram {
         modBus.addListener(BenchmarkNetworking::register);
         OrbitalNetworking.register(modBus);
         AssembledShipEntity.registerFlight();
+        if (ModList.get().isLoaded("ae2")) {
+            AE2Power.register(modBus);
+        }
         if (ModList.get().isLoaded("computercraft")) {
             FlightPeripheral.register(modBus);
         }

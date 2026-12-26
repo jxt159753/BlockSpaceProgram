@@ -45,6 +45,10 @@ public class JetpackItem extends Item implements Equipable {
         return ShipServerConfig.SPEC.isLoaded() ? ShipServerConfig.JETPACK_CAPACITY.get() : 36000;
     }
 
+    protected static double chargePower() {
+        return ShipServerConfig.SPEC.isLoaded() ? ShipServerConfig.JETPACK_CHARGE_POWER.get() : 400;
+    }
+
     public static double charge(ItemStack stack) {
         return stack.getItem() instanceof JetpackItem
                 ? clamp(stack.getOrDefault(BlockSpaceProgram.JETPACK_CHARGE, 0.0), capacity()) : 0;
@@ -54,7 +58,7 @@ public class JetpackItem extends Item implements Equipable {
         return Double.isFinite(charge) ? Math.clamp(charge, 0, capacity) : 0;
     }
 
-    static void setCharge(ItemStack stack, double joules) {
+    protected static void setCharge(ItemStack stack, double joules) {
         double amount = clamp(joules, capacity());
         if (amount == 0) stack.remove(BlockSpaceProgram.JETPACK_CHARGE);
         else stack.set(BlockSpaceProgram.JETPACK_CHARGE, amount);
@@ -128,7 +132,7 @@ public class JetpackItem extends Item implements Equipable {
             if (stack.isEmpty()) return 0;
             var server = ServerLifecycleHooks.getCurrentServer();
             int tick = server != null ? server.getTickCount() : 0;
-            double watts = ShipServerConfig.SPEC.isLoaded() ? ShipServerConfig.JETPACK_CHARGE_POWER.get() : 400;
+            double watts = chargePower();
             double stored = charge(stack);
             int accepted = intake.receive(tick, maxReceive, fe(capacity() - stored), fe(watts / 20), simulate);
             if (accepted > 0 && !simulate) setCharge(stack, stored + accepted * ShipServerConfig.joulesPerFe());

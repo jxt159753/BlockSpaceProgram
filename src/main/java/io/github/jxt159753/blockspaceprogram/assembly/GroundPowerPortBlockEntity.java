@@ -6,6 +6,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -19,14 +20,35 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import org.jetbrains.annotations.Nullable;
 
 public final class GroundPowerPortBlockEntity extends BlockEntity implements IEnergyStorage {
     static final double CAPACITY = 20_000;
     private static final Map<ServerLevel, Set<GroundPowerPortBlockEntity>> PORTS = new IdentityHashMap<>();
+    private static Function<GroundPowerPortBlockEntity, ExternalPower> powerFactory = port -> null;
+    @Nullable private final ExternalPower externalPower;
     private double joules;
+
+    public interface ExternalPower {
+        void load(CompoundTag tag);
+        void save(CompoundTag tag);
+        void connect();
+        void disconnect();
+        double drawJoules(double requested);
+    }
+
+    public static void registerExternalPower(Function<GroundPowerPortBlockEntity, ExternalPower> factory) {
+        powerFactory = factory;
+    }
+
+    @Nullable
+    public ExternalPower externalPower() {
+        return externalPower;
+    }
 
     public GroundPowerPortBlockEntity(BlockPos pos, BlockState state) {
         super(BlockSpaceProgram.GROUND_POWER_PORT_ENTITY.get(), pos, state);
+        externalPower = powerFactory.apply(this);
     }
 
     static void register() {
@@ -51,6 +73,7 @@ public final class GroundPowerPortBlockEntity extends BlockEntity implements IEn
         super.onLoad();
         if (level instanceof ServerLevel server) {
             PORTS.computeIfAbsent(server, ignored -> new LinkedHashSet<>()).add(this);
+            if (externalPower != null) externalPower.connect();
         }
     }
 
@@ -58,6 +81,7 @@ public final class GroundPowerPortBlockEntity extends BlockEntity implements IEn
         if (level instanceof ServerLevel server) {
             var ports = PORTS.get(server);
             if (ports != null) ports.remove(this);
+            if (externalPower != null) externalPower.disconnect();
         }
     }
 
@@ -74,7 +98,15 @@ public final class GroundPowerPortBlockEntity extends BlockEntity implements IEn
     }
 
     private void transfer(ServerLevel server, List<AssembledShipEntity> ships) {
-        double remaining = Math.min(joules, ShipServerConfig.GROUND_CHARGE_POWER.get());
+        double limit = ShipServerConfig.GROUND_CHARGE_POWER.get();
+        if (externalPower != null && limit > 0 && joules < CAPACITY) {
+            double supplied = externalPower.drawJoules(Math.min(limit, CAPACITY - joules));
+            if (supplied > 0) {
+                joules = Math.min(CAPACITY, joules + supplied);
+                setChanged();
+            }
+        }
+        double remaining = Math.min(joules, limit);
         double delivered = 0;
         var center = Vec3.atCenterOf(worldPosition);
         for (var ship : ships) {
@@ -99,6 +131,7 @@ public final class GroundPowerPortBlockEntity extends BlockEntity implements IEn
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
+        if (externalPower != null) externalPower.load(tag);
         double stored = tag.getDouble("Joules");
         joules = Double.isFinite(stored) ? Math.clamp(stored, 0, CAPACITY) : 0;
     }
@@ -106,6 +139,7 @@ public final class GroundPowerPortBlockEntity extends BlockEntity implements IEn
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
+        if (externalPower != null) externalPower.save(tag);
         tag.putDouble("Joules", joules);
     }
 
