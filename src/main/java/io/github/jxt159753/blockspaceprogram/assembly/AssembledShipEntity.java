@@ -1404,6 +1404,17 @@ public final class AssembledShipEntity extends Entity {
     }
 
     @Override
+    protected void positionRider(Entity passenger, Entity.MoveFunction callback) {
+        // The passenger list may arrive before the blueprint. Keep the local rider at the
+        // server's boarding position until assigned, including explicit assignments to seat zero.
+        if (level().isClientSide && isFlyingShip() && passenger instanceof Player player && player.isLocalPlayer()
+                && !seats.contains(player.getStringUUID())) {
+            return;
+        }
+        super.positionRider(passenger, callback);
+    }
+
+    @Override
     protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
         var design = design();
         var seat = assignedSeat(passenger);
