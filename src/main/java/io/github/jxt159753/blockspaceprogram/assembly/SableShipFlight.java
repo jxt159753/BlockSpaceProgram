@@ -219,6 +219,9 @@ public final class SableShipFlight implements ShipFlightControl {
 
     static void register() {
         SableShipBuilds.register();
+        // Let NeoForge load and transform the controller's records here. Resolving
+        // Observation and Command on the first separation tick alone can cost over 1 ms.
+        BoosterRecovery.class.getDeclaredClasses();
         NeoForge.EVENT_BUS.addListener((ForgeSableSubLevelContainerReadyEvent event) -> {
             if (event.getLevel() instanceof ServerLevel level) {
                 // The running Sable pipeline keeps the base gravity it received at initialization.

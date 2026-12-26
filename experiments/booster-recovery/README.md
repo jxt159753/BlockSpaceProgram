@@ -1,6 +1,6 @@
 # 无人一级回收试验（#584）
 
-> 这里保留 #584 试验的原始记录。复现实验请使用 PR #657 的版本。#665 已移除 `-PboosterRecovery` 开关，正式功能见[无人一级回收](../../docs/flight.md#无人一级回收)。
+> 这里保留 #584 试验的原始记录。复现实验请在 [PR #657 合并时的提交](https://github.com/jxt159753/BlockSpaceProgram/commit/a1119fd1c7b431d93b2956abaa9e1f3333155a54) 上执行下文命令。#665 已移除 `-PboosterRecovery` 开关，正式功能见[无人一级回收](../../docs/flight.md#无人一级回收)。
 
 ## 结论
 

@@ -20,10 +20,24 @@ public class LandingPredictionTest {
     }
 
     @Test
+    public void predictionDensityMatchesFlightAtBothBoundariesAndBetweenThem() {
+        for (var planet : new PlanetFlightProperties[]{
+                new PlanetFlightProperties(63, 60000, 9.8, 1.225, 4000, 1000),
+                new PlanetFlightProperties(-15, 45000, 9.8, 0.6, 2000, 50000),
+                new PlanetFlightProperties(0, 6000, 1.6, 0, 0, 1)}) {
+            var density = planet.densityProfile();
+            double top = planet.seaLevel() + planet.atmosphereTop();
+            for (double y : new double[]{planet.seaLevel() - 1, planet.seaLevel(), 100, 1800, Math.nextDown(top), top, top + 1}) {
+                assertEquals(planet.seaLevelDensity() * planet.relativeDensityAt(y), density.applyAsDouble(y), 0);
+            }
+        }
+    }
+
+    @Test
     public void quarterSecondStepMatchesFineAtmosphericPrediction() {
         var planet = new PlanetFlightProperties(63, 60000, 9.8, 1.225, 4000, 1000);
         var air = new Environment(63, 320, 6063, planet::gravityAt,
-                y -> planet.seaLevelDensity() * planet.relativeDensityAt(y), (x, z) -> 63);
+                planet.densityProfile(), (x, z) -> 63);
         for (double ratio : new double[]{0.001, 0.01, 0.04, 0.1}) {
             var coarse = LandingPrediction.predict(air, 0, 3063, 0, 160, 0, -120, ratio);
             var fine = LandingPrediction.integrate(air, 0, 3063, 0, 160, 0, -120, ratio, 0.01);

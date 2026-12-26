@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.DoubleUnaryOperator;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
@@ -116,12 +117,24 @@ public record PlanetFlightProperties(double seaLevel, double radius, double surf
     }
 
     public double relativeDensityAt(double y) {
+        if (!hasAtmosphere() || y - seaLevel >= atmosphereTop) return 0;
+        return relativeDensityBelowTop(y, densityNormalization());
+    }
+
+    /** Density in kg/m³ for a trajectory with many samples in the same atmosphere. */
+    DoubleUnaryOperator densityProfile() {
+        if (!hasAtmosphere()) return y -> 0;
+        double normalization = densityNormalization();
+        return y -> y - seaLevel >= atmosphereTop ? 0 : seaLevelDensity * relativeDensityBelowTop(y, normalization);
+    }
+
+    private double densityNormalization() {
+        return Math.expm1(-atmosphereTop / scaleHeight);
+    }
+
+    private double relativeDensityBelowTop(double y, double normalization) {
         double altitude = Math.max(0, y - seaLevel);
-        if (!hasAtmosphere() || altitude >= atmosphereTop) {
-            return 0;
-        }
-        return Math.exp(-altitude / scaleHeight) * Math.expm1((altitude - atmosphereTop) / scaleHeight)
-                / Math.expm1(-atmosphereTop / scaleHeight);
+        return Math.exp(-altitude / scaleHeight) * Math.expm1((altitude - atmosphereTop) / scaleHeight) / normalization;
     }
 
     public record Profile(PlanetFlightProperties flight, Optional<HandoffHeights> handoff, Appearance appearance,
