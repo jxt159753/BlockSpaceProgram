@@ -73,7 +73,7 @@ public class HullFairingsTest {
     @Test
     public void worldPartGraphRequiresTheLeaderAndACompleteBoundedTree() {
         var members = IntStream.range(0, ShipDesign.MAX_PARTS)
-                .mapToObj(index -> new WorldAssembly.Member(new UUID(0, index + 1), 0, -1)).toList();
+                .mapToObj(index -> new WorldAssembly.Member(new UUID(0, index + 1), 0, -1, RecoveryPlan.NONE)).toList();
         var links = IntStream.range(1, members.size()).mapToObj(index -> new ShipDesign.Link(
                 new ShipDesign.Endpoint(index - 1, -1, Direction.UP, new Vec3(0.5, 1, 0.5)),
                 new ShipDesign.Endpoint(index, -1, Direction.DOWN, new Vec3(0.5, 0, 0.5)), true, false, -1)).toList();
