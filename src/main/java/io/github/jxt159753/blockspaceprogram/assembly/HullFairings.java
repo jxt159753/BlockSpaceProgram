@@ -2,6 +2,7 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Link;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
+import io.github.jxt159753.blockspaceprogram.part.RevolvedShell;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -17,6 +18,27 @@ import org.joml.Vector3d;
 
 public final class HullFairings {
     private HullFairings() {}
+
+    /** A world marker retains the inputs of its last profile, independently of the rest of the hull. */
+    public static final class WorldFit {
+        final @Nullable EnvelopeFairings.Input input;
+        final @Nullable AssemblyDiagnostic diagnostic;
+        private final @Nullable RevolvedShell shell;
+
+        WorldFit(@Nullable EnvelopeFairings.Input input, @Nullable RevolvedShell shell, @Nullable AssemblyDiagnostic diagnostic) {
+            this.input = input;
+            this.shell = shell;
+            this.diagnostic = diagnostic;
+        }
+
+        public @Nullable RevolvedShell shell() {
+            return shell;
+        }
+
+        public @Nullable Component error() {
+            return diagnostic == null ? null : diagnostic.message();
+        }
+    }
 
     static Axis seam(Direction axis, @Nullable Axis requested) {
         if (requested != null && requested != axis.getAxis()) {

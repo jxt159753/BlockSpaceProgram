@@ -20,6 +20,7 @@ public final class NoseConeStyles {
     private static final Codec<Double> POSITIVE = Codec.doubleRange(Double.MIN_NORMAL, Double.MAX_VALUE);
     private static volatile Map<Style, Values> server = Map.of();
     private static volatile Settings client = defaults();
+    private static volatile ShellMaterial clientFairing = ShellMaterial.Kind.FAIRING.defaults();
 
     private NoseConeStyles() {}
 
@@ -55,8 +56,24 @@ public final class NoseConeStyles {
         client = settings;
     }
 
+    /** Fairings use the same style table as nose cones but have a separate material. */
+    public static ShellMaterial clientFairing() {
+        return clientFairing;
+    }
+
+    static void setClientFairing(double density, double heatResistance) {
+        if (!Double.isFinite(density) || density < 0 || !Double.isFinite(heatResistance) || heatResistance < 0) {
+            LogUtils.getLogger().warn("Invalid fairing material received from the server");
+            return;
+        }
+        var defaults = ShellMaterial.Kind.FAIRING.defaults();
+        clientFairing = new ShellMaterial(density, defaults.volumeDensity(), heatResistance,
+                defaults.dragCoefficient(), defaults.fuelDensity(), defaults.impactResistance());
+    }
+
     public static void resetClient() {
         client = defaults();
+        clientFairing = ShellMaterial.Kind.FAIRING.defaults();
     }
 
     private static Settings defaults() {

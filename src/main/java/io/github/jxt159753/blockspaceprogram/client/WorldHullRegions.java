@@ -4,8 +4,10 @@ import static io.github.jxt159753.blockspaceprogram.assembly.HullAssembly.cutNor
 
 import io.github.jxt159753.blockspaceprogram.assembly.HullAssembly;
 import io.github.jxt159753.blockspaceprogram.assembly.MarkerShellAssembly;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipAssemblerItem;
 import io.github.jxt159753.blockspaceprogram.assembly.SmoothTankHulls;
 import io.github.jxt159753.blockspaceprogram.part.DockingInterfaceBlock;
+import io.github.jxt159753.blockspaceprogram.part.FairingBaseBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.JointBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout.Match;
@@ -48,6 +50,7 @@ final class WorldHullRegions {
     final ClientLevel level;
     final WorldMarkerShells markers;
     final WorldDockingRings rings = new WorldDockingRings();
+    final WorldFairings fairings;
     private final LongSet loadedChunks = new LongOpenHashSet();
     private final LongLinkedOpenHashSet chunksToCheck = new LongLinkedOpenHashSet();
     private final Long2ObjectMap<LongSet> smoothByChunk = new Long2ObjectOpenHashMap<>();
@@ -73,6 +76,7 @@ final class WorldHullRegions {
     WorldHullRegions(ClientLevel level) {
         this.level = level;
         markers = new WorldMarkerShells(level);
+        fairings = new WorldFairings(level);
     }
 
     void chunkChanged(ChunkPos chunk) {
@@ -86,6 +90,11 @@ final class WorldHullRegions {
     void blockChanged(BlockPos pos, BlockState before, BlockState after) {
         if (before.getBlock() instanceof DockingInterfaceBlock || after.getBlock() instanceof DockingInterfaceBlock) {
             rings.changed(pos, after);
+        }
+        fairings.blockChanged(pos);
+        if (before.getBlock() instanceof FairingBaseBlock || after.getBlock() instanceof FairingBaseBlock) {
+            fairings.track(pos.immutable(), after.getBlock() instanceof FairingBaseBlock
+                    && !ShipAssemblerItem.isHullEditLocked(level, pos));
         }
         boolean wasSmooth = FuelTankBlock.isSmooth(before);
         boolean isSmooth = FuelTankBlock.isSmooth(after);
@@ -173,6 +182,7 @@ final class WorldHullRegions {
         while (!chunksToCheck.isEmpty() && System.nanoTime() < deadline) {
             refreshChunk(chunksToCheck.removeFirstLong());
         }
+        fairings.advance(deadline);
         if (limit == 0) {
             seeds.clear();
             return publish();
@@ -218,6 +228,7 @@ final class WorldHullRegions {
         }
         if (chunk == null) {
             loadedChunks.remove(key);
+            fairings.chunkChanged(key, null);
             if (previousMarkers != null) {
                 previousMarkers.forEach(markers::untrack);
             }
@@ -226,20 +237,26 @@ final class WorldHullRegions {
         loadedChunks.add(key);
         var tanks = new LongOpenHashSet();
         var marks = new LongOpenHashSet();
+        var bases = new LongOpenHashSet();
         chunk.findBlocks(state -> FuelTankBlock.isSmooth(state) || ShellMarkerBlock.isVisible(state)
-                || state.getBlock() instanceof DockingInterfaceBlock, (pos, state) -> {
+                || state.getBlock() instanceof DockingInterfaceBlock || state.getBlock() instanceof FairingBaseBlock, (pos, state) -> {
             if (state.getBlock() instanceof DockingInterfaceBlock) {
                 rings.changed(pos, state);
                 return;
             }
             long cell = pos.asLong();
-            if (ShellMarkerBlock.isVisible(state)) {
+            if (state.getBlock() instanceof FairingBaseBlock) {
+                if (!ShipAssemblerItem.isHullEditLocked(level, pos)) {
+                    bases.add(cell);
+                }
+            } else if (ShellMarkerBlock.isVisible(state)) {
                 marks.add(cell);
                 markers.track(cell, state);
             } else {
                 tanks.add(cell);
             }
         });
+        fairings.chunkChanged(key, bases);
         if (previousMarkers != null) {
             previousMarkers.forEach((long cell) -> {
                 if (!marks.contains(cell)) {

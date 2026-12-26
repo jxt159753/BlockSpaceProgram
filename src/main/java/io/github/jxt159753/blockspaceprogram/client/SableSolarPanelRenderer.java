@@ -70,7 +70,7 @@ final class SableSolarPanelRenderer {
             for (var wing : visuals.wings) {
                 var root = SableShipRendering.world(ship, wing.panel.node(), partialTick,
                         wing.panel.root().relative(wing.panel.facing(), 0.125));
-                int wingLight = SableShipRendering.partLight(ship.level(), BlockPos.containing(root), light);
+                int wingLight = PartRenderingClient.partLight(ship.level(), BlockPos.containing(root), light);
                 stack.pushPose();
                 SableShipRendering.transform(ship, wing.panel.node(), partialTick, stack);
                 wing.render(visuals.broken, damage, time, stack, vertices, wingLight);

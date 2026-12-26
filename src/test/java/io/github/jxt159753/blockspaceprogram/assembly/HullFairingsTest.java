@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.CutFace;
@@ -12,6 +13,7 @@ import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeStyles;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
 import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
+import io.github.jxt159753.blockspaceprogram.part.PartFixtures;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
@@ -19,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import net.minecraft.SharedConstants;
@@ -30,6 +33,8 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -63,6 +68,92 @@ public class HullFairingsTest {
         } finally {
             registry.freeze();
         }
+    }
+
+    @Test
+    public void worldPartGraphRequiresTheLeaderAndACompleteBoundedTree() {
+        var members = IntStream.range(0, ShipDesign.MAX_PARTS)
+                .mapToObj(index -> new WorldAssembly.Member(new UUID(0, index + 1), 0, -1)).toList();
+        var links = IntStream.range(1, members.size()).mapToObj(index -> new ShipDesign.Link(
+                new ShipDesign.Endpoint(index - 1, -1, Direction.UP, new Vec3(0.5, 1, 0.5)),
+                new ShipDesign.Endpoint(index, -1, Direction.DOWN, new Vec3(0.5, 0, 0.5)), true, false, -1)).toList();
+        var group = new WorldAssembly.Group(members, links, 1);
+        var leader = members.getFirst().id();
+        var tag = new CompoundTag();
+        tag.putInt("Size", members.size());
+        tag.putIntArray("Markers", new int[0]);
+        assertNull(PlacedPartEntity.readGraph(tag, leader)); // Older server.
+        tag.put("Graph", WorldAssembly.Group.CODEC.encodeStart(NbtOps.INSTANCE, group).getOrThrow());
+        assertEquals(group, PlacedPartEntity.readGraph(tag, leader));
+        assertNull(PlacedPartEntity.readGraph(tag, members.getLast().id()));
+        tag.putInt("Size", ShipDesign.MAX_PARTS + 1);
+        assertNull(PlacedPartEntity.readGraph(tag, leader));
+        tag.putInt("Size", members.size());
+        var edges = tag.getCompound("Graph").getList("links", Tag.TAG_COMPOUND);
+        edges.getCompound(0).getCompound("first").putInt("node", ShipDesign.MAX_PARTS);
+        assertNull(PlacedPartEntity.readGraph(tag, leader));
+        edges.remove(0);
+        assertNull(PlacedPartEntity.readGraph(tag, leader));
+    }
+
+    @Test
+    public void worldFairingMatchesAssemblyWithHullAndAttachedPartAtNonzeroOrigin() {
+        var origin = new BlockPos(-34, 100, 259);
+        var marker = origin.above();
+        var blocks = new LinkedHashMap<BlockPos, BlockState>();
+        deck().forEach((cell, state) -> blocks.put(origin.offset(cell), state));
+        blocks.put(marker, base);
+        var hull = Blocks.IRON_BLOCK.defaultBlockState();
+        for (int y = 1; y <= 10; y++) {
+            blocks.put(marker.above(y), hull);
+        }
+        for (var pos : BlockPos.betweenClosed(marker.offset(-2, 11, -2), marker.offset(2, 14, 2))) {
+            blocks.put(pos.immutable(), hull);
+        }
+        var material = ShellMaterial.get(ShellMaterial.Kind.FAIRING);
+        var styles = NoseConeStyles.server();
+        var bare = HullAssembly.worldFairings(blocks, origin, HullAssembly.AttachedParts.EMPTY, material, styles, Map.of());
+        assertNull(bare.get(marker).error());
+        var previous = bare.get(marker).shell();
+        var assembled = layout(blocks, origin, true).design();
+        assertEquals(previous, assembled.nodes().getLast().shell());
+        assertEquals(1.5, previous.profile().rings().getFirst().radius(), 0);
+
+        var part = ShipDesign.Node.placed(PartFixtures.box(new BlockPos(1, 1, 1)),
+                new PartPose(new BlockPos(0, 16 * 4, 0), PartPose.ROOT.rotation()));
+        var contacts = HullAssembly.hullContacts(part, origin, List.of(), 0).stream()
+                .filter(face -> blocks.containsKey(face.block())).toList();
+        assertEquals(1, contacts.size());
+        var attached = new HullAssembly.AttachedParts(new ShipDesign(List.of(part), List.of(), 1), Map.of(0, contacts));
+        var next = HullAssembly.worldFairings(blocks, origin, attached, material, styles, bare);
+        var layout = HullAssembly.build(blocks, origin, Vec3.atCenterOf(origin), attached, Map.of(), 384,
+                ShipDesign.MAX_HULL_NODES, false, true, (markerPos, node, cells, blocked) -> {});
+        assertNull(layout.error());
+        assertEquals(layout.design().nodes().getLast().shell(), next.get(marker).shell());
+        assertEquals(previous.profile().height() + 1, next.get(marker).shell().profile().height(), 1.0e-8);
+        blocks.put(origin.below(), hull);
+        assertSame(next.get(marker), HullAssembly.worldFairings(blocks, origin, attached, material, styles, next).get(marker));
+    }
+
+    @Test
+    public void worldUsesSuppliedMaterialsAndStylesAndReportsErrorsAtTheCorrectBase() {
+        var blocks = deck();
+        var marker = BlockPos.ZERO.above();
+        blocks.put(marker, base);
+        blocks.put(marker.above(), Blocks.IRON_BLOCK.defaultBlockState());
+        var material = new ShellMaterial(17, 0, 830, 0, 0, Double.POSITIVE_INFINITY);
+        var styles = new NoseConeStyles.Settings(Map.of(NoseConeBlock.Style.OGIVE,
+                new NoseConeStyles.Values(2.5, 0.67)), 5, 0);
+        var initial = HullAssembly.worldFairings(blocks, marker, HullAssembly.AttachedParts.EMPTY, material, styles, Map.of());
+        var shell = initial.get(marker).shell();
+        assertEquals(830, shell.heatResistance(), 0);
+        assertEquals(0.67, shell.dragCoefficient(), 0);
+        assertEquals(8.75, shell.profile().rings().getLast().y(), 1.0e-8);
+        blocks.put(marker.east(), base.setValue(BlockStateProperties.FACING, Direction.NORTH));
+        var next = HullAssembly.worldFairings(blocks, marker, HullAssembly.AttachedParts.EMPTY, material, styles, initial);
+        assertSame(initial.get(marker), next.get(marker));
+        assertNull(next.get(marker.east()).shell());
+        assertEquals(layout(blocks, marker, true).diagnostics().getFirst().message(), next.get(marker.east()).error());
     }
 
     @Test
@@ -152,6 +243,7 @@ public class HullFairingsTest {
 
         var diagnostic = layout(blocks, BlockPos.ZERO, true).diagnostics().getFirst();
         assertEquals("hull_envelope_below", key(diagnostic));
+        assertWorldError(blocks, id, diagnostic);
         assertEquals(List.of(low), diagnostic.cells());
         assertEquals(new AssemblyDiagnostic.Frame(new BlockPos(0, 2, 0), new BlockPos(4, 2, 1)), diagnostic.frame());
     }
@@ -173,6 +265,7 @@ public class HullFairingsTest {
         var result = layout(blocks, BlockPos.ZERO, true);
         var diagnostic = result.diagnostics().getFirst();
         assertEquals("hull_envelope_lift", key(diagnostic));
+        assertWorldError(blocks, id, diagnostic);
         assertNotNull(diagnostic.ghost());
         assertEquals(Vec3.atBottomCenterOf(id.above()), diagnostic.ghost().axis());
         var blockingLayer = cargo.keySet().stream().filter(cell -> cell.getY() == 2 && !cell.equals(id.above()))
@@ -205,6 +298,7 @@ public class HullFairingsTest {
         var layout = layout(blocks, BlockPos.ZERO, true);
         var diagnostic = layout.diagnostics().getFirst();
         assertEquals("hull_envelope_same_section", key(diagnostic));
+        assertWorldError(blocks, id, diagnostic);
         assertEquals(List.of(new CutFace(id, Direction.UP)), diagnostic.faces());
         assertEquals(path, diagnostic.cells());
         assertEquals(1, layout.diagnostics().size());
@@ -230,6 +324,7 @@ public class HullFairingsTest {
         }
         var diagnostic = layout(blocks, BlockPos.ZERO, true).diagnostics().getFirst();
         assertEquals("hull_envelope_bypass", key(diagnostic));
+        assertWorldError(blocks, BlockPos.ZERO.above(), diagnostic);
         assertTrue(diagnostic.cells().isEmpty());
         assertEquals(Set.of(new BlockPos(2, 1, 0), new BlockPos(2, 0, 0)), diagnostic.faces().stream()
                 .map(face -> face.normal() == Direction.UP ? face.block() : face.block().below())
@@ -323,6 +418,13 @@ public class HullFairingsTest {
         assertEquals("hull_envelope_lift", key(diagnostic));
         assertNotNull(diagnostic.ghost());
         assertEquals(result.diagnostics().getFirst().cells(), diagnostic.cells());
+    }
+
+    private static void assertWorldError(Map<BlockPos, BlockState> blocks, BlockPos marker, AssemblyDiagnostic diagnostic) {
+        var world = HullAssembly.worldFairings(blocks, marker, HullAssembly.AttachedParts.EMPTY,
+                ShellMaterial.get(ShellMaterial.Kind.FAIRING), NoseConeStyles.server(), Map.of());
+        assertNull(world.get(marker).shell());
+        assertEquals(diagnostic.message(), world.get(marker).error());
     }
 
     private static String key(AssemblyDiagnostic diagnostic) {

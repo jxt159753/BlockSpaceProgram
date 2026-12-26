@@ -6,6 +6,7 @@ import io.github.jxt159753.blockspaceprogram.part.NoseConeStyles.Settings;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeStyles.Values;
 import java.util.EnumMap;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
@@ -36,14 +37,38 @@ public record NoseConeStyleNetworking(Settings settings) implements CustomPacket
     });
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").optional().playToClient(TYPE, CODEC,
-                (payload, context) -> NoseConeStyles.setClient(payload.settings()));
+        var registrar = event.registrar("1").optional();
+        registrar.playToClient(TYPE, CODEC, (payload, context) -> NoseConeStyles.setClient(payload.settings()));
+        registrar.playToClient(FairingMaterial.TYPE, FairingMaterial.CODEC,
+                (payload, context) -> NoseConeStyles.setClientFairing(payload.surfaceDensity(), payload.heatResistance()));
     }
 
     public static void sync(OnDatapackSyncEvent event) {
         var payload = new NoseConeStyleNetworking(NoseConeStyles.server());
-        event.getRelevantPlayers().filter(player -> NetworkRegistry.hasChannel(player.connection, TYPE.id()))
-                .forEach(player -> PacketDistributor.sendToPlayer(player, payload));
+        var material = ShellMaterial.get(ShellMaterial.Kind.FAIRING);
+        var fairing = new FairingMaterial(material.surfaceDensity(), material.heatResistance());
+        event.getRelevantPlayers().forEach(player -> {
+            if (NetworkRegistry.hasChannel(player.connection, TYPE.id())) {
+                PacketDistributor.sendToPlayer(player, payload);
+            }
+            if (NetworkRegistry.hasChannel(player.connection, FairingMaterial.TYPE.id())) {
+                PacketDistributor.sendToPlayer(player, fairing);
+            }
+        });
+    }
+
+    // Keep the fixed nose_cone_styles payload readable by older clients.
+    private record FairingMaterial(double surfaceDensity, double heatResistance) implements CustomPacketPayload {
+        private static final Type<FairingMaterial> TYPE = new Type<>(
+                ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "fairing_material"));
+        private static final StreamCodec<FriendlyByteBuf, FairingMaterial> CODEC = StreamCodec.composite(
+                ByteBufCodecs.DOUBLE, FairingMaterial::surfaceDensity, ByteBufCodecs.DOUBLE, FairingMaterial::heatResistance,
+                FairingMaterial::new);
+
+        @Override
+        public Type<FairingMaterial> type() {
+            return TYPE;
+        }
     }
 
     @Override

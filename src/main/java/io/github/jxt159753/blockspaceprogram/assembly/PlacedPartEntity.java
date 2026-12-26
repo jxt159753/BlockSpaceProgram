@@ -5,7 +5,12 @@ import com.mojang.math.OctahedralGroup;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Function;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -31,6 +36,8 @@ public final class PlacedPartEntity extends Entity {
             SynchedEntityData.defineId(PlacedPartEntity.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<CompoundTag> GROUP =
             SynchedEntityData.defineId(PlacedPartEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    private int placementRevision;
+    private @Nullable WorldAssembly.Group syncedGraph;
 
     public PlacedPartEntity(EntityType<? extends PlacedPartEntity> type, Level level) {
         super(type, level);
@@ -71,14 +78,62 @@ public final class PlacedPartEntity extends Entity {
     }
 
     public void setGroupInfo(int size, int[] markers) {
+        setGroupInfo(size, markers, null);
+    }
+
+    void setGroupInfo(int size, int[] markers, @Nullable WorldAssembly.Group group) {
         var tag = new CompoundTag();
         tag.putInt("Size", size);
         tag.putIntArray("Markers", markers);
+        if (size > 1 && group != null) {
+            // Older peers read only Size and Markers. Send the bounded graph once, without the part stacks.
+            var leader = group.members().getFirst().id();
+            if (getUUID().equals(leader)) {
+                tag.put("Graph", WorldAssembly.Group.CODEC.encodeStart(NbtOps.INSTANCE, group).getOrThrow());
+            } else {
+                tag.putUUID("Leader", leader);
+            }
+        }
         entityData.set(GROUP, tag);
     }
 
     public int groupSize() {
         return Math.max(1, entityData.get(GROUP).getInt("Size"));
+    }
+
+    public int placementRevision() {
+        return placementRevision;
+    }
+
+    UUID groupLeader() {
+        var tag = entityData.get(GROUP);
+        return tag.hasUUID("Leader") ? tag.getUUID("Leader") : getUUID();
+    }
+
+    @Nullable WorldAssembly.Group syncedGroup(Function<UUID, PlacedPartEntity> lookup) {
+        if (groupSize() == 1) {
+            return new WorldAssembly.Group(List.of(WorldAssembly.Member.placed(this)), List.of(), 1);
+        }
+        var leader = lookup.apply(groupLeader());
+        var group = leader == null ? null : leader.syncedGraph;
+        return group != null && group.members().size() == groupSize() && group.indexOf(getUUID()) >= 0 ? group : null;
+    }
+
+    static @Nullable WorldAssembly.Group readGraph(CompoundTag tag, UUID leader) {
+        if (!tag.contains("Graph", Tag.TAG_COMPOUND)) {
+            return null;
+        }
+        var graph = tag.getCompound("Graph");
+        int size = tag.getInt("Size");
+        var links = graph.getList("links", Tag.TAG_COMPOUND);
+        if (size < 2 || size > ShipDesign.MAX_PARTS || graph.getList("members", Tag.TAG_COMPOUND).size() != size
+                || links.size() != size - 1 || links.stream().anyMatch(entry -> ((CompoundTag) entry).contains("cut_faces"))) {
+            LOGGER.warn("Invalid placed part graph for {}", leader);
+            return null;
+        }
+        var decoded = WorldAssembly.Group.CODEC.parse(NbtOps.INSTANCE, graph);
+        decoded.error().ifPresent(error -> LOGGER.warn("Invalid placed part graph for {}: {}", leader, error.message()));
+        return decoded.result().filter(group -> group.members().getFirst().id().equals(leader)).orElse(null);
     }
 
     public boolean isMarkerOccupied(int marker) {
@@ -99,6 +154,12 @@ public final class PlacedPartEntity extends Entity {
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
+        if (PART_STACK.equals(key) || ROTATION.equals(key) || GROUP.equals(key)) {
+            placementRevision++;
+        }
+        if (GROUP.equals(key) && level().isClientSide) {
+            syncedGraph = readGraph(entityData.get(GROUP), getUUID());
+        }
         if (PART_STACK.equals(key) || ROTATION.equals(key)) {
             reapplyPosition();
         }

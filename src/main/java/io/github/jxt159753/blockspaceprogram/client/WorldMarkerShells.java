@@ -1,12 +1,5 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexBuffer;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import com.mojang.blaze3d.vertex.VertexFormatElement;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout;
 import io.github.jxt159753.blockspaceprogram.part.HeatShieldBlock;
@@ -25,12 +18,9 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import net.minecraft.client.Camera;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -38,8 +28,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Matrix4f;
-import org.lwjgl.opengl.GL30;
 
 /** Keeps fitted world noses and heat shields and shares a GPU mesh between instances of the same shape and paint. */
 final class WorldMarkerShells implements AutoCloseable {
@@ -51,8 +39,6 @@ final class WorldMarkerShells implements AutoCloseable {
     private final Long2ObjectMap<Instance> instances = new Long2ObjectOpenHashMap<>();
     private final LongLinkedOpenHashSet pending = new LongLinkedOpenHashSet();
     private final Map<MeshKey, Mesh> meshes = new HashMap<>();
-    private final Matrix4f view = new Matrix4f();
-    private final Matrix4f localView = new Matrix4f();
     private @Nullable NoseConeStyles.Settings settings;
     private boolean fullNoses;
     private boolean fullShields;
@@ -164,56 +150,16 @@ final class WorldMarkerShells implements AutoCloseable {
         return instance == null ? Set.of(pos) : instance.cells();
     }
 
-    void draw(PoseStack poses, Camera camera, Frustum frustum, boolean shadow) {
-        if (instances.isEmpty()) {
-            return;
-        }
-        var type = Sheets.cutoutBlockSheet();
-        type.setupRenderState();
-        var shader = RenderSystem.getShader();
-        Mesh bound = null;
-        int previousLight = -1;
-        try {
-            if (shader == null) {
-                return;
-            }
-            var eye = camera.getPosition();
-            view.set(RenderSystem.getModelViewMatrix()).mul(poses.last().pose());
-            shader.setDefaultUniforms(VertexFormat.Mode.QUADS, view, RenderSystem.getProjectionMatrix(),
-                    Minecraft.getInstance().getWindow());
-            shader.apply();
-            for (var instance : instances.values()) {
-                if (!frustum.isVisible(instance.bounds)) {
-                    continue;
-                }
-                var origin = instance.origin;
-                localView.set(view).translate((float) (origin.x - eye.x), (float) (origin.y - eye.y),
-                        (float) (origin.z - eye.z));
-                if (shader.MODEL_VIEW_MATRIX != null) {
-                    shader.MODEL_VIEW_MATRIX.set(localView);
-                    shader.MODEL_VIEW_MATRIX.upload();
-                }
+    boolean hasInstances() {
+        return !instances.isEmpty();
+    }
+
+    void draw(WorldShellMesh.Batch batch, Frustum frustum, boolean shadow) {
+        for (var instance : instances.values()) {
+            if (frustum.isVisible(instance.bounds)) {
                 int light = shadow ? LightTexture.FULL_BRIGHT : instance.light(level);
-                var mesh = instance.mesh;
-                if (bound != mesh) {
-                    mesh.buffer.bind();
-                    bound = mesh;
-                }
-                if (previousLight != light) {
-                    GL30.glVertexAttribI2i(mesh.lightAttribute, light & 0xFFFF, light >>> 16);
-                    previousLight = light;
-                }
-                mesh.buffer.draw();
+                batch.draw(instance.mesh.buffer, instance.origin, light);
             }
-        } finally {
-            VertexBuffer.unbind();
-            if (bound != null) {
-                GL30.glVertexAttribI2i(bound.lightAttribute, 0, 0);
-            }
-            if (shader != null) {
-                shader.clear();
-            }
-            type.clearRenderState();
         }
     }
 
@@ -222,38 +168,20 @@ final class WorldMarkerShells implements AutoCloseable {
     private static final class Mesh {
         private final MeshKey key;
         private final RevolvedProfile profile;
-        private final VertexBuffer buffer;
-        private final int lightAttribute;
+        private final WorldShellMesh buffer;
         private int references;
 
         private Mesh(MeshKey key) {
             this.key = key;
-            try (var storage = new ByteBufferBuilder(4096)) {
-                var vertices = new BufferBuilder(storage, VertexFormat.Mode.QUADS, Sheets.cutoutBlockSheet().format());
-                if (key.state().getBlock() instanceof HeatShieldBlock) {
-                    profile = key.plate() ? HeatShieldProfile.plate() : HeatShieldProfile.create(key.diameter());
-                    ShellMesh.bakeHeatShield(profile, vertices);
-                } else {
-                    var appearance = NoseConeBlock.appearance(key.state());
-                    var control = NoseConeProfile.control(key.diameter(), key.height() / key.diameter());
-                    profile = appearance.style().silhouette().tessellate(control);
-                    NoseConeMesh.bake(appearance, profile, ShellMesh.sprite("nose_cone_skin"), vertices);
-                }
-                try (var data = vertices.buildOrThrow()) {
-                    lightAttribute = data.drawState().format().getElements().indexOf(VertexFormatElement.UV2);
-                    buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
-                    buffer.bind();
-                    try {
-                        buffer.upload(data);
-                        // Light changes independently of the mesh. Set UV2 once for the whole draw.
-                        GL30.glDisableVertexAttribArray(lightAttribute);
-                    } catch (RuntimeException error) {
-                        buffer.close();
-                        throw error;
-                    } finally {
-                        VertexBuffer.unbind();
-                    }
-                }
+            if (key.state().getBlock() instanceof HeatShieldBlock) {
+                profile = key.plate() ? HeatShieldProfile.plate() : HeatShieldProfile.create(key.diameter());
+                buffer = new WorldShellMesh(vertices -> ShellMesh.bakeHeatShield(profile, vertices));
+            } else {
+                var appearance = NoseConeBlock.appearance(key.state());
+                var control = NoseConeProfile.control(key.diameter(), key.height() / key.diameter());
+                profile = appearance.style().silhouette().tessellate(control);
+                buffer = new WorldShellMesh(vertices ->
+                        NoseConeMesh.bake(appearance, profile, ShellMesh.sprite("nose_cone_skin"), vertices));
             }
         }
     }

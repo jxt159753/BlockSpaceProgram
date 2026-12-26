@@ -9,6 +9,7 @@ import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Quad;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedProfile.Vertex;
 import io.github.jxt159753.blockspaceprogram.part.RevolvedShell;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial.Kind;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -30,8 +31,7 @@ final class ShellMesh {
     static void bake(RevolvedShell shell, VertexConsumer vertices) {
         switch (shell.kind()) {
             case INTERSTAGE -> SmoothTankMesh.bakeInterstage(shell, vertices);
-            case FAIRING -> bakeShell(shell, sprite("fairing_shell"), vertices);
-            case TANK -> bakeShell(shell, sprite("fuel_tank_paint"), vertices);
+            case FAIRING, TANK -> bakeShell(shell, shell.mesh(), vertices);
             case HEAT_SHIELD -> bakeHeatShield(shell.profile(), vertices);
             case NOSE_CONE -> NoseConeMesh.bake(shell, sprite("nose_cone_skin"), vertices);
         }
@@ -71,8 +71,8 @@ final class ShellMesh {
         }
     }
 
-    private static void bakeShell(RevolvedShell shell, TextureAtlasSprite sprite, VertexConsumer vertices) {
-        var mesh = shell.mesh();
+    static void bakeShell(RevolvedShell shell, List<Quad> mesh, VertexConsumer vertices) {
+        var sprite = sprite(shell.kind() == Kind.FAIRING ? "fairing_shell" : "fuel_tank_paint");
         boolean open = shell.kind() != Kind.TANK;
         double bottom = shell.profile().rings().getFirst().y();
         double top = shell.profile().rings().getLast().y();

@@ -297,7 +297,7 @@ public final class WorldPartPlacement {
         return BlockPos.betweenClosed(minBlock(box), maxBlock(box));
     }
 
-    static Set<PlacedPartEntity> nearbyParts(ServerLevel level, AABB bounds, WorldWrapping.XAxis wrapping) {
+    static Set<PlacedPartEntity> nearbyParts(Level level, AABB bounds, WorldWrapping.XAxis wrapping) {
         var center = bounds.getCenter();
         // Include origins outside the queried cells, since a part's position is at a corner.
         var query = bounds.move(wrapping.fold(center).subtract(center)).inflate(Part.MAX_EXTENT);

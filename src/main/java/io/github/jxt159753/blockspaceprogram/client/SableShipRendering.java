@@ -15,11 +15,8 @@ import java.util.List;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -133,13 +130,7 @@ final class SableShipRendering {
         // Sable attenuates sky light at the shared entity probe, which can sit inside the hull.
         var local = sampleBounds ? node.bounds().getCenter() : node.point(part.modelSize().scale(0.5));
         var world = world(ship, index, partialTick, local);
-        return partLight(ship.level(), BlockPos.containing(world), light);
-    }
-
-    static int partLight(Level level, BlockPos position, int light) {
-        int worldLight = LevelRenderer.getLightColor(level, position);
-        return LightTexture.pack(Math.max(LightTexture.block(light), LightTexture.block(worldLight)),
-                LightTexture.sky(worldLight));
+        return PartRenderingClient.partLight(ship.level(), BlockPos.containing(world), light);
     }
 
     static @Nullable HandoffMotion.Pose handoffPose(AssembledShipEntity ship, float partialTick) {
