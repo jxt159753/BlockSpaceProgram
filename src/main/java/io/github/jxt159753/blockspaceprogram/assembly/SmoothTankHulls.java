@@ -6,6 +6,7 @@ import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock.Shape;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
+import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
 import io.github.jxt159753.blockspaceprogram.part.SmoothTankLayout;
 import io.github.jxt159753.blockspaceprogram.part.SmoothTankLayout.Cell;
 import io.github.jxt159753.blockspaceprogram.part.SmoothTankLayout.Problem;
@@ -21,6 +22,7 @@ import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -108,8 +110,9 @@ public final class SmoothTankHulls {
         blocks.accept((pos, state) -> {
             if (FuelTankBlock.isSmooth(FuelTankBlock.visibleState(state))) {
                 var cell = new Cell(pos.getX(), pos.getY(), pos.getZ());
+                var cut = PartConnectorBlock.separationNormal(state);
                 tanks.put(cell, new Tank(state.getValue(FuelTankBlock.COLOR).getTextureDiffuseColor(),
-                        FuelTankBlock.isVertical(state)));
+                        FuelTankBlock.isVertical(state), cut == Direction.DOWN, cut == Direction.UP));
             }
         });
         return SmoothTankLayout.find(tanks);

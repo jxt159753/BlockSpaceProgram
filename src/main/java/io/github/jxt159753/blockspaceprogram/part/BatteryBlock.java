@@ -8,7 +8,7 @@ import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 
-/** The painted meter faces the player when the battery is placed. */
+/** The exposed cells face the player when the battery is placed. */
 public final class BatteryBlock extends HorizontalDirectionalBlock {
     private static final MapCodec<BatteryBlock> CODEC = simpleCodec(BatteryBlock::new);
 

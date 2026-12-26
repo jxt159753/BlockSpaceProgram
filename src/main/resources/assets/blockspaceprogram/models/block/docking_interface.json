@@ -1,12 +1,7 @@
 {
-  "parent": "minecraft:block/cube",
+  "parent": "blockspaceprogram:block/connector",
   "textures": {
-    "particle": "blockspaceprogram:block/docking_interface_side",
-    "north": "blockspaceprogram:block/docking_interface_front",
-    "east": "blockspaceprogram:block/docking_interface_side",
-    "south": "blockspaceprogram:block/docking_interface_side",
-    "west": "blockspaceprogram:block/docking_interface_side",
-    "up": "blockspaceprogram:block/docking_interface_side",
-    "down": "blockspaceprogram:block/docking_interface_side"
+    "front": "blockspaceprogram:block/docking_interface_front",
+    "side": "blockspaceprogram:block/docking_interface_side"
   }
 }

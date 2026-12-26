@@ -472,15 +472,36 @@ def write_modular_pieces(prefix, mesh, size):
     return positions, vertices
 
 
+def single_chamber():
+    """Injector plate, cooling jacket and recessed outlet sized to the modular bell."""
+    chamber = Mesh(.5, .5)
+    chamber.disk(1, .4, 16, "steel", up=True)
+    # The taper and jacket share rings to avoid coincident end caps.
+    y, radius = 1, .4
+    for bottom, lower, material in [
+        (.9, .4, "alloy"), (.81, .32, "steel"), (.74, .32, "brass"),
+        (.7, .29, "graphite"), (.31, .29, "copper"), (.26, .29, "brass"),
+        (.13, .192, "steel"), (0, .192, "alloy")
+    ]:
+        slope = (lower - radius) / (y - bottom)
+        chamber.join(chamber.ring(y, radius, slope, 0, 16), chamber.ring(bottom, lower, slope, 1, 16), material)
+        y, radius = bottom, lower
+    chamber.lip(0, .17, .192, 16, "rim")
+    chamber.join(chamber.ring(.13, .17, 0, 0, 16, True), chamber.ring(0, .17, 0, 1, 16, True),
+                 "throat", reverse=True)
+    chamber.disk(.13, .17, 16, "soot", up=False)
+    for sign in (-1, 1):
+        chamber.pipe([(.5 + sign * r, h, .5) for r, h in ((.33, .91), (.4, .78), (.4, .38), (.26, .295))],
+                     .042, "cooling_tubes", tip_material="alloy")
+    return chamber
+
+
 def generate_modular(library):
     models = ASSETS / "models"
     write_text(models / "block/engine_bells/engine_bells.mtl", library)
-    chamber = Mesh(.5, .5)
-    chamber.cylinder(1, .84, .40, 16, "steel")
-    chamber.cylinder(.84, .21, .27, 16, "copper")
-    chamber.cylinder(.21, 0, .192, 16, "steel")
     obj = "block/engine_bells/chamber"
-    chamber.write(models / (obj + ".obj"), (1, 1, 1))
+    positions, vertices = single_chamber().write(models / (obj + ".obj"), (1, 1, 1))
+    print(f"chamber: {positions} positions, {vertices} baked vertices")
     write_model("block/combustion_chamber", obj, parent="minecraft:block/block", ambientocclusion=False)
 
     for size, angle in ((1, 30), (2, 57), (3, 70)):

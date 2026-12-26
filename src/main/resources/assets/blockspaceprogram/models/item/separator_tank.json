@@ -5,7 +5,8 @@
     "paint": "blockspaceprogram:block/fuel_tank_paint",
     "band": "blockspaceprogram:block/fuel_tank_band",
     "cap": "blockspaceprogram:block/fuel_tank_cap",
-    "marked_paint": "blockspaceprogram:block/fuel_tank_marked_paint"
+    "marked_cap": "blockspaceprogram:block/fuel_tank_marked_cap",
+    "clamp": "blockspaceprogram:block/fuel_tank_clamp"
   },
   "elements": [
     {
@@ -50,16 +51,16 @@
       ],
       "faces": {
         "north": {
-          "texture": "#marked_paint"
+          "texture": "#paint"
         },
         "east": {
-          "texture": "#marked_paint"
+          "texture": "#paint"
         },
         "south": {
-          "texture": "#marked_paint"
+          "texture": "#paint"
         },
         "west": {
-          "texture": "#marked_paint"
+          "texture": "#paint"
         }
       }
     },
@@ -76,19 +77,19 @@
       ],
       "faces": {
         "north": {
-          "texture": "#band"
+          "texture": "#clamp"
         },
         "east": {
-          "texture": "#band"
+          "texture": "#clamp"
         },
         "south": {
-          "texture": "#band"
+          "texture": "#clamp"
         },
         "west": {
-          "texture": "#band"
+          "texture": "#clamp"
         },
         "up": {
-          "texture": "#cap"
+          "texture": "#marked_cap"
         }
       }
     }

@@ -17,6 +17,22 @@ import org.junit.Test;
 
 public class SmoothTankLayoutTest {
     @Test
+    public void bothEndsKeepTheirOwnClampsEvenWhenTheMarkerIsNotThePaintSource() {
+        var blocks = new HashMap<Cell, Tank>();
+        fill(blocks, 0, 0, 0, 3, 3, 0);
+        fill(blocks, 0, 1, 0, 3, 3, 0);
+        blocks.put(new Cell(1, 0, 1), new Tank(3, true, true, false));
+        blocks.put(new Cell(2, 1, 1), new Tank(4, true, false, true));
+        var shell = SmoothTankLayout.find(blocks).shells().getFirst();
+        assertTrue(shell.layers().getFirst().bottomClamp());
+        assertFalse(shell.layers().getFirst().topClamp());
+        assertFalse(shell.layers().getLast().bottomClamp());
+        assertTrue(shell.layers().getLast().topClamp());
+        assertEquals(0, shell.layers().getLast().color());
+        assertEquals(List.of(), shell.seams());
+    }
+
+    @Test
     public void sixLayersShareTwoRingsAndOnlyTwoColorSeams() {
         var blocks = new HashMap<Cell, Tank>();
         for (int y = -3; y < 3; y++) {

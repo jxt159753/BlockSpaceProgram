@@ -1,3 +1,6 @@
 {
-  "parent": "blockspaceprogram:block/nozzle_segment_item"
+  "parent": "blockspaceprogram:block/nozzle_segment_item",
+  "display": {
+    "gui": {"rotation": [-33, 149, 0], "scale": [0.63, 0.63, 0.63]}
+  }
 }

@@ -64,7 +64,15 @@ public final class SmoothTankLayout {
                     && isOutline(component, minX, maxX, minZ, maxZ);
             if (square && (hollow || component.size() == (long) size * size)) {
                 int color = tanks.get(new Cell(minX, start.y(), minZ)).color();
-                var layer = new Layer(minX, start.y(), minZ, size, color, hollow);
+                // The hull partition propagates a single marked face across the whole cut.
+                boolean bottomClamp = false;
+                boolean topClamp = false;
+                for (var cell : component) {
+                    var tank = tanks.get(cell);
+                    bottomClamp |= tank.bottomClamp();
+                    topClamp |= tank.topClamp();
+                }
+                var layer = new Layer(minX, start.y(), minZ, size, color, hollow, bottomClamp, topClamp);
                 layers.add(layer);
                 component.forEach(cell -> layerAt.put(cell, layer));
             } else {
@@ -200,7 +208,11 @@ public final class SmoothTankLayout {
 
     public record Cell(int x, int y, int z) {}
 
-    public record Tank(int color, boolean vertical) {}
+    public record Tank(int color, boolean vertical, boolean bottomClamp, boolean topClamp) {
+        public Tank(int color, boolean vertical) {
+            this(color, vertical, false, false);
+        }
+    }
 
     public enum Problem { HORIZONTAL, NOT_SQUARE, OFF_AXIS_ABOVE, OFF_AXIS_BELOW }
 
@@ -216,7 +228,12 @@ public final class SmoothTankLayout {
         }
     }
 
-    public record Layer(int minX, int y, int minZ, int size, int color, boolean hollow) {
+    public record Layer(int minX, int y, int minZ, int size, int color, boolean hollow,
+            boolean bottomClamp, boolean topClamp) {
+        public Layer(int minX, int y, int minZ, int size, int color, boolean hollow) {
+            this(minX, y, minZ, size, color, hollow, false, false);
+        }
+
         public Axis axis() {
             return new Axis(2 * minX + size, 2 * minZ + size);
         }
