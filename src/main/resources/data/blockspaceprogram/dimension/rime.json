@@ -1,0 +1,11 @@
+{
+  "type": "blockspaceprogram:rime",
+  "generator": {
+    "type": "minecraft:noise",
+    "settings": "blockspaceprogram:rime",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "blockspaceprogram:rime"
+    }
+  }
+}

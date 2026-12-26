@@ -411,6 +411,8 @@ public class OrbitalSavedDataTest {
         assertEquals(expected, data.ship(expected.id()));
         assertEquals(OrbitalSystem.LEGACY_MOON_ORBIT, data.starSystem().orbits().get(OrbitalSystem.MOON));
         assertEquals(OrbitalSystem.STAR, data.system().body(OrbitalSystem.MOTHER_PLANET).orbit().center());
+        assertEquals(OrbitalSystem.STAR, data.system().body(OrbitalSystem.RIME).orbit().center());
+        assertEquals(OrbitalSystem.STAR, data.system().body(OrbitalSystem.CINDER).orbit().center());
         var saved = data.save(new CompoundTag(), REGISTRIES);
         assertFalse(saved.getCompound("star_system").contains("moon_orbit"));
         var restarted = FACTORY.deserializer().apply(saved, REGISTRIES);

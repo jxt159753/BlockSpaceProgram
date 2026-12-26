@@ -9,12 +9,14 @@
 | 标识 | 半径（m） | 引力参数 μ（m³/s²） | 父天体 |
 | --- | ---: | ---: | --- |
 | `blockspaceprogram:star` | 462,000 | 6.65 × 10¹⁴ | 无 |
+| `blockspaceprogram:cinder` | 45,000 | 1.458 × 10¹⁰ | `blockspaceprogram:star` |
 | `minecraft:overworld` | 60,000 | 3.528 × 10¹⁰ | `blockspaceprogram:star` |
+| `blockspaceprogram:rime` | 32,000 | 3.584 × 10⁹ | `blockspaceprogram:star` |
 | `blockspaceprogram:moon` | 12,000 | 2.304 × 10⁸ | `minecraft:overworld` |
 
 恒星没有地表维度。按轨道数据传播的飞船进入恒星半径时触发来源为 `STAR` 的删除事件。默认母星轨道半长轴为 77,000 km，公转周期约 164,629 s，影响球半径约 1,501 km。母星海拔 10 km 的圆轨道上，沿速度方向增加约 333 m/s 即可飞出母星影响球。 [恒星 #662](https://github.com/jxt159753/BlockSpaceProgram/issues/662) · [飞船删除事件](flight-kubejs.md#飞船删除事件)
 
-新存档首次启动时生成母星和卫星轨道。间距档位仅改变卫星半长轴的抽样范围。下表的霍曼时间以母星海拔 10 km 的圆轨道为起点，按卫星半长轴对应的圆轨道估算，取整到分钟。 [星球尺度 #4](https://github.com/jxt159753/BlockSpaceProgram/issues/4) · [天体系统 #53](https://github.com/jxt159753/BlockSpaceProgram/issues/53)
+新存档首次启动时生成三颗行星和卫星的轨道。间距档位仅改变卫星半长轴的抽样范围。下表的霍曼时间以母星海拔 10 km 的圆轨道为起点，按卫星半长轴对应的圆轨道估算，取整到分钟。 [星球尺度 #4](https://github.com/jxt159753/BlockSpaceProgram/issues/4) · [天体系统 #53](https://github.com/jxt159753/BlockSpaceProgram/issues/53)
 
 | `orbit_spacing` | 卫星半长轴（km） | 霍曼转移（分钟） |
 | --- | ---: | ---: |
@@ -33,7 +35,7 @@ orbit_shape = "regular"
 seed = ""
 ```
 
-种子留空时由世界种子和固定盐值派生。填入带引号的有符号 64 位十进制整数可以覆盖派生种子。存档保存实际种子、档位、形状和各天体的轨道根数。重启时用这些设置补生成新天体的轨道。旧存档首次加入恒星时，补生成母星轨道，保留卫星和在轨飞船已有的轨道。
+种子留空时由世界种子和固定盐值派生。填入带引号的有符号 64 位十进制整数可以覆盖派生种子。存档保存实际种子、档位、形状和各天体的轨道根数。重启时用这些设置补生成新天体的轨道。打开 0.4.4 存档时，补生成母星、霜棱和烁岩的轨道，保留卫星和在轨飞船已有的轨道。 [行星参数和参考飞船](celestial-bodies.md#霜棱和烁岩)
 
 已有世界首次安装本模组时使用 M3 月轨，记为 `medium`、`regular` 和种子 0。半长轴为 360 km，历元平近点角为 0，转移时间约 27.79 分钟。
 

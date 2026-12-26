@@ -44,7 +44,7 @@
 - 天体文件的可选对象 `star` 标记恒星，字段为 `color` 和 `brightness`。恒星没有维度，不能着陆。自带的恒星 `blockspaceprogram:star` 是根天体，半径 462 km，引力参数 6.65 × 10¹⁴ m³/s²。母星绕它公转，半长轴 77,000 km，引力范围约 1,501 km。按轨道数据传播的飞船进入恒星半径时移除，`ShipRemoveEvent` 的来源为 `STAR`。
 - 母星的平均太阳日保持 1,200 s，惯性自转周期为 1,200 × T ÷ (T + 1,200)，T 为公转周期。生成轨道时设定本初子午线，使历元时的平黄经与原版 `dayTime` 对齐。`dayTime` 照常每刻加 1，天空中的太阳按恒星的真实方向画。
 - 天空、地图、太阳圆盘和太阳能板的阳光方向都由恒星的位置计算，先减去参考点的位置再转成浮点数。太阳能板的光强见[电力](propulsion.md#电力)。
-- **已决定，待实现**（#456、#664）。本模组自带两颗行星，霜棱 `blockspaceprogram:rime` 和烁岩 `blockspaceprogram:cinder`。行星上不放矿。
+- 霜棱 `blockspaceprogram:rime` 和烁岩 `blockspaceprogram:cinder` 与母星一样绕恒星公转。两颗行星各有独立维度和维度类型。行星上不放矿（#456、#664）。 [天体参数](../celestial-bodies.md)
 
 ## 天体材料
 
