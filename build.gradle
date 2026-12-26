@@ -189,3 +189,7 @@ if (providers.gradleProperty('fuelTransfer').isPresent()) {
 if (providers.gradleProperty('ascentHitches').isPresent()) {
     apply from: 'experiments/ascent-hitches/ascent-hitches.gradle'
 }
+
+if (providers.gradleProperty('flightComputer').isPresent()) {
+    apply from: 'experiments/flight-computer/flight-computer.gradle'
+}

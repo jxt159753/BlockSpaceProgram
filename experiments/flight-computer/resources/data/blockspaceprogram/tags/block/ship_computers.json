@@ -1,0 +1,6 @@
+{
+  "values": [
+    { "id": "computercraft:computer_normal", "required": false },
+    { "id": "computercraft:computer_advanced", "required": false }
+  ]
+}
