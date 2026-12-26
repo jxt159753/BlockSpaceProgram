@@ -138,10 +138,9 @@ final class SableShipBuilds {
                 }
             } catch (RuntimeException error) {
                 LOGGER.warn("Failed to construct ship {}", job.ship.getUUID(), error);
+                // A construction failure is not proof of a corrupt snapshot. In particular,
+                // discarding a partially bound entity would also destroy its saved Sable plots.
                 job.cancel();
-                // A failed restore is invalid save data. In contrast, an ordinary stop or chunk
-                // unload must preserve the original entity and its saved plot for the next load.
-                if (job.existing != null && !job.ship.isRemoved()) job.ship.discard();
             }
         }
     }
@@ -219,6 +218,8 @@ final class SableShipBuilds {
             if (complete) {
                 readyTick = ship.getServer().getTickCount();
                 if (completed != null) completed.accept(this);
+                // A restore is committed only after binding and attaching to the saved entity.
+                if (existing != null) finish();
             }
         }
 
@@ -233,16 +234,19 @@ final class SableShipBuilds {
             if (!ready() || finished || !valid.getAsBoolean()) throw new IllegalStateException("Stale ship construction");
             var joints = construction.finish(origin, rotation);
             var flight = new SableShipFlight(ship, joints, state, state.layout(), existing != null);
-            finished = true;
-            remove();
+            if (existing == null) finish();
             LOGGER.debug("Constructed {} blocks={} {}", ship.getUUID(), state.layout().hullBlockCount(), timings());
             return flight;
         }
 
-        void cancel() {
-            if (finished) return;
+        private void finish() {
             finished = true;
             remove();
+        }
+
+        void cancel() {
+            if (finished) return;
+            finish();
             try {
                 if (construction != null) construction.cancel();
             } finally {

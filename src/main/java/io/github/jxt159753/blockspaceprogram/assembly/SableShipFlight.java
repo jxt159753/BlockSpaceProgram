@@ -637,8 +637,7 @@ public final class SableShipFlight implements ShipFlightControl {
                     var velocity = now.velocity().add(now.angularVelocity().cross(shift));
                     flight.setMotion(new Motion(flight.motion().center(), velocity, now.orientation(), now.angularVelocity()));
                     flight.selectAttitudeMode(AttitudeMode.HOLD);
-                    ship.bindFlight(flight);
-                    flight.attach();
+                    ship.bindRestoredFlight(flight);
                 }, release);
     }
 

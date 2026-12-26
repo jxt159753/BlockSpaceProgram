@@ -648,6 +648,23 @@ public final class AssembledShipEntity extends Entity {
         return savedJoints;
     }
 
+    void bindRestoredFlight(SableShipFlight restored) {
+        var joints = savedJoints;
+        var propellant = savedPropellant;
+        try {
+            bindFlight(restored);
+            restored.attach();
+        } catch (RuntimeException error) {
+            // Keep the original snapshot serializable for the next load. Detach only the
+            // runtime registration, leaving ownership of the saved plots with this entity.
+            flight = null;
+            savedJoints = joints;
+            savedPropellant = propellant;
+            restored.detach();
+            throw error;
+        }
+    }
+
     public int rigidSegment(int node) {
         if (node < 0 || entityData.get(JOINT_PLOTS).isEmpty()) return 0;
         if (rigidSegments == null) {
@@ -1672,8 +1689,7 @@ public final class AssembledShipEntity extends Entity {
                     try {
                         SableShipFlight.loadInSlices(this, server, design(), bodyId, savedPropellant);
                     } catch (RuntimeException error) {
-                        LOGGER.warn("Could not start saved ship construction for {}", getUUID(), error);
-                        discard();
+                        LOGGER.warn("Could not start construction for {}. Retaining saved ship for next load", getUUID(), error);
                     }
                 } else if (startFlight(server)) {
                     flight.attach();
