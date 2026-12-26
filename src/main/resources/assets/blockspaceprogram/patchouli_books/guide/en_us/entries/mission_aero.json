@@ -53,7 +53,7 @@
     {
       "type": "patchouli:text",
       "title": "Fit the fairing base",
-      "text": "Rebuild the ship. Replace the first plank on the deck with the $(l:mission_aero#fairing_base)Fairing Base$(/l), marked face up. The mast gives the shell room to widen."
+      "text": "Rebuild the ship. Replace the first plank on the deck with the $(l:mission_aero#fairing_base)Fairing Base$(/l), marked face up. The mast gives the shell room to widen.$(br2)Up close, the near half disappears. Press $(k:key.blockspaceprogram.world_fairings) to hide or show the whole fairing."
     },
     {
       "type": "patchouli:text",

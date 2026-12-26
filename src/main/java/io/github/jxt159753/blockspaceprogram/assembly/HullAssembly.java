@@ -8,7 +8,6 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.CutFace;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Endpoint;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Link;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
-import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeStyles;
@@ -73,30 +72,15 @@ public final class HullAssembly {
         var start = target.start();
         var click = target.click();
         var wrapping = WorldWrapping.in(level);
-        var structure = new LinkedHashMap<BlockPos, BlockState>();
-        var flood = new HullFlood(level, wrapping, structure);
-        Component rejection = flood.start(start);
-        if (rejection != null) {
-            return new Inspection(null, rejection);
+        var survey = WorldHullSurvey.server(level, start, wrapping);
+        survey.advance(Integer.MAX_VALUE);
+        if (survey.error != null) {
+            return new Inspection(null, survey.error);
         }
-
-        Vec3 origin = Vec3.atLowerCornerOf(start);
-        int initialBlocks = structure.size();
-        var contacts = new HashMap<PlacedPartEntity, List<HullContact>>();
-        var groups = new LinkedHashMap<WorldAssembly.Group, List<PlacedPartEntity>>();
-        rejection = collectParts(level, start, flood, groups, contacts);
-        if (rejection != null) {
-            return new Inspection(null, rejection);
-        }
-        var parts = groups.values().stream().flatMap(List::stream).toList();
-        if (parts.stream().anyMatch(part -> sharesCell(wrapping.nearestCopy(origin, part.getBoundingBox()), structure))) {
-            return Inspection.rejected("hull_collision");
-        }
-        contacts.replaceAll((part, faces) -> faces.stream()
-                .filter(face -> fullHullFace(level, structure.get(face.block()), face)).toList());
-        var attached = worldParts(parts, contacts, groups, origin, wrapping);
+        var structure = survey.structure;
+        var attached = survey.attached;
         var layout = build(structure, start, click, attached, seams, level.getHeight(), ShipDesign.MAX_HULL_NODES, true,
-                structure.size() == initialBlocks,
+                survey.faceConnected(),
                 (marker, shell, cells, blocked) ->
                         NoseConeAssembly.findWorldObstructions(level, start, wrapping, marker, shell, cells, blocked));
         var design = layout.design();
@@ -106,8 +90,21 @@ public final class HullAssembly {
         if (design.flightLayoutBytes(level.registryAccess()) > ShipDesign.MAX_FLIGHT_LAYOUT_BYTES) {
             return Inspection.rejected("hull_layout_limit");
         }
-        return new Inspection(new Snapshot(design, structure, groups, parts, attached.design().nodes(),
+        return new Inspection(new Snapshot(design, structure, survey.groups, survey.parts, attached.design().nodes(),
                 layout.partition().bypass(), layout.seams(), layout.interstages(), layout.diagnostics()), layout.error());
+    }
+
+    static Map<BlockPos, HullFairings.WorldFit> worldFairings(Map<BlockPos, BlockState> structure, BlockPos origin,
+            AttachedParts parts, ShellMaterial material, NoseConeStyles.Settings styles,
+            Map<BlockPos, HullFairings.WorldFit> previous) {
+        var partition = split(structure);
+        if (partition.regions().size() > ShipDesign.MAX_HULL_NODES
+                || parts.design().nodes().size() + partition.regions().size() > ShipDesign.MAX_ASSEMBLY_NODES) {
+            return Map.of();
+        }
+        var regions = partition.regions().stream().map(region -> HullRegion.geometry(region, origin)).toList();
+        var graph = design(regions, partition, structure, origin, parts);
+        return EnvelopeFairings.attach(graph, structure, origin, Map.of(), partition, material, styles, previous).world();
     }
 
     /** Builds the same hull graph for a surveyed world and for an assembly table. */
@@ -332,183 +329,11 @@ public final class HullAssembly {
     @Nullable
     static Component collect(Level level, BlockPos start, Map<BlockPos, BlockState> structure,
             WorldWrapping.XAxis wrapping) {
-        return new HullFlood(level, wrapping, structure).start(start);
-    }
-
-    private static final class HullFlood {
-        private final Level level;
-        private final WorldWrapping.XAxis wrapping;
-        private final Map<BlockPos, BlockState> structure;
-        private final int limit = ShipServerConfig.MAX_HULL_BLOCKS.get();
-        private final Set<BlockPos> seen = new HashSet<>();
-        private final ArrayDeque<BlockPos> pending = new ArrayDeque<>();
-        @Nullable private BlockState unsupported;
-
-        private HullFlood(Level level, WorldWrapping.XAxis wrapping, Map<BlockPos, BlockState> structure) {
-            this.level = level;
-            this.wrapping = wrapping;
-            this.structure = structure;
-        }
-
-        @Nullable
-        private Component start(BlockPos start) {
-            if (!loaded(start)) {
-                return message("world_bounds");
-            }
-            var state = level.getBlockState(start);
-            if (isBoundary(state)) {
-                return message("hull_start");
-            }
-            if (!HullBlock.canCapture(level, start, state)) {
-                return unsupported(state);
-            }
-            seen.add(wrapping.fold(start));
-            structure.put(start, state);
-            pending.add(start);
-            return expand();
-        }
-
-        @Nullable
-        private Component expand() {
-            while (!pending.isEmpty()) {
-                var pos = pending.removeFirst();
-                for (var direction : SIDES) {
-                    var next = pos.relative(direction);
-                    if (!level.isInWorldBounds(next) || !seen.add(wrapping.fold(next))) {
-                        continue;
-                    }
-                    if (!loaded(next)) {
-                        return message("world_bounds");
-                    }
-                    var state = level.getBlockState(next);
-                    if (!isBoundary(state)) {
-                        var error = capture(next, state);
-                        if (error != null) {
-                            return error;
-                        }
-                    }
-                }
-            }
-            return unsupported == null ? null : unsupported(unsupported);
-        }
-
-        private boolean loaded(BlockPos pos) {
-            return level.hasChunkAt(pos) && level.getWorldBorder().isWithinBounds(pos);
-        }
-
-        @Nullable
-        private Component capture(BlockPos pos, BlockState state) {
-            if (!HullBlock.canCapture(level, pos, state)) {
-                if (unsupported == null) {
-                    unsupported = state;
-                }
-                return null;
-            }
-            // Keep the geometry in the continuous frame around the selected block.
-            structure.put(pos, state);
-            pending.addLast(pos);
-            return structure.size() > limit ? message("hull_too_large", limit) : null;
-        }
-
-        @Nullable
-        private Component addPartFaces(List<HullContact> contacts) {
-            for (var face : contacts) {
-                var block = face.block();
-                if (face.marker() >= 0 || !level.isInWorldBounds(block) || !loaded(block) || seen.contains(wrapping.fold(block))) {
-                    continue;
-                }
-                var state = level.getBlockState(block);
-                if (!isBoundary(state) && fullHullFace(level, state, face)) {
-                    seen.add(wrapping.fold(block));
-                    var error = capture(block, state);
-                    if (error != null) {
-                        return error;
-                    }
-                }
-            }
-            return null;
-        }
+        return WorldHullSurvey.collectBlocks(level, start, wrapping, structure);
     }
 
     static boolean isBoundary(BlockState state) {
         return state.isAir() || state.is(HULL_BOUNDARY) || state.canBeReplaced() || state.liquid();
-    }
-
-    private static boolean sharesCell(AABB box, Map<BlockPos, BlockState> structure) {
-        for (BlockPos pos : WorldPartPlacement.coveredBlocks(box)) {
-            if (structure.containsKey(pos)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    @Nullable
-    private static Component collectParts(ServerLevel level, BlockPos origin, HullFlood flood,
-            Map<WorldAssembly.Group, List<PlacedPartEntity>> groups, Map<PlacedPartEntity, List<HullContact>> contacts) {
-        var data = WorldAssembly.get(level);
-        var expanded = new HashSet<WorldAssembly.Group>();
-        int visited = 0;
-        int partCount = 0;
-        while (visited < flood.structure.size()) {
-            // Only newly captured cells can bring another group into the survey.
-            var bounds = flood.structure.keySet().stream().skip(visited).map(AABB::new).reduce(AABB::minmax).orElseThrow();
-            visited = flood.structure.size();
-            var nearby = new ArrayList<>(WorldPartPlacement.nearbyParts(level, bounds, flood.wrapping));
-            nearby.sort(Comparator.comparing(PlacedPartEntity::getUUID));
-            for (var part : nearby) {
-                var box = flood.wrapping.nearestCopy(Vec3.atLowerCornerOf(origin), part.getBoundingBox());
-                if (sharesCell(box, flood.structure)) {
-                    return message("hull_collision");
-                }
-                var group = data.group(part);
-                if (expanded.contains(group)) {
-                    continue;
-                }
-                var faces = worldContacts(contacts, part, group, origin, flood.wrapping).stream()
-                        .filter(face -> fullHullFace(level, flood.structure.get(face.block()), face)).toList();
-                if (faces.isEmpty()) {
-                    continue;
-                }
-                var members = groups.get(group);
-                if (members == null) {
-                    partCount += group.members().size();
-                    if (partCount > ShipDesign.MAX_PARTS) {
-                        return message("part_limit");
-                    }
-                    members = new ArrayList<>();
-                    for (var member : group.members()) {
-                        if (!(level.getEntity(member.id()) instanceof PlacedPartEntity placed) || !placed.isPickable()) {
-                            return message("world_group");
-                        }
-                        members.add(placed);
-                    }
-                    groups.put(group, members);
-                }
-                // A part's own separation connector can attach with partial overlap. Only full faces extend the survey.
-                if (faces.stream().anyMatch(face -> face.marker() < 0)) {
-                    expanded.add(group);
-                    for (var member : members) {
-                        var error = flood.addPartFaces(worldContacts(contacts, member, group, origin, flood.wrapping));
-                        if (error != null) {
-                            return error;
-                        }
-                    }
-                }
-            }
-            var error = flood.expand();
-            if (error != null) {
-                return error;
-            }
-        }
-        return null;
-    }
-
-    private static List<HullContact> worldContacts(Map<PlacedPartEntity, List<HullContact>> contacts, PlacedPartEntity part,
-            WorldAssembly.Group group, BlockPos origin, WorldWrapping.XAxis wrapping) {
-        return contacts.computeIfAbsent(part, key -> hullContacts(
-                Node.placed(key.part(), pose(key, Vec3.atLowerCornerOf(origin), wrapping)), origin,
-                group.links(), group.indexOf(key.getUUID())));
     }
 
     static boolean fullHullFace(BlockGetter level, @Nullable BlockState state, HullContact face) {
@@ -542,7 +367,7 @@ public final class HullAssembly {
         return contacts;
     }
 
-    private static AttachedParts worldParts(List<PlacedPartEntity> parts, Map<PlacedPartEntity, List<HullContact>> contacts,
+    static AttachedParts worldParts(List<PlacedPartEntity> parts, Map<PlacedPartEntity, List<HullContact>> contacts,
             Map<WorldAssembly.Group, List<PlacedPartEntity>> groups, Vec3 origin, WorldWrapping.XAxis wrapping) {
         // The hull uses the world's whole-block grid. The root pod can sit on the quarter-block grid.
         var nodes = new ArrayList<Node>(java.util.Collections.nCopies(parts.size(), null));
@@ -616,7 +441,7 @@ public final class HullAssembly {
         }
     }
 
-    private static PartPose pose(PlacedPartEntity part, Vec3 origin, WorldWrapping.XAxis wrapping) {
+    static PartPose pose(PlacedPartEntity part, Vec3 origin, WorldWrapping.XAxis wrapping) {
         return new PartPose(PartPose.snap(wrapping.delta(origin, part.position())), part.rotation());
     }
 
@@ -1002,11 +827,7 @@ public final class HullAssembly {
         return new ShipDesign(nodes, links, stages);
     }
 
-    private static Component unsupported(BlockState state) {
-        return message("hull_unsupported", state.getBlock().getName());
-    }
-
-    private static Component message(String key, Object... arguments) {
+    static Component message(String key, Object... arguments) {
         return Component.translatable("assembly.blockspaceprogram." + key, arguments);
     }
 

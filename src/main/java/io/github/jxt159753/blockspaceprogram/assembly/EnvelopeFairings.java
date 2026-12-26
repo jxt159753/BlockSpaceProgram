@@ -6,6 +6,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.AssemblyDiagnostic.Arrow;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyDiagnostic.Frame;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyDiagnostic.Ghost;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyDiagnostic.Severity;
+import io.github.jxt159753.blockspaceprogram.assembly.HullFairings.WorldFit;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.CutFace;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Branch;
 import io.github.jxt159753.blockspaceprogram.part.FairingBaseBlock;
@@ -44,10 +45,17 @@ final class EnvelopeFairings {
 
     static Result attach(ShipDesign design, Map<BlockPos, BlockState> structure, BlockPos origin,
             Map<BlockPos, Axis> seams, HullAssembly.Partition partition, ShellMaterial material, NoseConeStyles.Settings styles) {
+        return attach(design, structure, origin, seams, partition, material, styles, null);
+    }
+
+    static Result attach(ShipDesign design, Map<BlockPos, BlockState> structure, BlockPos origin,
+            Map<BlockPos, Axis> seams, HullAssembly.Partition partition, ShellMaterial material, NoseConeStyles.Settings styles,
+            @Nullable Map<BlockPos, WorldFit> previous) {
         var bases = structure.entrySet().stream().filter(entry -> isBase(entry.getValue())).toList();
         if (bases.isEmpty()) {
-            return new Result(design, List.of());
+            return new Result(design, List.of(), Map.of());
         }
+        Map<BlockPos, WorldFit> world = previous == null ? Map.of() : new HashMap<>();
         var joints = joints(design, structure, origin);
         var nodes = new ArrayList<>(design.nodes());
         var links = new ArrayList<>(design.links());
@@ -57,8 +65,9 @@ final class EnvelopeFairings {
             var id = position.subtract(origin);
             var joint = joints.get(id);
             var direction = separationNormal(base.getValue());
-            boolean report = diagnostics.size() < AssemblyDiagnostic.MAX_ENTRIES;
+            boolean report = previous != null || diagnostics.size() < AssemblyDiagnostic.MAX_ENTRIES;
             AssemblyDiagnostic error = null;
+            WorldFit result = null;
             if (direction != Direction.UP) {
                 if (report) {
                     error = new AssemblyDiagnostic(Severity.ERROR, message("up"), List.of(id), List.of(), null,
@@ -75,13 +84,20 @@ final class EnvelopeFairings {
                 error = empty(id);
             } else {
                 var style = base.getValue().getValue(NoseConeBlock.STYLE);
-                error = fit(design, joint, id, seams.get(id), nodes, links, material, style, styles.values(style), report);
+                result = fit(design, joint, id, nodes.size(), material, style, styles.values(style), report,
+                        previous == null ? null : previous.get(position));
+                error = result.diagnostic;
+                if (result.shell() != null) {
+                    attachLobes(design, joint, id, seams.get(id), nodes, links, result.shell());
+                }
             }
-            if (report && error != null) {
+            if (previous != null) {
+                world.put(position, result != null ? result : invalid(error));
+            } else if (report && error != null) {
                 diagnostics.add(error);
             }
         }
-        return new Result(new ShipDesign(nodes, links, design.stageCount()), diagnostics);
+        return new Result(new ShipDesign(nodes, links, design.stageCount()), diagnostics, world);
     }
 
     private static Map<BlockPos, Joint> joints(ShipDesign design, Map<BlockPos, BlockState> structure, BlockPos origin) {
@@ -120,13 +136,15 @@ final class EnvelopeFairings {
         return result;
     }
 
-    @Nullable
-    private static AssemblyDiagnostic fit(ShipDesign design, Joint joint, BlockPos base, @Nullable Axis seam,
-            List<Node> nodes, List<Link> links, ShellMaterial material, NoseConeBlock.Style style,
-            NoseConeStyles.Values values, boolean report) {
+    private static WorldFit invalid(@Nullable AssemblyDiagnostic diagnostic) {
+        return new WorldFit(null, null, diagnostic);
+    }
+
+    private static WorldFit fit(ShipDesign design, Joint joint, BlockPos base, int nodeCount, ShellMaterial material,
+            NoseConeBlock.Style style, NoseConeStyles.Values values, boolean report, @Nullable WorldFit previous) {
         var payload = design.tree(joint.payload(), Set.of(joint.link()));
         if (payload.stream().anyMatch(branch -> branch.node() == joint.support())) {
-            return report ? bypass(design, payload, joint.support()) : null;
+            return invalid(report ? bypass(design, payload, joint.support()) : null);
         }
         var axis = Vec3.atBottomCenterOf(base.above());
         var cargo = new ArrayList<AABB>();
@@ -142,45 +160,57 @@ final class EnvelopeFairings {
             }
         }
         if (cargo.isEmpty()) {
-            return empty(base);
+            return invalid(empty(base));
         }
         int top = base.getY() + 1;
         var below = cargo.stream().filter(box -> box.minY < top).toList();
         if (!below.isEmpty()) {
             if (!report) {
-                return null;
+                return invalid(null);
             }
             var bounds = cargo.stream().reduce(AABB::minmax).orElseThrow();
             var frame = new Frame(new BlockPos(Mth.floor(bounds.minX), top, Mth.floor(bounds.minZ)),
                     new BlockPos(Mth.ceil(bounds.maxX), top, Mth.ceil(bounds.maxZ)));
-            return new AssemblyDiagnostic(Severity.ERROR, message("below"),
-                    cells(below, top), List.of(), null, null, frame);
+            return invalid(new AssemblyDiagnostic(Severity.ERROR, message("below"),
+                    cells(below, top), List.of(), null, null, frame));
         }
-        if (nodes.size() + 2 > ShipDesign.MAX_ASSEMBLY_NODES) {
-            return error("node_limit", base, ShipDesign.MAX_ASSEMBLY_NODES);
+        if (nodeCount + 2 > ShipDesign.MAX_ASSEMBLY_NODES) {
+            return invalid(error("node_limit", base, ShipDesign.MAX_ASSEMBLY_NODES));
         }
         var support = design.nodes().get(joint.support());
+        var input = new Input(deckRadius(support, base, axis), cargo.stream().map(box -> extent(box, axis)).toList(),
+                material, style, values);
+        // Connectivity changes anywhere in the hull require another partition, but often leave this payload unchanged.
+        if (previous != null && input.equals(previous.input)) {
+            return previous;
+        }
         RevolvedProfile.FairingFit fit;
         RevolvedShell shell;
         try {
-            fit = RevolvedProfile.fairing(deckRadius(support, base, axis), cargo.stream().map(box -> extent(box, axis)).toList(),
-                    values.lengthRatio());
+            fit = RevolvedProfile.fairing(input.radius(), input.cargo(), values.lengthRatio());
             shell = RevolvedShell.fairing(fit.profile(), material, style, values.dragCoefficient());
         } catch (IllegalArgumentException ex) {
-            return error("dimensions", base);
+            return invalid(error("dimensions", base));
         }
         if (!Double.isFinite(shell.mass()) || !Double.isFinite(fit.profile().volume())) {
-            return error("dimensions", base);
+            return invalid(error("dimensions", base));
         }
         if (fit.lift() > 0) {
             if (!report) {
-                return null;
+                return invalid(null);
             }
             var blocked = cells(fit.blockers().stream().map(cargo::get).toList(), Integer.MAX_VALUE);
             var start = Vec3.atBottomCenterOf(blocked.stream().min(BlockPos::compareTo).orElseThrow());
-            return new AssemblyDiagnostic(Severity.ERROR, message("lift", fit.lift()), blocked, List.of(),
-                    new Ghost(fit.profile(), style, axis), new Arrow(start, Direction.UP, fit.lift()), null);
+            return new WorldFit(input, null, new AssemblyDiagnostic(Severity.ERROR, message("lift", fit.lift()), blocked,
+                    List.of(), new Ghost(fit.profile(), style, axis), new Arrow(start, Direction.UP, fit.lift()), null));
         }
+        return new WorldFit(input, shell, null);
+    }
+
+    private static void attachLobes(ShipDesign design, Joint joint, BlockPos base, @Nullable Axis seam,
+            List<Node> nodes, List<Link> links, RevolvedShell shell) {
+        var axis = Vec3.atBottomCenterOf(base.above());
+        var support = design.nodes().get(joint.support());
         var radial = HullFairings.ejectionAxis(Direction.UP, seam) == Axis.X ? Direction.EAST : Direction.SOUTH;
         var parent = new Endpoint(joint.support(), -1, Direction.UP, support.pose().localPoint(axis));
         for (var side : List.of(radial, radial.getOpposite())) {
@@ -188,7 +218,6 @@ final class EnvelopeFairings {
             links.add(new Link(parent, new Endpoint(nodes.size(), -1, Direction.DOWN, Vec3.ZERO), true, true, 0));
             nodes.add(new Node(null, pose, -1, -1, null, shell));
         }
-        return null;
     }
 
     private static List<BlockPos> cells(List<AABB> boxes, int ceiling) {
@@ -293,6 +322,8 @@ final class EnvelopeFairings {
         return groups;
     }
 
-    record Result(ShipDesign design, List<AssemblyDiagnostic> diagnostics) {}
+    record Input(double radius, List<PayloadExtent> cargo, ShellMaterial material,
+                 NoseConeBlock.Style style, NoseConeStyles.Values values) {}
+    record Result(ShipDesign design, List<AssemblyDiagnostic> diagnostics, Map<BlockPos, WorldFit> world) {}
     private record Joint(int link, int support, int payload) {}
 }

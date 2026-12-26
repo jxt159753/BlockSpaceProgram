@@ -13,6 +13,8 @@ final class ShipClientConfig {
     static final ModConfigSpec.DoubleValue ENCOUNTER_PERIAPSIS_RATIO;
     static final ModConfigSpec.BooleanValue WORLD_TANK_SHELLS;
     static final ModConfigSpec.BooleanValue WORLD_NOSE_SHELLS;
+    static final ModConfigSpec.BooleanValue WORLD_FAIRINGS;
+    static final ModConfigSpec.DoubleValue FAIRING_CUTAWAY_DISTANCE;
 
     static {
         var builder = new ModConfigSpec.Builder();
@@ -51,6 +53,14 @@ final class ShipClientConfig {
         builder.push("nose_cones");
         WORLD_NOSE_SHELLS = builder.comment("Fit world nose cones to the hull below them. When disabled, show a small nose cone inside each block.")
                 .define("world_shells", true);
+        builder.pop();
+        builder.translation("configuration.blockspaceprogram.fairings").push("fairings");
+        WORLD_FAIRINGS = builder.comment("Show envelope fairings while building in the world.")
+                .translation("key.blockspaceprogram.world_fairings")
+                .define("world_shells", true);
+        FAIRING_CUTAWAY_DISTANCE = builder.comment("Hide the near lobe within this distance of the fairing bounds, in metres. Zero disables cutaways.")
+                .translation("configuration.blockspaceprogram.fairings.cutaway_distance")
+                .defineInRange("cutaway_distance", 8.0, 0.0, 64.0);
         builder.pop();
         SPEC = builder.build();
     }
