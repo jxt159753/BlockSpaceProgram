@@ -126,7 +126,7 @@
     {
       "type": "patchouli:text",
       "title": "Fuel on the pad",
-      "text": "If the ship starts empty, place a filled ground tank against a launch pad or connect a pipe.$(br2)Let the ship settle. Check that the fuel reading rises on the staging panel. Ships on connected pads share 50 kg/s by default."
+      "text": "If the ship starts empty, place a filled ground tank against a launch pad or connect a pipe.$(br2)Let the ship settle. Watch the fuel and rate at the top right of the full or compact HUD. Ships on connected pads share 50 kg/s by default."
     },
     {
       "type": "patchouli:text",

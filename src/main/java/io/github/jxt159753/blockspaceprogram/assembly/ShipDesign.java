@@ -217,6 +217,14 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
         return nodes.stream().mapToDouble(StagePerformance::fuelCapacity).sum();
     }
 
+    public double fuelCapacity(BitSet damaged) {
+        double capacity = 0;
+        for (int node = damaged.nextClearBit(0); node < nodes.size(); node = damaged.nextClearBit(node + 1)) {
+            capacity += StagePerformance.fuelCapacity(nodes.get(node));
+        }
+        return capacity;
+    }
+
     public double electricCapacity() {
         return nodes.stream().mapToDouble(StagePerformance::electricCapacity).sum();
     }
