@@ -67,6 +67,12 @@ public final class ShipFlightControls {
         return !piloted && remote == null && !computerAttitude && wheelTorque > 0;
     }
 
+    void endRecovery(Quaterniondc orientation) {
+        holdAtZeroThrottle(orientation);
+        computerAttitude = false;
+        setRcs(false);
+    }
+
     void useComputerAttitude() {
         computerAttitude = true;
     }

@@ -1,0 +1,63 @@
+{
+  "name": "Recover a booster",
+  "icon": "blockspaceprogram:grid_fin",
+  "category": "blockspaceprogram:missions",
+  "sortnum": 7,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "title": "Mission goal",
+      "text": "Fly the upper stage while your booster returns to the pad. You need Sable. Practise $(l:staging)staging$(/l) first. The wiki on the last page shows how to build the 63-block example."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Clear the pad",
+      "text": "Build an 11×11 launch pad. For your first flight, remove any landing markers within 1,000 m so the booster aims for the pad. Leave room for its legs."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fit a probe core",
+      "text": "Install a probe core and battery on the lower stage. After separation the pilot stays with the upper stage, so the booster needs its own power and attitude control."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Check the legs",
+      "text": "Fit four outward-facing $(l:mission_landing_legs)landing legs$(/l) to the booster. Use gimballed engines and put grid fins around the top. Check that the feet can extend."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Set up staging",
+      "text": "Select the upper seat as the command node. Ignite the booster in stage 1. Separate it and ignite the upper engine in stage 2. Look for the recovery row below stage 2."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Reserve fuel",
+      "text": "Click the recovery row and choose to return to the launch site. Enter 650 kg for the example. Check for about 546 m/s of recovery Δv. Confirm and save the blueprint."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Launch vertically",
+      "text": "Launch from the centre of the pad. The example carries 1,400 kg, including 1,100 kg in the booster. Stay upright and throttle up with $(k:key.blockspaceprogram.throttle_up). Watch the white mark on the full HUD."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Separate the booster",
+      "text": "At the white mark press $(k:key.jump) once. The mark is a reminder. The engines will keep burning until you stage. Check for stage 2 and the separation caption, then $(l:first_orbit)fly into orbit$(/l)."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wait for touchdown",
+      "text": "The booster brakes automatically and deploys its legs at 100 m. Boarding or taking remote control aborts recovery. Look for the landing caption and the distance from the target."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fly again",
+      "text": "Refuel the stationary booster on the pad. Use a new upper-stage blueprint on the pad. Check the separation plane, ignition stages and reserve before confirming the stack."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%81%AB%E7%AE%AD%E5%9B%9E%E6%94%B6)Booster recovery and the example build (Chinese)$(/l)"
+    }
+  ]
+}

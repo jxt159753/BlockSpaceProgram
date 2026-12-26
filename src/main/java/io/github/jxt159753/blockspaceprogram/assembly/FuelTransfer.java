@@ -38,6 +38,14 @@ public final class FuelTransfer {
         return groups[node];
     }
 
+    int separationStage(int node) {
+        return separationStages[groups[node]];
+    }
+
+    double fuelForNode(int node) {
+        return available(groups[node] + 1, false);
+    }
+
     long layout() {
         return layout;
     }

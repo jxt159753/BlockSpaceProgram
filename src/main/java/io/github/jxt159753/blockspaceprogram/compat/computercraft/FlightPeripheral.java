@@ -123,6 +123,7 @@ public final class FlightPeripheral implements IPeripheral {
         }
         result.put("landing_legs", data.landingLegs().id());
         result.put("grid_fins_deployed", data.gridFinsDeployed());
+        result.put("recoveryPhase", data.recoveryPhase());
         result.put("solar_panels", data.solarPanels().id());
         result.put("solar_panels_broken", data.solarPanelsBroken());
         var planet = data.planet();
@@ -397,6 +398,7 @@ public final class FlightPeripheral implements IPeripheral {
             case FORBIDDEN -> throw new LuaException("Only the singleplayer owner may request time warp");
             case NOT_IN_ORBIT -> throw new LuaException("The bound ship is not in orbit");
             case UNSAFE_POSITION -> throw new LuaException("Time warp requires standing on the ground, sitting in a stationary landed ship, or coasting in orbit");
+            case RECOVERY -> throw new LuaException("Wait for booster recovery to finish before time warp");
             case NOT_COASTING -> throw new LuaException("Cut throttle and finish staging or fuel transfer in the current dimension before time warp");
             case INVALID_TIME -> throw new LuaException("Expected a future orbital time in seconds");
             case BUSY -> throw new LuaException("The orbital region is running a benchmark");

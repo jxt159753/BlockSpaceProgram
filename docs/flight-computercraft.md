@@ -58,6 +58,7 @@
 | `impactEstimated` | 是否因未加载地形使用了海平面估计。无预测时为 `nil` |
 | `landingTarget` | 所选着陆标或发射台的目标坐标 `{x, y, z}`。无目标时为 `nil` |
 | `landing_legs` | 有完好的支腿正在收放时为 `moving`。收放完成后，至少一条完好的支腿展开时为 `deployed`，其余情况为 `retracted` |
+| `recoveryPhase` | [无人一级回收](flight.md#无人一级回收)的当前阶段。依次可能为 `separate`、`return`、`coast`、`entry`、`land`、`settle`。没有运行时为 `idle`，包括已完成、中止和按轨道数据传播的飞船。电脑接管节流或姿态会中止回收 |
 | `grid_fins_deployed` | 全船栅格舵的自动展开指令。开始展开时为 `true`，开始收起或没有栅格舵时为 `false` |
 | `solar_panels` | 有完好的翼面正在收放时为 `moving`。收放完成后，至少一块完好的太阳能板展开时为 `deployed`，其余情况为 `retracted` |
 | `solar_panels_broken` | 已折断的太阳能板块数 |

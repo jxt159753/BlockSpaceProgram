@@ -1,0 +1,63 @@
+{
+  "name": "回收一级",
+  "icon": "blockspaceprogram:grid_fin",
+  "category": "blockspaceprogram:missions",
+  "sortnum": 7,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "title": "任务目标",
+      "text": "把下段送回发射台，同时驾驶上面级继续飞行。需要 Sable。先练习$(l:staging)分级$(/l)。末页的 Wiki 有一枚 63 格参考火箭的逐层搭法。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "腾出着陆区",
+      "text": "铺一片 11×11 的发射台。第一次练习时移走 1,000 m 内的着陆标，一级就会瞄准发射台。清掉周围高塔，给支腿留地方。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "装上无人控制核心",
+      "text": "在下段装一个无人控制核心和电池。分离后，驾驶员留在上面级，下段要能独立供电和控制姿态。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "检查支架",
+      "text": "给一级装四条朝外的$(l:mission_landing_legs)着陆支架$(/l)。用能摆动的发动机，在顶部四面装栅格舵。检查支架下方没有方块挡路。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "排好分级",
+      "text": "选上面级座位作主控。第 1 级点燃下段发动机，第 2 级分离下段并点燃上面级。检查第 2 级下方出现了「不回收」。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "给返场留油",
+      "text": "点击「不回收」并选「返回发射场」。参考船填 650 kg，回收 Δv 应约为 546 m/s。点「完成」，保存蓝图。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "垂直起飞",
+      "text": "从台面中央发射。检查参考船全船 1,400 kg，一级 1,100 kg。保持竖直，用 $(k:key.blockspaceprogram.throttle_up) 加推。看完整仪表左上角的白线。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "手动分离",
+      "text": "燃料降到白线时按一次 $(k:key.jump)。预留线只提醒你，发动机会继续耗油。看到「第 2 级」和分离字幕后，继续$(l:first_orbit)驾驶上面级入轨$(/l)。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "等一级停稳",
+      "text": "一级会自己点火减速，离地 100 m 展开支架。不要遥控或登上一级，接管会中止回收。看到「一级已着陆」和偏差就完成了。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "再次发射",
+      "text": "回到发射台，给停稳的一级加注燃料。手持新的上面级蓝图右击台面。确认分离面、点火级和回收预留量，再组装。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%81%AB%E7%AE%AD%E5%9B%9E%E6%94%B6)火箭回收与参考火箭搭法$(/l)"
+    }
+  ]
+}

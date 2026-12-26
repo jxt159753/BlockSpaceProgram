@@ -107,7 +107,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
     private static StreamCodec<RegistryFriendlyByteBuf, ShipDesign> layoutStreamCodec(
             StreamCodec<RegistryFriendlyByteBuf, ShipDesign> parts, StreamCodec<RegistryFriendlyByteBuf, ShipDesign> hull) {
         return StreamCodec.of((buffer, design) -> {
-            if (design.hasHull()) {
+            if (design.hasHull() || design.nodes().stream().anyMatch(node -> node.recovery().enabled())) {
                 buffer.writeVarInt(HULL_STREAM_MARKER);
                 hull.encode(buffer, design);
             } else {
@@ -200,7 +200,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
     ShipDesign replaceHull(int index, Node replacement) {
         var changed = new ArrayList<>(nodes);
         changed.set(index, replacement);
-        return new ShipDesign(changed, links, stageCount);
+        return RecoveryPlan.fit(new ShipDesign(changed, links, stageCount));
     }
 
     public double fullMass() {
@@ -267,7 +267,7 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
     }
 
     public record Node(@Nullable Part part, PartPose pose, int engineStage, int parachuteStage, @Nullable HullRegion hull,
-                       @Nullable RevolvedShell shell) {
+                       @Nullable RevolvedShell shell, RecoveryPlan recovery) {
         private static final Node INVALID_SHELL = new Node(null, PartPose.ROOT, -1, -1, null, null);
         private static final Codec<Node> STORAGE = RecordCodecBuilder.<Node>create(instance -> instance.group(
                 Part.CODEC.optionalFieldOf("part").forGetter(node -> Optional.ofNullable(node.part())),
@@ -275,9 +275,10 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
                 StageCodecs.FLIGHT.optionalFieldOf("engine_stage", -1).forGetter(Node::engineStage),
                 StageCodecs.FLIGHT.optionalFieldOf("parachute_stage", -1).forGetter(Node::parachuteStage),
                 HullRegion.CODEC.optionalFieldOf("hull").forGetter(node -> Optional.ofNullable(node.hull())),
-                RevolvedShell.CODEC.optionalFieldOf("shell").forGetter(node -> Optional.ofNullable(node.shell()))
-        ).apply(instance, (part, pose, engine, parachute, hull, shell) ->
-                new Node(part.orElse(null), pose, engine, parachute, hull.orElse(null), shell.orElse(null))))
+                RevolvedShell.CODEC.optionalFieldOf("shell").forGetter(node -> Optional.ofNullable(node.shell())),
+                RecoveryPlan.CODEC.optionalFieldOf("recovery", RecoveryPlan.NONE).forGetter(Node::recovery)
+        ).apply(instance, (part, pose, engine, parachute, hull, shell, recovery) ->
+                new Node(part.orElse(null), pose, engine, parachute, hull.orElse(null), shell.orElse(null), recovery)))
                 .validate(node -> node.hasGeometry() ? DataResult.success(node)
                         : DataResult.error(() -> "A ship node needs one geometry type"));
         static final Codec<Node> CODEC = new Codec<>() {
@@ -324,6 +325,15 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
             this(part, pose, engineStage, parachuteStage, hull, null);
         }
 
+        public Node(@Nullable Part part, PartPose pose, int engineStage, int parachuteStage, @Nullable HullRegion hull,
+                @Nullable RevolvedShell shell) {
+            this(part, pose, engineStage, parachuteStage, hull, shell, RecoveryPlan.NONE);
+        }
+
+        Node withRecovery(RecoveryPlan plan) {
+            return new Node(part, pose, engineStage, parachuteStage, hull, shell, plan);
+        }
+
         static Node hull(HullRegion hull, BlockPos origin) {
             return new Node(null, new PartPose(origin.multiply(4), PartPose.ROOT.rotation()), -1, -1, hull);
         }
@@ -339,17 +349,18 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
 
         Node reframe(PartPose pose, IntUnaryOperator stageMap) {
             return new Node(part, pose, engineStage < 0 ? -1 : stageMap.applyAsInt(engineStage),
-                    parachuteStage < 0 ? -1 : stageMap.applyAsInt(parachuteStage), hull, shell);
+                    parachuteStage < 0 ? -1 : stageMap.applyAsInt(parachuteStage), hull, shell, recovery);
         }
 
         Node withStages(int engine, int parachute) {
-            return new Node(part, pose, engine, parachute, hull, shell);
+            return new Node(part, pose, engine, parachute, hull, shell, recovery);
         }
 
         Node withHull(HullRegion replacement) {
             var types = replacement.summary().types();
             return new Node(null, pose, types.contains(PartType.ENGINE) ? Math.max(0, engineStage) : -1,
-                    types.contains(PartType.PARACHUTE) ? Math.max(0, parachuteStage) : -1, replacement, null);
+                    types.contains(PartType.PARACHUTE) ? Math.max(0, parachuteStage) : -1, replacement, null,
+                    PartType.hasCommandNode(types) ? recovery : RecoveryPlan.NONE);
         }
 
         private boolean hasGeometry() {
@@ -360,6 +371,13 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
             var summary = hull == null ? null : hull.summary();
             return part != null ? PartType.hasCommandNode(part.types())
                     : summary != null && PartType.hasCommandNode(summary.types());
+        }
+
+        @Nullable BlockPos commandCell() {
+            if (hull == null || !isCommandNode()) return null;
+            var seats = hull.commandSeats();
+            var block = seats.isEmpty() ? hull.probeCore() : seats.getFirst();
+            return block == null ? null : hullOrigin().offset(block.pos());
         }
 
         @Nullable HullBlock probeCore() {

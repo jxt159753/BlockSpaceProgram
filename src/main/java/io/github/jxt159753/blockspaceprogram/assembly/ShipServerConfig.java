@@ -22,6 +22,7 @@ public final class ShipServerConfig {
     static final ModConfigSpec.IntValue DISTANCE;
     static final ModConfigSpec.IntValue LIFETIME;
     static final ModConfigSpec.DoubleValue TARGET_RADIUS;
+    static final RecoveryConfig RECOVERY;
     static final ModConfigSpec.IntValue MAX_REMOTE_SHIPS;
     public static final ModConfigSpec.DoubleValue COMMAND_POD_WHEEL_TORQUE;
     public static final ModConfigSpec.DoubleValue COMMAND_POD_WHEEL_POWER;
@@ -91,6 +92,7 @@ public final class ShipServerConfig {
                 .defineInRange("lifetimeSeconds", 300, 0, Integer.MAX_VALUE);
         builder.pop();
         builder.push("recovery");
+        RECOVERY = new RecoveryConfig(builder);
         TARGET_RADIUS = builder.comment("Maximum horizontal distance from the predicted impact to a landing target in metres.")
                 .defineInRange("target_radius", 2_000.0, 0.0, Double.MAX_VALUE);
         builder.pop();

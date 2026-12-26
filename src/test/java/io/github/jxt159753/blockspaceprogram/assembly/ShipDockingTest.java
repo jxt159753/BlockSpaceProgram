@@ -33,6 +33,7 @@ import java.util.UUID;
 import java.util.stream.IntStream;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.Registry;
@@ -425,7 +426,8 @@ public class ShipDockingTest {
     @Test
     public void savedDockingStateRoundTripsAndRemapsInBothLoaders() {
         var first = new Identity(UUID.randomUUID(), Optional.empty(), Optional.of(Component.literal("Primary")));
-        var second = new Identity(UUID.randomUUID(), Optional.of(UUID.randomUUID()), Optional.empty());
+        var pad = GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, new BlockPos(-71, 62, 93));
+        var second = new Identity(UUID.randomUUID(), Optional.of(UUID.randomUUID()), Optional.empty(), Optional.of(pad));
         var state = new ShipDockingState(List.of(
                 new StageBlock(bits(0, 1), 1, 2, 0, Optional.of(first)),
                 new StageBlock(bits(2), 2, 3, 1, Optional.of(second))), Set.of(new PortKey(1, 3), new PortKey(2, 4)));
@@ -434,6 +436,11 @@ public class ShipDockingTest {
 
         assertEquals(state, AssembledShipEntity.readEntityDockingState(RegistryAccess.EMPTY, persistentData, null, first.id()));
         assertEquals(state, AssembledShipEntity.readSavedDockingState(RegistryAccess.EMPTY, snapshot, null));
+        assertEquals(Optional.of(pad), state.originalShip(2).orElseThrow().launchPad());
+        assertTrue(state.originalShip(0).orElseThrow().launchPad().isEmpty());
+        var carried = state.withoutLaunchPads();
+        assertEquals(second.id(), carried.originalShip(2).orElseThrow().id());
+        assertTrue(carried.originalShip(2).orElseThrow().launchPad().isEmpty());
 
         var source = new ShipDesign.SourceNodes(3, List.of(2, 0));
         var remapped = new ShipDockingState(List.of(

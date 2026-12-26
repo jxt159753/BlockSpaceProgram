@@ -72,7 +72,7 @@ public final class HullFairings {
         var oldIndices = new HashMap<Node, Integer>();
         for (int i = 0; i < staged.nodes().size(); i++) {
             var node = staged.nodes().get(i);
-            oldIndices.put(node.reframe(node.pose(), stage -> 0), i);
+            oldIndices.put(node.reframe(node.pose(), stage -> 0).withRecovery(RecoveryPlan.NONE), i);
         }
         int[] newIndices = new int[staged.nodes().size()];
         Arrays.fill(newIndices, -1);
@@ -80,7 +80,7 @@ public final class HullFairings {
         int stageCount = staged.stageCount();
         for (int i = 0; i < rebuilt.nodes().size(); i++) {
             var node = rebuilt.nodes().get(i);
-            var oldIndex = oldIndices.get(node.reframe(node.pose(), stage -> 0));
+            var oldIndex = oldIndices.get(node.reframe(node.pose(), stage -> 0).withRecovery(RecoveryPlan.NONE));
             if (oldIndex != null) {
                 newIndices[oldIndex] = i;
                 node = staged.nodes().get(oldIndex);

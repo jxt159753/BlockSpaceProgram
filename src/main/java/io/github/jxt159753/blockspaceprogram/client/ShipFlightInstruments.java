@@ -157,7 +157,7 @@ final class ShipFlightInstruments {
         for (int i = 0; i < rows.length; i++) {
             rows[i] = FlightStagingLayout.ACTION_HEIGHT
                     + (stages.get(i).hasReadouts() ? FlightStagingLayout.READOUT_HEIGHT : 0)
-                    + (i == 0 && hasCurrentFuel ? FlightStagingLayout.READOUT_HEIGHT : 0);
+                    + (i == 0 && hasCurrentFuel ? FlightStagingLayout.READOUT_HEIGHT * (1 + data.reserves().size()) : 0);
         }
         if (scale <= 0) {
             return 0;
@@ -204,6 +204,16 @@ final class ShipFlightInstruments {
             }
             if (i == 0 && hasCurrentFuel) {
                 left(text("staging.segment_fuel", rounded(data.currentFuel())), 12, readoutY, width - 17, 0.75F, MUTED);
+                for (var reserve : data.reserves()) {
+                    readoutY += FlightStagingLayout.READOUT_HEIGHT;
+                    left(text("staging.reserve", reserve.segment()), 12, readoutY, 30, 0.75F, MUTED);
+                    int x = 44, span = width - 5 - x;
+                    int mark = x + (int) Math.round((span - 1) * reserve.threshold());
+                    fill(x, readoutY + 1, x + span, readoutY + 6, TRACK);
+                    fill(x, readoutY + 1, x + (int) Math.round(span * reserve.fuel()), readoutY + 6,
+                            reserve.fuel() <= reserve.threshold() ? WARNING : AMBER);
+                    fill(mark, readoutY, mark + 1, readoutY + 7, MAIN);
+                }
             }
             y += rows[i];
         }

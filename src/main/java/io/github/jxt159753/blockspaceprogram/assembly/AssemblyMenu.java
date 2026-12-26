@@ -686,7 +686,8 @@ public final class AssemblyMenu extends AbstractContainerMenu {
                     refreshTableOptions();
                 }
             }
-            case ADD_STAGE, REMOVE_STAGE, MOVE_ENGINE, MOVE_PARACHUTE, MOVE_SEPARATOR ->
+            case ADD_STAGE, REMOVE_STAGE, MOVE_ENGINE, MOVE_PARACHUTE, MOVE_SEPARATOR,
+                    RECOVERY_NONE, RECOVERY_HOME, RECOVERY_DOWNRANGE ->
                     design = editStages(design, payload.action(), index, stage);
             case SAVE, OVERWRITE -> {
                 saveBlueprint(player, index, payload.action() == Action.OVERWRITE);
@@ -782,6 +783,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     }
 
     private void recordEdit(ServerPlayer player, ShipDesign before, AssemblyDraft.Editor beforeEditor, String operation) {
+        design = RecoveryPlan.fit(design);
         if (history != null) {
             pendingPatch = history.record(before, design, beforeEditor, editor, operation);
             if (pendingPatch != null) {
@@ -830,6 +832,16 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         boolean validStage = stage >= 0 && stage < design.stageCount();
         boolean validNode = validStage && index >= 0 && index < design.nodes().size();
         return switch (action) {
+            case RECOVERY_NONE, RECOVERY_HOME, RECOVERY_DOWNRANGE -> {
+                // A recovery edit carries the command node and the reserve in kilograms.
+                var plan = switch (action) {
+                    case RECOVERY_HOME -> new RecoveryPlan(RecoveryPlan.Target.HOME, stage);
+                    case RECOVERY_DOWNRANGE -> new RecoveryPlan(RecoveryPlan.Target.DOWNRANGE, stage);
+                    default -> RecoveryPlan.NONE;
+                };
+                yield RecoveryPlan.sections(design).stream().filter(section -> section.command() == index).findFirst()
+                        .map(section -> section.apply(design, plan)).orElse(design);
+            }
             case ADD_STAGE -> design.stageCount() < ShipDesign.MAX_STAGES
                     ? new ShipDesign(design.nodes(), design.links(), design.stageCount() + 1) : design;
             case REMOVE_STAGE -> design.stageCount() > 1 && design.lastStageEmpty()

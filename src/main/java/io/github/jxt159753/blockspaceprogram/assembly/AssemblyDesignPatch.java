@@ -121,7 +121,7 @@ record AssemblyDesignPatch(List<NodeEdit> nodes, @Nullable List<Link> links, Lis
             if (node.hull() != null && sameHull) {
                 reusedHulls++;
             }
-            Geometry geometry = sameHull ? null : Geometry.of(node);
+            Geometry geometry = sameHull && old.recovery().equals(node.recovery()) ? null : Geometry.of(node);
             if (geometry != null && old != null && geometry.equals(Geometry.of(old))) {
                 geometry = null;
             }
@@ -311,7 +311,7 @@ record AssemblyDesignPatch(List<NodeEdit> nodes, @Nullable List<Link> links, Lis
                 hull = HullRegion.restore(local, geometry.hull().orElseThrow());
             }
             rebuilt.add(new Node(geometry.part().orElse(null), geometry.pose(), edit.engine(), edit.parachute(),
-                    hull, geometry.shell().orElse(null)));
+                    hull, geometry.shell().orElse(null), geometry.recovery()));
         }
         return new ShipDesign(rebuilt, links == null ? before.links() : links, stageCount);
     }
@@ -339,17 +339,19 @@ record AssemblyDesignPatch(List<NodeEdit> nodes, @Nullable List<Link> links, Lis
 
     record CellEdit(BlockPos pos, int owner, @Nullable HullRegion.Material material) {}
 
-    record Geometry(PartPose pose, Optional<Part> part, Optional<HullRegion.Header> hull, Optional<RevolvedShell> shell) {
+    record Geometry(PartPose pose, Optional<Part> part, Optional<HullRegion.Header> hull, Optional<RevolvedShell> shell,
+                    RecoveryPlan recovery) {
         static final Codec<Geometry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 PartPose.CODEC.fieldOf("pose").forGetter(Geometry::pose),
                 Part.CODEC.optionalFieldOf("part").forGetter(Geometry::part),
                 HullRegion.Header.CODEC.optionalFieldOf("hull").forGetter(Geometry::hull),
-                RevolvedShell.CODEC.optionalFieldOf("shell").forGetter(Geometry::shell)
+                RevolvedShell.CODEC.optionalFieldOf("shell").forGetter(Geometry::shell),
+                RecoveryPlan.CODEC.optionalFieldOf("recovery", RecoveryPlan.NONE).forGetter(Geometry::recovery)
         ).apply(instance, Geometry::new));
 
         static Geometry of(Node node) {
             return new Geometry(node.pose(), Optional.ofNullable(node.part()), Optional.ofNullable(node.hull()).map(HullRegion::header),
-                    Optional.ofNullable(node.shell()));
+                    Optional.ofNullable(node.shell()), node.recovery());
         }
     }
 }

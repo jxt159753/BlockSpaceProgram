@@ -55,9 +55,19 @@ final class LandingSites extends SavedData {
         if (!wrapping.equals(topology)) {
             rebuild(wrapping);
         }
+        return nearest(impact, radius, wrapping, targets.size());
+    }
+
+    @Nullable Vec3 nearestMarker(Vec3 origin, double radius, WorldWrapping.XAxis wrapping) {
+        if (!wrapping.equals(topology)) rebuild(wrapping);
+        return nearest(origin, radius, wrapping, markers.size());
+    }
+
+    private @Nullable Vec3 nearest(Vec3 impact, double radius, WorldWrapping.XAxis wrapping, int count) {
         Vec3 nearest = null;
         double best = radius * radius;
-        for (var target : targets) {
+        for (int i = 0; i < count; i++) {
+            var target = targets.get(i);
             double distance = wrapping.delta(impact, target).horizontalDistanceSqr();
             if (distance < best || nearest == null && distance == best) {
                 best = distance;

@@ -17,7 +17,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.function.IntPredicate;
 import net.minecraft.core.BlockPos;
@@ -49,6 +48,8 @@ final class ShipFlightState {
     private final List<Tank> tanks = new ArrayList<>();
     private final ShipParachutes parachutes;
     private final FuelTransfer fuelTransfer;
+    private final BitSet recoveryNodes = new BitSet();
+    private final BitSet aboveReserve = new BitSet();
     private final double[] fuel;
     private final double[] committedFuel;
     private final double[] electric;
@@ -224,7 +225,15 @@ final class ShipFlightState {
             }
         }
         committedFuel = fuel.clone();
-        fuelTransfer = new FuelTransfer(groups, separationStages(design, groups), capacities, fuel, damagedParts);
+        int[] separation = StagePerformance.separationStages(design, groups);
+        fuelTransfer = new FuelTransfer(groups, separation, capacities, fuel, damagedParts);
+        for (int i = 0; i < count; i++) {
+            var node = design.nodes().get(i);
+            if (node.recovery().enabled() && separation[groups[i]] > stage && node.isCommandNode()) {
+                recoveryNodes.set(i);
+                aboveReserve.set(i, fuelTransfer.fuelForNode(i) > node.recovery().reserveKg());
+            }
+        }
         if (extraMass > 0) {
             var first = hullBlocks.firstEntry();
             hullBlocks.put(first.getKey(), new SolidBlock(first.getValue().state(), first.getValue().mass() + extraMass));
@@ -295,21 +304,6 @@ final class ShipFlightState {
         long start = System.nanoTime();
         aerodynamics = ShipAerodynamics.project(design, index -> shells.get(index) && isDamaged(index));
         projectionNanos = System.nanoTime() - start;
-    }
-
-    private static int[] separationStages(ShipDesign design, int[] groups) {
-        int[] stages = new int[groups.length];
-        Arrays.fill(stages, -1);
-        for (var branch : design.tree(Set.of())) {
-            int group = groups[branch.node()];
-            if (branch.parent() >= 0 && group != 0 && group != groups[branch.parent()]) {
-                int stage = design.links().get(branch.link()).separationStage();
-                if (stage >= 0 && (stages[group] < 0 || stage < stages[group])) {
-                    stages[group] = stage;
-                }
-            }
-        }
-        return stages;
     }
 
     static int initialStage(ShipDesign design) {
@@ -766,6 +760,29 @@ final class ShipFlightState {
 
     FuelTransfer fuelTransfer() {
         return fuelTransfer;
+    }
+
+    /** Map only a plan on a connection cut by this stage, not a later stage still attached to it. */
+    int recoveryCommand(int[] indices, int separationStage) {
+        for (int i = recoveryNodes.nextSetBit(0); i >= 0; i = recoveryNodes.nextSetBit(i + 1)) {
+            if (indices[i] >= 0 && fuelTransfer.separationStage(i) == separationStage && !isDamaged(i)) {
+                return indices[i];
+            }
+        }
+        return -1;
+    }
+
+    /** Emit only a downward crossing, never an alert while an empty launch pad is filling. */
+    int crossedRecoveryReserve() {
+        int crossed = -1;
+        for (int i = recoveryNodes.nextSetBit(0); i >= 0; i = recoveryNodes.nextSetBit(i + 1)) {
+            if (isDamaged(i)) continue;
+            int reserve = design.nodes().get(i).recovery().reserveKg();
+            boolean above = fuelTransfer.fuelForNode(i) > reserve;
+            if (!above && aboveReserve.get(i)) crossed = reserve;
+            aboveReserve.set(i, above);
+        }
+        return crossed;
     }
 
     void transferFuel(double limit) {

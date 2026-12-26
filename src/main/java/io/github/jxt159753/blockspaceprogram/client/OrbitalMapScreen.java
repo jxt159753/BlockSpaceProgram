@@ -511,6 +511,7 @@ final class OrbitalMapScreen extends Screen {
         Component blocked = switch (jumpStatus) {
             case MULTIPLAYER -> warpText("multiplayer");
             case NOT_COASTING -> warpText("coast");
+            case RECOVERY -> warpText("recovery");
             case UNSAFE_POSITION -> warpText("position");
             case BUSY -> text("warp_busy");
             case STARTED -> orbitSelected ? null : text("warp_select_orbit");

@@ -50,7 +50,9 @@ public final class ShipMilestoneEvent extends Event {
     }
 
     public enum Stage {
-        LIFTOFF, MAX_Q, KARMAN_LINE, LEFT_ATMOSPHERE, ORBIT, SOI_ENTER, REENTRY, LANDED;
+        LIFTOFF, MAX_Q, KARMAN_LINE, LEFT_ATMOSPHERE, ORBIT, SOI_ENTER, REENTRY, LANDED,
+        RECOVERY_SEPARATE, RECOVERY_RETURN, RECOVERY_COAST, RECOVERY_ENTRY, RECOVERY_LAND, RECOVERY_SETTLE,
+        RECOVERY_LANDED, RECOVERY_ABORTED;
 
         private final String id = name().toLowerCase(Locale.ROOT);
 

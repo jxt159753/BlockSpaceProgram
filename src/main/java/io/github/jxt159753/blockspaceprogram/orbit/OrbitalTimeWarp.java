@@ -126,6 +126,7 @@ public final class OrbitalTimeWarp {
             case BUSY -> player.sendSystemMessage(BenchmarkReport.text("orbital_busy"));
             case UNSAFE_POSITION -> player.displayClientMessage(message("position"), true);
             case NOT_COASTING -> player.displayClientMessage(message("coast"), true);
+            case RECOVERY -> player.displayClientMessage(message("recovery"), true);
             case INVALID_TIME -> player.displayClientMessage(message("invalid_time"), true);
             default -> throw new IllegalStateException("Unexpected warp result " + result);
         }
@@ -150,6 +151,7 @@ public final class OrbitalTimeWarp {
             var availability = raiseOrbital ? warpAvailability(where) : WarpResult.STARTED;
             var blocked = rateBlock(server, next, change, availability);
             if (blocked != null) {
+                if (availability == WarpResult.RECOVERY) warp.limitForRecovery(server);
                 player.displayClientMessage(blocked, true);
                 return 0;
             }
@@ -174,6 +176,7 @@ public final class OrbitalTimeWarp {
             return switch (orbital) {
                 case UNSAFE_POSITION -> message("position");
                 case NOT_COASTING -> message("coast");
+                case RECOVERY -> message("recovery");
                 default -> null;
             };
         }
@@ -195,6 +198,7 @@ public final class OrbitalTimeWarp {
         var where = location(owner);
         var availability = warpAvailability(where);
         if (availability != WarpResult.STARTED) {
+            if (availability == WarpResult.RECOVERY) limitForRecovery(server);
             return availability;
         }
         if (where.position() == Position.ORBIT) {
@@ -212,7 +216,18 @@ public final class OrbitalTimeWarp {
         if (where == null) {
             return WarpResult.UNSAFE_POSITION;
         }
+        if (recovering(where.level().getServer())) return WarpResult.RECOVERY;
         return isCoasting(where.level()) ? WarpResult.STARTED : WarpResult.NOT_COASTING;
+    }
+
+    private void limitForRecovery(MinecraftServer server) {
+        target = null;
+        handoffPause = null;
+        setGear(server, fallbackGear(canSetTickRate(server)));
+    }
+
+    private static boolean recovering(MinecraftServer server) {
+        return ModList.get().isLoaded("sable") && SableShipFlight.recovering(server);
     }
 
     private static boolean isCoasting(ServerLevel level) {
@@ -232,6 +247,10 @@ public final class OrbitalTimeWarp {
         var where = location(owner);
         if (where == null || !where.equals(warpLocation)) {
             stopOrbitalWarp(server, owner, "left_position");
+            return 1;
+        }
+        if (recovering(server)) {
+            stopOrbitalWarp(server, owner, "recovery");
             return 1;
         }
         if (!isCoasting(where.level())) {
