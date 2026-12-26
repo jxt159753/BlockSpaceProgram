@@ -8,5 +8,5 @@ out vec2 dialPosition;
 
 void main() {
     gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
-    dialPosition = (UV0 - 0.5) * 82.0;
+    dialPosition = UV0;
 }

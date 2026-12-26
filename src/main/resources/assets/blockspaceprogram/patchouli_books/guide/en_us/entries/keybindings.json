@@ -25,7 +25,7 @@
     {
       "type": "patchouli:text",
       "title": "Throttle and panels",
-      "text": "Raise / lower $(k:key.blockspaceprogram.throttle_up) / $(k:key.blockspaceprogram.throttle_down)$(br)Cut throttle $(k:key.blockspaceprogram.cutoff)$(br)Engine switch $(k:key.blockspaceprogram.toggle_engines)$(br)Throttle wheel $(k:key.blockspaceprogram.cycle_throttle)$(br)Ship panel $(k:key.blockspaceprogram.ship_panel)"
+      "text": "Raise / lower $(k:key.blockspaceprogram.throttle_up) / $(k:key.blockspaceprogram.throttle_down)$(br)Cut throttle $(k:key.blockspaceprogram.cutoff)$(br)Engine switch $(k:key.blockspaceprogram.toggle_engines)$(br)Throttle wheel $(k:key.blockspaceprogram.cycle_throttle)$(br)Ship panel $(k:key.blockspaceprogram.ship_panel)$(br)HUD detail $(k:key.blockspaceprogram.cycle_hud_detail)"
     },
     {
       "type": "patchouli:text",

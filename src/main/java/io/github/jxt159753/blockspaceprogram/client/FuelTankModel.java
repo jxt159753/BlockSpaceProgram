@@ -3,7 +3,7 @@ package io.github.jxt159753.blockspaceprogram.client;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.client.WorldHullRegions.Visibility;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
-import io.github.jxt159753.blockspaceprogram.part.SeparatorTankBlock;
+import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
 import it.unimi.dsi.fastutil.objects.Object2BooleanOpenHashMap;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -28,7 +28,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -97,7 +96,8 @@ public final class FuelTankModel extends BakedModelWrapper<BakedModel> {
         boolean bottom = profile != connectedProfile(level, below, state, lower, Direction.DOWN, visibility);
         boolean topCap = top && !coversFace(level, above, upper, Direction.DOWN);
         boolean bottomCap = bottom && !coversFace(level, below, lower, Direction.UP);
-        var layout = tank(profile, sides, (top ? 1 : 0) | (bottom ? 2 : 0), mark(state), topCap, bottomCap);
+        var layout = tank(profile, sides, (top ? 1 : 0) | (bottom ? 2 : 0),
+                PartConnectorBlock.separationNormal(state), topCap, bottomCap);
         return data.derive().with(LAYOUT, layout).build();
     }
 
@@ -117,8 +117,18 @@ public final class FuelTankModel extends BakedModelWrapper<BakedModel> {
         if (!connects(state, neighbor, side)) {
             return DISCONNECTED;
         }
-        return FuelTankBlock.shape(neighbor) == FuelTankBlock.Shape.SQUARE
+        int profile = FuelTankBlock.shape(neighbor) == FuelTankBlock.Shape.SQUARE
                 ? FLAT_PROFILE : profile(neighbor, horizontalMask(level, pos, neighbor, visibility));
+        // A half cylinder has a mounting shoe only when the cut faces away from its one neighbor.
+        // Keep the exposed cap where that shoe starts or stops in a vertical stack.
+        int mask = profile & ~ROUNDED_PROFILE;
+        if (Integer.bitCount(mask) == 1) {
+            var end = HORIZONTAL[Integer.numberOfTrailingZeros(mask)].getOpposite();
+            if ((PartConnectorBlock.separationNormal(state) == end) != (PartConnectorBlock.separationNormal(neighbor) == end)) {
+                return DISCONNECTED;
+            }
+        }
+        return profile;
     }
 
     private static BlockState visibleNeighbor(BlockAndTintGetter level, BlockPos pos, Visibility visibility) {
@@ -148,19 +158,19 @@ public final class FuelTankModel extends BakedModelWrapper<BakedModel> {
     }
 
     private Layout tank(int profile, int sides, int bands, @Nullable Direction mark, boolean top, boolean bottom) {
-        var suffix = mark != null && mark.getAxis().isHorizontal() ? "_marked" : "";
+        // A cut stays visible on adjacent walls and caps even when the marked face is covered.
+        var suffix = mark == null ? "" : "_" + mark.getName();
         return new Layout(parts.get("wall_" + Integer.toHexString(profile | sides) + "_" + bands + suffix),
                 top ? cap(profile, Direction.UP, mark) : null,
                 bottom ? cap(profile, Direction.DOWN, mark) : null, profile != FLAT_PROFILE);
     }
 
     private BakedModel cap(int profile, Direction direction, @Nullable Direction mark) {
-        return parts.get("cap_" + Integer.toHexString(profile) + "_" + direction.getName() + (direction == mark ? "_marked" : ""));
-    }
-
-    @Nullable
-    private static Direction mark(BlockState state) {
-        return state.getBlock() instanceof SeparatorTankBlock ? state.getValue(BlockStateProperties.FACING) : null;
+        String suffix = direction == mark ? "_marked" : "";
+        if (mark != null && mark.getAxis().isHorizontal()) {
+            suffix = "_" + mark.getName();
+        }
+        return parts.get("cap_" + Integer.toHexString(profile) + "_" + direction.getName() + suffix);
     }
 
     @Override
@@ -193,7 +203,7 @@ public final class FuelTankModel extends BakedModelWrapper<BakedModel> {
             return standaloneSquare;
         }
         int profile = profile(state, 0);
-        var mark = mark(state);
+        var mark = PartConnectorBlock.separationNormal(state);
         if (mark != null) {
             return tank(profile, 0, 3, mark, true, true);
         }

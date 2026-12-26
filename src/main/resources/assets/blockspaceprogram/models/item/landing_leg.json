@@ -1,3 +1,6 @@
 {
-  "parent": "blockspaceprogram:block/landing_leg"
+  "parent": "blockspaceprogram:block/landing_leg_side",
+  "display": {
+    "gui": {"rotation": [18, 143, 0], "scale": [0.71, 0.71, 0.71]}
+  }
 }

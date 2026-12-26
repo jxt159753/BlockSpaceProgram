@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.client;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.math.Axis;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.FlightAttitudeDirections;
@@ -67,11 +68,12 @@ final class ShipAttitudeHud {
         setAxis("PilotUp", frame == null ? null : frame.up());
         setAxis("PilotNorth", frame == null ? null : frame.north());
         setAxis("PilotEast", frame == null ? null : frame.east());
-        int inset = RADIUS + 1;
-        dial.addVertex(matrix, x - inset, y - inset, 0).setUv(0, 0);
-        dial.addVertex(matrix, x - inset, y + inset, 0).setUv(0, 1);
-        dial.addVertex(matrix, x + inset, y + inset, 0).setUv(1, 1);
-        dial.addVertex(matrix, x + inset, y - inset, 0).setUv(1, 0);
+        // The shader receives local GUI pixels, including the bezel outside the projected sphere.
+        int inset = RADIUS + 8;
+        dial.addVertex(matrix, x - inset, y - inset, 0).setUv(-inset, -inset);
+        dial.addVertex(matrix, x - inset, y + inset, 0).setUv(-inset, inset);
+        dial.addVertex(matrix, x + inset, y + inset, 0).setUv(inset, inset);
+        dial.addVertex(matrix, x + inset, y - inset, 0).setUv(inset, -inset);
         graphics.flush();
 
         var angles = frame == null ? null : frame.angles();
@@ -87,10 +89,15 @@ final class ShipAttitudeHud {
         if (orientation != null) {
             drawMarkers(icons, matrix, x, y, tracking, orientation, pilot, target);
         }
-        int reticle = FlightInstrumentReadouts.AMBER;
-        graphics.fill(x - 14, y, x - 5, y + 1, reticle);
-        graphics.fill(x + 5, y, x + 14, y + 1, reticle);
-        graphics.fill(x - 1, y - 1, x + 1, y + 1, reticle);
+        if (frame != null && Math.abs(frame.up().y()) < AttitudeSphereFrame.VERTICAL_PITCH) {
+            var stack = graphics.pose();
+            stack.pushPose();
+            stack.translate(x, y, 0);
+            stack.mulPose(Axis.ZP.rotationDegrees((float) -angles.roll()));
+            FlightAttitudeMarkers.rollIndex(icons, stack.last().pose(), RADIUS);
+            stack.popPose();
+        }
+        FlightAttitudeMarkers.boresight(icons, matrix, x, y);
         graphics.flush();
         return angles;
     }

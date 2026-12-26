@@ -166,7 +166,7 @@
     {
       "type": "patchouli:text",
       "title": "Disable the engines",
-      "text": "Press $(k:key.blockspaceprogram.toggle_engines). The throttle bar reads OFF in red. You can now set throttle while staying on the pad."
+      "text": "Press $(k:key.blockspaceprogram.toggle_engines). OFF appears in red below the throttle lever at the top right. You can now set throttle while staying on the pad."
     },
     {
       "type": "patchouli:text",

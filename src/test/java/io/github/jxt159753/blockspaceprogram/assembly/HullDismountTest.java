@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.junit.Test;
 
@@ -11,6 +12,25 @@ import static org.junit.Assert.assertTrue;
 
 public class HullDismountTest {
     private static final BoundingBox HULL = new BoundingBox(-1, -1, -1, 1, 1, 1);
+
+    @Test
+    public void keepsTheJumpApexInAnOffsetCabinButRejectsTheHullAndExterior() {
+        var bounds = HullDismount.blockBounds(new AABB(-2, 4, -2, 3, 10, 3).move(20481032, 128, 20481032));
+        var inside = new BoundingBox(20481031, 133, 20481031, 20481033, 136, 20481033);
+        var apex = new BlockPos(20481032, 134, 20481032);
+        assertTrue(HullDismount.isCabinAir(bounds, apex, pos -> !inside.isInside(pos)));
+        assertFalse(HullDismount.isCabinAir(bounds, apex.above(3), pos -> !inside.isInside(pos)));
+        assertFalse(HullDismount.isCabinAir(bounds, apex.above(4), pos -> !inside.isInside(pos)));
+        var door = apex.east(2);
+        assertFalse(HullDismount.isCabinAir(bounds, apex, pos -> !inside.isInside(pos) && !pos.equals(door)));
+    }
+
+    @Test
+    public void aTallStructureBesideAnOpenDeckDoesNotMakeItACabin() {
+        var bounds = new BoundingBox(-50, 0, -50, 50, 50, 50);
+        assertFalse(HullDismount.isCabinAir(bounds, new BlockPos(0, 2, 0),
+                pos -> pos.getY() == 0 || pos.getX() == 50));
+    }
 
     @Test
     public void requiresFaceConnectedAir() {
