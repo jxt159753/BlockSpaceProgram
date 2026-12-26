@@ -25,7 +25,7 @@
     {
       "type": "patchouli:text",
       "title": "节流和面板",
-      "text": "增减节流 $(k:key.blockspaceprogram.throttle_up) / $(k:key.blockspaceprogram.throttle_down)$(br)节流归零 $(k:key.blockspaceprogram.cutoff)$(br)发动机开关 $(k:key.blockspaceprogram.toggle_engines)$(br)节流轮盘 $(k:key.blockspaceprogram.cycle_throttle)$(br)飞船面板 $(k:key.blockspaceprogram.ship_panel)"
+      "text": "增减节流 $(k:key.blockspaceprogram.throttle_up) / $(k:key.blockspaceprogram.throttle_down)$(br)节流归零 $(k:key.blockspaceprogram.cutoff)$(br)发动机开关 $(k:key.blockspaceprogram.toggle_engines)$(br)节流轮盘 $(k:key.blockspaceprogram.cycle_throttle)$(br)飞船面板 $(k:key.blockspaceprogram.ship_panel)$(br)仪表详略 $(k:key.blockspaceprogram.cycle_hud_detail)"
     },
     {
       "type": "patchouli:text",

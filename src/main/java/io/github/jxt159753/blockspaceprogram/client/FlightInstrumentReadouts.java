@@ -5,14 +5,14 @@ import java.util.Locale;
 import org.joml.Vector3dc;
 
 final class FlightInstrumentReadouts {
-    static final int MAIN = 0xFFE6F0FF;
-    static final int MUTED = 0xFF9FB4CC;
-    static final int INACTIVE = 0xFF32455D;
-    static final int WARNING = 0xFFFF877E;
-    static final int AMBER = 0xFFFFBF68;
-    static final int ORANGE = 0xFFF4A17A;
-    static final int GREEN = 0xFF68E593;
-    static final int ELECTRIC = 0xFF6CEBC7;
+    static final int MAIN = 0xFFF2F3EC;
+    static final int MUTED = 0xFFC2D1D3;
+    static final int INACTIVE = 0xFF52636C;
+    static final int WARNING = 0xFFFF796A;
+    static final int AMBER = 0xFFFFC36A;
+    static final int ORANGE = 0xFFFF995E;
+    static final int GREEN = 0xFF91DA94;
+    static final int ELECTRIC = 0xFF7ED9CB;
 
     private FlightInstrumentReadouts() {}
 
@@ -96,15 +96,23 @@ final class FlightInstrumentReadouts {
         return capacity > 0 ? Math.clamp(amount / capacity, 0, 1) : Double.NaN;
     }
 
+    static boolean lowResource(double fraction) {
+        return fraction < 0.10;
+    }
+
     static int resourceColor(double fraction, int color) {
-        return fraction < 0.10 ? WARNING : color;
+        return lowResource(fraction) ? WARNING : color;
+    }
+
+    static boolean highHeat(float ratio) {
+        return ratio >= 0.7F;
     }
 
     static int heatColor(float ratio, long millis) {
         if (ratio > 1) {
             return pulse(millis) ? WARNING : INACTIVE;
         }
-        return ratio >= 0.7F ? ORANGE : AMBER;
+        return highHeat(ratio) ? ORANGE : AMBER;
     }
 
     static boolean pulse(long millis) {

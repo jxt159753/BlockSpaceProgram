@@ -8,7 +8,7 @@ import org.joml.Vector3dc;
 /** Local geographic axes expressed in the pilot's frame. */
 record AttitudeSphereFrame(Vector3dc up, Vector3dc north, Vector3dc east) {
     private static final double AXIS_EPSILON = 1e-12;
-    private static final double VERTICAL_PITCH = Math.sin(Math.toRadians(89));
+    static final double VERTICAL_PITCH = Math.sin(Math.toRadians(89));
 
     static @Nullable AttitudeSphereFrame from(Vector3dc zenith, Vector3dc northPole, Quaterniondc pilot) {
         if (zenith.lengthSquared() == 0) {
