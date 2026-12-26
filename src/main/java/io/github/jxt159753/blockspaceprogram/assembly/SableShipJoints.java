@@ -11,6 +11,7 @@ import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.BuildMode;
+import io.github.jxt159753.blockspaceprogram.collision.ShipPlotBuild;
 import io.github.jxt159753.blockspaceprogram.part.JointPerformance;
 import java.util.ArrayList;
 import java.util.BitSet;
@@ -59,14 +60,18 @@ final class SableShipJoints {
         }
     }
 
-    SableShipJoints(AssembledShipEntity ship, ServerLevel level, ShipDesign design, ShipFlightState state,
-            Vector3dc worldOrigin, Quaterniondc orientation, BuildMode mode, @Nullable ShipCollisionBody savedRoot,
-            CompoundTag saved) {
+    private SableShipJoints(ShipDesign design, CompoundTag saved) {
         links = ShipJoints.connections(design);
         segments = links.isEmpty() ? new int[0] : ShipJoints.segmentIndices(design);
         motors = JointSnapshot.read(links, saved);
         constraints = new PhysicsConstraintHandle[motors.length];
         sampledPositions = new double[motors.length];
+    }
+
+    SableShipJoints(AssembledShipEntity ship, ServerLevel level, ShipDesign design, ShipFlightState state,
+            Vector3dc worldOrigin, Quaterniondc orientation, BuildMode mode, @Nullable ShipCollisionBody savedRoot,
+            CompoundTag saved) {
+        this(design, saved);
         var frames = JointFrames.resolve(new JointFrames.Frame(worldOrigin, orientation), links, segments,
                 i -> motors[i].position());
         var groups = links.isEmpty() ? List.of(List.<Integer>of()) : ShipJoints.segments(design);
@@ -75,14 +80,8 @@ final class SableShipJoints {
         try {
             for (int i = 0; i < groups.size(); i++) {
                 var members = groups.get(i);
-                var layout = design;
-                var physical = state;
-                if (!links.isEmpty()) {
-                    layout = design.subset(members, ShipJoints.activeLinks(design), BlockPos.ZERO);
-                    physical = state.fragment(layout, members, ShipDesign.indices(design.nodes().size(), members),
-                            state.stage(), ShipDockingState.EMPTY);
-                }
-                var blocks = SmoothTankHulls.plotBlocks(layout, physical.hull());
+                var physical = segmentState(design, state, members);
+                var blocks = SmoothTankHulls.plotBlocks(physical.layout(), physical.hull());
                 var body = savedRoot;
                 if (savedRoot != null && i != 0) {
                     body = loadPlot(level, plots, i, ship.getUUID());
@@ -91,20 +90,110 @@ final class SableShipJoints {
                     body = ShipCollisionBody.spawn(level, ship.getName().getString(), physical.cells(), blocks,
                             physical.airMass(), frames[i].origin(), frames[i].rotation(), mode);
                     allocated.add(body);
-                    var tag = new CompoundTag();
-                    tag.putUUID(OWNER, ship.getUUID());
-                    tag.putLong(ORIGIN, body.plotOrigin().asLong());
-                    body.subLevel().setUserDataTag(tag);
+                    markOwner(ship, body);
                 } else {
                     body.restoreBlocks(physical.cells(), blocks, physical.airMass());
                 }
-                int segment = i;
-                var gear = new ShipLandingGear(design, node -> !articulated() || segments[node] == segment);
-                sections.add(new Section(body, physical, members, gear));
+                addSection(design, physical, members, body);
             }
         } catch (RuntimeException error) {
             allocated.forEach(ShipCollisionBody::remove);
             throw error;
+        }
+    }
+
+    private ShipFlightState segmentState(ShipDesign design, ShipFlightState state, List<Integer> members) {
+        if (links.isEmpty()) return state;
+        var layout = design.subset(members, ShipJoints.activeLinks(design), BlockPos.ZERO);
+        return state.fragment(layout, members, ShipDesign.indices(design.nodes().size(), members),
+                state.stage(), ShipDockingState.EMPTY);
+    }
+
+    private static void markOwner(AssembledShipEntity ship, ShipCollisionBody body) {
+        var tag = new CompoundTag();
+        tag.putUUID(OWNER, ship.getUUID());
+        tag.putLong(ORIGIN, body.plotOrigin().asLong());
+        body.subLevel().setUserDataTag(tag);
+    }
+
+    private void addSection(ShipDesign design, ShipFlightState physical, List<Integer> members, ShipCollisionBody body) {
+        int segment = sections.size();
+        var gear = new ShipLandingGear(design, node -> !articulated() || segments[node] == segment);
+        sections.add(new Section(body, physical, members, gear));
+    }
+
+    /** Keep all rigid segments private until every segment can be published in the same tick. */
+    static final class Construction {
+        private final AssembledShipEntity ship;
+        private final ShipFlightState state;
+        private final SableShipJoints joints;
+        private final List<List<Integer>> groups;
+        private final List<ShipPlotBuild> plots = new ArrayList<>();
+        private final List<ShipFlightState> states = new ArrayList<>();
+        @Nullable private final ShipCollisionBody root;
+        private final CompoundTag saved;
+        private ShipCollisionBody.HullLayout layout;
+        private long preparationNanos;
+        private int segment;
+
+        Construction(AssembledShipEntity ship, ShipFlightState state, @Nullable ShipCollisionBody root, CompoundTag saved) {
+            this.ship = ship;
+            this.state = state;
+            this.root = root;
+            this.saved = saved.getCompound(BODIES);
+            joints = new SableShipJoints(state.layout(), saved);
+            groups = joints.articulated() ? ShipJoints.segments(state.layout()) : List.of(List.of());
+        }
+
+        boolean advance(long deadline) {
+            if (segment == groups.size()) return true;
+            if (states.size() == segment) {
+                long started = System.nanoTime();
+                var physical = joints.segmentState(state.layout(), state, groups.get(segment));
+                var blocks = SmoothTankHulls.plotBlocks(physical.layout(), physical.hull());
+                layout = new ShipCollisionBody.HullLayout(physical.cells(), blocks, physical.airMass());
+                preparationNanos += System.nanoTime() - started - (physical == state ? 0 : physical.projectionNanos());
+                states.add(physical);
+                return false;
+            }
+            if (plots.size() == segment) {
+                var level = (ServerLevel) ship.level();
+                var previous = root == null || segment == 0 ? root : loadPlot(level, saved, segment, ship.getUUID());
+                plots.add(ShipPlotBuild.begin(level, ship.getName().getString(), layout, previous));
+            }
+            // A phase change returns control to the queue. In particular, never start the first
+            // lighting update with only the remainder of a heightmap slice.
+            if (System.nanoTime() >= deadline || !plots.get(segment).step(deadline)) return false;
+            return ++segment == groups.size();
+        }
+
+        long writeNanos() {
+            return plots.stream().mapToLong(ShipPlotBuild::writeNanos).sum();
+        }
+
+        long collisionNanos() {
+            return preparationNanos + plots.stream().mapToLong(ShipPlotBuild::collisionNanos).sum();
+        }
+
+        long projectionNanos() {
+            long result = state.projectionNanos();
+            if (joints.articulated()) result += states.stream().mapToLong(ShipFlightState::projectionNanos).sum();
+            return result;
+        }
+
+        SableShipJoints finish(Vector3dc origin, Quaterniondc rotation) {
+            var frames = JointFrames.resolve(new JointFrames.Frame(origin, rotation), joints.links, joints.segments,
+                    i -> joints.motors[i].position());
+            for (int i = 0; i < groups.size(); i++) {
+                var body = plots.get(i).finish(frames[i].origin(), frames[i].rotation());
+                markOwner(ship, body);
+                joints.addSection(state.layout(), states.get(i), groups.get(i), body);
+            }
+            return joints;
+        }
+
+        void cancel() {
+            plots.forEach(ShipPlotBuild::cancel);
         }
     }
 
@@ -125,6 +214,17 @@ final class SableShipJoints {
             throw new IllegalStateException("Saved joint segment origin is outside its plot");
         }
         return new ShipCollisionBody(container, plot, origin);
+    }
+
+    static List<ShipCollisionBody> savedPlots(ShipCollisionBody root, CompoundTag saved, UUID owner) {
+        var result = new ArrayList<ShipCollisionBody>();
+        result.add(root);
+        var plots = saved.getCompound(BODIES);
+        for (int i = 1; i < plots.size(); i++) {
+            var body = loadPlot(root.subLevel().getLevel(), plots, i, owner);
+            if (body != null) result.add(body);
+        }
+        return result;
     }
 
     static void discardSaved(ServerLevel level, UUID owner, UUID root, CompoundTag saved) {

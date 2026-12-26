@@ -12,6 +12,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -490,6 +491,9 @@ public final class AssembledShipEntity extends Entity {
     @Nullable
     static AssembledShipEntity restoreHandoff(ServerLevel level, AssembledShipEntity source,
             SableShipFlight.Motion motion, boolean reentry, BuildMode buildMode) {
+        var flight = source.activeFlight();
+        var queued = SableShipBuilds.find(level, source.getUUID());
+        if (queued != null) return resume(level, queued, flight, motion, reentry);
         // Both levels share registries. Transfer the blueprint separately from the entity tag.
         var blueprint = source.entityData.get(BLUEPRINT).copy();
         CompoundTag tag;
@@ -517,35 +521,70 @@ public final class AssembledShipEntity extends Entity {
                 passenger.startRiding(ship, true);
             }
         }
-        return restoreFlight(level, source.getUUID(), tag, ship, motion, reentry, buildMode);
+        return restoreFlight(level, source.getUUID(), tag, ship, motion, reentry,
+                buildMode == BuildMode.BATCHED ? flight : null,
+                () -> source.activeFlight() == flight, flight::releaseHold);
     }
 
     @Nullable
     public static AssembledShipEntity restoreFromOrbit(ServerLevel level, UUID id, CompoundTag tag,
             SableShipFlight.Motion motion, boolean reentry) {
+        return restoreFromOrbit(level, id, tag, motion, reentry, null, () -> true);
+    }
+
+    @Nullable
+    public static AssembledShipEntity restoreFromOrbit(ServerLevel level, UUID id, CompoundTag tag,
+            SableShipFlight.Motion motion, boolean reentry, @Nullable Object source, BooleanSupplier valid) {
+        var queued = SableShipBuilds.find(level, id);
+        if (queued != null) {
+            if (!queued.ready()) return null;
+            // The region already propagated the orbit to now. Only the inertial spin is stored at entry.
+            var advanced = motion.advance(queued.seconds());
+            var now = reentry ? advanced : new SableShipFlight.Motion(motion.center(), motion.velocity(),
+                    advanced.orientation(), motion.angularVelocity());
+            return resume(level, queued, source, now, reentry);
+        }
         var entity = EntityType.loadEntityRecursive(tag, level, loaded -> loaded);
         return entity instanceof AssembledShipEntity ship
-                ? restoreFlight(level, id, tag, ship, motion, reentry, BuildMode.PER_BLOCK) : null;
+                ? restoreFlight(level, id, tag, ship, motion, reentry, source, valid, () -> {}) : null;
+    }
+
+    @Nullable
+    private static AssembledShipEntity resume(ServerLevel level, SableShipBuilds.Job queued, Object source,
+            SableShipFlight.Motion motion, boolean reentry) {
+        if (queued.source != source || queued.ship.level() != level || !queued.ready()) return null;
+        try {
+            return publishFlight(level, queued.ship, motion, reentry, queued);
+        } finally {
+            queued.cancel();
+        }
     }
 
     @Nullable
     private static AssembledShipEntity restoreFlight(ServerLevel level, UUID id, CompoundTag tag, AssembledShipEntity ship,
-            SableShipFlight.Motion motion, boolean reentry, BuildMode buildMode) {
-        if (!id.equals(ship.getUUID()) || ship.bodyId == null) {
-            return null;
-        }
+            SableShipFlight.Motion motion, boolean reentry, @Nullable Object source, BooleanSupplier valid, Runnable aborted) {
+        if (!id.equals(ship.getUUID()) || ship.bodyId == null) return null;
         ShipDesign design = ship.design();
-        var members = ship.getSelfAndPassengers().toList();
-        if (design == null || members.size() != snapshotSize(tag)
-                || members.stream().anyMatch(member -> level.getEntity(member.getUUID()) != null)) {
+        if (design == null || ship.getSelfAndPassengers().count() != snapshotSize(tag)) return null;
+        // In-session handoffs keep the target. An ordinary entity load always starts folded.
+        ship.setGridFinsDeployed(readGridFinsDeployed(tag));
+        if (source != null && ShipServerConfig.incrementalBuild(design)) {
+            SableShipBuilds.submit(ship, source, design, ship.damagedParts(),
+                    aero -> SableShipFlight.savedState(ship, design, ship.savedPropellant, ship.activeStage(), aero), null,
+                    ship.savedJoints(), valid, null, aborted);
             return null;
         }
+        return publishFlight(level, ship, motion, reentry, null);
+    }
 
+    @Nullable
+    private static AssembledShipEntity publishFlight(ServerLevel level, AssembledShipEntity ship,
+            SableShipFlight.Motion motion, boolean reentry, @Nullable SableShipBuilds.Job queued) {
+        var members = ship.getSelfAndPassengers().toList();
+        if (members.stream().anyMatch(member -> level.getEntity(member.getUUID()) != null)) return null;
         boolean restored = false;
         try {
-            // In-session handoffs keep the target. An ordinary entity load always starts folded.
-            ship.setGridFinsDeployed(readGridFinsDeployed(tag));
-            ship.bindFlight(SableShipFlight.rebuild(ship, level, design, ship.savedPropellant, motion, buildMode));
+            ship.bindFlight(SableShipFlight.rebuild(ship, level, ship.design(), ship.savedPropellant, motion, queued));
             ship.flight.setMotion(motion);
             AABB bounds = ship.flight.worldBounds();
             if (!level.getWorldBorder().isWithinBounds(bounds) || (reentry && bounds.minY < level.getMaxBuildHeight())) {
@@ -587,7 +626,7 @@ public final class AssembledShipEntity extends Entity {
         bindFlight(flight);
     }
 
-    private void bindFlight(SableShipFlight flight) {
+    void bindFlight(SableShipFlight flight) {
         this.flight = flight;
         triedFlight = true;
         bodyId = flight.bodyId();
@@ -1629,7 +1668,14 @@ public final class AssembledShipEntity extends Entity {
             }
             if (!triedFlight && ModList.get().isLoaded("sable")) {
                 triedFlight = true;
-                if (startFlight(server)) {
+                if (bodyId != null && ShipServerConfig.incrementalBuild(design())) {
+                    try {
+                        SableShipFlight.loadInSlices(this, server, design(), bodyId, savedPropellant);
+                    } catch (RuntimeException error) {
+                        LOGGER.warn("Could not start saved ship construction for {}", getUUID(), error);
+                        discard();
+                    }
+                } else if (startFlight(server)) {
                     flight.attach();
                 } else if (bodyId != null) {
                     discard();

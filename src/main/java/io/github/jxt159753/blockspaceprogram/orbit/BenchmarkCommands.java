@@ -68,8 +68,10 @@ public final class BenchmarkCommands {
         }
         var ships = Commands.literal("ships")
                 .then(Commands.argument("ship_count", IntegerArgumentType.integer(1, MAX_SHIPS)).then(parts));
-        event.getDispatcher().register(Commands.literal("bsp_bench").requires(source -> source.hasPermission(2))
-                .then(render).then(ships).then(Commands.literal("clear").executes(context -> clear(context.getSource()))));
+        var command = Commands.literal("bsp_bench").requires(source -> source.hasPermission(2))
+                .then(render).then(ships).then(Commands.literal("clear").executes(context -> clear(context.getSource())));
+        if (ModList.get().isLoaded("sable")) command.then(StationBenchmark.command());
+        event.getDispatcher().register(command);
     }
 
     private static <B extends ArgumentBuilder<CommandSourceStack, B>> B timed(B node, TimedCommand command) {
@@ -85,11 +87,15 @@ public final class BenchmarkCommands {
         return IntegerArgumentType.getInteger(context, argument);
     }
 
+    static boolean busy(MinecraftServer server) {
+        return ACTIVE.containsKey(server) || StationBenchmark.active(server);
+    }
+
     private static int start(CommandSourceStack source, List<Kind> sequence, int shipCount, int partsPerShip,
             int warmup, int sample) throws CommandSyntaxException {
         var player = onlinePlayer(source);
         var server = source.getServer();
-        if (ACTIVE.containsKey(server)) {
+        if (busy(server)) {
             throw failure("busy");
         }
         if (!BenchmarkNetworking.supported(player)) {
@@ -127,6 +133,7 @@ public final class BenchmarkCommands {
 
     private static int clear(CommandSourceStack source) throws CommandSyntaxException {
         var player = onlinePlayer(source);
+        StationBenchmark.finish(source.getServer());
         var run = ACTIVE.get(source.getServer());
         if (run != null) {
             finish(run);
@@ -152,6 +159,7 @@ public final class BenchmarkCommands {
     }
 
     static void interruptOrbital(ServerLevel space) {
+        StationBenchmark.finish(space.getServer());
         var run = ACTIVE.get(space.getServer());
         if (run != null && run.enteredOrbit) {
             abort(run, BenchmarkReport.text("orbital_busy"));

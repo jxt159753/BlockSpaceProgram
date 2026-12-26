@@ -26,7 +26,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -291,7 +290,7 @@ public final class OrbitalRegion {
                 new Vec3(angular.x, angular.y, angular.z));
         var reference = region.reference == null ? orbit : region.reference;
         var view = new HandoffRegion(region.origin, Orbit.CODEC.encodeStart(NbtOps.INSTANCE, reference).getOrThrow());
-        var buildMode = entryBuildMode(ship.level().dimension(), ship.design().hullBlockCount(),
+        var buildMode = entryBuildMode(ship.design().hullBlockCount(),
                 ShipServerConfig.batchBuildMinHullBlocks());
         var restored = ship.activeFlight().transfer(space, local, transform, false, data.orbitTicks(), view,
                 frame.gravity(local.center()), buildMode);
@@ -344,8 +343,8 @@ public final class OrbitalRegion {
         }
     }
 
-    static BuildMode entryBuildMode(ResourceKey<Level> source, int hullBlocks, int minHullBlocks) {
-        return source.equals(Level.OVERWORLD) && minHullBlocks > 0 && hullBlocks >= minHullBlocks
+    static BuildMode entryBuildMode(int hullBlocks, int minHullBlocks) {
+        return minHullBlocks > 0 && hullBlocks >= minHullBlocks
                 ? BuildMode.BATCHED : BuildMode.PER_BLOCK;
     }
 
@@ -792,7 +791,7 @@ public final class OrbitalRegion {
             var state = data.system().absoluteState(ship.orbit(), data.orbitSeconds());
             var sample = nearestRegion(samples, state);
             if (sample != null) {
-                var restored = restoreShip(space, data, sample.frame(), ship, state);
+                var restored = restoreShip(space, data, sample.frame(), ship, state, true);
                 if (restored != null) {
                     registerEntry(sample.region(), restored, ship.orbit(), sample.frame());
                     data.remove(ship.id());
@@ -802,6 +801,7 @@ public final class OrbitalRegion {
     }
 
     private boolean store(Region region, AssembledShipEntity ship, OrbitalSavedData data, OrbitalState absolute) {
+        if (ship.activeFlight().building()) return false;
         try {
             var motion = ship.activeFlight().motion();
             var orbit = fitReference(data.system(), absolute, data.orbitSeconds());
@@ -818,12 +818,18 @@ public final class OrbitalRegion {
     @Nullable
     private static AssembledShipEntity restoreShip(ServerLevel level, OrbitalSavedData data, Frame frame, OrbitingShip ship,
             OrbitalState state) {
+        return restoreShip(level, data, frame, ship, state, false);
+    }
+
+    @Nullable
+    private static AssembledShipEntity restoreShip(ServerLevel level, OrbitalSavedData data, Frame frame, OrbitingShip ship,
+            OrbitalState state, boolean incremental) {
         var motion = frame.localMotion(state, ship.orientation(), ship.angularVelocity());
         if (!ShipOrbitHandoff.validPosition(level, motion.center())) {
             return null;
         }
         try {
-            return ShipOrbitHandoff.restoreFlight(data, level, ship, motion, toInertialRotation().conjugate(), false);
+            return ShipOrbitHandoff.restoreFlight(data, level, ship, motion, toInertialRotation().conjugate(), false, incremental);
         } catch (RuntimeException error) {
             LOGGER.warn("Could not restore ship {} in orbital space", ship.id(), error);
             return null;

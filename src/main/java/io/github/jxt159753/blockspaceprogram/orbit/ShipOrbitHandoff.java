@@ -8,7 +8,6 @@ import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight;
 import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight.Motion;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipServerConfig;
 import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
-import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody.BuildMode;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -339,11 +338,18 @@ final class ShipOrbitHandoff {
     @Nullable
     static AssembledShipEntity restoreFlight(OrbitalSavedData data, ServerLevel level, OrbitingShip ship, Motion motion,
             Quaterniondc rotation, boolean reentry) {
+        return restoreFlight(data, level, ship, motion, rotation, reentry, reentry);
+    }
+
+    @Nullable
+    static AssembledShipEntity restoreFlight(OrbitalSavedData data, ServerLevel level, OrbitingShip ship, Motion motion,
+            Quaterniondc rotation, boolean reentry, boolean incremental) {
         long gameTime = level.getServer().overworld().getGameTime();
         if (ship.debrisExpired(gameTime, ShipServerConfig.debrisLifetimeTicks())) {
             return null;
         }
-        var restored = AssembledShipEntity.restoreFromOrbit(level, ship.id(), ship.shipData(), motion, reentry);
+        var restored = AssembledShipEntity.restoreFromOrbit(level, ship.id(), ship.shipData(), motion, reentry,
+                incremental ? ship : null, () -> data.ship(ship.id()) == ship);
         var controls = data.handoffControls(ship.id());
         if (restored != null && controls != null) {
             var flight = restored.activeFlight();
@@ -438,7 +444,8 @@ final class ShipOrbitHandoff {
             var motion = toDimension(frame, WorldWrapping.in(level).fold(frame.dimensionPosition()), velocity,
                     new Quaterniond(localToInertial).mul(before.orientation()), OrbitalRegion.toInertial(before.angularVelocity()));
             return flight.transfer(level, motion, frame.dimensionToInertialRotation().conjugate().mul(localToInertial),
-                    true, orbitTicks, null, null, BuildMode.PER_BLOCK) != null;
+                    true, orbitTicks, null, null, OrbitalRegion.entryBuildMode(ship.design().hullBlockCount(),
+                            ShipServerConfig.batchBuildMinHullBlocks())) != null;
         }
     }
 
@@ -499,7 +506,7 @@ final class ShipOrbitHandoff {
 
     private static AssembledShipEntity physicalShip(ServerLevel level, UUID id) {
         if (level.getEntity(id) instanceof AssembledShipEntity ship && ship.activeFlight() != null) {
-            if (ship.activeFlight().isWrenchCarried()) {
+            if (ship.activeFlight().isWrenchCarried() || ship.activeFlight().building()) {
                 throw new IllegalArgumentException("The ship is being carried or lowered");
             }
             return ship;

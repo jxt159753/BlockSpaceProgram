@@ -28,6 +28,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniondc;
 import org.joml.Vector3d;
@@ -36,6 +37,7 @@ import org.joml.Vector3dc;
 /** Propellant, part damage, and the ship-local locations at which the flight systems act. */
 final class ShipFlightState {
     private static final double MASSLESS_FRAGMENT_DRY_MASS = 0.01;
+    private static final AABB FULL_BLOCK = new AABB(0, 0, 0, 1, 1, 1);
     private final ShipDesign design;
     private final List<Engine> engines = new ArrayList<>();
     private List<ShipRcs.Thruster> rcsThrusters;
@@ -100,6 +102,11 @@ final class ShipFlightState {
 
     ShipFlightState(ShipDesign design, ShipPropellantData saved, BitSet savedDamage, int stage,
             ShipDockingState docking, BitSet retractedLegs, ShipEngineSettings engineSettings) {
+        this(design, saved, savedDamage, stage, docking, retractedLegs, engineSettings, null);
+    }
+
+    ShipFlightState(ShipDesign design, ShipPropellantData saved, BitSet savedDamage, int stage,
+            ShipDockingState docking, BitSet retractedLegs, ShipEngineSettings engineSettings, @Nullable AeroProjection prepared) {
         this.design = design;
         this.engineSettings = engineSettings;
         int count = design.nodes().size();
@@ -159,20 +166,28 @@ final class ShipFlightState {
                     double fraction = capacity > 0 ? (material.fuelCapacity() + unassigned) / capacity : 0;
                     hullBlocks.put(cell, new SolidBlock(material.state(), material.mass() + remaining * fraction));
                     var shape = material.state().getCollisionShape(EmptyBlockGetter.INSTANCE, cell);
+                    var unit = boxAt(cell, FULL_BLOCK);
                     // Penetration through the one-metre shield must travel past its marker to hit the hull.
                     if (!(material.state().getBlock() instanceof HeatShieldBlock)) {
-                        impactCells.add(boxAt(cell, new AABB(0, 0, 0, 1, 1, 1)));
+                        impactCells.add(unit);
                     }
                     if (ShellMarkerBlock.isMarker(material.state())) {
-                        var box = addCollisionBox(cell, new AABB(0, 0, 0, 1, 1, 1));
-                        hullImpactBoxes.add(new HullImpactBox(part, box, Double.POSITIVE_INFINITY));
+                        collisionBoxes.add(unit);
+                        hullImpactBoxes.add(new HullImpactBox(part, unit, Double.POSITIVE_INFINITY));
                     } else if (!shape.isEmpty()) {
                         double resistance = BlockPartProperties.get(material.state()).impactResistance();
                         hullResistance[part] = Math.min(hullResistance[part], resistance);
-                        shape.forAllBoxes((minX, minY, minZ, maxX, maxY, maxZ) -> {
-                            var box = addCollisionBox(cell, new AABB(minX, minY, minZ, maxX, maxY, maxZ));
-                            hullImpactBoxes.add(new HullImpactBox(part, box, resistance));
-                        });
+                        // Most large hulls use full cubes. Reuse the immutable penetration box
+                        // instead of enumerating and allocating the same geometry a second time.
+                        if (shape == Shapes.block()) {
+                            collisionBoxes.add(unit);
+                            hullImpactBoxes.add(new HullImpactBox(part, unit, resistance));
+                        } else {
+                            shape.forAllBoxes((minX, minY, minZ, maxX, maxY, maxZ) -> {
+                                var box = addCollisionBox(cell, new AABB(minX, minY, minZ, maxX, maxY, maxZ));
+                                hullImpactBoxes.add(new HullImpactBox(part, box, resistance));
+                            });
+                        }
                     }
                     if (fraction > 0) {
                         storage.put(cell, fraction);
@@ -248,7 +263,8 @@ final class ShipFlightState {
         weakestPart = weakest;
         weakestHullSurface = Arrays.stream(hullResistance).min().orElse(Double.POSITIVE_INFINITY);
         updateWeakestHullImpact();
-        updateAerodynamics();
+        if (prepared == null) updateAerodynamics();
+        else aerodynamics = prepared;
         reentry = new ReentryHeating(design, aerodynamics, ShipServerConfig.DEFAULT_HEAT_RESISTANCE.get(), this::isDamaged);
     }
 
@@ -269,8 +285,16 @@ final class ShipFlightState {
         weights.forEach((pos, weight) -> shellMass.add(new AirMass(pos, weight * massPerArea, Vec3.ZERO)));
     }
 
+    private long projectionNanos;
+
+    long projectionNanos() {
+        return projectionNanos;
+    }
+
     private void updateAerodynamics() {
+        long start = System.nanoTime();
         aerodynamics = ShipAerodynamics.project(design, index -> shells.get(index) && isDamaged(index));
+        projectionNanos = System.nanoTime() - start;
     }
 
     private static int[] separationStages(ShipDesign design, int[] groups) {
@@ -518,6 +542,11 @@ final class ShipFlightState {
     }
 
     ShipFlightState docked(ShipDesign design, ShipFlightState incoming, BitSet damage, ShipDockingState docking) {
+        return docked(design, incoming, damage, docking, null);
+    }
+
+    ShipFlightState docked(ShipDesign design, ShipFlightState incoming, BitSet damage, ShipDockingState docking,
+            @Nullable AeroProjection prepared) {
         var combined = savePropellant();
         var added = incoming.savePropellant();
         combined.fuel().addAll(added.fuel());
@@ -525,7 +554,7 @@ final class ShipFlightState {
         var retracted = ShipNodeBits.shifted(incoming.landingLegs.retracted(), fuel.length);
         retracted.or(landingLegs.retracted());
         var docked = new ShipFlightState(design, combined, damage, stage, docking, retracted,
-                engineSettings.append(incoming.engineSettings, fuel.length));
+                engineSettings.append(incoming.engineSettings, fuel.length), prepared);
         for (int index = 0; index < fuel.length; index++) {
             docked.parachutes.copyNode(parachutes, index, index);
             docked.reentry.copyNode(reentry, index, index);

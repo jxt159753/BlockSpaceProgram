@@ -262,7 +262,11 @@ public final class HullRegion {
     }
 
     void forEach(BiConsumer<BlockPos, Material> consumer) {
-        for (int i = 0; i < size(); i++) {
+        forEach(0, size(), consumer);
+    }
+
+    void forEach(int first, int end, BiConsumer<BlockPos, Material> consumer) {
+        for (int i = first; i < end; i++) {
             consumer.accept(BlockPos.of(storage.positions().getLong(i)), storage.palette().get(storage.indices().getInt(i)));
         }
     }
