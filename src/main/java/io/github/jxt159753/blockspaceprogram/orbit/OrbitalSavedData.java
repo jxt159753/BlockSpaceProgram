@@ -330,6 +330,7 @@ public final class OrbitalSavedData extends SavedData {
         double to = orbitSeconds();
         var crossings = new ArrayList<ShipOrbitEvent>();
         var failures = new ArrayList<ManeuverFailure>();
+        var impacts = new ArrayList<UUID>();
         for (UUID id : checkCharge) {
             var snapshot = OrbitalShipPropulsion.read(registries, ships.get(id).shipData());
             if (snapshot != null && snapshot.canCharge()) {
@@ -356,7 +357,7 @@ public final class OrbitalSavedData extends SavedData {
                 advanced = next == ship.orbit() ? ship : ship.withOrbit(next);
                 if (propagated.descent() != null) {
                     queueDescent(id, propagated.descent());
-                    if (node != null) {
+                    if (node != null && system.body(next.center()).star() == null) {
                         advanced = advanced.withManeuver(Optional.empty());
                     }
                 }
@@ -365,7 +366,12 @@ public final class OrbitalSavedData extends SavedData {
                 ships.put(id, advanced);
                 changes.add(id);
             }
-            if (pendingDescents.containsKey(id) || (advanced != ship && !needsAdvancing(advanced))) {
+            if (pendingDescents.containsKey(id)) {
+                candidates.remove();
+                if (system.body(advanced.orbit().center()).star() != null) {
+                    impacts.add(id);
+                }
+            } else if (advanced != ship && !needsAdvancing(advanced)) {
                 candidates.remove();
             }
         }
@@ -404,7 +410,7 @@ public final class OrbitalSavedData extends SavedData {
             }
         }
         setDirty();
-        return new AdvanceResult(crossings, failures);
+        return new AdvanceResult(crossings, failures, impacts);
     }
 
     private void detectCoastingDescents(Map<ResourceLocation, Double> radii, double now) {
@@ -492,7 +498,10 @@ public final class OrbitalSavedData extends SavedData {
     }
 
     private boolean needsAdvancing(OrbitingShip ship) {
-        return ship.maneuver().isPresent() || system.mayCross(ship.orbit());
+        var orbit = ship.orbit();
+        var body = system.body(orbit.center());
+        return ship.maneuver().isPresent() || system.mayCross(orbit)
+                || body.star() != null && orbit.elements().periapsis() < body.radius();
     }
 
     private static OrbitalSavedData load(CompoundTag tag, HolderLookup.Provider registries,
@@ -509,6 +518,17 @@ public final class OrbitalSavedData extends SavedData {
             }
             starSystem = StarSystem.CODEC.parse(NbtOps.INSTANCE, storedSystem)
                     .getOrThrow(IllegalArgumentException::new);
+            var oldMoon = tag.getCompound("star_system").get("moon_orbit");
+            if (oldMoon != null && !starSystem.orbits().containsKey(OrbitalSystem.MOON)) {
+                // A pre-#454 world may have retained the fixed M3 orbit instead of a seeded one.
+                var moon = OrbitElements.CODEC.parse(NbtOps.INSTANCE, oldMoon).resultOrPartial(
+                        error -> LOGGER.warn("Regenerating invalid legacy moon orbit: {}", error));
+                if (moon.isPresent()) {
+                    var orbits = new HashMap<>(starSystem.orbits());
+                    orbits.put(OrbitalSystem.MOON, moon.get());
+                    starSystem = new StarSystem(starSystem.spacing(), starSystem.shape(), starSystem.seed(), orbits);
+                }
+            }
         } catch (IllegalArgumentException exception) {
             LOGGER.warn("Discarding saved orbital ships and clock after an invalid star_system ({})",
                     exception.getMessage());
@@ -577,7 +597,7 @@ public final class OrbitalSavedData extends SavedData {
         PLANNED, NO_THRUST, INSUFFICIENT_ELECTRICITY
     }
 
-    record AdvanceResult(List<ShipOrbitEvent> crossings, List<ManeuverFailure> failures) {}
+    record AdvanceResult(List<ShipOrbitEvent> crossings, List<ManeuverFailure> failures, List<UUID> starImpacts) {}
 
     record ManeuverFailure(UUID ship, @Nullable UUID owner, ManeuverResult reason, double deltaV) {}
 }

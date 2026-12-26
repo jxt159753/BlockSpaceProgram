@@ -8,6 +8,7 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.jxt159753.blockspaceprogram.orbit.CelestialBody.Rotation;
+import io.github.jxt159753.blockspaceprogram.orbit.CelestialBody.Star;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -23,9 +24,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import org.jetbrains.annotations.Nullable;
 
-record CelestialBodyDefinition(ResourceLocation id, @Nullable ResourceLocation parent, ResourceLocation dimension,
+record CelestialBodyDefinition(ResourceLocation id, @Nullable ResourceLocation parent, @Nullable ResourceLocation dimension,
                                double radius, double gravitationalParameter, Rotation rotation, int worldWidth,
-                               @Nullable OrbitalRanges ranges) {
+                               @Nullable OrbitalRanges ranges, @Nullable Star star) {
     private static final FileToIdConverter FILES = FileToIdConverter.json("celestial_body");
 
     static List<CelestialBodyDefinition> read(ResourceManager resources) {
@@ -53,8 +54,12 @@ record CelestialBodyDefinition(ResourceLocation id, @Nullable ResourceLocation p
             throw new IllegalArgumentException("A tidally locked body requires a parent: " + id);
         }
         int width = fields.worldWidth().orElseGet(() -> defaultWorldWidth(fields.radius(), id));
-        return new CelestialBodyDefinition(id, parent, fields.dimension().orElse(id), fields.radius(),
-                fields.gravitationalParameter(), fields.rotation(), width, ranges);
+        var star = fields.star().orElse(null);
+        if (star != null && fields.dimension().isPresent()) {
+            throw new IllegalArgumentException("A star cannot have a dimension: " + id);
+        }
+        return new CelestialBodyDefinition(id, parent, star == null ? fields.dimension().orElse(id) : null, fields.radius(),
+                fields.gravitationalParameter(), fields.rotation(), width, ranges, star);
     }
 
     private static int defaultWorldWidth(double radius, ResourceLocation id) {
@@ -92,7 +97,7 @@ record CelestialBodyDefinition(ResourceLocation id, @Nullable ResourceLocation p
 
     CelestialBody body(@Nullable OrbitElements elements) {
         return new CelestialBody(id, dimension, radius, gravitationalParameter, rotation, worldWidth,
-                elements == null ? null : new Orbit(parent, elements));
+                elements == null ? null : new Orbit(parent, elements), star);
     }
 
     static List<CelestialBodyDefinition> builtIn() {
@@ -115,12 +120,13 @@ record CelestialBodyDefinition(ResourceLocation id, @Nullable ResourceLocation p
 
     private static final class BuiltIn {
         private static final List<CelestialBodyDefinition> BODIES =
-                List.of(readBundled(OrbitalSystem.MOTHER_PLANET), readBundled(OrbitalSystem.MOON));
+                List.of(readBundled(OrbitalSystem.STAR), readBundled(OrbitalSystem.MOTHER_PLANET),
+                        readBundled(OrbitalSystem.MOON));
     }
 
     private record Fields(Optional<ResourceLocation> parent, double radius, double gravitationalParameter,
                           Optional<ResourceLocation> dimension, Rotation rotation, Optional<Integer> worldWidth,
-                          Optional<OrbitalRanges> ranges) {
+                          Optional<OrbitalRanges> ranges, Optional<Star> star) {
         private static final Codec<Fields> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 ResourceLocation.CODEC.optionalFieldOf("parent").forGetter(Fields::parent),
                 CelestialBody.POSITIVE.fieldOf("radius").forGetter(Fields::radius),
@@ -129,7 +135,8 @@ record CelestialBodyDefinition(ResourceLocation id, @Nullable ResourceLocation p
                 Rotation.CODEC.fieldOf("rotation").forGetter(Fields::rotation),
                 CelestialBody.WORLD_WIDTH.optionalFieldOf("world_width").forGetter(Fields::worldWidth),
                 OrbitalRanges.CODEC.fieldOf("semi_major_axis").codec()
-                        .optionalFieldOf("orbit").forGetter(Fields::ranges)
+                        .optionalFieldOf("orbit").forGetter(Fields::ranges),
+                Star.CODEC.optionalFieldOf("star").forGetter(Fields::star)
         ).apply(instance, Fields::new));
     }
 

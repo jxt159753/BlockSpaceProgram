@@ -129,7 +129,7 @@ final class ShipOrbitHandoff {
             }
             double now = data.orbitSeconds();
             var body = system.centerAt(state.position(), now);
-            var target = server.getLevel(ResourceKey.create(Registries.DIMENSION, body.dimension()));
+            var target = surfaceLevel(server, body);
             var boundary = boundary(target, body);
             if (boundary == null) {
                 return false;
@@ -202,13 +202,19 @@ final class ShipOrbitHandoff {
         return OrbitalDescent.reached(OrbitalDescent.firstTime(system, orbit, radius), data.orbitSeconds());
     }
 
+    @Nullable
+    private static ServerLevel surfaceLevel(MinecraftServer server, CelestialBody body) {
+        return body.dimension() == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, body.dimension()));
+    }
+
     private static double descentRadius(MinecraftServer server, CelestialBody body) {
-        var level = server.getLevel(ResourceKey.create(Registries.DIMENSION, body.dimension()));
+        var level = surfaceLevel(server, body);
         var boundary = boundary(level, body);
         return boundary == null ? 0 : body.radius() + boundary.descent();
     }
 
     static double atmosphereRadius(CelestialBody body) {
+        if (body.dimension() == null) return 0;
         var profile = PlanetFlightProperties.profile(body.dimension());
         return profile != null && profile.flight().hasAtmosphere()
                 ? body.radius() + profile.flight().atmosphereTop() : 0;
@@ -232,7 +238,7 @@ final class ShipOrbitHandoff {
                 continue;
             }
             var body = system.body(orbit.center());
-            ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, body.dimension()));
+            ServerLevel level = surfaceLevel(server, body);
             var boundary = boundary(level, body);
             if (boundary == null) {
                 continue;
@@ -269,7 +275,7 @@ final class ShipOrbitHandoff {
         var system = data.system();
         var body = system.body(orbit.center());
         var state = system.relativeState(orbit, data.orbitSeconds());
-        var profile = PlanetFlightProperties.profile(body.dimension());
+        var profile = body.dimension() == null ? null : PlanetFlightProperties.profile(body.dimension());
         double minimumAltitude = profile == null ? 0 : profile.handoff().map(PlanetFlightProperties.HandoffHeights::descent)
                 .orElse(0.0);
         if (!(state.position().length() >= body.radius() + minimumAltitude)
@@ -355,7 +361,7 @@ final class ShipOrbitHandoff {
     static RegionDescent regionDescent(MinecraftServer server, OrbitalSystem system, AssembledShipEntity ship, OrbitalState absolute,
             double now, boolean forecast) {
         var body = system.centerAt(absolute.position(), now);
-        var level = server.getLevel(ResourceKey.create(Registries.DIMENSION, body.dimension()));
+        var level = surfaceLevel(server, body);
         var boundary = boundary(level, body);
         if (boundary == null) {
             return null;

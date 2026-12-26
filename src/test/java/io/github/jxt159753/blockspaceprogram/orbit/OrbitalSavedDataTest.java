@@ -46,6 +46,8 @@ import org.junit.rules.TemporaryFolder;
 
 public class OrbitalSavedDataTest {
     private static final HolderLookup.Provider REGISTRIES = HolderLookup.Provider.create(Stream.empty());
+    private static final StarSystem UPDATED_LEGACY = StarSystem.LEGACY.withOrbits(
+            StarSystem.LEGACY.createSystem(CelestialBodyDefinition.builtIn()));
     private static final SavedData.Factory<OrbitalSavedData> FACTORY =
             OrbitalSavedData.factory(() -> StarSystem.LEGACY, CelestialBodyDefinition::builtIn);
     @Rule
@@ -368,13 +370,13 @@ public class OrbitalSavedDataTest {
         var storage = openStorage();
         var created = getOrCreate(storage);
         assertTrue(created.isDirty());
-        assertEquals(StarSystem.LEGACY, created.starSystem());
+        assertEquals(UPDATED_LEGACY, created.starSystem());
         assertEquals(0, created.orbitTicks());
         storage.save();
         IOUtilities.waitUntilIOWorkerComplete();
         var loaded = getOrCreate(openStorage());
         assertFalse(loaded.isDirty());
-        assertEquals(StarSystem.LEGACY, loaded.starSystem());
+        assertEquals(UPDATED_LEGACY, loaded.starSystem());
     }
 
     @Test
@@ -396,6 +398,28 @@ public class OrbitalSavedDataTest {
     }
 
     @Test
+    public void upgradesOldFixedMoonOrbitWithoutChangingItsShipOrClock() {
+        var tag = savedOrbitData();
+        var profile = tag.getCompound("star_system");
+        var orbits = profile.getCompound("orbits");
+        profile.put("moon_orbit", orbits.get(OrbitalSystem.MOON.toString()));
+        profile.remove("orbits");
+        var expected = OrbitingShip.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("ships")).getOrThrow().getFirst();
+        var data = FACTORY.deserializer().apply(tag, REGISTRIES);
+        assertTrue(data.isDirty());
+        assertEquals(2_000, data.orbitTicks());
+        assertEquals(expected, data.ship(expected.id()));
+        assertEquals(OrbitalSystem.LEGACY_MOON_ORBIT, data.starSystem().orbits().get(OrbitalSystem.MOON));
+        assertEquals(OrbitalSystem.STAR, data.system().body(OrbitalSystem.MOTHER_PLANET).orbit().center());
+        var saved = data.save(new CompoundTag(), REGISTRIES);
+        assertFalse(saved.getCompound("star_system").contains("moon_orbit"));
+        var restarted = FACTORY.deserializer().apply(saved, REGISTRIES);
+        assertFalse(restarted.isDirty());
+        assertEquals(data.starSystem(), restarted.starSystem());
+        assertEquals(expected, restarted.ship(expected.id()));
+    }
+
+    @Test
     public void oldMoonOrbitIsRegeneratedFromSavedSettingsAndKeepsTheShip() {
         var tag = savedOrbitData();
         var profile = tag.getCompound("star_system");
@@ -411,8 +435,8 @@ public class OrbitalSavedDataTest {
         assertEquals(before, loaded.system().body(OrbitalSystem.MOON).orbit().elements());
         var expectedShip = OrbitingShip.CODEC.listOf().parse(NbtOps.INSTANCE, tag.get("ships")).getOrThrow().getFirst();
         assertEquals(expectedShip, loaded.ship(expectedShip.id()));
-        assertEquals(OrbitalSystem.withMoonOrbit(before).absoluteState(expectedShip.orbit(), loaded.orbitSeconds()),
-                loaded.system().absoluteState(expectedShip.orbit(), loaded.orbitSeconds()));
+        assertEquals(OrbitalSystem.withMoonOrbit(before).relativeState(expectedShip.orbit(), loaded.orbitSeconds()),
+                loaded.system().relativeState(expectedShip.orbit(), loaded.orbitSeconds()));
         var saved = loaded.save(new CompoundTag(), REGISTRIES).getCompound("star_system");
         assertFalse(saved.contains("moon_orbit"));
         assertTrue(saved.getCompound("orbits").contains("blockspaceprogram:moon"));
@@ -451,8 +475,8 @@ public class OrbitalSavedDataTest {
         var invalidFactory = OrbitalSavedData.factory(() -> StarSystem.LEGACY,
                 () -> CelestialBodyDefinition.parentFirst(Map.of()));
         var loaded = invalidFactory.deserializer().apply(savedOrbitData(), REGISTRIES);
-        assertEquals(StarSystem.LEGACY, loaded.starSystem());
-        assertEquals(2, loaded.system().bodies().size());
+        assertEquals(UPDATED_LEGACY, loaded.starSystem());
+        assertEquals(CelestialBodyDefinition.builtIn().size(), loaded.system().bodies().size());
         assertEquals(2_000, loaded.orbitTicks());
         assertEquals(1, loaded.ships().size());
     }
@@ -470,14 +494,14 @@ public class OrbitalSavedDataTest {
     private static void assertResetToM3(CompoundTag tag) {
         var reset = FACTORY.deserializer().apply(tag, REGISTRIES);
         assertTrue(reset.isDirty());
-        assertEquals(StarSystem.LEGACY, reset.starSystem());
+        assertEquals(UPDATED_LEGACY, reset.starSystem());
         var moon = reset.system().body(OrbitalSystem.MOON).orbit().elements();
         assertEquals(360_000, moon.semiMajorAxis(), 0);
         assertEquals(0, moon.meanAnomalyAtEpoch(), 0);
         assertEquals(0, reset.orbitTicks());
         assertTrue(reset.ships().isEmpty());
         var saved = reset.save(new CompoundTag(), REGISTRIES);
-        assertEquals(StarSystem.LEGACY, StarSystem.CODEC.parse(NbtOps.INSTANCE, saved.get("star_system")).getOrThrow());
+        assertEquals(UPDATED_LEGACY, StarSystem.CODEC.parse(NbtOps.INSTANCE, saved.get("star_system")).getOrThrow());
     }
 
     @Test

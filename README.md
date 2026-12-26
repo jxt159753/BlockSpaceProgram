@@ -16,7 +16,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 
 在船体切面放置轴承或铰链可划分活动段。装配预览标出转轴、关节编号和活动段。 [船体关节](docs/joints.md)
 
-新存档可以选择卫星间距和轨道形状。整合包可以用数据包定义天体，天空和轨道地图随存档中的天体位置推进。 [天体与新存档](docs/orbit.md#天体与新存档) · [天体数据包](docs/celestial-bodies.md) · [生成原型复测](experiments/star-system/README.md)
+母星绕恒星公转，卫星绕母星公转。新存档可以选择卫星间距和轨道形状。整合包可以用数据包定义天体，天空和轨道地图随存档中的天体位置推进。 [天体与新存档](docs/orbit.md#天体与新存档) · [天体数据包](docs/celestial-bodies.md) · [生成原型复测](experiments/star-system/README.md)
 
 安装 Exotic Worlds 后，可用母星预设创建东西无缝环绕的新存档。 [Exotic Worlds 联动](docs/exotic-worlds.md)
 

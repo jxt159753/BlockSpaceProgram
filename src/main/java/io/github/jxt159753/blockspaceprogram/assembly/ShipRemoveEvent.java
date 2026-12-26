@@ -33,6 +33,6 @@ public final class ShipRemoveEvent extends Event implements ICancellableEvent {
     }
 
     public enum Source {
-        WRENCH, MAP, COMMAND, OUT_OF_WORLD
+        WRENCH, MAP, COMMAND, OUT_OF_WORLD, STAR
     }
 }

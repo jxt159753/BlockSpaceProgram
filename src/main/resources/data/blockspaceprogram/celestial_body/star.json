@@ -1,0 +1,11 @@
+{
+  "radius": 462000,
+  "gravitational_parameter": 665000000000000,
+  "rotation": {
+    "period_seconds": 30000
+  },
+  "star": {
+    "color": [1.0, 0.91, 0.68],
+    "brightness": 1.0
+  }
+}

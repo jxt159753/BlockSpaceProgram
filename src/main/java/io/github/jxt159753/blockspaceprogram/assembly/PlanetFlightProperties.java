@@ -213,7 +213,7 @@ public record PlanetFlightProperties(double seaLevel, double radius, double surf
     }
 
     public record Color(float red, float green, float blue) {
-        static final Codec<Color> CODEC = UNIT.listOf(3, 3).xmap(
+        public static final Codec<Color> CODEC = UNIT.listOf(3, 3).xmap(
                 values -> new Color(values.get(0), values.get(1), values.get(2)),
                 color -> List.of(color.red(), color.green(), color.blue()));
     }

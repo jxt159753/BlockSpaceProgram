@@ -61,8 +61,16 @@ public class StarSystemTest {
             for (Shape shape : Shape.values()) {
                 for (long seed = 0; seed < 1_000; seed++) {
                     var system = generate(spacing, shape, seed);
+                    var earth = system.body(OrbitalSystem.MOTHER_PLANET).orbit();
+                    assertEquals(OrbitalSystem.STAR, earth.center());
+                    assertEquals(77_000_000, earth.elements().semiMajorAxis(), 1e-6);
+                    assertEquals(1_500_975, system.sphereOfInfluence(OrbitalSystem.MOTHER_PLANET), 1.0);
+                    assertTrue(earth.elements().eccentricity() <= (shape == Shape.REGULAR ? 0 : 0.05));
+                    assertTrue(earth.elements().inclination() <= (shape == Shape.REGULAR ? 0 : Math.toRadians(5)));
                     var moon = system.body(OrbitalSystem.MOON).orbit();
                     var orbit = moon.elements();
+                    assertTrue(orbit.apoapsis() + system.sphereOfInfluence(OrbitalSystem.MOON)
+                            < system.sphereOfInfluence(OrbitalSystem.MOTHER_PLANET));
                     assertEquals(moon, generate(spacing, shape, seed).body(OrbitalSystem.MOON).orbit());
                     assertTrue(system.sphereOfInfluence(OrbitalSystem.MOON) > 12_000);
                     assertTrue(orbit.semiMajorAxis() >= range.min() && orbit.semiMajorAxis() <= range.max());
@@ -88,12 +96,27 @@ public class StarSystemTest {
     }
 
     @Test
+    public void moonFitsInsideHomeSphereEvenAtTheFarPresetLimits() {
+        var edge = OrbitElements.fromSemiMajorAxis(600_000, 0.05, Math.toRadians(5), 0, 0, 0, 0);
+        var system = new StarSystem(Spacing.FAR, Shape.NATURAL, 456, Map.of(OrbitalSystem.MOON, edge))
+                .createSystem(CelestialBodyDefinition.builtIn());
+        assertEquals(edge, system.body(OrbitalSystem.MOON).orbit().elements());
+        double extent = edge.apoapsis() + system.sphereOfInfluence(OrbitalSystem.MOON);
+        assertEquals(710_192, extent, 1);
+        assertTrue(extent < system.sphereOfInfluence(OrbitalSystem.MOTHER_PLANET));
+    }
+
+    @Test
     public void reproducesThePrototypeFromTheWorldSeed() {
         long seed = StarSystem.seedFromWorld(90_000_000_000_053L);
         assertEquals(-3_468_122_787_463_884_361L, seed);
         var expected = new OrbitElements(228476.2611270153, 0.0202712073756173, 0.047587784961617176,
                 1.7175573403196582, 1.2254123308558649, 3.536671299755473, 0.0);
         assertEquals(expected, generate(Spacing.NEAR, Shape.NATURAL, seed).body(OrbitalSystem.MOON).orbit().elements());
+    }
+
+    public static OrbitalSystem farOrbit(boolean natural, long seed) {
+        return generate(Spacing.FAR, natural ? Shape.NATURAL : Shape.REGULAR, seed);
     }
 
     private static OrbitalSystem generate(Spacing spacing, Shape shape, long seed) {

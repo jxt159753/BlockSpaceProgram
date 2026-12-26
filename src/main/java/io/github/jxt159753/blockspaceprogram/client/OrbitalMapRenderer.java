@@ -10,6 +10,7 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.orbit.CelestialBody;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapOrbits;
 import java.io.IOException;
 import java.util.Comparator;
@@ -86,9 +87,9 @@ final class OrbitalMapRenderer implements AutoCloseable {
                 // The sky shader has premultiplied alpha and no depth output.
                 for (var globe : globes.stream().sorted(Comparator.comparingDouble(
                         (Globe body) -> body.sphere().center().subtract(view.eye()).lengthSquared()).reversed()).toList()) {
-                    PlanetSkyClient.drawMapBody(globe.dimension(),
+                    PlanetSkyClient.drawMapBody(globe.body(),
                             OrbitalMapOrbits.minecraftVector(globe.sphere().center().subtract(view.eye())),
-                            globe.sphere().radius(), globe.prime());
+                            globe.prime(), globe.light());
                 }
             }
             RenderSystem.defaultBlendFunc();
@@ -207,7 +208,11 @@ final class OrbitalMapRenderer implements AutoCloseable {
 
     record PixelRect(int left, int top, int width, int height) {}
 
-    record Globe(ResourceLocation id, ResourceLocation dimension, OrbitalMapViewport.Sphere sphere, Vec3 prime) {}
+    record Globe(CelestialBody body, OrbitalMapViewport.Sphere sphere, Vec3 prime, Vec3 light) {
+        ResourceLocation id() {
+            return body.id();
+        }
+    }
 
     record Stroke(OrbitalMapViewport.Segment segment, int color, float width) {}
 }

@@ -98,7 +98,20 @@ public record PlanetFrame(Vec3 dimensionPosition, Vec3 relativePosition, Vec3 ea
         var rotation = body.rotation();
         if (!rotation.tidallyLocked()) {
             double period = rotation.periodSeconds();
-            return new Spin(FULL_TURN * (seconds % period) / period, FULL_TURN / period);
+            double offset = 0;
+            if (body.id().equals(OrbitalSystem.MOTHER_PLANET) && body.orbit() != null) {
+                var parent = system.body(body.orbit().center());
+                if (parent.star() != null) {
+                    // The home world's configured day is a mean solar day. Match sunrise at tick zero
+                    // using mean longitude, leaving the natural orbit's equation of time intact.
+                    var orbit = body.orbit().elements();
+                    double year = orbit.period(parent.gravitationalParameter());
+                    period = period * year / (year + period);
+                    offset = orbit.longitudeOfAscendingNode() + orbit.argumentOfPeriapsis()
+                            + orbit.meanAnomalyAtEpoch() - FULL_TURN * orbit.epochSeconds() / year + Math.PI / 2;
+                }
+            }
+            return new Spin(offset + FULL_TURN * (seconds % period) / period, FULL_TURN / period);
         }
         // The satellite's prime meridian tracks the parent's longitude.
         var state = system.relativeState(body.orbit(), seconds);

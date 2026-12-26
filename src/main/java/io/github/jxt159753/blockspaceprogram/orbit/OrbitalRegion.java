@@ -239,7 +239,10 @@ public final class OrbitalRegion {
 
     boolean enterBenchmark(ServerPlayer player, ServerLevel space, Vec3 position, float yaw, float pitch) {
         var data = OrbitalSavedData.get(space.getServer());
-        var body = data.system().root();
+        var body = data.system().bodyInDimension(OrbitalSystem.MOTHER_PLANET);
+        if (body == null) {
+            body = data.system().root();
+        }
         double epoch = data.orbitSeconds();
         var orbit = new Orbit(body.id(), new OrbitElements(body.radius() + 10_000, 0, 0, 0, 0, 0, epoch));
         data.timeWarp().reset(space.getServer());
@@ -498,7 +501,8 @@ public final class OrbitalRegion {
         var center = system.body(reference.center());
         var relative = reference.elements().positionAt(center.gravitationalParameter(), seconds)
                 .add(toInertial(position.subtract(region.origin)));
-        return OrbitalSunlight.inShadow(center, relative) ? null : toLocal(OrbitalSunlight.SUN_DIRECTION);
+        var light = OrbitalSunlight.flux(system, center, relative, seconds);
+        return light == null ? null : toLocal(light);
     }
 
     private void track(Region region, Entity entity, boolean independent) {

@@ -52,7 +52,7 @@ public final class ShipRemoval {
             Source source, boolean confirmPressed, Supplier<@Nullable Component> validate, Runnable remove) {
         boolean requiresConfirmation = switch (source) {
             case WRENCH, MAP -> true;
-            case COMMAND, OUT_OF_WORLD -> false;
+            case COMMAND, OUT_OF_WORLD, STAR -> false;
         };
         if (requiresConfirmation && (operator == null || !canManage(operator, owner))) {
             return failure("forbidden");

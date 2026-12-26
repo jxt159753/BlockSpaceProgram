@@ -15,15 +15,17 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 public final class OrbitalSystem {
+    public static final ResourceLocation STAR = ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "star");
     public static final ResourceLocation MOTHER_PLANET = ResourceLocation.withDefaultNamespace("overworld");
     public static final ResourceLocation MOON = ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "moon");
     static final OrbitElements LEGACY_MOON_ORBIT = OrbitElements.fromSemiMajorAxis(360_000, 0, 0, 0, 0, 0, 0);
     private static final OrbitalState ORIGIN = new OrbitalState(Vec3.ZERO, Vec3.ZERO);
-    private static final double CROSSING_TIME_TOLERANCE = 1e-3;
+    private static final double CROSSING_TIME_TOLERANCE = 1e-6;
     // Keep rounding at the shared boundary from immediately undoing a patch.
     private static final double SOI_MARGIN = 1e-3;
 
     private final CelestialBody root;
+    @Nullable private CelestialBody sun;
     private final Map<ResourceLocation, CelestialBody> bodies = new LinkedHashMap<>();
     private final Map<ResourceLocation, CelestialBody> dimensions = new LinkedHashMap<>();
     private final Map<ResourceLocation, List<CelestialBody>> children = new LinkedHashMap<>();
@@ -35,7 +37,8 @@ public final class OrbitalSystem {
 
     public static OrbitalSystem withMoonOrbit(OrbitElements elements) {
         var bundled = CelestialBodyDefinition.builtIn();
-        return new OrbitalSystem(bundled.getFirst().body(null), bundled.getLast().body(elements));
+        // A server without the system channel still uses the original planet-centred frame.
+        return new OrbitalSystem(bundled.get(1).body(null), bundled.getLast().body(elements));
     }
 
     private static final class Legacy {
@@ -80,15 +83,24 @@ public final class OrbitalSystem {
     }
 
     private void addBody(CelestialBody body, double sphereRadius) {
-        if (dimensions.putIfAbsent(body.dimension(), body) != null) {
+        if (body.dimension() != null && dimensions.putIfAbsent(body.dimension(), body) != null) {
             throw new IllegalArgumentException("Duplicate celestial body dimension: " + body.dimension());
         }
         bodies.put(body.id(), body);
+        if (sun == null && body.star() != null) {
+            sun = body;
+        }
         sphereRadii.put(body.id(), sphereRadius);
     }
 
     public CelestialBody root() {
         return root;
+    }
+
+    /** The first star in parent-first order. Legacy planet-centred systems have no star. */
+    @Nullable
+    public CelestialBody sun() {
+        return sun;
     }
 
     public Collection<CelestialBody> bodies() {

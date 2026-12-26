@@ -5,6 +5,8 @@ uniform int Mode;
 uniform vec3 BodyDirection;
 uniform float Radius;
 uniform vec3 LightDirection;
+uniform vec3 SkySunDirection;
+uniform vec3 SolarColor;
 uniform vec3 BodyPole;
 uniform vec3 PrimeMeridian;
 uniform int SurfaceSeed;
@@ -51,17 +53,16 @@ const vec3 SHELL_EXTINCTION = vec3(0.047, 0.085, 0.145);
 const vec3 CLOUD_COLOR = vec3(0.92, 0.94, 0.97);
 const vec2 CLOUD_THRESHOLDS = vec2(0.47, 0.66);
 const vec3 WATER_GLINT = vec3(1.0, 0.91, 0.75);
-const vec3 SOLAR_HALO = vec3(1.0, 0.77, 0.49);
 const vec2 SOLAR_HALO_STRENGTH = vec2(0.44, 0.11);
 const float HORIZON_ROUNDING_TOLERANCE = 2e-7;
 
 vec3 atmosphere(vec3 ray) {
-    float daylight = smoothstep(-0.18, 0.15, LightDirection.y);
+    float daylight = smoothstep(-0.18, 0.15, SkySunDirection.y);
     float horizonGlow = exp(-5.0 * abs(ray.y));
     vec3 day = mix(vec3(0.26, 0.50, 0.86), vec3(0.68, 0.78, 0.88), horizonGlow);
     day = mix(day, vec3(0.37, 0.42, 0.46), Weather * 0.75);
-    float twilight = max(0.0, 1.0 - abs(LightDirection.y) * 5.0);
-    float towardSun = pow(max(0.0, dot(ray, LightDirection)), 4.0);
+    float twilight = max(0.0, 1.0 - abs(SkySunDirection.y) * 5.0);
+    float towardSun = pow(max(0.0, dot(ray, SkySunDirection)), 4.0);
     vec3 glow = vec3(0.72, 0.25, 0.08) * twilight * towardSun * horizonGlow * (1.0 - Weather);
     return SkyDensity * (day * daylight + glow);
 }
@@ -389,7 +390,7 @@ void main() {
             float falloff = dot(SOLAR_HALO_STRENGTH, exp(-fromEdge * vec2(1.4, 0.42)));
             falloff *= 1.0 - smoothstep(6.0, SolarHaloRadius, radial);
             float vacuum = 1.0 - Density;
-            halo = transmission * SOLAR_HALO * (falloff * vacuum * vacuum * (1.0 - coverage));
+            halo = transmission * SolarColor * vec3(1.0, 0.85, 0.72) * (falloff * vacuum * vacuum * (1.0 - coverage));
         }
     }
 
@@ -401,9 +402,19 @@ void main() {
     vec3 color = vec3(0.0);
     if (coverage > 0.0) {
         vec3 normal = normalize(ray * distance - BodyDirection);
-        if (Mode == 3) {
-            color = mix(vec3(1.0, 0.70, 0.28), vec3(1.0, 0.97, 0.79), max(0.0, dot(-ray, normal)));
-            color *= 1.0 + Density;
+        if (Mode == 3 || Mode == 6) {
+            float limb = max(0.0, dot(-ray, normal));
+            float granulation = 0.0;
+            if (Mode == 6) {
+                vec3 fixedNormal = vec3(dot(normal, PrimeMeridian), dot(normal, BodyPole),
+                                        dot(normal, cross(PrimeMeridian, BodyPole)));
+                float footprint = rayStep * distance / Radius / max(0.1, limb);
+                granulation = filteredSurfaceNoise(fixedNormal, 11.0, footprint)
+                        + 0.48 * filteredSurfaceNoise(fixedNormal, 64.0, footprint)
+                        + 0.22 * filteredSurfaceNoise(fixedNormal, 147.0, footprint);
+            }
+            float light = clamp(pow(limb, 0.65) + 0.30 * granulation, 0.0, 1.0);
+            color = SolarColor * mix(vec3(1.0, 0.51, 0.19), vec3(1.0), light) * (1.0 + Density);
         } else {
             float light = max(0.0, dot(normal, LightDirection));
             vec3 fixedNormal = vec3(dot(normal, PrimeMeridian), dot(normal, BodyPole),
