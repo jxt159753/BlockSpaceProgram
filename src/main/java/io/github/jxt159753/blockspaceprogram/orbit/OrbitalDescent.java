@@ -22,6 +22,18 @@ record OrbitalDescent(Orbit orbit, double seconds) {
         return firstTime(system, orbit, radius, orbit.elements().epochSeconds());
     }
 
+    private static double starImpact(CelestialBody star, OrbitElements elements, double from) {
+        double radius = star.radius();
+        if (elements.periapsis() >= radius) return Double.POSITIVE_INFINITY;
+        double mu = star.gravitationalParameter();
+        if (from == elements.epochSeconds() && elements.positionAt(mu, from).lengthSqr() <= radius * radius) {
+            return from;
+        }
+        // A listener may have cancelled removal at the previous step's endpoint.
+        // Only a new inward crossing should raise another removal event.
+        return elements.inwardCrossing(mu, radius, from + timeTolerance(from));
+    }
+
     static boolean reached(double crossing, double until) {
         return Double.isFinite(crossing) && crossing <= until + timeTolerance(until);
     }
@@ -32,11 +44,13 @@ record OrbitalDescent(Orbit orbit, double seconds) {
 
     static Propagation advance(OrbitalSystem system, Orbit orbit, double from, double to,
             Map<ResourceLocation, Double> radii, BiConsumer<Orbit, Orbit> onPatch) {
-        if (radii.isEmpty()) {
+        if (radii.isEmpty() && system.sun() == null) {
             return new Propagation(system.advance(orbit, from, to, onPatch), null);
         }
         while (true) {
-            double crossing = firstTime(system, orbit, radii.getOrDefault(orbit.center(), 0.0));
+            var body = system.body(orbit.center());
+            double crossing = body.star() != null ? starImpact(body, orbit.elements(), from)
+                    : firstTime(system, orbit, radii.getOrDefault(orbit.center(), 0.0));
             if (reached(crossing, from)) {
                 return new Propagation(orbit, new OrbitalDescent(orbit, crossing));
             }

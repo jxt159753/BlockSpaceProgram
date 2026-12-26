@@ -107,7 +107,7 @@ public final class OrbitalNetworking {
 
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("2");
-        registrar.optional().versioned("3").playToClient(StarSystemSnapshot.TYPE, StarSystemSnapshot.CODEC,
+        registrar.optional().versioned("4").playToClient(StarSystemSnapshot.TYPE, StarSystemSnapshot.CODEC,
                 (payload, context) -> ClientOrbitalState.receiveSystem(payload.system()));
         registrar.optional().playToClient(TrajectoryUpdate.TYPE, TrajectoryUpdate.CODEC,
                 (payload, context) -> ClientOrbitalState.receiveTrajectory(payload.sample()));
@@ -363,7 +363,7 @@ public final class OrbitalNetworking {
         var server = event.getServer();
         var data = OrbitalSavedData.get(server);
         for (var body : data.system().bodies()) {
-            if (server.getLevel(ResourceKey.create(Registries.DIMENSION, body.dimension())) == null) {
+            if (body.dimension() != null && server.getLevel(ResourceKey.create(Registries.DIMENSION, body.dimension())) == null) {
                 LOGGER.warn("Celestial body {} has no loaded dimension {}", body.id(), body.dimension());
             }
         }
@@ -416,6 +416,15 @@ public final class OrbitalNetworking {
         for (var crossing : advance.crossings()) {
             NeoForge.EVENT_BUS.post(crossing);
             OrbitalMilestones.soiChanged(data, crossing);
+        }
+        for (var id : advance.starImpacts()) {
+            // An SOI listener can replace the ship's orbit and invalidate the crossing.
+            if (data.pendingDescent(id) == null) continue;
+            var removal = data.requestRemoval(server.registryAccess(), id, null, Source.STAR, false);
+            if (!removal.removed() && data.pendingDescent(id) != null) {
+                // Stars have no level to retry a descent in. Resume propagation after a veto.
+                data.put(data.ship(id));
+            }
         }
         if (sable) {
             ShipOrbitHandoff.tick(server, data, previousSeconds, warped, descentRadii);

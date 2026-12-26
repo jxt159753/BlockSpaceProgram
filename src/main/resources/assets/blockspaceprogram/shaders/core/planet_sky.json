@@ -9,6 +9,8 @@
     { "name": "BodyDirection", "type": "float", "count": 3, "values": [0, 1, 0] },
     { "name": "Radius", "type": "float", "count": 1, "values": [0] },
     { "name": "LightDirection", "type": "float", "count": 3, "values": [0, 1, 0] },
+    { "name": "SkySunDirection", "type": "float", "count": 3, "values": [0, 1, 0] },
+    { "name": "SolarColor", "type": "float", "count": 3, "values": [1, 0.91, 0.68] },
     { "name": "BodyPole", "type": "float", "count": 3, "values": [0, 1, 0] },
     { "name": "PrimeMeridian", "type": "float", "count": 3, "values": [1, 0, 0] },
     { "name": "SurfaceSeed", "type": "int", "count": 1, "values": [0] },

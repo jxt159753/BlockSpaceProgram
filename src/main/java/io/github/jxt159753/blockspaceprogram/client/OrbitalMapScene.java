@@ -32,6 +32,7 @@ import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Leg;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Node;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Track;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapOrbits;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSunlight;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSystem;
 import io.github.jxt159753.blockspaceprogram.orbit.PlanetFrame;
 import java.awt.geom.Rectangle2D;
@@ -295,8 +296,9 @@ final class OrbitalMapScene implements AutoCloseable {
         var next = new Frame(view, area, bounds, sx, sy, coordinates, names);
         for (int i = 0; i < bodies.size(); i++) {
             var body = bodies.get(i);
-            next.globes.add(new Globe(body.id(), body.dimension(), view.spheres().get(i),
-                    PlanetFrame.primeMeridian(system, body, focusTime)));
+            var sphere = view.spheres().get(i);
+            var light = OrbitalSunlight.at(system, OrbitalMapOrbits.minecraftVector(sphere.center()), focusTime);
+            next.globes.add(new Globe(body, sphere, PlanetFrame.primeMeridian(system, body, focusTime), light.direction()));
         }
         boolean fullSystem = !satellites.isEmpty();
         for (var satellite : satellites) {

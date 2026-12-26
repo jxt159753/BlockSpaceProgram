@@ -24,7 +24,7 @@
       "type": "patchouli:crafting",
       "recipe": "blockspaceprogram:solar_panel",
       "anchor": "solar_panel",
-      "text": "Each panel peaks at 300 W and generates power when deployed in sunlight."
+      "text": "Near the home planet, each deployed panel produces about 300 W facing the Sun."
     },
     {
       "type": "patchouli:crafting",

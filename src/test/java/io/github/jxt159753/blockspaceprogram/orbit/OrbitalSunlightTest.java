@@ -21,9 +21,11 @@ public class OrbitalSunlightTest {
             var surface = new Vec3(12_345, 65, -8_789);
             for (double time : new double[] {0, 300, 600, 900}) {
                 var frame = PlanetFrame.atDimension(system, body, 63, surface, time);
-                var expected = frame.toDimensionDirection(OrbitalSunlight.SUN_DIRECTION);
-                var measured = OrbitalSunlight.localSun(OrbitalSunlight.surfaceFrame(system, body, 63, surface, time));
-                assertEquals(0, expected.distanceTo(measured), 1e-12);
+                var expected = frame.toDimensionDirection(new Vec3(0, 1, 0));
+                var measured = OrbitalSunlight.surfaceSun(system, body, 63, surface, time);
+                if (measured != null) {
+                    assertEquals(0, expected.distanceTo(measured), 1e-12);
+                }
             }
         }
         var ground = new Vec3(0, 63, 0);
@@ -38,7 +40,7 @@ public class OrbitalSunlightTest {
         int steps = (int) Math.ceil(PERIOD * 20);
         for (int i = 0; i < steps; i++) {
             double time = (i + 0.5) * PERIOD / steps;
-            if (OrbitalSunlight.inShadow(SYSTEM, orbit, time)) {
+            if (inShadow(SYSTEM, orbit, time)) {
                 dark++;
             }
         }
@@ -46,9 +48,10 @@ public class OrbitalSunlightTest {
         double expected = 2 * Math.asin(EARTH.radius() / ORBIT_RADIUS) / (2 * Math.PI) * PERIOD;
         System.out.printf("70 km eclipse: %.3f s, analytic %.3f s%n", measured, expected);
         assertEquals(expected, measured, 1);
-        assertFalse(OrbitalSunlight.intersectsSphere(0, EARTH.radius(), 0, EARTH.radius()));
-        assertTrue(OrbitalSunlight.intersectsSphere(0, -EARTH.radius(), 0, EARTH.radius()));
-        assertFalse(OrbitalSunlight.intersectsSphere(EARTH.radius(), -ORBIT_RADIUS, 0, EARTH.radius()));
+        var sun = new Vec3(0, 1, 0);
+        assertFalse(OrbitalSunlight.intersectsSphere(new Vec3(0, EARTH.radius(), 0), sun, EARTH.radius()));
+        assertTrue(OrbitalSunlight.intersectsSphere(new Vec3(0, -EARTH.radius(), 0), sun, EARTH.radius()));
+        assertFalse(OrbitalSunlight.intersectsSphere(new Vec3(EARTH.radius(), -ORBIT_RADIUS, 0), sun, EARTH.radius()));
     }
 
     @Test
@@ -62,8 +65,53 @@ public class OrbitalSunlightTest {
                 OrbitElements.fromState(EARTH.gravitationalParameter(), new OrbitalState(earthRelative, velocity), 0));
         var moonOrbit = new Orbit(moon.id(),
                 OrbitElements.fromState(moon.gravitationalParameter(), new OrbitalState(behindMoon, velocity), 0));
-        assertFalse(OrbitalSunlight.inShadow(system, earthOrbit, 0));
-        assertTrue(OrbitalSunlight.inShadow(system, moonOrbit, 0));
+        assertFalse(inShadow(system, earthOrbit, 0));
+        assertTrue(inShadow(system, moonOrbit, 0));
+    }
+
+    @Test
+    public void irradianceTracksDistanceAndTheStarDoesNotOccludeItself() {
+        var system = StarSystemTest.farOrbit(false, 456);
+        var ground = new Vec3(0, 63, 0);
+        var home = system.body(EARTH.id());
+        var noon = OrbitalSunlight.surfaceSun(system, home, 63, ground, 300);
+        assertEquals(1, noon.length(), 0.01);
+        assertEquals(1, noon.normalize().y, 1e-12);
+        assertNull(OrbitalSunlight.surfaceSun(system, home, 63, ground, 900));
+        var offset = new Vec3(0, 0, 115_500_000);
+        var distant = OrbitalSunlight.flux(system, system.root(), offset, 900);
+        assertEquals(4.0 / 9, distant.length(), 1e-12);
+        assertEquals(-1, distant.normalize().z, 1e-12);
+        var homePosition = system.bodyState(home.id(), 0).position();
+        var sample = OrbitalSunlight.at(system, homePosition, 0);
+        assertEquals(1, sample.intensity(), 1e-12);
+        assertEquals(0.68755, Math.toDegrees(2 * Math.asin(sample.relativeRadius())), 1e-5);
+        var front = sample.direction().scale(ORBIT_RADIUS);
+        assertNull(OrbitalSunlight.flux(system, home, front.scale(-1), 0));
+        assertEquals(1, OrbitalSunlight.flux(system, home, front, 0).length(), 0.01);
+        System.out.printf("Irradiance at home noon %.9f, 1.5x distance %.9f%n", noon.length(), distant.length());
+    }
+
+    @Test
+    public void theMoonFacesHomeButRepeatsItsSolarAngleAfterASynodicPeriod() {
+        var system = StarSystemTest.farOrbit(false, 456);
+        var moon = system.body(OrbitalSystem.MOON);
+        var home = system.body(OrbitalSystem.MOTHER_PLANET);
+        double month = moon.orbit().elements().period(home.gravitationalParameter());
+        double year = home.orbit().elements().period(system.root().gravitationalParameter());
+        double day = 1 / (1 / month - 1 / year);
+        var ground = new Vec3(0, 63, 0);
+        var initial = surfaceDirection(system, moon, ground, 0);
+        assertTrue(initial.distanceTo(surfaceDirection(system, moon, ground, month)) > 0.01);
+        assertEquals(0, initial.distanceTo(surfaceDirection(system, moon, ground, day)), 1e-10);
+    }
+
+    private static Vec3 surfaceDirection(OrbitalSystem system, CelestialBody moon, Vec3 ground, double seconds) {
+        var frame = PlanetFrame.atDimension(system, moon, 63, ground, seconds);
+        var position = system.bodyState(moon.id(), seconds).position();
+        var home = system.bodyState(OrbitalSystem.MOTHER_PLANET, seconds).position();
+        assertEquals(1, home.subtract(position).normalize().dot(frame.up()), 1e-12);
+        return frame.toDimensionDirection(OrbitalSunlight.at(system, position.add(frame.relativePosition()), seconds).direction());
     }
 
     @Test
@@ -96,6 +144,11 @@ public class OrbitalSunlightTest {
     }
 
     private static double watts(Orbit orbit, double seconds) {
-        return OrbitalSunlight.inShadow(SYSTEM, orbit, seconds) ? 0 : 300;
+        return inShadow(SYSTEM, orbit, seconds) ? 0 : 300;
+    }
+
+    private static boolean inShadow(OrbitalSystem system, Orbit orbit, double seconds) {
+        return OrbitalSunlight.flux(system, system.body(orbit.center()),
+                system.relativeState(orbit, seconds).position(), seconds) == null;
     }
 }

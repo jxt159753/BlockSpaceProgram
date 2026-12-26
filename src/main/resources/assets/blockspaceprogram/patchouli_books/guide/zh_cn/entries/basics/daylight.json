@@ -1,0 +1,17 @@
+{
+  "name": "恒星与昼夜",
+  "icon": "minecraft:clock",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 13,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "打开$(l:map_view)轨道地图$(/l)，点「总览」。双击中央发光的恒星就能聚焦。$(br2)母星上的两个正午平均相隔 1,200 秒。卫星始终把同一面朝向母星。它绕行一圈时，母星也向前走了，所以月面的下一个正午要再等一会儿。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "飞远后还能发多少电",
+      "text": "母星附近，太阳能板展开后正对阳光，每块约发电 300 W。飞进母星的阴影时，翼面停止发电。$(br2)离恒星越远，阳光越弱。飞到母星公转距离的 1.5 倍处，正照时也只有约 133 W。出发前为沿途用电留足余量。$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E6%81%92%E6%98%9F%E4%B8%8E%E6%98%BC%E5%A4%9C)航天基础 Wiki$(/l)"
+    }
+  ]
+}

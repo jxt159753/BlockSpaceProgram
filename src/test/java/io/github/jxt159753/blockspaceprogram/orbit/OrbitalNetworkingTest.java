@@ -2,6 +2,7 @@ package io.github.jxt159753.blockspaceprogram.orbit;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -68,7 +69,9 @@ public class OrbitalNetworkingTest {
         var snapshot = roundTrip(OrbitalNetworking.StarSystemSnapshot.CODEC,
                 new OrbitalNetworking.StarSystemSnapshot(system));
         ClientOrbitalState.receiveSystem(snapshot.system());
-        assertEquals(3, ClientOrbitalState.system().bodies().size());
+        assertEquals(4, ClientOrbitalState.system().bodies().size());
+        assertEquals(system.root().star(), ClientOrbitalState.system().sun().star());
+        assertNull(ClientOrbitalState.system().root().dimension());
         assertEquals(List.copyOf(system.bodies()), List.copyOf(ClientOrbitalState.system().bodies()));
         ClientOrbitalState.onDisconnect(new ClientPlayerNetworkEvent.LoggingOut(null, null, null));
         assertEquals(OrbitalSystem.LEGACY_MOON_ORBIT, ClientOrbitalState.system().body(OrbitalSystem.MOON).orbit().elements());

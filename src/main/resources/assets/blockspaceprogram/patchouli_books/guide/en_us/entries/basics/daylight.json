@@ -1,0 +1,17 @@
+{
+  "name": "The Star and Daylight",
+  "icon": "minecraft:clock",
+  "category": "blockspaceprogram:basics",
+  "sortnum": 13,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "On the $(l:map_view)map$(/l), select Overview. Double-click the star at the center.$(br2)At home, noons average 1,200 s apart. The Moon keeps one face toward home. As home orbits the star, a lunar day lasts a little longer than one lunar orbit."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Power Far Away",
+      "text": "A panel facing the star near home makes about 300 W. It stops in the planet’s shadow.$(br2)At 1.5 times the distance from the star, it makes about 133 W. Plan for the whole trip.$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E6%81%92%E6%98%9F%E4%B8%8E%E6%98%BC%E5%A4%9C)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

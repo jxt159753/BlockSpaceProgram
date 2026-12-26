@@ -17,6 +17,7 @@ public class CelestialBodyDefinitionTest {
     static final ResourceLocation TEST_MOON = ResourceLocation.parse("bsp_test:outer_moon");
     static final ResourceLocation TEST_DIMENSION = ResourceLocation.parse("bsp_test:unregistered_dimension");
     private static final CelestialBodyDefinition ROOT = CelestialBodyDefinition.builtIn().getFirst();
+    private static final CelestialBodyDefinition HOME = CelestialBodyDefinition.builtIn().get(1);
     private static final CelestialBodyDefinition MOON = CelestialBodyDefinition.builtIn().getLast();
     private static final String SATELLITE = """
             {
@@ -33,11 +34,35 @@ public class CelestialBodyDefinitionTest {
 
     @Test
     public void readsBundledWorldWidthsAndRotations() {
-        assertEquals(OrbitalSystem.MOTHER_PLANET, ROOT.dimension());
-        assertEquals(377_088, ROOT.worldWidth());
-        assertEquals(1200, ROOT.rotation().periodSeconds(), 0);
+        assertEquals(OrbitalSystem.STAR, ROOT.id());
+        assertNull(ROOT.dimension());
+        assertEquals(462_000, ROOT.radius(), 0);
+        assertEquals(6.65e14, ROOT.gravitationalParameter(), 0);
+        assertEquals(0.91, ROOT.star().color().green(), 1e-6);
+        assertEquals(1, ROOT.star().brightness(), 0);
+        assertEquals(OrbitalSystem.STAR, HOME.parent());
+        assertEquals(OrbitalSystem.MOTHER_PLANET, HOME.dimension());
+        assertEquals(377_088, HOME.worldWidth());
+        assertEquals(1200, HOME.rotation().periodSeconds(), 0);
         assertEquals(75_392, MOON.worldWidth());
         assertTrue(MOON.rotation().tidallyLocked());
+    }
+
+    @Test
+    public void rejectsDimensionsAndInvalidLightParametersOnStars() {
+        var star = JsonParser.parseString("""
+                {"radius": 1000, "gravitational_parameter": 3528000, "rotation": {"period_seconds": 600},
+                 "star": {"color": [1, 0.5, 0], "brightness": 1}}
+                """).getAsJsonObject();
+        star.addProperty("dimension", TEST_DIMENSION.toString());
+        assertInvalid("dimension", () -> CelestialBodyDefinition.parse(ROOT.id(), star));
+        star.remove("dimension");
+        var light = star.getAsJsonObject("star");
+        light.addProperty("brightness", -1);
+        assertInvalid("Invalid celestial body", () -> CelestialBodyDefinition.parse(ROOT.id(), star));
+        light.addProperty("brightness", 1);
+        light.add("color", JsonParser.parseString("[1, 0.5, 2]"));
+        assertInvalid("Invalid celestial body", () -> CelestialBodyDefinition.parse(ROOT.id(), star));
     }
 
     @Test
@@ -69,12 +94,13 @@ public class CelestialBodyDefinitionTest {
     @Test
     public void rejectsSatelliteWhoseSphereOfInfluenceEscapesParent() {
         var child = satellite(TEST_MOON, MOON.id(), 80_000);
-        assertInvalid("Sphere of influence", () -> StarSystem.LEGACY.createSystem(ordered(child, MOON, ROOT)));
+        assertInvalid("Sphere of influence", () -> StarSystem.LEGACY.createSystem(ordered(child, MOON, HOME, ROOT)));
     }
 
     @Test
     public void usesBodyIdAndDimensionIndependently() {
         var system = StarSystem.LEGACY.createSystem(withTestMoon());
+        assertNull(system.bodyInDimension(ROOT.id()));
         var satellite = system.body(TEST_MOON);
         assertEquals(TEST_DIMENSION, satellite.dimension());
         assertEquals(satellite, system.bodyInDimension(TEST_DIMENSION));
@@ -87,7 +113,7 @@ public class CelestialBodyDefinitionTest {
     }
 
     static List<CelestialBodyDefinition> withTestMoon() {
-        return ordered(satellite(TEST_MOON, ROOT.id(), 900_000), MOON, ROOT);
+        return ordered(satellite(TEST_MOON, HOME.id(), 900_000), MOON, HOME, ROOT);
     }
 
     private static List<CelestialBodyDefinition> ordered(CelestialBodyDefinition... bodies) {

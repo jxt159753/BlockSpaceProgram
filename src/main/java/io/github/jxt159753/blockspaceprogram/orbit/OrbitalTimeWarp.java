@@ -241,15 +241,13 @@ public final class OrbitalTimeWarp {
 
         long remaining = target == null ? Long.MAX_VALUE : target.tick() - data.orbitTicks();
         int requested = (int) Math.min(multiplier(gear), remaining);
-        if (ModList.get().isLoaded("sable")) {
-            long toTick = data.orbitTicks() + requested;
-            double to = toTick / (double) OrbitalSavedData.TICKS_PER_SECOND;
-            var space = where.position() == Position.ORBIT ? where.level() : null;
-            var limit = firstLimit(server, space, data, descentRadii, toTick, to);
-            if (limit.seconds() <= to) {
-                stopOrbitalWarp(server, owner, limit.reason());
-                return stepBefore(data.orbitTicks(), requested, limit.seconds());
-            }
+        long toTick = data.orbitTicks() + requested;
+        double to = toTick / (double) OrbitalSavedData.TICKS_PER_SECOND;
+        var space = where.position() == Position.ORBIT ? where.level() : null;
+        var limit = firstLimit(server, space, data, descentRadii, toTick, to);
+        if (limit.seconds() <= to) {
+            stopOrbitalWarp(server, owner, limit.reason());
+            return limit.step(data.orbitTicks(), requested);
         }
         if (requested == remaining) {
             reset(server);
@@ -455,13 +453,16 @@ public final class OrbitalTimeWarp {
         var limit = new Limit(Double.POSITIVE_INFINITY, "");
         var system = data.system();
         var radii = new HashMap<>(descentRadii);
-        for (var body : system.bodies()) {
-            radii.computeIfAbsent(body.id(), id -> ShipOrbitHandoff.atmosphereRadius(body));
+        if (ModList.get().isLoaded("sable")) {
+            for (var body : system.bodies()) {
+                radii.computeIfAbsent(body.id(), id -> ShipOrbitHandoff.atmosphereRadius(body));
+            }
         }
         var region = space == null ? null : OrbitalRegion.get(server);
         var reference = region == null ? null : region.reference();
         var members = reference == null ? List.<OrbitalState>of() : region.warpMembers(space);
         var referenceLegs = reference == null ? List.<Orbit>of() : system.conics(reference, from, to);
+        limit = limit.beforeEntry(system, referenceLegs);
         for (var member : members) {
             double time = firstDescent(system, referenceLegs, radii, member.position(), from, Math.min(to, limit.seconds()));
             limit = limit.earlier(time, "descent");
@@ -556,9 +557,26 @@ public final class OrbitalTimeWarp {
         return Double.POSITIVE_INFINITY;
     }
 
-    private record Limit(double seconds, String reason) {
+    record Limit(double seconds, String reason) {
         Limit earlier(double candidate, String why) {
             return candidate < seconds ? new Limit(candidate, why) : this;
+        }
+
+        Limit beforeEntry(OrbitalSystem system, List<Orbit> legs) {
+            for (int i = 1; i < legs.size(); i++) {
+                var entered = system.body(legs.get(i).center()).orbit();
+                if (entered != null && entered.center().equals(legs.get(i - 1).center())) {
+                    return earlier(legs.get(i).elements().epochSeconds(), "soi_entry");
+                }
+            }
+            return this;
+        }
+
+        int step(long now, int requested) {
+            if ("soi_entry".equals(reason) && seconds <= (now + 1) / (double) OrbitalSavedData.TICKS_PER_SECOND) {
+                return 0;
+            }
+            return stepBefore(now, requested, seconds);
         }
     }
 
@@ -589,6 +607,7 @@ public final class OrbitalTimeWarp {
             }
             to = Math.min(to, limit.seconds());
             var legs = system.conics(orbit, from, to);
+            limit = limit.beforeEntry(system, legs);
             limit = limit.earlier(firstDescent(system, legs, radii, Vec3.ZERO, from, to), "descent");
             if (origin != null && limit.seconds() > from) {
                 var target = system.forecast(legs);

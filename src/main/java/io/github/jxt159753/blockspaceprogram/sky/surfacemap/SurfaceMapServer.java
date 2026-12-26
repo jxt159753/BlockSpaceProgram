@@ -79,6 +79,9 @@ final class SurfaceMapServer {
 
     private boolean queue(CelestialBody body, boolean regenerate) {
         var id = body.dimension();
+        if (id == null) {
+            return false;
+        }
         var level = server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
         var settings = PlanetFlightProperties.appearance(id).surfaceMap();
         if (level == null) {

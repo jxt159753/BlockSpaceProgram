@@ -24,7 +24,7 @@
       "type": "patchouli:crafting",
       "recipe": "blockspaceprogram:solar_panel",
       "anchor": "solar_panel",
-      "text": "每块峰值 300 W。展开后才发电。"
+      "text": "母星附近展开正照时，每块发电约 300 W。"
     },
     {
       "type": "patchouli:crafting",
