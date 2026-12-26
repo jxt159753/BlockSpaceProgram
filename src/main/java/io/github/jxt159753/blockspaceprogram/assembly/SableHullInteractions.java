@@ -10,6 +10,7 @@ import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings.Mode;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
+import io.github.jxt159753.blockspaceprogram.part.DockingInterfaceBlock;
 import io.github.jxt159753.blockspaceprogram.part.HiddenHullRecovery;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -77,8 +78,9 @@ final class SableHullInteractions {
             }
             boolean emptyHands = player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty();
             boolean appearanceEdit = stack.getItem() instanceof DyeItem || mode != null && mode.editsHull();
-            boolean lockedHull = (mode == Mode.ROTATE
-                    || (emptyHands || appearanceEdit) && level.getBlockState(pos).getBlock() instanceof ConnectedHullBlock)
+            var state = level.getBlockState(pos);
+            boolean lockedHull = (mode == Mode.ROTATE || state.getBlock() instanceof ConnectedHullBlock
+                    && (appearanceEdit || emptyHands && !DockingInterfaceBlock.isHatch(state)))
                     && inSubLevel(level, pos);
             if (lockedHull && appearanceEdit) {
                 notifyPlayer(player);

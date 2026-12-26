@@ -207,7 +207,7 @@ public final class ShipWrenchClient {
             }
             return;
         }
-        if (preview.key().mode() != Mode.SHAPE) {
+        if (preview.key().mode() != Mode.SHAPE && preview.key().mode() != Mode.FUNCTION) {
             return;
         }
         for (var side : SIDES) {
@@ -339,13 +339,15 @@ public final class ShipWrenchClient {
         boolean extruding = settings.mode() == Mode.EXTRUDE;
         var face = event.getTarget().getDirection();
         boolean previewable = extruding ? face.getAxis().isVertical() && state.is(ShipWrenchExtrusion.EXTRUDABLE)
+                : settings.mode() == Mode.FUNCTION ? state.getBlock() instanceof DockingInterfaceBlock
                 : settings.mode().usesScope() && (rotating || state.getBlock() instanceof ConnectedHullBlock);
         if (!previewable || (extruding || settings.mode().editsHull()) && ShipAssemblerItem.isHullEditLocked(game.level, pos)) {
             preview = null;
             return;
         }
         // NeoForge synchronizes the server configuration when the client joins.
-        int limit = extruding || settings.scope() == Scope.GROUP || settings.mode() == Mode.SHAPE
+        int limit = extruding || settings.scope() == Scope.GROUP || state.getBlock() instanceof DockingInterfaceBlock
+                || settings.mode() == Mode.SHAPE
                 ? BlockSpaceProgram.maxHullBlocks() : 0;
         var key = new PreviewKey(game.level, pos, state, settings.mode(), extruding ? Scope.LAYER : settings.scope(), limit,
                 rotating ? settings.direction() : null, rotating ? game.player.getDirection() : null, extruding ? face : null);
@@ -426,6 +428,11 @@ public final class ShipWrenchClient {
             return new Preview(key, List.of(), Set.of(key.pos()), key.mode() == Mode.SHAPE, null);
         }
         var blocks = selection.blocks();
+        if (key.mode() == Mode.FUNCTION) {
+            var changes = DockingInterfaceBlock.switchFunction(blocks, key.pos());
+            var boxes = changes.keySet().stream().map(pos -> new Outline(pos, SELECTION_COLOR)).toList();
+            return new Preview(key, boxes, blocks.keySet(), false, null);
+        }
         if (key.mode() != Mode.SHAPE || blocks.values().stream().noneMatch(FuelTankBlock::isSmooth)) {
             return new Preview(key, blocks.keySet().stream().map(pos -> new Outline(pos, SELECTION_COLOR)).toList(),
                     key.mode() == Mode.SHAPE ? blocks.keySet() : Set.of(), false, null);

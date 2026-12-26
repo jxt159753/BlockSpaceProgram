@@ -4,7 +4,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
-import io.github.jxt159753.blockspaceprogram.part.IrisHatchBlock;
+import io.github.jxt159753.blockspaceprogram.part.DockingInterfaceBlock;
+import io.github.jxt159753.blockspaceprogram.part.IrisHatch;
 import io.github.jxt159753.blockspaceprogram.part.IrisHatchLayout;
 import java.util.WeakHashMap;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -21,12 +22,12 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 
 @EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID, value = Dist.CLIENT)
-public final class IrisHatchRenderer implements BlockEntityRenderer<IrisHatchBlock.Tile> {
+public final class IrisHatchRenderer implements BlockEntityRenderer<IrisHatch> {
     private static final ResourceLocation BLADE = ResourceLocation.fromNamespaceAndPath(
             BlockSpaceProgram.MOD_ID, "textures/block/iris_blade.png");
     private static final int STEPS = 6;
     private static final float[] X = new float[8 * STEPS + 1], Y = new float[8 * STEPS + 1];
-    private final WeakHashMap<IrisHatchBlock.Tile, Motion> motion = new WeakHashMap<>();
+    private final WeakHashMap<IrisHatch, Motion> motion = new WeakHashMap<>();
 
     static {
         for (int i = 0; i < X.length; i++) {
@@ -42,21 +43,23 @@ public final class IrisHatchRenderer implements BlockEntityRenderer<IrisHatchBlo
     }
 
     @Override
-    public AABB getRenderBoundingBox(IrisHatchBlock.Tile tile) {
+    public AABB getRenderBoundingBox(IrisHatch tile) {
         return new AABB(tile.getBlockPos()).expandTowards(2, 2, 2);
     }
 
     @Override
-    public void render(IrisHatchBlock.Tile tile, float partialTick, PoseStack pose, MultiBufferSource buffers,
+    public void render(IrisHatch tile, float partialTick, PoseStack pose, MultiBufferSource buffers,
             int light, int overlay) {
         var state = tile.getBlockState();
         var level = tile.getLevel();
         var pos = tile.getBlockPos();
-        if (level == null || !(state.getBlock() instanceof IrisHatchBlock)) return;
-        var layout = IrisHatchBlock.layout(level, pos, state);
+        if (level == null || !DockingInterfaceBlock.isHatch(state)) return;
+        var rings = WorldHullShells.rings();
+        var frame = rings == null ? null : rings.frame(pos);
+        var layout = frame == null ? IrisHatch.layout(level::getBlockState, pos, state) : frame.layout();
         if (layout.column() != 0 || layout.row() != 0) return;
-        var axis = state.getValue(BlockStateProperties.AXIS);
-        boolean open = state.getValue(BlockStateProperties.OPEN);
+        var axis = state.getValue(BlockStateProperties.FACING).getAxis();
+        boolean open = state.getValue(DockingInterfaceBlock.MODE) == DockingInterfaceBlock.Mode.OPEN;
         double now = level.getGameTime() + (double) partialTick;
         var animation = motion.get(tile);
         if (animation == null || open != animation.open()) {
@@ -81,17 +84,11 @@ public final class IrisHatchRenderer implements BlockEntityRenderer<IrisHatchBlo
     // Each leading edge pivots at a fixed point on the unit circle. The moving end is
     // tangent to the aperture. Adjacent blades share the exact same vertices.
     private static void draw(PoseStack.Pose pose, VertexConsumer buffer, int light, int overlay, float radius) {
+        if (radius >= 1) return;
         float cosine = radius * radius, sine = radius * (float) Math.sqrt(1 - cosine);
         for (int i = 0; i < 8 * STEPS; ++i) {
             int j = i + 1;
             float u = (i % STEPS) / (float) STEPS, next = (i % STEPS + 1) / (float) STEPS;
-            float a = 1 / Math.max(Math.abs(X[i]), Math.abs(Y[i]));
-            float b = 1 / Math.max(Math.abs(X[j]), Math.abs(Y[j]));
-            vertex(pose, buffer, light, overlay, X[i], Y[i], 0.57F, 0.4F);
-            vertex(pose, buffer, light, overlay, X[i] * a, Y[i] * a, 0.57F, 0.9F);
-            vertex(pose, buffer, light, overlay, X[j] * b, Y[j] * b, 0.75F, 0.9F);
-            vertex(pose, buffer, light, overlay, X[j], Y[j], 0.75F, 0.4F);
-            if (radius >= 1) continue;
             vertex(pose, buffer, light, overlay, X[i], Y[i], u, 1);
             vertex(pose, buffer, light, overlay, X[j], Y[j], next, 1);
             vertex(pose, buffer, light, overlay, X[j] * cosine + Y[j] * sine, Y[j] * cosine - X[j] * sine, next, 0);

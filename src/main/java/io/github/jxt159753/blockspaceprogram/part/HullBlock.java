@@ -12,8 +12,8 @@ public record HullBlock(BlockPos pos, BlockState state) {
     }
 
     public static boolean canCapture(BlockGetter level, BlockPos pos, BlockState state) {
-        // The hatch tile only renders the blades. Its entire persistent state is in the block state.
-        return (!state.hasBlockEntity() || state.getBlock() instanceof IrisHatchBlock)
+        // The docking block stores its entire persistent state in the block state, including the hatch.
+        return (!state.hasBlockEntity() || state.getBlock() instanceof DockingInterfaceBlock)
                 && state.getFluidState().isEmpty() && state.getDestroySpeed(level, pos) >= 0
                 && state.getBlock().asItem() instanceof BlockItem item && item.getBlock() == state.getBlock();
     }

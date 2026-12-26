@@ -67,7 +67,7 @@ public enum PartType implements StringRepresentable {
             if (block.is(LANDING_LEGS)) {
                 types.add(LANDING_LEG);
             }
-            if (block.getBlock() instanceof DockingInterfaceBlock
+            if (DockingInterfaceBlock.isPort(block)
                     || block.getBlock() instanceof PartConnectorBlock marker && marker.kind().separable()) {
                 types.add(SEPARATOR);
             }

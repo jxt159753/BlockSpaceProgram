@@ -67,6 +67,7 @@ public final class DockingInterfaceModel extends BakedModelWrapper<BakedModel> {
         var ring = event.getTextureGetter().apply(new Material(TextureAtlas.LOCATION_BLOCKS,
                 ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "block/docking_ring")));
         for (var state : BlockSpaceProgram.DOCKING_INTERFACE.get().getStateDefinition().getPossibleStates()) {
+            if (DockingInterfaceBlock.isHatch(state)) continue;
             event.getModels().computeIfPresent(BlockModelShaper.stateToModelLocation(state),
                     (key, model) -> new DockingInterfaceModel(model, front, ring, meshes));
         }
@@ -91,7 +92,7 @@ public final class DockingInterfaceModel extends BakedModelWrapper<BakedModel> {
         int mask = 0;
         for (int i = 0; i < 4; ++i) {
             var adjacent = level.getBlockState(pos.relative(i < 2 ? u : v, (i & 1) == 0 ? -1 : 1));
-            if (adjacent.is(state.getBlock()) && adjacent.getValue(FACING) == facing) mask |= 1 << i;
+            if (DockingInterfaceBlock.isPort(adjacent) && adjacent.getValue(FACING) == facing) mask |= 1 << i;
         }
         var profile = new Profile(facing, mask, shape != Shape.SQUARE, piece);
         return data.derive().with(MESH, meshes.computeIfAbsent(profile, this::build)).build();
@@ -133,14 +134,14 @@ public final class DockingInterfaceModel extends BakedModelWrapper<BakedModel> {
         return List.copyOf(mesh);
     }
 
-    private record Point(Vec3 front, Vec3 back, double x, double y, double u, double v) {
+    record Point(Vec3 front, Vec3 back, double x, double y, double u, double v) {
         Vertex top() { return new Vertex(front, u, v); }
         Vertex bottom() { return new Vertex(back, x, y); }
     }
 
-    private record Vertex(Vec3 pos, double u, double v) {}
+    record Vertex(Vec3 pos, double u, double v) {}
 
-    private record Profile(Direction facing, int mask, boolean curved, @Nullable Piece piece) {
+    record Profile(Direction facing, int mask, boolean curved, @Nullable Piece piece) {
         Point point(double x, double y) {
             double px = x, py = y;
             double u = x, v = y;

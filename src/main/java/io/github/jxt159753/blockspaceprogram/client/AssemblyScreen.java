@@ -1033,7 +1033,8 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             modeButton.setTooltip(Tooltip.create(text("hull_mode_tip")));
             sourceButton.setMessage(blockScope.label());
             sourceButton.setTooltip(Tooltip.create(text("hull_scope_tip")));
-            sourceButton.active = paint || blockOperation == Operation.ROTATE || blockOperation == Operation.SHAPE;
+            sourceButton.active = paint || blockOperation == Operation.ROTATE || blockOperation == Operation.SHAPE
+                    || blockOperation == Operation.FUNCTION;
             turnButton.setMessage(paint ? Component.translatable("color.minecraft." + blockColor.getName())
                     : Component.translatable("direction.blockspaceprogram.short." + blockDirection.getName()));
             turnButton.setTooltip(Tooltip.create(text(paint ? "hull_color_tip" : "hull_direction_tip")));
@@ -1124,7 +1125,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             }
             return true;
         }
-        if (canEditHull && modifiers == 0 && keyCode >= GLFW.GLFW_KEY_1 && keyCode <= GLFW.GLFW_KEY_7) {
+        if (canEditHull && modifiers == 0 && keyCode >= GLFW.GLFW_KEY_1 && keyCode <= GLFW.GLFW_KEY_8) {
             stopInsertion();
             blockOperation = Operation.values()[keyCode - GLFW.GLFW_KEY_1];
             hullTools = true;

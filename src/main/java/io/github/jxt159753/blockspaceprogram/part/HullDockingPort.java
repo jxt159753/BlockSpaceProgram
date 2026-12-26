@@ -27,7 +27,7 @@ public record HullDockingPort(Vec3 center, Direction normal, Direction tangent, 
     static List<HullDockingPort> bake(List<HullBlock> blocks, Consumer<DockingRingLayout.Rejected> rejected) {
         var markers = new HashMap<DockingRingLayout.Cell, DockingRingLayout.Face>();
         for (var block : blocks) {
-            if (block.state().getBlock() instanceof DockingInterfaceBlock
+            if (DockingInterfaceBlock.isPort(block.state())
                     || block.state().getBlock() instanceof PartConnectorBlock marker && marker.kind().dockable()) {
                 var pos = block.pos();
                 var facing = block.state().getValue(BlockStateProperties.FACING);
