@@ -38,6 +38,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.loading.LoadingModList;
 import net.neoforged.neoforge.attachment.AttachmentHolder;
+import org.joml.Vector3d;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
@@ -72,6 +73,61 @@ public class ShipJointsTest {
         } finally {
             registry.freeze();
         }
+    }
+
+    @Test
+    public void bearingCarriesASidewaysStrutAndItsPayloadThroughTheTurn() {
+        var blocks = new LinkedHashMap<BlockPos, BlockState>();
+        blocks.put(BlockPos.ZERO, bearing);
+        blocks.put(BlockPos.ZERO.above(), JointBlock.withFacing(strut, Direction.EAST));
+        blocks.put(BlockPos.ZERO.above().east(), Blocks.IRON_BLOCK.defaultBlockState());
+        var layout = build(blocks);
+        assertNull(layout.error());
+        var design = layout.design();
+        assertTrue(design.isValidLayout());
+        assertEquals(3, ShipJoints.segments(design).size());
+        var joints = ShipJoints.connections(design);
+        assertEquals(2, joints.size());
+        var turn = joints.getFirst();
+        var slide = joints.getLast();
+        assertTrue(turn.joint().bearing());
+        assertEquals(turn.active(), slide.base());
+        assertEquals(turn.active(), slide.motorNode(design));
+        assertEquals(Direction.EAST, slide.joint().axis());
+        assertTrue(new JointPreview(design, turn).moves(slide.active()));
+        assertFalse(new JointPreview(design, slide).moves(turn.active()));
+
+        // The tip moves east before the turn, and north after a positive quarter turn about Y.
+        var tip = new Vector3d(1.5, 1.5, 0.5);
+        var straight = JointFrames.inShip(design, List.of(0.0, 2.0));
+        var turned = JointFrames.inShip(design, List.of(90.0, 2.0));
+        var retracted = JointFrames.inShip(design, List.of(90.0, 0.0));
+        assertEquals(0, straight.at(slide.active()).point(tip).distance(3.5, 1.5, 0.5), 1e-9);
+        assertEquals(0, turned.at(slide.active()).point(tip).distance(0.5, 1.5, -2.5), 1e-9);
+        assertEquals(0, retracted.at(slide.active()).point(tip).distance(0.5, 1.5, -0.5), 1e-9);
+        assertEquals(0, turned.at(turn.base()).point(tip).distance(tip), 1e-9);
+    }
+
+    @Test
+    public void hingeAtTheStrutTipUsesTheRotatedAxisAndTheExtendedPivot() {
+        var blocks = new LinkedHashMap<BlockPos, BlockState>();
+        blocks.put(BlockPos.ZERO, bearing);
+        blocks.put(BlockPos.ZERO.above(), JointBlock.withFacing(strut, Direction.EAST));
+        blocks.put(BlockPos.ZERO.above().east(), hinge);
+        blocks.put(BlockPos.ZERO.above(2).east(), Blocks.IRON_BLOCK.defaultBlockState());
+        var layout = build(blocks);
+        assertNull(layout.error());
+        var design = layout.design();
+        var joints = ShipJoints.connections(design);
+        assertEquals(3, joints.size());
+        var wrist = joints.getLast();
+        assertEquals(joints.get(1).active(), wrist.base());
+        var pose = JointFrames.inShip(design, List.of(90.0, 2.0, 90.0));
+        var pivot = JointFrames.pivot(wrist.joint());
+        assertEquals(0, pose.at(wrist.base()).point(pivot).distance(0.5, 2, -2.5), 1e-9);
+        assertEquals(0, pose.at(wrist.active()).point(pivot).distance(0.5, 2, -2.5), 1e-9);
+        var load = pose.at(wrist.active()).point(new Vector3d(1.5, 2.5, 0.5));
+        assertEquals(0, load.distance(1, 2, -2.5), 1e-9);
     }
 
     @Test
@@ -113,6 +169,7 @@ public class ShipJointsTest {
         var link = ShipJoints.connections(design).getFirst();
         var joint = link.joint();
         assertEquals(4, design.links().get(link.link()).cutFaces().size());
+        assertEquals(link.active(), link.motorNode(design));
         assertEquals(4, design.nodes().get(link.active()).hull().size());
         assertEquals(12, design.nodes().get(link.base()).hull().size());
         assertEquals(List.of(new BlockPos(4, 1, 0)), joint.blocks());

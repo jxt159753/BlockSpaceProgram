@@ -4,11 +4,14 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.ShipExplosion;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipJoints;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipSoundMix;
 import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -27,7 +30,10 @@ import org.jetbrains.annotations.Nullable;
 public final class ShipSoundClient {
     private static final Map<AssembledShipEntity, FlightSounds> FLIGHTS = new IdentityHashMap<>();
     private static final int IGNITION_LEAD_TICKS = 4;
+    private static final int IGNITION_QUIET_TICKS = 10;
+    private static final int MOTOR_RANGE = 24;
     private static final int SOUND_RETRY_TICKS = 10;
+    @Nullable private static Blast pendingBlast;
     private static boolean handoffReset;
 
     private ShipSoundClient() {}
@@ -35,6 +41,13 @@ public final class ShipSoundClient {
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
         var game = Minecraft.getInstance();
+        if (pendingBlast != null) {
+            if (pendingBlast.level == game.level && game.player != null) {
+                Listener.current(game).oneShot(BlockSpaceProgram.SHIP_EXPLOSION.get(), SoundSource.BLOCKS,
+                        pendingBlast.position, pendingBlast.volume, pendingBlast.pitch);
+            }
+            pendingBlast = null;
+        }
         var sounds = game.getSoundManager();
         FLIGHTS.entrySet().removeIf(entry -> {
             var ship = entry.getKey();
@@ -98,6 +111,8 @@ public final class ShipSoundClient {
         return sound.getSource() == SoundSource.MUSIC || LiveShipHandoff.keepsSound(sound);
     }
 
+    private record Blast(ClientLevel level, Vec3 position, float volume, float pitch) {}
+
     static void explosion(Minecraft game, ShipExplosion explosion, boolean onboard) {
         float radius = explosion.radius();
         var listener = Listener.current(game);
@@ -105,8 +120,10 @@ public final class ShipSoundClient {
         float gain = (float) -Math.expm1(-radius / 3.0) * ShipSoundMix.gain(explosion.relativeDensity(), onboard);
         // The ship carries the blast to its occupants, even before their camera has followed a new mount.
         float volume = onboard ? gain : listener.volume(position, gain, Math.min(112, 16 + 8 * radius));
-        listener.oneShot(BlockSpaceProgram.SHIP_EXPLOSION.get(), SoundSource.BLOCKS, position, volume,
-                ShipSoundMix.pitch(explosion.relativeDensity(), onboard));
+        // A crash can break many nodes in one tick. Keep the loudest impact at this listener.
+        if (volume > 0 && (pendingBlast == null || pendingBlast.level != game.level || volume > pendingBlast.volume)) {
+            pendingBlast = new Blast(game.level, position, volume, ShipSoundMix.pitch(explosion.relativeDensity(), onboard));
+        }
     }
 
     private static float distanceGain(double distance, double range) {
@@ -137,9 +154,13 @@ public final class ShipSoundClient {
             return listener.wrapping.nearestCopy(listener.camera, frame.toWorld().apply(local));
         }
 
-        float volume(Vec3 local, Vec3 position, float sourceGain, double range, boolean engine) {
+        double distance(Vec3 local, Vec3 position) {
             var eye = frame.localEye();
-            float attenuation = distanceGain(eye == null ? listener.camera.distanceTo(position) : eye.distanceTo(local), range);
+            return eye == null ? listener.camera.distanceTo(position) : eye.distanceTo(local);
+        }
+
+        float volume(Vec3 local, Vec3 position, float sourceGain, double range, boolean engine) {
+            float attenuation = distanceGain(distance(local, position), range);
             if (engine && frame.onboard()) {
                 return ShipSoundMix.onboardEngineGain(sourceGain * attenuation) * gain;
             }
@@ -153,7 +174,10 @@ public final class ShipSoundClient {
         private final Loop joint = new Loop(BlockSpaceProgram.SHIP_JOINT_MOTOR.get());
         private final Loop rcs = new Loop(BlockSpaceProgram.SHIP_RCS.get());
         private final Loop reentry = new Loop(BlockSpaceProgram.SHIP_REENTRY.get());
+        @Nullable private ShipDesign layout;
+        private List<ShipJoints.Connection> connections = List.of();
         private boolean initialized;
+        private int ignitionReady;
         private int tickOffset;
         private int lastTick;
 
@@ -176,14 +200,16 @@ public final class ShipSoundClient {
                             var engine = engines.get(i);
                             var emitter = engine.electricPower() > 0 ? electricThrust : chemicalThrust;
                             double output = throttle * settings.get(nodeIndex, i).opening();
-                            emitter.add(node.point(engine.outlet().point()), engine.performance().thrust() * output);
+                            var local = SableShipRendering.local(ship, nodeIndex, 1, node.point(engine.outlet().point()));
+                            emitter.add(local, engine.performance().thrust() * output);
                         }
                     }
                     for (var thruster : node.rcs()) {
                         int index = rcsIndex++;
                         if (index < openings.length && openings[index] > 0) {
                             double opening = (double) openings[index] / AssembledShipEntity.RCS_MAX_OPENING;
-                            rcsThrust.add(node.point(thruster.outlet().point()), opening * thruster.performance().thrust());
+                            var local = SableShipRendering.local(ship, nodeIndex, 1, node.point(thruster.outlet().point()));
+                            rcsThrust.add(local, opening * thruster.performance().thrust());
                         }
                     }
                 }
@@ -191,17 +217,44 @@ public final class ShipSoundClient {
 
             int tick = ship.tickCount + tickOffset;
             lastTick = tick;
-            chemical.update(tick, playback, chemicalThrust, initialized);
-            electric.update(tick, playback, electricThrust, initialized);
-            boolean motor = ship.jointReadings().stream().anyMatch(reading -> reading.moving() && !reading.locked());
-            joint.update(tick, playback, motor ? design.bounds().getCenter() : Vec3.ZERO, motor ? 0.55F : 0, 24, false);
+            // A mixed bank starting together shares a single ignition. Ignore rapid throttle chatter.
+            boolean lightChemical = chemicalThrust.thrust > 0 && !chemical.firing;
+            boolean lightElectric = electricThrust.thrust > 0 && !electric.firing;
+            boolean ignite = initialized && tick >= ignitionReady;
+            if (lightChemical || lightElectric) ignitionReady = tick + IGNITION_QUIET_TICKS;
+            chemical.update(tick, playback, chemicalThrust, ignite && lightChemical);
+            electric.update(tick, playback, electricThrust, ignite && lightElectric && !lightChemical);
+            updateMotor(ship, design, tick, playback);
             double rcsPower = rcsThrust.thrust / 350;
-            rcs.update(tick, playback, rcsThrust.center(), (float) (-0.65 * Math.expm1(-rcsPower)),
+            rcs.update(tick, playback, rcsThrust.center(), (float) (-0.48 * Math.expm1(-rcsPower)),
                     Math.min(36, 12 + 8 * Math.sqrt(rcsPower)), false);
             // The temperature ratio is positive even at ambient temperature.
             float heat = ship.reentryWindward().lengthSquared() == 0 ? 0 : Math.clamp(ship.reentryHeatRatio(), 0, 1);
-            reentry.update(tick, playback, heat > 0 ? design.bounds().getCenter() : Vec3.ZERO, 0.82F * heat, 48, false);
+            reentry.update(tick, playback, heat > 0 ? design.bounds().getCenter() : Vec3.ZERO, 0.68F * heat, 48, false);
             initialized = true;
+        }
+
+        private void updateMotor(AssembledShipEntity ship, ShipDesign design, int tick, Playback playback) {
+            if (layout != design) {
+                layout = design;
+                connections = ShipJoints.connections(design);
+            }
+            // Keep a single motor channel, but locate it at the nearest moving mechanism.
+            double nearest = MOTOR_RANGE;
+            Vec3 source = Vec3.ZERO;
+            for (var reading : ship.jointReadings()) {
+                if (!reading.moving() || reading.locked() || reading.number() < 1 || reading.number() > connections.size()) {
+                    continue;
+                }
+                var link = connections.get(reading.number() - 1);
+                var local = SableShipRendering.local(ship, link.motorNode(design), 1, link.joint().origin());
+                double distance = playback.distance(local, playback.position(local));
+                if (distance < nearest) {
+                    nearest = distance;
+                    source = local;
+                }
+            }
+            joint.update(tick, playback, source, nearest < MOTOR_RANGE ? 0.42F : 0, MOTOR_RANGE, false);
         }
 
         void stop(SoundManager sounds) {
@@ -214,7 +267,7 @@ public final class ShipSoundClient {
 
         boolean owns(SoundInstance sound) {
             return chemical.loop.playing == sound || electric.loop.playing == sound
-                    || rcs.playing == sound || reentry.playing == sound;
+                    || joint.playing == sound || rcs.playing == sound || reentry.playing == sound;
         }
     }
 
@@ -241,13 +294,13 @@ public final class ShipSoundClient {
             loop = new Loop(event);
         }
 
-        void update(int tick, Playback playback, Emitter emitter, boolean initialized) {
+        void update(int tick, Playback playback, Emitter emitter, boolean ignite) {
             double power = emitter.thrust / 80_000;
             float gain = (float) -Math.expm1(-Math.sqrt(power));
             double range = Math.min(96, 20 + 24 * Math.sqrt(power));
             boolean working = emitter.thrust > 0;
             Vec3 local = emitter.center();
-            if (working && !firing && initialized) {
+            if (ignite) {
                 Vec3 position = playback.position(local);
                 float volume = playback.volume(local, position, 0.85F * gain, range, true);
                 playback.listener.oneShot(BlockSpaceProgram.SHIP_ENGINE_IGNITE.get(), SoundSource.NEUTRAL,
@@ -270,8 +323,12 @@ public final class ShipSoundClient {
 
         void update(int tick, Playback playback, Vec3 local, float gain, double range, boolean engine) {
             var listener = playback.listener;
-            if (gain <= 0 || playback.gain <= 0) {
+            if (playback.gain <= 0) {
                 stop(listener.sounds);
+                return;
+            }
+            if (gain <= 0) {
+                if (playing != null && playing.fadeOut()) stop(listener.sounds);
                 return;
             }
             Vec3 position = playback.position(local);
@@ -300,6 +357,7 @@ public final class ShipSoundClient {
     private static final class ShipLoop extends AbstractTickableSoundInstance {
         ShipLoop(SoundEvent sound) {
             super(sound, SoundSource.NEUTRAL, SoundInstance.createUnseededRandom());
+            volume = 0;
             looping = true;
             attenuation = Attenuation.NONE;
         }
@@ -308,8 +366,13 @@ public final class ShipSoundClient {
             x = position.x;
             y = position.y;
             z = position.z;
-            volume = gain;
+            volume = ShipSoundMix.loopVolume(volume, gain);
             pitch = tone;
+        }
+
+        boolean fadeOut() {
+            volume = ShipSoundMix.loopVolume(volume, 0);
+            return volume == 0;
         }
 
         @Override

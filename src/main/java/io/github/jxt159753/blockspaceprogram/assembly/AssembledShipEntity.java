@@ -182,7 +182,7 @@ public final class AssembledShipEntity extends Entity {
         if (!update.replace()) {
             for (var entry : update.changes()) {
                 if (!entry.moving() && jointReadings.get(entry.number() - 1).moving()) {
-                    flight.playJointStop(flight.jointConnections().get(entry.number() - 1).joint().origin());
+                    flight.playJointStop(flight.jointConnections().get(entry.number() - 1));
                 }
             }
         }

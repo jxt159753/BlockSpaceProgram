@@ -2,6 +2,7 @@ package io.github.jxt159753.blockspaceprogram.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipSoundMix;
 import io.github.jxt159753.blockspaceprogram.orbit.EvaFlight;
 import io.github.jxt159753.blockspaceprogram.orbit.JetpackItem;
 import java.util.HashMap;
@@ -88,7 +89,7 @@ public final class JetpackClient {
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
         var game = Minecraft.getInstance();
-        LOOPS.values().removeIf(loop -> !active(loop.player) || loop.isStopped());
+        LOOPS.values().removeIf(loop -> loop.player.level() != game.level || loop.player.isRemoved() || loop.isStopped());
         if (game.level == null || game.isPaused()) return;
         for (var player : game.level.players()) {
             if (!active(player)) continue;
@@ -115,13 +116,14 @@ public final class JetpackClient {
             super(BlockSpaceProgram.JETPACK_LOOP.get(), SoundSource.PLAYERS, SoundInstance.createUnseededRandom());
             this.player = player;
             looping = true;
-            volume = 0.45F;
+            volume = 0;
             tick();
         }
 
         @Override
         public void tick() {
-            if (!active(player)) stop();
+            volume = ShipSoundMix.loopVolume(volume, active(player) ? 0.45F : 0);
+            if (volume == 0) stop();
             x = player.getX();
             y = player.getY() + 1;
             z = player.getZ();
