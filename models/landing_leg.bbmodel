@@ -1037,7 +1037,7 @@
       "rescale": false,
       "from": [
         3.2,
-        3.0,
+        3,
         0
       ],
       "to": [
@@ -1204,7 +1204,7 @@
       ],
       "to": [
         11.15,
-        3.0,
+        3,
         1.6
       ],
       "autouv": 0,
@@ -1426,7 +1426,7 @@
       "particle": true,
       "internal": true,
       "uuid": "f0124b06-7040-5c17-9fb3-49f6d9a8c9c2",
-      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAjUlEQVR4nGPMycn7z4AHvHv3Dp80AwuIOHfuHIOHhweKxI4dOxiMjIwYzM3N8RrACHKBmJgYVslXr14RdAETA4WAacANYIEFmIyMDIrEkydPwIH4+PFjwgYYGRlhSMACVlZWFr8Bz58/Z6AEMDIwMP2fO3cuWZqTk5MxA1FPTw+nhitXrgzCaGQa+gYAANnqJzubD7BiAAAAAElFTkSuQmCC"
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA9ElEQVR42mM4e//1f3Jx7/zV/yu6F5CNLbwT/jOADIrIbvivZuzyf+3+00RhmHqYA0B8cjDcASDDSHEATD3VHDB97X4whlngFJqFgfMap8HlYeqp5gBk34Esw6UB2REgTHUH4LMcmyNADoBFBwj/32qLgpHlcMlTzQHkWE41B5BrOVUcQInlVHcAqZaDxKjmAHIsx3DAgGVD9KIYVvCg45FTFBPCVC+KQQaRi2HVKrmYgZL6nFIMdwC+YNp+9j7ZuLx3PuEoIMYBsDi/8+wlHMPE0HHztIVwPOqAUQeMOmDUAaMOGHUA0Q7AV1/DajVyMaH2AABsxFoIKwSouQAAAABJRU5ErkJggg=="
     },
     {
       "name": "landing_leg_stowed.png",
@@ -1439,7 +1439,7 @@
       "particle": false,
       "internal": true,
       "uuid": "156e7fa4-ad99-44f8-9e34-dd6f40dd49db",
-      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAe0lEQVR4nN2SQQrAIAwEY4gv8JOl7/UnHhdNiaiXggdzKFQQEmZdMJtwXbfWWomZqbVGVotI7wFQjJF2XFJK5DIA8BKo6hLY2XG2xnP5cwOxgYQQ1h+tnkMagj0vpfhSyDkfPZxcbA9cBgCO8l9c/7EH7ST/wfseeFJ4AGcwE7j6DfudAAAAAElFTkSuQmCC"
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAgUlEQVR42mNQM3b5D8IR2Q1gPH3tfjC+8+wlGMP4MAxTB9NHqX6GUQeMOmDUAaMOGHXAgDvgQ6HB/4HEow4Y+DRg5x3zf6Awn7QOxAHovqEXRnFAeHIR3bC2uRt2Bzj6xtAF43QASIJeGMMBo2lgNA2MpoHRNDDgaWBAHQBiDBQGACF+oDVmAXydAAAAAElFTkSuQmCC"
     }
   ]
 }

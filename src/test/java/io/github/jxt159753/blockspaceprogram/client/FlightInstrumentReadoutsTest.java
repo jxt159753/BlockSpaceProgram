@@ -57,6 +57,16 @@ public class FlightInstrumentReadoutsTest {
     }
 
     @Test
+    public void minimalHudUsesTheSameWarningThresholdsAsFullInstruments() {
+        assertFalse(lowResource(Double.NaN));
+        assertFalse(lowResource(0.10));
+        assertTrue(lowResource(0.099));
+        assertFalse(highHeat(0.699F));
+        assertTrue(highHeat(0.70F));
+        assertTrue(highHeat(1.01F));
+    }
+
+    @Test
     public void formatsAttitudeAndApsisCountdowns() {
         assertEquals("090°", heading(89.7));
         assertEquals("000°", heading(359.9));

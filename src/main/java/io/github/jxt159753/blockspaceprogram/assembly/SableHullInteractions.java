@@ -2,7 +2,9 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.math.OrientedBoundingBox3d;
+import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.companion.math.BoundingBox3d;
+import dev.ryanhcode.sable.mixinterface.entity.entity_sublevel_collision.EntityMovementExtension;
 import dev.ryanhcode.sable.mixinterface.entity.entity_sublevel_collision.LevelExtension;
 import dev.ryanhcode.sable.mixinterface.player_freezing.PlayerFreezeExtension;
 import dev.ryanhcode.sable.network.packets.tcp.ClientboundFreezePlayerPacket;
@@ -12,9 +14,13 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings.Mode;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.DockingInterfaceBlock;
 import io.github.jxt159753.blockspaceprogram.part.HiddenHullRecovery;
+import java.util.Map;
+import java.util.UUID;
+import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -31,7 +37,23 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.joml.Vector3d;
 
-final class SableHullInteractions {
+public final class SableHullInteractions {
+    private record Arrival(UUID plot, Vec3 destination, Vec3 anchor) {
+        boolean follow(ServerPlayer player) {
+            var container = SubLevelContainer.getContainer(player.serverLevel());
+            if (player.isPassenger() || !player.isAlive() || container == null
+                    || !(container.getSubLevel(plot) instanceof ServerSubLevel hull) || hull.isRemoved()) {
+                return false;
+            }
+            ((EntityMovementExtension) player).sable$setTrackingSubLevel(hull);
+            player.setPos(hull.logicalPose().transformPosition(anchor));
+            player.connection.resetPosition();
+            return true;
+        }
+    }
+
+    private static final Map<ServerPlayer, Arrival> ARRIVALS = new WeakHashMap<>();
+
     private SableHullInteractions() {}
 
     static boolean inSubLevel(Level level, BlockPos pos) {
@@ -42,8 +64,30 @@ final class SableHullInteractions {
         // Sable releases the client at this anchor once the destination plot can collide.
         var anchor = hull.logicalPose().transformPositionInverse(new Vector3d(position.x, position.y, position.z));
         var id = hull.getUniqueId();
-        ((PlayerFreezeExtension) player).sable$freezeTo(id, anchor);
+        if (player.isChangingDimension()) {
+            // The server already has the new plot. Only the client needs to wait for it.
+            ARRIVALS.put(player, new Arrival(id, position, new Vec3(anchor.x, anchor.y, anchor.z)));
+            ((EntityMovementExtension) player).sable$setTrackingSubLevel(hull);
+        } else {
+            ((PlayerFreezeExtension) player).sable$freezeTo(id, anchor);
+        }
         player.connection.send(new ClientboundCustomPayloadPacket(new ClientboundFreezePlayerPacket(id, anchor)));
+    }
+
+    public static ServerboundMovePlayerPacket resolveArrival(ServerPlayer player, ServerboundMovePlayerPacket packet) {
+        if (player.isChangingDimension() || !packet.hasPosition() || ARRIVALS.isEmpty()) {
+            return packet;
+        }
+        // Vanilla echoes the teleport's world coordinates immediately after accepting it.
+        // Consume only the first position and leave actual movement unchanged.
+        var arrival = ARRIVALS.remove(player);
+        if (arrival == null || !(packet instanceof ServerboundMovePlayerPacket.PosRot)
+                || !arrival.destination().equals(new Vec3(packet.getX(0), packet.getY(0), packet.getZ(0)))
+                || !arrival.follow(player)) {
+            return packet;
+        }
+        return new ServerboundMovePlayerPacket.PosRot(player.getX(), player.getY(), player.getZ(),
+                packet.getYRot(0), packet.getXRot(0), packet.isOnGround());
     }
 
     static void register() {
@@ -160,7 +204,16 @@ final class SableHullInteractions {
     }
 
     private static void onPlayerTick(PlayerTickEvent.Post event) {
-        if (event.getEntity() instanceof ServerPlayer player && player.fallDistance > 0
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        if (player.isChangingDimension()) {
+            var arrival = ARRIVALS.get(player);
+            if (arrival != null && !arrival.follow(player)) {
+                ARRIVALS.remove(player);
+            }
+        }
+        if (player.fallDistance > 0
                 && !player.isPassenger() && Sable.HELPER.getTrackingSubLevel(player) instanceof ServerSubLevel hull
                 && SableShipFlight.hasHullAt(player.serverLevel(), hull.getPlot().getCenterBlock())) {
             // Sable tracks this player's supporting surface. Its world descent is not a player fall.

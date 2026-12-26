@@ -908,8 +908,8 @@ public final class SableShipFlight implements ShipFlightControl {
                 .map(AssembledShipEntity.class::cast).toList();
         var plots = new HashSet<ServerSubLevel>();
         ships.forEach(ship -> ship.activeFlight().joints.sections().forEach(section -> plots.add(section.body().subLevel())));
-        var moving = new IdentityHashMap<Entity, Vec3>();
-        Vec3 perTick = velocityChange.scale(1.0 / 20);
+        var tracked = new ArrayList<Entity>();
+        var free = new ArrayList<Entity>();
         for (Entity entity : level.getAllEntities()) {
             // Passengers and entities in plot coordinates follow the body itself.
             if (entity.isPassenger() || Sable.HELPER.getContaining(entity) != null) {
@@ -917,10 +917,10 @@ public final class SableShipFlight implements ShipFlightControl {
             }
             var tracking = Sable.HELPER.getTrackingSubLevel(entity);
             if (plots.contains(tracking)) {
-                moving.put(entity, Vec3.ZERO);
+                tracked.add(entity);
             } else if (entity instanceof ServerPlayer ? members.contains(entity)
                     : loose != null && tracking == null && loose.test(entity.position())) {
-                moving.put(entity, perTick);
+                free.add(entity);
             }
         }
         for (var ship : ships) {
@@ -930,7 +930,17 @@ public final class SableShipFlight implements ShipFlightControl {
                     before.orientation(), before.angularVelocity()));
             ship.getPassengers().forEach(ship::positionRider);
         }
-        moving.forEach((entity, boost) -> {
+        // setMotion resets the server's previous pose. Move tracked entities here once.
+        // Sable clients already follow the plot and send positions in its local coordinates.
+        // A relative teleport would apply the frame displacement twice on the client.
+        for (var entity : tracked) {
+            entity.setPos(entity.position().add(displacement));
+            if (entity instanceof ServerPlayer player) {
+                player.connection.resetPosition();
+            }
+        }
+        Vec3 boost = velocityChange.scale(1.0 / 20);
+        for (var entity : free) {
             if (entity instanceof ServerPlayer player) {
                 var velocity = player.getKnownMovement().add(boost);
                 player.teleportRelative(displacement.x, displacement.y, displacement.z);
@@ -942,7 +952,7 @@ public final class SableShipFlight implements ShipFlightControl {
                 entity.setDeltaMovement(entity.getDeltaMovement().add(boost));
                 entity.hurtMarked = true;
             }
-        });
+        }
     }
 
     public static Vec3 worldPosition(Entity entity) {

@@ -23,16 +23,21 @@ def draw_textures():
     cells_bounds = ((1, 7), (9, 15), (17, 22), (24, 30))
     for top, bottom in cells_bounds:
         for left, right in cells_bounds:
-            paint.rectangle((left, top, right, bottom), fill="#1E2C4F")
-            paint.line((left + 1, top + 1, right - 1, top + 1), fill="#314771")
-            paint.point((left + 2, bottom - 1), fill="#28385E")
+            paint.rectangle((left, top, right, bottom), fill="#142141")
+            paint.rectangle((left + 1, top + 1, right - 1, bottom - 1), fill="#263A76")
+            paint.line((left + 1, top + 1, right - 1, top + 1), fill="#405CA3")
+            # A thin collector connects each cell to the silver bus.
+            paint.line((left + 3, top, left + 3, bottom), fill="#6379AF")
+            for x in (left, right):
+                for y in (top, bottom):
+                    paint.point((x, y), fill="#8B9FB3")
 
-    back = Image.new("RGB", (32, 32), "#9AA3AE")
+    # Both exposed faces generate power. Retain a thin brace on the rear cell array.
+    back = cells.copy()
     paint = ImageDraw.Draw(back)
-    paint.rectangle((1, 1, 30, 30), fill="#D5D9DE")
-    for start, end in (((2, 2), (29, 29)), ((29, 2), (2, 29))):
-        paint.line((start, end), fill="#75808D", width=3)
-        paint.line((start[0], start[1] - 1, end[0], end[1] - 1), fill="#A6AFB9")
+    paint.rectangle((0, 15, 31, 16), fill="#75808D")
+    paint.rectangle((15, 0, 16, 31), fill="#75808D")
+    paint.rectangle((14, 14, 17, 17), fill="#A6AFB9")
     for point in ((2, 2), (29, 2), (2, 29), (29, 29)):
         paint.point(point, fill="#555F69")
 
@@ -43,12 +48,14 @@ def draw_textures():
     for x in (2, 29):
         paint.rectangle((x - 1, 10, x + 1, 22), fill="#B8C0CC")
 
-    hinge = Image.new("RGB", (32, 32), "#626D78")
+    # Brass hinge along the edge from which the wing extends.
+    hinge = Image.new("RGB", (32, 32), "#734426")
     paint = ImageDraw.Draw(hinge)
-    paint.rectangle((0, 4, 31, 26), fill="#A4ADBA")
-    paint.line((0, 25, 31, 25), fill="#7E8996", width=2)
-    for x in (1, 9, 21, 29):
-        paint.rectangle((x, 0, x + 2, 31), fill="#55606C")
+    paint.rectangle((0, 4, 31, 23), fill="#E7953B")
+    paint.rectangle((0, 6, 31, 11), fill="#FFDB82")
+    for x in (1, 10, 19, 28):
+        paint.rectangle((x, 0, x + 2, 31), fill="#394557")
+        paint.rectangle((x, 4, x + 1, 18), fill="#8999AC")
 
     paths = {}
     for name, sprite in {"cells": cells, "back": back, "edge": edge, "hinge": hinge}.items():

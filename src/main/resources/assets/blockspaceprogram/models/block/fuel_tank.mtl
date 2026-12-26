@@ -10,7 +10,15 @@ map_Kd blockspaceprogram:block/fuel_tank_cap
 
 newmtl marked_paint
 map_Kd blockspaceprogram:block/fuel_tank_marked_paint
-neoforge_TintIndex 0
 
 newmtl marked_cap
 map_Kd blockspaceprogram:block/fuel_tank_marked_cap
+
+newmtl clamp
+map_Kd blockspaceprogram:block/fuel_tank_clamp
+
+newmtl curved_clamp
+map_Kd blockspaceprogram:block/fuel_tank_curved_clamp
+
+newmtl edge_cap
+map_Kd blockspaceprogram:block/fuel_tank_edge_cap

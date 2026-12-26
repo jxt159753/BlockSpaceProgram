@@ -25,7 +25,7 @@
     {
       "type": "patchouli:text",
       "title": "3 Attitude angles",
-      "text": "Heading 090° is east. Pitch +90° is straight up. Roll +30° is a 30° bank to the right."
+      "text": "Heading 090° is east. Pitch +90° is straight up. At +30° roll, the ship banks right and the white triangle on the rim moves to the first long tick on the left."
     },
     {
       "type": "patchouli:text",

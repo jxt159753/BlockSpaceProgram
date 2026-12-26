@@ -28,18 +28,27 @@ final class SmoothTankMesh {
         var mesh = profile.mesh(0, 2 * Math.PI, true);
         var bands = bands(0, profile.height(), shell.bottomEnd(), shell.topEnd(), shell.seams(),
                 y -> shell.layers().get(Mth.floor(y)).color());
+        boolean bottomCut = shell.bottomEnd() && shell.layers().getFirst().bottomClamp();
+        boolean topCut = shell.topEnd() && shell.layers().getLast().topClamp();
+        if (bottomCut) {
+            bands.set(0, bands.getFirst().asClamp());
+        }
+        if (topCut) {
+            bands.set(bands.size() - 1, bands.getLast().asClamp());
+        }
         bakeWall(vertices, profile, mesh, bands, false);
 
-        var cap = ShellMesh.sprite("fuel_tank_cap");
+        var lower = ShellMesh.sprite(bottomCut ? "fuel_tank_marked_cap" : "fuel_tank_cap");
+        var upper = ShellMesh.sprite(topCut ? "fuel_tank_marked_cap" : "fuel_tank_cap");
         int firstCap = (profile.rings().size() - 1) * RevolvedProfile.SECTORS;
         for (int i = firstCap; i < mesh.size(); i += 2) {
             if (shell.bottomEnd()) {
                 var quad = mesh.get(i);
-                tile(vertices, cap, -1, List.of(cap(quad.a()), cap(quad.b()), cap(quad.c())), false);
+                tile(vertices, lower, -1, List.of(cap(quad.a()), cap(quad.b()), cap(quad.c())), false);
             }
             if (shell.topEnd()) {
                 var quad = mesh.get(i + 1);
-                tile(vertices, cap, -1, List.of(cap(quad.a()), cap(quad.b()), cap(quad.c())), false);
+                tile(vertices, upper, -1, List.of(cap(quad.a()), cap(quad.b()), cap(quad.c())), false);
             }
         }
     }
@@ -223,7 +232,11 @@ final class SmoothTankMesh {
         ShellMesh.putLit(vertices, vertex.vertex(), sprite.getU(textureU), sprite.getV(textureV), tint, side);
     }
 
-    private record Band(double from, double to, TextureAtlasSprite sprite, int tint) {}
+    private record Band(double from, double to, TextureAtlasSprite sprite, int tint) {
+        Band asClamp() {
+            return new Band(from, to, ShellMesh.sprite("fuel_tank_smooth_clamp"), -1);
+        }
+    }
 
     private record TexturedVertex(Vertex vertex, double u, double v) {}
 }

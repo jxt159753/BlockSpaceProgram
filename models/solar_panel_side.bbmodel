@@ -347,7 +347,7 @@
       "particle": false,
       "internal": true,
       "uuid": "6e4ac421-d8ba-58b9-a324-d991ad454c63",
-      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAiklEQVR42mOctXgdAy0BCwMDQ0vnQkyJWVNq03KaiRTHpbimPJ4FwhKWVkKWePv0HvHi+BWzoClCAySJYxVkYqAxoKMFXDz8WFWQJI4piLDg25ePWA0iSRxTkHHW4nVysnI0Cp9Hjx+xMDAwEJ/eR/PBaD4YzQej+WA0mY4m09FkOpoP8OUDmgYRAIVJzOBv1ISvAAAAAElFTkSuQmCC"
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAwElEQVR42mOctXgdAy0BCwMDw8c/rJ1NfQwMDP4ReRtXTGJgYCivK9JVlLx8/zkx4ngU87P8Zpy1eF1V3WQd6yQGBgZlWZ67j78wMDBcOTpvyfzumMRSYsTxKG5rymWBeOTZvcsMDAzKspYQBhyQJI5VkImBxmB4WFBeV/Tu+el3z08zMDBAGOV1RcSL41fMOGvxOjlZORo5/9HjRywMDAxEpney8gHDaD4YzQej+WA0H4wm09FkOppMR1A+oKkPAJE+Xn2DzSBgAAAAAElFTkSuQmCC"
     },
     {
       "name": "solar_panel_back.png",
@@ -360,7 +360,7 @@
       "particle": false,
       "internal": true,
       "uuid": "cc1a6637-92fb-5ba2-b3e7-73050a58425e",
-      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAABJElEQVR42rXWsQrCMBCA4Xj4IiIuUohdXHwKRzdfwsXJ5+gkOLiZvISLSw0UFxFfxSGSxtoml7u2Wwr9P1rocaPidBFDXmMhxGq5MI9naartZt1L9HhWuczkfHa93cHeUlrnMjueVV91pbU9jorT5fl620MuM+Z72HppKnucTScghHDF0lSc92jUbRb8A8dordcA0+iq/wBkI1BvAgQjXG8BkoxovR1AGph6JxA1kPUQEDDw9QjQaiTV40DDcOMEWUcBfii1jgX+6/gLCP+qxZD/ORDqSbMEUidB6iwBwpxJMoA2Z/AGkKcY0gDyFEMaQK4jDeDUMQYw61ED+PWw8V28mHX/M/iDq1683KbHXE/d40rrn8XrsN/x675hg99PNOj6/gEg4UdUcmq/8gAAAABJRU5ErkJggg=="
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAABeklEQVR42mOctXgdA9Hg9t37DAwMqsqKxGthYWBg+PiHtbOpj4GBwT8ib+OKSQwMDOV1RbqKkpfvP0cTT4z3wVSPS3F5XRE/y2/GWYvXVdVNdrTTeP3XSlmW5+7jLwwMDFeOzlsyvzsmsVTHOomBgQEubqryioGBYf7CLcjiWBWLMh/bf+hGW1MuC8QjF2/zMjBcVpa1fHbvMrIHIVyEuIo4dnEMwWcMvBBBJgYag+FhQXld0bvnp989P83AwABhlNcVYRWH6EETx6UYIs44a/E6OVk5Ip2z98BBBgYGZwd7ItU/evyIhYGBAWsSxpMP0MTx5gMGaD5AS++U5wOIIYh8gDVdU5IPhlEyZSFeaUOpM4Rh2KfT0L2XSF2MpQ29RCo11NeBs89fvDJocrKqsqKYvNr8hVvmL9zy7qcShCEmr+bsYI8mjqwNWRyrYoi4qrLiaD4YLa5Hi+vRZEq8Bfqqn6lrLtxAaD7Yf+gGdfPB/kM3EPmAps13AG0yN2EEfBAFAAAAAElFTkSuQmCC"
     },
     {
       "name": "solar_panel_edge.png",
@@ -386,7 +386,7 @@
       "particle": true,
       "internal": true,
       "uuid": "1f9ebbac-dbbc-5608-8b6c-8578142357ce",
-      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAcklEQVR42mNMyq34/PkLAwMDAwMDLy8PAxLAJU6MGrg4EwONwdC3gMXJwWnj5k0QjpODE7IcLnFi1MDFR+Ng1IJRC0YtGLVg1IJRCwZJpX/rzh04B5mNDHCJE6OG9j548uQRnIPMRga4xIlRM5qKBt4CALRxLb8t4Xf9AAAAAElFTkSuQmCC"
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAfklEQVR42mMsdlE7xmjIwMDAwMBg9f88AyqgXIqJgcZg6FvA+Hyq9SKWQgYGhg1rVq8LeIImTbkUzX3AIuHmzrAPypFwc0eXp1hqNBWNAAtYXuzaycCiBeG82LUTQ55SqdE4GLWACskUUq7ikqZcajQOBkGdPNouGrVg1AIGAEFdSoHTf+cQAAAAAElFTkSuQmCC"
     }
   ]
 }

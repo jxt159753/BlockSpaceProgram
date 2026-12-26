@@ -41,14 +41,18 @@ public final class DockingInterfaceModel extends BakedModelWrapper<BakedModel> {
     private static final ModelProperty<List<BakedQuad>> MESH = new ModelProperty<>();
     private final Map<Profile, List<BakedQuad>> meshes;
     private final TextureAtlasSprite front;
+    private final TextureAtlasSprite links;
     private final TextureAtlasSprite ring;
     private final TextureAtlasSprite wall;
+    private final TextureAtlasSprite back;
 
-    private DockingInterfaceModel(BakedModel original, TextureAtlasSprite front, TextureAtlasSprite ring,
-            Map<Profile, List<BakedQuad>> meshes) {
+    private DockingInterfaceModel(BakedModel original, TextureAtlasSprite front, TextureAtlasSprite links,
+            TextureAtlasSprite ring, TextureAtlasSprite back, Map<Profile, List<BakedQuad>> meshes) {
         super(original);
         this.front = front;
+        this.links = links;
         this.ring = ring;
+        this.back = back;
         this.wall = original.getParticleIcon(ModelData.EMPTY);
         this.meshes = meshes;
     }
@@ -64,12 +68,16 @@ public final class DockingInterfaceModel extends BakedModelWrapper<BakedModel> {
         var meshes = new ConcurrentHashMap<Profile, List<BakedQuad>>();
         var front = event.getTextureGetter().apply(new Material(TextureAtlas.LOCATION_BLOCKS,
                 ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "block/docking_interface_front")));
+        var links = event.getTextureGetter().apply(new Material(TextureAtlas.LOCATION_BLOCKS,
+                ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "block/docking_interface_links")));
+        var back = event.getTextureGetter().apply(new Material(TextureAtlas.LOCATION_BLOCKS,
+                ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "block/connector_back")));
         var ring = event.getTextureGetter().apply(new Material(TextureAtlas.LOCATION_BLOCKS,
                 ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "block/docking_ring")));
         for (var state : BlockSpaceProgram.DOCKING_INTERFACE.get().getStateDefinition().getPossibleStates()) {
             if (DockingInterfaceBlock.isHatch(state)) continue;
             event.getModels().computeIfPresent(BlockModelShaper.stateToModelLocation(state),
-                    (key, model) -> new DockingInterfaceModel(model, front, ring, meshes));
+                    (key, model) -> new DockingInterfaceModel(model, front, links, ring, back, meshes));
         }
     }
 
@@ -77,7 +85,9 @@ public final class DockingInterfaceModel extends BakedModelWrapper<BakedModel> {
     public ModelData getModelData(BlockAndTintGetter level, BlockPos pos, BlockState state, ModelData data) {
         Direction facing = state.getValue(FACING);
         var shape = state.getValue(DockingInterfaceBlock.PROFILE);
-        if (shape == Shape.SQUARE && state.getValue(ConnectedHullBlock.COLOR) == net.minecraft.world.item.DyeColor.WHITE) {
+        int mask = connections(level, pos, facing);
+        if (mask == 0 && shape == Shape.SQUARE
+                && state.getValue(ConnectedHullBlock.COLOR) == net.minecraft.world.item.DyeColor.WHITE) {
             return data;
         }
         Piece piece = null;
@@ -86,13 +96,6 @@ public final class DockingInterfaceModel extends BakedModelWrapper<BakedModel> {
             if (level instanceof PartBlockView part) piece = part.dockingPiece(pos);
             else if (level instanceof ShipWrenchClient.ProposedBlockView preview) piece = preview.pieces().get(pos);
             else if (rings != null) piece = rings.at(pos);
-        }
-        Direction u = facing.getAxis() == Direction.Axis.X ? Direction.UP : Direction.EAST;
-        Direction v = facing.getAxis() == Direction.Axis.Z ? Direction.UP : Direction.SOUTH;
-        int mask = 0;
-        for (int i = 0; i < 4; ++i) {
-            var adjacent = level.getBlockState(pos.relative(i < 2 ? u : v, (i & 1) == 0 ? -1 : 1));
-            if (DockingInterfaceBlock.isPort(adjacent) && adjacent.getValue(FACING) == facing) mask |= 1 << i;
         }
         var profile = new Profile(facing, mask, shape != Shape.SQUARE, piece);
         return data.derive().with(MESH, meshes.computeIfAbsent(profile, this::build)).build();
@@ -106,13 +109,32 @@ public final class DockingInterfaceModel extends BakedModelWrapper<BakedModel> {
         return side == null ? mesh : List.of();
     }
 
+    static int connections(BlockAndTintGetter level, BlockPos pos, Direction facing) {
+        Direction u = facing.getAxis() == Direction.Axis.X ? Direction.UP : Direction.EAST;
+        Direction v = facing.getAxis() == Direction.Axis.Z ? Direction.UP : Direction.SOUTH;
+        int mask = 0;
+        for (int i = 0; i < 4; ++i) {
+            var adjacent = level.getBlockState(pos.relative(i < 2 ? u : v, (i & 1) == 0 ? -1 : 1));
+            if (DockingInterfaceBlock.isPort(adjacent) && adjacent.getValue(FACING) == facing) mask |= 1 << i;
+        }
+        return mask;
+    }
+
+    // The profile grid uses -u,+u,-v,+v. The seal atlas uses top,right,bottom,left.
+    static int sealTile(int mask) {
+        return (mask >> 3) | (mask & 6) | ((mask & 1) << 3);
+    }
+
     private List<BakedQuad> build(Profile profile) {
         var mesh = new ArrayList<BakedQuad>();
         int steps = profile.curved ? 8 : 1;
+        int tile = sealTile(profile.mask);
+        var face = profile.piece != null ? ring : tile == 0 ? front : links;
         var grid = new Point[steps + 1][steps + 1];
         for (int x = 0; x <= steps; x++) {
             for (int y = 0; y <= steps; y++) {
-                grid[x][y] = profile.point((double) x / steps - 0.5, (double) y / steps - 0.5);
+                Point point = profile.point((double) x / steps - 0.5, (double) y / steps - 0.5);
+                grid[x][y] = profile.piece == null && tile != 0 ? point.seal(tile) : point;
             }
         }
         var builder = new QuadBakingVertexConsumer();
@@ -123,8 +145,8 @@ public final class DockingInterfaceModel extends BakedModelWrapper<BakedModel> {
                 var b = grid[x + 1][y];
                 var c = grid[x + 1][y + 1];
                 var d = grid[x][y + 1];
-                mesh.add(profile.quad(builder, profile.piece == null ? front : ring, false, a.top(), b.top(), c.top(), d.top()));
-                mesh.add(profile.quad(builder, wall, true, d.bottom(), c.bottom(), b.bottom(), a.bottom()));
+                mesh.add(profile.quad(builder, face, false, a.top(), b.top(), c.top(), d.top()));
+                mesh.add(profile.quad(builder, back, true, d.bottom(), c.bottom(), b.bottom(), a.bottom()));
                 if (x == 0 && (profile.mask & 1) == 0) mesh.add(profile.wall(builder, wall, d, a));
                 if (x == steps - 1 && (profile.mask & 2) == 0) mesh.add(profile.wall(builder, wall, b, c));
                 if (y == 0 && (profile.mask & 4) == 0) mesh.add(profile.wall(builder, wall, a, b));
@@ -135,6 +157,12 @@ public final class DockingInterfaceModel extends BakedModelWrapper<BakedModel> {
     }
 
     record Point(Vec3 front, Vec3 back, double x, double y, double u, double v) {
+        Point seal(int tile) {
+            // quad() flips V. Keep all samples inside the selected 1/4 by 1/4 cell.
+            return new Point(front, back, x, y, (tile % 4 + 0.004 + u * 0.992) / 4,
+                    (3 - tile / 4 + 0.004 + v * 0.992) / 4);
+        }
+
         Vertex top() { return new Vertex(front, u, v); }
         Vertex bottom() { return new Vertex(back, x, y); }
     }

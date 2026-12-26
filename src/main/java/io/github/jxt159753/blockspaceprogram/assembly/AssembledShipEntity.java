@@ -630,6 +630,16 @@ public final class AssembledShipEntity extends Entity {
         return entityData.get(FLYING);
     }
 
+    public boolean isInsideCabin(Vec3 plotPosition) {
+        var layout = design();
+        if (!isFlyingShip() || layout == null || !layout.hasHull()) {
+            return false;
+        }
+        var bounds = HullDismount.blockBounds(layout.bounds().move(position()));
+        return HullDismount.isCabinAir(bounds, BlockPos.containing(plotPosition),
+                pos -> !level().getBlockState(pos).isAir());
+    }
+
     public int throttle() {
         return entityData.get(THROTTLE);
     }
