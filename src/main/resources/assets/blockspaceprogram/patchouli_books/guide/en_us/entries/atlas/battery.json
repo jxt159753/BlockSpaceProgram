@@ -1,0 +1,17 @@
+{
+  "name": "Battery",
+  "icon": "blockspaceprogram:battery",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 27,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Stores 200 kJ. Fit it to the section that needs power after separation. Terminal orientation does not matter.$(br2)Check the upper right gauge. Negative net power drains the battery. Add $(l:atlas/solar_panel)panels$(/l) or a $(l:atlas/radioisotope_generator)generator$(/l) for long flights."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:battery",
+      "text": "$(l:supplies)Starting empty$(/l)$(br)$(l:atlas/jetpack)Charge a jetpack$(/l)$(br2)$(l:atlas/index#electric)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%94%B5%E6%B1%A0)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

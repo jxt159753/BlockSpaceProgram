@@ -1,0 +1,17 @@
+{
+  "name": "铰链",
+  "icon": "blockspaceprogram:hinge",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 44,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "铜色销平行于盖板边缘，输出面贴住盖板。轴穿过铰链方块中心。翻开 90° 会占外侧相邻格。$(br2)转轴错了？用旋转工具再选一次当前朝向。拖预览滑条，红框处要腾空。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:hinge",
+      "text": "$(l:mission_joints)装第一扇舱盖$(/l)$(br2)$(l:atlas/index#joints)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%93%B0%E9%93%BE)维基 · 铰链$(/l)"
+    }
+  ]
+}

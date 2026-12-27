@@ -1,0 +1,17 @@
+{
+  "name": "大型发动机",
+  "icon": "blockspaceprogram:part",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 25,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "机身宽 3 格、高 2 格。四个喷口各 20 kN，合计 80 kN。需要更大推力可比较$(l:atlas/medium_engine)中型发动机$(/l)。$(br2)顶面接 3×3 接口。从底下检查四处排气空间。预览里一次点火会启动整件。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:large_engine",
+      "text": "$(l:atlas/part)怎么安装$(/l) · $(l:choose_engine)选型$(/l)$(br2)$(l:atlas/index#engines)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%88%90%E5%93%81%E5%8F%91%E5%8A%A8%E6%9C%BA#%E5%A4%A7%E5%9E%8B%E5%8F%91%E5%8A%A8%E6%9C%BA)维基 · 大型发动机$(/l)"
+    }
+  ]
+}

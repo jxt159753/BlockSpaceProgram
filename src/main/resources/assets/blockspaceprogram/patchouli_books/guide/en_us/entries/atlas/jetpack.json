@@ -1,0 +1,17 @@
+{
+  "name": "Jetpack",
+  "icon": "blockspaceprogram:jetpack",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 33,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Wear it in the chest slot. Sit aboard a powered ship for about 90 s to fill it, or use FE.$(br2)In orbit or on the moon, double-tap $(k:key.jump) to start or stop. Hovering outside costs power. Return on orange, below 20%. Gravity at home is too strong."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:jetpack",
+      "text": "$(l:mission_eva)First spacewalk$(/l)$(br)$(l:faq_systems#jetpack)Cannot fly?$(/l)$(br2)$(l:atlas/index#crew)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%96%B7%E6%B0%94%E8%83%8C%E5%8C%85)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

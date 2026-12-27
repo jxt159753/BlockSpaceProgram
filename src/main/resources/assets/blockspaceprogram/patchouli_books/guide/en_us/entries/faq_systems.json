@@ -1,0 +1,66 @@
+{
+  "name": "Ship systems",
+  "icon": "blockspaceprogram:ground_power_port",
+  "category": "blockspaceprogram:troubleshooting",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(l:faq_systems#empty)Dry tank$(/l)$(br)$(l:faq_systems#power)Motor stopped$(/l)$(br)$(l:faq_systems#solar)No solar output$(/l)$(br)$(l:faq_systems#jetpack)Grounded jetpack$(/l)$(br)$(l:faq_systems#edit)Edit rejected$(/l)$(br)$(l:faq_systems#shell)Missing fairing$(/l)$(br)$(l:faq_systems#print)Blueprint refused$(/l)$(br)$(l:faq_systems#remote)Remote lost$(/l)$(br)$(l:faq_systems#recovery)Booster missing$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "empty",
+      "title": "Capacity but no fuel",
+      "text": "The preview assumes full tanks. Servers can start you empty. Read total fuel at top left.$(br2)Zero total? $(l:supplies#fuel)Refuel on the pad$(/l). Total left but zero at top right? Check the $(l:ship_panel#transfer)firing section$(/l)."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "power",
+      "title": "Motor stopped",
+      "text": "Several joints stopped together? Check charge at top right. With no power, joints stay in place.$(br2)Use a $(l:supplies#power)port$(/l) on the ground. Check $(l:atlas/solar_panel)solar panels$(/l) in orbit. Only pilots and remote operators can move joints."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "solar",
+      "title": "Green, still draining",
+      "text": "Green means deployed. Shadow, poor angle or distance from the star reduce output.$(br2)Check net power. Two ion engines need 6 kW. Two panels near home give about 600 W in full sun. $(l:ship_panel#engine)Disable the engines$(/l) and check again."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "jetpack",
+      "title": "Jetpack grounded",
+      "text": "Home gravity is too strong. In orbit or on the moon check the chest slot and charge. Double-tap $(k:key.jump).$(br2)Orange outside means less than 20% left. Head back promptly. See $(l:mission_eva)spacewalk prep$(/l)."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "edit",
+      "title": "Edit pending",
+      "text": "Stay in reach with the materials until confirmation.$(br2)If refused, check $(l:mission_eva#repair)ownership and motion$(/l). Connect to one section only and keep ports open. To change a separator, $(l:faq_build#dismantle_denied)dismantle$(/l) first."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "shell",
+      "title": "Half a fairing",
+      "text": "The near half hides up close. Step over 8 m away or toggle visibility with $(k:key.blockspaceprogram.world_fairings).$(br2)Still missing? Aim the wrench at the $(l:atlas/fairing_base)base$(/l). Latches face up. Remove any payload connection bypassing the base."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "print",
+      "title": "Component print",
+      "text": "A design without controls is a component. It cannot launch from an empty pad.$(br2)Insert it into a controlled ship at the $(l:atlas/assembly_table)table$(/l) or stack it on a $(l:mission_recovery)controlled booster$(/l). For a full design check $(l:faq_build#blueprint_blocked)clearance$(/l) and supplies."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "remote",
+      "title": "Remote lost thrust",
+      "text": "When the $(l:atlas/probe_core)core$(/l) runs out of power, throttle drops and RCS shuts off. $(k:key.sneak) still returns you.$(br2)Using a ship with a free seat boards it. Select the ship on the map ($(k:key.blockspaceprogram.orbital_map)) and hover over remote control to check availability."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "recovery",
+      "title": "Missing booster",
+      "text": "$(l:mission_recovery#target)Check the target$(/l). Downrange needs a marker. A pad alone cannot start it.$(br2)The white line only warns. Delay uses reserve fuel. Taking over, core damage, dry tanks, reaching orbit or server shutdown abort recovery.$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

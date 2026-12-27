@@ -1,0 +1,17 @@
+{
+  "name": "Ship Blueprint",
+  "icon": "blockspaceprogram:ship_blueprint",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Save at the $(l:atlas/assembly_table)table$(/l) or use a blank print on an assembled hull. Hover to check the counts.$(br2)Use it on a $(l:atlas/launch_pad)pad$(/l) to rebuild. A design with no seat or core is a component. Insert it into a ship with controls before launch."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:ship_blueprint",
+      "text": "$(l:mission_blueprints)Reuse a design$(/l)$(br)$(l:mission_recovery)Stack an upper stage$(/l)$(br2)$(l:atlas/index#tools)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A3%9E%E8%88%B9%E8%93%9D%E5%9B%BE)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

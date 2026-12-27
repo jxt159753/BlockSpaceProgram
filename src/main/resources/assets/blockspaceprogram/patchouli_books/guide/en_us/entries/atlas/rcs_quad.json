@@ -1,0 +1,17 @@
+{
+  "name": "Quad RCS Block",
+  "icon": "blockspaceprogram:rcs_quad",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 20,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Pair jets across the loaded center of mass. Clear each jet. Fit a $(l:atlas/fuel_tank)tank$(/l) in the same section.$(br2)Press $(k:key.blockspaceprogram.toggle_rcs). Try a $(l:keybindings#rcs)sideways move$(/l). If you spin, check all six thrust readings at the table and adjust the jets."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:rcs_quad",
+      "text": "$(l:keybindings#rcs)Translation keys$(/l)$(br)$(l:mission_docking)Docking$(/l)$(br2)$(l:atlas/index#engines)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%9B%9B%E5%90%91-RCS-%E6%8E%A8%E5%8A%9B%E5%9D%97)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

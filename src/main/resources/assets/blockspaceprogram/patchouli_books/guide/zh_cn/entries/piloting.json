@@ -71,7 +71,7 @@
     {
       "type": "patchouli:text",
       "title": "维基",
-      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9)驾驶飞船$(/l)"
+      "text": "$(l:two_stage)下一课，分离下级$(/l)$(br2)$(l:mission_joints)练习机构$(/l) · $(l:mission_eva)出舱修船$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9)驾驶飞船$(/l)"
     }
   ]
 }

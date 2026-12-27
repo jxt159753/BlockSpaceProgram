@@ -1,0 +1,17 @@
+{
+  "name": "Bearing",
+  "icon": "blockspaceprogram:bearing",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 43,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Press the copper disk against the moving section. It spins about the axis through the disk. Check for purple and a numbered arrow.$(br2)Open Joints with $(k:key.blockspaceprogram.ship_panel). Try 1 rpm. Watch for counter-rotation. Use Zero to realign."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:bearing",
+      "text": "$(l:mission_joints#arm)Build an arm$(/l)$(br)$(l:faq_systems#power)Stalled motor$(/l)$(br2)$(l:atlas/index#joints)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%BD%B4%E6%89%BF)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

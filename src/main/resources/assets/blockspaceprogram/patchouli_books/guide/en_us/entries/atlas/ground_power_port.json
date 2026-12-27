@@ -1,0 +1,17 @@
+{
+  "name": "Ground Power Port",
+  "icon": "blockspaceprogram:ground_power_port",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 30,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Set it beside the landed hull, junction box up. Connect FE to any face or use a powered ME cable with AE2.$(br2)Wait for a stop. Look for cyan light and check net power. If dark, check range, supply and whether the ship is full."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:ground_power_port",
+      "text": "$(l:supplies#power)Charging range$(/l)$(br)$(l:atlas/battery)Ship batteries$(/l)$(br2)$(l:atlas/index#electric)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%9C%B0%E9%9D%A2%E4%BE%9B%E7%94%B5%E5%8F%A3)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

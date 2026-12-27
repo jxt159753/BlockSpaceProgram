@@ -35,7 +35,8 @@
     {
       "type": "patchouli:text",
       "title": "RCS 平移",
-      "text": "RCS 开关 $(k:key.blockspaceprogram.toggle_rcs)$(br)上 / 下 $(k:key.blockspaceprogram.translate_up) / $(k:key.blockspaceprogram.translate_down)$(br)左 / 右 $(k:key.blockspaceprogram.translate_left) / $(k:key.blockspaceprogram.translate_right)$(br)前 / 后 $(k:key.blockspaceprogram.translate_forward) / $(k:key.blockspaceprogram.translate_back)"
+      "text": "RCS 开关 $(k:key.blockspaceprogram.toggle_rcs)$(br)上 / 下 $(k:key.blockspaceprogram.translate_up) / $(k:key.blockspaceprogram.translate_down)$(br)左 / 右 $(k:key.blockspaceprogram.translate_left) / $(k:key.blockspaceprogram.translate_right)$(br)前 / 后 $(k:key.blockspaceprogram.translate_forward) / $(k:key.blockspaceprogram.translate_back)",
+      "anchor": "rcs"
     },
     {
       "type": "patchouli:text",
@@ -45,12 +46,18 @@
     {
       "type": "patchouli:text",
       "title": "造船与零件",
-      "text": "造船扳手轮盘 $(k:key.blockspaceprogram.ship_wrench)$(br)使用 / 登船 $(k:key.use)$(br)切换贴面放置 $(k:key.blockspaceprogram.placement_surface)$(br)选择连接面 $(k:key.blockspaceprogram.placement_source)$(br)旋转预览 $(k:key.blockspaceprogram.placement_turn)$(br)切换对称放置 $(k:key.blockspaceprogram.placement_symmetry)$(br)开关碰撞框 $(k:key.blockspaceprogram.collision)"
+      "text": "造船扳手轮盘 $(k:key.blockspaceprogram.ship_wrench)$(br)使用 / 登船 $(k:key.use)$(br)切换贴面放置 $(k:key.blockspaceprogram.placement_surface)$(br)选择连接面 $(k:key.blockspaceprogram.placement_source)$(br)旋转预览 $(k:key.blockspaceprogram.placement_turn)$(br)切换对称放置 $(k:key.blockspaceprogram.placement_symmetry)$(br)开关碰撞框 $(k:key.blockspaceprogram.collision)",
+      "anchor": "parts"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "机构与罩壳",
+      "text": "$(l:mission_joints)控制组$(/l)快捷键可在控制设置中绑定。$(br)组 1 $(k:key.blockspaceprogram.joint_group_1)$(br)组 2 $(k:key.blockspaceprogram.joint_group_2)$(br)组 3 $(k:key.blockspaceprogram.joint_group_3)$(br)组 4 $(k:key.blockspaceprogram.joint_group_4)$(br2)显示世界中的$(l:atlas/fairing_base)整流罩$(/l) $(k:key.blockspaceprogram.world_fairings)"
     },
     {
       "type": "patchouli:text",
       "title": "维基",
-      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%8C%89%E9%94%AE%E4%B8%80%E8%A7%88)按键一览与装配台快捷键$(/l)"
+      "text": "$(l:ship_panel)飞船面板$(/l) · $(l:terms)读懂仪表$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%8C%89%E9%94%AE%E4%B8%80%E8%A7%88)按键一览与装配台快捷键$(/l)"
     }
   ]
 }

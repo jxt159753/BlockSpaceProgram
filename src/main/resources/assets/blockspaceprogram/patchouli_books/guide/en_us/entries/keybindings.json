@@ -35,7 +35,8 @@
     {
       "type": "patchouli:text",
       "title": "RCS translation",
-      "text": "RCS switch $(k:key.blockspaceprogram.toggle_rcs)$(br)Up / down $(k:key.blockspaceprogram.translate_up) / $(k:key.blockspaceprogram.translate_down)$(br)Left / right $(k:key.blockspaceprogram.translate_left) / $(k:key.blockspaceprogram.translate_right)$(br)Forward / back $(k:key.blockspaceprogram.translate_forward) / $(k:key.blockspaceprogram.translate_back)"
+      "text": "RCS switch $(k:key.blockspaceprogram.toggle_rcs)$(br)Up / down $(k:key.blockspaceprogram.translate_up) / $(k:key.blockspaceprogram.translate_down)$(br)Left / right $(k:key.blockspaceprogram.translate_left) / $(k:key.blockspaceprogram.translate_right)$(br)Forward / back $(k:key.blockspaceprogram.translate_forward) / $(k:key.blockspaceprogram.translate_back)",
+      "anchor": "rcs"
     },
     {
       "type": "patchouli:text",
@@ -45,12 +46,18 @@
     {
       "type": "patchouli:text",
       "title": "Shipbuilding",
-      "text": "Wrench wheel $(k:key.blockspaceprogram.ship_wrench)$(br)Use / board $(k:key.use)$(br)Toggle surface snap $(k:key.blockspaceprogram.placement_surface)$(br)Choose attachment face $(k:key.blockspaceprogram.placement_source)$(br)Rotate preview $(k:key.blockspaceprogram.placement_turn)$(br)Cycle symmetry $(k:key.blockspaceprogram.placement_symmetry)$(br)Collision boxes $(k:key.blockspaceprogram.collision)"
+      "text": "Wrench wheel $(k:key.blockspaceprogram.ship_wrench)$(br)Use / board $(k:key.use)$(br)Toggle surface snap $(k:key.blockspaceprogram.placement_surface)$(br)Choose attachment face $(k:key.blockspaceprogram.placement_source)$(br)Rotate preview $(k:key.blockspaceprogram.placement_turn)$(br)Cycle symmetry $(k:key.blockspaceprogram.placement_symmetry)$(br)Collision boxes $(k:key.blockspaceprogram.collision)",
+      "anchor": "parts"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Joints and fairings",
+      "text": "Bind $(l:mission_joints)groups$(/l) in Controls.$(br)Group 1 $(k:key.blockspaceprogram.joint_group_1)$(br)Group 2 $(k:key.blockspaceprogram.joint_group_2)$(br)Group 3 $(k:key.blockspaceprogram.joint_group_3)$(br)Group 4 $(k:key.blockspaceprogram.joint_group_4)$(br2)Show $(l:atlas/fairing_base)fairings$(/l) in the world $(k:key.blockspaceprogram.world_fairings)"
     },
     {
       "type": "patchouli:text",
       "title": "Wiki",
-      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%8C%89%E9%94%AE%E4%B8%80%E8%A7%88)All controls and assembly shortcuts (Simplified Chinese)$(/l)"
+      "text": "$(l:ship_panel)Ship panel$(/l) · $(l:terms)HUD words$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%8C%89%E9%94%AE%E4%B8%80%E8%A7%88)All controls and assembly shortcuts (Simplified Chinese)$(/l)"
     }
   ]
 }

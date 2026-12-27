@@ -71,7 +71,7 @@
     {
       "type": "patchouli:text",
       "title": "Wiki",
-      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9)Piloting a ship (Simplified Chinese)$(/l)"
+      "text": "$(l:two_stage)Next, try staging$(/l)$(br2)$(l:mission_joints)Joints$(/l) · $(l:mission_eva)Spacewalks$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9)Piloting a ship (Simplified Chinese)$(/l)"
     }
   ]
 }

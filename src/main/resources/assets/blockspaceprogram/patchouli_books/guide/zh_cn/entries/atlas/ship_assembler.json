@@ -1,0 +1,17 @@
+{
+  "name": "造船扳手",
+  "icon": "blockspaceprogram:ship_assembler",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "手持扳手，按住 $(k:key.blockspaceprogram.ship_wrench)。指向外圈「组装」后松开。对储箱按 $(k:key.use)，应出现分级预览。$(br2)要取回方块，停稳后选「拆回」，3 秒内对同一艘船用两次。「删除」不会返还物品。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:ship_assembler",
+      "text": "$(l:wrench)轮盘各模式$(/l)$(br)$(l:faq_build#dismantle_denied)无法拆回$(/l)$(br2)$(l:atlas/index#tools)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%80%A0%E8%88%B9%E6%89%B3%E6%89%8B)维基 · 造船扳手$(/l)"
+    }
+  ]
+}

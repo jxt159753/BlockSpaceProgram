@@ -1,0 +1,18 @@
+{
+  "name": "深层钛矿石",
+  "icon": "blockspaceprogram:deepslate_titanium_ore",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 9,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在母星 Y 0 附近看深板岩。跨过$(l:atlas/titanium_ore)石头$(/l)与深板岩交界时，同一条矿脉会变色。$(br2)石镐或更好的镐能挖出$(l:atlas/raw_titanium)粗钛$(/l)。时运可增加掉落，精准采集能取整块。两种岩层的矿石都能直接冶炼。"
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "blockspaceprogram:deepslate_titanium_ore",
+      "title": "深层钛矿石",
+      "text": "$(l:atlas/titanium_ore)普通矿石$(/l) · $(l:atlas/titanium_ingot)冶炼$(/l)$(br2)$(l:atlas/index#materials)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%B7%B1%E5%B1%82%E9%92%9B%E7%9F%BF%E7%9F%B3)维基 · 深层钛矿石$(/l)"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "name": "燃料桶",
+  "icon": "blockspaceprogram:fuel_bucket",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 16,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "一桶装 1,000 mB。手持燃料桶对$(l:atlas/storage_tank)地面燃料罐$(/l)按 $(k:key.use)，检查罐内液量上升。$(br2)用空桶可取回整桶燃料。若倒在地面，找到$(l:atlas/fuel)燃料源$(/l)再用空桶收回。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:fuel_bucket",
+      "text": "$(l:supplies)给空船加油$(/l)$(br2)$(l:atlas/index#fuel)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%87%83%E6%96%99%E6%A1%B6)维基 · 燃料桶$(/l)"
+    }
+  ]
+}

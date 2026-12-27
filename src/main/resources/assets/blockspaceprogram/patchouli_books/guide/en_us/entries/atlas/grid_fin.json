@@ -1,0 +1,17 @@
+{
+  "name": "Grid Fin",
+  "icon": "blockspaceprogram:grid_fin",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 38,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Fit one per side near the top of the booster. Leave a block free outside. In air they open after 1 s descending faster than 2 m/s.$(br2)Thin air weakens control. Brake with engines or a $(l:atlas/parachute)chute$(/l). Rotate reversed fins with a $(l:atlas/ship_assembler)wrench$(/l)."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:grid_fin",
+      "text": "$(l:mission_recovery#layout)Booster layout$(/l)$(br2)$(l:atlas/index#landing)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%A0%85%E6%A0%BC%E8%88%B5)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

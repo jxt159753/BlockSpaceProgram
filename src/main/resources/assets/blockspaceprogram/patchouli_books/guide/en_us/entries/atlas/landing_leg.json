@@ -1,0 +1,17 @@
+{
+  "name": "Landing Leg",
+  "icon": "blockspaceprogram:landing_leg",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 36,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Click the sides for splayed legs or top and bottom for straight ones. Check foot reach and nozzle clearance.$(br2)Deploy with $(k:key.blockspaceprogram.toggle_landing_legs). Brake with the engines. Ease off after the feet touch. Legs cushion a slow landing."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:landing_leg",
+      "text": "$(l:mission_landing_legs)Land on a slope$(/l)$(br)$(l:basics/airless_landing)Airless descent$(/l)$(br2)$(l:atlas/index#landing)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%9D%80%E9%99%86%E6%94%AF%E6%9E%B6)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

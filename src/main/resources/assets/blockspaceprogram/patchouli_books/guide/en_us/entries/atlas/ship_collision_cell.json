@@ -1,0 +1,17 @@
+{
+  "name": "Part Collision Cells",
+  "icon": "blockspaceprogram:part",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 48,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "A collision cell reserves space for a part. These invisible blocks appear automatically. You never need to craft them.$(br2)Leave the full 3×2×3 box clear for a $(l:atlas/large_engine)Large Engine$(/l), even the gaps between its outlets."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fixing an overlap",
+      "text": "Press $(k:key.blockspaceprogram.collision). Green boxes outline placed $(l:atlas/part)parts$(/l). Orange shows collision cells on a Sable ship.$(br2)Move the hull block or shift the incoming part. Reopen $(l:assembly_preview)Assembly Preview$(/l) and check the warning is gone.$(br2)$(l:atlas/index#tools)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%9B%B6%E4%BB%B6#%E7%A2%B0%E6%92%9E%E6%A0%BC)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

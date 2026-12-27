@@ -10,13 +10,24 @@
     },
     {
       "type": "patchouli:text",
+      "title": "Trip index",
+      "text": "$(l:moon#build)Build a lander$(/l)$(br)$(l:moon#depart)Transfer$(/l)$(br)$(l:moon#capture)Capture$(/l)$(br)$(l:moon#brake)Brake to land$(/l)$(br)$(l:moon#home)Fly home$(/l)$(br)$(l:help#home)Return without ship$(/l)$(br2)Save fuel to $(l:basics/airless_landing)land$(/l). There is no air for a chute."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Three checkpoints",
+      "text": "$(l:basics/transfer_window)Depart$(/l) using the encounter prediction. The moon moves.$(br2)$(l:basics/capture)Capture$(/l) when cyan closes around the moon. Entering its influence alone is a flyby.$(br2)$(l:basics/airless_landing)Land$(/l) by height and descent speed. Stop sideways motion first."
+    },
+    {
+      "type": "patchouli:text",
       "title": "Set up the example",
       "text": "Create a flat Creative world. In star system settings use Near spacing, Regular shape and seed 251. The Moon’s orbital radius is about 239.74 km."
     },
     {
       "type": "patchouli:text",
       "title": "Build the lower stage",
-      "text": "Rebuild the lower stack from $(l:two_stage)A Two-Stage Rocket$(/l) with 16 square fuel tanks. Keep the separator’s red face up."
+      "text": "Rebuild the lower stack from $(l:two_stage)A Two-Stage Rocket$(/l) with 16 square fuel tanks. Keep the separator’s red face up.",
+      "anchor": "build"
     },
     {
       "type": "patchouli:text",
@@ -67,7 +78,8 @@
     {
       "type": "patchouli:text",
       "title": "Open the target panel",
-      "text": "Open the map with $(k:key.blockspaceprogram.orbital_map). Look for Target in the sidebar."
+      "text": "Open the map with $(k:key.blockspaceprogram.orbital_map). Look for Target in the sidebar.",
+      "anchor": "depart"
     },
     {
       "type": "patchouli:text",
@@ -107,7 +119,8 @@
     {
       "type": "patchouli:text",
       "title": "Turn at lunar Pe",
-      "text": "Near lunar Pe, use $(k:key.blockspaceprogram.cycle_attitude) to select Retrograde. Check the nose points opposite your velocity."
+      "text": "Near lunar Pe, use $(k:key.blockspaceprogram.cycle_attitude) to select Retrograde. Check the nose points opposite your velocity.",
+      "anchor": "capture"
     },
     {
       "type": "patchouli:text",
@@ -132,7 +145,8 @@
     {
       "type": "patchouli:text",
       "title": "Brake under thrust",
-      "text": "While you still have height, press $(k:key.blockspaceprogram.throttle_up) in Retrograde. Watch downward and sideways speeds fall."
+      "text": "While you still have height, press $(k:key.blockspaceprogram.throttle_up) in Retrograde. Watch downward and sideways speeds fall.",
+      "anchor": "brake"
     },
     {
       "type": "patchouli:text",
@@ -157,7 +171,8 @@
     {
       "type": "patchouli:text",
       "title": "Launch from the Moon",
-      "text": "Use $(k:key.blockspaceprogram.throttle_up) to reach about 40% and lift off with some sideways speed. Altitude above 1,500 m brings you back to orbital space."
+      "text": "Use $(k:key.blockspaceprogram.throttle_up) to reach about 40% and lift off with some sideways speed. Altitude above 1,500 m brings you back to orbital space.",
+      "anchor": "home"
     },
     {
       "type": "patchouli:text",
@@ -232,7 +247,7 @@
     {
       "type": "patchouli:text",
       "title": "Wiki",
-      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%89%8D%E5%BE%80%E5%8D%AB%E6%98%9F)To the Moon (Simplified Chinese)$(/l)"
+      "text": "$(l:mission_landing_legs)Try legs$(/l) · $(l:mission_satellite)Launch a probe$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%89%8D%E5%BE%80%E5%8D%AB%E6%98%9F)To the Moon (Simplified Chinese)$(/l)"
     }
   ]
 }

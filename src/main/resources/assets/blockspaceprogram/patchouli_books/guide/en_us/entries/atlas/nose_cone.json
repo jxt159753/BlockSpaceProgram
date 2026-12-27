@@ -1,0 +1,17 @@
+{
+  "name": "Nose Cone",
+  "icon": "blockspaceprogram:nose_cone",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 42,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Center it on a solid square top. For even widths use any of the middle four cells. Diameter follows width.$(br2)Orange and only 1 m? Check corners, centering and extra cones on the layer. Use the wrench to change shape or read size."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:nose_cone",
+      "text": "$(l:mission_aero)Reduce drag$(/l)$(br)$(l:atlas/fairing_base)Enclose a payload$(/l)$(br2)$(l:atlas/index#hull)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%BC%BB%E9%94%A5)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

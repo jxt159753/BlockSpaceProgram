@@ -49,6 +49,16 @@
     },
     {
       "type": "patchouli:text",
+      "title": "Burn interrupted?",
+      "text": "Leaving maneuver attitude can interrupt an automatic burn. Press $(k:key.blockspaceprogram.throttle_up) to resume.$(br2)$(k:key.blockspaceprogram.cutoff) returns to manual at 0%. Reopening the map cannot rearm a canceled burn. Make a new node and enable Auto again."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Small maneuvers",
+      "text": "Enable $(l:atlas/rcs_quad)RCS$(/l) with $(k:key.blockspaceprogram.toggle_rcs). If the panel says RCS, jets translate the ship without turning it.$(br2)With main engines plus RCS correction, jets finish after cutoff. Use a $(l:keybindings#rcs)translation key$(/l) to take over."
+    },
+    {
+      "type": "patchouli:text",
       "title": "Wiki",
       "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%BD%A8%E9%81%93%E5%9C%B0%E5%9B%BE%E4%B8%8E%E6%9C%BA%E5%8A%A8#%E6%9F%A5%E7%9C%8B%E8%BD%A8%E9%81%93%E5%92%8C%E6%94%BE%E7%BD%AE%E8%8A%82%E7%82%B9)Place or adjust nodes (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%BD%A8%E9%81%93%E5%9C%B0%E5%9B%BE%E4%B8%8E%E6%9C%BA%E5%8A%A8#%E6%8C%89%E9%AB%98%E5%BA%A6%E8%A7%84%E5%88%92)Plan by altitude (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%BD%A8%E9%81%93%E5%9C%B0%E5%9B%BE%E4%B8%8E%E6%9C%BA%E5%8A%A8#%E5%88%B0%E8%8A%82%E7%82%B9%E6%80%8E%E6%A0%B7%E7%82%B9%E7%81%AB)Execute a node (Simplified Chinese)$(/l)"
     }

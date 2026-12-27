@@ -1,0 +1,17 @@
+{
+  "name": "Sea Level Engine",
+  "icon": "blockspaceprogram:part",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 22,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "For a narrow launch stage. A one-block port fits this two-block-tall engine. It gives 45 kN and 275 s of sea-level specific impulse.$(br2)Fit under a tank. Clear the downward outlet and check stage TWR."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:sea_level_engine",
+      "text": "$(l:basics/thrust)TWR$(/l) · $(l:choose_engine)Choose a motor$(/l)$(br2)$(l:atlas/index#engines)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%88%90%E5%93%81%E5%8F%91%E5%8A%A8%E6%9C%BA#%E6%B5%B7%E5%B9%B3%E9%9D%A2%E5%8F%91%E5%8A%A8%E6%9C%BA)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

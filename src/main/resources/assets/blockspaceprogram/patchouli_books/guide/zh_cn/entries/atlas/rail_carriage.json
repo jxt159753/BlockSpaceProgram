@@ -1,0 +1,17 @@
+{
+  "name": "滑车",
+  "icon": "blockspaceprogram:rail_carriage",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 47,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "背面贴$(l:atlas/slide_rail)滑轨$(/l)，正面装门板。预览没出现编号时，检查箭头是否顺着轨道。$(br2)用旋转工具再选一次当前朝向可切换轴向。多辆合用一个关节时，只能走到每辆都能到的位置。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:rail_carriage",
+      "text": "$(l:mission_joints#slide)滑门示例$(/l)$(br2)$(l:atlas/index#joints)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%BB%91%E8%BD%A6)维基 · 滑车$(/l)"
+    }
+  ]
+}

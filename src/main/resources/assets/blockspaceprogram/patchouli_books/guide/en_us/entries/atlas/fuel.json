@@ -1,0 +1,18 @@
+{
+  "name": "Rocket Fuel",
+  "icon": "blockspaceprogram:fuel_bucket",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 17,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "A $(l:atlas/fuel_bucket)bucket$(/l) places a liquid source. It flows downhill. Scoop up the source with an empty bucket. Flowing fuel creates no new sources.$(br2)Fill a $(l:atlas/storage_tank)ground tank$(/l) touching the pad. Let the ship settle and watch its fuel rise."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "blockspaceprogram:fuel_bucket",
+      "title": "Rocket Fuel",
+      "text": "By default 1 mB supplies 1 kg.$(br)$(l:supplies)Check the pad$(/l)$(br2)$(l:atlas/index#fuel)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%87%83%E6%96%99%E6%A1%B6)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

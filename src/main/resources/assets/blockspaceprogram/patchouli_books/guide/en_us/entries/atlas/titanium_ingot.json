@@ -1,0 +1,17 @@
+{
+  "name": "Titanium Ingot",
+  "icon": "blockspaceprogram:titanium_ingot",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 11,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Smelt $(l:atlas/raw_titanium)raw titanium$(/l) or whole ore. A blast furnace gives one ingot every 5 s.$(br2)Save five for your first flight. Four make a batch of $(l:atlas/fuel_tank)tanks$(/l) and one goes into the $(l:atlas/combustion_chamber)chamber$(/l). Save one more for a fairing base."
+    },
+    {
+      "type": "patchouli:blasting",
+      "recipe": "blockspaceprogram:titanium_blasting",
+      "text": "$(l:first_rocket#survival)Survival shopping list$(/l)$(br2)$(l:atlas/index#materials)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%92%9B%E9%94%AD)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

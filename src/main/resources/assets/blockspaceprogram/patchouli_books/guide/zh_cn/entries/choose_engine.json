@@ -1,0 +1,27 @@
+{
+  "name": "发动机怎么选",
+  "icon": "blockspaceprogram:nozzle_segment",
+  "category": "blockspaceprogram:interface",
+  "sortnum": 10,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "先问两件事。在哪儿点火？船底有多宽？$(br2)第一次照图搭，用$(l:atlas/combustion_chamber)燃烧室$(/l)和$(l:atlas/nozzle_segment)喷管段$(/l)各一块。向下排气，预览应显示向上 40 kN。成品发动机自带喷口。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "在地面起飞",
+      "text": "看点火级$(l:basics/thrust)推重比$(/l)。1 表示推力刚好抵消重量，竖直起飞要超过 1。$(br2)1 格宽可选 45 kN $(l:atlas/sea_level_engine)海平面发动机$(/l)。重船有 2×2 接口，比较 150 kN $(l:atlas/medium_engine)中型发动机$(/l)。换完重看预览。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "在太空变轨",
+      "text": "$(l:basics/specific_impulse)比冲$(/l)越高，每份燃料推得越久。留得出 3×6×3 格，试$(l:atlas/vacuum_engine)真空发动机$(/l)。狭窄的轻型返回段可用$(l:atlas/small_engine)小型发动机$(/l)。$(br2)有时间慢慢加速且电力充足，用$(l:atlas/ion_engine)电推进$(/l)。它也要油。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "接好后看三处",
+      "text": "看顶面接口是否匹配，底下排气是否通畅。用$(l:atlas/large_engine)大型发动机$(/l)时四个喷口都要看。$(br2)再看本段储箱，分离后不能靠扔掉的油箱。最后核对$(l:staging)点火级$(/l)，必要时$(l:ship_panel)调推力上限$(/l)。$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%88%90%E5%93%81%E5%8F%91%E5%8A%A8%E6%9C%BA)维基 · 成品发动机$(/l)"
+    }
+  ]
+}

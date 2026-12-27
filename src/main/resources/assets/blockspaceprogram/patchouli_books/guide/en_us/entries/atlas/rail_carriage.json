@@ -1,0 +1,17 @@
+{
+  "name": "Rail Carriage",
+  "icon": "blockspaceprogram:rail_carriage",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 47,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Fit the back to a $(l:atlas/slide_rail)rail$(/l) and the door to the front. No joint number? Check that the arrow follows the rail.$(br2)Select the current facing again to switch axes. Linked carriages are limited to the travel all of them share."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:rail_carriage",
+      "text": "$(l:mission_joints#slide)Sliding door$(/l)$(br2)$(l:atlas/index#joints)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%BB%91%E8%BD%A6)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

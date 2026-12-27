@@ -1,0 +1,18 @@
+{
+  "name": "Procedural Tank",
+  "icon": "blockspaceprogram:part",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 14,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "At the $(l:atlas/assembly_table)table$(/l), choose Procedural Tank by the inventory. Set both diameters and the length. Unequal ends give a taper.$(br2)Check capacity. In Survival, bring the listed $(l:atlas/fuel_tank)tanks$(/l). Generate the part and fit a matching port."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "blockspaceprogram:part",
+      "title": "Procedural Tank",
+      "text": "With 2.5 m ends and a length of 4 m, 20 tanks give 981.7 kg.$(br)$(l:atlas/part)Attaching parts$(/l)$(br2)$(l:atlas/index#fuel)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%A8%8B%E5%BA%8F%E5%8C%96%E5%82%A8%E7%AE%B1)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

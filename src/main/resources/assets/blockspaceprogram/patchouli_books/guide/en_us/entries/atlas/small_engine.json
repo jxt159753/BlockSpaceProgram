@@ -1,0 +1,17 @@
+{
+  "name": "Small Engine",
+  "icon": "blockspaceprogram:part",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 21,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "A light 1×1×1 part for a return stage. Dry mass 25 kg, thrust 12 kN. Fit the top to a one-block port. Clear the outlet below.$(br2)Add a tank in that section. If full thrust gives less than 1 TWR at launch, lighten it or $(l:atlas/sea_level_engine)upgrade$(/l)."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:small_engine",
+      "text": "$(l:choose_engine)Compare$(/l) · $(l:atlas/part)Fit a part$(/l)$(br2)$(l:atlas/index#engines)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%88%90%E5%93%81%E5%8F%91%E5%8A%A8%E6%9C%BA#%E5%B0%8F%E5%9E%8B%E5%8F%91%E5%8A%A8%E6%9C%BA)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

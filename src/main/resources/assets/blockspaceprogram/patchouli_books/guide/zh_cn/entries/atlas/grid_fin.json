@@ -1,0 +1,17 @@
+{
+  "name": "栅格舵",
+  "icon": "blockspaceprogram:grid_fin",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 38,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在一级顶部四个侧面各装一块，向外留一格。大气中下降快于 2 m/s 满 1 秒会自动展开。$(br2)空气越稀，舵力越弱。接近地面仍要靠发动机或$(l:atlas/parachute)降落伞$(/l)减速。若装反，用$(l:atlas/ship_assembler)扳手$(/l)旋转。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:grid_fin",
+      "text": "$(l:mission_recovery#layout)回收火箭布局$(/l)$(br2)$(l:atlas/index#landing)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%A0%85%E6%A0%BC%E8%88%B5)维基 · 栅格舵$(/l)"
+    }
+  ]
+}

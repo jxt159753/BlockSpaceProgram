@@ -19,6 +19,16 @@
     },
     {
       "type": "patchouli:text",
+      "title": "先选练习方式",
+      "text": "这枚练习箭没有$(l:atlas/parachute)降落伞$(/l)，只练分离和二次点火。建议在创造模式试。$(br2)需要带人返回时，先按$(l:first_orbit)入轨箭$(/l)加返回舱，按那章的油量和分级操作。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "找对切口",
+      "text": "准备$(l:atlas/separation_interface)分离接口方块$(/l)。看侧面的红白斜纹，标示面要朝上。$(br2)放反了？重新放时按住 $(k:key.sneak) 可反向。预览看青色切面，若是橙色就$(l:faq_build#bypassed_cut)检查旁路$(/l)。"
+    },
+    {
+      "type": "patchouli:text",
       "title": "放置发射台",
       "text": "在四周开阔的平地放好发射台。"
     },
@@ -36,7 +46,7 @@
       "type": "patchouli:text",
       "anchor": "separator",
       "title": "放置分离接口",
-      "text": "把$(l:two_stage#separator)$(bold)分离接口方块$(/l)$(reset)放在下级储箱顶面，红面朝上。分离面要切开整片接触区。还有方块绕过切口时，两级仍连在一起。$(br2)$(l:basics/delta_v)为什么？$(/l)"
+      "text": "把$(l:atlas/separation_interface)$(bold)分离接口方块$(/l)$(reset)放在下级储箱顶面，红面朝上。分离面要切开整片接触区。还有方块绕过切口时，两级仍连在一起。$(br2)$(l:basics/delta_v)为什么？$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -126,7 +136,7 @@
     {
       "type": "patchouli:text",
       "title": "维基",
-      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%88%86%E7%BA%A7%E4%B8%8E%E5%88%86%E7%A6%BB#%E7%85%A7%E7%9D%80%E6%90%AD%E4%B8%80%E6%9E%9A%E4%B8%A4%E7%BA%A7%E7%81%AB%E7%AE%AD)照着搭一枚两级火箭$(/l)"
+      "text": "$(l:first_orbit)给两级箭加返回舱$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%88%86%E7%BA%A7%E4%B8%8E%E5%88%86%E7%A6%BB#%E7%85%A7%E7%9D%80%E6%90%AD%E4%B8%80%E6%9E%9A%E4%B8%A4%E7%BA%A7%E7%81%AB%E7%AE%AD)照着搭一枚两级火箭$(/l)"
     }
   ]
 }

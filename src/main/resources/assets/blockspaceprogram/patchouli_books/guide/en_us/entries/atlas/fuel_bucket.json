@@ -1,0 +1,17 @@
+{
+  "name": "Fuel Bucket",
+  "icon": "blockspaceprogram:fuel_bucket",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 16,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "A bucket holds 1,000 mB. Use it on a $(l:atlas/storage_tank)ground tank$(/l). Check that the level rises.$(br2)An empty bucket takes a full bucket back out. If you spill it, scoop up the $(l:atlas/fuel)source block$(/l)."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:fuel_bucket",
+      "text": "$(l:supplies)Refuel an empty ship$(/l)$(br2)$(l:atlas/index#fuel)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%87%83%E6%96%99%E6%A1%B6)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "name": "中型发动机",
+  "icon": "blockspaceprogram:part",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 23,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "重型一级可选这台 150 kN 发动机。顶面接 2×2 接口，机身高 3 格。内置成品中它的推力最大。$(br2)让喷口朝下，预览核对向上的推力。再看同段燃料够烧多久。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:medium_engine",
+      "text": "$(l:atlas/titanium_ingot)备钛锭$(/l) · $(l:atlas/large_engine)四喷口款$(/l)$(br2)$(l:atlas/index#engines)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%88%90%E5%93%81%E5%8F%91%E5%8A%A8%E6%9C%BA#%E4%B8%AD%E5%9E%8B%E5%8F%91%E5%8A%A8%E6%9C%BA)维基 · 中型发动机$(/l)"
+    }
+  ]
+}

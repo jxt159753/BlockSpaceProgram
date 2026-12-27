@@ -1,0 +1,17 @@
+{
+  "name": "Medium Engine",
+  "icon": "blockspaceprogram:part",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 23,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "For a heavy lifter, this 150 kN engine gives the most thrust of the stock parts. The top takes a 2×2 port. Allow three blocks of height.$(br2)Aim down. Check upward thrust and burn time for this stage."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:medium_engine",
+      "text": "$(l:atlas/titanium_ingot)Get titanium$(/l)$(br)$(l:atlas/large_engine)Four-outlet model$(/l)$(br2)$(l:atlas/index#engines)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%88%90%E5%93%81%E5%8F%91%E5%8A%A8%E6%9C%BA#%E4%B8%AD%E5%9E%8B%E5%8F%91%E5%8A%A8%E6%9C%BA)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

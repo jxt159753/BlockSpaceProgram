@@ -1,0 +1,17 @@
+{
+  "name": "伸缩杆",
+  "icon": "blockspaceprogram:telescopic_strut",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 45,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "把套筒对准推出方向，前面贴住臂端方块。预览应有紫色活动段。没有编号就检查前方是否贴紧。$(br2)按 $(k:key.blockspaceprogram.ship_panel) 到「机构」试伸 2 m。默认行程 0 到 3 m。点「回零」收回。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:telescopic_strut",
+      "text": "$(l:mission_joints#arm)和轴承串接$(/l)$(br2)$(l:atlas/index#joints)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E4%BC%B8%E7%BC%A9%E6%9D%86)维基 · 伸缩杆$(/l)"
+    }
+  ]
+}

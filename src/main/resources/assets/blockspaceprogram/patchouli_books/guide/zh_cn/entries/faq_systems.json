@@ -1,0 +1,66 @@
+{
+  "name": "补给、设备与改装",
+  "icon": "blockspaceprogram:ground_power_port",
+  "category": "blockspaceprogram:troubleshooting",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(l:faq_systems#empty)空船或分段缺油$(/l)$(br)$(l:faq_systems#power)没电、关节停转$(/l)$(br)$(l:faq_systems#solar)太阳能没输出$(/l)$(br)$(l:faq_systems#jetpack)背包飞不起来$(/l)$(br)$(l:faq_systems#edit)改装被拒$(/l)$(br)$(l:faq_systems#shell)整流罩消失$(/l)$(br)$(l:faq_systems#print)蓝图不发射$(/l)$(br)$(l:faq_systems#remote)遥控失灵$(/l)$(br)$(l:faq_systems#recovery)一级没回来$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "empty",
+      "title": "容量有，剩油为零",
+      "text": "预览按满油计算。服务器可以让新船空油出发。先看左上角的全船剩油。$(br2)总量为 0，按$(l:supplies#fuel)台面加注$(/l)操作。总量还有、右上角为 0，检查$(l:ship_panel#transfer)当前分离段$(/l)。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "power",
+      "title": "电机突然停转",
+      "text": "多个关节一起停下，先查右上角电量。空电且没有足够发电时，会停在原处。$(br2)落地用$(l:supplies#power)供电口$(/l)。在轨检查$(l:atlas/solar_panel)太阳能板$(/l)。有电却点不了，确认自己是驾驶员或遥控者。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "solar",
+      "title": "绿灯，电量还在掉",
+      "text": "绿灯说明翼面已展开。飞进阴影、翼面侧对阳光或远离恒星时，发电都会减少。$(br2)看净功率。两台电推满推要 6 kW，母星附近两翼正照约 600 W。先$(l:ship_panel#engine)关掉电推$(/l)再看充电。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "jetpack",
+      "title": "背包飞不起来",
+      "text": "母星重力太大。去轨道或卫星检查胸甲栏和电量，再双按 $(k:key.jump)。$(br2)离船后橙条表示电量不足两成，尽快返回。$(l:mission_eva)出舱前准备$(/l)。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "edit",
+      "title": "金框迟迟不消失",
+      "text": "金框还在时留在触及范围内，保留手里材料。等动作栏确认。$(br2)若拒绝，先看$(l:mission_eva#repair)权限和停稳条件$(/l)。新方块只能接一段，不能封接口。改分离器要先$(l:faq_build#dismantle_denied)拆回$(/l)。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "shell",
+      "title": "罩壳缺了一半",
+      "text": "靠近时自动隐藏近侧一瓣。退到 8 m 外，或按 $(k:key.blockspaceprogram.world_fairings) 检查显示。$(br2)仍不见罩壳，拿扳手指向$(l:atlas/fairing_base)底座$(/l)看提示。白面橙扣应向上，载荷只通过底座接箭体。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "print",
+      "title": "部件蓝图无法发射",
+      "text": "没有指令方块时，保存的是部件蓝图。空台面不能直接发射。$(br2)在$(l:atlas/assembly_table)装配台$(/l)把部件插入带座椅或核心的设计，或叠到带主控的$(l:mission_recovery)回收段$(/l)。若是普通蓝图，先$(l:faq_build#blueprint_blocked)检查净空$(/l)和材料。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "remote",
+      "title": "遥控突然没推力",
+      "text": "$(l:atlas/probe_core)核心$(/l)没电且发电不足时，节流归零、RCS 关闭。按 $(k:key.sneak) 仍能返回。$(br2)有空座时点船会先登船。想指定目标，按 $(k:key.blockspaceprogram.orbital_map) 选船，悬停「远程驾驶」看原因。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "recovery",
+      "title": "一级没回来",
+      "text": "$(l:mission_recovery#target)检查回收目标$(/l)。下游着陆需要标志，只有台面不会启动。$(br2)预留白线只提醒，推迟分级仍会耗油。接管、核心损坏、断油、一级入轨或关服都会中止程序。$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98)维基 · 常见问题$(/l)"
+    }
+  ]
+}

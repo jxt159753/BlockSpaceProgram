@@ -1,0 +1,18 @@
+{
+  "name": "零件",
+  "icon": "blockspaceprogram:part",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 5,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "「零件」是一整件成品。工作台做$(l:atlas/small_engine)发动机$(/l)，装配台生成$(l:atlas/procedural_tank)储箱$(/l)。$(br2)拿着成品指向船体空面。连接两件时，找尺寸相同的堆叠接口，预览变绿再按 $(k:key.use)。打开组装预览，核对已列入飞船。"
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "blockspaceprogram:part",
+      "title": "零件",
+      "text": "按 $(k:key.blockspaceprogram.collision) 看$(l:atlas/ship_collision_cell)碰撞格$(/l)。$(br)$(l:keybindings#parts)放置与旋转$(/l)$(br2)$(l:atlas/index#tools)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%9B%B6%E4%BB%B6)维基 · 零件$(/l)"
+    }
+  ]
+}

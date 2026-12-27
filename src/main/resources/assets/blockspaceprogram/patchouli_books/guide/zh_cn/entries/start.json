@@ -6,17 +6,32 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(bold)本章目标$(reset)$(br)准备第一次飞行。你需要这本手册和两端的 Sable 2.0.6。本章无需造船材料。"
+      "text": "第一次先完成一次短飞。目标是离台、收油、开伞、平安落地。先不用懂轨道。$(br2)在开阔平地练习。创造模式直接$(l:first_rocket#supplies)拿成品$(/l)，生存模式先$(l:first_rocket#survival)备料$(/l)。"
     },
     {
       "type": "patchouli:text",
-      "title": "确认环境",
-      "text": "进入一处开阔的创造模式世界。接下来在$(l:first_rocket)第一枚火箭$(/l)里取齐部件。"
+      "title": "先确认能飞",
+      "text": "客户端和服务端都要装 Sable 2.0.6 才能飞。缺少时，$(l:atlas/launch_pad)发射台$(/l)按蓝图生成的飞船会静止。$(br2)按键不一样？$(l:keybindings)按键总览$(/l)显示当前绑定。在选项的控制菜单改键。"
     },
     {
       "type": "patchouli:text",
-      "title": "查看按键",
-      "text": "到$(l:keybindings)按键总览$(/l)查操作。手册会显示你当前的按键。点物品名可跳到第一次用它的位置。"
+      "title": "第一次按顺序学",
+      "text": "1 $(l:first_rocket)第一枚火箭$(/l)，安全落回。$(br2)2 $(l:piloting)驾驶飞船$(/l)，练转向。$(br2)3 $(l:two_stage)两级火箭$(/l)，练分离。$(br2)4 $(l:first_orbit)第一次入轨$(/l)，看近点。$(br2)5 $(l:return_to_ground)返回地面$(/l)，用隔热罩。$(br2)6 $(l:moon)前往卫星$(/l)，无空气着陆。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "在书里查问题",
+      "text": "找材料和用法，看$(l:atlas/index)方块与物品图鉴$(/l)。看不懂读数，看$(l:terms)术语$(/l)。$(br2)已经搭好，先看$(l:first_rocket#check)组装检查$(/l)。坐进船先读完$(l:first_rocket#preflight)短飞顺序$(/l)再动手。遇到故障点$(l:help)卡在哪一步$(/l)。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "造第二艘船",
+      "text": "$(l:mission_blueprints)存蓝图反复建造$(/l)$(br)$(l:mission_boosters)加两枚助推器$(/l)$(br)$(l:mission_aero)给载荷装整流罩$(/l)$(br)$(l:mission_recovery)回收并复用一级$(/l)$(br2)$(l:mission_satellite)发射无人卫星$(/l)$(br)$(l:mission_ion)电推进变轨$(/l)$(br)$(l:mission_docking)交会与对接$(/l)$(br)$(l:mission_landing_legs)着陆支架登月$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "为什么这样飞",
+      "text": "推不动先看$(l:basics/thrust)推重比$(/l)。担心油不够看$(l:basics/delta_v)速度预算$(/l)。$(br2)想知道怎么绕着飞，读$(l:basics/orbits)轨道是什么$(/l)和$(l:basics/apsides)远近点$(/l)。$(br2)试着$(l:mission_joints)开合舱盖$(/l)或$(l:mission_eva)出舱修船$(/l)。"
     },
     {
       "type": "patchouli:text",
@@ -31,7 +46,7 @@
     {
       "type": "patchouli:text",
       "title": "维基",
-      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/Home)维基首页$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AE%89%E8%A3%85)安装$(/l)"
+      "text": "$(l:first_rocket)开始搭第一枚火箭$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/Home)维基首页$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AE%89%E8%A3%85)安装$(/l)"
     }
   ]
 }

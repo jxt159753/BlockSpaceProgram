@@ -1,0 +1,17 @@
+{
+  "name": "地面燃料罐",
+  "icon": "blockspaceprogram:storage_tank",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 15,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "把罐贴在$(l:atlas/launch_pad)发射台$(/l)侧面或底面。拿$(l:atlas/fuel_bucket)燃料桶$(/l)对罐按 $(k:key.use)，空手再按一次看液量。每块装 8,000 mB。$(br2)多块拼成实心方柱，底面最大 3×3。拆罐会损失拆掉那一块里的燃料。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:storage_tank",
+      "text": "$(l:supplies)给飞船加注$(/l)$(br)$(l:faq_build#ground_tank)为什么没上船$(/l)$(br2)$(l:atlas/index#fuel)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%9C%B0%E9%9D%A2%E7%87%83%E6%96%99%E7%BD%90)维基 · 地面燃料罐$(/l)"
+    }
+  ]
+}

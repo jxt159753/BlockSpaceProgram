@@ -1,0 +1,17 @@
+{
+  "name": "Ion Engine",
+  "icon": "blockspaceprogram:part",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 26,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "For long burns in orbit. Fit under a 1×1 port. It delivers 1 kN at 3 kW.$(br2)Bring a $(l:atlas/fuel_tank)tank$(/l) in that section, $(l:atlas/battery)batteries$(/l) and a generator. If thrust fades, check net power. Empty batteries leave only current generation."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:ion_engine",
+      "text": "$(l:mission_ion)Raise an orbit$(/l)$(br)$(l:atlas/solar_panel)Solar power$(/l)$(br2)$(l:atlas/index#engines)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%94%B5%E6%8E%A8%E8%BF%9B%E5%8F%91%E5%8A%A8%E6%9C%BA)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

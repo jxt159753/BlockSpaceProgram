@@ -1,0 +1,28 @@
+{
+  "name": "卡在哪一步？",
+  "icon": "minecraft:compass",
+  "category": "blockspaceprogram:troubleshooting",
+  "sortnum": -1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(l:faq_build#missing_book)没有手册$(/l) · $(l:keybindings)按键$(/l)$(br)$(l:atlas/index)找不到材料或配方$(/l)$(br2)$(l:faq_build#no_seat)组装不了$(/l) · $(l:faq_build#terrain)多算方块$(/l)$(br)$(l:faq_build#blocked_nozzle)喷口阻塞$(/l) · $(l:faq_build#bypassed_cut)分不开$(/l)$(br)$(l:faq_systems#print)蓝图失败$(/l) · $(l:faq_build#dismantle_denied)拆不回$(/l)$(br2)$(l:faq_build#boarding)无法入座$(/l) · $(l:faq_flight#no_liftoff)飞不动$(/l)$(br)$(l:faq_systems)油电、遥控和设备$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "飞起来以后",
+      "text": "$(l:faq_flight#turning)停不下旋转$(/l) · $(l:faq_flight#chute_armed)伞不开$(/l)$(br)$(l:faq_orbit#low_apoapsis)高度不够$(/l) · $(l:faq_orbit#surface_contact)撞地预报$(/l)$(br)$(l:faq_orbit#execute_node)节点不点火$(/l) · $(l:faq_orbit#warp_unavailable)加速$(/l)$(br)$(l:faq_orbit#no_transfer)转移灰色$(/l) · $(l:faq_orbit#no_capture)飞过卫星$(/l)$(br)$(l:faq_docking)无法对接$(/l) · $(l:faq_flight#shield_heat)过热$(/l)$(br2)$(l:help#home)人困在太空$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "home",
+      "title": "人在太空怎么回去",
+      "text": "还想带船回来？在母星轨道按$(l:return_to_ground)返回地面$(/l)降近点。在月面先看$(l:moon#home)从月面返航$(/l)。$(br2)如果只是在遥控，按 $(k:key.sneak) 即可回到接管地点。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "只让人回母星",
+      "text": "在月面或轨道空间打开暂停菜单。选择「返回母星」并确认。人回到重生点，船留在原处。服务器可以关闭此功能。$(br2)需要找留下的船？按 $(k:key.blockspaceprogram.orbital_map) 查看$(l:map_view)轨道地图$(/l)。$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%89%8D%E5%BE%80%E5%8D%AB%E6%98%9F#%E9%80%9A%E8%BF%87%E6%9A%82%E5%81%9C%E8%8F%9C%E5%8D%95%E8%BF%94%E5%9B%9E)维基 · 通过暂停菜单返回$(/l)"
+    }
+  ]
+}

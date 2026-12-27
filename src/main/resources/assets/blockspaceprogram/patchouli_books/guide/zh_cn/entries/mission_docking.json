@@ -90,7 +90,7 @@
     {
       "type": "patchouli:text",
       "title": "开 RCS 平移",
-      "text": "按 $(k:key.blockspaceprogram.toggle_rcs)，用$(l:keybindings)平移键$(/l)把横向偏差压到接近 0。最后慢慢靠近，把接口速度维持在 1 m/s 以下。"
+      "text": "按 $(k:key.blockspaceprogram.toggle_rcs)，用$(l:keybindings#rcs)平移键$(/l)把横向偏差压到接近 0。最后慢慢靠近，把接口速度维持在 1 m/s 以下。"
     },
     {
       "type": "patchouli:text",
@@ -130,7 +130,7 @@
     {
       "type": "patchouli:text",
       "title": "Wiki",
-      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AF%B9%E6%8E%A5%E4%B8%8E%E7%A9%BA%E9%97%B4%E7%AB%99#%E4%B8%8E%E6%97%A0%E4%BA%BA%E5%8D%AB%E6%98%9F%E4%BA%A4%E4%BC%9A)与无人卫星交会$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AF%B9%E6%8E%A5%E4%B8%8E%E7%A9%BA%E9%97%B4%E7%AB%99#%E6%9C%80%E5%90%8E%E5%87%A0%E6%A0%BC)最后几格$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AF%B9%E6%8E%A5%E4%B8%8E%E7%A9%BA%E9%97%B4%E7%AB%99#%E5%AF%B9%E6%8E%A5%E5%90%8E%E5%8A%A0%E6%B2%B9)燃料输送$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AF%B9%E6%8E%A5%E4%B8%8E%E7%A9%BA%E9%97%B4%E7%AB%99#%E8%A7%A3%E5%BC%80%E5%92%8C%E5%86%8D%E6%AC%A1%E5%AF%B9%E6%8E%A5)解除对接$(/l)"
+      "text": "$(l:mission_eva#door)两船之间怎样通行$(/l)$(br)$(l:ship_panel#transfer)分段输油$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AF%B9%E6%8E%A5%E4%B8%8E%E7%A9%BA%E9%97%B4%E7%AB%99#%E4%B8%8E%E6%97%A0%E4%BA%BA%E5%8D%AB%E6%98%9F%E4%BA%A4%E4%BC%9A)与无人卫星交会$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AF%B9%E6%8E%A5%E4%B8%8E%E7%A9%BA%E9%97%B4%E7%AB%99#%E6%9C%80%E5%90%8E%E5%87%A0%E6%A0%BC)最后几格$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AF%B9%E6%8E%A5%E4%B8%8E%E7%A9%BA%E9%97%B4%E7%AB%99#%E5%AF%B9%E6%8E%A5%E5%90%8E%E5%8A%A0%E6%B2%B9)燃料输送$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AF%B9%E6%8E%A5%E4%B8%8E%E7%A9%BA%E9%97%B4%E7%AB%99#%E8%A7%A3%E5%BC%80%E5%92%8C%E5%86%8D%E6%AC%A1%E5%AF%B9%E6%8E%A5)解除对接$(/l)"
     }
   ]
 }

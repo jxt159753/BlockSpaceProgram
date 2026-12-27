@@ -1,0 +1,17 @@
+{
+  "name": "对接口",
+  "icon": "blockspaceprogram:docking_interface",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 40,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "用 12 块围成 4×4 方环。金边朝外并连成圈，中央 2×2 和前面一层留空。另一艘做同尺寸的环。$(br2)想$(l:mission_eva#door)装门$(/l)就填满中间，用扳手选「功能」「整组」点中央。门能开关，外圈仍负责对接。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:docking_interface",
+      "text": "$(l:mission_docking)交会与对接$(/l)$(br)$(l:faq_docking#capture_disarmed)解开后不吸附$(/l)$(br2)$(l:atlas/index#hull)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AF%B9%E6%8E%A5%E6%8E%A5%E5%8F%A3%E6%96%B9%E5%9D%97)维基 · 对接接口方块$(/l)"
+    }
+  ]
+}

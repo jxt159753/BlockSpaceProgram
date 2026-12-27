@@ -12,49 +12,60 @@
       "type": "patchouli:text",
       "anchor": "supplies",
       "title": "Gather the parts",
-      "text": "Open inventory with $(k:key.inventory). In Creative, take the finished parts from the BlockSpaceProgram tab. In Survival, use the next eight recipe pages.$(br2)$(l:first_rocket#build)Go to building$(/l) · $(l:first_rocket#fly)Go to flying$(/l)"
+      "text": "In Creative press $(k:key.inventory). Take the listed parts from the mod tab. Add oak and dirt.$(br2)$(l:first_rocket#build)Ready to build$(/l)$(br)$(l:first_rocket#survival)Survival list$(/l)$(br)$(l:atlas/index)Look up parts$(/l)$(br)$(l:first_rocket#fly)Board and set up$(/l)$(br)$(l:first_rocket#preflight)Review the flight$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "survival",
+      "title": "Survival supplies",
+      "text": "14 iron ingots, 5 $(l:atlas/titanium_ingot)titanium ingots$(/l), 9 copper ingots, 2 redstone dust.$(br2)1 smooth stone, 1 furnace, 5 white wool, 4 string, 1 oak plank, 13 dirt.$(br2)Use 9 of the iron for a block. Have a crafting table ready."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "First titanium",
+      "text": "Near Y 0 on the home world, use a stone pick or better on $(l:atlas/titanium_ore)titanium ore$(/l) or $(l:atlas/deepslate_titanium_ore)deepslate ore$(/l).$(br2)Smelt $(l:atlas/raw_titanium)raw titanium$(/l). Save four ingots for tanks and one for the chamber. Recipes follow."
     },
     {
       "type": "patchouli:crafting",
       "anchor": "pad",
       "recipe": "blockspaceprogram:launch_pad",
-      "text": "Make 1 $(l:first_rocket#pad)$(bold)Launch Pad$(/l)$(reset) for the base."
+      "text": "Make 1 $(l:atlas/launch_pad)$(bold)Launch Pad$(/l)$(reset) for the base."
     },
     {
       "type": "patchouli:crafting",
       "anchor": "tank",
       "recipe": "blockspaceprogram:fuel_tank",
-      "text": "Mine Raw Titanium near Y 0 on the home world with a stone pickaxe and smelt it into ingots. Craft once for 4 $(l:first_rocket#tank)$(bold)Fuel Tanks$(/l)$(reset)."
+      "text": "Craft one batch of four $(l:atlas/fuel_tank)Fuel Tanks$(/l)."
     },
     {
       "type": "patchouli:crafting",
       "anchor": "chamber",
       "recipe": "blockspaceprogram:combustion_chamber",
-      "text": "Set aside one more Titanium Ingot to make 1 $(l:first_rocket#chamber)$(bold)Combustion Chamber$(/l)$(reset)."
+      "text": "Set aside one more Titanium Ingot to make 1 $(l:atlas/combustion_chamber)$(bold)Combustion Chamber$(/l)$(reset)."
     },
     {
       "type": "patchouli:crafting",
       "anchor": "nozzle",
       "recipe": "blockspaceprogram:nozzle_segment",
-      "text": "Take 1 of the 4 $(l:first_rocket#nozzle)$(bold)Nozzle Segments$(/l)$(reset)."
+      "text": "Take 1 of the 4 $(l:atlas/nozzle_segment)$(bold)Nozzle Segments$(/l)$(reset)."
     },
     {
       "type": "patchouli:crafting",
       "anchor": "seat",
       "recipe": "blockspaceprogram:command_seat",
-      "text": "Make 1 $(l:first_rocket#seat)$(bold)Command Seat$(/l)$(reset)."
+      "text": "Make 1 $(l:atlas/command_seat)$(bold)Command Seat$(/l)$(reset)."
     },
     {
       "type": "patchouli:crafting",
       "anchor": "parachute",
       "recipe": "blockspaceprogram:parachute",
-      "text": "Make 1 $(l:first_rocket#parachute)$(bold)Parachute$(/l)$(reset)."
+      "text": "Make 1 $(l:atlas/parachute)$(bold)Parachute$(/l)$(reset)."
     },
     {
       "type": "patchouli:crafting",
       "anchor": "wrench",
       "recipe": "blockspaceprogram:ship_assembler",
-      "text": "Make 1 $(l:first_rocket#wrench)$(bold)Ship Wrench$(/l)$(reset)."
+      "text": "Make 1 $(l:atlas/ship_assembler)$(bold)Ship Wrench$(/l)$(reset)."
     },
     {
       "type": "patchouli:crafting",
@@ -125,13 +136,25 @@
     },
     {
       "type": "patchouli:text",
+      "anchor": "stack",
+      "title": "Count from below",
+      "text": "From the pad up, check one air gap, nozzle, chamber, four tanks, oak plank, chute and seat.$(br2)Both engine blocks point down. Leave the gap above the pad. The chamber and nozzle must touch."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "If it differs",
+      "text": "For missing thrust, check the narrow end of the $(l:atlas/combustion_chamber)chamber$(/l) touches the $(l:atlas/nozzle_segment)nozzle$(/l).$(br2)Before assembly, use an empty hand on the tanks. Expect four, 200 kg. Extra blocks? Check $(l:faq_build#terrain)ground contact$(/l)."
+    },
+    {
+      "type": "patchouli:text",
       "title": "Select Assemble",
-      "text": "Hold the wrench and use $(k:key.blockspaceprogram.ship_wrench) to select Assemble. The wrench shows Assemble as its mode."
+      "text": "Hold the $(l:atlas/ship_assembler)wrench$(/l). Hold $(k:key.blockspaceprogram.ship_wrench), point at Assemble on the outer ring and release. Check the selected mode."
     },
     {
       "type": "patchouli:text",
       "title": "Open the preview",
-      "text": "Use the wrench on the lower tank with $(k:key.use). Check 376 kg wet mass, 200 kg of fuel, upward thrust, stage 1 ignition and stage 2 arm chute."
+      "text": "Use $(k:key.use) on a lower tank. Expect 376 kg full, 200 kg fuel capacity and upward thrust.$(br2)Stage 1 ignites. Stage 2 arms the chute. A stage groups actions. Save $(k:key.jump) for after cutoff.",
+      "anchor": "check"
     },
     {
       "type": "patchouli:image",
@@ -151,7 +174,7 @@
       "type": "patchouli:text",
       "anchor": "fly",
       "title": "Board",
-      "text": "With an empty hand, use $(k:key.use) on the tank. From the seat, check stage 1 and 200 kg of fuel on the HUD."
+      "text": "From outside, use $(k:key.use) on a tank empty-handed. Look for stage 1 and 200 kg total at top left.$(br2)Use $(k:key.blockspaceprogram.cycle_hud_detail) for full instruments. Empty? $(l:supplies)Refill first$(/l). If a door opens, try a plain hull block."
     },
     {
       "type": "patchouli:text",
@@ -161,12 +184,12 @@
     {
       "type": "patchouli:text",
       "title": "Hold heading",
-      "text": "Use $(k:key.blockspaceprogram.cycle_attitude) to select Hold heading while upright. It resists tipping, keeping thrust aimed up. Check the mode and the +90° pitch."
+      "text": "With the nose up, hold $(k:key.blockspaceprogram.cycle_attitude). Point to Hold heading on the inner ring and release. Check pitch near +90°. The ship will try to keep that heading."
     },
     {
       "type": "patchouli:text",
       "title": "Disable the engines",
-      "text": "Press $(k:key.blockspaceprogram.toggle_engines). OFF appears in red below the throttle lever at the top right. You can now set throttle while staying on the pad."
+      "text": "Check the throttle at top right. If engines are on, press $(k:key.blockspaceprogram.toggle_engines) once. Look for red OFF.$(br2)The switch keeps your throttle setting. You can set power now and lift off when you switch back on."
     },
     {
       "type": "patchouli:text",
@@ -175,8 +198,20 @@
     },
     {
       "type": "patchouli:text",
+      "anchor": "preflight",
+      "title": "Read before launch",
+      "text": "Nose up, engines OFF, throttle about 35%.$(br2)1 Press $(k:key.blockspaceprogram.toggle_engines) to launch.$(br2)2 About 2 s later press $(k:key.blockspaceprogram.cutoff). Check 0%.$(br2)3 Press $(k:key.jump) once to arm the chute. Wait for green and touchdown."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Before you commit",
+      "text": "$(k:key.jump) advances to the next set of actions. On this rocket it arms the chute. Check $(l:staging)the stage list$(/l) when changing ships.$(br2)$(k:key.sneak) leaves the seat. Wait until landed at 0.5 m/s or less."
+    },
+    {
+      "type": "patchouli:text",
       "title": "Launch",
-      "text": "Press $(k:key.blockspaceprogram.toggle_engines) to reopen the engines. The exhaust appears, vertical speed turns positive, and fuel starts falling from 200 kg."
+      "text": "Press $(k:key.blockspaceprogram.toggle_engines) to reopen the engines. The exhaust appears, vertical speed turns positive, and fuel starts falling from 200 kg.",
+      "anchor": "liftoff"
     },
     {
       "type": "patchouli:text",
@@ -191,7 +226,7 @@
     {
       "type": "patchouli:text",
       "title": "Watch the descent",
-      "text": "Wait for the chute light to go orange, then green. Vertical speed turns negative after the top of the climb. The test flights rose about 120–150 m."
+      "text": "Vertical speed turns negative as you descend. Amber means armed, red-orange partly open, green fully open.$(br2)Example hops climbed about 120–150 m above the pad. Longer burns go higher."
     },
     {
       "type": "patchouli:text",
@@ -216,7 +251,7 @@
     {
       "type": "patchouli:text",
       "title": "Wiki",
-      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%AC%AC%E4%B8%80%E6%9E%9A%E7%81%AB%E7%AE%AD)Your first rocket (Simplified Chinese)$(/l)"
+      "text": "To repeat, $(l:faq_build#dismantle_denied)dismantle$(/l) and assemble again to reset staging. Next, $(l:piloting)practice steering$(/l).$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%AC%AC%E4%B8%80%E6%9E%9A%E7%81%AB%E7%AE%AD)Your first rocket (Simplified Chinese)$(/l)"
     }
   ]
 }

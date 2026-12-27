@@ -1,0 +1,17 @@
+{
+  "name": "喷管段",
+  "icon": "blockspaceprogram:nozzle_segment",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 19,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "紧贴$(l:atlas/combustion_chamber)燃烧室$(/l)窄端，同向排气。首飞只用一段。$(br2)想拼圆口，2×2 背后铺满 4 个同种燃烧室。3×3 背后可只装正中 1 个，或铺满 9 个。相邻方盒喷管会连组，独立发动机之间留空。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:nozzle_segment",
+      "text": "$(l:basics/specific_impulse)喷管和比冲$(/l)$(br)$(l:faq_build#square_nozzles)组装被拒$(/l)$(br2)$(l:atlas/index#engines)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%96%B7%E7%AE%A1%E6%AE%B5)维基 · 喷管段$(/l)"
+    }
+  ]
+}

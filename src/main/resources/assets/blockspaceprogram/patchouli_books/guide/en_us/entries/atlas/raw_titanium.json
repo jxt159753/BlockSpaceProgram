@@ -1,0 +1,17 @@
+{
+  "name": "Raw Titanium",
+  "icon": "blockspaceprogram:raw_titanium",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 10,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Mine $(l:atlas/titanium_ore)titanium ore$(/l) or its $(l:atlas/deepslate_titanium_ore)deepslate variant$(/l).$(br2)Place it in the top slot of a furnace with fuel below. Look for the flame. You get one $(l:atlas/titanium_ingot)ingot$(/l) every 10 s. Use the ingot to craft tanks."
+    },
+    {
+      "type": "patchouli:smelting",
+      "recipe": "blockspaceprogram:titanium_smelting",
+      "text": "$(l:atlas/titanium_ingot)Faster in a blast furnace$(/l)$(br2)$(l:atlas/index#materials)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%B2%97%E9%92%9B)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

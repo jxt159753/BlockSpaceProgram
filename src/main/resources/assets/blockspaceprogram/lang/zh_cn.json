@@ -18,7 +18,7 @@
   "tag.item.c.ores.titanium": "钛矿石",
   "tag.block.c.ores.titanium": "钛矿石",
   "guide.blockspaceprogram.name": "方块太空计划新手手册",
-  "guide.blockspaceprogram.landing_text": "从「新手训练」第一章$(l:start)开始$(/l)读起。卡住时查「常见问题」。第一次玩太空类游戏？先读「航天基础」的前 5 节。",
+  "guide.blockspaceprogram.landing_text": "第一次玩？点$(l:start)开始$(/l)。$(br2)$(l:first_rocket)第一枚火箭$(/l)$(br)$(l:atlas/index)方块与物品图鉴$(/l)$(br)$(l:terms)读懂仪表上的词$(/l)$(br)$(l:keybindings)按键总览$(/l)$(br)$(l:help)卡在哪一步？$(/l)",
   "item.blockspaceprogram.jetpack": "喷气背包",
   "tooltip.blockspaceprogram.jetpack": "在轨道舱外和低重力天体上消耗电量飞行。",
   "tooltip.blockspaceprogram.jetpack.usage.1": "穿在胸甲栏，双击跳跃键切换飞行。",

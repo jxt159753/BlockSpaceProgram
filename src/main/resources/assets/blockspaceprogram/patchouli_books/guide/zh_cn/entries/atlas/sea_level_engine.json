@@ -1,0 +1,17 @@
+{
+  "name": "海平面发动机",
+  "icon": "blockspaceprogram:part",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 22,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "一格宽的近地级需要更大推力时可选它。接口宽 1 格，机身高 2 格，额定 45 kN，海平面比冲 275 s。$(br2)顶面接储箱，排气朝下。检查喷口下方净空，再看点火级推重比。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:sea_level_engine",
+      "text": "$(l:basics/thrust)推重比$(/l) · $(l:choose_engine)选型$(/l)$(br2)$(l:atlas/index#engines)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%88%90%E5%93%81%E5%8F%91%E5%8A%A8%E6%9C%BA#%E6%B5%B7%E5%B9%B3%E9%9D%A2%E5%8F%91%E5%8A%A8%E6%9C%BA)维基 · 海平面发动机$(/l)"
+    }
+  ]
+}

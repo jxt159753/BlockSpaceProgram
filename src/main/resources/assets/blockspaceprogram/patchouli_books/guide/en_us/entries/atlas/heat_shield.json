@@ -1,0 +1,17 @@
+{
+  "name": "Heat Shield",
+  "icon": "blockspaceprogram:heat_shield",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 35,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Leave a layer free under the capsule. Fit one shield at the bottom center, dark side down. A solid 3×3 base gives a 3 m shield.$(br2)Clear red overlaps. Keep the shield facing the airflow on return. Turning sideways exposes the cabin."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:heat_shield",
+      "text": "$(l:first_orbit#capsule)Build a capsule$(/l)$(br)$(l:faq_flight#shield_heat)Rising heat$(/l)$(br2)$(l:atlas/index#landing)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%9A%94%E7%83%AD%E7%BD%A9)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

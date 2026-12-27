@@ -1,0 +1,17 @@
+{
+  "name": "Parachute",
+  "icon": "blockspaceprogram:parachute",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 34,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Mount high on the section you want back. Schedule arming for descent.$(br2)On the first rocket press $(k:key.blockspaceprogram.cutoff), then $(k:key.jump) once. Amber means armed, red-orange partly open, green fully open. Use engines on the airless moon."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:parachute",
+      "text": "$(l:faq_flight#chute_armed)Still armed?$(/l)$(br)$(l:return_to_ground)Bring a capsule home$(/l)$(br2)$(l:atlas/index#landing)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%99%8D%E8%90%BD%E4%BC%9E)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

@@ -6,7 +6,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Compare the preview or action-bar message with the symptoms in this entry."
+      "text": "Compare the preview or action-bar message with the symptoms in this entry.$(br2)If the message mentions a $(l:atlas/ship_collision_cell)collision cell$(/l), check how much space the part takes."
     },
     {
       "type": "patchouli:text",
@@ -84,7 +84,13 @@
       "type": "patchouli:text",
       "anchor": "dismantle_denied",
       "title": "Cannot dismantle",
-      "text": "The wrench asks you to land or marks a blocked block.$(br2)The ship is moving or all nearby grid placements collide.$(br2)Land and settle. Clear the marked space. In Dismantle, use twice within 3 s."
+      "text": "Land, stop and zero all joints. Clear obstructions at the indicated position.$(br2)Use Dismantle on the same ship twice in 3 s with the $(l:atlas/ship_assembler)wrench$(/l). Delete returns nothing."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "tank_shape",
+      "title": "Separate tanks",
+      "text": "Build $(l:atlas/storage_tank)ground tanks$(/l) into a solid square column. Fill matching layers up to 3×3. Use $(k:key.use) empty-handed to check combined capacity.$(br2)$(l:supplies)Full tank, empty ship?$(/l)"
     },
     {
       "type": "patchouli:text",

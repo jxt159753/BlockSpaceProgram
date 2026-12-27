@@ -1,0 +1,17 @@
+{
+  "name": "滑轨",
+  "icon": "blockspaceprogram:slide_rail",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 46,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "沿一条直线首尾相接。把$(l:atlas/rail_carriage)滑车$(/l)背面贴到轨道，让箭头平行于轨道。$(br2)从滑车下方往两头数，每多一格连续轨道，就能往那边多滑 1 m。轨道留在底座，门板装在滑车上。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:slide_rail",
+      "text": "$(l:mission_joints#slide)计算行程$(/l)$(br2)$(l:atlas/index#joints)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%BB%91%E8%BD%A8)维基 · 滑轨$(/l)"
+    }
+  ]
+}

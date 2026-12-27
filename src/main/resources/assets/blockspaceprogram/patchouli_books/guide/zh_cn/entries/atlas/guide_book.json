@@ -1,0 +1,17 @@
+{
+  "name": "新手手册",
+  "icon": "minecraft:book",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 7,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "两端装好 Patchouli 后，每名玩家在每个存档自动领一次。丢失后可按右页补做。$(br2)手持书按 $(k:key.use) 打开。点$(l:atlas/index)图鉴目录$(/l)找部件，照$(l:first_rocket)第一枚火箭$(/l)练起飞。操作不符时对照$(l:keybindings)当前按键$(/l)。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:guide_book",
+      "text": "$(l:start)从这里开始$(/l)$(br2)$(l:atlas/index#tools)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AE%89%E8%A3%85#%E6%B8%B8%E6%88%8F%E5%86%85%E6%96%B0%E6%89%8B%E6%89%8B%E5%86%8C)维基 · 手册领取$(/l)"
+    }
+  ]
+}

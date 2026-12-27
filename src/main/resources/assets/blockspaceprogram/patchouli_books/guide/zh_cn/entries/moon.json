@@ -10,13 +10,24 @@
     },
     {
       "type": "patchouli:text",
+      "title": "按航段查",
+      "text": "$(l:moon#build)搭着陆器$(/l)$(br)$(l:moon#depart)去卫星$(/l)$(br)$(l:moon#capture)减速捕获$(/l)$(br)$(l:moon#brake)着陆制动$(/l)$(br)$(l:moon#home)载船返航$(/l)$(br)$(l:help#home)只让玩家返回$(/l)$(br2)月面没有空气，$(l:basics/airless_landing)落地$(/l)前必须留油减速。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "先认三个信号",
+      "text": "$(l:basics/transfer_window)出发$(/l)看交会预报，卫星还在动。$(br2)$(l:basics/capture)捕获$(/l)看绕月青线闭合。只进影响球还会飞走。$(br2)$(l:basics/airless_landing)着陆$(/l)看离地高度和下降速度，先消横移。"
+    },
+    {
+      "type": "patchouli:text",
       "title": "设定示例存档",
       "text": "新建超平坦创造存档。天体系统选「近」「规整」，种子填 251。此时卫星轨道半径约 239.74 km。"
     },
     {
       "type": "patchouli:text",
       "title": "加长下级",
-      "text": "按$(l:two_stage)两级火箭$(/l)搭下级，改用 16 块方形储箱。分离器仍红面朝上。"
+      "text": "按$(l:two_stage)两级火箭$(/l)搭下级，改用 16 块方形储箱。分离器仍红面朝上。",
+      "anchor": "build"
     },
     {
       "type": "patchouli:text",
@@ -67,7 +78,8 @@
     {
       "type": "patchouli:text",
       "title": "打开目标面板",
-      "text": "按 $(k:key.blockspaceprogram.orbital_map) 打开地图，在右侧找到「目标」。"
+      "text": "按 $(k:key.blockspaceprogram.orbital_map) 打开地图，在右侧找到「目标」。",
+      "anchor": "depart"
     },
     {
       "type": "patchouli:text",
@@ -107,7 +119,8 @@
     {
       "type": "patchouli:text",
       "title": "在卫星近点转向",
-      "text": "靠近卫星近点时用 $(k:key.blockspaceprogram.cycle_attitude) 选「逆向」。看船头朝飞行方向的反面。"
+      "text": "靠近卫星近点时用 $(k:key.blockspaceprogram.cycle_attitude) 选「逆向」。看船头朝飞行方向的反面。",
+      "anchor": "capture"
     },
     {
       "type": "patchouli:text",
@@ -132,7 +145,8 @@
     {
       "type": "patchouli:text",
       "title": "点火制动",
-      "text": "趁还有高度，在「逆向」下按 $(k:key.blockspaceprogram.throttle_up)。看下降速度和横向速度一起减小。"
+      "text": "趁还有高度，在「逆向」下按 $(k:key.blockspaceprogram.throttle_up)。看下降速度和横向速度一起减小。",
+      "anchor": "brake"
     },
     {
       "type": "patchouli:text",
@@ -157,7 +171,8 @@
     {
       "type": "patchouli:text",
       "title": "从月面再起飞",
-      "text": "用 $(k:key.blockspaceprogram.throttle_up) 加到约 40% 节流，带一点横向速度离地。海拔越过 1,500 m 后回到轨道空间。"
+      "text": "用 $(k:key.blockspaceprogram.throttle_up) 加到约 40% 节流，带一点横向速度离地。海拔越过 1,500 m 后回到轨道空间。",
+      "anchor": "home"
     },
     {
       "type": "patchouli:text",
@@ -232,7 +247,7 @@
     {
       "type": "patchouli:text",
       "title": "维基",
-      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%89%8D%E5%BE%80%E5%8D%AB%E6%98%9F)前往卫星$(/l)"
+      "text": "$(l:mission_landing_legs)换装支架$(/l) · $(l:mission_satellite)发射卫星$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%89%8D%E5%BE%80%E5%8D%AB%E6%98%9F)前往卫星$(/l)"
     }
   ]
 }
