@@ -7,15 +7,24 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.world.phys.Vec3;
+import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import java.io.IOException;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 import org.joml.Matrix4f;
 
 final class PlanetStarRenderer {
-    private static final double SKY_DISTANCE = 100;
+    private static ShaderInstance shader;
     private static VertexBuffer stars;
 
     private PlanetStarRenderer() {}
+
+    static void registerShader(RegisterShadersEvent event) throws IOException {
+        var id = ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "planet_stars");
+        event.registerShader(new ShaderInstance(event.getResourceProvider(), id, DefaultVertexFormat.POSITION_TEX_COLOR),
+                loaded -> shader = loaded);
+    }
 
     static void draw(Matrix4f view, Matrix4f projection, float brightness) {
         if (stars == null) {
@@ -23,11 +32,13 @@ final class PlanetStarRenderer {
         }
         RenderSystem.enableBlend();
         RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE);
-        RenderSystem.setShaderColor(brightness, brightness, brightness, 1);
+        shader.safeGetUniform("StarBrightness").set(brightness);
         stars.bind();
-        stars.drawWithShader(view, projection, GameRenderer.getPositionColorShader());
-        VertexBuffer.unbind();
-        RenderSystem.setShaderColor(1, 1, 1, 1);
+        try {
+            stars.drawWithShader(view, projection, shader);
+        } finally {
+            VertexBuffer.unbind();
+        }
     }
 
     static void close() {
@@ -38,23 +49,17 @@ final class PlanetStarRenderer {
     }
 
     private static VertexBuffer build() {
-        var builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        var builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         for (var star : PlanetStarField.generate(PlanetStarField.SEED)) {
-            var direction = new Vec3(star.x(), star.y(), star.z());
-            var tangent = new Vec3(-star.y(), star.x(), 0).normalize();
-            var bitangent = direction.cross(tangent);
-            var right = tangent.scale(Math.cos(star.roll())).add(bitangent.scale(Math.sin(star.roll())))
-                    .scale(star.halfWidth());
-            var up = direction.cross(right);
-            var center = direction.scale(SKY_DISTANCE);
+            float radius = star.angularRadius();
             float brightness = star.brightness();
             float red = brightness * (1 - 0.17F * Math.max(0, -star.warmth()));
             float green = brightness * (1 - 0.08F * Math.abs(star.warmth()));
             float blue = brightness * (1 - 0.20F * Math.max(0, star.warmth()));
-            vertex(builder, center.subtract(right).subtract(up), red, green, blue);
-            vertex(builder, center.subtract(right).add(up), red, green, blue);
-            vertex(builder, center.add(right).add(up), red, green, blue);
-            vertex(builder, center.add(right).subtract(up), red, green, blue);
+            vertex(builder, star, -radius, -radius, red, green, blue);
+            vertex(builder, star, radius, -radius, red, green, blue);
+            vertex(builder, star, radius, radius, red, green, blue);
+            vertex(builder, star, -radius, radius, red, green, blue);
         }
         var buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
         buffer.bind();
@@ -63,7 +68,8 @@ final class PlanetStarRenderer {
         return buffer;
     }
 
-    private static void vertex(BufferBuilder builder, Vec3 point, float red, float green, float blue) {
-        builder.addVertex((float) point.x, (float) point.y, (float) point.z).setColor(red, green, blue, 1);
+    private static void vertex(BufferBuilder builder, PlanetStarField.Star star, float u, float v,
+                               float red, float green, float blue) {
+        builder.addVertex((float) star.x(), (float) star.y(), (float) star.z()).setUv(u, v).setColor(red, green, blue, 1);
     }
 }
