@@ -682,7 +682,7 @@ public final class HullAssembly {
         var performance = first.performance();
         double effort = 0, power = 0, speed = performance.maxSpeed();
         double min = Double.NEGATIVE_INFINITY, max = Double.POSITIVE_INFINITY;
-        Vec3 lower = first.face().center(), upper = lower;
+        Vec3 lower = first.origin(), upper = lower;
         for (var mark : markers) {
             boolean sameBase = segment.applyAsInt(first.base().owner) == segment.applyAsInt(mark.base().owner);
             var profile = sameBase == (first.axis() == mark.axis().getOpposite())
@@ -692,7 +692,7 @@ public final class HullAssembly {
             speed = Math.min(speed, profile.maxSpeed());
             min = Math.max(min, profile.min().orElse(Double.NEGATIVE_INFINITY));
             max = Math.min(max, profile.max().orElse(Double.POSITIVE_INFINITY));
-            Vec3 point = mark.face().center();
+            Vec3 point = mark.origin();
             lower = new Vec3(Math.min(lower.x, point.x), Math.min(lower.y, point.y), Math.min(lower.z, point.z));
             upper = new Vec3(Math.max(upper.x, point.x), Math.max(upper.y, point.y), Math.max(upper.z, point.z));
         }
@@ -1168,12 +1168,16 @@ public final class HullAssembly {
             return new CutFace(marker.pos, output);
         }
 
+        Vec3 origin() {
+            return marker.state.getBlock() instanceof JointBlock.Hinge ? Vec3.atCenterOf(marker.pos) : face().center();
+        }
+
         boolean coaxial(JointMarker other) {
             if (performance.kind() != other.performance.kind() || carriage() != other.carriage()
                     || axis.getAxis() != other.axis.getAxis()) {
                 return false;
             }
-            return performance.kind() == JointPerformance.Kind.LINEAR || face().center().subtract(other.face().center())
+            return performance.kind() == JointPerformance.Kind.LINEAR || origin().subtract(other.origin())
                     .cross(Vec3.atLowerCornerOf(axis.getNormal())).lengthSqr() == 0;
         }
     }

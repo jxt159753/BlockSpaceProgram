@@ -91,6 +91,8 @@ public class ShipJointsTest {
         var turn = joints.getFirst();
         var slide = joints.getLast();
         assertTrue(turn.joint().bearing());
+        assertEquals(new Vec3(0.5, 1, 0.5), turn.joint().origin());
+        assertEquals(new Vec3(1, 1.5, 0.5), slide.joint().origin());
         assertEquals(turn.active(), slide.base());
         assertEquals(turn.active(), slide.motorNode(design));
         assertEquals(Direction.EAST, slide.joint().axis());
@@ -124,10 +126,37 @@ public class ShipJointsTest {
         assertEquals(joints.get(1).active(), wrist.base());
         var pose = JointFrames.inShip(design, List.of(90.0, 2.0, 90.0));
         var pivot = JointFrames.pivot(wrist.joint());
-        assertEquals(0, pose.at(wrist.base()).point(pivot).distance(0.5, 2, -2.5), 1e-9);
-        assertEquals(0, pose.at(wrist.active()).point(pivot).distance(0.5, 2, -2.5), 1e-9);
+        assertEquals(0, pose.at(wrist.base()).point(pivot).distance(0.5, 1.5, -2.5), 1e-9);
+        assertEquals(0, pose.at(wrist.active()).point(pivot).distance(0.5, 1.5, -2.5), 1e-9);
         var load = pose.at(wrist.active()).point(new Vector3d(1.5, 2.5, 0.5));
-        assertEquals(0, load.distance(1, 2, -2.5), 1e-9);
+        assertEquals(0, load.distance(1.5, 1.5, -2.5), 1e-9);
+    }
+
+    @Test
+    public void quarterTurnsKeepTheHingedBlockOnGridForEveryMounting() {
+        for (var facing : Direction.values()) {
+            for (var axis : Direction.Axis.values()) {
+                if (axis == facing.getAxis()) continue;
+                var state = JointBlock.withFacing(hinge, facing).setValue(BlockStateProperties.AXIS, axis);
+                var cell = BlockPos.ZERO.relative(facing);
+                var layout = build(Map.of(BlockPos.ZERO, state, cell, Blocks.IRON_BLOCK.defaultBlockState()));
+                assertNull(layout.error());
+                var design = layout.design();
+                var link = ShipJoints.connections(design).getFirst();
+                var preview = new JointPreview(design, link);
+                var load = new Vector3d(cell.getX() + 0.5, cell.getY() + 0.5, cell.getZ() + 0.5);
+                var side = link.joint().axis().getNormal().cross(facing.getNormal());
+                for (int sign : new int[]{-1, 1}) {
+                    double angle = sign * 90.0;
+                    var expected = new Vector3d(0.5 + sign * side.getX(), 0.5 + sign * side.getY(), 0.5 + sign * side.getZ());
+                    var frames = JointFrames.inShip(design, List.of(angle));
+                    assertEquals(0, frames.at(link.active()).point(load).distance(expected), 1e-9);
+                    preview.move(angle);
+                    assertEquals(0, preview.frame().point(load).distance(expected), 1e-9);
+                    assertTrue(preview.collisions().isEmpty());
+                }
+            }
+        }
     }
 
     @Test
@@ -279,7 +308,7 @@ public class ShipJointsTest {
         var joint = ShipJoints.connections(design).getFirst();
         assertEquals(1, joint.number());
         assertEquals(Direction.EAST, joint.joint().axis());
-        assertEquals(new Vec3(1.5, 2, 0.5), joint.joint().origin());
+        assertEquals(new Vec3(1.5, 1.5, 0.5), joint.joint().origin());
         assertEquals(2, ShipJoints.segments(design).size());
         assertEquals(9, design.nodes().get(joint.active()).hull().size());
         var link = design.links().get(joint.link());
@@ -337,13 +366,20 @@ public class ShipJointsTest {
         assertEquals(300_000, joint.performance().maxEffort(), 0);
         assertEquals(600, joint.performance().power(), 0);
         assertEquals(3, joint.blocks().size());
-        assertEquals(new Vec3(1.5, 2, 0.5), joint.origin());
+        assertEquals(new Vec3(1.5, 1.5, 0.5), joint.origin());
 
         var misaligned = new BlockPos(2, 1, 0);
         blocks.put(misaligned, JointBlock.Hinge.turnAxis(hinge));
         assertEquals("joint_alignment", problem(build(blocks)));
         blocks.put(misaligned, separator);
         assertEquals("joint_separator", problem(build(blocks)));
+    }
+
+    @Test
+    public void faceToFaceHingesHaveParallelButDistinctAxes() {
+        var blocks = door();
+        blocks.put(new BlockPos(1, 2, 0), JointBlock.withFacing(hinge, Direction.DOWN));
+        assertEquals("joint_alignment", problem(build(blocks)));
     }
 
     @Test
@@ -488,9 +524,9 @@ public class ShipJointsTest {
         assertFalse(preview.moves(link.base()));
         assertTrue(preview.collisions().isEmpty());
         preview.move(-90);
-        boolean negative = !preview.collisions().isEmpty();
+        assertTrue(preview.collisions().isEmpty());
         preview.move(90);
-        assertTrue(negative || !preview.collisions().isEmpty());
+        assertFalse(preview.collisions().isEmpty());
         preview.move(0);
         assertTrue(preview.collisions().isEmpty());
         assertTrue(design.isValidLayout());
