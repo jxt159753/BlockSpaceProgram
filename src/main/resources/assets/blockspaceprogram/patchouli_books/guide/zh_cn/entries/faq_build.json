@@ -6,7 +6,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "对照组装预览或动作栏提示找对应的问题。"
+      "text": "对照组装预览或动作栏提示找对应的问题。$(br2)提示「$(l:atlas/ship_collision_cell)碰撞格$(/l)」重叠？先看零件的完整占位。"
     },
     {
       "type": "patchouli:text",

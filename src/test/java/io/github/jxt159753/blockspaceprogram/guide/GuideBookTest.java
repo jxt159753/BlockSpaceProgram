@@ -209,11 +209,12 @@ public class GuideBookTest {
     }
 
     @Test
-    public void atlasIndexesEveryItemAndPartAndShowsTheMatchingRecipes() throws IOException {
+    public void atlasIndexesEveryBlockItemAndPartAndShowsTheMatchingRecipes() throws IOException {
         var expected = new HashSet<Path>(jsonFiles(ASSETS.resolve("models/item")));
+        expected.addAll(jsonFiles(ASSETS.resolve("blockstates")));
         expected.addAll(jsonFiles(DATA.resolve("part_template")));
-        // Generated parts, the fuel source and the optional Patchouli book have no item model of their own.
-        expected.addAll(List.of(Path.of("procedural_tank.json"), Path.of("fuel.json"), Path.of("guide_book.json")));
+        // The generated tank and optional book have no blockstate, item model or part template of their own.
+        expected.addAll(List.of(Path.of("procedural_tank.json"), Path.of("guide_book.json")));
         for (var locale : LOCALES) {
             var atlas = GUIDE.resolve(locale).resolve("entries/atlas");
             var index = read(atlas.resolve("index.json")).getAsJsonArray("pages");

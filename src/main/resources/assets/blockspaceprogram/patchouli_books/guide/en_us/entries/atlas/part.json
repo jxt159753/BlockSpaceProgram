@@ -12,7 +12,7 @@
       "type": "patchouli:spotlight",
       "item": "blockspaceprogram:part",
       "title": "Part",
-      "text": "Press $(k:key.blockspaceprogram.collision) to see collision boxes.$(br)$(l:keybindings#parts)Placement keys$(/l)$(br2)$(l:atlas/index#tools)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%9B%B6%E4%BB%B6)Wiki (Simplified Chinese)$(/l)"
+      "text": "Press $(k:key.blockspaceprogram.collision) to see $(l:atlas/ship_collision_cell)collision cells$(/l).$(br)$(l:keybindings#parts)Placement keys$(/l)$(br2)$(l:atlas/index#tools)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%9B%B6%E4%BB%B6)Wiki (Simplified Chinese)$(/l)"
     }
   ]
 }

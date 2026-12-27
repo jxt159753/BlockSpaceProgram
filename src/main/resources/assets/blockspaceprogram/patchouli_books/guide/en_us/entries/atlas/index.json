@@ -17,7 +17,7 @@
       "type": "patchouli:text",
       "anchor": "tools",
       "title": "Building tools",
-      "text": "For your first flight, take a pad and wrench. Save a blueprint to build again.$(br2)$(l:atlas/launch_pad)Launch Pad$(/l)$(br)$(l:atlas/ship_assembler)Ship Wrench$(/l)$(br)$(l:atlas/assembly_table)Assembly Table$(/l)$(br)$(l:atlas/ship_blueprint)Ship Blueprint$(/l)$(br)$(l:atlas/part)Part$(/l)$(br)$(l:atlas/flight_terminal)Flight Terminal$(/l)$(br)$(l:atlas/guide_book)Beginner’s Guide$(/l)"
+      "text": "For your first flight, take a pad and wrench. Save a blueprint to build again.$(br2)$(l:atlas/launch_pad)Launch Pad$(/l)$(br)$(l:atlas/ship_assembler)Ship Wrench$(/l)$(br)$(l:atlas/assembly_table)Assembly Table$(/l)$(br)$(l:atlas/ship_blueprint)Ship Blueprint$(/l)$(br)$(l:atlas/part)Part$(/l) · $(l:atlas/ship_collision_cell)Collision cells$(/l)$(br)$(l:atlas/flight_terminal)Flight Terminal$(/l)$(br)$(l:atlas/guide_book)Beginner’s Guide$(/l)"
     },
     {
       "type": "patchouli:text",

@@ -12,7 +12,7 @@
       "type": "patchouli:spotlight",
       "item": "blockspaceprogram:part",
       "title": "零件",
-      "text": "按 $(k:key.blockspaceprogram.collision) 看碰撞框。$(br)$(l:keybindings#parts)放置与旋转$(/l)$(br2)$(l:atlas/index#tools)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%9B%B6%E4%BB%B6)维基 · 零件$(/l)"
+      "text": "按 $(k:key.blockspaceprogram.collision) 看$(l:atlas/ship_collision_cell)碰撞格$(/l)。$(br)$(l:keybindings#parts)放置与旋转$(/l)$(br2)$(l:atlas/index#tools)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%9B%B6%E4%BB%B6)维基 · 零件$(/l)"
     }
   ]
 }

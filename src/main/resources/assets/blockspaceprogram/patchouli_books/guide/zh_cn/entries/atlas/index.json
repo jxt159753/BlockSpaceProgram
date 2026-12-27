@@ -6,7 +6,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "点下方分类跳到清单，再点物品名。左页讲用法，右页查配方或实物。$(br2)$(l:atlas/index#tools)造船与工具$(/l)$(br)$(l:atlas/index#materials)从矿石到钛锭$(/l)$(br)$(l:atlas/index#fuel)船用储箱与地面燃料$(/l)$(br)$(l:atlas/index#engines)发动机和小喷嘴$(/l)$(br)$(l:atlas/index#electric)储电、发电和充电$(/l)$(br)$(l:atlas/index#crew)乘员与遥控$(/l)$(br)$(l:atlas/index#landing)降落与回收$(/l)$(br)$(l:atlas/index#hull)分离、对接和外壳$(/l)$(br)$(l:atlas/index#joints)运动机构$(/l)"
+      "text": "选分类，再点名称。左页讲用法，右页查配方、实物或排错办法。$(br2)$(l:atlas/index#tools)造船与工具$(/l)$(br)$(l:atlas/index#materials)从矿石到钛锭$(/l)$(br)$(l:atlas/index#fuel)船用储箱与地面燃料$(/l)$(br)$(l:atlas/index#engines)发动机和小喷嘴$(/l)$(br)$(l:atlas/index#electric)储电、发电和充电$(/l)$(br)$(l:atlas/index#crew)乘员与遥控$(/l)$(br)$(l:atlas/index#landing)降落与回收$(/l)$(br)$(l:atlas/index#hull)分离、对接和外壳$(/l)$(br)$(l:atlas/index#joints)运动机构$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -17,7 +17,7 @@
       "type": "patchouli:text",
       "anchor": "tools",
       "title": "造船与工具",
-      "text": "第一次试飞只用台子和扳手。要复用设计再做蓝图。$(br2)$(l:atlas/launch_pad)发射台$(/l)$(br)$(l:atlas/ship_assembler)造船扳手$(/l)$(br)$(l:atlas/assembly_table)装配台$(/l)$(br)$(l:atlas/ship_blueprint)飞船蓝图$(/l)$(br)$(l:atlas/part)零件$(/l)$(br)$(l:atlas/flight_terminal)飞控终端$(/l)$(br)$(l:atlas/guide_book)新手手册$(/l)"
+      "text": "第一次试飞只用台子和扳手。要复用设计再做蓝图。$(br2)$(l:atlas/launch_pad)发射台$(/l)$(br)$(l:atlas/ship_assembler)造船扳手$(/l)$(br)$(l:atlas/assembly_table)装配台$(/l)$(br)$(l:atlas/ship_blueprint)飞船蓝图$(/l)$(br)$(l:atlas/part)零件$(/l) · $(l:atlas/ship_collision_cell)碰撞格$(/l)$(br)$(l:atlas/flight_terminal)飞控终端$(/l)$(br)$(l:atlas/guide_book)新手手册$(/l)"
     },
     {
       "type": "patchouli:text",

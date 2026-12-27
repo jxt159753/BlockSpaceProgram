@@ -6,7 +6,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Compare the preview or action-bar message with the symptoms in this entry."
+      "text": "Compare the preview or action-bar message with the symptoms in this entry.$(br2)If the message mentions a $(l:atlas/ship_collision_cell)collision cell$(/l), check how much space the part takes."
     },
     {
       "type": "patchouli:text",
