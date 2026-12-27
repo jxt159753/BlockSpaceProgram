@@ -10,7 +10,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
@@ -23,7 +22,6 @@ final class ShipRecovery {
     private final Vec3 target;
     private final BoosterRecovery program;
     @Nullable private final UUID pilot;
-    private final Quaterniond upright;
     private final double clearance;
     private final double descentArea;
     private final long start;
@@ -58,7 +56,7 @@ final class ShipRecovery {
     }
 
     ShipRecovery(AssembledShipEntity ship, int command, Vec3 target, @Nullable ServerPlayer pilot,
-            Quaterniondc orientation, Vector3dc thrust, Vector3dc center, double descentArea, BoosterRecovery.Tuning tuning) {
+            Vector3dc thrust, Vector3dc center, double descentArea, BoosterRecovery.Tuning tuning) {
         this.ship = ship;
         this.level = (ServerLevel) ship.level();
         this.command = command;
@@ -69,8 +67,6 @@ final class ShipRecovery {
         this.start = level.getGameTime();
         this.descentArea = descentArea;
         var axis = thrust.normalize(new Vector3d());
-        var forward = orientation.transform(axis, new Vector3d());
-        upright = new Quaterniond().rotationTo(forward, new Vector3d(0, 1, 0)).mul(orientation);
         double lowest = 0;
         for (var leg : ShipLandingLeg.mounts(ship.design())) {
             var anchor = leg.anchor();
@@ -159,8 +155,7 @@ final class ShipRecovery {
         if (order.phase() == Phase.ABORTED || order.phase() == Phase.LANDED) return order.phase();
         applying = true;
         try {
-            var desired = new Quaterniond().rotationTo(new Vector3d(0, 1, 0), order.direction()).mul(upright);
-            control.holdShipOrientation(desired);
+            control.holdShipOrientation(order.orientation(orientation, axis));
             control.setThrottle(ShipFlightControl.ThrottleMode.DIRECT, order.throttle());
             if (!legs && order.legs()) legs = control.setLandingLegs(true);
         } finally {

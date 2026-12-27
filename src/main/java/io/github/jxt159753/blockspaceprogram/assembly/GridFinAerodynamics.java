@@ -7,6 +7,11 @@ import org.joml.Vector3dc;
 final class GridFinAerodynamics {
     private GridFinAerodynamics() {}
 
+    // Scale steering alone. Passive drag also feeds the ballistic landing prediction.
+    static double controlMultiplier(double mass, double referenceMass, double maximum) {
+        return Math.clamp(mass / referenceMass, 1, maximum);
+    }
+
     static Vector3d center(Vector3dc hinge, Vector3dc outward, Vector3dc axis, double progress) {
         double angle = GridFinDeployment.angle(progress);
         double sin = Math.sin(angle);

@@ -55,6 +55,8 @@ public final class ShipServerConfig {
     static final int DEFAULT_MAX_JOINTS = 16;
     static final ModConfigSpec.IntValue MAX_JOINTS;
     static final ModConfigSpec.DoubleValue AERO_TORQUE_MULTIPLIER;
+    static final ModConfigSpec.DoubleValue GRID_FIN_REFERENCE_MASS;
+    static final ModConfigSpec.DoubleValue GRID_FIN_MAX_CONTROL_MULTIPLIER;
     static final ModConfigSpec.DoubleValue DEFAULT_HEAT_RESISTANCE;
     static final ModConfigSpec.BooleanValue EXPLOSION_DAMAGE_ENTITIES;
     static final ModConfigSpec.BooleanValue EXPLOSION_BREAK_BLOCKS;
@@ -189,6 +191,10 @@ public final class ShipServerConfig {
         builder.push("aerodynamics");
         AERO_TORQUE_MULTIPLIER = builder.comment("Scale drag torque from the center of pressure.")
                 .defineInRange("torque_multiplier", 1.0, 0.0, 1.0);
+        GRID_FIN_REFERENCE_MASS = builder.comment("Ship mass in kg above which grid fin steering scales with mass.")
+                .defineInRange("grid_fin_reference_mass", 4_000.0, 1.0, Double.MAX_VALUE);
+        GRID_FIN_MAX_CONTROL_MULTIPLIER = builder.comment("Maximum grid fin steering multiplier. Set to 1 to disable mass scaling.")
+                .defineInRange("grid_fin_max_control_multiplier", 4.0, 1.0, 16.0);
         builder.pop();
         builder.push("reentry");
         DEFAULT_HEAT_RESISTANCE = builder.comment("Heat resistance in kelvins for nodes without a configured value.")

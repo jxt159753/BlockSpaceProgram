@@ -14,6 +14,7 @@ final class RecoveryConfig {
     private final ModConfigSpec.DoubleValue trimStart;
     private final ModConfigSpec.DoubleValue trimStop;
     private final ModConfigSpec.DoubleValue trimTilt;
+    private final ModConfigSpec.DoubleValue coastLookahead;
     private final ModConfigSpec.DoubleValue entryPressure;
     private final ModConfigSpec.DoubleValue entryCutoff;
     private final ModConfigSpec.DoubleValue entryReserve;
@@ -21,6 +22,7 @@ final class RecoveryConfig {
     private final ModConfigSpec.DoubleValue brakingLimit;
     private final ModConfigSpec.DoubleValue approachHeight;
     private final ModConfigSpec.DoubleValue landingTilt;
+    private final ModConfigSpec.DoubleValue turnSeconds;
     private final ModConfigSpec.DoubleValue legsHeight;
     private final ModConfigSpec.DoubleValue brakeHeight;
     private final ModConfigSpec.DoubleValue levelHeight;
@@ -53,6 +55,8 @@ final class RecoveryConfig {
                 .defineInRange("trim_stop", defaults.trimStop(), 0.0, 1000.0);
         trimTilt = builder.comment("Maximum coast correction from retrograde in degrees.")
                 .defineInRange("trim_tilt", defaults.trimTilt(), 0.0, 45.0);
+        coastLookahead = builder.comment("Seconds of free fall after apogee used to anticipate the descent direction while coasting.")
+                .defineInRange("coast_lookahead_seconds", defaults.coastLookahead(), 0.0, 10.0);
         entryPressure = builder.comment("Dynamic pressure for entry ignition in Pa.")
                 .defineInRange("entry_pressure", defaults.entryPressure(), 0.0, 10000000.0);
         entryCutoff = builder.comment("Dynamic pressure for entry cutoff in Pa.")
@@ -67,6 +71,8 @@ final class RecoveryConfig {
                 .defineInRange("braking_limit", defaults.brakingLimit(), 0.1, 20.0);
         landingTilt = builder.comment("Maximum landing tilt from vertical in degrees.")
                 .defineInRange("landing_tilt", defaults.landingTilt(), 0.0, 60.0);
+        turnSeconds = builder.comment("Time reserved for turning upright during horizontal braking in seconds.")
+                .defineInRange("turn_seconds", defaults.turnSeconds(), 0.0, 10.0);
         legsHeight = builder.comment("Deploy landing legs below this clearance in metres on descent.")
                 .defineInRange("legs_height", defaults.legsHeight(), 0.0, 10000.0);
         brakeHeight = builder.comment("Prioritize horizontal braking below this clearance in metres.")
@@ -89,9 +95,10 @@ final class RecoveryConfig {
 
     BoosterRecovery.Tuning tuning() {
         return new BoosterRecovery.Tuning(separationSeconds.get(), returnError.get(), returnTilt.get(), ignitionError.get(), returnReserve.get(),
-                returnGain.get(), trimStart.get(), trimStop.get(), trimTilt.get(), entryPressure.get(),
-                entryCutoff.get(), entryReserve.get(), landingMargin.get(), brakingLimit.get(), approachHeight.get(), landingTilt.get(),
-                legsHeight.get(), brakeHeight.get(), levelHeight.get(), touchdownSpeed.get(), positionGain.get(),
-                horizontalGain.get(), verticalGain.get(), flareGain.get(), timeoutSeconds.get());
+                returnGain.get(), trimStart.get(), trimStop.get(), trimTilt.get(), coastLookahead.get(),
+                entryPressure.get(), entryCutoff.get(), entryReserve.get(), landingMargin.get(), brakingLimit.get(),
+                approachHeight.get(), landingTilt.get(), turnSeconds.get(), legsHeight.get(), brakeHeight.get(),
+                levelHeight.get(), touchdownSpeed.get(), positionGain.get(), horizontalGain.get(),
+                verticalGain.get(), flareGain.get(), timeoutSeconds.get());
     }
 }

@@ -2801,7 +2801,7 @@ public final class SableShipFlight implements ShipFlightControl {
         for (var fin : gridFins.mounts()) {
             if (!state.isDamaged(fin.node())) area += fin.performance().area() * fin.performance().dragCoefficient();
         }
-        recovery = new ShipRecovery(ship, command, target, pilot, motion.orientation(), thrust, center, area, tuning);
+        recovery = new ShipRecovery(ship, command, target, pilot, thrust, center, area, tuning);
         recovery.updatePrediction(initial, motion.center(), motion.velocity());
         flights.recovering.add(this);
         joints.ticket(RECOVERY_TICKET, true);
@@ -4108,8 +4108,10 @@ public final class SableShipFlight implements ShipFlightControl {
         var massData = subLevel.getMassTracker();
         var origin = body.plotOrigin();
         var center = new Vector3d(massData.getCenterOfMass()).sub(origin.getX(), origin.getY(), origin.getZ());
+        double finControl = gridFins.mounts().isEmpty() ? 1 : GridFinAerodynamics.controlMultiplier(mass,
+                ShipServerConfig.GRID_FIN_REFERENCE_MASS.get(), ShipServerConfig.GRID_FIN_MAX_CONTROL_MULTIPLIER.get());
         var fins = gridFins.step(planet != null && planet.hasAtmosphere() && !isInSpace(), landed, seconds, density,
-                orientation, linearVelocity, angularVelocity, center, damage, dynamics);
+                orientation, linearVelocity, angularVelocity, center, damage, dynamics, finControl);
         ship.setGridFinsDeployed(gridFins.deployed());
         var combinedDrag = drag.add(fins.drag(), new Vector3d());
         var parachuteForce = new Vector3d();

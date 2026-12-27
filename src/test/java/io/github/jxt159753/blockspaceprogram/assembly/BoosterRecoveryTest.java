@@ -2,6 +2,7 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.assembly.BoosterRecovery.Observation;
 import io.github.jxt159753.blockspaceprogram.assembly.BoosterRecovery.Tuning;
+import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.junit.Test;
@@ -64,6 +65,46 @@ public class BoosterRecoveryTest {
     }
 
     @Test
+    public void coastAnticipatesDescentWithoutChasingTinyDriftAcrossApogee() {
+        vx = 1;
+        vy = 0.1;
+        var before = program.step(sample());
+        vy = -0.1;
+        var after = program.step(sample());
+        assertEquals(COAST, after.phase());
+        assertTrue(before.direction().y() > Math.cos(Math.toRadians(3)));
+        assertTrue(before.direction().x() < 0);
+        assertEquals(0, before.direction().distance(after.direction()), 1e-9);
+        vy = -50;
+        assertEquals(0, program.step(sample()).direction().distance(new Vector3d(-1, 50, 0).normalize()), 1e-9);
+    }
+
+    @Test
+    public void correctsThrustDirectionWithoutRequestingARollAboutTheEngineAxis() {
+        var local = new Vector3d(1, 0, 0);
+        var current = new Quaterniond().rotationZ(0.6).rotateX(1.4);
+        axis = current.transform(local, new Vector3d());
+        var order = program.step(sample());
+        var desired = order.orientation(current, axis);
+        assertEquals(0, desired.transform(local, new Vector3d()).distance(order.direction()), 1e-9);
+        assertEquals(0, AttitudeRateController.rotationError(current, desired).dot(local), 1e-9);
+    }
+
+    @Test
+    public void entryNeverAddsSpeedWhileTheStageIsTurning() {
+        vy = -80;
+        pressure = 21_000;
+        axis = new Vector3d(0, -1, 0);
+        var coast = program.step(sample());
+        assertEquals(COAST, coast.phase());
+        assertEquals(0, coast.throttle(), 0);
+        axis = coast.direction();
+        assertEquals(1, program.step(sample()).throttle(), 0);
+        axis = new Vector3d(0, -1, 0);
+        assertEquals(0, program.step(sample()).throttle(), 0);
+    }
+
+    @Test
     public void entryBurnRequiresDescentAndDoesNotRestartAfterCutoff() {
         pressure = 21_000;
         assertEquals(COAST, program.step(sample()).phase());
@@ -112,6 +153,35 @@ public class BoosterRecoveryTest {
         assertEquals(1, program.step(sample()).direction().y(), 0);
         height = 0;
         assertEquals(LAND, program.step(sample()).phase());
+    }
+
+    @Test
+    public void anticipatesSidewaysThrustAndStopsChasingTheTargetBeforeLeveling() {
+        height = 130;
+        vy = -41;
+        axis = new Vector3d(0, 1, 0.2).normalize();
+        var turn = program.step(sample());
+        assertEquals(LAND, turn.phase());
+        assertTrue(turn.direction().z() < 0);
+        // Less time left than the turn plus the upright portion of the descent.
+        height = 18;
+        vy = -15;
+        error = 100;
+        axis = new Vector3d(0, 1, 0);
+        assertEquals(1, program.step(sample()).direction().y(), 1e-9);
+        vx = 3;
+        assertTrue(program.step(sample()).direction().x() < 0);
+    }
+
+    @Test
+    public void lowThrustStageReservesVerticalBrakingBeforeTilting() {
+        var order = program.step(new Observation(3, 100, 500, 0, 0, -15, 0, 500, 0, 10,
+                axis, 10, 0, 11, fuel, false, false, false));
+        assertEquals(LAND, order.phase());
+        assertTrue(order.direction().x() > 0);
+        assertTrue(order.direction().y() > Math.cos(Math.toRadians(15)));
+        assertEquals(10 + 1 / Tuning.DEFAULT.landingMargin(), 11 * order.direction().y(), 1e-9);
+        assertEquals(1, order.throttle(), 0);
     }
 
     @Test

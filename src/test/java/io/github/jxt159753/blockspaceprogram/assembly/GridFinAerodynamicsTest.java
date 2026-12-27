@@ -14,6 +14,15 @@ public class GridFinAerodynamicsTest {
     private static final Vector3d STILL = new Vector3d();
 
     @Test
+    public void massCompensationIsBoundedAndCanBeDisabled() {
+        assertEquals(1, GridFinAerodynamics.controlMultiplier(2_721, 4_000, 4), 0);
+        assertEquals(1, GridFinAerodynamics.controlMultiplier(4_000, 4_000, 4), 0);
+        assertEquals(3, GridFinAerodynamics.controlMultiplier(12_000, 4_000, 4), 0);
+        assertEquals(4, GridFinAerodynamics.controlMultiplier(40_000, 4_000, 4), 0);
+        assertEquals(1, GridFinAerodynamics.controlMultiplier(40_000, 4_000, 1), 0);
+    }
+
+    @Test
     public void noAdditionalForcesWhenFoldedInVacuumOrAtRest() {
         var airspeed = new Vector3d(3, -4, 0);
         for (var loads : List.of(

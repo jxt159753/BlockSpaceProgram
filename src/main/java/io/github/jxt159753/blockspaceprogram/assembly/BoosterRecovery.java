@@ -1,5 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
+import org.joml.Quaterniond;
+import org.joml.Quaterniondc;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
@@ -8,15 +10,14 @@ final class BoosterRecovery {
     enum Phase { SEPARATE, RETURN, COAST, ENTRY, LAND, SETTLE, LANDED, ABORTED }
 
     record Tuning(double separationSeconds, double returnError, double returnTilt, double ignitionError, double returnReserve,
-                  double returnGain, double trimStart, double trimStop, double trimTilt, double entryPressure,
-                  double entryCutoff, double entryReserve, double landingMargin, double brakingLimit, double approachHeight,
-                  double landingTilt, double legsHeight, double brakeHeight, double levelHeight,
-                  double touchdownSpeed, double positionGain, double horizontalGain, double verticalGain,
-                  double flareGain, double timeoutSeconds) {
+                  double returnGain, double trimStart, double trimStop, double trimTilt, double coastLookahead,
+                  double entryPressure, double entryCutoff, double entryReserve, double landingMargin, double brakingLimit,
+                  double approachHeight, double landingTilt, double turnSeconds, double legsHeight, double brakeHeight,
+                  double levelHeight, double touchdownSpeed, double positionGain, double horizontalGain,
+                  double verticalGain, double flareGain, double timeoutSeconds) {
         static final Tuning DEFAULT = new Tuning(2.0, 50.0, 80.0, 5.0, 0.7, 1.2, 30.0, 15.0,
-                5.0, 20000.0, 10000.0, 0.35, 1.1, 0.65, 460.0, 15.0,
-                100.0, 15.0, 7.0, 1.0, 0.45, 1.1, 4.0, 1.2,
-                600.0);
+                5.0, 2.5, 20000.0, 10000.0, 0.35, 1.1, 0.65, 460.0, 15.0, 1.0,
+                100.0, 15.0, 7.0, 1.0, 0.45, 1.1, 4.0, 1.2, 600.0);
     }
 
     /** Both offsets point towards the target, from the current position and the predicted impact respectively. */
@@ -25,7 +26,13 @@ final class BoosterRecovery {
                        double gravity, double pressure, double acceleration, double fuel,
                        boolean touching, boolean settled, boolean missingPrediction) {}
 
-    record Command(Phase phase, Vector3dc direction, double throttle, boolean legs) {}
+    record Command(Phase phase, Vector3dc direction, double throttle, boolean legs) {
+        // Swing the actual thrust axis onto the target. The rate controller still damps
+        // spin, but does not spend scarce steering torque restoring the separation roll.
+        Quaterniond orientation(Quaterniondc current, Vector3dc thrustAxis) {
+            return new Quaterniond().rotationTo(thrustAxis, direction).mul(current);
+        }
+    }
 
     private static final Vector3dc UP = new Vector3d(0, 1, 0);
     private final Tuning tuning;
@@ -86,14 +93,20 @@ final class BoosterRecovery {
             }
             phase = Phase.COAST;
         }
-        if (phase == Phase.COAST && !entryComplete && s.pressure > tuning.entryPressure && s.vy < 0) {
+        // A stage still turning out of boost-back must not accelerate along its flight path.
+        boolean opposing = s.thrustAxis.x() * s.vx + s.thrustAxis.y() * s.vy + s.thrustAxis.z() * s.vz < 0;
+        if (phase == Phase.COAST && !entryComplete && s.pressure > tuning.entryPressure && s.vy < 0 && opposing) {
             phase = Phase.ENTRY;
         }
         if (phase == Phase.ENTRY && (s.pressure <= tuning.entryCutoff || s.fuel <= reserve * tuning.entryReserve)) {
             entryComplete = true;
             phase = Phase.COAST;
         }
-        var retrograde = new Vector3d(-s.vx, Math.max(0.1, -s.vy), -s.vz).normalize();
+        // Near the apex even a tiny drift could otherwise command a nearly horizontal turn.
+        // Aim ahead to the first seconds of descent, then track the actual airflow.
+        double descent = Math.max(0.1, -s.vy);
+        if (phase == Phase.COAST) descent = Math.max(descent, s.gravity * tuning.coastLookahead);
+        var retrograde = new Vector3d(-s.vx, descent, -s.vz).normalize();
         if (error > tuning.trimStart) trimming = true;
         if (error <= tuning.trimStop) trimming = false;
         if (trimming && error > 0) {
@@ -101,7 +114,7 @@ final class BoosterRecovery {
             correction.fma(-retrograde.dot(correction), retrograde);
             retrograde.fma(Math.tan(Math.toRadians(tuning.trimTilt)), correction).normalize();
         }
-        return new Command(phase, retrograde, phase == Phase.ENTRY ? 1 : 0, legs);
+        return new Command(phase, retrograde, phase == Phase.ENTRY && opposing ? 1 : 0, legs);
     }
 
     private Command landing(Observation s, double braking) {
@@ -113,19 +126,28 @@ final class BoosterRecovery {
         // flare avoids a singular slope just as the legs start to compress.
         double feedForward = Math.min(braking, (descent == approach ? braking / descent : tuning.flareGain) * -s.vy);
         double up = Math.max(0, s.gravity + feedForward + (-descent - s.vy) * tuning.verticalGain);
-        double time = Math.max(1, 2 * h / (Math.abs(s.vy) + end));
-        double gain = h < tuning.brakeHeight ? 0 : Math.min(tuning.positionGain, 2 / time);
-        // Leave enough time to brake even if the target is beyond the remaining range.
-        double lateral = Math.hypot(s.x, s.z);
-        double brakingTime = Math.max(0, time - Math.sqrt(2 * tuning.levelHeight / Math.max(0.01, braking)));
-        double speedLimit = s.gravity * Math.tan(Math.toRadians(tuning.landingTilt)) * brakingTime;
-        if (lateral > 0) gain = Math.min(gain, speedLimit / lateral);
-        double ax = (gain * s.x - s.vx) * tuning.horizontalGain;
-        double az = (gain * s.z - s.vz) * tuning.horizontalGain;
-        double tilt = Math.min(Math.toRadians(tuning.landingTilt), Math.atan2(Math.hypot(ax, az), Math.max(1, up)));
-        var direction = h < tuning.levelHeight ? UP : tilted(ax, az, tilt);
         double vertical = s.acceleration * s.thrustAxis.y();
-        return new Command(phase, direction, vertical <= 0 ? 0 : Math.min(1, up / vertical), legs);
+        double throttle = vertical <= 0 ? 0 : Math.min(1, up / vertical);
+        if (h < tuning.levelHeight) return new Command(phase, UP, throttle, legs);
+
+        // Preserve enough vertical thrust to stop inside the ignition margin, even at low TWR.
+        double verticalFloor = s.gravity + braking / tuning.landingMargin;
+        double maxTilt = Math.min(Math.toRadians(tuning.landingTilt), Math.acos(Math.min(1, verticalFloor / s.acceleration)));
+        double time = 2 * h / (Math.abs(s.vy) + end);
+        double levelTime = Math.sqrt(2 * tuning.levelHeight / Math.max(0.01, braking));
+        double brakingTime = Math.max(0, time - levelTime - tuning.turnSeconds);
+        double gain = h < tuning.brakeHeight ? 0 : Math.min(tuning.positionGain, 2 / Math.max(1, brakingTime));
+        double lateral = Math.hypot(s.x, s.z);
+        double speedLimit = (s.gravity + braking) * Math.tan(maxTilt) * brakingTime;
+        if (lateral > 0) gain = Math.min(gain, speedLimit / lateral);
+
+        // Assume lateral thrust falls linearly as the stage turns upright.
+        // Brake against the estimated speed at the end of that turn.
+        double turnDeltaV = 0.5 * Math.min(tuning.turnSeconds, brakingTime) * throttle * s.acceleration;
+        double ax = (gain * s.x - s.vx - turnDeltaV * s.thrustAxis.x()) * tuning.horizontalGain;
+        double az = (gain * s.z - s.vz - turnDeltaV * s.thrustAxis.z()) * tuning.horizontalGain;
+        double tilt = Math.min(maxTilt, Math.atan2(Math.hypot(ax, az), Math.max(1, up)));
+        return new Command(phase, tilted(ax, az, tilt), throttle, legs);
     }
 
     private static Vector3dc tilted(double x, double z, double tilt) {
