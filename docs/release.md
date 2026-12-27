@@ -4,9 +4,9 @@
 
 1. 在 Modrinth 控制面板创建 Minecraft 模组项目，建议将网址短名设为 `blockspaceprogram`。填写许可证和源码链接，上传仓库自带的 256×256 图标。PolyForm Perimeter 1.0.1 不在 SPDX 列表中，许可证按自定义许可证填写 `LicenseRef-PolyForm-Perimeter-1.0.1`，链接指向仓库的 `LICENSE`。 [Modrinth 项目控制面板](https://modrinth.com/dashboard/projects) · [项目图标](../src/main/resources/blockspaceprogram.png)
 
-   - Summary 填写原文 `Build and stage rockets from block hulls and template parts, then fly to orbit, dock, and land on the Moon.`
-   - 把 `docs/modrinth/` 下的七张截图上传到 Gallery，将 `launch.webp` 设为 Featured。
-   - 将 `docs/modrinth.md` 的英中正文粘贴到项目描述。在编辑器预览中检查七张图和「简体中文」折叠。如果 GitHub 原图地址无法显示，用对应的 Gallery 图片地址替换。编辑器若不支持折叠，让中文在英文后照常展开。 [项目正文](modrinth.md)
+   - Modrinth 和 CurseForge 的 Summary 填写 `Build rockets from blocks, recover and reuse boosters, assemble space stations in orbit, and fly to the Moon, Rime and Cinder.`
+   - 将 `docs/modrinth/` 下的截图上传到 Gallery，将 `launch.webp` 设为 Featured。
+   - 将 `docs/modrinth.md` 的英中正文粘贴到 Modrinth 项目描述。预览时检查出舱、一级回收和霜棱三张图及「简体中文」折叠。CurseForge 可用精简的英文版并链接中文 Wiki。 [项目正文](modrinth.md)
 2. 从 Modrinth 项目设置复制项目 ID，将它写入 `gradle.properties` 的 `modrinth_project_id`。
 3. 由有权上传该项目版本的账号创建 Modrinth 访问令牌，授予创建版本的权限 `VERSION_CREATE`，并确保它能读取该项目的版本。在 GitHub 仓库的 **Settings → Secrets and variables → Actions** 中保存为仓库 secret `MODRINTH_TOKEN`。 [Modrinth 访问令牌](https://modrinth.com/settings/pats) · [版本上传 API](https://docs.modrinth.com/api/operations/createversion/)
 4. 核对 `gradle.properties` 的 `curseforge_project_id`。由有权上传文件的 CurseForge 作者账号创建上传令牌，在同一处保存为仓库 secret `CURSEFORGE_TOKEN`。 [CurseForge 项目](https://www.curseforge.com/minecraft/mc-mods/blockspaceprogram) · [上传 API](https://support.curseforge.com/support/solutions/articles/9000197321-curseforge-upload-api)
@@ -30,6 +30,7 @@ git push origin refs/tags/v0.1.0
 
 ## 发布后核对
 
+- 发布工作流只上传版本。玩法或安装步骤变化时，另行更新两站的短简介与正文，核对图片和链接。
 - 三个平台各有一个对应版本。首版需要将 Modrinth 项目送审，页面通过审核后再核对公开下载。
 - 更新说明都来自同一个 `CHANGELOG.md` 小节，发布类型与 `release_type` 对应。
 - 从各平台下载 JAR，确认 SHA-256 一致。在 Windows 上用 `Get-FileHash -Algorithm SHA256 <文件路径>`，在 Linux 上用 `sha256sum <文件路径>`。

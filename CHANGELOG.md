@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.5.0
+
+### English
+
+**Back up your world before upgrading.** Install the same build on the client and server. Flight requires Sable 2.0.6 on both. Rebuild old ground tanks with Ground Fuel Tank blocks (`blockspaceprogram:storage_tank`). This version removes `tank_wall` and `tank_window` without converting them. [Ground tanks](https://github.com/jxt159753/BlockSpaceProgram/pull/536)
+
+- **Fly the upper stage while the booster lands.** Set a fuel reserve and choose a return to the launch site or a downrange landing beacon. Stage when the fuel gauge reaches the white line. Refuel the landed booster at the pad, stack a new upper stage and launch again. [Recovery and reuse](https://github.com/jxt159753/BlockSpaceProgram/wiki/火箭回收)
+- **Build in orbit.** Dock crewed modules, walk through iris hatches and use a jetpack to work outside. Add or remove hull blocks in orbit or after landing. Large ships now assemble over multiple ticks. [Station flight](https://github.com/jxt159753/BlockSpaceProgram/tree/main/docs/evidence/issue-668/station)
+- **Make ships move.** Use bearings, hinges, telescopic struts and rails to build rotating rings, folding arms and sliding doors. Set presets and control groups, then operate them from the ship panel or a CC:Tweaked terminal. [Mechanisms](https://github.com/jxt159753/BlockSpaceProgram/wiki/运动机构)
+- **Explore a star system.** Plan transfers to icy Rime and volcanic Cinder. The star's position determines daylight. Look for the Milky Way in orbit or on a clear night. [Planetary transfers](https://github.com/jxt159753/BlockSpaceProgram/wiki/航天基础#前往霜棱和烁岩)
+- **Supply the launch pad.** Pipe fuel from ground tanks and charge ships through a Ground Power Port. AE2 can supply the port and charge jetpacks. Instant refuelling with the Ship Wrench is now Creative-only. Titanium from the home planet is used in four rocket recipes.
+- **Learn to fly.** The English and Simplified Chinese Patchouli guide now offers Creative and Survival routes, illustrated entries for every block and item, and troubleshooting by symptom. The flight instruments, camera and ship sounds have also been updated. [First rocket](https://github.com/jxt159753/BlockSpaceProgram/wiki/第一枚火箭)
+- Fixed crew seat placement after docking and reboarding, reentry transitions during burns, and a half-block offset when opening a hinge by 90°. [All changes since 0.4.4](https://github.com/jxt159753/BlockSpaceProgram/compare/v0.4.4...v0.5.0)
+
+### 简体中文
+
+**升级前请备份存档。** 客户端和服务端请安装相同版本。飞行需要两端安装 Sable 2.0.6。旧式地面燃料罐的 `tank_wall` 和 `tank_window` 已移除，不会自动转换。请用地面燃料罐方块 `blockspaceprogram:storage_tank` 重建。 [地面燃料罐](https://github.com/jxt159753/BlockSpaceProgram/pull/536)
+
+- **驾驶上面级入轨，让无人一级自己着陆。** 选好返场或下游着陆标，设定回收预留量。燃料降到白线时手动分级。一级在发射台停稳后，补油、堆叠新上面级，就能再次发射。 [火箭回收](https://github.com/jxt159753/BlockSpaceProgram/wiki/火箭回收)
+- **出舱扩建空间站。** 载人舱段对接后可穿过光圈舱门。穿上喷气背包就能出舱施工。在轨或着陆停稳后可增减船体方块。大型飞船分多刻完成组装。 [空间站联飞](https://github.com/jxt159753/BlockSpaceProgram/tree/main/docs/evidence/issue-668/station)
+- **给飞船装上活动机构。** 用轴承、铰链、伸缩杆和滑轨搭转环、折叠臂或推拉门。设好预设位和控制组后，可从飞船面板或 CC:Tweaked 飞控终端操作。 [运动机构](https://github.com/jxt159753/BlockSpaceProgram/wiki/运动机构)
+- **飞往霜棱和烁岩。** 在恒星系里规划转移，探索霜棱的冰山和烁岩的熔岩台地。昼夜随恒星位置变化，在轨道和晴朗的夜空能看到银河。 [行星转移](https://github.com/jxt159753/BlockSpaceProgram/wiki/航天基础#前往霜棱和烁岩)
+- **在发射台补给。** 从地面燃料罐接管供油，用地面供电口给飞船充电。AE2 可以给供电口供电，也能给喷气背包充电。造船扳手的「加满」仅限创造模式。四种火箭零件的配方改用母星出产的钛。
+- **从第一枚火箭学起。** 中英文 Patchouli 手册新增创造和生存路线、全方块与物品图鉴，以及按现象查找的排错指引。同步更新飞行仪表、镜头和飞船音效。 [第一枚火箭](https://github.com/jxt159753/BlockSpaceProgram/wiki/第一枚火箭)
+- 修复对接换座和重新登船时的乘员定位、点火期间的再入交接，以及铰链转动 90° 后偏移半格的问题。 [相对 0.4.4 的全部改动](https://github.com/jxt159753/BlockSpaceProgram/compare/v0.4.4...v0.5.0)
+
 ## 0.4.4
 
 ### English
