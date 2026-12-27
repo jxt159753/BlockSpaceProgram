@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.PlacedPartEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipServerConfig;
 import io.github.jxt159753.blockspaceprogram.client.WorldHullRegions.Visibility;
 import io.github.jxt159753.blockspaceprogram.client.mixin.LevelRendererDirtySectionAccessor;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeStyles;
@@ -162,9 +163,10 @@ public final class WorldHullShells {
     @SubscribeEvent
     public static void beforeFrame(RenderFrameEvent.Pre event) {
         var game = Minecraft.getInstance();
-        var cache = forLevel(game.level);
+        // Disconnect clears gameMode before rendering the saving screen, but keeps the old level until shutdown.
+        var cache = forLevel(game.gameMode == null ? null : game.level);
         immediateRebuilds = LongSet.of();
-        if (cache == null) {
+        if (cache == null || !ShipServerConfig.SPEC.isLoaded()) {
             return;
         }
         boolean smoothTanks = ShipClientConfig.WORLD_TANK_SHELLS.get();
