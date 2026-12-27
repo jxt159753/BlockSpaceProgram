@@ -1,0 +1,17 @@
+{
+  "name": "Large Engine",
+  "icon": "blockspaceprogram:part",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 25,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "A 3×3 footprint, two blocks tall. Four outlets give 20 kN each, 80 kN in all. For more thrust see the $(l:atlas/medium_engine)medium engine$(/l).$(br2)Fit a 3×3 port. Check all four outlets from below. One ignition starts the whole part."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:large_engine",
+      "text": "$(l:atlas/part)Installation$(/l) · $(l:choose_engine)Compare$(/l)$(br2)$(l:atlas/index#engines)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%88%90%E5%93%81%E5%8F%91%E5%8A%A8%E6%9C%BA#%E5%A4%A7%E5%9E%8B%E5%8F%91%E5%8A%A8%E6%9C%BA)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

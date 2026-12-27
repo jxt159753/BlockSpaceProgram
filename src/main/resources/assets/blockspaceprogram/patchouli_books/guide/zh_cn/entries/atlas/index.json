@@ -1,0 +1,71 @@
+{
+  "name": "图鉴目录",
+  "icon": "minecraft:book",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "点下方分类跳到清单，再点物品名。左页讲用法，右页查配方或实物。$(br2)$(l:atlas/index#tools)造船与工具$(/l)$(br)$(l:atlas/index#materials)从矿石到钛锭$(/l)$(br)$(l:atlas/index#fuel)船用储箱与地面燃料$(/l)$(br)$(l:atlas/index#engines)发动机和小喷嘴$(/l)$(br)$(l:atlas/index#electric)储电、发电和充电$(/l)$(br)$(l:atlas/index#crew)乘员与遥控$(/l)$(br)$(l:atlas/index#landing)降落与回收$(/l)$(br)$(l:atlas/index#hull)分离、对接和外壳$(/l)$(br)$(l:atlas/index#joints)运动机构$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "按目标找",
+      "text": "$(l:first_rocket#survival)生存首飞备料$(/l)$(br2)$(l:choose_engine)起飞该用哪台发动机$(/l)$(br2)$(l:supplies)加油和充电$(/l)$(br2)$(l:mission_eva)装门、出舱与修船$(/l)$(br2)$(l:mission_joints)让机构动起来$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "tools",
+      "title": "造船与工具",
+      "text": "第一次试飞只用台子和扳手。要复用设计再做蓝图。$(br2)$(l:atlas/launch_pad)发射台$(/l)$(br)$(l:atlas/ship_assembler)造船扳手$(/l)$(br)$(l:atlas/assembly_table)装配台$(/l)$(br)$(l:atlas/ship_blueprint)飞船蓝图$(/l)$(br)$(l:atlas/part)零件$(/l)$(br)$(l:atlas/flight_terminal)飞控终端$(/l)$(br)$(l:atlas/guide_book)新手手册$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "materials",
+      "title": "从矿石到钛锭",
+      "text": "第一枚火箭要 5 枚钛锭。找不到矿脉就先核对高度。$(br2)$(l:atlas/titanium_ore)钛矿石$(/l)$(br)$(l:atlas/deepslate_titanium_ore)深层钛矿石$(/l)$(br)$(l:atlas/raw_titanium)粗钛$(/l)$(br)$(l:atlas/titanium_ingot)钛锭$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "fuel",
+      "title": "船用储箱与地面燃料",
+      "text": "船上看 kg，地面看 mB。空船先查$(l:supplies)补给步骤$(/l)。$(br2)$(l:atlas/fuel_tank)燃料储箱$(/l)$(br)$(l:atlas/separator_tank)分离储箱$(/l)$(br)$(l:atlas/procedural_tank)程序化储箱$(/l)$(br)$(l:atlas/storage_tank)地面燃料罐$(/l)$(br)$(l:atlas/fuel_bucket)燃料桶$(/l)$(br)$(l:atlas/fuel)燃料$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "engines",
+      "title": "发动机和小喷嘴",
+      "text": "拼装就选前两件。成品直接接上用。$(l:choose_engine)帮我选发动机$(/l)$(br2)$(l:atlas/combustion_chamber)燃烧室$(/l)$(br)$(l:atlas/nozzle_segment)喷管段$(/l)$(br)$(l:atlas/rcs_quad)四向 RCS 推力块$(/l)$(br)$(l:atlas/small_engine)小型发动机$(/l)$(br)$(l:atlas/sea_level_engine)海平面发动机$(/l)$(br)$(l:atlas/medium_engine)中型发动机$(/l)$(br)$(l:atlas/vacuum_engine)真空发动机$(/l)$(br)$(l:atlas/large_engine)大型发动机$(/l)$(br)$(l:atlas/ion_engine)电推进发动机$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "electric",
+      "title": "储电、发电和充电",
+      "text": "电池存电。核电池和太阳能板发电。地面充电找供电口。$(br2)$(l:atlas/battery)电池$(/l)$(br)$(l:atlas/radioisotope_generator)核电池$(/l)$(br)$(l:atlas/solar_panel)太阳能板$(/l)$(br)$(l:atlas/ground_power_port)地面供电口$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "crew",
+      "title": "乘员与遥控",
+      "text": "载人选座椅，无人选核心。离开船体前检查背包电量。$(br2)$(l:atlas/command_seat)指令舱座椅$(/l)$(br)$(l:atlas/probe_core)无人控制核心$(/l)$(br)$(l:atlas/jetpack)喷气背包$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "landing",
+      "title": "降落与回收",
+      "text": "有空气才能开伞。月面用发动机减速、支腿缓冲。$(br2)$(l:atlas/parachute)降落伞$(/l)$(br)$(l:atlas/heat_shield)隔热罩$(/l)$(br)$(l:atlas/landing_leg)着陆支架$(/l)$(br)$(l:atlas/landing_target)着陆标$(/l)$(br)$(l:atlas/grid_fin)栅格舵$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "hull",
+      "title": "分离、对接和外壳",
+      "text": "分离器把一艘拆成两段，对接环让两艘船连起来。$(br2)$(l:atlas/separation_interface)分离接口方块$(/l)$(br)$(l:atlas/docking_interface)对接口$(/l)$(br)$(l:atlas/fairing_base)整流罩底座$(/l)$(br)$(l:atlas/nose_cone)鼻锥$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "joints",
+      "title": "运动机构",
+      "text": "先学$(l:mission_joints)翻盖舱$(/l)。可在装配台预览，实船动作需要 Sable 和电。$(br2)$(l:atlas/bearing)轴承$(/l)$(br)$(l:atlas/hinge)铰链$(/l)$(br)$(l:atlas/telescopic_strut)伸缩杆$(/l)$(br)$(l:atlas/slide_rail)滑轨$(/l)$(br)$(l:atlas/rail_carriage)滑车$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%96%B9%E5%9D%97%E4%B8%8E%E7%89%A9%E5%93%81)维基 · 方块与物品$(/l)"
+    }
+  ]
+}

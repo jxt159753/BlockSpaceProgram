@@ -53,7 +53,7 @@
     {
       "type": "patchouli:text",
       "title": "Wiki",
-      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98)Troubleshooting (Simplified Chinese)$(/l)"
+      "text": "$(l:help#home)Stranded?$(/l) · $(l:return_to_ground)Lower Pe$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98)Troubleshooting (Simplified Chinese)$(/l)"
     }
   ]
 }

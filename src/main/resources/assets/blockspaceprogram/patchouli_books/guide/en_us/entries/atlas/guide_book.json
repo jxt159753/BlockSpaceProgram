@@ -1,0 +1,17 @@
+{
+  "name": "Beginner’s Guide",
+  "icon": "minecraft:book",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 7,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "With Patchouli on both sides, each player gets a copy once per world. Craft a replacement here.$(br2)Use $(k:key.use) to read. Find a part in the $(l:atlas/index)index$(/l), fly $(l:first_rocket)your first rocket$(/l) or check $(l:keybindings)your keys$(/l)."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:guide_book",
+      "text": "$(l:start)Start here$(/l)$(br2)$(l:atlas/index#tools)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AE%89%E8%A3%85#%E6%B8%B8%E6%88%8F%E5%86%85%E6%96%B0%E6%89%8B%E6%89%8B%E5%86%8C)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

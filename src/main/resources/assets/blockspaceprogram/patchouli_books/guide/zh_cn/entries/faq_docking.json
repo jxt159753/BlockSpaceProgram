@@ -10,6 +10,17 @@
     },
     {
       "type": "patchouli:text",
+      "anchor": "align",
+      "title": "两环靠近却不锁",
+      "text": "先让金环正对。看接口中心距离、偏角和相对速度。默认要在 1 m、15°、1 m/s 以内。$(br2)用$(l:atlas/rcs_quad)RCS$(/l)消除横向偏移。读数转绿后松开平移。刚解开过先$(l:faq_docking#capture_disarmed)恢复捕获$(/l)。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "平移时船头打转",
+      "text": "装配台检查六向平移推力。把成对的小喷嘴移到满载质心两侧，清理遮挡，检查同段储箱。$(br2)$(l:keybindings#rcs)平移键$(/l) · $(l:mission_docking)交会顺序$(/l)"
+    },
+    {
+      "type": "patchouli:text",
       "anchor": "capture_disarmed",
       "title": "解除后接口不再锁定",
       "text": "解锁后，金环贴回去也不锁定。$(br2)解除连接暂停了驾驶员一侧的接口捕获。$(br2)拉开两船，由船主在驾驶位输入 /bsp_dock arm。看到重新启用捕获的提示后再对齐。"

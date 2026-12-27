@@ -1,0 +1,17 @@
+{
+  "name": "燃料储箱",
+  "icon": "blockspaceprogram:fuel_tank",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 12,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "每块装 50 kg，四块共 200 kg。面贴面堆好，组装前空手按 $(k:key.use) 检查总容量。$(br2)把储箱和发动机放在同一分离段。全船有油、当前级却烧空时，用$(l:ship_panel)燃料页$(/l)从另一段输油。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:fuel_tank",
+      "text": "$(l:first_rocket#pad_stack)叠放示例$(/l)$(br)$(l:atlas/separator_tank)从中间分离$(/l)$(br2)$(l:atlas/index#fuel)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%87%83%E6%96%99%E5%82%A8%E7%AE%B1)维基 · 燃料储箱$(/l)"
+    }
+  ]
+}

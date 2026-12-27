@@ -1,0 +1,17 @@
+{
+  "name": "四向 RCS 推力块",
+  "icon": "blockspaceprogram:rcs_quad",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 20,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "RCS 是微调位置的小喷嘴。成对装在满载质心两侧，给四周喷嘴留空，同段装$(l:atlas/fuel_tank)储箱$(/l)。$(br2)按 $(k:key.blockspaceprogram.toggle_rcs) 开启。试着$(l:keybindings#rcs)平移$(/l)。若一推就转，查装配台六向读数，调整位置和方向。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:rcs_quad",
+      "text": "$(l:keybindings#rcs)平移键$(/l) · $(l:mission_docking)对接$(/l)$(br2)$(l:atlas/index#engines)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%9B%9B%E5%90%91-RCS-%E6%8E%A8%E5%8A%9B%E5%9D%97)维基 · 四向 RCS 推力块$(/l)"
+    }
+  ]
+}

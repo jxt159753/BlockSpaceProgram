@@ -1,0 +1,28 @@
+{
+  "name": "Where are you stuck?",
+  "icon": "minecraft:compass",
+  "category": "blockspaceprogram:troubleshooting",
+  "sortnum": -1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(l:faq_build#missing_book)Missing book$(/l) · $(l:keybindings)Keys$(/l)$(br)$(l:atlas/index)Materials and recipes$(/l)$(br2)$(l:faq_build#no_seat)No seat$(/l) · $(l:faq_build#terrain)Extra hull$(/l)$(br)$(l:faq_build#blocked_nozzle)Blocked$(/l) · $(l:faq_build#bypassed_cut)No split$(/l)$(br)$(l:faq_systems#print)Blueprint$(/l) · $(l:faq_build#dismantle_denied)Salvage$(/l)$(br2)$(l:faq_build#boarding)Board$(/l) · $(l:faq_flight#no_liftoff)No liftoff$(/l)$(br)$(l:faq_systems)Fuel and equipment$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "After liftoff",
+      "text": "$(l:faq_flight#turning)Spin$(/l) · $(l:faq_flight#chute_armed)Chute$(/l)$(br)$(l:faq_orbit#low_apoapsis)Low Ap$(/l) · $(l:faq_orbit#surface_contact)Impact$(/l)$(br)$(l:faq_orbit#execute_node)No burn$(/l) · $(l:faq_orbit#warp_unavailable)Warp$(/l)$(br)$(l:faq_orbit#no_transfer)Transfer$(/l) · $(l:faq_orbit#no_capture)Flyby$(/l)$(br)$(l:faq_docking)Docking$(/l) · $(l:faq_flight#shield_heat)Overheat$(/l)$(br2)$(l:help#home)Stranded in space$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "home",
+      "title": "Getting home",
+      "text": "Want the ship back too? In home orbit, $(l:return_to_ground)lower periapsis$(/l). On the moon, $(l:moon#home)fly back first$(/l).$(br2)Only flying remotely? Press $(k:key.sneak) to return to where you took control."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Return without ship",
+      "text": "On the moon or in orbital space, open the pause menu and confirm Return to Home Planet. You go back to your spawn point. Your ship stays behind. Servers can disable this.$(br2)Find it again on the $(l:map_view)map$(/l) with $(k:key.blockspaceprogram.orbital_map).$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%89%8D%E5%BE%80%E5%8D%AB%E6%98%9F#%E9%80%9A%E8%BF%87%E6%9A%82%E5%81%9C%E8%8F%9C%E5%8D%95%E8%BF%94%E5%9B%9E)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

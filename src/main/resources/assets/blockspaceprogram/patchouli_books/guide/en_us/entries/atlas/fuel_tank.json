@@ -1,0 +1,17 @@
+{
+  "name": "Fuel Tank",
+  "icon": "blockspaceprogram:fuel_tank",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 12,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Each tank holds 50 kg. Stack four face to face for 200 kg. Use an empty hand to check capacity before assembly.$(br2)Keep tanks in the same section as the engine. If only another section has fuel, $(l:ship_panel)transfer it$(/l)."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:fuel_tank",
+      "text": "$(l:first_rocket#pad_stack)Stack four tanks$(/l)$(br)$(l:atlas/separator_tank)Split a stack$(/l)$(br2)$(l:atlas/index#fuel)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%87%83%E6%96%99%E5%82%A8%E7%AE%B1)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

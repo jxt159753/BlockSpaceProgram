@@ -1,0 +1,17 @@
+{
+  "name": "Combustion Chamber",
+  "icon": "blockspaceprogram:combustion_chamber",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 18,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Fit one chamber below the bottom $(l:atlas/fuel_tank)tank$(/l). Point its narrow end down. Attach a $(l:atlas/nozzle_segment)nozzle segment$(/l) directly below.$(br2)Exhaust goes down, thrust goes up. Look for ignition in the preview. One chamber gives 40 kN."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:combustion_chamber",
+      "text": "$(l:first_rocket#build)Build order$(/l)$(br)$(l:faq_build#blocked_nozzle)Blocked outlet?$(/l)$(br2)$(l:atlas/index#engines)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%87%83%E7%83%A7%E5%AE%A4)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

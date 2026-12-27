@@ -1,0 +1,17 @@
+{
+  "name": "Vacuum Engine",
+  "icon": "blockspaceprogram:part",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 24,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Choose this upper stage for space. Thrust is 70 kN. Specific impulse is 390 s in vacuum, 150 s at sea level.$(br2)Allow six blocks below a 3×3 port. If a lower stage blocks the bell, separate before ignition."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:vacuum_engine",
+      "text": "$(l:basics/specific_impulse)Specific impulse$(/l)$(br)$(l:two_stage)Stage timing$(/l)$(br2)$(l:atlas/index#engines)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%88%90%E5%93%81%E5%8F%91%E5%8A%A8%E6%9C%BA#%E7%9C%9F%E7%A9%BA%E5%8F%91%E5%8A%A8%E6%9C%BA)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "name": "Command Seat",
+  "icon": "blockspaceprogram:command_seat",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 31,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Fit the seat to the returning section. Clear space in front. Start assembly near the main cabin.$(br2)From outside, use an empty hand on the hull for the nearest free seat. On deck, use the seat itself. Press $(k:key.sneak) once stopped."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:command_seat",
+      "text": "$(l:faq_build#boarding)Trouble boarding?$(/l)$(br)$(l:piloting)Learn to pilot$(/l)$(br2)$(l:atlas/index#crew)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%8C%87%E4%BB%A4%E8%88%B1%E5%BA%A7%E6%A4%85)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

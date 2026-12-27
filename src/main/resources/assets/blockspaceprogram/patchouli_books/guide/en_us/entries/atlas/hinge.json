@@ -1,0 +1,17 @@
+{
+  "name": "Hinge",
+  "icon": "blockspaceprogram:hinge",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 44,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Run the copper pin along the lid edge. Fit the lid against the output. It turns around the block center. Clear the outer cell for 90°.$(br2)Wrong axis? Rotate to the same facing again. Scrub the preview and clear red overlaps."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:hinge",
+      "text": "$(l:mission_joints)Fit your first lid$(/l)$(br2)$(l:atlas/index#joints)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%93%B0%E9%93%BE)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

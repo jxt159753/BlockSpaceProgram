@@ -49,6 +49,16 @@
     },
     {
       "type": "patchouli:text",
+      "title": "点火中断了？",
+      "text": "自动点火时切走机动姿态会中断点火。按 $(k:key.blockspaceprogram.throttle_up) 可继续。$(br2)按 $(k:key.blockspaceprogram.cutoff) 会回到手动 0%。若已取消自动点火，重新打开地图不会重启。要再次自动执行，新建节点并开启自动。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "小量机动",
+      "text": "按 $(k:key.blockspaceprogram.toggle_rcs) 开启 $(l:atlas/rcs_quad)RCS$(/l)。面板显示「RCS」时，船头保持原方向，用平移完成机动。$(br2)若显示「主发动机 + RCS 修正」，主机熄火后还有小喷嘴在修正。按$(l:keybindings#rcs)平移键$(/l)接管。"
+    },
+    {
+      "type": "patchouli:text",
       "title": "维基",
       "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%BD%A8%E9%81%93%E5%9C%B0%E5%9B%BE%E4%B8%8E%E6%9C%BA%E5%8A%A8#%E6%9F%A5%E7%9C%8B%E8%BD%A8%E9%81%93%E5%92%8C%E6%94%BE%E7%BD%AE%E8%8A%82%E7%82%B9)放置和拖动节点$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%BD%A8%E9%81%93%E5%9C%B0%E5%9B%BE%E4%B8%8E%E6%9C%BA%E5%8A%A8#%E6%8C%89%E9%AB%98%E5%BA%A6%E8%A7%84%E5%88%92)按高度规划$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%BD%A8%E9%81%93%E5%9C%B0%E5%9B%BE%E4%B8%8E%E6%9C%BA%E5%8A%A8#%E5%88%B0%E8%8A%82%E7%82%B9%E6%80%8E%E6%A0%B7%E7%82%B9%E7%81%AB)到节点怎样点火$(/l)"
     }

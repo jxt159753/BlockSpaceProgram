@@ -1,0 +1,17 @@
+{
+  "name": "真空发动机",
+  "icon": "blockspaceprogram:part",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 24,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "装在出大气后点火的上级。推力 70 kN，真空比冲 390 s，海平面只有 150 s。$(br2)顶面接 3×3 接口，给钟形喷口留出 6 格机身高度。若下级挡住排气，安排先分离再点火。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:vacuum_engine",
+      "text": "$(l:basics/specific_impulse)什么是比冲$(/l)$(br)$(l:two_stage)分离时机$(/l)$(br2)$(l:atlas/index#engines)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%88%90%E5%93%81%E5%8F%91%E5%8A%A8%E6%9C%BA#%E7%9C%9F%E7%A9%BA%E5%8F%91%E5%8A%A8%E6%9C%BA)维基 · 真空发动机$(/l)"
+    }
+  ]
+}

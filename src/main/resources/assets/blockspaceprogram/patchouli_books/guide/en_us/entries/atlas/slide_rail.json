@@ -1,0 +1,17 @@
+{
+  "name": "Slide Rail",
+  "icon": "blockspaceprogram:slide_rail",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 46,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Lay rails end to end in a straight line. Fit the back of a $(l:atlas/rail_carriage)carriage$(/l) to the rail. Align the arrow with the track.$(br2)Each extra continuous rail gives 1 m more travel that way. The track stays on the base. Fit the door to the carriage."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:slide_rail",
+      "text": "$(l:mission_joints#slide)Check travel$(/l)$(br2)$(l:atlas/index#joints)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%BB%91%E8%BD%A8)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

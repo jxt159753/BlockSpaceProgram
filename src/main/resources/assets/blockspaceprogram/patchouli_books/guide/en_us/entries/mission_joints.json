@@ -1,0 +1,49 @@
+{
+  "name": "Lids, arms and rails",
+  "icon": "blockspaceprogram:hinge",
+  "category": "blockspaceprogram:missions",
+  "sortnum": 8,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Build a lid on a powered ship with a seat. Bring a $(l:atlas/assembly_table)table$(/l), $(l:atlas/hinge)hinge$(/l), lid block and $(l:atlas/ship_blueprint)blueprint$(/l). Motion requires Sable.$(br2)Learn to open and reset it, then try an $(l:mission_joints#arm)arm$(/l) or $(l:mission_joints#slide)sliding door$(/l)."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fit a hinge",
+      "text": "Place the hinge on the edge of the base, pin parallel to the lid edge.$(br2)Attach the lid to the output. The pivot runs through the block center. Leave the outer cell free for a 90° swing."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Set a preset",
+      "text": "Click the hinge empty-handed at the table. Set 60°, 15°/s and group 1.$(br2)Drag the preview slider. Red boxes mean hull overlap. Clear them and finish. The preview angle does not change the launch pose."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Open and close",
+      "text": "$(l:mission_blueprints)Build from the print$(/l) and take the pilot seat. Press $(k:key.blockspaceprogram.ship_panel) and open Joints.$(br2)Toggle group 1. Expect 60° in about 4 s. Toggle again to return. Zero all joints before dismantling."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "arm",
+      "title": "Turn then extend",
+      "text": "Face the $(l:atlas/bearing)bearing$(/l) disk up. Fit a $(l:atlas/telescopic_strut)strut$(/l) on it with the sleeve pointing sideways. Attach a tip clear of the base. Look for two numbers.$(br2)An upright sleeve would only spin in place."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Retract only the tip",
+      "text": "In Joints, turn the bearing to 90°. Check the sleeve follows a quarter turn.$(br2)Extend the strut 2 m. Watch the tip follow the new direction. Click Zero for the strut alone. The bearing should stay at 90°."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "slide",
+      "title": "Sliding door",
+      "text": "Lay ten $(l:atlas/slide_rail)rails$(/l) along positive X. Put the back of the $(l:atlas/rail_carriage)carriage$(/l) on rail five, arrow along the track. Attach the door to it.$(br2)Four rails behind and five ahead give −4 to 5 m travel. No number? Check contact and axis."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "No movement?",
+      "text": "$(l:faq_systems#power)Out of power$(/l)? The joint holds its position. Passengers cannot operate it. Take the pilot seat.$(br2)No number? Check the moving block touches the output. Remove any rigid path around the joint.$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%BF%90%E5%8A%A8%E6%9C%BA%E6%9E%84)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

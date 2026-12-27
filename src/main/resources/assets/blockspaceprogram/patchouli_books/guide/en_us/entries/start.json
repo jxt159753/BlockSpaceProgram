@@ -6,17 +6,32 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(bold)Chapter goal$(reset)$(br)Set up your first flight. You need this guide and Sable 2.0.6 on the client and server. No building materials yet."
+      "text": "Start with a short hop. Lift off, cut thrust, open a chute and land. Orbits can wait.$(br2)Find open, level ground. In Creative $(l:first_rocket#supplies)gather parts$(/l). In Survival $(l:first_rocket#survival)gather materials$(/l)."
     },
     {
       "type": "patchouli:text",
-      "title": "Check the world",
-      "text": "Start a Creative world with room to build, or join one. Gather the parts in $(l:first_rocket)Your First Rocket$(/l) next."
+      "title": "Check before flying",
+      "text": "Install Sable 2.0.6 on client and server for flight. Without it, a $(l:atlas/launch_pad)pad$(/l) builds static ships from blueprints.$(br2)Different keys? $(l:keybindings)Controls$(/l) shows your bindings. Change them in the Controls menu."
     },
     {
       "type": "patchouli:text",
-      "title": "Check your keys",
-      "text": "Look up a control in $(l:keybindings)Key Bindings$(/l). The guide displays your current bindings. Linked item names take you to the first place you need the item."
+      "title": "First flights",
+      "text": "1 $(l:first_rocket)Hop and land$(/l)$(br)2 $(l:piloting)Turn and stop$(/l)$(br)3 $(l:two_stage)Separate stages$(/l)$(br)4 $(l:first_orbit)Reach orbit$(/l)$(br)5 $(l:return_to_ground)Come home$(/l)$(br)6 $(l:moon)Land on the moon$(/l)$(br2)After each flight, check the next chapter before building. The design changes."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Find answers",
+      "text": "Use the $(l:atlas/index)field index$(/l) for parts and recipes or $(l:terms)HUD words$(/l) for readings.$(br2)Already built it? $(l:first_rocket#check)Check assembly$(/l). Read the $(l:first_rocket#preflight)flight sequence$(/l) before lighting up. Find fixes in $(l:help)Troubleshooting$(/l)."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Build another ship",
+      "text": "$(l:mission_blueprints)Reuse a blueprint$(/l)$(br)$(l:mission_boosters)Add boosters$(/l)$(br)$(l:mission_aero)Protect a payload$(/l)$(br)$(l:mission_recovery)Recover a booster$(/l)$(br2)$(l:mission_satellite)Launch a satellite$(/l)$(br)$(l:mission_ion)Try ion engines$(/l)$(br)$(l:mission_docking)Meet and dock$(/l)$(br)$(l:mission_landing_legs)Land on legs$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Why it works",
+      "text": "Too heavy? $(l:basics/thrust)Check TWR$(/l). Low on fuel? $(l:basics/delta_v)Budget speed$(/l).$(br2)To stay in orbit, read about $(l:basics/orbits)falling around a planet$(/l) and $(l:basics/apsides)high and low points$(/l).$(br2)Try a $(l:mission_joints)moving lid$(/l) or a $(l:mission_eva)spacewalk$(/l)."
     },
     {
       "type": "patchouli:text",
@@ -31,7 +46,7 @@
     {
       "type": "patchouli:text",
       "title": "Wiki",
-      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/Home)Wiki home (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AE%89%E8%A3%85)Installation (Simplified Chinese)$(/l)"
+      "text": "$(l:first_rocket)Build your first rocket$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/Home)Wiki home (Simplified Chinese)$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AE%89%E8%A3%85)Installation (Simplified Chinese)$(/l)"
     }
   ]
 }

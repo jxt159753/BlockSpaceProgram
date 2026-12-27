@@ -1,0 +1,17 @@
+{
+  "name": "Docking Interface",
+  "icon": "blockspaceprogram:docking_interface",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 40,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Build a 4×4 rim with 12 blocks. Join the gold edges facing out. Clear the 2×2 center and the space in front. Match the other ring.$(br2)For a door, fill the center and $(l:mission_eva#door)convert it$(/l). The rim still docks."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:docking_interface",
+      "text": "$(l:mission_docking)Dock the ships$(/l)$(br)$(l:faq_docking#capture_disarmed)No capture?$(/l)$(br2)$(l:atlas/index#hull)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AF%B9%E6%8E%A5%E6%8E%A5%E5%8F%A3%E6%96%B9%E5%9D%97)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

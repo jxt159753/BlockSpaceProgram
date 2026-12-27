@@ -1,0 +1,17 @@
+{
+  "name": "飞船蓝图",
+  "icon": "blockspaceprogram:ship_blueprint",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在$(l:atlas/assembly_table)装配台$(/l)保存设计，或拿空白蓝图对已组装的方块船按 $(k:key.use)。悬停应看到零件数和船体方块数。$(br2)拿它点$(l:atlas/launch_pad)发射台$(/l)可重建。没有座椅或核心的是部件蓝图，先插入带主控的设计再发射。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:ship_blueprint",
+      "text": "$(l:mission_blueprints)复用设计$(/l)$(br)$(l:mission_recovery)堆叠上面级$(/l)$(br2)$(l:atlas/index#tools)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A3%9E%E8%88%B9%E8%93%9D%E5%9B%BE)维基 · 飞船蓝图$(/l)"
+    }
+  ]
+}

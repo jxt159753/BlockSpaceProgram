@@ -1,0 +1,17 @@
+{
+  "name": "钛锭",
+  "icon": "blockspaceprogram:titanium_ingot",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 11,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "熔炉或高炉都能烧$(l:atlas/raw_titanium)粗钛$(/l)和整块矿石。高炉每 5 秒出 1 枚。$(br2)首飞备 5 枚。4 枚用于一批$(l:atlas/fuel_tank)燃料储箱$(/l)，剩下 1 枚留给$(l:atlas/combustion_chamber)燃烧室$(/l)。要做整流罩底座，再留 1 枚。"
+    },
+    {
+      "type": "patchouli:blasting",
+      "recipe": "blockspaceprogram:titanium_blasting",
+      "text": "$(l:first_rocket#survival)首飞材料清单$(/l)$(br2)$(l:atlas/index#materials)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%92%9B%E9%94%AD)维基 · 钛锭$(/l)"
+    }
+  ]
+}

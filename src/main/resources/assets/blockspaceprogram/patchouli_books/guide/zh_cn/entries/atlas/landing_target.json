@@ -1,0 +1,17 @@
+{
+  "name": "着陆标",
+  "icon": "blockspaceprogram:landing_target",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 37,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "把标志铺到与平地齐平。下降时找绿色目标环和橙色预计落点环。$(br2)「320 m 东北」表示目标在预计落点东北方 320 m。调整方向让双环靠拢。标志只标位置，自动返场还要在分级区设置。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:landing_target",
+      "text": "$(l:mission_recovery#target)选择回收目标$(/l)$(br2)$(l:atlas/index#landing)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%9D%80%E9%99%86%E6%A0%87)维基 · 着陆标$(/l)"
+    }
+  ]
+}

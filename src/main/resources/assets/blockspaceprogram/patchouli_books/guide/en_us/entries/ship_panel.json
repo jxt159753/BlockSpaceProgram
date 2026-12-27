@@ -1,0 +1,39 @@
+{
+  "name": "Ship panel",
+  "icon": "blockspaceprogram:battery",
+  "category": "blockspaceprogram:interface",
+  "sortnum": 11,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Press $(k:key.blockspaceprogram.ship_panel) while seated or flying remotely.$(br2)No thrust? $(l:ship_panel#engine)Engines$(/l)$(br)Move fuel? $(l:ship_panel#transfer)Fuel$(/l)$(br)Open a lid? $(l:mission_joints)Joints$(/l)$(br2)Hover over a row and check the outline on the ship to identify the section."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "engine",
+      "title": "Two switches",
+      "text": "Open Engines. A 1/3 light means one of three intact, ignited engines is enabled.$(br2)The pilot can adjust individual engines, nodes or sections. Passengers can inspect. $(k:key.blockspaceprogram.toggle_engines) is the master switch for main engines."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Low thrust",
+      "text": "Check the thrust limit. At a 30% limit even full throttle gives only 30% from that engine.$(br2)If it fires in a later stage, check the $(l:staging)next actions$(/l) first. Advancing a stage can also detach your capsule."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Which tank feeds it?",
+      "text": "An engine draws fuel from its own section. The top right bar shows the lowest fraction among firing sections. Top left shows the total.$(br2)Power is shared until separation. Each piece takes its batteries and remaining charge."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "transfer",
+      "title": "Select two sections",
+      "text": "In Fuel select the section with spare fuel under From. Check the cyan outline.$(br2)Choose a section with room under To. Check the orange outline. Both must be connected. $(l:mission_docking)Docking$(/l) also works."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Verify transfer",
+      "text": "Click Transfer. At the default 100 kg/s the source drops as the destination rises. Click Stop when ready.$(br2)It ends if the source runs dry, the target fills or the sections split. Verify both amounts before staging.$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%8F%91%E5%8A%A8%E6%9C%BA%E4%B8%8E%E7%87%83%E6%96%99)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "name": "Words on the HUD",
+  "icon": "minecraft:paper",
+  "category": "blockspaceprogram:interface",
+  "sortnum": 12,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)Throttle$(reset) requests a fraction of thrust. $(k:key.blockspaceprogram.cutoff) sets zero. $(k:key.blockspaceprogram.toggle_engines) toggles main engines and keeps the setting.$(br2)$(bold)Attitude$(reset) is orientation. Prograde points along motion. Retrograde faces back. See $(l:attitude)attitude$(/l)."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stage or section?",
+      "text": "A $(bold)section$(reset) is a piece of the ship. Its engines use its fuel.$(br2)A $(bold)stage$(reset) groups actions. $(k:key.jump) triggers the next group. It can drop one section and light another. Even a single rocket can have an extra $(l:staging)stage$(/l) to arm a chute."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Can I make it?",
+      "text": "$(l:basics/thrust)TWR$(/l) compares thrust with weight. Exceed 1 to lift off vertically.$(br2)$(l:basics/delta_v)Δv$(/l) is the speed change your fuel can buy in m/s. Both accelerating and braking spend it. Compare each planned burn with what remains."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Height and speed",
+      "text": "Use altitude for spaceflight and height above ground to land.$(br2)Positive vertical speed means climbing. Negative means descending. At the top it can read zero while you still move fast sideways. See $(l:flight_instruments)instruments$(/l)."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Read the orbit",
+      "text": "$(l:basics/apsides)Ap$(/l) is the high point, Pe the low one. Burn prograde at Ap to raise Pe.$(br2)Cyan shows your path now. Gold predicts the plan. Adding a $(l:map_nodes)node$(/l) only makes a plan. Check cyan after burning."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Closing the gap",
+      "text": "$(l:basics/rendezvous)Rendezvous$(/l) means arriving together. Match speed and direction to bring relative speed near zero.$(br2)$(l:atlas/rcs_quad)RCS$(/l) jets shift the ship without turning. Remove sideways errors before closing slowly.$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%9C%AF%E8%AF%AD%E8%A1%A8)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

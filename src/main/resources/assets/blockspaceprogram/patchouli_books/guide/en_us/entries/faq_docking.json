@@ -10,6 +10,17 @@
     },
     {
       "type": "patchouli:text",
+      "anchor": "align",
+      "title": "No capture",
+      "text": "Face the gold rings together. Check port distance, angle and relative speed. Stay within 1 m, 15° and 1 m/s by default.$(br2)Use $(l:atlas/rcs_quad)RCS$(/l) to center. Release translation on green. Recently separated? $(l:faq_docking#capture_disarmed)Rearm$(/l)."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Drifting and turning",
+      "text": "Check translation in all six directions at the table. Pair jets either side of the loaded center of mass, clear the outlets and check local fuel.$(br2)$(l:keybindings#rcs)Keys$(/l) · $(l:mission_docking)Rendezvous$(/l)"
+    },
+    {
+      "type": "patchouli:text",
       "anchor": "capture_disarmed",
       "title": "Ports won’t recapture",
       "text": "The gold rings meet again but do not lock.$(br2)Undocking paused capture on the pilot’s side.$(br2)Move the ships apart. From the seat, the owner runs /bsp_dock arm. Re-align after the capture confirmation."

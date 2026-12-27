@@ -18,7 +18,7 @@
   "tag.item.c.ores.titanium": "Titanium Ore",
   "tag.block.c.ores.titanium": "Titanium Ore",
   "guide.blockspaceprogram.name": "Spaceflight Guide",
-  "guide.blockspaceprogram.landing_text": "Open Beginner Training and read $(l:start)Getting Started$(/l) first. If you get stuck, check Troubleshooting. New to spaceflight games? Read the first five entries in Spaceflight Basics.",
+  "guide.blockspaceprogram.landing_text": "New here? $(l:start)Start here$(/l).$(br2)$(l:first_rocket)Your first rocket$(/l)$(br)$(l:atlas/index)Blocks and items$(/l)$(br)$(l:terms)HUD vocabulary$(/l)$(br)$(l:keybindings)Controls$(/l)$(br)$(l:help)Stuck? Find a fix$(/l)",
   "item.blockspaceprogram.jetpack": "Jetpack",
   "tooltip.blockspaceprogram.jetpack": "Enables powered flight outside ships in orbit and on low-gravity worlds.",
   "tooltip.blockspaceprogram.jetpack.usage.1": "Wear it in the chest slot and double-tap jump to toggle flight.",

@@ -26,7 +26,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 
 使用 Minecraft Java 版 1.21.1 和 NeoForge 21.1.267 或更新的 21.1.x 版本。在 Modrinth 项目页下载 JAR，放入客户端与专用服的 `mods/` 目录。 [Modrinth 项目页](https://modrinth.com/mod/blockspaceprogram)
 
-飞行需要两侧安装 Sable 2.0.6。未安装 Sable 时，发射台生成静态飞船。Patchouli 提供游戏内新手手册。可选的 Applied Energistics 2（AE2）能给喷气背包充电，也能通过 ME 线缆给[地面供电口](docs/flight.md#地面充电)供电。CC:Tweaked 提供飞控终端脚本接口，FTB Teams 提供队伍设施等级，Iris 提供客户端光影兼容。客户端可加装 Distant Horizons 3.3.3，升空时远景逐渐融入星球球面。 [安装与依赖](docs/modrinth.md) · [Sable 2.0.6](https://modrinth.com/mod/sable/version/fg9dTRz9) · [Distant Horizons 联动](docs/sky.md#distant-horizons) · [优化模组兼容性实测](docs/evidence/issue-478/README.md)
+飞行需要两侧安装 Sable 2.0.6。未安装 Sable 时，发射台生成静态飞船。Patchouli 提供中英文[游戏内新手手册](wiki/安装.md#游戏内新手手册)。从首页可直接打开「第一枚火箭」「方块与物品图鉴」和「卡在哪一步？」。可选的 Applied Energistics 2（AE2）能给喷气背包充电，也能通过 ME 线缆给[地面供电口](docs/flight.md#地面充电)供电。CC:Tweaked 提供飞控终端脚本接口，FTB Teams 提供队伍设施等级，Iris 提供客户端光影兼容。客户端可加装 Distant Horizons 3.3.3，升空时远景逐渐融入星球球面。 [安装与依赖](docs/modrinth.md) · [Sable 2.0.6](https://modrinth.com/mod/sable/version/fg9dTRz9) · [Distant Horizons 联动](docs/sky.md#distant-horizons) · [优化模组兼容性实测](docs/evidence/issue-478/README.md)
 
 使用游戏内命令和维护发布时可查阅相应文档。 [命令与权限](docs/commands.md) · [发布清单](docs/release.md) · [0.5.0 机构、一级复用与空间站联飞记录](docs/evidence/issue-668/README.md)
 

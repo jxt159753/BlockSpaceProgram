@@ -1,0 +1,17 @@
+{
+  "name": "隔热罩",
+  "icon": "blockspaceprogram:heat_shield",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 35,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "返回舱底下留空一层。对底面中央按 $(k:key.use) 装一个罩，深色面朝下。3×3 实心舱底对应 3 m 的罩。$(br2)预览标红时移走罩内障碍，检查同层只放一个。再入保持罩面迎风，侧过来会露出舱段。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:heat_shield",
+      "text": "$(l:first_orbit#capsule)装返回舱$(/l)$(br)$(l:faq_flight#shield_heat)热量上升$(/l)$(br2)$(l:atlas/index#landing)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%9A%94%E7%83%AD%E7%BD%A9)维基 · 隔热罩$(/l)"
+    }
+  ]
+}

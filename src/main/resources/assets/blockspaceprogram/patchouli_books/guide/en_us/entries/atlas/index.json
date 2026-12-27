@@ -1,0 +1,71 @@
+{
+  "name": "Field index",
+  "icon": "minecraft:book",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Pick a group, then a part. See how to use it and get it.$(br2)$(l:atlas/index#tools)Building tools$(/l)$(br)$(l:atlas/index#materials)From ore to ingots$(/l)$(br)$(l:atlas/index#fuel)Tanks and refueling$(/l)$(br)$(l:atlas/index#engines)Engines and RCS$(/l)$(br)$(l:atlas/index#electric)Power and charging$(/l)$(br)$(l:atlas/index#crew)Crew and probes$(/l)$(br)$(l:atlas/index#landing)Landing and recovery$(/l)$(br)$(l:atlas/index#hull)Ports and shells$(/l)$(br)$(l:atlas/index#joints)Moving parts$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "By task",
+      "text": "$(l:first_rocket#survival)Survival supplies$(/l)$(br2)$(l:choose_engine)Choose an engine$(/l)$(br2)$(l:supplies)Refuel and charge$(/l)$(br2)$(l:mission_eva)Hatches and repairs$(/l)$(br2)$(l:mission_joints)Move a joint$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "tools",
+      "title": "Building tools",
+      "text": "For your first flight, take a pad and wrench. Save a blueprint to build again.$(br2)$(l:atlas/launch_pad)Launch Pad$(/l)$(br)$(l:atlas/ship_assembler)Ship Wrench$(/l)$(br)$(l:atlas/assembly_table)Assembly Table$(/l)$(br)$(l:atlas/ship_blueprint)Ship Blueprint$(/l)$(br)$(l:atlas/part)Part$(/l)$(br)$(l:atlas/flight_terminal)Flight Terminal$(/l)$(br)$(l:atlas/guide_book)Beginner’s Guide$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "materials",
+      "title": "From ore to ingots",
+      "text": "Your first rocket needs five ingots. Check your height before you dig.$(br2)$(l:atlas/titanium_ore)Titanium Ore$(/l)$(br)$(l:atlas/deepslate_titanium_ore)Deepslate Titanium Ore$(/l)$(br)$(l:atlas/raw_titanium)Raw Titanium$(/l)$(br)$(l:atlas/titanium_ingot)Titanium Ingot$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "fuel",
+      "title": "Tanks and refueling",
+      "text": "Ships show kg, ground tanks show mB. Empty? See $(l:supplies)pad service$(/l).$(br2)$(l:atlas/fuel_tank)Fuel Tank$(/l)$(br)$(l:atlas/separator_tank)Separator Tank$(/l)$(br)$(l:atlas/procedural_tank)Procedural Tank$(/l)$(br)$(l:atlas/storage_tank)Ground Fuel Tank$(/l)$(br)$(l:atlas/fuel_bucket)Fuel Bucket$(/l)$(br)$(l:atlas/fuel)Rocket Fuel$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "engines",
+      "title": "Engines and RCS",
+      "text": "The first two work as a pair. The rest are ready to fit. $(l:choose_engine)Choose an engine$(/l).$(br2)$(l:atlas/combustion_chamber)Combustion Chamber$(/l)$(br)$(l:atlas/nozzle_segment)Nozzle Segment$(/l)$(br)$(l:atlas/rcs_quad)Quad RCS Block$(/l)$(br)$(l:atlas/small_engine)Small Engine$(/l)$(br)$(l:atlas/sea_level_engine)Sea Level Engine$(/l)$(br)$(l:atlas/medium_engine)Medium Engine$(/l)$(br)$(l:atlas/vacuum_engine)Vacuum Engine$(/l)$(br)$(l:atlas/large_engine)Large Engine$(/l)$(br)$(l:atlas/ion_engine)Ion Engine$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "electric",
+      "title": "Power and charging",
+      "text": "Batteries store energy. Generators and panels supply it. Use a port on the ground.$(br2)$(l:atlas/battery)Battery$(/l)$(br)$(l:atlas/radioisotope_generator)Radioisotope Generator$(/l)$(br)$(l:atlas/solar_panel)Solar Panel$(/l)$(br)$(l:atlas/ground_power_port)Ground Power Port$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "crew",
+      "title": "Crew and probes",
+      "text": "Fit a seat for crew or a core for remote flight. Check jetpack charge before leaving.$(br2)$(l:atlas/command_seat)Command Seat$(/l)$(br)$(l:atlas/probe_core)Probe Core$(/l)$(br)$(l:atlas/jetpack)Jetpack$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "landing",
+      "title": "Landing and recovery",
+      "text": "A chute needs air. On the moon brake with the engine and land on legs.$(br2)$(l:atlas/parachute)Parachute$(/l)$(br)$(l:atlas/heat_shield)Heat Shield$(/l)$(br)$(l:atlas/landing_leg)Landing Leg$(/l)$(br)$(l:atlas/landing_target)Landing Target$(/l)$(br)$(l:atlas/grid_fin)Grid Fin$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "hull",
+      "title": "Ports and shells",
+      "text": "A separator splits one ship. Two docking rings join two ships.$(br2)$(l:atlas/separation_interface)Separation Interface$(/l)$(br)$(l:atlas/docking_interface)Docking Interface$(/l)$(br)$(l:atlas/fairing_base)Fairing Base$(/l)$(br)$(l:atlas/nose_cone)Nose Cone$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "joints",
+      "title": "Moving parts",
+      "text": "Try a $(l:mission_joints)hinged lid$(/l). Actual movement needs Sable and power.$(br2)$(l:atlas/bearing)Bearing$(/l)$(br)$(l:atlas/hinge)Hinge$(/l)$(br)$(l:atlas/telescopic_strut)Telescopic Strut$(/l)$(br)$(l:atlas/slide_rail)Slide Rail$(/l)$(br)$(l:atlas/rail_carriage)Rail Carriage$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%96%B9%E5%9D%97%E4%B8%8E%E7%89%A9%E5%93%81)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

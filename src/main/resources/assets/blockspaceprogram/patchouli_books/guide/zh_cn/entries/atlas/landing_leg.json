@@ -1,0 +1,17 @@
+{
+  "name": "着陆支架",
+  "icon": "blockspaceprogram:landing_leg",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 36,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在船体四周点侧面装外展腿，点顶面或底面装直腿。预览检查脚垫能接地，喷口下方留空。$(br2)按 $(k:key.blockspaceprogram.toggle_landing_legs) 展开。用发动机减速，脚垫接地后再逐渐收油。支腿能缓冲，速度仍要低。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:landing_leg",
+      "text": "$(l:mission_landing_legs)坡地着陆$(/l)$(br)$(l:basics/airless_landing)无大气减速$(/l)$(br2)$(l:atlas/index#landing)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%9D%80%E9%99%86%E6%94%AF%E6%9E%B6)维基 · 着陆支架$(/l)"
+    }
+  ]
+}

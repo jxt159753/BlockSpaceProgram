@@ -1,0 +1,49 @@
+{
+  "name": "出舱、通行与修船",
+  "icon": "blockspaceprogram:jetpack",
+  "category": "blockspaceprogram:missions",
+  "sortnum": 9,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在已入轨的船上练习离座和返舱。先读$(l:first_orbit)第一次入轨$(/l)。备$(l:atlas/jetpack)喷气背包$(/l)和一个能装上船的普通方块。$(br2)第一次只在舱口附近试。想做密闭通道，起飞前先$(l:mission_eva#door)装门$(/l)。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "先充好电",
+      "text": "把背包装到胸甲栏，坐进有电的船。物品电量应上升，约 90 秒充满。$(br2)收油，让船停转。按 $(k:key.sneak) 离座，你会保留座位当时的速度。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "试飞与返舱",
+      "text": "双按 $(k:key.jump) 飞行。在轨道舱内免费，离开船体后悬停也费电。电量条变橙就返航。没电仍会漂浮。$(br2)回到甲板，空手对座椅按 $(k:key.use)。再次看见飞行仪表就坐好了。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "repair",
+      "title": "补一块船体",
+      "text": "装有 Sable 时，船主、同队玩家或管理员可在轨道局部物理区或落地停稳后改装。$(br2)关闭发动机。等角速度低于 0.05 rad/s，关节停下，对接吸附结束。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "等金框消失",
+      "text": "对一段船体的空面按 $(k:key.use) 放方块。金框是等待确认。保持距离够近，约 1 秒后看动作栏，成功才扣料。$(br2)别把两段连起来或封住对接口。等确认后再分级或对接。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "door",
+      "title": "把环变成舱门",
+      "text": "组装前用 16 块$(l:atlas/docking_interface)对接口$(/l)拼满 4×4 方阵，金环向外。$(br2)扳手选「功能」「整组」，指向中央，确认只框住 2×2 再按 $(k:key.use)。外圈留作对接，中央变门。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "确认可以通行",
+      "text": "空手对中央按 $(k:key.use)。确认门格一起开合。若每块单独动，检查是否同向且拼满。$(br2)关门也可$(l:mission_docking)对接$(/l)。锁定后打开两边的门，再沿对齐的甲板通过。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "改装被拒？",
+      "text": "$(l:faq_systems#edit)检查连接$(/l)。拆掉一块后，同一段的其他方块仍要面相连。$(br2)想移动分离器、关节、滑轨或接口，落地停稳后$(l:faq_build#dismantle_denied)拆回$(/l)，回装配台调整。$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9#%E5%9C%A8%E8%BD%A8%E5%BB%BA%E9%80%A0)维基 · 在轨建造$(/l)"
+    }
+  ]
+}

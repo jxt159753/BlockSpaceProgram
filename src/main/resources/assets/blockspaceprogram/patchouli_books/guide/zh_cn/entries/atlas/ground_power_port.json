@@ -1,0 +1,17 @@
+{
+  "name": "地面供电口",
+  "icon": "blockspaceprogram:ground_power_port",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 30,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "放在已着陆的船身旁，接线盒向上。任一面接 FE 电源，装有 AE2 也可接有电的 ME 线缆。$(br2)等船停稳。侧面青灯亮起，再看右上角净功率。若灯不亮，查距离、电源和电池是否已满。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:ground_power_port",
+      "text": "$(l:supplies#power)充电距离$(/l)$(br)$(l:atlas/battery)船上电池$(/l)$(br2)$(l:atlas/index#electric)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%9C%B0%E9%9D%A2%E4%BE%9B%E7%94%B5%E5%8F%A3)维基 · 地面供电口$(/l)"
+    }
+  ]
+}

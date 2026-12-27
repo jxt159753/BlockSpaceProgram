@@ -1,0 +1,6 @@
+{
+  "name": "方块与物品图鉴",
+  "description": "先看图鉴目录，按用途选部件。点名称查获取、安装和排错。",
+  "icon": "blockspaceprogram:combustion_chamber",
+  "sortnum": 5
+}

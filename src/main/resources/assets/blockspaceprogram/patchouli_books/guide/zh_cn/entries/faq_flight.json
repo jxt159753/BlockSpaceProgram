@@ -35,7 +35,7 @@
     {
       "type": "patchouli:text",
       "title": "维基",
-      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98)常见问题$(/l)"
+      "text": "$(l:faq_systems#empty)容量有但没油$(/l) · $(l:ship_panel#engine)推力小$(/l)$(br)$(l:faq_systems#remote)遥控失灵$(/l) · $(l:faq_systems#power)断电$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98)常见问题$(/l)"
     }
   ]
 }

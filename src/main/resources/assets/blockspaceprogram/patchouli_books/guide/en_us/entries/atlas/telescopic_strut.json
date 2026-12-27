@@ -1,0 +1,17 @@
+{
+  "name": "Telescopic Strut",
+  "icon": "blockspaceprogram:telescopic_strut",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 45,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Aim the sleeve along the intended motion. Attach the tip directly to its face. Look for purple in preview. Missing number? Check contact.$(br2)Open Joints with $(k:key.blockspaceprogram.ship_panel). Try 2 m within the default 0 to 3 m travel. Use Zero to retract."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:telescopic_strut",
+      "text": "$(l:mission_joints#arm)Combine with a bearing$(/l)$(br2)$(l:atlas/index#joints)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E4%BC%B8%E7%BC%A9%E6%9D%86)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

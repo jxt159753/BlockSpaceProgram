@@ -1,0 +1,49 @@
+{
+  "name": "Pad service",
+  "icon": "blockspaceprogram:storage_tank",
+  "category": "blockspaceprogram:training",
+  "sortnum": 7,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Check total fuel at top left and charge at top right. New ships start full by default. Ready? Go to $(l:first_rocket#preflight)preflight$(/l).$(br2)Empty? Get a $(l:atlas/storage_tank)ground tank$(/l) and $(l:atlas/fuel_bucket)fuel bucket$(/l) for fuel, or a $(l:atlas/ground_power_port)power port$(/l) and a power source for charge."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Three containers",
+      "text": "A $(l:atlas/fuel_bucket)bucket$(/l) carries 1,000 mB. A $(l:atlas/storage_tank)ground tank$(/l) stays at the pad to fill parked ships.$(br2)A $(l:atlas/fuel_tank)flight tank$(/l) flies with you and holds 50 kg. The preview shows full capacity. A server can start you empty."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "fuel",
+      "title": "Connect the tank",
+      "text": "Place a tank directly against a side or the bottom of the $(l:atlas/launch_pad)pad$(/l). A corner contact leaves it disconnected.$(br2)For a larger tank, fill each square layer, up to 3×3."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Load fuel",
+      "text": "Use $(k:key.use) on the tank with a fuel bucket. Check for an empty bucket in hand.$(br2)Use an empty hand to read the level. A parked ship may already be drawing fuel. Empty the tank before dismantling it."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Watch the gauge",
+      "text": "Rest the hull or legs on the pad. In detailed HUD mode look for the flow rate at top right.$(br2)Connected pads share 50 kg/s by default. For the first rocket look for 200 kg at top left. Flow stops on liftoff."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Still empty?",
+      "text": "Read the tank with an empty hand. If empty, refill. If full, check contact with the same pad and make sure the ship has landed on it.$(br2)Have fuel but one engine is dry? Check $(l:ship_panel#transfer)section supply$(/l)."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "power",
+      "title": "Connect power",
+      "text": "Place the port beside a landed hull with the box up. Keep its center within 1.5 blocks of the hull on each axis.$(br2)Supply FE or use a powered AE2 ME cable. A cyan light indicates charging."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Ready to launch?",
+      "text": "Press $(k:key.blockspaceprogram.cycle_hud_detail) for the detailed HUD. Wait for charge to rise. A seat and one battery hold 250 kJ. From empty allow about 50 s with no loads.$(br2)$(l:faq_systems#power)No power$(/l) · $(l:first_rocket#preflight)Preflight$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%8F%91%E5%B0%84%E5%8F%B0)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

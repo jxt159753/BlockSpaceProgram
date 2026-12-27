@@ -1,0 +1,17 @@
+{
+  "name": "Ground Fuel Tank",
+  "icon": "blockspaceprogram:storage_tank",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 15,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Place against the side or bottom of a $(l:atlas/launch_pad)pad$(/l). Use a $(l:atlas/fuel_bucket)fuel bucket$(/l), then an empty hand to check the level. Each block stores 8,000 mB.$(br2)Build a solid square column up to 3×3 wide. Removing a block loses its share."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:storage_tank",
+      "text": "$(l:supplies)Fill a ship$(/l)$(br)$(l:faq_build#ground_tank)Left on the ground?$(/l)$(br2)$(l:atlas/index#fuel)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%9C%B0%E9%9D%A2%E7%87%83%E6%96%99%E7%BD%90)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

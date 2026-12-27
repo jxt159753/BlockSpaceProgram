@@ -1,0 +1,17 @@
+{
+  "name": "整流罩底座",
+  "icon": "blockspaceprogram:fairing_base",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 41,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "把白面橙扣朝上放在船段顶面中央。往上装载荷，罩壳会随之变大。靠近 8 m 内会隐藏近侧一瓣。$(br2)按 $(k:key.blockspaceprogram.world_fairings) 切换显示。预览里看白箭头，用「↔」调抛离方向，避开相邻部件。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:fairing_base",
+      "text": "$(l:mission_aero)包住载荷$(/l)$(br)$(l:faq_systems#shell)罩壳不见了$(/l)$(br2)$(l:atlas/index#hull)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%95%B4%E6%B5%81%E7%BD%A9%E5%BA%95%E5%BA%A7)维基 · 整流罩底座$(/l)"
+    }
+  ]
+}

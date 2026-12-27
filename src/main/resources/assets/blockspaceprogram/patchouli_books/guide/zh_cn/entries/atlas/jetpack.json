@@ -1,0 +1,17 @@
+{
+  "name": "喷气背包",
+  "icon": "blockspaceprogram:jetpack",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 33,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "装备到胸甲栏。穿着它坐进有电的船，约 90 秒充满。也可用 FE 充电。$(br2)离座后双按 $(k:key.jump) 飞行，再双按停止。离开船体后悬停也耗电。橙条表示不足两成，马上返舱。母星重力太大，先去轨道或卫星。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:jetpack",
+      "text": "$(l:mission_eva)第一次出舱$(/l)$(br)$(l:faq_systems#jetpack)飞不起来$(/l)$(br2)$(l:atlas/index#crew)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%96%B7%E6%B0%94%E8%83%8C%E5%8C%85)维基 · 喷气背包$(/l)"
+    }
+  ]
+}

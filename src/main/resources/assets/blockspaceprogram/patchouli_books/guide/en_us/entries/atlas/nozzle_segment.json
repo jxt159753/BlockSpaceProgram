@@ -1,0 +1,17 @@
+{
+  "name": "Nozzle Segment",
+  "icon": "blockspaceprogram:nozzle_segment",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 19,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Fit one to the narrow end of a $(l:atlas/combustion_chamber)chamber$(/l), facing the same way.$(br2)For a 2×2 bell, fill the back with four matching chambers. For 3×3, fit one in the center or fill all nine. Leave gaps between separate nozzle groups."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:nozzle_segment",
+      "text": "$(l:basics/specific_impulse)Nozzle efficiency$(/l)$(br)$(l:faq_build#square_nozzles)Rejected bell?$(/l)$(br2)$(l:atlas/index#engines)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%96%B7%E7%AE%A1%E6%AE%B5)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

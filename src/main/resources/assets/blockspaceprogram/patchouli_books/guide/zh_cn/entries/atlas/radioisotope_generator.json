@@ -1,0 +1,17 @@
+{
+  "name": "核电池",
+  "icon": "blockspaceprogram:radioisotope_generator",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 28,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "每块持续发 100 W，阴影里也能工作。装在长时间飞行的船段上。$(br2)先供正在用电的设备，余电充入$(l:atlas/battery)电池$(/l)。没有其他负载时，一块给一块空电池充满约需 33 分钟。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:radioisotope_generator",
+      "text": "$(l:atlas/solar_panel)对比太阳能板$(/l)$(br)$(l:atlas/ion_engine)电推进耗电$(/l)$(br2)$(l:atlas/index#electric)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%A0%B8%E7%94%B5%E6%B1%A0)维基 · 核电池$(/l)"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "name": "降落伞",
+  "icon": "blockspaceprogram:parachute",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 34,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "把伞包放在要落地的船段上，挂点尽量高于质心。预览里把武装伞排到返航时。$(br2)首飞按 $(k:key.blockspaceprogram.cutoff) 收油，再按一次 $(k:key.jump) 进开伞级。橙黄已武装，橙红半开，绿色全开。月面无空气，改用发动机。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:parachute",
+      "text": "$(l:faq_flight#chute_armed)伞不开$(/l)$(br)$(l:return_to_ground)返回舱$(/l)$(br2)$(l:atlas/index#landing)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%99%8D%E8%90%BD%E4%BC%9E)维基 · 降落伞$(/l)"
+    }
+  ]
+}
