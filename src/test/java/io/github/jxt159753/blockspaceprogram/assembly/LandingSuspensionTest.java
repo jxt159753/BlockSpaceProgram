@@ -13,6 +13,21 @@ public class LandingSuspensionTest {
     private static final double SEA_LEVEL_GRAVITY = 9.8;
 
     @Test
+    public void supportedSpeedRejectsSlipReboundAndLostContactButAllowsRestingSprings() {
+        var speed = new LandingSuspension.SupportedSpeed();
+        var position = new Vector3d(8, 105, 8);
+        var velocity = new Vector3d(0, -0.129879, 0);
+        double threshold = 0.05 * 0.05;
+        assertTrue(speed.sample(false, position, velocity, 0.01) > threshold);
+        assertTrue(speed.sample(true, position, velocity, 0.01) > threshold);
+        assertEquals(0, speed.sample(true, position, velocity, 0.01), 0);
+        assertTrue(speed.current(true, 0, 0.2, 0) > threshold);
+        assertTrue(speed.sample(true, position, velocity.add(0.051, 0, 0), 0.01) > threshold);
+        assertTrue(speed.sample(true, position.add(0, 0.001, 0), velocity.mul(0), 0.01) > threshold);
+        assertTrue(speed.current(false, 0, -0.1, 0) > threshold);
+    }
+
+    @Test
     public void supportsItsShareOfTheWeightAtRest() {
         double mass = 450;
         double seconds = 0.01;

@@ -10,9 +10,13 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.PortKey;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.PortPair;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDockingState.Identity;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDockingState.StageBlock;
+import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
+import io.github.jxt159753.blockspaceprogram.part.DockingInterfaceBlock;
+import io.github.jxt159753.blockspaceprogram.part.DockingInterfaceBlock.Mode;
+import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock.Shape;
+import io.github.jxt159753.blockspaceprogram.part.IrisHatch;
 import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
-import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartFixtures;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import io.netty.buffer.Unpooled;
@@ -29,6 +33,7 @@ import java.util.UUID;
 import java.util.stream.IntStream;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.Registry;
@@ -40,6 +45,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
@@ -72,7 +78,7 @@ public class ShipDockingTest {
             blocks.unfreeze();
             try {
                 dockingMarker = Registry.register(blocks, "bsp_test:docking_ring",
-                        new PartConnectorBlock(BlockBehaviour.Properties.of(), PartConnector.Kind.DOCKING)).defaultBlockState();
+                        new DockingInterfaceBlock(BlockBehaviour.Properties.of())).defaultBlockState();
             } finally {
                 blocks.freeze();
             }
@@ -420,7 +426,8 @@ public class ShipDockingTest {
     @Test
     public void savedDockingStateRoundTripsAndRemapsInBothLoaders() {
         var first = new Identity(UUID.randomUUID(), Optional.empty(), Optional.of(Component.literal("Primary")));
-        var second = new Identity(UUID.randomUUID(), Optional.of(UUID.randomUUID()), Optional.empty());
+        var pad = GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, new BlockPos(-71, 62, 93));
+        var second = new Identity(UUID.randomUUID(), Optional.of(UUID.randomUUID()), Optional.empty(), Optional.of(pad));
         var state = new ShipDockingState(List.of(
                 new StageBlock(bits(0, 1), 1, 2, 0, Optional.of(first)),
                 new StageBlock(bits(2), 2, 3, 1, Optional.of(second))), Set.of(new PortKey(1, 3), new PortKey(2, 4)));
@@ -429,6 +436,11 @@ public class ShipDockingTest {
 
         assertEquals(state, AssembledShipEntity.readEntityDockingState(RegistryAccess.EMPTY, persistentData, null, first.id()));
         assertEquals(state, AssembledShipEntity.readSavedDockingState(RegistryAccess.EMPTY, snapshot, null));
+        assertEquals(Optional.of(pad), state.originalShip(2).orElseThrow().launchPad());
+        assertTrue(state.originalShip(0).orElseThrow().launchPad().isEmpty());
+        var carried = state.withoutLaunchPads();
+        assertEquals(second.id(), carried.originalShip(2).orElseThrow().id());
+        assertTrue(carried.originalShip(2).orElseThrow().launchPad().isEmpty());
 
         var source = new ShipDesign.SourceNodes(3, List.of(2, 0));
         var remapped = new ShipDockingState(List.of(
@@ -586,6 +598,170 @@ public class ShipDockingTest {
     private static Port port(ShipDesign design) {
         var connector = design.nodes().getFirst().part().connectors().getFirst();
         return port(connector.center(), connector.normal(), connector.sizeQuarters());
+    }
+
+    @Test
+    public void profilesOnlyChangeTheSurfaceAndFitAllPortSizesAndFacings() {
+        var block = (DockingInterfaceBlock) dockingMarker.getBlock();
+        for (var facing : Direction.values()) {
+            for (int size = 1; size <= 5; size++) {
+                for (boolean hollow : new boolean[]{false, true}) {
+                    if (hollow && size < 3) continue;
+                    var input = new LinkedHashMap<BlockPos, BlockState>();
+                    for (int i = 0; i < size; ++i) {
+                        for (int j = 0; j < size; ++j) {
+                            if (hollow && i > 0 && j > 0 && i < size - 1 && j < size - 1) continue;
+                            var pos = switch (facing.getAxis()) {
+                                case X -> new BlockPos(0, i, j);
+                                case Y -> new BlockPos(i, 0, j);
+                                case Z -> new BlockPos(i, j, 0);
+                            };
+                            input.put(pos, dockingMarker.setValue(BlockStateProperties.FACING, facing));
+                        }
+                    }
+                    var ports = HullRegion.capture(input, BlockPos.ZERO).summary().dockingPorts();
+                    assertEquals(1, ports.size());
+                    assertEquals(hollow, ports.getFirst().hollow());
+                    for (var shape : List.of(Shape.ROUNDED, Shape.SMOOTH, Shape.SQUARE)) {
+                        var origin = input.get(BlockPos.ZERO);
+                        var selection = block.collect(pos -> input.getOrDefault(pos, Blocks.AIR.defaultBlockState()),
+                                BlockPos.ZERO, origin, ConnectedHullBlock.Scope.LAYER, 25);
+                        assertEquals(input.keySet(), selection.blocks().keySet());
+                        input.putAll(ConnectedHullBlock.shaped(selection.blocks(), origin));
+                        var pieces = DockingInterfaceBlock.profiles(input);
+                        assertEquals(shape == Shape.SMOOTH ? input.size() : 0, pieces.size());
+                        if (shape == Shape.SMOOTH) {
+                            assertEquals(new DockingInterfaceBlock.Piece(size, 1 - size, 1 - size, hollow),
+                                    pieces.get(BlockPos.ZERO));
+                        }
+                        assertEquals(ports, HullRegion.capture(input, BlockPos.ZERO).summary().dockingPorts());
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    public void hatchesNeverAddMarkersOrChangeTheOuterRing() {
+        for (var facing : Direction.values()) {
+            for (int size = 3; size <= 5; size++) {
+                var input = filledPort(facing, size);
+                var target = BlockPos.ZERO.relative(IrisHatch.right(facing.getAxis()))
+                        .relative(IrisHatch.up(facing.getAxis()));
+                var center = DockingInterfaceBlock.switchFunction(input, target);
+                assertEquals((size - 2) * (size - 2), center.size());
+                assertTrue(center.values().stream().allMatch(DockingInterfaceBlock::isHatch));
+                var rim = new LinkedHashMap<>(input);
+                center.keySet().forEach(rim::remove);
+                var reference = HullRegion.capture(rim, BlockPos.ZERO).summary().dockingPorts();
+                assertTrue(reference.getFirst().hollow());
+                input.putAll(center);
+                for (var mode : List.of(Mode.CLOSED, Mode.OPEN)) {
+                    center.keySet().forEach(cell -> input.put(cell, input.get(cell).setValue(DockingInterfaceBlock.MODE, mode)));
+                    assertEquals(size - 2, IrisHatch.layout(input::get, target, input.get(target)).size());
+                    for (var shape : List.of(Shape.ROUNDED, Shape.SMOOTH, Shape.SQUARE)) {
+                        input.putAll(ConnectedHullBlock.shaped(input, input.get(target)));
+                        assertEquals(shape, input.get(target).getValue(DockingInterfaceBlock.PROFILE));
+                        assertEquals(mode, input.get(target).getValue(DockingInterfaceBlock.MODE));
+                        assertEquals(reference, HullRegion.capture(input, BlockPos.ZERO).summary().dockingPorts());
+                        var profiles = DockingInterfaceBlock.profiles(input);
+                        assertEquals(shape == Shape.SMOOTH ? rim.keySet() : Set.of(), profiles.keySet());
+                        assertTrue(profiles.values().stream().allMatch(DockingInterfaceBlock.Piece::hollow));
+                    }
+                }
+                input.putAll(DockingInterfaceBlock.switchFunction(input, target));
+                assertEquals(filledPort(facing, size), input);
+            }
+        }
+    }
+
+    @Test
+    public void standaloneDoorCanUseTheWholeSquareWithoutCreatingAPort() {
+        for (int size = 1; size <= 3; ++size) {
+            var cells = filledPort(Direction.WEST, size);
+            var hatch = DockingInterfaceBlock.switchFunction(cells, BlockPos.ZERO);
+            assertEquals(cells.size(), hatch.size());
+            var summary = HullRegion.capture(hatch, BlockPos.ZERO).summary();
+            assertTrue(summary.dockingPorts().isEmpty());
+            assertFalse(summary.types().contains(PartType.SEPARATOR));
+            assertEquals(size, IrisHatch.layout(hatch::get, BlockPos.ZERO, hatch.get(BlockPos.ZERO)).size());
+            assertEquals(cells, DockingInterfaceBlock.switchFunction(hatch, BlockPos.ZERO));
+        }
+    }
+
+    @Test
+    public void singleCellSwitchKeepsPaintFacingAndProfileAndGroupFinishesTheDoor() {
+        var cells = filledPort(Direction.DOWN, 5);
+        var target = new BlockPos(2, 0, 2);
+        var port = cells.get(target).setValue(ConnectedHullBlock.COLOR, DyeColor.BLUE)
+                .setValue(DockingInterfaceBlock.PROFILE, Shape.ROUNDED);
+        var single = DockingInterfaceBlock.switchFunction(Map.of(target, port), target);
+        assertEquals(Map.of(target, port.setValue(DockingInterfaceBlock.MODE, Mode.CLOSED)), single);
+        cells.putAll(single);
+        var rest = DockingInterfaceBlock.switchFunction(cells, target.east());
+        assertEquals(8, rest.size());
+        assertFalse(rest.containsKey(target));
+        cells.putAll(rest);
+        assertEquals(3, IrisHatch.layout(cells::get, target, cells.get(target)).size());
+        assertEquals(port, DockingInterfaceBlock.switchFunction(cells, target).get(target));
+    }
+
+    @Test
+    public void closedDoorsDockAndRetainIndependentStatesWhenSaved() {
+        var primary = doorShip(Direction.EAST, Mode.CLOSED);
+        var incoming = doorShip(Direction.NORTH, Mode.CLOSED);
+        var first = ShipDocking.openPorts(primary, new BitSet(), Set.of()).getFirst();
+        var second = ShipDocking.openPorts(incoming, new BitSet(), Set.of()).getFirst();
+        var rotation = PartPose.align(Direction.UP, Direction.NORTH, Direction.UP, Direction.WEST);
+        var frame = ShipDocking.capture(first, second, new Quaterniond(PartPose.orientation(rotation)).normalize(),
+                Vec3.ZERO, Vec3.ZERO, new CaptureLimits(0.25, 0.5, 8), true);
+        assertNotNull(frame);
+        for (var mode : List.of(Mode.CLOSED, Mode.OPEN)) {
+            var merged = ShipDocking.merge(primary, doorShip(Direction.NORTH, mode), frame, first, second);
+            assertNotNull(merged);
+            var saved = ShipDesign.FLIGHT_CODEC.encodeStart(NbtOps.INSTANCE, merged).getOrThrow();
+            var loaded = ShipDesign.FLIGHT_CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+            assertEquals(merged, loaded);
+            var doors = new AssemblyHullEditor.Grid(loaded).blocks().values().stream()
+                    .filter(DockingInterfaceBlock::isHatch).toList();
+            assertEquals(8, doors.size());
+            assertEquals(mode == Mode.OPEN ? 4 : 0, doors.stream()
+                    .filter(state -> state.getValue(DockingInterfaceBlock.MODE) == Mode.OPEN).count());
+            assertEquals(2, ShipDocking.openPorts(loaded.withoutLinks(Set.of(0)), new BitSet(), Set.of()).size());
+        }
+    }
+
+    private static ShipDesign doorShip(Direction facing, Mode mode) {
+        var cells = filledPort(facing, 4);
+        var center = BlockPos.ZERO.relative(IrisHatch.right(facing.getAxis())).relative(IrisHatch.up(facing.getAxis()));
+        DockingInterfaceBlock.switchFunction(cells, center).forEach((pos, state) ->
+                cells.put(pos, state.setValue(DockingInterfaceBlock.MODE, mode)));
+        var hull = HullRegion.capture(cells, BlockPos.ZERO);
+        return new ShipDesign(List.of(ShipDesign.Node.hull(hull, BlockPos.ZERO)), List.of(), 1);
+    }
+
+    private static Map<BlockPos, BlockState> filledPort(Direction facing, int size) {
+        var input = new LinkedHashMap<BlockPos, BlockState>();
+        for (int i = 0; i < size; ++i) {
+            for (int j = 0; j < size; ++j) {
+                var pos = BlockPos.ZERO.relative(IrisHatch.right(facing.getAxis()), i)
+                        .relative(IrisHatch.up(facing.getAxis()), j);
+                input.put(pos, dockingMarker.setValue(BlockStateProperties.FACING, facing));
+            }
+        }
+        return input;
+    }
+
+    @Test
+    public void incompleteOrMixedProfilesHaveNoContinuousShell() {
+        var smooth = dockingMarker.setValue(DockingInterfaceBlock.PROFILE, Shape.SMOOTH);
+        var tiles = new LinkedHashMap<BlockPos, BlockState>();
+        tiles.put(BlockPos.ZERO, smooth);
+        tiles.put(BlockPos.ZERO.east(), smooth);
+        tiles.put(BlockPos.ZERO.south(), smooth);
+        assertTrue(DockingInterfaceBlock.profiles(tiles).isEmpty());
+        tiles.put(BlockPos.ZERO.south().east(), dockingMarker);
+        assertTrue(DockingInterfaceBlock.profiles(tiles).isEmpty());
     }
 
     private static ShipDesign ringShip(Direction normal, int size) {

@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.orbit;
 
 import com.mojang.brigadier.arguments.DoubleArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -37,9 +38,19 @@ final class ShipOrbitCommands {
                 .requires(source -> source.hasPermission(2) || source.getEntity() instanceof ServerPlayer player
                         && source.getServer().isSingleplayerOwner(player.getGameProfile()))
                 .executes(context -> showSystem(context.getSource())));
+        var joint = Commands.literal("joint").then(shipArgument(false)
+                .then(Commands.argument("number", IntegerArgumentType.integer(1))
+                        .then(Commands.literal("spin").then(Commands.argument("rpm", DoubleArgumentType.doubleArg())
+                                .executes(context -> joint(context, "spin", number(context, "rpm")))))
+                        .then(Commands.literal("stop").executes(context -> joint(context, "stop", 0)))
+                        .then(Commands.argument("target", DoubleArgumentType.doubleArg())
+                                .executes(context -> joint(context, "target", number(context, "target"))))));
+        boolean physics = ModList.get().isLoaded("sable");
+        if (!physics) joint.executes(ShipOrbitCommands::missingPhysics);
         var ships = Commands.literal("bsp_ship").requires(source -> source.hasPermission(2))
+                .then(joint)
                 .then(Commands.literal("remove").then(shipArgument(true).executes(ShipOrbitCommands::remove)));
-        if (!ModList.get().isLoaded("sable")) {
+        if (!physics) {
             event.getDispatcher().register(ships);
             return;
         }
@@ -67,15 +78,19 @@ final class ShipOrbitCommands {
     private static int showSystem(CommandSourceStack source) {
         var data = OrbitalSavedData.get(source.getServer());
         var profile = data.starSystem();
-        var orbit = profile.moonOrbit();
         source.sendSuccess(() -> Component.translatable("orbit.blockspaceprogram.star_system.profile",
                 profile.spacing().id(), profile.shape().id(), Long.toString(profile.seed())), false);
+        var moon = data.system().findBody(OrbitalSystem.MOON);
+        if (moon == null || moon.orbit() == null) {
+            return 1;
+        }
+        var orbit = moon.orbit().elements();
         source.sendSuccess(() -> Component.translatable("orbit.blockspaceprogram.star_system.elements",
                 orbit.semiMajorAxis(), orbit.semiLatusRectum(), orbit.eccentricity(), orbit.inclination(),
                 orbit.longitudeOfAscendingNode(), orbit.argumentOfPeriapsis(), orbit.meanAnomalyAtEpoch(),
                 orbit.epochSeconds()), false);
         source.sendSuccess(() -> Component.translatable("orbit.blockspaceprogram.star_system.transfer",
-                String.format(Locale.ROOT, "%.2f", profile.hohmannSeconds(data.system()) / 60)), false);
+                String.format(Locale.ROOT, "%.2f", StarSystem.hohmannSeconds(data.system(), moon.orbit()) / 60)), false);
         return 1;
     }
 
@@ -88,6 +103,27 @@ final class ShipOrbitCommands {
             return SharedSuggestionProvider.suggest(Stream.concat(physical.stream().map(Entity::getUUID),
                     orbital.stream().map(OrbitingShip::id)).map(UUID::toString), builder);
         });
+    }
+
+    private static int missingPhysics(CommandContext<CommandSourceStack> context) {
+        context.getSource().sendFailure(Component.translatable("assembly.blockspaceprogram.joint_needs_sable"));
+        return 0;
+    }
+
+    private static int joint(CommandContext<CommandSourceStack> context, String mode, double value) {
+        if (!ModList.get().isLoaded("sable")) return missingPhysics(context);
+        var source = context.getSource();
+        var id = UuidArgument.getUuid(context, "ship");
+        int number = IntegerArgumentType.getInteger(context, "number");
+        for (var level : source.getServer().getAllLevels()) {
+            if (level.getEntity(id) instanceof AssembledShipEntity ship && ship.activeFlight() != null
+                    && ship.activeFlight().commandJoint(number, mode, value)) {
+                source.sendSuccess(() -> Component.translatable("assembly.blockspaceprogram.joint_started", number), true);
+                return 1;
+            }
+        }
+        source.sendFailure(Component.translatable("assembly.blockspaceprogram.joint_rejected", number));
+        return 0;
     }
 
     private static int remove(CommandContext<CommandSourceStack> context) {

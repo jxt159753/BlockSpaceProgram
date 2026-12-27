@@ -1,0 +1,25 @@
+{
+  "sea_level": 63,
+  "radius": 45000,
+  "surface_gravity": 7.2,
+  "sea_level_density": 2.0,
+  "atmosphere_top": 6000,
+  "scale_height": 1400,
+  "orbit_handoff": {
+    "ascent_altitude": 8000,
+    "descent_altitude": 7000
+  },
+  "appearance": {
+    "cloud_opacity": 0.32,
+    "water_glint_strength": 0,
+    "moon_surface": {
+      "highland_color": [0.99, 0.61, 0.19],
+      "mare_color": [0.46, 0.13, 0.045]
+    },
+    "atmosphere": {
+      "extinction": [0.14, 0.077, 0.04],
+      "limb_day_color": [0.99, 0.46, 0.1],
+      "limb_twilight_color": [0.78, 0.11, 0.06]
+    }
+  }
+}

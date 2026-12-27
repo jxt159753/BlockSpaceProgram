@@ -7,9 +7,15 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
+import io.github.jxt159753.blockspaceprogram.part.DockingInterfaceBlock;
+import io.github.jxt159753.blockspaceprogram.part.HeatShieldBlock;
 import io.github.jxt159753.blockspaceprogram.part.HullBlock;
+import io.github.jxt159753.blockspaceprogram.part.JointBlock;
+import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
+import io.github.jxt159753.blockspaceprogram.part.NoseConeLayout;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
+import io.github.jxt159753.blockspaceprogram.part.ShellMarkerBlock;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
@@ -21,6 +27,7 @@ import java.util.Arrays;
 import java.util.BitSet;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +45,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -49,7 +57,96 @@ public final class AssemblyHullEditor {
 
     private AssemblyHullEditor() {}
 
-    public enum Operation { PLACE, REPLACE, REMOVE, ROTATE, SHAPE, PAINT, EXTRUDE }
+    /**
+     * A live edit cannot move the origin, renumber nodes, or regenerate joins as a table edit can.
+     * Reuse the table capture on just that region, preserving every other node and its stage numbers.
+     * Both the authority and the delta receiver use positions relative to the edited node.
+     */
+    static @Nullable ShipDesign editFlightNode(ShipDesign design, int index, Map<BlockPos, BlockState> changes) {
+        var before = design.nodes().get(index);
+        var structure = HashMap.<BlockPos, BlockState>newHashMap(before.hull().size() + changes.size());
+        before.hull().forEachBlock(structure::put);
+        var markers = markerFits(structure);
+        boolean removing = false;
+        for (var entry : changes.entrySet()) {
+            if (entry.getValue().isAir()) {
+                if (structure.remove(entry.getKey()) == null) return null;
+                removing = true;
+            } else if (structure.putIfAbsent(entry.getKey(), entry.getValue()) != null) {
+                return null;
+            }
+        }
+        if (structure.isEmpty() || !markers.isEmpty() && !markers.equals(markerFits(structure))
+                || intersectsShell(design, before.hullOrigin(), changes)) return null;
+        // Existing separator or joint markers can create new cut planes even when the edit is ordinary stone.
+        if (structure.values().stream().anyMatch(state -> HullAssembly.cutNormal(state) != null)) {
+            var partition = HullAssembly.split(structure);
+            if (partition.regions().size() != 1 || partition.jointProblem() != null) return null;
+        } else if (removing) {
+            var cells = HashSet.<OrbitalEditRules.Cell>newHashSet(structure.size());
+            structure.keySet().forEach(pos -> cells.add(new OrbitalEditRules.Cell(pos.getX(), pos.getY(), pos.getZ())));
+            if (!OrbitalEditRules.connected(cells)) return null;
+        }
+
+        var diagnostics = new ArrayList<AssemblyDiagnostic>();
+        HullRegion hull;
+        try {
+            hull = HullRegion.capture(structure, BlockPos.ZERO, Vec3.atCenterOf(before.hull().firstBlock()), diagnostics);
+        } catch (ModularEngines.SharedNozzle | ModularEngines.InvalidChamberSquare | IllegalStateException error) {
+            return null;
+        }
+        if (AssemblyDiagnostic.firstError(diagnostics) != null) return null;
+        var updated = design.replaceHull(index, before.withHull(hull));
+        if (!updated.isValidLayout() || design.hasCommandNode() && !updated.hasCommandNode()
+                || !MarkerShellAssembly.obstructionDiagnostics(updated).isEmpty()) return null;
+        return updated;
+    }
+
+    // A marker's support is an ordinary block. Refitting to a different axis or diameter would
+    // also edit its separate shell node, which is outside the scope of this batch.
+    private static Map<BlockPos, NoseConeLayout.Fit> markerFits(Map<BlockPos, BlockState> blocks) {
+        var markers = new HashSet<BlockPos>();
+        blocks.forEach((pos, state) -> {
+            if (ShellMarkerBlock.isMarker(state)) markers.add(pos);
+        });
+        if (markers.isEmpty()) return Map.of();
+        var fits = new HashMap<BlockPos, NoseConeLayout.Fit>();
+        MarkerShellAssembly.fit(blocks, markers, HullAssembly.markerCuts(blocks))
+                .forEach((pos, match) -> fits.put(pos, match.fit()));
+        return fits;
+    }
+
+    /** Hollow shells have no Sable cells. Test each added cube in the shell's own frame. */
+    private static boolean intersectsShell(ShipDesign design, BlockPos origin, Map<BlockPos, BlockState> changes) {
+        for (var node : design.nodes()) {
+            var shell = node.shell();
+            if (shell == null || shell.kind() != ShellMaterial.Kind.INTERSTAGE && shell.kind() != ShellMaterial.Kind.FAIRING) {
+                continue;
+            }
+            var profile = shell.geometry();
+            var bounds = node.bounds();
+            for (var entry : changes.entrySet()) {
+                var pos = origin.offset(entry.getKey());
+                if (entry.getValue().isAir() || !bounds.intersects(new AABB(pos))) continue;
+                var center = node.pose().localPoint(Vec3.atCenterOf(pos));
+                var rings = profile.rings();
+                double low = Math.max(center.y - 0.5, rings.getFirst().y());
+                double high = Math.min(center.y + 0.5, rings.getLast().y());
+                if (low >= high) continue;
+                double bottom = profile.radiusAt(low), top = profile.radiusAt(high);
+                double min = Math.min(bottom, top), max = Math.max(bottom, top);
+                for (var ring : rings) {
+                    if (ring.y() < low || ring.y() > high) continue;
+                    min = Math.min(min, ring.radius());
+                    max = Math.max(max, ring.radius());
+                }
+                if (OrbitalEditRules.intersectsWall(center.x, center.z, min, max)) return true;
+            }
+        }
+        return false;
+    }
+
+    public enum Operation { PLACE, REPLACE, REMOVE, ROTATE, SHAPE, PAINT, EXTRUDE, FUNCTION }
 
     public record Request(Operation operation, BlockPos target, Direction face, Direction direction,
                           Scope scope, DyeColor color, int symmetry) {}
@@ -103,7 +200,7 @@ public final class AssemblyHullEditor {
                     var result = ShipWrenchRotation.plan(blocks, target, state, request.scope(), limit, request.direction());
                     yield new Plan(result.changes(), result.error());
                 }
-                case SHAPE, PAINT -> appearance(request, state, limit);
+                case SHAPE, PAINT, FUNCTION -> editSelection(request, state, limit);
                 case EXTRUDE -> {
                     if (state == null) {
                         yield Plan.rejected("hull_edit_target");
@@ -172,6 +269,10 @@ public final class AssemblyHullEditor {
                 }
                 if (position.distanceToSqr(Vec3.atCenterOf(copy)) > 1e-10) {
                     error = message("hull_edit_symmetry_grid");
+                } else if (state.getBlock() instanceof HeatShieldBlock
+                        && (request.face() != Direction.DOWN
+                        || !ShellMarkerBlock.canAttachTo(EmptyBlockGetter.INSTANCE, copy.above(), blocks.get(copy.above())))) {
+                    error = Component.translatable("heat_shields.blockspaceprogram.no_support");
                 } else if (previous != null || (replace ? collision.contains(copy) : occupied(copy))) {
                     error = message("hull_edit_occupied");
                 } else if (!empty && !blocks.containsKey(replace ? copy : copy.relative(spin.rotate(request.face()).getOpposite()))) {
@@ -184,10 +285,13 @@ public final class AssemblyHullEditor {
             return new Plan(candidates, error);
         }
 
-        private Plan appearance(Request request, @Nullable BlockState state, int limit) {
+        private Plan editSelection(Request request, @Nullable BlockState state, int limit) {
+            if (request.operation() == Operation.FUNCTION && (state == null || !(state.getBlock() instanceof DockingInterfaceBlock))) {
+                return Plan.rejected("hull_edit_function");
+            }
             boolean shape = request.operation() == Operation.SHAPE;
             if (state == null || !(state.getBlock() instanceof ConnectedHullBlock)
-                    && !(shape ? state.hasProperty(NoseConeBlock.STYLE) : NoseConeBlock.isVisible(state))) {
+                    && !(shape ? state.hasProperty(NoseConeBlock.STYLE) : NoseConeBlock.isVisibleNose(state))) {
                 return Plan.rejected("hull_edit_appearance");
             }
             var target = request.target();
@@ -196,6 +300,9 @@ public final class AssemblyHullEditor {
                     : new ConnectedHullBlock.Selection(Map.of(target, state), null);
             if (selected.error() != null) {
                 return new Plan(Map.of(), selected.error());
+            }
+            if (request.operation() == Operation.FUNCTION) {
+                return new Plan(DockingInterfaceBlock.switchFunction(selected.blocks(), target), null);
             }
             var changed = shape ? ConnectedHullBlock.shaped(selected.blocks(), state)
                     : ConnectedHullBlock.painted(selected.blocks(), request.color());
@@ -277,8 +384,8 @@ public final class AssemblyHullEditor {
         Set<BlockPos> insertionCollisionCells() {
             if (insertionCollisions == null) {
                 insertionCollisions = new HashSet<>(collision);
-                design.nodes().stream().filter(NoseConeAssembly::isNose)
-                        .forEach(node -> insertionCollisions.addAll(NoseConeAssembly.cells(node)));
+                design.nodes().stream().filter(MarkerShellAssembly::hasCells)
+                        .forEach(node -> insertionCollisions.addAll(MarkerShellAssembly.cells(node)));
             }
             return insertionCollisions;
         }
@@ -426,23 +533,11 @@ public final class AssemblyHullEditor {
         if (blocks.size() > limit) {
             return Result.rejected(settings, message("hull_too_large", limit));
         }
-        var collisions = new HashSet<BlockPos>();
-        for (var part : parts.design().nodes()) {
-            collisions.addAll(ShipCollisionLayout.rasterize(part.part(), part.pose().origin(), part.pose().rotation()).keySet());
-        }
-        var layout = HullAssembly.build(blocks, BlockPos.ZERO, Vec3.atCenterOf(settings.anchor()), parts, settings.seams(),
-                DimensionType.Y_SIZE, ShipDesign.MAX_ASSEMBLY_NODES, false, faceConnected,
-                (marker, shell, cells, blocked) -> {
-                    for (var pos : cells) {
-                        if (collisions.contains(pos) || !pos.equals(marker) && blocks.containsKey(pos)) {
-                            blocked.add(pos);
-                        }
-                    }
-                });
+        var layout = buildLayout(blocks, Vec3.atCenterOf(settings.anchor()), parts, settings.seams(), false, faceConnected);
         if (layout.design() == null) {
             return Result.rejected(settings, layout.diagnostics());
         }
-        var staged = retainStages(sources, layout.design(), stages, incomingStages);
+        var staged = retainStages(sources, layout.design(), blocks, stages, incomingStages);
         var disabled = new HashSet<BlockPos>();
         for (var option : layout.interstages()) {
             var link = staged.links().get(option.link());
@@ -457,7 +552,7 @@ public final class AssemblyHullEditor {
             return Result.rejected(settings, message("hull_node_limit", ShipDesign.MAX_ASSEMBLY_NODES));
         }
         var applied = new Settings(settings.anchor(), layout.seams(), disabled);
-        var design = layout.error() == null ? preview.design() : NoseConeAssembly.withUnsupportedPreviews(preview.design(), blocks);
+        var design = layout.error() == null ? preview.design() : MarkerShellAssembly.withUnsupportedPreviews(preview.design(), blocks);
         return new Result(design, applied, layout.interstages(), layout.diagnostics());
     }
 
@@ -505,6 +600,29 @@ public final class AssemblyHullEditor {
             }
         }
         blocks.keySet().retainAll(connected);
+    }
+
+    static HullAssembly.AttachedParts stackParts(Grid lower, PartPose lowerFrame, Grid upper, PartPose upperFrame,
+            Map<BlockPos, BlockState> blocks) {
+        return attachedParts(List.of(new StageSource(lower, lowerFrame, 0), new StageSource(upper, upperFrame, 0)), blocks, null);
+    }
+
+    static HullAssembly.Layout buildLayout(Map<BlockPos, BlockState> blocks, Vec3 selection,
+            HullAssembly.AttachedParts parts, Map<BlockPos, Axis> seams, boolean requireCommand, boolean faceConnected) {
+        var collisions = new HashSet<BlockPos>();
+        for (var part : parts.design().nodes()) {
+            collisions.addAll(ShipCollisionLayout.rasterize(part.part(), part.pose().origin(), part.pose().rotation()).keySet());
+        }
+        return HullAssembly.build(blocks, BlockPos.ZERO, selection, parts, seams,
+                DimensionType.Y_SIZE, requireCommand ? ShipDesign.MAX_HULL_NODES : ShipDesign.MAX_ASSEMBLY_NODES,
+                requireCommand, faceConnected,
+                (marker, shell, cells, blocked) -> {
+                    for (var pos : cells) {
+                        if (collisions.contains(pos) || !pos.equals(marker) && blocks.containsKey(pos)) {
+                            blocked.add(pos);
+                        }
+                    }
+                });
     }
 
     private record StageSource(Grid grid, PartPose frame, int stageOffset) {}
@@ -585,7 +703,8 @@ public final class AssemblyHullEditor {
         }
     }
 
-    private static ShipDesign retainStages(List<StageSource> sources, ShipDesign rebuilt, int stageCount, int incomingStages) {
+    private static ShipDesign retainStages(List<StageSource> sources, ShipDesign rebuilt, Map<BlockPos, BlockState> blocks,
+            int stageCount, int incomingStages) {
         var current = sources.getFirst().grid();
         var owners = sources.size() == 1 ? current.owners : new Long2IntOpenHashMap(current.owners);
         owners.defaultReturnValue(-1);
@@ -595,6 +714,7 @@ public final class AssemblyHullEditor {
         var cutStages = new ArrayList<Integer>();
         var connections = new HashMap<PartConnection, Integer>();
         var envelopes = new HashMap<BlockPos, Integer>();
+        var jointSettings = new HashMap<BlockPos, PreviousJoint>();
         for (var source : sources) {
             var old = source.grid().design;
             var frame = source.frame();
@@ -610,6 +730,16 @@ public final class AssemblyHullEditor {
                 oldFrames.add(frame);
             }
             for (var link : old.links()) {
+                if (link.joint() != null) {
+                    var joint = link.joint();
+                    var transformed = joint.in(frame);
+                    var output = JointBlock.output(source.grid().blocks().get(joint.blocks().getFirst()));
+                    for (int i = 0; i < joint.blocks().size(); i++) {
+                        boolean onBase = JointBlock.output(source.grid().blocks().get(joint.blocks().get(i))) == output;
+                        jointSettings.put(transformed.blocks().get(i), new PreviousJoint(transformed, onBase));
+                    }
+                    continue;
+                }
                 if (link.separationStage() < 0) {
                     continue;
                 }
@@ -635,6 +765,11 @@ public final class AssemblyHullEditor {
             int previous = overlappingNode(owners, oldNodes, node);
             if (previous >= 0) {
                 var source = oldNodes.get(previous);
+                if (node.isCommandNode()) {
+                    var cell = node.commandCell();
+                    int command = cell == null ? previous : owners.get(cell.asLong());
+                    if (command >= 0) node = node.withRecovery(oldNodes.get(command).recovery());
+                }
                 node = node.withStages(node.engineStage() >= 0 && source.engineStage() >= 0 ? source.engineStage() : node.engineStage(),
                         node.parachuteStage() >= 0 && source.parachuteStage() >= 0 ? source.parachuteStage() : node.parachuteStage());
             }
@@ -644,6 +779,10 @@ public final class AssemblyHullEditor {
         var junctionFaces = new HashMap<Integer, Set<CutFace>>();
         var junctionStages = new HashMap<CutFace, Integer>();
         for (var link : rebuilt.links()) {
+            if (link.joint() != null) {
+                links.add(retainJointSettings(link, blocks, jointSettings));
+                continue;
+            }
             var origin = rebuilt.nodes().get(link.first().node()).hullOrigin();
             var matches = new Int2IntOpenHashMap();
             int match = -1;
@@ -696,6 +835,37 @@ public final class AssemblyHullEditor {
         }
         return new ShipDesign(nodes, links, staged.stageCount());
     }
+
+    private static Link retainJointSettings(Link link, Map<BlockPos, BlockState> blocks, Map<BlockPos, PreviousJoint> previous) {
+        var joint = link.joint();
+        var counts = new IdentityHashMap<ShipJoint, Integer>();
+        PreviousJoint best = null;
+        BlockPos matchingBlock = null;
+        int overlap = 0;
+        for (var block : joint.blocks()) {
+            var match = previous.get(block);
+            if (match != null) {
+                int count = counts.merge(match.joint(), 1, Integer::sum);
+                if (count > overlap) {
+                    best = match;
+                    matchingBlock = block;
+                    overlap = count;
+                }
+            }
+        }
+        if (best == null) {
+            return link;
+        }
+        var old = best.joint();
+        var output = JointBlock.output(blocks.get(joint.blocks().getFirst()));
+        boolean sameBaseSide = best.onBase() == (JointBlock.output(blocks.get(matchingBlock)) == output);
+        boolean sameGeometry = overlap == old.blocks().size() && overlap == joint.blocks().size()
+                && joint.axis().getAxis() == old.axis().getAxis() && joint.origin().equals(old.origin());
+        boolean carriage = blocks.get(matchingBlock).getBlock() instanceof JointBlock.Carriage;
+        return link.withJoint(joint.withSettingsFrom(old, sameBaseSide, sameGeometry, carriage));
+    }
+
+    private record PreviousJoint(ShipJoint joint, boolean onBase) {}
 
     private static int overlappingNode(Long2IntOpenHashMap owners, List<Node> oldNodes, Node node) {
         if (node.hull() != null) {

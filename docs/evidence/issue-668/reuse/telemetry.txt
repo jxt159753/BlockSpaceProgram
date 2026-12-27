@@ -1,0 +1,123 @@
+QA_20 DESIGN lower=2721.0 blocks=63 cap=1100 dv=546.1773890459586 engines=4 legs=4 wheel=500.0 plan=RecoveryPlan[target=HOME, reserveKg=650] valid=true
+QA_65 STOCK mb=5400
+QA_100 PAD launch=BlockPos{x=0, y=63, z=0} id=94eeeabc remaining=0.0
+QA_120 SUPPLY 50.00000000000001 tank=5350
+QA_180 SUPPLY 199.99999999999991 tank=5200
+QA_190 SHOT launch-pad
+QA_240 SUPPLY 350.00000000000045 tank=5050
+QA_300 SUPPLY 500.0000000000013 tank=4900
+QA_360 SUPPLY 650.0000000000018 tank=4750
+QA_420 SUPPLY 799.9999999999985 tank=4600
+QA_480 SUPPLY 949.9999999999951 tank=4450
+QA_540 SUPPLY 1099.9999999999918 tank=4300
+QA_600 SUPPLY 1249.999999999991 tank=4150
+QA_660 SUPPLY 1399.9999999999932 tank=4000
+QA_660 FULL fuel=1399.9999999999932 tank=4000
+QA_675 BOARD true
+QA_750 LAUNCH 1399.9999999999932
+QA_756 CAPTION 94eeeabc liftoff
+QA_845 SHOT white-line
+QA_882 SEPARATE (0.4999307916067788, 562.1479178953985, 0.49996463214904213) v=(-2.5219489543815143E-5, 127.87037658691406, -2.47949174081441E-5) fuel=949.365817659805 pilot=true
+QA_882 CAPTION 0f5e4a5e recovery_separate
+QA_882 EVENT 94eeeabc STAGE_CHANGED stage=1 children=[0f5e4a5e]
+QA_883 LOWER separate h=503.52 vz=-0.000 vy=128.213 off=0.00 u=0.000 fuel=646.04 landed=false loaded=true players=1 damaged={}
+QA_900 LOWER separate h=602.12 vz=-0.000 vy=104.995 off=0.00 u=0.000 fuel=646.04 landed=false loaded=true players=1 damaged={}
+QA_906 CAPTION 0f5e4a5e max_q
+QA_920 LOWER separate h=696.25 vz=-0.000 vy=84.490 off=0.00 u=0.000 fuel=646.04 landed=false loaded=true players=1 damaged={}
+QA_922 CAPTION 0f5e4a5e recovery_coast
+QA_927 SHOT separated
+QA_940 LOWER coast h=772.35 vz=-0.000 vy=68.407 off=0.00 u=0.000 fuel=646.04 landed=false loaded=true players=1 damaged={}
+QA_960 LOWER coast h=833.81 vz=-0.000 vy=54.908 off=0.00 u=0.000 fuel=646.04 landed=false loaded=true players=1 damaged={}
+QA_973 CAPTION 94eeeabc max_q
+QA_980 LOWER coast h=882.65 vz=-0.000 vy=43.022 off=0.00 u=0.000 fuel=646.04 landed=false loaded=true players=1 damaged={}
+QA_1000 LOWER coast h=920.17 vz=-0.000 vy=32.175 off=0.00 u=0.000 fuel=646.04 landed=false loaded=true players=1 damaged={}
+QA_1020 LOWER coast h=947.21 vz=-0.000 vy=21.998 off=0.00 u=0.000 fuel=646.04 landed=false loaded=true players=1 damaged={}
+QA_1040 LOWER coast h=964.31 vz=-0.000 vy=12.235 off=0.00 u=0.000 fuel=646.04 landed=false loaded=true players=1 damaged={}
+QA_1060 LOWER coast h=971.78 vz=-0.000 vy=2.688 off=0.00 u=0.000 fuel=646.04 landed=false loaded=true players=1 damaged={}
+QA_1069 CAPTION 94eeeabc karman_line
+QA_1080 LOWER coast h=969.73 vz=-0.000 vy=-6.793 off=0.00 u=0.000 fuel=646.04 landed=false loaded=true players=1 damaged={}
+QA_1100 LOWER coast h=958.25 vz=-0.000 vy=-16.161 off=0.00 u=0.000 fuel=646.04 landed=false loaded=true players=1 damaged={}
+QA_1120 LOWER coast h=937.57 vz=-0.000 vy=-25.136 off=0.00 u=0.000 fuel=646.04 landed=false loaded=true players=1 damaged={}
+QA_1140 LOWER coast h=908.23 vz=-0.000 vy=-33.491 off=0.00 u=0.000 fuel=646.04 landed=false loaded=true players=1 damaged={}
+QA_1144 CAPTION 94eeeabc left_atmosphere
+QA_1160 LOWER coast h=870.90 vz=-0.000 vy=-41.082 off=0.00 u=0.000 fuel=646.04 landed=false loaded=true players=1 damaged={}
+QA_1180 LOWER coast h=826.45 vz=-0.000 vy=-47.762 off=0.00 u=0.000 fuel=646.04 landed=false loaded=true players=1 damaged={}
+QA_1200 LOWER coast h=775.83 vz=-0.000 vy=-53.423 off=0.00 u=0.000 fuel=646.04 landed=false loaded=true players=1 damaged={}
+QA_1220 LOWER coast h=720.09 vz=-0.000 vy=-58.007 off=0.00 u=0.000 fuel=646.04 landed=false loaded=true players=1 damaged={}
+QA_1240 LOWER coast h=660.33 vz=-0.000 vy=-61.507 off=0.00 u=0.000 fuel=646.04 landed=false loaded=true players=1 damaged={}
+QA_1260 LOWER coast h=597.61 vz=-0.000 vy=-63.968 off=0.00 u=0.000 fuel=646.04 landed=false loaded=true players=1 damaged={}
+QA_1280 LOWER coast h=532.93 vz=-0.000 vy=-65.471 off=0.00 u=0.000 fuel=646.04 landed=false loaded=true players=1 damaged={}
+QA_1300 LOWER coast h=467.18 vz=-0.000 vy=-66.139 off=0.00 u=0.000 fuel=646.04 landed=false loaded=true players=1 damaged={}
+QA_1320 LOWER coast h=401.14 vz=-0.000 vy=-66.106 off=0.00 u=0.000 fuel=646.04 landed=false loaded=true players=1 damaged={}
+QA_1324 CAPTION 0f5e4a5e recovery_land
+QA_1325 HANDOFF id=94eeeabc h=6008.651850712282 player=ResourceKey[minecraft:dimension / blockspaceprogram:orbital_space] seat=true inHome=0 stage=1 pe=-51605.349125919194 ap=9014.07740872653
+QA_1340 LOWER land h=336.59 vz=0.000 vy=-62.272 off=0.00 u=0.121 fuel=640.97 landed=false loaded=true players=0 damaged={}
+QA_1360 LOWER land h=277.36 vz=0.000 vy=-56.584 off=0.00 u=0.147 fuel=631.86 landed=false loaded=true players=0 damaged={}
+QA_1380 LOWER land h=223.82 vz=0.000 vy=-50.869 off=0.00 u=0.172 fuel=621.00 landed=false loaded=true players=0 damaged={}
+QA_1400 LOWER land h=176.02 vz=0.000 vy=-45.131 off=0.00 u=0.198 fuel=608.36 landed=false loaded=true players=0 damaged={}
+QA_1420 LOWER land h=133.96 vz=0.000 vy=-39.363 off=0.00 u=0.223 fuel=593.93 landed=false loaded=true players=0 damaged={}
+QA_1440 LOWER land h=97.70 vz=0.000 vy=-33.554 off=0.00 u=0.247 fuel=577.76 landed=false loaded=true players=0 damaged={}
+QA_1460 LOWER land h=67.26 vz=0.000 vy=-27.696 off=0.00 u=0.268 fuel=559.97 landed=false loaded=true players=0 damaged={}
+QA_1480 LOWER land h=42.71 vz=0.000 vy=-21.781 off=0.00 u=0.287 fuel=540.75 landed=false loaded=true players=0 damaged={}
+QA_1500 LOWER land h=24.11 vz=0.000 vy=-15.805 off=0.00 u=0.302 fuel=520.32 landed=false loaded=true players=0 damaged={}
+QA_1520 LOWER land h=11.51 vz=0.000 vy=-9.775 off=0.00 u=0.312 fuel=499.01 landed=false loaded=true players=0 damaged={}
+QA_1540 LOWER land h=5.60 vz=0.000 vy=-3.037 off=0.00 u=0.270 fuel=476.21 landed=false loaded=true players=0 damaged={}
+QA_1560 LOWER land h=3.93 vz=0.000 vy=-1.017 off=0.00 u=0.216 fuel=459.88 landed=false loaded=true players=0 damaged={}
+QA_1566 CAPTION 0f5e4a5e landed
+QA_1566 EVENT 0f5e4a5e LANDED stage=1 children=[]
+QA_1566 CAPTION 0f5e4a5e recovery_settle
+QA_1580 LOWER settle h=3.33 vz=0.000 vy=-0.598 off=0.00 u=0.000 fuel=454.38 landed=true loaded=true players=0 damaged={}
+QA_1592 CAPTION 0f5e4a5e recovery_landed
+QA_1593 LOWER idle h=3.21 vz=-0.000 vy=-0.165 off=0.00 u=0.000 fuel=456.88 landed=true loaded=true players=0 damaged={}
+QA_1600 LOWER idle h=3.21 vz=-0.000 vy=-0.134 off=0.00 u=0.000 fuel=474.38 landed=true loaded=true players=0 damaged={}
+QA_1602 SHOT landed
+QA_1620 LOWER idle h=3.24 vz=-0.000 vy=-0.130 off=0.00 u=0.000 fuel=524.38 landed=true loaded=true players=0 damaged={}
+QA_1640 LOWER idle h=3.26 vz=-0.000 vy=-0.130 off=0.00 u=0.000 fuel=574.38 landed=true loaded=true players=0 damaged={}
+QA_1660 LOWER idle h=3.29 vz=-0.000 vy=-0.130 off=0.00 u=0.000 fuel=624.38 landed=true loaded=true players=0 damaged={}
+QA_1680 LOWER idle h=3.31 vz=-0.000 vy=-0.130 off=0.00 u=0.000 fuel=674.38 landed=true loaded=true players=0 damaged={}
+QA_1700 LOWER idle h=3.33 vz=-0.000 vy=-0.130 off=0.00 u=0.000 fuel=724.38 landed=true loaded=true players=0 damaged={}
+QA_1720 LOWER idle h=3.36 vz=-0.000 vy=-0.130 off=0.00 u=0.000 fuel=774.38 landed=true loaded=true players=0 damaged={}
+QA_1740 LOWER idle h=3.38 vz=-0.000 vy=-0.130 off=0.00 u=0.000 fuel=824.38 landed=true loaded=true players=0 damaged={}
+QA_1760 LOWER idle h=3.40 vz=-0.000 vy=-0.130 off=0.00 u=0.000 fuel=874.38 landed=true loaded=true players=0 damaged={}
+QA_1780 LOWER idle h=3.42 vz=-0.000 vy=-0.130 off=0.00 u=0.000 fuel=924.38 landed=true loaded=true players=0 damaged={}
+QA_1800 LOWER idle h=3.44 vz=-0.000 vy=-0.130 off=0.00 u=0.000 fuel=974.38 landed=true loaded=true players=0 damaged={}
+QA_1820 LOWER idle h=3.46 vz=-0.000 vy=-0.130 off=0.00 u=0.000 fuel=1024.38 landed=true loaded=true players=0 damaged={}
+QA_1840 LOWER idle h=3.48 vz=-0.000 vy=-0.130 off=0.00 u=0.000 fuel=1074.38 landed=true loaded=true players=0 damaged={}
+QA_1860 LOWER idle h=3.49 vz=-0.000 vy=-0.130 off=0.00 u=0.000 fuel=1100.00 landed=true loaded=true players=0 damaged={}
+QA_1880 LOWER idle h=3.49 vz=-0.000 vy=-0.130 off=0.00 u=0.000 fuel=1100.00 landed=true loaded=true players=0 damaged={}
+QA_1900 LOWER idle h=3.49 vz=-0.000 vy=-0.130 off=0.00 u=0.000 fuel=1100.00 landed=true loaded=true players=0 damaged={}
+QA_1920 LOWER idle h=3.49 vz=-0.000 vy=-0.130 off=0.00 u=0.000 fuel=1100.00 landed=true loaded=true players=0 damaged={}
+QA_1940 LOWER idle h=3.49 vz=-0.000 vy=-0.130 off=0.00 u=0.000 fuel=1100.00 landed=true loaded=true players=0 damaged={}
+QA_1958 CAPTION 94eeeabc orbit
+QA_1960 LOWER idle h=3.49 vz=-0.000 vy=-0.130 off=0.00 u=0.000 fuel=1100.00 landed=true loaded=true players=0 damaged={}
+QA_1962 ORBIT pe=6982.733990695793 ap=9537.032362461949 fuel=168.8049720119639 pilot=true
+QA_1980 LOWER idle h=3.49 vz=-0.000 vy=-0.130 off=0.00 u=0.000 fuel=1100.00 landed=true loaded=true players=0 damaged={}
+QA_2000 LOWER idle h=3.49 vz=-0.000 vy=-0.130 off=0.00 u=0.000 fuel=1100.00 landed=true loaded=true players=0 damaged={}
+QA_2017 SHOT in-orbit
+QA_2062 RETURN ok=true lower=0f5e4a5e
+QA_2075 RECOVERED fuel=1100.0 tank=3354 pos=(0.4999895393848419, 67.4857177734375, 0.4999864995479584) active=idle
+QA_2097 SHOT recovered
+QA_2100 RECOVERED fuel=1100.0 tank=3354 pos=(0.4999895393848419, 67.4857177734375, 0.4999864995479584) active=idle
+QA_2125 RECOVERED fuel=1100.0 tank=3354 pos=(0.4999895393848419, 67.4857177734375, 0.4999864995479584) active=idle
+QA_2150 RECOVERED fuel=1100.0 tank=3354 pos=(0.4999895393848419, 67.4857177734375, 0.4999864995479584) active=idle
+QA_2163 STACK result=CONSUME menu=AssemblyMenu fuel=1100.0 plan=RecoveryPlan[target=HOME, reserveKg=650]
+QA_2229 STACKED id=b6de083d pad=BlockPos{x=0, y=63, z=0} fuel=1102.5 plan=[RecoveryPlan[target=NONE, reserveKg=0], RecoveryPlan[target=HOME, reserveKg=650], RecoveryPlan[target=NONE, reserveKg=0]] stage=0 engine=[1, 0, -1]
+QA_2240 TOPPED 1130.0 remaining=3324
+QA_2260 TOPPED 1180.0 remaining=3274
+QA_2280 TOPPED 1230.0 remaining=3224
+QA_2300 TOPPED 1280.0 remaining=3174
+QA_2320 TOPPED 1330.0 remaining=3124
+QA_2340 TOPPED 1380.0 remaining=3074
+QA_2348 SHOT reassembled
+QA_2418 SHOT reboard
+QA_2468 SECOND fuel=1400.0 pad=BlockPos{x=0, y=63, z=0} boarded=true stock=3054
+QA_2468 SECOND h=4.486442565917969 vel=(0.0, 0.0, 0.0) fuel=1400.0 damage={}
+QA_2474 CAPTION b6de083d liftoff
+QA_2488 SECOND h=17.179845875033152 vel=(-1.1473705853859428E-5, 24.348175048828125, -3.2222826575889485E-6) fuel=1330.6445833548817 damage={}
+QA_2508 SECOND h=53.19225387967603 vel=(-1.0666944035619963E-5, 46.28313064575195, -2.7454805149318418E-6) fuel=1261.4665810878676 damage={}
+QA_2528 SECOND h=109.12822313417237 vel=(-9.082275937544182E-6, 64.17713165283203, -2.0929801394231617E-6) fuel=1192.6115353605142 damage={}
+QA_2543 SHOT relaunch
+QA_2548 SECOND h=180.85111869717878 vel=(-7.385076514765387E-6, 78.06825256347656, -1.402248244630755E-6) fuel=1124.1766429729448 damage={}
+QA_2568 SECOND h=264.8065276188641 vel=(-6.01550709689036E-6, 88.90727996826172, -9.371272540192876E-7) fuel=1056.2127111568361 damage={}
+QA_2581 REUSE_PASS
+QA_2581 FINAL state=recovery_landed offset=1.7078837045118678E-5 ticks=527 loaded=527/527 away=268/268 stage=882 orbit=1325 landed=1592 off=1962 ms=49.99630189753321 p95=52.2792 max=87.946 active=false

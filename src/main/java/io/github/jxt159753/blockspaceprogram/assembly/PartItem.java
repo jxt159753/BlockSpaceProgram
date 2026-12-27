@@ -60,6 +60,8 @@ public final class PartItem extends Item {
         if (!part.engines().isEmpty()) {
             var properties = part.properties();
             tooltip.add(Component.translatable("item.blockspaceprogram.part.thrust", properties.thrust()));
+            part.engines().stream().mapToDouble(engine -> engine.performance().gimbalDegrees()).distinct()
+                    .forEach(angle -> tooltip.add(PartTooltips.gimbal(angle)));
             tooltip.add(Component.translatable("item.blockspaceprogram.part.specific_impulse",
                     properties.vacuumSpecificImpulse(), properties.seaLevelSpecificImpulse() > 0
                             ? properties.seaLevelSpecificImpulse() : properties.vacuumSpecificImpulse()));

@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "blockspaceprogram:block/telescopic_strut"
+    },
+    "facing=east": {
+      "model": "blockspaceprogram:block/telescopic_strut",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "blockspaceprogram:block/telescopic_strut",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "blockspaceprogram:block/telescopic_strut",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "blockspaceprogram:block/telescopic_strut",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "blockspaceprogram:block/telescopic_strut",
+      "x": 90
+    }
+  }
+}

@@ -385,6 +385,7 @@ public final class ShipFlightClient {
     @SubscribeEvent
     public static void renderLandingEquipment(RenderLevelStageEvent event) {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES && ModList.get().isLoaded("sable")) {
+            LandingMarkers.render(event);
             SableParachuteRenderer.render(event);
             SableLandingLegRenderer.render(event);
             SableSolarPanelRenderer.renderDebris(event);
@@ -408,6 +409,7 @@ public final class ShipFlightClient {
                 && ModList.get().isLoaded("sable")) {
             SableParachuteRenderer.remove(ship);
             SableLandingLegRenderer.remove(ship);
+            SableGridFinRenderer.remove(ship);
             SableSolarPanelRenderer.remove(ship);
         }
     }
@@ -417,6 +419,7 @@ public final class ShipFlightClient {
         if (event.getLevel() instanceof ClientLevel level && ModList.get().isLoaded("sable")) {
             SableParachuteRenderer.clear();
             SableLandingLegRenderer.clear();
+            SableGridFinRenderer.clear();
             SableSolarPanelRenderer.clear();
             SableShipRendering.unloadLevel(level);
         }

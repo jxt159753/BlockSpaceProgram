@@ -1,0 +1,17 @@
+{
+  "name": "轴承",
+  "icon": "blockspaceprogram:bearing",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 43,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "把铜色转盘贴住活动段。转轴垂直于盘面。预览应有紫色活动段和带编号的箭头。$(br2)按 $(k:key.blockspaceprogram.ship_panel) 打开「机构」，先试 1 rpm 连续转动。核心可能反转。要对齐标记用「回零」。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:bearing",
+      "text": "$(l:mission_joints#arm)做伸缩臂$(/l)$(br)$(l:faq_systems#power)电机停转$(/l)$(br2)$(l:atlas/index#joints)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%BD%B4%E6%89%BF)维基 · 轴承$(/l)"
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
+import io.github.jxt159753.blockspaceprogram.part.DockingInterfaceBlock;
 import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import java.util.HashMap;
 import java.util.List;
@@ -33,6 +34,7 @@ final class PartBlockView implements BlockAndTintGetter, LightChunkGetter {
     private final Map<BlockPos, BlockState> states = new HashMap<>();
     private final LevelLightEngine lightEngine = new LevelLightEngine(this, false, false);
     private final List<HullBlock> blocks;
+    private Map<BlockPos, DockingInterfaceBlock.Piece> dockingPieces;
     private final int minY;
     private final int height;
 
@@ -46,6 +48,13 @@ final class PartBlockView implements BlockAndTintGetter, LightChunkGetter {
         this.height = height;
         blocks.forEach(block -> states.put(block.pos(), block.state()));
         neighbors.forEach(block -> states.put(block.pos(), block.state()));
+    }
+
+    DockingInterfaceBlock.Piece dockingPiece(BlockPos pos) {
+        if (dockingPieces == null) {
+            dockingPieces = DockingInterfaceBlock.profiles(states);
+        }
+        return dockingPieces.get(pos);
     }
 
     List<HullBlock> blocks() {

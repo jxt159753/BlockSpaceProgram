@@ -1,0 +1,10 @@
+{
+  "dimension": "bsp_materials:rime",
+  "base_gravity": [
+    0,
+    -3.5,
+    0
+  ],
+  "base_pressure": 0.12244897959183672,
+  "universal_drag": 0
+}

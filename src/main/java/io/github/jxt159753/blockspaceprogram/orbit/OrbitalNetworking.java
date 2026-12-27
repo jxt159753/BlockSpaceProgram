@@ -1,5 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.orbit;
 
+import com.mojang.logging.LogUtils;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.RendezvousInput;
@@ -7,6 +8,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.SableShipFlight;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.Craft;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.Mount;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.Port;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.PortLayout;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipNameNetworking;
@@ -35,6 +37,7 @@ import java.util.WeakHashMap;
 import java.util.function.Supplier;
 import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -42,6 +45,7 @@ import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -65,8 +69,10 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
 import org.joml.Vector3d;
+import org.slf4j.Logger;
 
 public final class OrbitalNetworking {
+    private static final Logger LOGGER = LogUtils.getLogger();
     static final int TRAJECTORY_INTERVAL = 4;
     // A respawn replaces the player entity but keeps the connection and its client-side ship cache.
     private static final Map<ServerGamePacketListenerImpl, OrbitalShipTracker> SHIP_TRACKERS = new WeakHashMap<>();
@@ -75,6 +81,8 @@ public final class OrbitalNetworking {
     private OrbitalNetworking() {}
 
     public static void register(IEventBus modBus) {
+        EvaFlight.register();
+        NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onDimensionChange);
         modBus.addListener(OrbitalNetworking::registerPayloads);
         modBus.addListener(RemoteControlNetworking::register);
         NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onLevelLoad);
@@ -94,14 +102,13 @@ public final class OrbitalNetworking {
             SableShipFlight.setSunlightResolver(OrbitalSunlight::forFlight);
             SableShipFlight.setProbeControlRequest(RemoteControlSession::startFromHull);
             SableShipFlight.setRemotePilotReturn(RemoteControlSession::returnFromWreck);
-            NeoForge.EVENT_BUS.addListener(OrbitalNetworking::onDimensionChange);
         }
     }
 
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("2");
-        registrar.optional().playToClient(StarSystemSnapshot.TYPE, StarSystemSnapshot.CODEC,
-                (payload, context) -> ClientOrbitalState.receiveSystem(payload.moonOrbit()));
+        registrar.optional().versioned("4").playToClient(StarSystemSnapshot.TYPE, StarSystemSnapshot.CODEC,
+                (payload, context) -> ClientOrbitalState.receiveSystem(payload.system()));
         registrar.optional().playToClient(TrajectoryUpdate.TYPE, TrajectoryUpdate.CODEC,
                 (payload, context) -> ClientOrbitalState.receiveTrajectory(payload.sample()));
         registrar.optional().playToServer(ReturnHomeRequest.TYPE, ReturnHomeRequest.CODEC, (payload, context) -> {
@@ -316,16 +323,16 @@ public final class OrbitalNetworking {
     private static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             OrbitalSavedData data = OrbitalSavedData.get(player.serverLevel().getServer());
-            var moonOrbit = data.starSystem().moonOrbit();
             if (NetworkRegistry.hasChannel(player.connection, StarSystemSnapshot.TYPE.id())) {
-                PacketDistributor.sendToPlayer(player, new StarSystemSnapshot(moonOrbit));
-            } else if (!moonOrbit.equals(OrbitalSystem.LEGACY_MOON_ORBIT)) {
+                PacketDistributor.sendToPlayer(player, new StarSystemSnapshot(data.system()));
+            } else if (!List.copyOf(data.system().bodies()).equals(List.copyOf(OrbitalSystem.legacy().bodies()))) {
                 player.connection.disconnect(Component.translatable("orbit.blockspaceprogram.star_system.update_client"));
                 return;
             }
             PacketDistributor.sendToPlayer(player, new Clock(data.orbitTicks()));
-            if (!RemoteControlSession.recoverOnLogin(player) && ModList.get().isLoaded("sable")) {
-                OrbitalRegion.get(player.serverLevel().getServer()).onLogin(player, data);
+            if (!RemoteControlSession.recoverOnLogin(player)) {
+                if (ModList.get().isLoaded("sable")) OrbitalRegion.get(player.serverLevel().getServer()).onLogin(player, data);
+                else OrbitalRegion.configurePlayer(player, OrbitalRegion.inSpace(player));
             }
         }
     }
@@ -354,7 +361,13 @@ public final class OrbitalNetworking {
 
     private static void onStarted(ServerStartedEvent event) {
         var server = event.getServer();
-        OrbitalSavedData.get(server).removeExpiredDebris(server.overworld().getGameTime(), ShipServerConfig.debrisLifetimeTicks());
+        var data = OrbitalSavedData.get(server);
+        for (var body : data.system().bodies()) {
+            if (body.dimension() != null && server.getLevel(ResourceKey.create(Registries.DIMENSION, body.dimension())) == null) {
+                LOGGER.warn("Celestial body {} has no loaded dimension {}", body.id(), body.dimension());
+            }
+        }
+        data.removeExpiredDebris(server.overworld().getGameTime(), ShipServerConfig.debrisLifetimeTicks());
         OrbitalTimeWarp.restoreOnReopen(server);
     }
 
@@ -403,6 +416,15 @@ public final class OrbitalNetworking {
         for (var crossing : advance.crossings()) {
             NeoForge.EVENT_BUS.post(crossing);
             OrbitalMilestones.soiChanged(data, crossing);
+        }
+        for (var id : advance.starImpacts()) {
+            // An SOI listener can replace the ship's orbit and invalidate the crossing.
+            if (data.pendingDescent(id) == null) continue;
+            var removal = data.requestRemoval(server.registryAccess(), id, null, Source.STAR, false);
+            if (!removal.removed() && data.pendingDescent(id) != null) {
+                // Stars have no level to retry a descent in. Resume propagation after a veto.
+                data.put(data.ship(id));
+            }
         }
         if (sable) {
             ShipOrbitHandoff.tick(server, data, previousSeconds, warped, descentRadii);
@@ -485,9 +507,9 @@ public final class OrbitalNetworking {
 
     private static OrbitalShipTracker.Interest interest(ServerPlayer player, OrbitalSavedData data,
             @Nullable Vec3 position, boolean showAll) {
-        var center = position == null ? player.level().dimension().location()
-                : data.system().centerAt(position, data.orbitSeconds()).id();
-        return new OrbitalShipTracker.Interest(player.getUUID(), center, showAll);
+        var center = position == null ? data.system().bodyInDimension(player.level().dimension().location())
+                : data.system().centerAt(position, data.orbitSeconds());
+        return new OrbitalShipTracker.Interest(player.getUUID(), center == null ? null : center.id(), showAll);
     }
 
     private static boolean inContactRange(OrbitalState contact, Vec3 observer, boolean showAll) {
@@ -557,13 +579,25 @@ public final class OrbitalNetworking {
             buf.writeEnum(port.normal());
             buf.writeEnum(port.tangent());
             buf.writeVarInt(port.size());
+            buf.writeNullable(port.mount(), (out, mount) -> {
+                Contact.VECTOR_CODEC.encode(out, mount.center());
+                out.writeDouble(mount.rotation().x());
+                out.writeDouble(mount.rotation().y());
+                out.writeDouble(mount.rotation().z());
+                out.writeDouble(mount.rotation().w());
+                Contact.VECTOR_CODEC.encode(out, mount.velocity());
+            });
         }, buf -> {
             int node = buf.readVarInt();
             int marker = buf.readVarInt();
             var center = Contact.VECTOR_CODEC.decode(buf);
             var normal = buf.readEnum(Direction.class);
             var tangent = buf.readEnum(Direction.class);
-            return new Port(new ShipDesign.Endpoint(node, marker, normal, center), center, normal, tangent, buf.readVarInt());
+            int size = buf.readVarInt();
+            var mount = buf.readNullable(in -> new Mount(Contact.VECTOR_CODEC.decode(in),
+                    new Quaterniond(in.readDouble(), in.readDouble(), in.readDouble(), in.readDouble()),
+                    Contact.VECTOR_CODEC.decode(in)));
+            return new Port(new ShipDesign.Endpoint(node, marker, normal, center), center, normal, tangent, size, mount);
         });
         private static final StreamCodec<FriendlyByteBuf, List<Port>> PORTS_CODEC = PORT_CODEC.apply(
                 ByteBufCodecs.list(ShipDesign.MAX_FLIGHT_LAYOUT_BYTES / 24));
@@ -621,10 +655,12 @@ public final class OrbitalNetworking {
         }
     }
 
-    record StarSystemSnapshot(OrbitElements moonOrbit) implements CustomPacketPayload {
+    record StarSystemSnapshot(OrbitalSystem system) implements CustomPacketPayload {
         static final Type<StarSystemSnapshot> TYPE = payloadType("orbital_star_system");
         static final StreamCodec<ByteBuf, StarSystemSnapshot> CODEC =
-                ByteBufCodecs.fromCodec(OrbitElements.CODEC).map(StarSystemSnapshot::new, StarSystemSnapshot::moonOrbit);
+                ByteBufCodecs.fromCodec(CelestialBody.CODEC.listOf()).map(
+                        bodies -> new StarSystemSnapshot(OrbitalSystem.fromBodies(bodies)),
+                        snapshot -> List.copyOf(snapshot.system().bodies()));
 
         @Override
         public Type<StarSystemSnapshot> type() {

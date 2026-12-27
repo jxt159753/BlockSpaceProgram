@@ -1,0 +1,13 @@
+{
+  "values": {
+    "blockspaceprogram:probe_core": {
+      "mass": 10.0,
+      "heat_resistance": 800.0,
+      "impact_resistance": 7.0,
+      "wheel_torque": 30000,
+      "electric_capacity": 20000.0,
+      "wheel_power": 25.0,
+      "control_power": 20.0
+    }
+  }
+}

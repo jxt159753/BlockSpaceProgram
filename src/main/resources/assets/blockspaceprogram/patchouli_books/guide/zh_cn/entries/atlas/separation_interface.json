@@ -1,0 +1,17 @@
+{
+  "name": "分离接口方块",
+  "icon": "blockspaceprogram:separation_interface",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 39,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "把红色标示面朝向要脱开的另一段。按住 $(k:key.sneak) 放置可反向。斜纹应贴着接缝。$(br2)确认预览里出现青色切面，再把分离动作拖到目标级。压板会留在标示面背后的一段。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:separation_interface",
+      "text": "$(l:two_stage)搭两级$(/l) · $(l:faq_build#bypassed_cut)橙色警告$(/l)$(br2)$(l:atlas/index#hull)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%88%86%E7%A6%BB%E6%8E%A5%E5%8F%A3%E6%96%B9%E5%9D%97)维基 · 分离接口方块$(/l)"
+    }
+  ]
+}

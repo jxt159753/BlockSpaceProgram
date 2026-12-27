@@ -4,6 +4,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.SolarPanelDeployment.Statu
 import java.util.BitSet;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaterniondc;
@@ -38,6 +39,17 @@ final class ShipSolarPanels {
                 deployed.set(panel.node());
                 progress[panel.index()] = 1;
             }
+        }
+    }
+
+    void editNode(ShipSolarPanels source, int node, int[] previous) {
+        for (int i = 0; i < previous.length; i++) {
+            if (previous[i] < 0) continue;
+            int from = source.offsets[node] + previous[i];
+            int to = offsets[node] + i;
+            deployed.set(node, source.deployed.get(node));
+            progress[to] = source.progress[from];
+            broken.set(to, source.broken.get(from));
         }
     }
 
@@ -148,6 +160,20 @@ final class ShipSolarPanels {
         }
         Vec3 sun = rated.total() > 0 ? sunlight.get() : null;
         generation = sun == null ? 0 : rated.fromSun(sun.x, sun.y, sun.z, orientation);
+        refreshAt = tick + REFRESH_TICKS;
+    }
+
+    void refreshSegments(long tick, IntFunction<Quaterniondc> orientations, BitSet damage, Supplier<Vec3> sunlight) {
+        Vec3 sun = sunlight.get();
+        generation = 0;
+        if (sun != null) {
+            for (var panel : mounts) {
+                if (!producing(panel, damage)) continue;
+                var local = orientations.apply(panel.node()).transformInverse(new org.joml.Vector3d(sun.x, sun.y, sun.z));
+                generation += panel.performance().power() * Math.abs(local.get(panel.normal().getAxis().ordinal()));
+            }
+        }
+        powerChanged = false;
         refreshAt = tick + REFRESH_TICKS;
     }
 

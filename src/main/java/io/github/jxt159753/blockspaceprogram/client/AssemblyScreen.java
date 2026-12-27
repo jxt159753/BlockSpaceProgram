@@ -11,6 +11,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.BlueprintInsertion;
 import io.github.jxt159753.blockspaceprogram.assembly.HullFairings;
 import io.github.jxt159753.blockspaceprogram.assembly.Interstage;
 import io.github.jxt159753.blockspaceprogram.assembly.PartPose;
+import io.github.jxt159753.blockspaceprogram.assembly.RecoveryPlan;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipPlacement;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipRcs;
@@ -59,6 +60,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     private static final int CHIP = 15;
     private static final int FAIRING_BUTTON_WIDTH = 23;
     private static final int RCS_CARD_HEIGHT = 78;
+    private static final int GIMBAL_CARD_HEIGHT = 48;
     private static final int POWER_CARD_HEIGHT = 36;
     private static final int STATS = 46;
     private static final int STAGE_STATS_Y = 25;
@@ -131,13 +133,17 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     private int stageContentHeight;
     private int rcsCardTop;
     private double[] rcsForces = {};
+    private Vector3dc gimbalTorque = new Vector3d();
     @Nullable
     private StageAction dragged;
     private int dragRevision;
 
+    private final AssemblyViewport.View previousView = AssemblyViewport.view();
+
     AssemblyScreen(AssemblyMenu menu, Inventory inventory, Component title) {
         super(title);
         this.menu = menu;
+        if (menu.stackPlane() != null) AssemblyViewport.setView(AssemblyViewport.View.APPEARANCE);
     }
 
     @Override
@@ -178,8 +184,13 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         canToggleInterstages = (menu.isHullPreview() || canEditHull) && connection != null
                 && NetworkRegistry.hasChannel(connection, AssemblyNetworking.ToggleInterstage.TYPE.id());
         if (menu.isWorldAssembly()) {
-            assemble = button(LEFT, height - LEFT - 20, viewWidth, "world_assemble", "world_assemble_tip",
-                    this::assemble);
+            String tip = ShipServerConfig.supplyFuel()
+                    ? (menu.stackPlane() == null ? "world_supply_tip" : "stack_supply_tip")
+                    : (menu.stackPlane() == null ? "world_assemble_tip" : "stack_assemble_tip");
+            assemble = button(LEFT, height - LEFT - 20, viewWidth, "world_assemble", tip, this::assemble);
+            if (ShipServerConfig.supplyPower()) {
+                assemble.setTooltip(Tooltip.create(text(tip).copy().append("\n").append(text("world_power_tip"))));
+            }
             assemble.active = !menu.design().nodes().isEmpty();
             return;
         }
@@ -368,8 +379,10 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                 graphics.drawString(font, text("hull_nodes", design.hullNodeCount(), ShipDesign.MAX_HULL_NODES),
                         LEFT, TOOLS_Y + 23, WHITE);
             }
-            graphics.drawString(font, text("world_fuel_capacity", facility.quantity(fuelCapacity)),
-                    LEFT, viewTop - 12, WHITE);
+            var initialFuel = ShipServerConfig.supplyFuel()
+                    ? text("world_supply", facility.quantity(menu.recoveredFuel()), facility.quantity(fuelCapacity))
+                    : text("world_fuel_capacity", facility.quantity(fuelCapacity));
+            graphics.drawString(font, initialFuel, LEFT, viewTop - 12, WHITE);
             if (!menu.readOnly()) {
                 assemble.active = !menu.hullUpdatePending() && !design.nodes().isEmpty()
                         && !menu.hasAssemblyErrors();
@@ -413,7 +426,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
 
     private void refreshHull(ShipDesign design) {
         if (hullRevision != menu.revision()) {
-            viewport.showDesign(design);
+            viewport.showDesign(design, menu.stackPlane());
             hullRevision = menu.revision();
         }
         var entries = menu.diagnostics();
@@ -500,6 +513,9 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         if (torque > 0) {
             labels.addAll(font.split(PartTooltips.wheelTorque(torque), maxWidth));
         }
+        int labelMaxWidth = maxWidth;
+        node.engines().stream().mapToDouble(engine -> engine.performance().gimbalDegrees()).distinct()
+                .forEach(angle -> labels.addAll(font.split(PartTooltips.gimbal(angle), labelMaxWidth)));
         int x = LEFT + 5;
         int labelWidth = labels.stream().mapToInt(font::width).max().orElse(0);
         graphics.fill(x - 2, y - 2, x + swatchWidth + labelWidth + 2, y + labels.size() * font.lineHeight + 1, 0xDE131D2B);
@@ -519,15 +535,18 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         int x = LEFT + 5;
         int bottom = Math.min(viewBottom - 4, statusTop - 4);
         int y = bottom - markers.size() * font.lineHeight;
+        java.util.function.BiFunction<AssemblyViewport.Marker, Integer, Component> label = (marker, count) ->
+                marker == AssemblyViewport.Marker.JOINT ? text(marker.label, viewport.hull().segmentCount(), count)
+                        : text(marker.label, count);
         int labelWidth = markers.entrySet().stream()
-                .mapToInt(entry -> font.width(text(entry.getKey().label, entry.getValue()))).max().orElse(0);
+                .mapToInt(entry -> font.width(label.apply(entry.getKey(), entry.getValue()))).max().orElse(0);
         graphics.fill(x - 2, y - 2, x + 11 + labelWidth + 2, bottom + 1, 0xDE131D2B);
         for (var entry : markers.entrySet()) {
             var marker = entry.getKey();
             if (marker.color != 0) {
                 graphics.fill(x, y + 1, x + 7, y + 8, marker.color);
             }
-            graphics.drawString(font, text(marker.label, entry.getValue()), x + (marker.color == 0 ? 0 : 11), y, WHITE);
+            graphics.drawString(font, label.apply(marker, entry.getValue()), x + (marker.color == 0 ? 0 : 11), y, WHITE);
             y += font.lineHeight;
         }
     }
@@ -625,6 +644,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         wheelPower = design.nodes().stream().mapToDouble(node -> node.wheelPower(seatPower)).sum();
         powerCardHeight = POWER_CARD_HEIGHT + (viewport.solar(design).mounts().isEmpty() ? 0 : 20);
         var metrics = StagePerformance.calculate(design);
+        var recoveries = RecoveryPlan.sections(design);
         var actions = ShipStageActions.calculate(design);
         List<StageCard> updated = new ArrayList<>();
         int y = powerCardHeight + 4;
@@ -646,16 +666,21 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             var descent = stageActions.stream().anyMatch(action -> action.action() == Action.MOVE_PARACHUTE)
                     ? parachuteDescent(performance) : null;
             boolean lowLaunchTwr = stage == actions.firstIgnitionStage() && performance.thrustToWeight() < 1;
-            var card = new StageCard(stage, y, performance, descent, stageActions, lowLaunchTwr);
+            var rows = recoveries.stream().filter(section -> section.stage() == stageIndex)
+                    .map(section -> new RecoveryRow(section, design)).toList();
+            var card = new StageCard(stage, y, performance, descent, stageActions, lowLaunchTwr, rows);
             updated.add(card);
             y += card.height() + 4;
         }
         cards = updated;
         rcsCardTop = y;
         if (!menu.isWorldAssembly()) {
-            rcsForces = ShipRcs.pureTranslation(design, ShipServerConfig.COMMAND_POD_WHEEL_TORQUE.get());
+            var readings = ShipRcs.launchReadings(design, ShipServerConfig.COMMAND_POD_WHEEL_TORQUE.get());
+            rcsForces = readings.translation();
+            gimbalTorque = readings.gimbalTorque();
         }
         stageContentHeight = y + (rcsForces.length == 0 ? 0 : RCS_CARD_HEIGHT);
+        if (gimbalTorque.lengthSquared() > 0) stageContentHeight += GIMBAL_CARD_HEIGHT + 4;
         stageScroll = Mth.clamp(stageScroll, 0, maxScroll());
     }
 
@@ -769,9 +794,27 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                 }
                 y += CHIP;
             }
+            for (var row : card.recoveries()) {
+                boolean hover = !menu.readOnly() && !menu.hullUpdatePending() && mouseX >= stageLeft + 3 && mouseX < right - 3
+                        && mouseY >= Math.max(y, viewTop) && mouseY < Math.min(y + RecoveryRow.HEIGHT - 2, viewBottom);
+                graphics.fill(stageLeft + 3, y, right - 3, y + RecoveryRow.HEIGHT - 2, hover ? 0xFF357C83 : 0xFF285057);
+                graphics.drawString(font, row.title(), stageLeft + 7, y + 2, WHITE);
+                graphics.drawString(font, row.details(), stageLeft + 7, y + 13, 0xFFACDDFF);
+                y += RecoveryRow.HEIGHT;
+            }
         }
+        int controlY = viewTop + rcsCardTop - stageScroll;
         if (rcsForces.length != 0) {
-            drawRcs(graphics, viewTop + rcsCardTop - stageScroll, right);
+            drawRcs(graphics, controlY, right);
+            controlY += RCS_CARD_HEIGHT + 4;
+        }
+        if (gimbalTorque.lengthSquared() > 0) {
+            graphics.fill(stageLeft, controlY, right, controlY + GIMBAL_CARD_HEIGHT, 0xFF24354B);
+            graphics.drawString(font, text("gimbal_torque"), stageLeft + 5, controlY + 4, WHITE);
+            for (int axis = 0; axis < 3; axis++) {
+                String label = "XYZ".charAt(axis) + "  " + value(gimbalTorque.get(axis), 1) + " N·m";
+                graphics.drawString(font, label, stageLeft + 5, controlY + 16 + 10 * axis, 0xFFACDDFF);
+            }
         }
         graphics.disableScissor();
         if (maxScroll() > 0) {
@@ -885,7 +928,10 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         boolean overwrite = saved && canEditHull;
         boolean confirm = overwrite && menu.confirmingOverwrite(selectedSlot);
         save.setMessage(text(confirm ? "confirm_overwrite" : overwrite ? "overwrite" : "save"));
-        save.setTooltip(Tooltip.create(text(overwrite ? "overwrite_tip" : "save_tip")));
+        var tip = text(overwrite ? "overwrite_tip" : "save_tip").copy();
+        if (ShipServerConfig.supplyPower()) tip.append("\n").append(text("world_power_tip"));
+        if (ShipServerConfig.supplyFuel()) tip.append("\n").append(text("world_supply_tip"));
+        save.setTooltip(Tooltip.create(tip));
         save.active = blueprint && (!saved || overwrite) && !menu.design().nodes().isEmpty() && !menu.hullUpdatePending()
                 && !menu.hasAssemblyErrors();
         load.active = saved && !menu.hullUpdatePending();
@@ -1008,7 +1054,8 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             modeButton.setTooltip(Tooltip.create(text("hull_mode_tip")));
             sourceButton.setMessage(blockScope.label());
             sourceButton.setTooltip(Tooltip.create(text("hull_scope_tip")));
-            sourceButton.active = paint || blockOperation == Operation.ROTATE || blockOperation == Operation.SHAPE;
+            sourceButton.active = paint || blockOperation == Operation.ROTATE || blockOperation == Operation.SHAPE
+                    || blockOperation == Operation.FUNCTION;
             turnButton.setMessage(paint ? Component.translatable("color.minecraft." + blockColor.getName())
                     : Component.translatable("direction.blockspaceprogram.short." + blockDirection.getName()));
             turnButton.setTooltip(Tooltip.create(text(paint ? "hull_color_tip" : "hull_direction_tip")));
@@ -1099,7 +1146,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             }
             return true;
         }
-        if (canEditHull && modifiers == 0 && keyCode >= GLFW.GLFW_KEY_1 && keyCode <= GLFW.GLFW_KEY_7) {
+        if (canEditHull && modifiers == 0 && keyCode >= GLFW.GLFW_KEY_1 && keyCode <= GLFW.GLFW_KEY_8) {
             stopInsertion();
             blockOperation = Operation.values()[keyCode - GLFW.GLFW_KEY_1];
             hullTools = true;
@@ -1139,6 +1186,15 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             }
             StageCard card = stageAt(x, y);
             if (card != null && !menu.readOnly()) {
+                // A sync can replace the layout between drawing a row and clicking it.
+                if (shownDesign != menu.design()) return true;
+                int offset = (int) y - (viewTop + card.top() - stageScroll) - card.statsHeight() - card.actions().size() * CHIP;
+                if (!menu.hullUpdatePending() && x >= stageLeft + 3 && x < width - LEFT - 3 && offset >= 0
+                        && offset / RecoveryRow.HEIGHT < card.recoveries().size() && offset % RecoveryRow.HEIGHT < RecoveryRow.HEIGHT - 2) {
+                    var row = card.recoveries().get(offset / RecoveryRow.HEIGHT);
+                    minecraft.setScreen(new RecoverySettingsScreen(this, row.section()));
+                    return true;
+                }
                 var action = stageActionAt(card, y);
                 if (action != null && !menu.hullUpdatePending()) {
                     if (overStageButton(x)) {
@@ -1170,6 +1226,9 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                 refreshHull(design);
                 var frame = viewport.frame(design);
                 var hit = viewport.pick(frame, design, x, y);
+                if (hit != null && !hasShiftDown() && !menu.hullUpdatePending() && !menu.readOnly()
+                        && (hasControlDown() || selectedStack().isEmpty())
+                        && JointSettingsScreen.open(this, hit.block())) return true;
                 var blueprint = selectedInsertion();
                 if (blueprint != null) {
                     var aim = insertionAim(design, hit, frame, x, y);
@@ -1268,6 +1327,12 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     }
 
     @Override
+    public void removed() {
+        if (menu.stackPlane() != null) AssemblyViewport.setView(previousView);
+        super.removed();
+    }
+
+    @Override
     public void onClose() {
         minecraft.player.closeContainer();
     }
@@ -1277,7 +1342,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         return false;
     }
 
-    private void edit(Action action, int index, int stage) {
+    void edit(Action action, int index, int stage) {
         if (menu.isHullPreview()) {
             menu.editHullStages(action, index, stage);
         } else if (!menu.hullUpdatePending()) {
@@ -1314,14 +1379,28 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         }
     }
 
+    private record RecoveryRow(RecoveryPlan.Section section, Component title, Component details) {
+        static final int HEIGHT = 26;
+
+        RecoveryRow(RecoveryPlan.Section section, ShipDesign design) {
+            this(section, design, design.nodes().get(section.command()).recovery());
+        }
+
+        private RecoveryRow(RecoveryPlan.Section section, ShipDesign design, RecoveryPlan plan) {
+            this(section, text("recovery.row", section.command() + 1, RecoverySettingsScreen.label(plan.target())),
+                    plan.enabled() ? text("recovery.readout", plan.reserveKg(), Math.round(section.deltaV(design, plan.reserveKg())))
+                            : text("recovery.edit"));
+        }
+    }
+
     private record StageCard(int stage, int top, StagePerformance performance, Component descent, List<StageAction> actions,
-            boolean lowLaunchTwr) {
+            boolean lowLaunchTwr, List<RecoveryRow> recoveries) {
         int statsHeight() {
             return STATS + (descent == null ? 0 : 11);
         }
 
         int height() {
-            return statsHeight() + actions.size() * CHIP + 2;
+            return statsHeight() + actions.size() * CHIP + recoveries.size() * RecoveryRow.HEIGHT + 2;
         }
     }
 }

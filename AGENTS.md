@@ -45,6 +45,7 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 ### 分支与提交
 
 - 从最新的 `main` 拉出 `codex/issue-<编号>-<英文短名>` 分支，一个 issue 对应一个分支和一个 PR。
+- 带 `0.5.0` 标签的 issue 改从最新的 `dev/0.5.0` 拉分支，PR 也以 `dev/0.5.0` 为目标。
 - 提交信息和 PR 标题用中文，以动词开头概括改动，例如「实现飞船分级分离与残骸管理」。
 - 不提交 `runs/`、`build/` 和 `.claude/settings.local.json`。
 
@@ -160,9 +161,9 @@ Closes #<编号>
 
 ### 可选依赖
 
-- Sable 类型只在专门的类中引用，例如 `SableShipFlight`、`ShipCollisionBody` 和 `SableShipRendering`。其他代码先用 `ModList.get().isLoaded("sable")` 判断，再调用这些类。用 `git grep -nF dev.ryanhcode.sable -- src/main/java` 核对引用点。
+- Sable 类型只在专门的类中引用，例如 `SableShipFlight`、`SableShipJoints`、`ShipCollisionBody` 和 `SableShipRendering`。其他代码先用 `ModList.get().isLoaded("sable")` 判断，再调用这些类。用 `git grep -nF dev.ryanhcode.sable -- src/main/java` 核对引用点。
 - 注入 Sable 内部类的 mixin 用 `@Pseudo` 按类名指定目标，不引用 Sable 的类。目前只有 `HandoffPlotVisibilityMixin`，在替身期间隐藏真实船体的子层级（#326）。新增这类 mixin 前，先在 issue 中说明为什么不能用 Sable 的公开接口。
-- 其他模组的联动放在 `compat/<模组 ID>` 包中，入口同样用 `isLoaded` 守住，不拆成单独的 JAR。已接入 CC:Tweaked（#42、#44）、Iris（#51、#52）、FTB Teams（#21、#69）、Exotic Worlds（#165）和 Distant Horizons（#298、#319）。AE2（#529）已决定，待实现。 [供电接口](docs/architecture/propulsion.md#地面供电与喷气背包充电)
+- 其他模组的联动放在 `compat/<模组 ID>` 包中，入口同样用 `isLoaded` 守住，不拆成单独的 JAR。已接入 CC:Tweaked（#42、#44）、Iris（#51、#52）、FTB Teams（#21、#69）、Exotic Worlds（#165）、Distant Horizons（#298、#319）和 AE2（#529）。 [供电接口](docs/architecture/propulsion.md#地面供电与喷气背包充电)
 - 包结构表中的包不能引用 `compat`。联动的实现由主类在 `isLoaded` 判断后接入。例如 `facility` 定义解析等级归属的接口，装了 FTB Teams 时，主类把它换成 `compat/ftbteams` 中的实现。
 - 母星东西环绕由 Exotic Worlds 实现，本模组不重写地形环绕、实体越缝和原版网络包的改写。`compat/exotic_worlds` 只负责本模组自己的周长、坐标比较和网络包（#165）。
 - Distant Horizons 的联动只在客户端生效（#298、#319）。`compileOnly` 引用 DH API 7.2.0（LGPL-3.0-only），API 版本不符时不启用。`client` 包定义远景接口，`compat/distanthorizons` 实现它。DH 的设置只用 API 的临时覆盖值和逐帧事件调整，不写进 DH 的配置文件，也不覆盖会写回配置文件的 `renderingEnabled()`。某一项已被其他模组覆盖时，本模组不动它。

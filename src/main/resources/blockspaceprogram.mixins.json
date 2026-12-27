@@ -6,7 +6,7 @@
   "compatibilityLevel": "JAVA_21",
   "client": ["CameraEyeHeightAccessor", "ClientLevelMixin", "HandoffCameraMixin", "HandoffPlotVisibilityMixin",
     "LiveHandoffCameraMixin", "LiveHandoffCameraMixin$Mouse", "LiveHandoffCameraMixin$Player", "LiveHandoffLevelMixin",
-    "LiveHandoffLevelMixin$Respawn",
+    "LiveHandoffLevelMixin$Packets",
     "HandoffChannelAccessAccessor", "HandoffSoundEngineMixin", "LevelRendererMixin", "LevelRendererDirtySectionAccessor", "LightEngineMixin",
     "LightingMixin", "RemotePilotKeysMixin", "RemotePilotKeysMixin$HotbarScroll", "SectionOcclusionGraphMixin",
     "SeatedPlayerRotationMixin", "ShipCameraKeyMixin", "ShipCameraZoomMixin", "SodiumOcclusionCullerMixin",

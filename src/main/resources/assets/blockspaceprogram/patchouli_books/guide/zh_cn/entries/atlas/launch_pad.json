@@ -1,0 +1,17 @@
+{
+  "name": "发射台",
+  "icon": "blockspaceprogram:launch_pad",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在开阔平地放下台面。直接搭箭时，它能隔开地面和船身。搭完用$(l:atlas/ship_assembler)扳手$(/l)组装。$(br2)已有$(l:atlas/ship_blueprint)蓝图$(/l)？拿着它对台面按 $(k:key.use)。生存模式把所需材料放在背包、副手或紧邻台子的容器。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:launch_pad",
+      "text": "$(l:first_rocket#build)从零搭箭$(/l) · $(l:faq_build#blueprint_blocked)台面被挡$(/l)$(br)$(l:supplies)台边补给$(/l)$(br2)$(l:atlas/index#tools)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%8F%91%E5%B0%84%E5%8F%B0)维基 · 发射台$(/l)"
+    }
+  ]
+}

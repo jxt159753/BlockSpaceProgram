@@ -58,7 +58,7 @@ final class PlanetSkyProjection {
         if (region != null) {
             return inOrbit(system, region, eye, seconds);
         }
-        var body = system.findBody(dimension);
+        var body = system.bodyInDimension(dimension);
         var properties = PlanetFlightProperties.clientIn(dimension);
         return body == null || properties == null ? null : onSurface(system, body, properties, eye, seconds);
     }
@@ -87,7 +87,9 @@ final class PlanetSkyProjection {
         // Sea level only sets the reported altitude. The local horizon depends on the radial direction.
         var surface = PlanetFrame.atOrbit(system, system.body(reference.center()), 0, relative, seconds);
         var rotation = OrbitalRegion.toInertialRotation().conjugate().mul(surface.dimensionToInertialRotation());
-        return new OrbitalLighting(OrbitalSunlight.localSun(surface), new Quaternionf(rotation));
+        Vec3 position = system.bodyState(reference.center(), seconds).position().add(relative);
+        var light = OrbitalSunlight.at(system, position, seconds);
+        return new OrbitalLighting(surface.toDimensionDirection(light.direction()), new Quaternionf(rotation));
     }
 
     record HandoffCorrection(Vec3 translation, Quaterniond rotation) {

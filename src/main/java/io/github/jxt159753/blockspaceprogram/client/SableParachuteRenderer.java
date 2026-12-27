@@ -161,9 +161,10 @@ final class SableParachuteRenderer {
 
         ShipCanopies(ShipDesign design) {
             this.design = design;
-            for (var node : design.nodes()) {
+            for (int i = 0; i < design.nodes().size(); i++) {
+                var node = design.nodes().get(i);
                 for (var parachute : node.parachutes()) {
-                    mounts.add(new Canopy(node.point(parachute.center()), parachute.performance()));
+                    mounts.add(new Canopy(i, node.point(parachute.center()), parachute.performance()));
                 }
             }
         }
@@ -187,13 +188,17 @@ final class SableParachuteRenderer {
                     continue;
                 }
                 Vec3 local = origin.add(canopy.local);
-                Vec3 anchor = interpolated.transformPosition(local);
+                boolean moving = ship.rigidSegment(canopy.node) != 0;
+                Vec3 anchor = moving ? SableShipRendering.world(ship, canopy.node, partialTick, canopy.local)
+                        : interpolated.transformPosition(local);
                 canopy.anchor = new Vector3d(anchor.x, anchor.y, anchor.z);
                 if (deployed) {
                     if (canopy.animation == null) {
                         canopy.animation = new ParachuteAnimation(ship.getUUID(), index, canopy.radius, canopy.openingTime);
                     }
-                    Vec3 wind = previous.transformPosition(local).subtract(current.transformPosition(local));
+                    Vec3 wind = moving ? SableShipRendering.world(ship, canopy.node, 0, canopy.local)
+                            .subtract(SableShipRendering.world(ship, canopy.node, 1, canopy.local))
+                            : previous.transformPosition(local).subtract(current.transformPosition(local));
                     canopy.wind.set(wind.x, wind.y, wind.z).mul(ParachuteAnimation.TICKS_PER_SECOND);
                     canopy.state = states[index];
                     canopy.clearance = 1;
@@ -287,6 +292,7 @@ final class SableParachuteRenderer {
     }
 
     private static final class Canopy {
+        private final int node;
         private final Vec3 local;
         private final double radius;
         private final double openingTime;
@@ -297,7 +303,8 @@ final class SableParachuteRenderer {
         private byte state;
         private double clearance;
 
-        Canopy(Vec3 local, ParachutePerformance performance) {
+        Canopy(int node, Vec3 local, ParachutePerformance performance) {
+            this.node = node;
             this.local = local;
             radius = Math.sqrt(performance.dragArea() / Math.PI);
             openingTime = performance.openingTime();

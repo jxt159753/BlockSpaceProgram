@@ -1,0 +1,17 @@
+{
+  "name": "电池",
+  "icon": "blockspaceprogram:battery",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 27,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "每块存 200 kJ。装在分离后还要用电的那段，正负极朝向不影响供电。$(br2)右上角看电量条。净功率为负时，设备在用存电。要飞得久，加$(l:atlas/solar_panel)太阳能板$(/l)或$(l:atlas/radioisotope_generator)核电池$(/l)。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:battery",
+      "text": "$(l:supplies)空电起步$(/l)$(br)$(l:atlas/jetpack)给背包充电$(/l)$(br2)$(l:atlas/index#electric)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%94%B5%E6%B1%A0)维基 · 电池$(/l)"
+    }
+  ]
+}

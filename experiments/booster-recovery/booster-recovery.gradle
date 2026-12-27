@@ -1,0 +1,22 @@
+def experiment = 'experiments/booster-recovery'
+sourceSets {
+    boosterRecovery {
+        java.srcDirs = ["${experiment}/java"]
+    }
+    test.java.srcDir "${experiment}/test"
+}
+neoForge.addModdingDependenciesTo(sourceSets.boosterRecovery)
+neoForge.mods[mod_id].sourceSet(sourceSets.boosterRecovery)
+neoForge.runs.register('boosterRecovery') {
+    server()
+    gameDirectory = file('runs/boosterRecovery')
+    programArgument '--nogui'
+}
+tasks.named('runBoosterRecovery', JavaExec) {
+    standardInput = System.in
+}
+dependencies {
+    boosterRecoveryCompileOnly sourceSets.main.output
+    testImplementation sourceSets.boosterRecovery.output
+}
+configurations.boosterRecoveryCompileOnly.extendsFrom(configurations.compileOnly)

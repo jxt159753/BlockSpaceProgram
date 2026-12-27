@@ -2,6 +2,7 @@ package io.github.jxt159753.blockspaceprogram.client;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
 
 import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
 import io.github.jxt159753.blockspaceprogram.orbit.Orbit;
@@ -11,6 +12,7 @@ import io.github.jxt159753.blockspaceprogram.orbit.OrbitalState;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSunlight;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSystem;
 import io.github.jxt159753.blockspaceprogram.orbit.PlanetFrame;
+import io.github.jxt159753.blockspaceprogram.orbit.StarSystemTest;
 import io.github.jxt159753.blockspaceprogram.sky.SkyNetworking.OrbitalView;
 import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
@@ -49,6 +51,45 @@ public class PlanetSkyProjectionTest {
         assertEquals(30_000, PlanetSkyProjection.vanillaDayTime(sameDay, localSun(EQUATOR, 300)));
         assertEquals(36_785, PlanetSkyProjection.vanillaDayTime(sameDay, localSun(EQUATOR, 600)));
         assertEquals(42_000, PlanetSkyProjection.vanillaDayTime(sameDay, localSun(EQUATOR, 900)));
+    }
+
+    @Test
+    public void realDirectionsAndVanillaSkyAngleStayAlignedOverAYear() {
+        for (boolean natural : new boolean[]{false, true}) {
+            var system = StarSystemTest.farOrbit(natural, 456);
+            var home = system.body(EARTH);
+            double year = home.orbit().elements().period(system.root().gravitationalParameter());
+            assertEquals(164_628.543, year, 0.001);
+            double speed = PlanetFrame.surfaceVelocity(system, home, new Vec3(home.radius(), 0, 0), 0).length();
+            assertEquals(1_191.316332, 2 * Math.PI * home.radius() / speed, 1e-6);
+            double maxError = 0, maxPhase = 0, previousEast = 0;
+            int noons = 0;
+            for (int second = 0; second <= Math.ceil(year); second++) {
+                double t = Math.min(second, year);
+                var view = PlanetSkyProjection.onSurface(system, home, OVERWORLD, EQUATOR, t);
+                var light = OrbitalSunlight.at(system, view.position(), t);
+                var sun = view.toLocal(light.direction());
+                var actual = view.toLocal(system.bodyState(OrbitalSystem.STAR, t).position().subtract(view.position())).normalize();
+                assertVector(actual, sun);
+                double day = PlanetSkyProjection.vanillaDayTime(20L * second, sun) / 24_000.0 - 0.25;
+                double phase = day - Math.floor(day);
+                double vanilla = (2 * phase + (1 - Math.cos(Math.PI * phase)) / 2) / 3;
+                maxError = Math.max(maxError, 360 * Math.abs(Math.IEEEremainder(
+                        vanilla - PlanetSkyProjection.solarAngle(actual), 1)));
+                // The hour angle crosses zero at local noon, even with a nonzero solar declination.
+                if (previousEast > 0 && sun.x <= 0) {
+                    double noon = t - 1 + previousEast / (previousEast - sun.x);
+                    maxPhase = Math.max(maxPhase, Math.abs(noon - (1_200 * noons + 300)));
+                    noons++;
+                }
+                previousEast = sun.x;
+            }
+            System.out.printf("Natural %s, %d noons, max sky error %.9f deg, max noon offset %.6f s%n",
+                    natural, noons, maxError, maxPhase);
+            assertEquals(137, noons);
+            assertTrue(maxError < 0.01);
+            assertTrue(maxPhase < (natural ? 30 : 1));
+        }
     }
 
     @Test
@@ -100,7 +141,7 @@ public class PlanetSkyProjectionTest {
                 var view = new OrbitalView(ResourceLocation.parse("blockspaceprogram:orbital_space"),
                         origin, Optional.of(reference));
                 var lighting = PlanetSkyProjection.orbitalLighting(M3, view, origin.add(offset), seconds);
-                var expectedSun = frame.toDimensionDirection(OrbitalSunlight.SUN_DIRECTION);
+                var expectedSun = frame.toDimensionDirection(new Vec3(0, 1, 0));
                 assertVector(expectedSun, lighting.localSun());
                 assertEquals(PlanetSkyProjection.vanillaDayTime(42_000, expectedSun),
                         PlanetSkyProjection.vanillaDayTime(42_000, lighting.localSun()));
@@ -137,7 +178,8 @@ public class PlanetSkyProjectionTest {
     }
 
     private static Vec3 localSun(Vec3 camera, double seconds) {
-        return surface(camera, seconds).toLocal(OrbitalSunlight.SUN_DIRECTION);
+        var observer = surface(camera, seconds);
+        return observer.toLocal(OrbitalSunlight.at(M3, observer.position(), seconds).direction());
     }
 
     private static void assertVector(Vec3 expected, Vec3 actual) {

@@ -1,0 +1,37 @@
+{
+  "name": "先认这几个词",
+  "icon": "minecraft:paper",
+  "category": "blockspaceprogram:interface",
+  "sortnum": 12,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)节流$(reset)是你要求的推力比例。$(k:key.blockspaceprogram.cutoff) 归零。$(k:key.blockspaceprogram.toggle_engines) 只切换主发动机，保留节流。$(br2)$(bold)姿态$(reset)是船头朝向。$(bold)顺向$(reset)沿航迹，$(bold)逆向$(reset)迎着来路。想转头看$(l:attitude)姿态球$(/l)。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "级和段",
+      "text": "$(bold)段$(reset)是会一起离开的船体。发动机用同段的油。$(br2)$(bold)级$(reset)是一组动作。按 $(k:key.jump) 会做下一组，可能同时扔掉下段、启动上段。一级火箭也能有两个动作级，见$(l:staging)分级面板$(/l)。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "够不够飞",
+      "text": "$(l:basics/thrust)推重比$(/l)看推力能否托住船。竖直起飞要大于 1。$(br2)$(l:basics/delta_v)Δv$(/l)看剩油还能让速度改变多少，单位 m/s。加速和刹车都会花掉它。看地图节点时，把所需 Δv 与剩余量比较。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "高度和速度",
+      "text": "$(bold)海拔$(reset)用来看何时进太空。$(bold)离地高度$(reset)用来看距地面还有多远。$(br2)$(bold)垂直速度$(reset)为正是上升，为负是下降。到最高处接近 0，船仍可能横着飞得很快。看$(l:flight_instruments)飞行仪表$(/l)。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "读轨道地图",
+      "text": "$(l:basics/apsides)Ap 是远点，Pe 是近点$(/l)。在远点顺向加速会抬高另一头的近点。$(br2)青线表示当前轨迹，金线是计划点火后的预报。放$(l:map_nodes)机动节点$(/l)只做计划，点火后再查青线。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "为什么追不上",
+      "text": "$(l:basics/rendezvous)交会$(/l)要在同一时间到同一处。靠近时看相对速度，两船同速同向才接近 0。$(br2)$(l:atlas/rcs_quad)RCS$(/l) 用小喷嘴平移。对接前先消掉横向偏移，再慢慢靠近。$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%9C%AF%E8%AF%AD%E8%A1%A8)维基 · 术语表$(/l)"
+    }
+  ]
+}

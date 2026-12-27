@@ -1,0 +1,96 @@
+{
+  "name": "回收一级",
+  "icon": "blockspaceprogram:grid_fin",
+  "category": "blockspaceprogram:missions",
+  "sortnum": 7,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "title": "任务目标",
+      "text": "驾驶上面级入轨，让一级自己着陆。需要 Sable。先练习$(l:staging)分级$(/l)。$(br2)下面在装配台从底往上拼一枚 63 格火箭。$(l:mission_recovery#layout)逐层搭建$(/l) · $(l:mission_recovery#target)回收设置$(/l) · $(l:mission_recovery#reuse)再次发射$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "腾出着陆区",
+      "text": "铺一片 11×11 的发射台。第一次练习时移走 1,000 m 内的着陆标，一级就会瞄准发射台。清掉周围高塔，给支腿留地方。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "layout",
+      "title": "第 1、2 层",
+      "text": "底下六层主体宽 3×3，四边指边中点。第 1 层四角各放一段向下的$(l:atlas/nozzle_segment)喷管$(/l)，其余留空。$(br2)第 2 层四角各放一个$(l:atlas/combustion_chamber)燃烧室$(/l)，对准下方喷管。中心放$(l:atlas/probe_core)无人控制核心$(/l)。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "第 2 层侧面和第 3 层",
+      "text": "第 2 层四边各放一个侧装$(l:atlas/landing_leg)着陆支架$(/l)，脚垫朝外。下面留空，方便展开。$(br2)第 3 层铺满 9 个铁块，把重量放在靠近发动机的一端。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "第 4 层",
+      "text": "中心放$(l:atlas/battery)电池$(/l)，四角各放一个$(l:atlas/fuel_tank)储箱$(/l)。$(br2)四边中点各装一个向外的$(l:atlas/rcs_quad)四向 RCS 推力块$(/l)。分离后，下段要独自供电和控制姿态。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "第 5、6 层",
+      "text": "各铺 9 块储箱。连同第 4 层共 22 块，一级装油 1,100 kg。$(br2)第 6 层四边中点外侧各加一块$(l:atlas/grid_fin)栅格舵$(/l)，向外留空。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "第 7 至 9 层",
+      "text": "第 7 层中心放一块$(l:atlas/separation_interface)分离接口$(/l)，标示面朝上。它会留在一级，方便再接新上面级。$(br2)第 8 层中心放喷管，第 9 层放燃烧室。都朝下。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "第 10 至 16 层",
+      "text": "第 10 到 15 层中央叠 6 块储箱，共 300 kg 燃料。第 16 层放$(l:atlas/command_seat)座椅$(/l)，选为主控。$(br2)练习时关闭自动级间段。上面级没有伞，练习目标是看一级回收。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "排好分级",
+      "text": "选上面级座位作主控。第 1 级点燃下段发动机，第 2 级分离下段并点燃上面级。检查第 2 级下方出现了「不回收」。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "给返场留油",
+      "text": "点击「不回收」并选「返回发射场」。参考船填 650 kg，回收 Δv 应约为 546 m/s。点「完成」，保存蓝图。",
+      "anchor": "target"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "垂直起飞",
+      "text": "从台面中央发射。检查参考船全船 1,400 kg，一级 1,100 kg。保持竖直，用 $(k:key.blockspaceprogram.throttle_up) 加推。看完整仪表左上角的白线。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "手动分离",
+      "text": "燃料降到白线时按一次 $(k:key.jump)。预留线只提醒你，发动机会继续耗油。看到「第 2 级」和分离字幕后，继续$(l:first_orbit)驾驶上面级入轨$(/l)。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "等一级停稳",
+      "text": "一级会自己点火减速，离地 100 m 展开支架。不要遥控或登上一级，接管会中止回收。看到「一级已着陆」和偏差就完成了。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "再次发射",
+      "text": "回到发射台，给停稳的一级加注燃料。手持新的上面级蓝图右击台面。确认分离面、点火级和回收预留量，再组装。",
+      "anchor": "reuse"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "选下游着陆",
+      "text": "若一级会飞得很远，在预计落点附近的平地放$(l:atlas/landing_target)着陆标$(/l)。选「下游着陆」时默认在落点 2,000 m 内找最近的标。只有台面不会启动。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "等不到着陆提示",
+      "text": "$(l:faq_systems#recovery)检查中止原因$(/l)。不要主动接管正在回收的一级。回收中关服，重进后不会续飞。$(br2)没有回收选项？核对下段核心与两级间的青色切面。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%81%AB%E7%AE%AD%E5%9B%9E%E6%94%B6)火箭回收与参考火箭搭法$(/l)"
+    }
+  ]
+}

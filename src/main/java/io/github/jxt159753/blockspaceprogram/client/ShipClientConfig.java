@@ -13,6 +13,7 @@ final class ShipClientConfig {
     static final ModConfigSpec.DoubleValue ENCOUNTER_PERIAPSIS_RATIO;
     static final ModConfigSpec.BooleanValue WORLD_TANK_SHELLS;
     static final ModConfigSpec.BooleanValue WORLD_NOSE_SHELLS;
+    static final ModConfigSpec.BooleanValue WORLD_HEAT_SHIELDS;
     static final ModConfigSpec.BooleanValue WORLD_FAIRINGS;
     static final ModConfigSpec.DoubleValue FAIRING_CUTAWAY_DISTANCE;
 
@@ -52,6 +53,10 @@ final class ShipClientConfig {
         builder.pop();
         builder.push("nose_cones");
         WORLD_NOSE_SHELLS = builder.comment("Fit world nose cones to the hull below them. When disabled, show a small nose cone inside each block.")
+                .define("world_shells", true);
+        builder.pop();
+        builder.push("heat_shields");
+        WORLD_HEAT_SHIELDS = builder.comment("Fit world heat shields to the hull above them. When disabled, show a thin plate inside each block.")
                 .define("world_shells", true);
         builder.pop();
         builder.translation("configuration.blockspaceprogram.fairings").push("fairings");

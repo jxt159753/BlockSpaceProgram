@@ -10,6 +10,16 @@
     },
     {
       "type": "patchouli:text",
+      "title": "Orbit checklist",
+      "text": "Bring a pad and wrench. Use 10 tanks below and 6 above. Fit one $(l:atlas/combustion_chamber)chamber$(/l) and $(l:atlas/nozzle_segment)nozzle$(/l) to each.$(br2)Use two $(l:atlas/separation_interface)separators$(/l). For the top bring a $(l:atlas/heat_shield)shield$(/l), $(l:atlas/parachute)chute$(/l) and $(l:atlas/command_seat)seat$(/l)."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Top to bottom",
+      "text": "Seat, chute, shield, separator facing up.$(br2)Six tanks, chamber, nozzle, separator facing up.$(br2)Ten tanks, chamber, nozzle, gap above pad. Build the main stack first. Add the capsule last."
+    },
+    {
+      "type": "patchouli:text",
       "title": "Resize the stacks",
       "text": "Rebuild the one-block-wide stack from $(l:two_stage)A Two-Stage Rocket$(/l) with 10 tanks below and 6 above. Keep both outlets facing down."
     },
@@ -21,13 +31,23 @@
     {
       "type": "patchouli:text",
       "anchor": "capsule",
-      "title": "Fit the shield",
-      "text": "Place the $(l:first_orbit#capsule)$(bold)Heat Shield$(/l)$(reset) on that separator. After separation it becomes the capsule’s exposed base."
+      "title": "Make a Spacer",
+      "text": "Place one dirt block on top of the second separator. This reserves a space for the heat shield."
     },
     {
       "type": "patchouli:text",
-      "title": "Fit the parachute",
-      "text": "Place the parachute on the shield. The pack is above the shield."
+      "title": "Fit the Chute",
+      "text": "Place the parachute on the dirt. The pack should sit two blocks above the separator."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Remove the Spacer",
+      "text": "Break the dirt. Look for a one-block gap between the pack and the separator."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fit the Shield",
+      "text": "From the side, aim at the underside of the pack. Hold the $(bold)Heat Shield$(reset) and press $(k:key.use). The dark face points down to protect the capsule after separation."
     },
     {
       "type": "patchouli:text",
@@ -37,7 +57,7 @@
     {
       "type": "patchouli:text",
       "title": "Verify the preview",
-      "text": "Use the wrench in Assemble mode with $(k:key.use). Look for 25 blocks, three hull nodes, 1,651 kg wet and 800 kg of fuel."
+      "text": "Use the wrench in Assemble mode with $(k:key.use). Check for 25 blocks, three hull nodes and 800 kg of fuel. With automatic interstages on, wet mass is about 1,356 kg."
     },
     {
       "type": "patchouli:text",
@@ -72,7 +92,7 @@
     {
       "type": "patchouli:text",
       "title": "Check the flight path",
-      "text": "Open the map with $(k:key.blockspaceprogram.orbital_map). Example Ap is 13–17 km, yet the path hits ground. Climbing higher still gives a falling path until you gain sideways speed."
+      "text": "Press $(k:key.blockspaceprogram.orbital_map) for Ap. Below 6 km? $(l:faq_orbit#low_apoapsis)Add thrust first$(/l). If cyan still hits the surface, climbing alone will not keep you up.$(br2)Earlier shields gave 13–17 km. The new one is lighter. Watch early."
     },
     {
       "type": "patchouli:text",
@@ -112,7 +132,7 @@
     {
       "type": "patchouli:text",
       "title": "Confirm a closed orbit",
-      "text": "Open the map with $(k:key.blockspaceprogram.orbital_map). Look for a closed cyan loop and a period. One test reached Pe 14.8 km and Ap 35.5 km, with about 175 kg of fuel left.$(br2)$(l:basics/orbits)Why?$(/l)"
+      "text": "Press $(k:key.blockspaceprogram.orbital_map). Check a closed cyan loop, a period and Pe above 5 km.$(br2)One older shield run gave Pe 14.8 km, Ap 35.5 km and about 175 kg left. Your values can differ. $(l:basics/orbits)Why?$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -142,7 +162,7 @@
     {
       "type": "patchouli:text",
       "title": "Wiki",
-      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%AC%AC%E4%B8%80%E6%AC%A1%E5%85%A5%E8%BD%A8)First orbit (Simplified Chinese)$(/l)"
+      "text": "$(l:return_to_ground)Next, save upper stage fuel for return$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%AC%AC%E4%B8%80%E6%AC%A1%E5%85%A5%E8%BD%A8)First orbit (Simplified Chinese)$(/l)"
     }
   ]
 }

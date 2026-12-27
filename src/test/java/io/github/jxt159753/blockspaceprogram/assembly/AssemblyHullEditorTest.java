@@ -7,18 +7,20 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import com.mojang.math.OctahedralGroup;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor.Grid;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor.Operation;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor.Request;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyHullEditor.Settings;
 import io.github.jxt159753.blockspaceprogram.facility.FacilityLimit;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
+import io.github.jxt159753.blockspaceprogram.part.DockingInterfaceBlock;
 import io.github.jxt159753.blockspaceprogram.part.EnginePerformance;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
+import io.github.jxt159753.blockspaceprogram.part.HeatShieldBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
-import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartEngine;
 import io.github.jxt159753.blockspaceprogram.part.PartFixtures;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
@@ -27,6 +29,7 @@ import io.github.jxt159753.blockspaceprogram.part.SeparatorTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -42,7 +45,9 @@ import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -60,6 +65,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.loading.LoadingModList;
 import net.neoforged.neoforge.attachment.AttachmentHolder;
+import org.joml.Vector3d;
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -70,6 +76,7 @@ public class AssemblyHullEditorTest {
     private static BlockState fuelTank;
     private static BlockState separator;
     private static BlockState noseCone;
+    private static BlockState heatShield;
     private static BlockState dockingMarker;
 
     @BeforeClass
@@ -89,8 +96,10 @@ public class AssemblyHullEditorTest {
                     new NoseConeBlock(BlockBehaviour.Properties.of())).defaultBlockState()
                     .setValue(NoseConeBlock.STYLE, NoseConeBlock.Style.DOME)
                     .setValue(NoseConeBlock.COLOR, DyeColor.CYAN);
+            heatShield = Registry.register(registry, "bsp_test:editor_heat_shield",
+                    new HeatShieldBlock(BlockBehaviour.Properties.of())).defaultBlockState();
             dockingMarker = Registry.register(registry, "bsp_test:editor_docking_marker",
-                    new PartConnectorBlock(BlockBehaviour.Properties.of(), PartConnector.Kind.DOCKING)).defaultBlockState();
+                    new DockingInterfaceBlock(BlockBehaviour.Properties.of())).defaultBlockState();
         } finally {
             registry.freeze();
         }
@@ -136,6 +145,37 @@ public class AssemblyHullEditorTest {
     }
 
     @Test
+    public void switchesOnlyTheCenterInTheEditorAndKeepsWorldAssemblyInSync() {
+        var cells = new LinkedHashMap<BlockPos, BlockState>();
+        var anchor = BlockPos.ZERO;
+        cells.put(anchor, Blocks.IRON_BLOCK.defaultBlockState());
+        for (int x = 1; x <= 4; x++) {
+            for (int z = 0; z < 4; z++) cells.put(new BlockPos(x, 0, z), dockingMarker);
+        }
+        var draft = AssemblyHullEditor.apply(new Grid(ShipDesign.EMPTY), Settings.EMPTY, cells, 24);
+        var grid = new Grid(draft.design());
+        var target = new BlockPos(2, 0, 2);
+        var request = new Request(Operation.FUNCTION, target, Direction.UP, Direction.UP, Scope.GROUP, DyeColor.WHITE, 1);
+        var plan = grid.plan(request, ItemStack.EMPTY, 24);
+        assertNull(plan.error());
+        assertEquals(4, plan.blocks().size());
+        assertTrue(plan.blocks().values().stream().allMatch(DockingInterfaceBlock::isHatch));
+        var edited = build(draft.design(), draft.settings(), plan.blocks());
+        assertTrue(edited.diagnostics().isEmpty());
+        var port = edited.design().nodes().getFirst().hull().summary().dockingPorts().getFirst();
+        assertTrue(port.hollow());
+        cells.putAll(plan.blocks());
+        var world = HullAssembly.build(cells, anchor, Vec3.atCenterOf(anchor), HullAssembly.AttachedParts.EMPTY,
+                Map.of(), 384, ShipDesign.MAX_HULL_NODES, true, true, (marker, shell, positions, blocked) -> {});
+        assertTrue(world.diagnostics().isEmpty());
+        assertEquals(port, world.design().nodes().getFirst().hull().summary().dockingPorts().getFirst());
+        var restore = new Grid(edited.design()).plan(request, ItemStack.EMPTY, 24);
+        assertEquals(plan.blocks().keySet(), restore.blocks().keySet());
+        assertTrue(restore.blocks().values().stream().allMatch(DockingInterfaceBlock::isPort));
+        assertNotNull(grid.plan(request(Operation.FUNCTION, anchor, Direction.UP, 1), ItemStack.EMPTY, 24).error());
+    }
+
+    @Test
     public void reportsTheSameInvalidDockingGroupInBothAssemblyPaths() {
         var first = BlockPos.ZERO.east();
         var second = first.east();
@@ -161,6 +201,174 @@ public class AssemblyHullEditorTest {
     }
 
     @Test
+    public void addsOnePermanentShieldWithoutChangingHullMassOrPartCount() {
+        for (int size : new int[]{1, 3, 4, 5}) {
+            var blocks = deck(size);
+            if (size == 5) {
+                blocks.replaceAll((pos, state) -> fuelTank.setValue(FuelTankBlock.TANK_SHAPE, FuelTankBlock.Shape.SMOOTH));
+                blocks.put(BlockPos.ZERO.above(), Blocks.IRON_BLOCK.defaultBlockState());
+            }
+            var initial = build(ShipDesign.EMPTY, Settings.EMPTY, blocks);
+            var marker = new BlockPos(size / 2, -1, size / 2);
+            var design = build(initial.design(), initial.settings(), Map.of(marker, heatShield)).design();
+            assertTrue(design.isValid());
+            assertEquals(2, design.nodes().size());
+            assertEquals(0, design.partCount());
+            assertEquals(blocks.size() + 1, design.hullBlockCount());
+            assertEquals(initial.design().fullMass(), design.nodes().getFirst().dryMass(), 0);
+            assertFalse(design.links().getFirst().separable());
+            assertEquals(Direction.DOWN, design.links().getFirst().first().normal());
+            var node = design.nodes().getLast();
+            var shell = node.shell();
+            assertTrue(MarkerShellAssembly.isShield(node));
+            assertEquals(new Vec3(size / 2.0, -1, size / 2.0), node.pose().position());
+            assertEquals(size / 2.0, shell.profile().radius(), 0);
+            assertEquals(1, shell.profile().height(), 0);
+            assertEquals(1600, shell.heatResistance(), 0);
+            assertEquals(15 * shell.profile().area(false), shell.mass(), 1e-6);
+            assertTrue(MarkerShellAssembly.cells(node).contains(marker));
+            assertEquals(heatShield, new Grid(design).blocks().get(marker));
+            var tag = ShipDesign.CODEC.encodeStart(NbtOps.INSTANCE, design).getOrThrow();
+            assertEquals(design, ShipDesign.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow());
+            assertEquals(design, roundTrip(AssemblyDesignPatch.between(initial.design(), design), initial.design()));
+        }
+    }
+
+    @Test
+    public void marksDuplicatesAndObstructionsWhilePreservingOtherDraftEdits() {
+        var blocks = deck(3);
+        var marker = new BlockPos(1, -1, 1);
+        var other = marker.east();
+        blocks.put(marker, heatShield);
+        blocks.put(other, heatShield);
+        var duplicate = AssemblyHullEditor.apply(new Grid(ShipDesign.EMPTY), Settings.EMPTY, blocks, 20);
+        assertEquals("heat_shields.blockspaceprogram.multiple", ((TranslatableContents) duplicate.error().getContents()).getKey());
+        assertEquals(Set.of(marker, other), Set.copyOf(duplicate.diagnostics().getFirst().cells()));
+        assertEquals(1, duplicate.design().nodes().size());
+        var fits = MarkerShellAssembly.fit(blocks, Set.of(marker, other), Set.of());
+        assertTrue(fits.values().stream().allMatch(match -> match.fit().diameter() == 1));
+        var blocked = AssemblyHullEditor.apply(new Grid(duplicate.design()), duplicate.settings(),
+                Map.of(other, Blocks.STONE.defaultBlockState()), 20);
+        assertEquals("heat_shields.blockspaceprogram.blocked", ((TranslatableContents) blocked.error().getContents()).getKey());
+        assertEquals(List.of(other), blocked.diagnostics().getFirst().cells());
+        assertFalse(blocked.design().isSaveableBlueprint());
+        var free = build(blocked.design(), blocked.settings(), Map.of(other, Blocks.AIR.defaultBlockState()));
+        assertTrue(free.design().isValid());
+        assertEquals(9, MarkerShellAssembly.cells(free.design().nodes().getLast()).size());
+        assertNotNull(new Grid(free.design()).plan(request(Operation.PAINT, marker, Direction.DOWN, 1), ItemStack.EMPTY, 20).error());
+        assertNotNull(new Grid(free.design()).plan(request(Operation.SHAPE, marker, Direction.DOWN, 1), ItemStack.EMPTY, 20).error());
+    }
+
+    @Test
+    public void rejectsAPlacedPartIntersectingAShieldAndMarksTheCollisionCell() {
+        var blocks = deck(3);
+        var marker = new BlockPos(1, -1, 1);
+        blocks.put(marker, heatShield);
+        var ship = build(ShipDesign.EMPTY, Settings.EMPTY, blocks).design();
+        var tank = ProceduralTank.create(4, 4, 4, DyeColor.WHITE).bake(ShellMaterial.get(ShellMaterial.Kind.TANK));
+        var hit = Vec3.atBottomCenterOf(marker.above().west());
+        var result = ShipPlacement.place(ship, tank, new ShipPlacement.Request(0, -1, -1, Direction.DOWN,
+                Direction.UP, hit, 0, 1));
+        assertEquals("heat_shield_blocked", result.error());
+        assertSame(ship, result.design());
+        assertEquals(List.of(marker.west()), result.obstruction().cells());
+    }
+
+    @Test
+    public void rejectsOversizeShieldsBeforeRasterizingTheirFootprints() {
+        var blocks = deck(1);
+        for (int i = 1; i < 8000; i++) {
+            blocks.put(new BlockPos(i, 0, 0), Blocks.STONE.defaultBlockState());
+        }
+        blocks.put(BlockPos.ZERO.below(), heatShield);
+        var result = AssemblyHullEditor.apply(new Grid(ShipDesign.EMPTY), Settings.EMPTY, blocks, 8192);
+        assertEquals("heat_shields.blockspaceprogram.footprint", ((TranslatableContents) result.error().getContents()).getKey());
+        assertEquals(1, result.design().nodes().size());
+        assertEquals(List.of(BlockPos.ZERO.below()), result.diagnostics().getFirst().cells());
+    }
+
+    @Test
+    public void loadsAnOldLayerAsStoredWithoutRetrofittingAShell() {
+        var blocks = deck(3);
+        for (var cell : BlockPos.betweenClosed(0, -1, 0, 2, -1, 2)) {
+            blocks.put(cell.immutable(), heatShield);
+        }
+        var hull = HullRegion.capture(blocks, BlockPos.ZERO);
+        var old = new ShipDesign(List.of(ShipDesign.Node.hull(hull, BlockPos.ZERO)), List.of(), 1);
+        var nbt = (CompoundTag) ShipDesign.CODEC.encodeStart(NbtOps.INSTANCE, old).getOrThrow();
+        var data = nbt.getList("nodes", Tag.TAG_COMPOUND).getCompound(0).getCompound("hull");
+        for (var entry : data.getList("palette", Tag.TAG_COMPOUND)) {
+            var material = (CompoundTag) entry;
+            var state = material.getCompound("state");
+            if (state.getString("Name").endsWith("heat_shield")) {
+                state.remove("Properties");
+                material.putDouble("mass", 350);
+            }
+        }
+        var restored = ShipDesign.CODEC.parse(NbtOps.INSTANCE, nbt).getOrThrow();
+        assertEquals(1, restored.nodes().size());
+        assertEquals(blocks, new Grid(restored).blocks());
+        assertEquals(old.fullMass() + 9 * 350, restored.fullMass(), 0);
+        assertTrue(restored.isValid());
+    }
+
+    @Test
+    public void shieldOwnsImpactsEvenAtTheHiddenMarker() throws ReflectiveOperationException {
+        ShipDockingTest.bootstrap();
+        try {
+            for (int size : new int[]{1, 3}) {
+                var blocks = deck(size);
+                var marker = new BlockPos(size / 2, -1, size / 2);
+                blocks.put(marker, heatShield);
+                var design = build(ShipDesign.EMPTY, Settings.EMPTY, blocks).design();
+                var state = new ShipFlightState(design, ShipPropellantData.EMPTY, new BitSet(), 0);
+                var plot = SmoothTankHulls.plotBlocks(design, state.hull());
+                assertTrue(plot.get(marker).state().getValue(HeatShieldBlock.HIDDEN));
+                assertEquals(0, plot.get(marker).mass(), 0);
+                assertEquals(size * size - 1, state.cells().size());
+                var contacts = state.hullImpactBoxes().stream().filter(box -> box.part() == 1).toList();
+                assertEquals(size * size, contacts.size());
+                var tip = new Vector3d(marker.getX() + 0.5, -1, marker.getZ() + 0.5);
+                var face = contacts.stream().filter(box -> box.bounds().minX() == marker.getX()
+                        && box.bounds().minZ() == marker.getZ()).findFirst().orElseThrow();
+                assertEquals(-1, face.bounds().minY(), 0);
+                assertEquals(10, face.resistance(), 0);
+                state.recordImpact(face.part(), tip, ShipImpact.excess(4, face.resistance()));
+                assertTrue(state.applyDamage().isEmpty());
+                double excess = ShipImpact.excess(12, face.resistance());
+                state.recordImpact(face.part(), tip, excess);
+                state.recordPenetration(new ShipImpact.Penetration(tip, new Vector3d(0, 1, 0),
+                        ShipImpact.penetrationDepth(excess, 0.1)));
+                assertEquals(List.of(1), state.applyDamage().stream().map(ShipFlightState.DamagedNode::index).toList());
+                assertFalse(state.isDamaged(0));
+            }
+        } finally {
+            ShipDockingTest.unloadConfig();
+        }
+    }
+
+    @Test
+    public void windwardShieldCoversTheHullUntilItBurnsThrough() {
+        var blocks = deck(3);
+        blocks.put(new BlockPos(1, -1, 1), heatShield);
+        var design = build(ShipDesign.EMPTY, Settings.EMPTY, blocks).design();
+        var aero = ShipAerodynamics.project(design, index -> false);
+        assertEquals(0, aero.exposedArea(AeroProjection.Side.NEG_Y, 0), 0);
+        assertEquals(9, aero.exposedArea(AeroProjection.Side.NEG_Y, 1), 0);
+        assertEquals(3, aero.exposedArea(AeroProjection.Side.POS_X, 0), 0);
+        var heating = new ReentryHeating(design, aero, 650, index -> false);
+        var down = new Vector3d(0, -1, 0);
+        var fuel = new double[2];
+        assertTrue(heating.step(down, 1, 1000, 2, 1, fuel).isEmpty());
+        assertEquals(ReentryTemperature.equilibrium(1000, 2) / 1600, heating.heatRatio(), 1e-5);
+        assertTrue(heating.step(down, 1, 1600, 2, 1, fuel).get(1));
+        heating.updateProjection(index -> index == 1);
+        assertTrue(heating.step(down, 1, 1000, 2, 1, fuel).get(0));
+        var sideways = new ReentryHeating(design, aero, 650, index -> false);
+        assertTrue(sideways.step(new Vector3d(1, 0, 0), 1, 1000, 2, 1, fuel).get(0));
+    }
+
+    @Test
     public void keepsTheNoseInThePreviewWhenItsSupportIsRemoved() {
         var support = BlockPos.ZERO.above();
         var marker = support.above();
@@ -181,14 +389,14 @@ public class AssemblyHullEditorTest {
         assertTrue(preview.isValidLayout());
         assertEquals(preview, roundTrip(AssemblyDesignPatch.between(initial.design(), preview), initial.design()));
         var nose = preview.nodes().getLast();
-        assertTrue(NoseConeAssembly.isNose(nose));
+        assertTrue(MarkerShellAssembly.isNose(nose));
         assertEquals(Vec3.atBottomCenterOf(marker), nose.pose().position());
         assertEquals(0.5, nose.shell().profile().radius(), 0);
         assertEquals(NoseConeBlock.appearance(noseCone), nose.shell().nose().orElseThrow());
 
         var legacy = preview.remove(preview.nodes().size() - 1);
-        assertEquals(preview, NoseConeAssembly.withUnsupportedPreviews(legacy, new Grid(legacy).blocks()));
-        assertEquals(preview, NoseConeAssembly.withUnsupportedPreviews(preview, new Grid(preview).blocks()));
+        assertEquals(preview, MarkerShellAssembly.withUnsupportedPreviews(legacy, new Grid(legacy).blocks()));
+        assertEquals(preview, MarkerShellAssembly.withUnsupportedPreviews(preview, new Grid(preview).blocks()));
         assertEquals(initial.design(), build(preview, edited.settings(), Map.of(support, stone)).design());
     }
 
@@ -271,24 +479,24 @@ public class AssemblyHullEditorTest {
         assertNull(AssemblyEditChecks.load(draft.design(), RegistryAccess.EMPTY));
         assertEquals(List.of(diagnostic), AssemblyDraft.Editor.fromBlueprint(new Grid(draft.design())).diagnostics());
 
-        var before = draft.editor().withCurrentNoseObstructions(draft.design());
+        var before = draft.editor().withCurrentShellObstructions(draft.design());
         int tank = draft.design().nodes().indexOf(draft.design().nodes().stream().filter(node -> node.part() != null)
                 .findFirst().orElseThrow());
         var repaired = draft.design().remove(tank);
-        var after = before.withCurrentNoseObstructions(repaired);
+        var after = before.withCurrentShellObstructions(repaired);
         assertEquals(List.of(warning), after.diagnostics());
         assertNull(AssemblyEditChecks.save(repaired, after, limit, limit));
         var otherError = AssemblyDiagnostic.error(Component.literal("Other error"));
         assertEquals(List.of(otherError, warning), new AssemblyDraft.Editor(before.settings(), List.of(diagnostic, otherError, warning))
-                .withCurrentNoseObstructions(repaired).diagnostics());
+                .withCurrentShellObstructions(repaired).diagnostics());
 
         var history = new AssemblyHistory();
         history.record(draft.design(), repaired, before, after, "remove");
         var undo = history.undo();
         var restored = undo.patch().apply(repaired);
-        assertEquals(List.of(diagnostic, warning), undo.editor().withCurrentNoseObstructions(restored).diagnostics());
+        assertEquals(List.of(diagnostic, warning), undo.editor().withCurrentShellObstructions(restored).diagnostics());
         var redo = history.redo();
-        assertEquals(List.of(warning), redo.editor().withCurrentNoseObstructions(redo.patch().apply(restored)).diagnostics());
+        assertEquals(List.of(warning), redo.editor().withCurrentShellObstructions(redo.patch().apply(restored)).diagnostics());
     }
 
     @Test
@@ -300,9 +508,9 @@ public class AssemblyHullEditorTest {
         var corner = new BlockPos(2, 0, 0);
         var placement = placeTank(deck.design(), corner, 1);
         assertNull(placement.error());
-        var shell = deck.design().nodes().stream().filter(NoseConeAssembly::isNose).findFirst().orElseThrow();
+        var shell = deck.design().nodes().stream().filter(MarkerShellAssembly::isNose).findFirst().orElseThrow();
         assertTrue(shell.bounds().intersects(new AABB(corner.above())));
-        assertFalse(NoseConeAssembly.cells(shell).contains(corner.above()));
+        assertFalse(MarkerShellAssembly.cells(shell).contains(corner.above()));
 
         var context = RegistryAccess.EMPTY.createSerializationContext(NbtOps.INSTANCE);
         var blueprint = ShipDesign.CODEC.encodeStart(context, placement.design()).getOrThrow();
@@ -593,6 +801,116 @@ public class AssemblyHullEditorTest {
         assertEquals("insert_requires_hull", failure(BlueprintInsertion.insert(new Grid(hull), Settings.fromBlueprint(new Grid(hull)),
                 new BlueprintInsertion.Source(parts), new BlueprintInsertion.Request(BlockPos.ZERO, Direction.UP, Direction.DOWN, 0, 1),
                 32, RegistryAccess.EMPTY).error()));
+    }
+
+    @Test
+    public void stackingUsesOnlyTheContactLayersAndFloorsNegativeOffsets() {
+        var origin = BlockPos.ZERO;
+        var lower = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(origin, separator,
+                origin.below(), Blocks.IRON_BLOCK.defaultBlockState(), origin.below().east(), fuelTank));
+        var upper = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(origin, fuelTank, origin.east(), fuelTank,
+                origin.above(), Blocks.STONE.defaultBlockState()));
+        var layout = new StackedAssembly(lower.design(), OctahedralGroup.IDENTITY, upper.design());
+        assertEquals(new BlockPos(-1, 1, 0), layout.offset());
+        var result = layout.inspect(Map.of(), 6);
+        assertNull(result.error());
+        var design = result.snapshot().design();
+        assertTrue(design.isValid());
+        assertTrue(design.nodes().getFirst().isCommandNode());
+        assertEquals(6, design.hullBlockCount());
+        assertEquals(2, design.hullNodeCount());
+        assertTrue(design.links().getFirst().separable());
+        assertEquals("hull_too_large", failure(layout.inspect(Map.of(), 5).error()));
+    }
+
+    @Test
+    public void stackRotatesOnlyTheBoosterAndAcceptsAnUpperDownwardSeparator() {
+        var core = Blocks.IRON_BLOCK.defaultBlockState();
+        var pos = BlockPos.ZERO;
+        var lower = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(pos, core, pos.east(), fuelTank));
+        var down = separator.setValue(BlockStateProperties.FACING, Direction.DOWN);
+        var upper = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(pos, down, pos.above(), core,
+                pos.above().east(), Blocks.STONE.defaultBlockState()));
+        var yaw = PartPose.align(Direction.UP, Direction.EAST, Direction.UP, Direction.SOUTH);
+        var layout = new StackedAssembly(lower.design(), yaw, upper.design());
+        var result = layout.inspect(Map.of(), 12);
+        assertNull(result.error());
+        var design = result.snapshot().design();
+        assertTrue(design.isValid());
+        var grid = new Grid(design);
+        assertEquals(0, grid.owner(layout.offset()));
+        assertEquals(Blocks.STONE.defaultBlockState(), grid.blocks().get(layout.offset().above().east()));
+        assertEquals(fuelTank, grid.blocks().get(layout.offset().below().south()));
+    }
+
+    @Test
+    public void stackRejectsMissingOrUnconnectedMarkers() {
+        var origin = BlockPos.ZERO;
+        var core = Blocks.IRON_BLOCK.defaultBlockState();
+        var upper = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(origin, core));
+        for (var marker : List.of(fuelTank, separator.setValue(BlockStateProperties.FACING, Direction.DOWN))) {
+            var lower = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(origin, marker));
+            var result = new StackedAssembly(lower.design(), OctahedralGroup.IDENTITY, upper.design()).inspect(Map.of(), 8);
+            assertNull(result.snapshot());
+            assertEquals("launch.blockspaceprogram.stack_separator",
+                    ((TranslatableContents) result.error().getContents()).getKey());
+        }
+        var lower = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(origin, fuelTank, origin.east(), fuelTank,
+                origin.east(2), separator));
+        var missed = new StackedAssembly(lower.design(), OctahedralGroup.IDENTITY, upper.design()).inspect(Map.of(), 8);
+        assertNull(missed.snapshot());
+    }
+
+    @Test
+    public void stackRebuildsDefaultStagesAroundAnAttachedUpperEngine() {
+        var origin = BlockPos.ZERO;
+        var lower = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(origin, separator,
+                origin.below(), Blocks.IRON_BLOCK.defaultBlockState()));
+        var upper = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(origin, Blocks.IRON_BLOCK.defaultBlockState()));
+        var booster = withEngine(lower.design(), 0, origin.below(), Direction.DOWN, 4, 2);
+        var payload = withEngine(upper.design(), 0, origin, Direction.DOWN, 4, 3);
+        var stack = new StackedAssembly(booster, OctahedralGroup.IDENTITY, payload);
+        var result = stack.inspect(Map.of(), 32);
+        assertNull(result.error());
+        var design = result.snapshot().design();
+        assertTrue(design.isValid());
+        assertEquals(2, design.partCount());
+        assertEquals(1, design.links().stream().filter(ShipDesign.Link::separable).count());
+        assertEquals(2, design.stageCount());
+        for (var node : design.nodes()) {
+            if (node.part() != null) assertEquals(node.bounds().minY < stack.plane() ? 0 : 1, node.engineStage());
+        }
+    }
+
+    @Test
+    public void stackRemapsOnlyTheRecoveredTanksAndPreservesNewFuel() {
+        var origin = BlockPos.ZERO;
+        var lower = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(origin, separator,
+                origin.below(), Blocks.IRON_BLOCK.defaultBlockState()));
+        var upper = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(origin, Blocks.IRON_BLOCK.defaultBlockState()));
+        var booster = placeOnHull(lower.design(), oneMeterTank(), origin.below(), Direction.DOWN, -1, 1);
+        var payload = placeOnHull(upper.design(), oneMeterTank(), origin, Direction.UP, -1, 1);
+        var stack = new StackedAssembly(booster, OctahedralGroup.IDENTITY, payload);
+        var result = stack.inspect(Map.of(), 32);
+        assertNull(result.error());
+        var design = result.snapshot().design();
+        var saved = new ShipPropellantData(ShipPropellantData.encode(new double[] {0, 11.5}),
+                ShipPropellantData.encode(new double[] {0, 0}));
+        var next = stack.propellant(design, saved, false, false);
+        var dry = stack.propellant(design, saved, true, true);
+        for (int i = 0; i < design.nodes().size(); i++) {
+            var node = design.nodes().get(i);
+            if (node.part() == null) continue;
+            double expected = node.bounds().minY < stack.plane() ? 11.5 : StagePerformance.fuelCapacity(node);
+            assertEquals(expected, next.fuel().getDouble(i), 1e-8);
+            assertEquals(node.bounds().minY < stack.plane() ? 11.5 : 0, dry.fuel().getDouble(i), 1e-8);
+        }
+        var amounts = new double[] {0, 0, 1200};
+        StackedAssembly.distribute(amounts, ShipPropellantData.encode(new double[] {500, 120}),
+                new double[][] {{2, 3, 0}, {1, 0, 0}});
+        assertEquals(320, amounts[0], 1e-8);
+        assertEquals(300, amounts[1], 1e-8);
+        assertEquals(1200, amounts[2], 1e-8);
     }
 
     @Test

@@ -1,0 +1,18 @@
+{
+  "name": "Titanium Ore",
+  "icon": "blockspaceprogram:titanium_ore",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 8,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Look for blue-violet flecks in stone near Y 0 on the home world. Veins start from Y −48 to 48, most often near 0.$(br2)Mine with a stone pick or better for $(l:atlas/raw_titanium)raw titanium$(/l). Use Silk Touch to take the ore block."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "blockspaceprogram:titanium_ore",
+      "title": "Titanium Ore",
+      "text": "Whole ore also smelts into $(l:atlas/titanium_ingot)ingots$(/l).$(br)$(l:atlas/deepslate_titanium_ore)Deepslate variant$(/l)$(br2)$(l:atlas/index#materials)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%92%9B%E7%9F%BF%E7%9F%B3)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

@@ -70,7 +70,7 @@ public record ShipWrenchSettings(Mode mode, Scope scope, DyeColor color, Rotatio
 
     public enum Mode implements StringRepresentable {
         ASSEMBLE("assemble"), DISASSEMBLE("disassemble"), VIEW("view"), SHAPE("shape"), PAINT("paint"), ROTATE("rotate"),
-        EXTRUDE("extrude"), CARRY("carry"), DELETE("delete"), REFUEL("refuel");
+        EXTRUDE("extrude"), CARRY("carry"), DELETE("delete"), REFUEL("refuel"), FUNCTION("function");
 
         private final String name;
 
@@ -83,7 +83,7 @@ public record ShipWrenchSettings(Mode mode, Scope scope, DyeColor color, Rotatio
         }
 
         public boolean editsHull() {
-            return this == SHAPE || this == PAINT || this == ROTATE;
+            return this == SHAPE || this == PAINT || this == ROTATE || this == FUNCTION;
         }
 
         public boolean targetsCollisionCells() {

@@ -43,7 +43,7 @@ public class ProceduralTankTest {
     @Test
     public void snapshotsProfileColorAndMaterialWithExactQuarterBlockConnectors() {
         var tank = ProceduralTank.create(11, 9, 64, DyeColor.CYAN);
-        var material = new ShellMaterial(8, 3, 900, 1.25, 75);
+        var material = new ShellMaterial(8, 3, 900, 1.25, 75, 11);
         var stats = tank.stats(material);
         var part = tank.bake(material);
         assertEquals(16, part.localBounds().getYsize(), 0);
@@ -56,6 +56,7 @@ public class ProceduralTankTest {
         assertEquals(stats.fuelCapacity(), part.properties().fuelCapacity().values().iterator().next(), 0);
         assertEquals(900, part.properties().heatResistance(), 0);
         assertEquals(1.25, part.properties().dragCoefficient(), 0);
+        assertEquals(11, part.properties().impactResistance(), 0);
 
         var nbt = (CompoundTag) Part.CODEC.encodeStart(NbtOps.INSTANCE, part).getOrThrow();
         assertFalse(nbt.contains("blocks"));

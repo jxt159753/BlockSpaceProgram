@@ -37,8 +37,8 @@ public record FlightTrajectory(UUID ship, ResourceLocation center, long orbitTic
             }
             body = system.centerAt(state.position(), now);
         } else {
-            body = system.findBody(level.dimension().location());
-            var profile = body == null ? null : PlanetFlightProperties.profile(body.id());
+            body = system.bodyInDimension(level.dimension().location());
+            var profile = body == null ? null : PlanetFlightProperties.profile(body.dimension());
             if (profile == null) {
                 return null;
             }

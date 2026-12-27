@@ -1,0 +1,49 @@
+{
+  "name": "翻盖、伸缩臂和滑门",
+  "icon": "blockspaceprogram:hinge",
+  "category": "blockspaceprogram:missions",
+  "sortnum": 8,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在有座椅和电的船上试一块翻盖。备$(l:atlas/assembly_table)装配台$(/l)、$(l:atlas/hinge)铰链$(/l)、盖板方块和$(l:atlas/ship_blueprint)蓝图$(/l)。实船运动需 Sable。$(br2)先练开合和回零，再试$(l:mission_joints#arm)伸缩臂$(/l)或$(l:mission_joints#slide)滑门$(/l)。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "装铰链",
+      "text": "在底座边缘放铰链，铜色销平行于盖板边缘。$(br2)输出面贴一块盖板。转轴穿过铰链方块中心，翻到 90° 会占外侧相邻格。给这格留空。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "排一次开合",
+      "text": "在装配台空手左击铰链。把预设位设为 60°，速度每秒 15°，选控制组 1。$(br2)拖预览滑条。红框表示船体相互穿过。清出空间后点「完成」。预览角度不会改变发射姿态。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "试开再关",
+      "text": "按$(l:mission_blueprints)蓝图$(/l)建造并坐到驾驶位。按 $(k:key.blockspaceprogram.ship_panel) 打开「机构」。$(br2)点控制组 1，约 4 秒应到 60°。再点一次看它回零。拆回前各个关节都要回零。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "arm",
+      "title": "先转向再伸出",
+      "text": "$(l:atlas/bearing)轴承$(/l)铜盘朝上。盘上装$(l:atlas/telescopic_strut)伸缩杆$(/l)，套筒朝侧面。套筒前贴臂端，让它与底座留空。预览应有两个编号。$(br2)套筒朝上时转盘只会让杆绕自己转。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "只收回臂端",
+      "text": "在「机构」把轴承转到 90°。确认套筒跟着转了四分之一圈。$(br2)让伸缩杆伸出 2 m。臂端应沿新方向移动。只对伸缩杆点「回零」，看转盘是否仍保持在 90°。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "slide",
+      "title": "沿直线移动",
+      "text": "沿 X 正向铺 10 格$(l:atlas/slide_rail)滑轨$(/l)。把$(l:atlas/rail_carriage)滑车$(/l)背面贴住第 5 格，箭头平行于轨道。门板接滑车。$(br2)两端还剩 4 格和 5 格，行程应为 −4 到 5 m。看不到编号就检查背面和轴向。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "不动怎么办",
+      "text": "$(l:faq_systems#power)电量见底$(/l)时关节会停在原处。乘客不能操作，换到驾驶位。$(br2)若关节根本没有编号，先查输出面是否贴住活动块。不要绕过关节再把两侧接在一起。$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%BF%90%E5%8A%A8%E6%9C%BA%E6%9E%84)维基 · 运动机构$(/l)"
+    }
+  ]
+}

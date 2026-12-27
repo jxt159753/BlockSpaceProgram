@@ -1,8 +1,0 @@
-{
-  "values": {
-    "#blockspaceprogram:tank_walls": {
-      "fuel": "blockspaceprogram:fuel",
-      "capacity_per_cell": 50
-    }
-  }
-}

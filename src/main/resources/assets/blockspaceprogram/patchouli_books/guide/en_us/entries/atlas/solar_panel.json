@@ -1,0 +1,17 @@
+{
+  "name": "Solar Panel",
+  "icon": "blockspaceprogram:solar_panel",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 29,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Mount outside with the gold hinge opening out. Clear orange overlaps.$(br2)In space press $(k:key.blockspaceprogram.toggle_solar_panels). Green means deployed. Face the sun for about 300 W near home. Bring a $(l:atlas/battery)battery$(/l) for shadow. Fold before reentry to avoid breakage."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:solar_panel",
+      "text": "$(l:faq_systems#solar)Green but no power?$(/l)$(br)$(l:mission_satellite)Build a satellite$(/l)$(br2)$(l:atlas/index#electric)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%A4%AA%E9%98%B3%E8%83%BD%E6%9D%BF)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

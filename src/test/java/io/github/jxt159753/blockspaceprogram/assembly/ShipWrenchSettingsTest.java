@@ -96,12 +96,22 @@ public class ShipWrenchSettingsTest {
     }
 
     @Test
+    public void functionModeUsesScopeAndKeepsExistingNetworkIds() {
+        var settings = new ShipWrenchSettings(Mode.FUNCTION, Scope.GROUP, DyeColor.WHITE, RotationDirection.UP);
+        assertTrue(Mode.FUNCTION.editsHull());
+        assertTrue(Mode.FUNCTION.usesScope());
+        assertEquals(settings, ShipWrenchSettings.fromIds(10, 2, 0, 0));
+        var data = ShipWrenchSettings.CODEC.encodeStart(JsonOps.INSTANCE, settings).getOrThrow();
+        assertEquals(settings, ShipWrenchSettings.CODEC.parse(JsonOps.INSTANCE, data).getOrThrow());
+    }
+
+    @Test
     public void rejectsInvalidNetworkIds() {
         assertEquals(ShipWrenchSettings.DEFAULT, ShipWrenchSettings.fromIds(0, 0, 0, 0));
         assertEquals(new ShipWrenchSettings(Mode.PAINT, Scope.GROUP, DyeColor.BLACK, RotationDirection.UP),
                 ShipWrenchSettings.fromIds(4, 2, 15, 0));
         assertNull(ShipWrenchSettings.fromIds(-1, 0, 0, 0));
-        assertNull(ShipWrenchSettings.fromIds(10, 0, 0, 0));
+        assertNull(ShipWrenchSettings.fromIds(11, 0, 0, 0));
         assertNull(ShipWrenchSettings.fromIds(0, -1, 0, 0));
         assertNull(ShipWrenchSettings.fromIds(0, 3, 0, 0));
         assertNull(ShipWrenchSettings.fromIds(0, 0, -1, 0));

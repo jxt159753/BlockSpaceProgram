@@ -17,6 +17,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings.Rotatio
 import io.github.jxt159753.blockspaceprogram.assembly.SmoothTankHulls;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
+import io.github.jxt159753.blockspaceprogram.part.DockingInterfaceBlock;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
 import io.github.jxt159753.blockspaceprogram.part.SmoothTankLayout.Problem;
@@ -214,7 +215,7 @@ public final class ShipWrenchClient {
             }
             return;
         }
-        if (preview.key().mode() != Mode.SHAPE) {
+        if (preview.key().mode() != Mode.SHAPE && preview.key().mode() != Mode.FUNCTION) {
             return;
         }
         for (var side : SIDES) {
@@ -330,7 +331,7 @@ public final class ShipWrenchClient {
             return;
         }
         var settings = ShipWrenchSettings.get(game.player.getItemInHand(hand));
-        if (NoseConeBlock.isVisible(state) && (settings.mode() == Mode.SHAPE || settings.mode() == Mode.VIEW)) {
+        if (NoseConeBlock.isVisibleNose(state) && (settings.mode() == Mode.SHAPE || settings.mode() == Mode.VIEW)) {
             preview = null;
             var cells = WorldHullShells.noseCells(game.level, pos);
             if (!cells.isEmpty()) {
@@ -346,13 +347,15 @@ public final class ShipWrenchClient {
         boolean extruding = settings.mode() == Mode.EXTRUDE;
         var face = event.getTarget().getDirection();
         boolean previewable = extruding ? face.getAxis().isVertical() && state.is(ShipWrenchExtrusion.EXTRUDABLE)
+                : settings.mode() == Mode.FUNCTION ? state.getBlock() instanceof DockingInterfaceBlock
                 : settings.mode().usesScope() && (rotating || state.getBlock() instanceof ConnectedHullBlock);
         if (!previewable || (extruding || settings.mode().editsHull()) && ShipAssemblerItem.isHullEditLocked(game.level, pos)) {
             preview = null;
             return;
         }
         // NeoForge synchronizes the server configuration when the client joins.
-        int limit = extruding || settings.scope() == Scope.GROUP || settings.mode() == Mode.SHAPE
+        int limit = extruding || settings.scope() == Scope.GROUP || state.getBlock() instanceof DockingInterfaceBlock
+                || settings.mode() == Mode.SHAPE
                 ? BlockSpaceProgram.maxHullBlocks() : 0;
         var key = new PreviewKey(game.level, pos, state, settings.mode(), extruding ? Scope.LAYER : settings.scope(), limit,
                 rotating ? settings.direction() : null, rotating ? game.player.getDirection() : null, extruding ? face : null);
@@ -433,6 +436,11 @@ public final class ShipWrenchClient {
             return new Preview(key, List.of(), Set.of(key.pos()), key.mode() == Mode.SHAPE, null);
         }
         var blocks = selection.blocks();
+        if (key.mode() == Mode.FUNCTION) {
+            var changes = DockingInterfaceBlock.switchFunction(blocks, key.pos());
+            var boxes = changes.keySet().stream().map(pos -> new Outline(pos, SELECTION_COLOR)).toList();
+            return new Preview(key, boxes, blocks.keySet(), false, null);
+        }
         if (key.mode() != Mode.SHAPE || blocks.values().stream().noneMatch(FuelTankBlock::isSmooth)) {
             return new Preview(key, blocks.keySet().stream().map(pos -> new Outline(pos, SELECTION_COLOR)).toList(),
                     key.mode() == Mode.SHAPE ? blocks.keySet() : Set.of(), false, null);
@@ -476,7 +484,12 @@ public final class ShipWrenchClient {
             @Nullable PartMeshRenderer.BlockPreview ghost) {}
 
     /** Connected models see the whole proposed selection while the client world stays unchanged. */
-    private record ProposedBlockView(ClientLevel level, Map<BlockPos, BlockState> changes) implements BlockAndTintGetter {
+    record ProposedBlockView(ClientLevel level, Map<BlockPos, BlockState> changes,
+            Map<BlockPos, DockingInterfaceBlock.Piece> pieces) implements BlockAndTintGetter {
+        ProposedBlockView(ClientLevel level, Map<BlockPos, BlockState> changes) {
+            this(level, changes, DockingInterfaceBlock.profiles(changes));
+        }
+
         @Override
         public BlockState getBlockState(BlockPos pos) {
             var state = changes.get(pos);

@@ -10,6 +10,16 @@
     },
     {
       "type": "patchouli:text",
+      "title": "改装前备齐",
+      "text": "发射台、扳手各 1。下级 10 箱、上级 6 箱。两级各装$(l:atlas/combustion_chamber)燃烧室$(/l)、$(l:atlas/nozzle_segment)喷管段$(/l)各 1。$(br2)留两块$(l:atlas/separation_interface)分离接口$(/l)。最上方装$(l:atlas/heat_shield)隔热罩$(/l)、$(l:atlas/parachute)伞$(/l)和$(l:atlas/command_seat)座椅$(/l)各 1。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "从顶往下数",
+      "text": "座椅、伞、罩、红面朝上的分离器。$(br2)上级六箱、燃烧室、喷管、红面朝上的分离器。$(br2)下级十箱、燃烧室、喷管。台面上方留一格。先按下页搭主轴，最后装返回舱。"
+    },
+    {
+      "type": "patchouli:text",
       "title": "加长两级储箱",
       "text": "照$(l:two_stage)两级火箭$(/l)搭一格宽的主轴。下级 10 块储箱，上级 6 块，两个喷口朝下。"
     },
@@ -21,13 +31,23 @@
     {
       "type": "patchouli:text",
       "anchor": "capsule",
-      "title": "制作返回舱",
-      "text": "在分离器上放$(l:first_orbit#capsule)$(bold)隔热罩$(/l)$(reset)。分离后它是返回舱露出的底面。"
+      "title": "垫高一格",
+      "text": "在第二个分离接口上垫一块泥土，给隔热罩留一格位置。"
     },
     {
       "type": "patchouli:text",
       "title": "安装返回伞",
-      "text": "把降落伞装在隔热罩上。伞包应位于罩面上方。"
+      "text": "把降落伞放在泥土上。伞包应在分离接口正上方两格。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "拆掉垫块",
+      "text": "挖掉泥土。伞包和分离接口之间空出一格。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "安装隔热罩",
+      "text": "从侧面瞄准伞包底面，拿着$(bold)隔热罩$(reset)按 $(k:key.use)。深色罩面朝下，分离后保护返回舱。"
     },
     {
       "type": "patchouli:text",
@@ -37,7 +57,7 @@
     {
       "type": "patchouli:text",
       "title": "核对组装预览",
-      "text": "用扳手的「组装」模式按 $(k:key.use)。预览应有 25 个方块、3 个船体节点、满油 1,651 kg、燃料 800 kg。"
+      "text": "用扳手的「组装」模式按 $(k:key.use)。检查 25 个方块、3 个船体节点和 800 kg 燃料。开启自动级间段时，满油约 1,356 kg。"
     },
     {
       "type": "patchouli:text",
@@ -72,7 +92,7 @@
     {
       "type": "patchouli:text",
       "title": "看滑行轨迹",
-      "text": "按 $(k:key.blockspaceprogram.orbital_map) 看地图。两次试飞的远点约 13–17 km，青线仍落回地面。只往上飞还会掉回来，入轨需要横向速度。"
+      "text": "按 $(k:key.blockspaceprogram.orbital_map) 看远点 Ap。若低于 6 km，$(l:faq_orbit#low_apoapsis)先补推$(/l)。青线还碰地，竖直飞得再高也会落回去。$(br2)旧罩试飞远点约 13–17 km。新罩更轻，提前看表。"
     },
     {
       "type": "patchouli:text",
@@ -112,7 +132,7 @@
     {
       "type": "patchouli:text",
       "title": "确认入轨",
-      "text": "按 $(k:key.blockspaceprogram.orbital_map) 打开地图。看青线闭合且有周期。本次专用服实测近点 14.8 km、远点 35.5 km，剩油约 175 kg。$(br2)$(l:basics/orbits)为什么？$(/l)"
+      "text": "按 $(k:key.blockspaceprogram.orbital_map)。要看到青线闭合、有周期、近点高于 5 km。$(br2)旧罩示例近点 14.8 km、远点 35.5 km、剩油约 175 kg。不必追同一组数。$(br)$(l:basics/orbits)为什么？$(/l)"
     },
     {
       "type": "patchouli:text",
@@ -142,7 +162,7 @@
     {
       "type": "patchouli:text",
       "title": "维基",
-      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%AC%AC%E4%B8%80%E6%AC%A1%E5%85%A5%E8%BD%A8)第一次入轨$(/l)"
+      "text": "$(l:return_to_ground)下一课，带着上级的油返航$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%AC%AC%E4%B8%80%E6%AC%A1%E5%85%A5%E8%BD%A8)第一次入轨$(/l)"
     }
   ]
 }

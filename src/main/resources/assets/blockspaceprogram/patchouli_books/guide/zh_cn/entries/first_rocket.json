@@ -12,49 +12,60 @@
       "type": "patchouli:text",
       "anchor": "supplies",
       "title": "备料",
-      "text": "按 $(k:key.inventory) 打开物品栏。在「方块太空计划」分类取成品。生存模式按后面八页的配方合成。$(br2)$(l:first_rocket#build)搭建$(/l) · $(l:first_rocket#fly)试飞$(/l)"
+      "text": "创造模式按 $(k:key.inventory)，从本模组分类拿左页成品。另取木板和泥土。$(br2)$(l:first_rocket#build)已备齐，直接搭建$(/l)$(br)$(l:first_rocket#survival)生存原料清单$(/l)$(br)$(l:atlas/index)按名字查用法$(/l)$(br)$(l:first_rocket#fly)登船与设置$(/l)$(br)$(l:first_rocket#preflight)复习短飞顺序$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "survival",
+      "title": "生存材料清单",
+      "text": "铁锭 14、$(l:atlas/titanium_ingot)钛锭$(/l) 5、铜锭 9、红石粉 2。$(br2)另备平滑石头 1、熔炉 1、白色羊毛 5、线 4、橡木木板 1、泥土 13。$(br2)铁块用其中 9 枚铁锭。另备工作台。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "第一批钛",
+      "text": "在母星 Y 0 附近用石镐或更好的镐开采$(l:atlas/titanium_ore)钛矿石$(/l)。深板岩里的$(l:atlas/deepslate_titanium_ore)深层钛矿石$(/l)也行。$(br2)把$(l:atlas/raw_titanium)粗钛$(/l)烧成锭。4 枚做储箱，留 1 枚给燃烧室。后面八页是配方。"
     },
     {
       "type": "patchouli:crafting",
       "anchor": "pad",
       "recipe": "blockspaceprogram:launch_pad",
-      "text": "合成 1 个$(l:first_rocket#pad)$(bold)发射台$(/l)$(reset)作底座。"
+      "text": "合成 1 个$(l:atlas/launch_pad)$(bold)发射台$(/l)$(reset)作底座。"
     },
     {
       "type": "patchouli:crafting",
       "anchor": "tank",
       "recipe": "blockspaceprogram:fuel_tank",
-      "text": "合成一次，得到 4 块$(l:first_rocket#tank)$(bold)燃料储箱$(/l)$(reset)。"
+      "text": "照图在工作台合成一次，做一批$(l:atlas/fuel_tank)燃料储箱$(/l)共 4 块。"
     },
     {
       "type": "patchouli:crafting",
       "anchor": "chamber",
       "recipe": "blockspaceprogram:combustion_chamber",
-      "text": "合成 1 个$(l:first_rocket#chamber)$(bold)燃烧室$(/l)$(reset)。"
+      "text": "再留一枚钛锭，合成 1 个$(l:atlas/combustion_chamber)$(bold)燃烧室$(/l)$(reset)。"
     },
     {
       "type": "patchouli:crafting",
       "anchor": "nozzle",
       "recipe": "blockspaceprogram:nozzle_segment",
-      "text": "从产出的 4 段$(l:first_rocket#nozzle)$(bold)喷管段$(/l)$(reset)中取 1 段。"
+      "text": "从产出的 4 段$(l:atlas/nozzle_segment)$(bold)喷管段$(/l)$(reset)中取 1 段。"
     },
     {
       "type": "patchouli:crafting",
       "anchor": "seat",
       "recipe": "blockspaceprogram:command_seat",
-      "text": "合成 1 个$(l:first_rocket#seat)$(bold)指令舱座椅$(/l)$(reset)。"
+      "text": "合成 1 个$(l:atlas/command_seat)$(bold)指令舱座椅$(/l)$(reset)。"
     },
     {
       "type": "patchouli:crafting",
       "anchor": "parachute",
       "recipe": "blockspaceprogram:parachute",
-      "text": "合成 1 个$(l:first_rocket#parachute)$(bold)降落伞$(/l)$(reset)。"
+      "text": "合成 1 个$(l:atlas/parachute)$(bold)降落伞$(/l)$(reset)。"
     },
     {
       "type": "patchouli:crafting",
       "anchor": "wrench",
       "recipe": "blockspaceprogram:ship_assembler",
-      "text": "合成 1 把$(l:first_rocket#wrench)$(bold)造船扳手$(/l)$(reset)。"
+      "text": "合成 1 把$(l:atlas/ship_assembler)$(bold)造船扳手$(/l)$(reset)。"
     },
     {
       "type": "patchouli:crafting",
@@ -125,13 +136,25 @@
     },
     {
       "type": "patchouli:text",
+      "anchor": "stack",
+      "title": "从下往上数",
+      "text": "发射台留在地面。向上应依次看到一格空气、喷管段、燃烧室、四块储箱、木板、伞包、座椅。$(br2)喷管和燃烧室都向下。空气格在台面上方，发动机内部不能有缝。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "发现不一样",
+      "text": "缺少推力时先查$(l:atlas/combustion_chamber)燃烧室$(/l)窄端和$(l:atlas/nozzle_segment)喷管$(/l)是否紧贴。$(br2)组装前空手点储箱组应为 4 块、200 kg。多出方块先排查$(l:faq_build#terrain)脚手架和地面$(/l)。"
+    },
+    {
+      "type": "patchouli:text",
       "title": "选择组装模式",
-      "text": "手持扳手，用 $(k:key.blockspaceprogram.ship_wrench) 轮盘选「组装」。确认扳手显示该模式。"
+      "text": "手持$(l:atlas/ship_assembler)造船扳手$(/l)，按住 $(k:key.blockspaceprogram.ship_wrench)。鼠标移到外圈「组装」，松开键。扳手应显示这个模式。"
     },
     {
       "type": "patchouli:text",
       "title": "核对组装预览",
-      "text": "对下方储箱按 $(k:key.use)。核对满油 376 kg、燃料 200 kg、推力朝上。第 1 级点火，第 2 级武装伞。"
+      "text": "对下方储箱按 $(k:key.use)。预览应为满油 376 kg，容量 200 kg，推力朝上。$(br2)第 1 级点火，第 2 级武装伞。这里的「级」按动作分组。起飞时不要按 $(k:key.jump) 跳级。",
+      "anchor": "check"
     },
     {
       "type": "patchouli:image",
@@ -151,7 +174,7 @@
       "type": "patchouli:text",
       "anchor": "fly",
       "title": "登船",
-      "text": "空手对储箱按 $(k:key.use)。坐下后看左上角，应是第 1 级、燃料 200 kg。"
+      "text": "从船外空手对普通储箱按 $(k:key.use)。坐下后看左上角，第 1 级、全船燃料 200 kg。$(br2)看不到？按 $(k:key.blockspaceprogram.cycle_hud_detail) 找详细仪表。没油或没电先$(l:supplies)补给$(/l)。点了门只会开门，换块外壁。"
     },
     {
       "type": "patchouli:text",
@@ -161,12 +184,12 @@
     {
       "type": "patchouli:text",
       "title": "保持航向",
-      "text": "火箭竖直时用 $(k:key.blockspaceprogram.cycle_attitude) 选「保持航向」。飞控会抑制偏转，让推力朝上。看模式和约 +90° 的俯仰。"
+      "text": "船头朝上时按住 $(k:key.blockspaceprogram.cycle_attitude)。指向内圈「保持航向」后松开。确认俯仰约 +90°，飞控会尽量保持这个方向。"
     },
     {
       "type": "patchouli:text",
       "title": "关闭发动机",
-      "text": "按 $(k:key.blockspaceprogram.toggle_engines)。右上角的节流杆下方显示红色「关」，此时可以在台面上预设节流。"
+      "text": "看右上角的节流杆。若发动机开着，按一次 $(k:key.blockspaceprogram.toggle_engines)。确认下方是红色「关」。$(br2)开关保留节流设定，这样可以先调好推力，重新打开时立即起飞。"
     },
     {
       "type": "patchouli:text",
@@ -175,8 +198,20 @@
     },
     {
       "type": "patchouli:text",
+      "anchor": "preflight",
+      "title": "先记住这次短飞",
+      "text": "先确认船头竖直、发动机关、节流约 35%。$(br2)1 按 $(k:key.blockspaceprogram.toggle_engines) 起飞。$(br2)2 离台约 2 秒按 $(k:key.blockspaceprogram.cutoff)，看节流为 0%。$(br2)3 按一次 $(k:key.jump) 武装伞，等绿灯和触地。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "哪些键不要早按",
+      "text": "$(k:key.jump) 在驾驶时会执行下一组动作。这枚火箭用它开伞。换船前先看$(l:staging)分级面板$(/l)。$(br2)$(k:key.sneak) 是离座。等落地、速度降到 0.5 m/s 或以下再用。"
+    },
+    {
+      "type": "patchouli:text",
       "title": "起飞",
-      "text": "按 $(k:key.blockspaceprogram.toggle_engines) 重新打开主发动机。看到尾焰，垂直速度变正，燃料从 200 kg 开始下降。"
+      "text": "按 $(k:key.blockspaceprogram.toggle_engines) 重新打开主发动机。看到尾焰，垂直速度变正，燃料从 200 kg 开始下降。",
+      "anchor": "liftoff"
     },
     {
       "type": "patchouli:text",
@@ -191,7 +226,7 @@
     {
       "type": "patchouli:text",
       "title": "观察下降",
-      "text": "等伞灯由橙红变绿。越过最高处后垂直速度变负。两次试飞最高比发射位置高约 120–150 m。"
+      "text": "看垂直速度从正变负，表示开始下降。伞灯橙黄是已武装，橙红是半开，绿色才是全开。$(br2)示例最高比发射点高约 120–150 m，点火越久飞得越高。"
     },
     {
       "type": "patchouli:text",
@@ -216,7 +251,7 @@
     {
       "type": "patchouli:text",
       "title": "维基",
-      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%AC%AC%E4%B8%80%E6%9E%9A%E7%81%AB%E7%AE%AD)第一枚火箭$(/l)"
+      "text": "想再飞？先$(l:faq_build#dismantle_denied)拆回$(/l)，重新组装使分级回到第 1 级。下一课$(l:piloting)驾驶飞船$(/l)。$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%AC%AC%E4%B8%80%E6%9E%9A%E7%81%AB%E7%AE%AD)第一枚火箭$(/l)"
     }
   ]
 }

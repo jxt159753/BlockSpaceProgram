@@ -73,7 +73,7 @@ public class HullFairingsTest {
     @Test
     public void worldPartGraphRequiresTheLeaderAndACompleteBoundedTree() {
         var members = IntStream.range(0, ShipDesign.MAX_PARTS)
-                .mapToObj(index -> new WorldAssembly.Member(new UUID(0, index + 1), 0, -1)).toList();
+                .mapToObj(index -> new WorldAssembly.Member(new UUID(0, index + 1), 0, -1, RecoveryPlan.NONE)).toList();
         var links = IntStream.range(1, members.size()).mapToObj(index -> new ShipDesign.Link(
                 new ShipDesign.Endpoint(index - 1, -1, Direction.UP, new Vec3(0.5, 1, 0.5)),
                 new ShipDesign.Endpoint(index, -1, Direction.DOWN, new Vec3(0.5, 0, 0.5)), true, false, -1)).toList();
@@ -141,7 +141,7 @@ public class HullFairingsTest {
         var marker = BlockPos.ZERO.above();
         blocks.put(marker, base);
         blocks.put(marker.above(), Blocks.IRON_BLOCK.defaultBlockState());
-        var material = new ShellMaterial(17, 0, 830, 0, 0);
+        var material = new ShellMaterial(17, 0, 830, 0, 0, Double.POSITIVE_INFINITY);
         var styles = new NoseConeStyles.Settings(Map.of(NoseConeBlock.Style.OGIVE,
                 new NoseConeStyles.Values(2.5, 0.67)), 5, 0);
         var initial = HullAssembly.worldFairings(blocks, marker, HullAssembly.AttachedParts.EMPTY, material, styles, Map.of());
@@ -165,12 +165,17 @@ public class HullFairingsTest {
         var staged = new ShipDesign(initial.nodes(), initial.links(), initial.stageCount() + 1)
                 .moveSeparator(group.links().getFirst(), initial.stageCount());
         assertEquals(List.of(initial.stageCount(), initial.stageCount()), stages(staged, group));
+        var nodes = new ArrayList<>(staged.nodes());
+        var plan = new RecoveryPlan(RecoveryPlan.Target.HOME, 50);
+        nodes.set(0, nodes.getFirst().withRecovery(plan));
+        staged = new ShipDesign(nodes, staged.links(), staged.stageCount());
 
         var switched = rocket(Map.of(group.id(), Axis.Z), base);
         var next = HullFairings.groups(switched).getFirst();
         assertDirections(switched, next, Axis.X);
         var retained = HullFairings.retainStages(staged, switched, group, next);
         assertEquals(staged.stageCount(), retained.stageCount());
+        assertEquals(plan, retained.nodes().getFirst().recovery());
         assertEquals(stages(staged, group), stages(retained, next));
 
         var settings = AssemblyHullEditor.Settings.fromBlueprint(new AssemblyHullEditor.Grid(retained));
@@ -340,7 +345,7 @@ public class HullFairingsTest {
         var initial = layout(blocks, BlockPos.ZERO, true).design();
         var body = initial.subset(List.of(0, 1), Set.of(), BlockPos.ZERO);
         var invalid = EnvelopeFairings.attach(body, blocks, BlockPos.ZERO, Map.of(), HullAssembly.split(blocks),
-                new ShellMaterial(Double.MAX_VALUE, 0, 0, 1, 0), NoseConeStyles.server());
+                new ShellMaterial(Double.MAX_VALUE, 0, 0, 1, 0, Double.POSITIVE_INFINITY), NoseConeStyles.server());
         assertEquals("hull_envelope_dimensions", key(invalid.diagnostics().getFirst()));
         assertEquals(List.of(id), invalid.diagnostics().getFirst().cells());
 
@@ -371,7 +376,7 @@ public class HullFairingsTest {
     public void assemblyStateRespectsTheSharedHighlightBudgetAndKeepsErrorsFirst() {
         var info = Component.translatable("assembly.blockspaceprogram.hull_bypass_warning");
         var warning = new AssemblyDiagnostic(AssemblyDiagnostic.Severity.WARNING, info, List.of(BlockPos.ZERO), List.of());
-        var faces = IntStream.range(0, NoseConeAssembly.MAX_HIGHLIGHTS)
+        var faces = IntStream.range(0, MarkerShellAssembly.MAX_HIGHLIGHTS)
                 .mapToObj(x -> new CutFace(new BlockPos(x, 0, 0), Direction.UP)).toList();
         var error = new AssemblyDiagnostic(AssemblyDiagnostic.Severity.ERROR,
                 Component.translatable("assembly.blockspaceprogram.hull_envelope_bypass"), List.of(), faces);
@@ -380,7 +385,7 @@ public class HullFairingsTest {
         var diagnostics = AssemblyDiagnostic.limited(entries);
         assertEquals(16, diagnostics.size());
         assertTrue(diagnostics.getFirst().isError());
-        assertEquals(NoseConeAssembly.MAX_HIGHLIGHTS - 15, diagnostics.getFirst().faces().size());
+        assertEquals(MarkerShellAssembly.MAX_HIGHLIGHTS - 15, diagnostics.getFirst().faces().size());
         assertEquals(warning, diagnostics.getLast());
         var state = new AssemblyNetworking.State(4, 5, ShipDesign.EMPTY, "", 0, null, 0, 0, Map.of(), Map.of(),
                 diagnostics, Map.of());

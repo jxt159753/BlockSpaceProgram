@@ -1,0 +1,17 @@
+{
+  "name": "粗钛",
+  "icon": "blockspaceprogram:raw_titanium",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 10,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "开采$(l:atlas/titanium_ore)钛矿石$(/l)或$(l:atlas/deepslate_titanium_ore)深层钛矿石$(/l)得到的原料。$(br2)放进熔炉上格，下格加燃料。火焰亮起后每 10 秒出 1 枚$(l:atlas/titanium_ingot)钛锭$(/l)。做储箱时要放烧好的锭。"
+    },
+    {
+      "type": "patchouli:smelting",
+      "recipe": "blockspaceprogram:titanium_smelting",
+      "text": "$(l:atlas/titanium_ingot)高炉更快$(/l)$(br2)$(l:atlas/index#materials)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%B2%97%E9%92%9B)维基 · 粗钛$(/l)"
+    }
+  ]
+}

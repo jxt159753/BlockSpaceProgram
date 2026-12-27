@@ -1,0 +1,17 @@
+{
+  "name": "鼻锥",
+  "icon": "blockspaceprogram:nose_cone",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 42,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "放在实心正方形船体顶层中央。偶数边长选中心四格之一。直径随边长变化。$(br2)预览橙色且只有 1 m？检查缺角、偏心或同层多放。用扳手「外形」换样式，「查看」核对直径。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:nose_cone",
+      "text": "$(l:mission_aero)减少阻力$(/l)$(br)$(l:atlas/fairing_base)包载荷用底座$(/l)$(br2)$(l:atlas/index#hull)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%BC%BB%E9%94%A5)维基 · 鼻锥$(/l)"
+    }
+  ]
+}

@@ -32,17 +32,24 @@ final class ElectricalPower {
             }
             return;
         }
+        charge(stored, capacity, change);
+    }
+
+    /** Return the joules actually stored so an external supply can keep the remainder. */
+    static double charge(double[] stored, double[] capacity, double change) {
+        if (change <= 0) return 0;
         double free = 0;
         for (int node = 0; node < stored.length; node++) {
             free += capacity[node] - stored[node];
         }
         if (change >= free) {
             System.arraycopy(capacity, 0, stored, 0, stored.length);
-        } else {
-            double fraction = change / free;
-            for (int node = 0; node < stored.length; node++) {
-                stored[node] += (capacity[node] - stored[node]) * fraction;
-            }
+            return free;
         }
+        double fraction = change / free;
+        for (int node = 0; node < stored.length; node++) {
+            stored[node] += (capacity[node] - stored[node]) * fraction;
+        }
+        return change;
     }
 }

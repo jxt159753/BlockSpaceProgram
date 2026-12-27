@@ -4,15 +4,19 @@
 
 BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753/BlockSpaceProgram-Modpack)的自制模组。整合包受《坎巴拉太空计划》启发，让玩家用方块和成品零件组装飞船，并在天体附近的飞行模拟与轨道传播之间切换。工业、物理、任务和地形交给整合包里的现有模组，本模组提供飞船装配与飞行、轨道层、再入和天空渲染。 [项目路线图](https://github.com/jxt159753/BlockSpaceProgram/issues/24) · [整合包仓库](https://github.com/jxt159753/BlockSpaceProgram-Modpack)
 
-近地飞行使用 Sable 解算整船刚体。玩家可从发射台登船，手动驾驶或切换内置飞控。安装 CC:Tweaked 后，地面电脑可以通过飞控终端驾驶无人飞船。飞船与机械动力（Create）机构共用 Sable 的碰撞层，原型中的活塞平台曾将测试刚体托高 8 格。 [飞船驾驶](docs/flight.md) · [CC:Tweaked 飞控外设](docs/flight-computercraft.md) · [飞行物理决策记录](experiments/physics-drop/README.md) · [维度交接复测](docs/evidence/issue-326/README.md)
+近地飞行使用 Sable 解算整船刚体。玩家可从发射台登船，手动驾驶或切换内置飞控。安装 CC:Tweaked 后，地面电脑可以通过飞控终端驾驶无人飞船。飞船与机械动力（Create）机构共用 Sable 的碰撞层，原型中的活塞平台曾将测试刚体托高 8 格。 [飞船驾驶](docs/flight.md) · [CC:Tweaked 飞控外设](docs/flight-computercraft.md) · [飞行物理决策记录](experiments/physics-drop/README.md) · [维度交接复测](docs/evidence/issue-326/README.md) · [一级回收蓝图与试飞记录](docs/evidence/issue-665/README.md)
 
 用燃烧室和喷管段拼装发动机，或在工作台制作带独立模型的大型发动机。同一个零件可以容纳多台发动机，每台在自己的喷口位置施力。发动机档位、成品模板、方块的零件属性和座椅标签都可通过数据包配置。 [发动机](docs/engines.md) · [零件属性数据包](docs/part-properties.md)
+
+地面燃料罐可用燃料桶装取燃料，也能接入 Create 的流体管道。数据包可将其他模组的流体映射为飞船燃料。 [燃料流体与地面燃料罐](docs/fuel.md)
 
 整合包可以用 KubeJS 订阅入轨、着陆、分级分离和影响球变更事件。 [KubeJS 飞行事件](docs/flight-kubejs.md)
 
 在世界中用方块搭船体，再在装配台载入蓝图、接合零件并查看每级 Δv。发射台可按蓝图和备好的船体方块、零件生成飞船。服务器可以按玩家或 FTB Teams 队伍设置设施等级和制造上限。 [装配与发射](docs/vab.md) · [零件数据与碰撞格](docs/engines.md#零件数据与碰撞格) · [设施等级与上限](docs/facility.md)
 
-新存档可以选择卫星间距和轨道形状。天空和轨道地图随该存档的卫星位置推进。 [天体与新存档](docs/orbit.md#天体与新存档) · [生成原型复测](experiments/star-system/README.md)
+在船体切面放置轴承或铰链可划分活动段。装配预览标出转轴、关节编号和活动段。 [船体关节](docs/joints.md)
+
+母星绕恒星公转，卫星绕母星公转。新存档可以选择卫星间距和轨道形状。整合包可以用数据包定义天体，天空和轨道地图随存档中的天体位置推进。 [天体与新存档](docs/orbit.md#天体与新存档) · [天体数据包](docs/celestial-bodies.md) · [生成原型复测](experiments/star-system/README.md)
 
 安装 Exotic Worlds 后，可用母星预设创建东西无缝环绕的新存档。 [Exotic Worlds 联动](docs/exotic-worlds.md)
 
@@ -22,19 +26,25 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 
 使用 Minecraft Java 版 1.21.1 和 NeoForge 21.1.267 或更新的 21.1.x 版本。在 Modrinth 项目页下载 JAR，放入客户端与专用服的 `mods/` 目录。 [Modrinth 项目页](https://modrinth.com/mod/blockspaceprogram)
 
-飞行需要两侧安装 Sable 2.0.6。未安装 Sable 时，发射台生成静态飞船。Patchouli 提供游戏内新手手册。CC:Tweaked 提供飞控终端脚本接口，FTB Teams 提供队伍设施等级，Iris 提供客户端光影兼容。客户端可加装 Distant Horizons 3.3.3，升空时远景逐渐融入星球球面。 [安装与依赖](docs/modrinth.md) · [Sable 2.0.6](https://modrinth.com/mod/sable/version/fg9dTRz9) · [Distant Horizons 联动](docs/sky.md#distant-horizons) · [优化模组兼容性实测](docs/evidence/issue-478/README.md)
+飞行需要两侧安装 Sable 2.0.6。未安装 Sable 时，发射台生成静态飞船。Patchouli 提供中英文[游戏内新手手册](wiki/安装.md#游戏内新手手册)。从首页可直接打开「第一枚火箭」「方块与物品图鉴」和「卡在哪一步？」。可选的 Applied Energistics 2（AE2）能给喷气背包充电，也能通过 ME 线缆给[地面供电口](docs/flight.md#地面充电)供电。CC:Tweaked 提供飞控终端脚本接口，FTB Teams 提供队伍设施等级，Iris 提供客户端光影兼容。客户端可加装 Distant Horizons 3.3.3，升空时远景逐渐融入星球球面。 [安装与依赖](docs/modrinth.md) · [Sable 2.0.6](https://modrinth.com/mod/sable/version/fg9dTRz9) · [Distant Horizons 联动](docs/sky.md#distant-horizons) · [优化模组兼容性实测](docs/evidence/issue-478/README.md)
 
-使用游戏内命令和维护发布时可查阅相应文档。 [命令与权限](docs/commands.md) · [发布清单](docs/release.md)
+使用游戏内命令和维护发布时可查阅相应文档。 [命令与权限](docs/commands.md) · [发布清单](docs/release.md) · [0.5.0 机构、一级复用与空间站联飞记录](docs/evidence/issue-668/README.md)
 
 ## 构建
 
-安装 64 位 JDK 21，然后在项目根目录执行以下命令。首次构建会下载 Gradle、NeoForge、Minecraft、Sable、CC:Tweaked、FTB Teams、Exotic Worlds 和 Distant Horizons API 的编译依赖。
+安装 64 位 JDK 21，然后在项目根目录执行以下命令。首次构建会下载 Gradle、NeoForge、Minecraft、Sable、AE2 API、CC:Tweaked、FTB Teams、Exotic Worlds 和 Distant Horizons API 的编译依赖。
 
 ```sh
 ./gradlew build
 ```
 
 Windows PowerShell 使用 `.\gradlew.bat build`。JAR 位于 `build/libs/`，可放入 Minecraft 1.21.1 实例的 `mods/` 目录。实例需使用 NeoForge 21.1.267 或同系列更新版本。每次推送后也可从对应的 Actions 运行下载 `blockspaceprogram-jar` 构建产物。
+
+## 同步主分支到 0.5.0
+
+在干净且与远端一致的 `dev/0.5.0` 上运行 `bash .github/scripts/sync-0.5.0.sh`。需要 Git、Bash、Python 3、JDK 21、Node.js 和该开发分支的推送权限。脚本只把 `origin/main` 合入 `dev/0.5.0`。已经包含主分支时直接退出。合并后检查 Wiki、Gradle 构建和网页轨道测试，再复查两条远端分支，通过后提交并推送。
+
+遇到冲突或检查失败时，脚本保留现场并停止推送。用 `git status` 检查，修复后重新执行脚本中的三项验证，确认远端未变再提交和推送。也可用 `git merge --abort` 取消本次合并。推送被拒绝时先检查远端的新提交。
 
 ## 开发运行
 

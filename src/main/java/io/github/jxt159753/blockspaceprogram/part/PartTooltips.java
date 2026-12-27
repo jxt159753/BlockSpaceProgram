@@ -51,6 +51,10 @@ public final class PartTooltips {
     }
 
     public static void appendBlockStats(BlockState state, List<Component> tooltip) {
+        // Marker values describe the invisible block. The fitted shell owns the flight properties.
+        if (ShellMarkerBlock.isMarker(state)) {
+            return;
+        }
         var properties = BlockPartProperties.get(state);
         var defaults = BlockPartProperties.DEFAULT;
         addStat(tooltip, "mass", properties.mass(), defaults.mass(), "kg");
@@ -71,6 +75,7 @@ public final class PartTooltips {
 
         if (chamber != null) {
             addStat(tooltip, "thrust", TooltipNumbers.toKilo(chamber.thrust()), 0, "kN");
+            tooltip.add(gimbal(chamber.gimbalDegrees()));
             for (var tier : chamber.tiers()) {
                 tooltip.add(stat("specific_impulse_tier", number(tier.segments(), ""),
                         number(tier.vacuum(), "s"), number(tier.seaLevel(), "s")));
@@ -91,6 +96,11 @@ public final class PartTooltips {
                     OVERWORLD_SEA_LEVEL_DENSITY, parachute.dragArea());
             tooltip.add(stat("parachute_descent_speed", number(speed, "m/s"), number(PARACHUTE_REFERENCE_MASS, "kg")));
         }
+        var fin = PartGridFin.lookup(state);
+        if (fin != null) {
+            tooltip.add(stat("grid_fin_area", number(fin.area(), "m²")));
+            tooltip.add(stat("grid_fin_time", number(fin.deploySeconds(), "s")));
+        }
         var leg = PartLandingLeg.lookup(state);
         if (leg != null) {
             tooltip.add(stat("landing_leg_travel", number(leg.travel(), "m")));
@@ -102,10 +112,10 @@ public final class PartTooltips {
             tooltip.add(stat("solar_panel_length", number(solar.length(), "m")));
             tooltip.add(stat("solar_panel_pressure", number(solar.maxDynamicPressure(), "Pa")));
         }
-        var wall = TankWallProperties.lookup(state);
-        if (wall != null) {
-            addStat(tooltip, "tank_cell_capacity", wall.capacityPerCell(), 0, "kg");
-        }
+    }
+
+    public static Component gimbal(double degrees) {
+        return stat("gimbal", number(degrees, "°"));
     }
 
     public static Component wheelTorque(double value) {

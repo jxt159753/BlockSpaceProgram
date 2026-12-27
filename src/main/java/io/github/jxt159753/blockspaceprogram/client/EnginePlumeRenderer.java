@@ -12,6 +12,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipEngineSettings;
 import io.github.jxt159753.blockspaceprogram.part.PartEngine;
 import java.util.BitSet;
 import java.util.UUID;
+import java.util.function.IntConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -88,11 +89,18 @@ final class EnginePlumeRenderer {
 
     static void render(AssembledShipEntity ship, ShipDesign design, float partialTick, PoseStack poses,
             MultiBufferSource buffers) {
-        render(Visuals.capture(ship), design, ship.getUUID(), partialTick, poses, buffers);
+        render(Visuals.capture(ship), design, ship.getUUID(), partialTick, poses, buffers,
+                ship.jointPlotId(1) != null && net.neoforged.fml.ModList.get().isLoaded("sable")
+                        ? node -> SableShipRendering.transform(ship, node, partialTick, poses) : null);
     }
 
     static void render(Visuals visuals, ShipDesign design, UUID ship, float partialTick, PoseStack poses,
             MultiBufferSource buffers) {
+        render(visuals, design, ship, partialTick, poses, buffers, null);
+    }
+
+    static void render(Visuals visuals, ShipDesign design, UUID ship, float partialTick, PoseStack poses,
+            MultiBufferSource buffers, IntConsumer transform) {
         if (BlockSpaceProgram.isIrisShaderPackInUse()) {
             if (BlockSpaceProgram.isIrisShadowPass()) {
                 return;
@@ -100,7 +108,7 @@ final class EnginePlumeRenderer {
             buffers = AFTER_SKY;
         }
         renderPlumes(visuals, design, animationTick() + (double) partialTick, animationSeed(ship),
-                poses.last().pose(), buffers);
+                poses, buffers, transform);
     }
 
     static void drawAfterSky() {
@@ -156,8 +164,8 @@ final class EnginePlumeRenderer {
         return node.point(outlet.point()).relative(exhaust, OUTLET_OFFSET);
     }
 
-    private static void renderPlumes(Visuals visuals, ShipDesign design, double tick, int shipSeed, Matrix4f pose,
-            MultiBufferSource buffers) {
+    private static void renderPlumes(Visuals visuals, ShipDesign design, double tick, int shipSeed, PoseStack poses,
+            MultiBufferSource buffers, IntConsumer transform) {
         var firing = visuals.firing();
         byte[] rcs = visuals.rcs();
         float throttle = visuals.throttle();
@@ -172,6 +180,11 @@ final class EnginePlumeRenderer {
         int rcsIndex = 0;
         for (int nodeIndex = 0; nodeIndex < design.nodes().size(); nodeIndex++) {
             var node = design.nodes().get(nodeIndex);
+            if (transform != null) {
+                poses.pushPose();
+                transform.accept(nodeIndex);
+            }
+            var pose = poses.last().pose();
             var engines = node.engines();
             for (int i = 0; i < engines.size(); i++) {
                 int index = engineIndex++;
@@ -198,6 +211,7 @@ final class EnginePlumeRenderer {
                 jet.layer(RCS, radius, length, density, brightness, flow(seconds, seed));
                 jet.halo(radius, 0xA4F6FBFF, brightness);
             }
+            if (transform != null) poses.popPose();
         }
     }
 

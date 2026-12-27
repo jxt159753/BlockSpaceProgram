@@ -1,0 +1,17 @@
+{
+  "name": "装配台",
+  "icon": "blockspaceprogram:assembly_table",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "对台面按 $(k:key.use)。在底部选方块，左击空视口放第一块。对着露出的面继续搭。$(br2)这里搭的是设计，背包材料不减少。检查分级，选空白$(l:atlas/ship_blueprint)蓝图$(/l)点「保存」。生存模式到$(l:atlas/launch_pad)发射台$(/l)造船时才扣料。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:assembly_table",
+      "text": "$(l:mission_blueprints)保存和建造$(/l)$(br)$(l:assembly_preview)看懂预览颜色$(/l)$(br2)$(l:atlas/index#tools)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%A3%85%E9%85%8D%E5%8F%B0)维基 · 装配台$(/l)"
+    }
+  ]
+}

@@ -17,10 +17,12 @@ public record PartEngine(Outlet outlet, EnginePerformance performance, double el
     static final double DEFAULT_EXIT_AREA = 1.0;
     static final Codec<Double> POSITIVE = Codec.doubleRange(Double.MIN_VALUE, Double.MAX_VALUE);
     static final Codec<Double> NON_NEGATIVE = Codec.doubleRange(0, Double.MAX_VALUE);
+    static final Codec<Double> GIMBAL_DEGREES = Codec.doubleRange(0, 90);
     private static final Codec<EnginePerformance> PERFORMANCE_CODEC = RecordCodecBuilder.create(instance -> instance.group(
             POSITIVE.fieldOf("thrust").forGetter(EnginePerformance::thrust),
             POSITIVE.fieldOf("vacuum_specific_impulse").forGetter(EnginePerformance::vacuumSpecificImpulse),
-            NON_NEGATIVE.fieldOf("sea_level_specific_impulse").forGetter(EnginePerformance::seaLevelSpecificImpulse)
+            NON_NEGATIVE.fieldOf("sea_level_specific_impulse").forGetter(EnginePerformance::seaLevelSpecificImpulse),
+            GIMBAL_DEGREES.optionalFieldOf("gimbal_degrees", 0.0).forGetter(EnginePerformance::gimbalDegrees)
     ).apply(instance, EnginePerformance::new));
 
     public static final Codec<PartEngine> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -35,10 +37,11 @@ public record PartEngine(Outlet outlet, EnginePerformance performance, double el
         buffer.writeDouble(engine.performance.thrust());
         buffer.writeDouble(engine.performance.vacuumSpecificImpulse());
         buffer.writeDouble(engine.performance.seaLevelSpecificImpulse());
+        buffer.writeDouble(engine.performance.gimbalDegrees());
         buffer.writeDouble(engine.electricPower);
         buffer.writeDouble(engine.exitArea);
     }, buffer -> new PartEngine(Outlet.STREAM_CODEC.decode(buffer),
-            new EnginePerformance(buffer.readDouble(), buffer.readDouble(), buffer.readDouble()),
+            new EnginePerformance(buffer.readDouble(), buffer.readDouble(), buffer.readDouble(), buffer.readDouble()),
             buffer.readDouble(), buffer.readDouble()));
 
     public PartEngine(Outlet outlet, EnginePerformance performance, double electricPower) {
@@ -80,7 +83,7 @@ public record PartEngine(Outlet outlet, EnginePerformance performance, double el
             return List.of();
         }
         var share = new EnginePerformance(rating.thrust() / outlets.size(),
-                rating.vacuumSpecificImpulse(), rating.seaLevelSpecificImpulse());
+                rating.vacuumSpecificImpulse(), rating.seaLevelSpecificImpulse(), rating.gimbalDegrees());
         double draw = electricPower / outlets.size();
         return outlets.stream().map(outlet -> new PartEngine(outlet, share, draw)).toList();
     }

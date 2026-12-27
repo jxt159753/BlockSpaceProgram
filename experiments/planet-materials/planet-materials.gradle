@@ -1,0 +1,35 @@
+def experiment = 'experiments/planet-materials'
+
+sourceSets {
+    planetMaterials {
+        java.srcDirs = ["${experiment}/java"]
+    }
+    test.java.srcDir "${experiment}/test"
+    test.java.srcDir 'experiments/star-system/reference'
+}
+
+neoForge.addModdingDependenciesTo(sourceSets.planetMaterials)
+neoForge.mods[mod_id].sourceSet(sourceSets.planetMaterials)
+neoForge.runs.register('planetMaterials') {
+    server()
+    gameDirectory = file('runs/planetMaterials')
+    programArgument '--nogui'
+}
+
+tasks.named('runPlanetMaterials', JavaExec) {
+    standardInput = System.in
+}
+
+dependencies {
+    planetMaterialsCompileOnly sourceSets.main.output
+}
+
+configurations.planetMaterialsCompileOnly.extendsFrom(configurations.compileOnly)
+
+tasks.named('test', Test) {
+    systemProperty "bsp.planetMaterials.inject", providers.gradleProperty("injectLunarInput").isPresent()
+    inputs.dir("${experiment}/datapack").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir("${experiment}/draft").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir('experiments/star-system/scales/A').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir('src/main/resources/data/blockspaceprogram').withPathSensitivity(PathSensitivity.RELATIVE)
+}

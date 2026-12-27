@@ -54,6 +54,7 @@ def extractExoticWorlds = tasks.register('extractExoticWorlds', Copy) {
 dependencies {
     compileOnly 'maven.modrinth:T9PomCSv:fg9dTRz9' // Sable NeoForge 2.0.6
     compileOnly 'dev.ryanhcode.sable-companion:sable-companion-common-1.21.1:1.6.0'
+    compileOnly 'org.appliedenergistics:appliedenergistics2:19.2.20:api'
     compileOnly "cc.tweaked:cc-tweaked-1.21.1-forge-api:${cc_tweaked_version}"
     compileOnly('dev.ftb.mods:ftb-teams-neoforge:2101.1.12') { transitive = false }
     compileOnly 'maven.modrinth:Xs0XTOVv:LTP8vW3B' // Distant Horizons API 7.2.0 (LGPL-3.0-only)

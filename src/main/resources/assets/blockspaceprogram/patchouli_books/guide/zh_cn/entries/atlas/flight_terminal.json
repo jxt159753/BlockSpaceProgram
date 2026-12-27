@@ -1,0 +1,17 @@
+{
+  "name": "飞控终端",
+  "icon": "blockspaceprogram:flight_terminal",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 6,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在地面放终端，按 $(k:key.use) 选你组装的船。船要在同一维度且已加载。重名时悬停核对位置和短编号。$(br2)旁边接 CC:Tweaked 电脑。先读高度和剩油，确认选对船再发指令。静态船不在列表里。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:flight_terminal",
+      "text": "只想自己驾驶无人船？$(br)$(l:mission_satellite)直接遥控$(/l)$(br2)$(l:atlas/index#tools)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A3%9E%E6%8E%A7%E7%BB%88%E7%AB%AF)维基 · 飞控终端$(/l)"
+    }
+  ]
+}

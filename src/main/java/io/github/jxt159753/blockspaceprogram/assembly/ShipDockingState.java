@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.LongStream;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.NbtOps;
@@ -30,7 +31,18 @@ record ShipDockingState(List<StageBlock> stages, Set<PortKey> released) {
         released = Set.copyOf(released);
     }
 
-    record Identity(UUID id, Optional<UUID> owner, Optional<Component> name) {}
+    record Identity(UUID id, Optional<UUID> owner, Optional<Component> name, Optional<GlobalPos> launchPad) {
+        Identity(UUID id, Optional<UUID> owner, Optional<Component> name) {
+            this(id, owner, name, Optional.empty());
+        }
+    }
+
+    ShipDockingState withoutLaunchPads() {
+        if (stages.isEmpty()) return this;
+        var cleared = stages.stream().map(block -> new StageBlock(block.parts, block.root(), block.count(),
+                block.progress(), block.identity().map(id -> new Identity(id.id(), id.owner(), id.name())))).toList();
+        return new ShipDockingState(cleared, released);
+    }
 
     Optional<Identity> originalShip(int node) {
         for (var block : stages) {
@@ -199,7 +211,8 @@ record ShipDockingState(List<StageBlock> stages, Set<PortKey> released) {
         private static final Codec<Identity> IDENTITY = RecordCodecBuilder.create(instance -> instance.group(
                 UUIDUtil.CODEC.fieldOf("id").forGetter(Identity::id),
                 UUIDUtil.CODEC.optionalFieldOf("owner").forGetter(Identity::owner),
-                ComponentSerialization.CODEC.optionalFieldOf("name").forGetter(Identity::name)
+                ComponentSerialization.CODEC.optionalFieldOf("name").forGetter(Identity::name),
+                GlobalPos.CODEC.optionalFieldOf("launch_pad").forGetter(Identity::launchPad)
         ).apply(instance, Identity::new));
         private static final Codec<StageBlock> STAGES = RecordCodecBuilder.create(instance -> instance.group(
                 PARTS.fieldOf("parts").forGetter(StageBlock::parts),

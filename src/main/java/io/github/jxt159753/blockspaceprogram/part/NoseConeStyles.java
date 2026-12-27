@@ -68,7 +68,7 @@ public final class NoseConeStyles {
         }
         var defaults = ShellMaterial.Kind.FAIRING.defaults();
         clientFairing = new ShellMaterial(density, defaults.volumeDensity(), heatResistance,
-                defaults.dragCoefficient(), defaults.fuelDensity());
+                defaults.dragCoefficient(), defaults.fuelDensity(), defaults.impactResistance());
     }
 
     public static void resetClient() {

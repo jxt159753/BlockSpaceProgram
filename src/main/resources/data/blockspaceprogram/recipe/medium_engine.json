@@ -4,6 +4,9 @@
   "template": "blockspaceprogram:medium_engine",
   "ingredients": [
     {"item": "minecraft:blast_furnace"},
-    {"item": "minecraft:iron_block"}
+    {"tag": "c:ingots/titanium"},
+    {"tag": "c:ingots/titanium"},
+    {"tag": "c:ingots/titanium"},
+    {"tag": "c:ingots/titanium"}
   ]
 }

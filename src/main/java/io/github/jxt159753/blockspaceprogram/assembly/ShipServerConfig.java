@@ -6,6 +6,12 @@ import org.jetbrains.annotations.Nullable;
 
 public final class ShipServerConfig {
     public static final ModConfigSpec SPEC;
+    public static final ModConfigSpec.BooleanValue REQUIRE_JETPACK;
+    public static final ModConfigSpec.DoubleValue JETPACK_CAPACITY;
+    public static final ModConfigSpec.DoubleValue JETPACK_FLIGHT_POWER;
+    public static final ModConfigSpec.DoubleValue JETPACK_CHARGE_POWER;
+    public static final ModConfigSpec.DoubleValue JETPACK_MAX_GRAVITY;
+    public static final ModConfigSpec.DoubleValue JOULES_PER_FE;
     public static final FacilityConfig FACILITY;
     public static final ModConfigSpec.BooleanValue WEB_PREVIEW_ENABLED;
     public static final ModConfigSpec.ConfigValue<String> WEB_PREVIEW_ADDRESS;
@@ -15,6 +21,8 @@ public final class ShipServerConfig {
     static final ModConfigSpec.IntValue MAX_DEBRIS;
     static final ModConfigSpec.IntValue DISTANCE;
     static final ModConfigSpec.IntValue LIFETIME;
+    static final ModConfigSpec.DoubleValue TARGET_RADIUS;
+    static final RecoveryConfig RECOVERY;
     static final ModConfigSpec.IntValue MAX_REMOTE_SHIPS;
     public static final ModConfigSpec.DoubleValue COMMAND_POD_WHEEL_TORQUE;
     public static final ModConfigSpec.DoubleValue COMMAND_POD_WHEEL_POWER;
@@ -32,10 +40,20 @@ public final class ShipServerConfig {
     static final ModConfigSpec.DoubleValue CARRY_MAX_ACCELERATION;
     static final ModConfigSpec.DoubleValue CARRY_MAX_SPEED;
     static final ModConfigSpec.DoubleValue CARRY_MAX_HEIGHT;
-    static final ModConfigSpec.BooleanValue ALLOW_REFUEL;
+    private static final ModConfigSpec.ConfigValue<String> LAUNCH_POWER;
+    static final ModConfigSpec.DoubleValue GROUND_CHARGE_POWER;
+    private static final ModConfigSpec.ConfigValue<String> LAUNCH_FUEL;
+    static final ModConfigSpec.DoubleValue FUELING_RATE;
+
     public static final ModConfigSpec.BooleanValue ALLOW_RETURN_HOME;
     public static final ModConfigSpec.BooleanValue ALLOW_REMOTE_CONTROL;
+    static final int DEFAULT_MAX_HULL_BLOCKS = 8192;
     public static final ModConfigSpec.IntValue MAX_HULL_BLOCKS;
+    static final ModConfigSpec.DoubleValue ORBITAL_EDIT_BUDGET;
+    static final ModConfigSpec.IntValue STORAGE_TANK_CAPACITY;
+    static final ModConfigSpec.IntValue STORAGE_TANK_MAX_HEIGHT;
+    static final int DEFAULT_MAX_JOINTS = 16;
+    static final ModConfigSpec.IntValue MAX_JOINTS;
     static final ModConfigSpec.DoubleValue AERO_TORQUE_MULTIPLIER;
     static final ModConfigSpec.DoubleValue DEFAULT_HEAT_RESISTANCE;
     static final ModConfigSpec.BooleanValue EXPLOSION_DAMAGE_ENTITIES;
@@ -49,11 +67,14 @@ public final class ShipServerConfig {
     static final ModConfigSpec.DoubleValue SOFT_CAPTURE_SECONDS;
     static final ModConfigSpec.IntValue MAX_MERGED_PARTS;
     static final ModConfigSpec.IntValue MAX_MERGED_HULL_NODES;
+    static final ModConfigSpec.IntValue MAX_MERGED_HULL_BLOCKS;
+    static final ModConfigSpec.IntValue MAX_MERGED_LENGTH;
     static final ModConfigSpec.IntValue MAX_MERGED_STAGES;
     private static final ModConfigSpec.DoubleValue ORBIT_ENTRY_DISTANCE;
     private static final ModConfigSpec.DoubleValue ORBIT_EXIT_DISTANCE;
     private static final ModConfigSpec.DoubleValue ORBIT_ENTRY_SPEED;
     private static final ModConfigSpec.IntValue BATCH_BUILD_MIN_HULL_BLOCKS;
+    static final ModConfigSpec.DoubleValue BUILD_BUDGET_MILLIS;
     private static final ModConfigSpec.ConfigValue<String> STAR_SYSTEM_SPACING;
     private static final ModConfigSpec.ConfigValue<String> STAR_SYSTEM_SHAPE;
     private static final ModConfigSpec.ConfigValue<String> STAR_SYSTEM_SEED;
@@ -70,7 +91,18 @@ public final class ShipServerConfig {
         LIFETIME = builder.comment("Maximum age of debris in seconds of game time. 0 disables this rule.")
                 .defineInRange("lifetimeSeconds", 300, 0, Integer.MAX_VALUE);
         builder.pop();
+        builder.push("recovery");
+        RECOVERY = new RecoveryConfig(builder);
+        TARGET_RADIUS = builder.comment("Maximum horizontal distance from the predicted impact to a landing target in metres.")
+                .defineInRange("target_radius", 2_000.0, 0.0, Double.MAX_VALUE);
+        builder.pop();
         builder.push("flight");
+        LAUNCH_POWER = builder.comment("New batteries start full or require charging, including command seats and probe cores.")
+                .define("launch_power", "full", ShipServerConfig::launchPolicy);
+        LAUNCH_FUEL = builder.comment("New tanks start full or require launch pad supply.")
+                .define("launch_fuel", "full", ShipServerConfig::launchPolicy);
+        FUELING_RATE = builder.comment("Combined launch pad throughput in kg per second per connected pad.")
+                .defineInRange("fueling_rate", 50.0, 0.0, 1.0e9);
         MAX_REMOTE_SHIPS = builder.comment("Maximum ships kept loaded by a remote flight controller per dimension.")
                 .defineInRange("maxRemoteShips", 8, 0, Integer.MAX_VALUE);
         COMMAND_POD_WHEEL_TORQUE = builder.comment("Reaction wheel torque per intact node with a command seat, in newton-metres.")
@@ -107,6 +139,24 @@ public final class ShipServerConfig {
         ALLOW_REMOTE_CONTROL = builder.comment("Allow eligible players to take remote control of ships with a working probe core.")
                 .define("allow_remote_control", true);
         builder.pop();
+        builder.push("eva");
+        REQUIRE_JETPACK = builder.comment("Require a powered jetpack outside a ship in orbital space.")
+                .define("require_jetpack", true);
+        JETPACK_CAPACITY = builder.comment("Jetpack energy capacity in joules.")
+                .defineInRange("jetpack_capacity", 36000.0, 1.0, 1.0e12);
+        JETPACK_FLIGHT_POWER = builder.comment("Jetpack power draw in watts while flying.")
+                .defineInRange("jetpack_flight_power", 120.0, 0.0, 1.0e9);
+        JETPACK_CHARGE_POWER = builder.comment("Jetpack charge rate in watts, including FE input.")
+                .defineInRange("jetpack_charge_power", 400.0, 0.0, 1.0e9);
+        JETPACK_MAX_GRAVITY = builder.comment("Maximum surface gravity for jetpack flight, in m/s^2.")
+                .defineInRange("jetpack_max_gravity", 2.0, 0.0, 1.0e6);
+        builder.pop();
+        builder.push("power");
+        GROUND_CHARGE_POWER = builder.comment("Maximum charging power in watts per ground power port.")
+                .defineInRange("ground_charge_power", 5_000.0, 0.0, 1.0e9);
+        JOULES_PER_FE = builder.comment("Energy in joules supplied by one Forge Energy unit.")
+                .defineInRange("joules_per_fe", 1.0, 1.0e-6, 1.0e9);
+        builder.pop();
         builder.push("wrench");
         CARRY_MAX_ACCELERATION = builder.comment("Maximum acceleration when carrying a ship, in metres per second squared.")
                 .defineInRange("carry_max_acceleration", 10.0, 0.1, 100.0);
@@ -114,12 +164,27 @@ public final class ShipServerConfig {
                 .defineInRange("carry_max_speed", 5.0, 0.1, 32.0);
         CARRY_MAX_HEIGHT = builder.comment("Maximum target height above the initial grab point, in metres.")
                 .defineInRange("carry_max_height", 16.0, 0.0, 32.0);
-        ALLOW_REFUEL = builder.comment("Allow the ship wrench to refill fuel and electricity on stationary ships. Removed in 0.5.0.")
-                .define("allow_refuel", true);
         builder.pop();
         builder.push("hull");
-        MAX_HULL_BLOCKS = builder.comment("Maximum blocks in a connected hull or fuel tank group.")
-                .defineInRange("maxBlocks", 8192, 1, Integer.MAX_VALUE);
+        MAX_HULL_BLOCKS = builder.comment("Maximum blocks in a connected hull, fuel tank group, or the square bounding a heat shield.")
+                .defineInRange("maxBlocks", DEFAULT_MAX_HULL_BLOCKS, 1, Integer.MAX_VALUE);
+        builder.pop();
+        builder.push("orbital_edit");
+        ORBITAL_EDIT_BUDGET = builder.comment("Milliseconds per server tick for committing ready hull edits.",
+                        "A single node batch is atomic and may take longer than this budget.")
+                .defineInRange("tick_budget_ms", 5.0, 0.1, 50.0);
+        builder.pop();
+        builder.push("storage_tank");
+        STORAGE_TANK_CAPACITY = builder.comment("Ground fuel tank capacity per block, in millibuckets.")
+                .defineInRange("capacity_per_block", 8_000, 1, Integer.MAX_VALUE
+                        / (StorageTankLayout.MAX_WIDTH * StorageTankLayout.MAX_WIDTH * StorageTankLayout.MAX_HEIGHT));
+        STORAGE_TANK_MAX_HEIGHT = builder.comment("Maximum height of a ground fuel tank, in blocks.")
+                .defineInRange("max_height", 32, 1, StorageTankLayout.MAX_HEIGHT);
+        builder.pop();
+
+        builder.push("joints");
+        MAX_JOINTS = builder.comment("Maximum active connections per ship, after combining coaxial joints.")
+                .defineInRange("max_joints", DEFAULT_MAX_JOINTS, 0, ShipDesign.MAX_MERGED_HULL_NODES - 1);
         builder.pop();
         builder.push("aerodynamics");
         AERO_TORQUE_MULTIPLIER = builder.comment("Scale drag torque from the center of pressure.")
@@ -154,6 +219,10 @@ public final class ShipServerConfig {
                 .defineInRange("maxMergedParts", 72, ShipDesign.MAX_PARTS, ShipDesign.MAX_MERGED_PARTS);
         MAX_MERGED_HULL_NODES = builder.comment("Maximum number of hull nodes after docking.")
                 .defineInRange("maxMergedHullNodes", 54, ShipDesign.MAX_HULL_NODES, ShipDesign.MAX_MERGED_HULL_NODES);
+        MAX_MERGED_HULL_BLOCKS = builder.comment("Maximum number of hull blocks after docking.")
+                .defineInRange("maxMergedHullBlocks", 64_000, 1, Integer.MAX_VALUE);
+        MAX_MERGED_LENGTH = builder.comment("Maximum side of the merged ship's bounding box in metres.")
+                .defineInRange("maxMergedLength", 256, 1, Integer.MAX_VALUE);
         MAX_MERGED_STAGES = builder.comment("Maximum number of stages after docking.")
                 .defineInRange("maxMergedStages", 144, ShipDesign.MAX_STAGES, ShipDesign.MAX_MERGED_STAGES);
         builder.pop();
@@ -165,15 +234,17 @@ public final class ShipServerConfig {
                 .defineInRange("exitDistance", 1_200.0, 2.0, 4_001.0);
         ORBIT_ENTRY_SPEED = builder.comment("Maximum relative speed in metres per second for entry or merging orbital regions.")
                 .defineInRange("maxEntrySpeed", 40.0, 0.0, 1_000.0);
-        BATCH_BUILD_MIN_HULL_BLOCKS = builder.comment("Minimum hull blocks for batch construction during a crewed Overworld ascent into orbit.",
+        BATCH_BUILD_MIN_HULL_BLOCKS = builder.comment("Minimum hull blocks for incremental construction during orbit entry, loading, docking or dimension changes.",
                         "0 always uses per-block construction.")
                 .defineInRange("batchBuildMinHullBlocks", 3_000, 0, Integer.MAX_VALUE);
+        BUILD_BUDGET_MILLIS = builder.comment("Milliseconds per server tick shared by incremental ship plot writes.")
+                .defineInRange("buildBudgetMillis", 30.0, 1.0, 100.0);
         builder.pop();
         FACILITY = new FacilityConfig(builder);
-        builder.comment("Star system settings only apply when creating a world.").push("star_system");
-        STAR_SYSTEM_SPACING = builder.comment("The Moon's orbital spacing: near, medium, or far.")
+        builder.comment("Saved when creating a world and reused to generate orbits for added celestial bodies.").push("star_system");
+        STAR_SYSTEM_SPACING = builder.comment("The semi-major axis range selected for each orbiting body: near, medium, or far.")
                 .define("orbit_spacing", "medium", value -> "near".equals(value) || "medium".equals(value) || "far".equals(value));
-        STAR_SYSTEM_SHAPE = builder.comment("The Moon's orbit shape: regular or natural.")
+        STAR_SYSTEM_SHAPE = builder.comment("The generated orbit shape for each orbiting body: regular or natural.")
                 .define("orbit_shape", "regular", value -> "regular".equals(value) || "natural".equals(value));
         STAR_SYSTEM_SEED = builder.comment("A signed 64-bit decimal seed. Leave blank to derive it from the world seed.")
                 .define("seed", "", ShipServerConfig::validStarSystemSeed);
@@ -228,8 +299,29 @@ public final class ShipServerConfig {
         return ORBIT_ENTRY_SPEED.get();
     }
 
+    private static boolean launchPolicy(Object value) {
+        return "full".equals(value) || "supply".equals(value);
+    }
+
+    public static double joulesPerFe() {
+        return SPEC.isLoaded() ? JOULES_PER_FE.get() : 1;
+    }
+
+    public static boolean supplyPower() {
+        return "supply".equals(LAUNCH_POWER.get());
+    }
+
+    public static boolean supplyFuel() {
+        return "supply".equals(LAUNCH_FUEL.get());
+    }
+
     public static int batchBuildMinHullBlocks() {
         return BATCH_BUILD_MIN_HULL_BLOCKS.get();
+    }
+
+    public static boolean incrementalBuild(ShipDesign design) {
+        int threshold = batchBuildMinHullBlocks();
+        return threshold > 0 && design.hullBlockCount() >= threshold;
     }
 
     public static String starSystemSpacing() {

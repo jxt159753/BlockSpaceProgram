@@ -40,7 +40,7 @@
     {
       "type": "patchouli:text",
       "title": "3 Jump buttons",
-      "text": "Node −30 s stops before ignition. Ap and Pe stop 10 s early. SOI crossing stops at the boundary. Closest −30 s leaves time to prepare for the selected target."
+      "text": "Node −30 s stops before ignition. Ap and Pe stop 10 s early. Warp drops to 4× before SOI entry. Closest −30 s leaves time to prepare."
     },
     {
       "type": "patchouli:text",

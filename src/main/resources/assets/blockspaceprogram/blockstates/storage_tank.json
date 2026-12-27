@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "window=false": {
+      "model": "blockspaceprogram:block/storage_tank"
+    },
+    "window=true": {
+      "model": "blockspaceprogram:block/storage_tank_window"
+    }
+  }
+}

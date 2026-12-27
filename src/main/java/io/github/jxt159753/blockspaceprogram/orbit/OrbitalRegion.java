@@ -26,7 +26,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -52,7 +51,6 @@ public final class OrbitalRegion {
     private static final SavedData.Factory<Region> FACTORY = new SavedData.Factory<>(Region::new, Region::load);
     private static final String STORAGE_ID = "blockspaceprogram_orbital_region";
     private static final String PLAYER_RETURN = "BlockSpaceProgramOrbitalReturn";
-    private static final String EVA_FLIGHT = "BlockSpaceProgramEvaFlight";
     private static final ResourceLocation ZERO_GRAVITY =
             ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "orbital_gravity");
     private static final double REBASE_DISTANCE = 64;
@@ -240,7 +238,10 @@ public final class OrbitalRegion {
 
     boolean enterBenchmark(ServerPlayer player, ServerLevel space, Vec3 position, float yaw, float pitch) {
         var data = OrbitalSavedData.get(space.getServer());
-        var body = data.system().body(Level.OVERWORLD.location());
+        var body = data.system().bodyInDimension(OrbitalSystem.MOTHER_PLANET);
+        if (body == null) {
+            body = data.system().root();
+        }
         double epoch = data.orbitSeconds();
         var orbit = new Orbit(body.id(), new OrbitElements(body.radius() + 10_000, 0, 0, 0, 0, 0, epoch));
         data.timeWarp().reset(space.getServer());
@@ -289,7 +290,7 @@ public final class OrbitalRegion {
                 new Vec3(angular.x, angular.y, angular.z));
         var reference = region.reference == null ? orbit : region.reference;
         var view = new HandoffRegion(region.origin, Orbit.CODEC.encodeStart(NbtOps.INSTANCE, reference).getOrThrow());
-        var buildMode = entryBuildMode(ship.level().dimension(), ship.design().hullBlockCount(),
+        var buildMode = entryBuildMode(ship.design().hullBlockCount(),
                 ShipServerConfig.batchBuildMinHullBlocks());
         var restored = ship.activeFlight().transfer(space, local, transform, false, data.orbitTicks(), view,
                 frame.gravity(local.center()), buildMode);
@@ -342,8 +343,8 @@ public final class OrbitalRegion {
         }
     }
 
-    static BuildMode entryBuildMode(ResourceKey<Level> source, int hullBlocks, int minHullBlocks) {
-        return source.equals(Level.OVERWORLD) && minHullBlocks > 0 && hullBlocks >= minHullBlocks
+    static BuildMode entryBuildMode(int hullBlocks, int minHullBlocks) {
+        return minHullBlocks > 0 && hullBlocks >= minHullBlocks
                 ? BuildMode.BATCHED : BuildMode.PER_BLOCK;
     }
 
@@ -499,7 +500,8 @@ public final class OrbitalRegion {
         var center = system.body(reference.center());
         var relative = reference.elements().positionAt(center.gravitationalParameter(), seconds)
                 .add(toInertial(position.subtract(region.origin)));
-        return OrbitalSunlight.inShadow(center, relative) ? null : toLocal(OrbitalSunlight.SUN_DIRECTION);
+        var light = OrbitalSunlight.flux(system, center, relative, seconds);
+        return light == null ? null : toLocal(light);
     }
 
     private void track(Region region, Entity entity, boolean independent) {
@@ -789,7 +791,7 @@ public final class OrbitalRegion {
             var state = data.system().absoluteState(ship.orbit(), data.orbitSeconds());
             var sample = nearestRegion(samples, state);
             if (sample != null) {
-                var restored = restoreShip(space, data, sample.frame(), ship, state);
+                var restored = restoreShip(space, data, sample.frame(), ship, state, true);
                 if (restored != null) {
                     registerEntry(sample.region(), restored, ship.orbit(), sample.frame());
                     data.remove(ship.id());
@@ -799,6 +801,7 @@ public final class OrbitalRegion {
     }
 
     private boolean store(Region region, AssembledShipEntity ship, OrbitalSavedData data, OrbitalState absolute) {
+        if (ship.activeFlight().building()) return false;
         try {
             var motion = ship.activeFlight().motion();
             var orbit = fitReference(data.system(), absolute, data.orbitSeconds());
@@ -815,12 +818,18 @@ public final class OrbitalRegion {
     @Nullable
     private static AssembledShipEntity restoreShip(ServerLevel level, OrbitalSavedData data, Frame frame, OrbitingShip ship,
             OrbitalState state) {
+        return restoreShip(level, data, frame, ship, state, false);
+    }
+
+    @Nullable
+    private static AssembledShipEntity restoreShip(ServerLevel level, OrbitalSavedData data, Frame frame, OrbitingShip ship,
+            OrbitalState state, boolean incremental) {
         var motion = frame.localMotion(state, ship.orientation(), ship.angularVelocity());
         if (!ShipOrbitHandoff.validPosition(level, motion.center())) {
             return null;
         }
         try {
-            return ShipOrbitHandoff.restoreFlight(data, level, ship, motion, toInertialRotation().conjugate(), false);
+            return ShipOrbitHandoff.restoreFlight(data, level, ship, motion, toInertialRotation().conjugate(), false, incremental);
         } catch (RuntimeException error) {
             LOGGER.warn("Could not restore ship {} in orbital space", ship.id(), error);
             return null;
@@ -965,7 +974,11 @@ public final class OrbitalRegion {
         }
         var point = new ReturnOrbit(Orbit.CODEC.parse(NbtOps.INSTANCE, saved.get("orbit")).getOrThrow(),
                 saved.getDouble("seconds"));
-        if (restorePlayerLocation(player, data, space, point, player.getYRot(), player.getXRot(), false)) {
+        if (data.system().findBody(point.orbit().center()) == null) {
+            LOGGER.warn("Discarding orbital return for player {} around missing celestial body {}",
+                    player.getUUID(), point.orbit().center());
+            clearSavedPassenger(player);
+        } else if (restorePlayerLocation(player, data, space, point, player.getYRot(), player.getXRot(), false)) {
             clearSavedPassenger(player);
         }
     }
@@ -1021,32 +1034,30 @@ public final class OrbitalRegion {
         ).apply(instance, ReturnOrbit::new));
     }
 
+    boolean insideShip(ServerPlayer player) {
+        var region = regionFor(player);
+        if (region == null) return false;
+        var position = SableShipFlight.worldPosition(player);
+        for (var entity : region.members.values()) {
+            if (entity instanceof AssembledShipEntity ship && !ship.isRemoved() && ship.level() == player.level()
+                    && ship.activeFlight() != null && ship.activeFlight().containsCrewPosition(position)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static void configurePlayer(ServerPlayer player, boolean inSpace) {
         var gravity = player.getAttribute(Attributes.GRAVITY);
-        var abilities = player.getAbilities();
-        var tag = player.getPersistentData();
         if (inSpace) {
             if (!gravity.hasModifier(ZERO_GRAVITY)) {
                 gravity.addTransientModifier(new AttributeModifier(ZERO_GRAVITY, -1,
                         AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
             }
-            // Vanilla flight gives EVA translation and exempts zero-gravity players from the flight kick.
-            if (!abilities.mayfly) {
-                abilities.mayfly = true;
-                tag.putBoolean(EVA_FLIGHT, true);
-                player.onUpdateAbilities();
-            }
         } else {
             gravity.removeModifier(ZERO_GRAVITY);
-            if (tag.getBoolean(EVA_FLIGHT)) {
-                tag.remove(EVA_FLIGHT);
-                if (!player.isCreative() && !player.isSpectator()) {
-                    abilities.mayfly = false;
-                    abilities.flying = false;
-                    player.onUpdateAbilities();
-                }
-            }
         }
+        EvaFlight.configure(player, inSpace);
     }
 
     List<OrbitalNetworking.Contact> contacts(OrbitalSavedData data) {

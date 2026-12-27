@@ -1,0 +1,73 @@
+{
+  "variants": {
+    "axis=x,facing=north": {
+      "model": "blockspaceprogram:block/hinge"
+    },
+    "axis=y,facing=north": {
+      "model": "blockspaceprogram:block/hinge_vertical"
+    },
+    "axis=z,facing=north": {
+      "model": "blockspaceprogram:block/hinge"
+    },
+    "axis=x,facing=east": {
+      "model": "blockspaceprogram:block/hinge_vertical",
+      "y": 90
+    },
+    "axis=y,facing=east": {
+      "model": "blockspaceprogram:block/hinge_vertical",
+      "y": 90
+    },
+    "axis=z,facing=east": {
+      "model": "blockspaceprogram:block/hinge",
+      "y": 90
+    },
+    "axis=x,facing=south": {
+      "model": "blockspaceprogram:block/hinge",
+      "y": 180
+    },
+    "axis=y,facing=south": {
+      "model": "blockspaceprogram:block/hinge_vertical",
+      "y": 180
+    },
+    "axis=z,facing=south": {
+      "model": "blockspaceprogram:block/hinge",
+      "y": 180
+    },
+    "axis=x,facing=west": {
+      "model": "blockspaceprogram:block/hinge_vertical",
+      "y": 270
+    },
+    "axis=y,facing=west": {
+      "model": "blockspaceprogram:block/hinge_vertical",
+      "y": 270
+    },
+    "axis=z,facing=west": {
+      "model": "blockspaceprogram:block/hinge",
+      "y": 270
+    },
+    "axis=x,facing=up": {
+      "model": "blockspaceprogram:block/hinge",
+      "x": 270
+    },
+    "axis=y,facing=up": {
+      "model": "blockspaceprogram:block/hinge",
+      "x": 270
+    },
+    "axis=z,facing=up": {
+      "model": "blockspaceprogram:block/hinge_vertical",
+      "x": 270
+    },
+    "axis=x,facing=down": {
+      "model": "blockspaceprogram:block/hinge",
+      "x": 90
+    },
+    "axis=y,facing=down": {
+      "model": "blockspaceprogram:block/hinge",
+      "x": 90
+    },
+    "axis=z,facing=down": {
+      "model": "blockspaceprogram:block/hinge_vertical",
+      "x": 90
+    }
+  }
+}

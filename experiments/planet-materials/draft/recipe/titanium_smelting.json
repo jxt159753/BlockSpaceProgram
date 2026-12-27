@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:smelting",
+  "ingredient": [
+    {
+      "tag": "c:raw_materials/titanium"
+    },
+    {
+      "tag": "c:ores/titanium"
+    }
+  ],
+  "result": {
+    "id": "blockspaceprogram:titanium_ingot"
+  },
+  "experience": 0.7,
+  "cookingtime": 200
+}

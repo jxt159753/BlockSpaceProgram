@@ -1,0 +1,25 @@
+sourceSets {
+    test.java.srcDir "experiments/station-scale/test"
+    stationScale {
+        java.srcDirs = ['experiments/station-scale/java']
+    }
+}
+
+neoForge.addModdingDependenciesTo(sourceSets.stationScale)
+neoForge.mods[mod_id].sourceSet(sourceSets.stationScale)
+neoForge.runs.register('stationScale') {
+    server()
+    gameDirectory = file('runs/stationScale')
+    programArgument '--nogui'
+}
+
+tasks.named('runStationScale', JavaExec) {
+    standardInput = System.in
+}
+
+dependencies {
+    testImplementation sourceSets.stationScale.output
+    stationScaleCompileOnly sourceSets.main.output
+}
+
+configurations.stationScaleCompileOnly.extendsFrom(configurations.compileOnly)

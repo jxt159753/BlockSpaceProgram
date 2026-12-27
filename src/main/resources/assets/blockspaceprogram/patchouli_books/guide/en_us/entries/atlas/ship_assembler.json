@@ -1,0 +1,17 @@
+{
+  "name": "Ship Wrench",
+  "icon": "blockspaceprogram:ship_assembler",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Hold $(k:key.blockspaceprogram.ship_wrench) with the wrench in hand. Release over Assemble. Use it on a tank to see the stages.$(br2)To recover blocks, land and stop. Choose Dismantle and use twice on that ship within 3 s. Delete returns nothing."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:ship_assembler",
+      "text": "$(l:wrench)Wrench modes$(/l)$(br)$(l:faq_build#dismantle_denied)Cannot dismantle?$(/l)$(br2)$(l:atlas/index#tools)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%80%A0%E8%88%B9%E6%89%B3%E6%89%8B)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

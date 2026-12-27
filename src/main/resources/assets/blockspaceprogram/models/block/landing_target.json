@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "blockspaceprogram:block/landing_target_side",
+    "top": "blockspaceprogram:block/landing_target_top",
+    "bottom": "blockspaceprogram:block/landing_target_bottom"
+  }
+}

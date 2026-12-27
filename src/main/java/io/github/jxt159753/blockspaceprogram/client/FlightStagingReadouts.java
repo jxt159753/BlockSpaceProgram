@@ -15,7 +15,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import org.jetbrains.annotations.Nullable;
 
 record FlightStagingReadouts(List<Stage> stages, int nextStage, int firstIgnitionStage, double gravity,
-        double totalDeltaV, double totalFuel, double currentFuel, double fuelFraction) {
+        double totalDeltaV, double currentFuel, double fuelFraction, List<Reserve> reserves) {
     private static @Nullable Input previous;
     private static @Nullable FlightStagingReadouts cached;
 
@@ -69,7 +69,6 @@ record FlightStagingReadouts(List<Stage> stages, int nextStage, int firstIgnitio
         var selection = performance.isEmpty() ? FuelSelection.UNAVAILABLE
                 : selectFuel(design, current, input.damaged(), input.ignited(), input.settings(), fuel.segments());
         double totalDeltaV = performance.isEmpty() ? Double.NaN : performance.stream().mapToDouble(StagePerformance::deltaV).sum();
-        double totalFuel = performance.isEmpty() ? Double.NaN : fuel.segments().stream().mapToDouble(FuelTransfer.Segment::fuel).sum();
         var stages = new ArrayList<Stage>();
         for (int stage = first; stage < design.stageCount(); stage++) {
             int ignitions = 0;
@@ -92,7 +91,7 @@ record FlightStagingReadouts(List<Stage> stages, int nextStage, int firstIgnitio
             stages.add(new Stage(stage, ignitions, separation, parachute, fairing, metrics));
         }
         return new FlightStagingReadouts(List.copyOf(stages), Math.max(first, current + 1), actions.firstIgnitionStage(), input.gravity(),
-                totalDeltaV, totalFuel, selection.currentFuel(), selection.fraction());
+                totalDeltaV, selection.currentFuel(), selection.fraction(), selection.reserves());
     }
 
     static FuelSelection selectFuel(ShipDesign design, int currentStage, BitSet damaged, BitSet ignited,
@@ -117,6 +116,7 @@ record FlightStagingReadouts(List<Stage> stages, int nextStage, int firstIgnitio
         }
 
         var selected = active.isEmpty() ? next : active;
+        var reserves = new ArrayList<Reserve>();
         double minimum = Double.POSITIVE_INFINITY;
         double total = 0;
         for (var segment : segments) {
@@ -124,10 +124,22 @@ record FlightStagingReadouts(List<Stage> stages, int nextStage, int firstIgnitio
                 double fraction = segment.capacity() > 0 ? FlightInstrumentReadouts.fraction(segment.fuel(), segment.capacity()) : 0;
                 minimum = Math.min(minimum, fraction);
                 total += segment.fuel();
+                if (segment.separationStage() > currentStage && segment.capacity() > 0) {
+                    for (int node : segment.nodes()) {
+                        var command = design.nodes().get(node);
+                        var plan = command.recovery();
+                        if (plan.enabled() && command.isCommandNode()) {
+                            if (damaged.get(node)) break;
+                            reserves.add(new Reserve(segment.id(), fraction,
+                                    FlightInstrumentReadouts.fraction(plan.reserveKg(), segment.capacity())));
+                            break;
+                        }
+                    }
+                }
             }
         }
         double currentFuel = !active.isEmpty() || currentStage < 0 ? total : 0;
-        return new FuelSelection(currentFuel, Double.isFinite(minimum) ? minimum : Double.NaN);
+        return new FuelSelection(currentFuel, Double.isFinite(minimum) ? minimum : Double.NaN, List.copyOf(reserves));
     }
 
     private static boolean hasEnabledEngine(ShipEngineSettings settings, int node, int engines) {
@@ -146,8 +158,10 @@ record FlightStagingReadouts(List<Stage> stages, int nextStage, int firstIgnitio
         }
     }
 
-    record FuelSelection(double currentFuel, double fraction) {
-        private static final FuelSelection UNAVAILABLE = new FuelSelection(Double.NaN, Double.NaN);
+    record Reserve(int segment, double fuel, double threshold) {}
+
+    record FuelSelection(double currentFuel, double fraction, List<Reserve> reserves) {
+        private static final FuelSelection UNAVAILABLE = new FuelSelection(Double.NaN, Double.NaN, List.of());
     }
 
     private record Input(ShipDesign design, int stage, @Nullable FuelTransfer.Reading fuel, BitSet damaged, BitSet ignited,

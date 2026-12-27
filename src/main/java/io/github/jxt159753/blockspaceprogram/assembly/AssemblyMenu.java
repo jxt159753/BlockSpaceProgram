@@ -63,6 +63,9 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     private HullAssembly.Target hullTarget;
     @Nullable
     private HullAssembly.Snapshot hullSnapshot;
+    @Nullable private PadStacking stack;
+    @Nullable private Integer stackPlane;
+    private double recoveredFuel;
     private Map<BlockPos, Axis> clientFairingSeams = Map.of();
     private boolean hullUpdatePending;
     private final Set<BlockPos> disabledInterstages = new HashSet<>();
@@ -104,23 +107,36 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     }
 
     static void openHull(ServerPlayer player, HullAssembly.Target target, HullAssembly.Snapshot snapshot) {
-        var opened = openWorldMenu(player, (id, inventory, owner) -> {
+        openHull(player, target, snapshot, null);
+    }
+
+    static void openHull(ServerPlayer player, HullAssembly.Target target, HullAssembly.Snapshot snapshot,
+            @Nullable PadStacking stack) {
+        var opened = player.openMenu(new SimpleMenuProvider((id, inventory, owner) -> {
             var menu = new AssemblyMenu(id, inventory, BlockSpaceProgram.HULL_PREVIEW_MENU.get(),
                     ContainerLevelAccess.NULL, null, null, false, 0, 0, 0);
+            menu.stack = stack;
             menu.hullTarget = target;
             menu.hullSnapshot = snapshot;
             menu.setHullDesign(snapshot.design());
             menu.revision = 1;
             return menu;
-        }, false, "hull_preview");
+        }, Component.translatable("assembly.blockspaceprogram.hull_preview")), buffer -> {
+            writeOpenData(buffer, player, false);
+            if (stack != null) {
+                buffer.writeVarInt(stack.plane());
+                buffer.writeDouble(stack.recoveredFuel());
+            }
+        });
         if (opened.isPresent() && player.containerMenu instanceof AssemblyMenu menu && menu.hullTarget == target) {
-            menu.sync(player, hullExhaustWarning(target, snapshot));
+            menu.sync(player, menu.hullExhaustWarning(target, snapshot));
         }
     }
 
     @Nullable
-    private static Component hullExhaustWarning(HullAssembly.Target target, HullAssembly.Snapshot snapshot) {
-        return ExhaustWarning.blockedHull(snapshot.design(), snapshot.blocks().keySet(), target.start())
+    private Component hullExhaustWarning(HullAssembly.Target target, HullAssembly.Snapshot snapshot) {
+        return ExhaustWarning.blockedHull(snapshot.design(), snapshot.blocks().keySet(),
+                stack == null ? target.start() : BlockPos.ZERO)
                 ? Component.translatable("assembly.blockspaceprogram." + ExhaustWarning.MESSAGE).withStyle(ChatFormatting.GOLD)
                 : null;
     }
@@ -146,7 +162,21 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     }
 
     public static AssemblyMenu hullClient(int id, Inventory inventory, @Nullable RegistryFriendlyByteBuf data) {
-        return client(id, inventory, BlockSpaceProgram.HULL_PREVIEW_MENU.get(), data);
+        var menu = client(id, inventory, BlockSpaceProgram.HULL_PREVIEW_MENU.get(), data);
+        if (data != null && data.isReadable()) {
+            menu.stackPlane = data.readVarInt();
+            if (data.readableBytes() >= Double.BYTES) menu.recoveredFuel = data.readDouble();
+        }
+        return menu;
+    }
+
+    @Nullable
+    public Integer stackPlane() {
+        return stackPlane;
+    }
+
+    public double recoveredFuel() {
+        return recoveredFuel;
     }
 
     private static AssemblyMenu client(int id, Inventory inventory, MenuType<AssemblyMenu> type,
@@ -275,12 +305,12 @@ public final class AssemblyMenu extends AbstractContainerMenu {
             editor = new AssemblyDraft.Editor(AssemblyHullEditor.Settings.fromBlueprint(hullGrid()), editor.diagnostics());
         }
         if (editor.layoutError() != null) {
-            var preview = NoseConeAssembly.withUnsupportedPreviews(design, hullGrid().blocks());
+            var preview = MarkerShellAssembly.withUnsupportedPreviews(design, hullGrid().blocks());
             if (preview != design && AssemblyEditChecks.layout(preview, player.registryAccess()) == null) {
                 design = preview;
             }
         }
-        editor = editor.withCurrentNoseObstructions(design);
+        editor = editor.withCurrentShellObstructions(design);
         hullGrid().faceConnected();
         refreshTableOptions();
         if (draft.loadFailed()) {
@@ -497,7 +527,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         ShipDesign before = design;
         var beforeEditor = editor;
         design = result.design();
-        editor = editor.withCurrentNoseObstructions(design);
+        editor = editor.withCurrentShellObstructions(design);
         recordEdit(player, before, beforeEditor, "place");
         if (blocked) {
             var warning = Component.translatable("assembly.blockspaceprogram." + ExhaustWarning.MESSAGE);
@@ -507,6 +537,17 @@ public final class AssemblyMenu extends AbstractContainerMenu {
             sync(player, warning.withStyle(ChatFormatting.GOLD));
         } else {
             sync(player, result.skippedMirrors() == 0 ? "" : "mirrors_skipped", result.skippedMirrors());
+        }
+    }
+
+    void editJoint(ServerPlayer player, JointNetworking.Settings settings) {
+        if (isWorldAssembly() || readOnly || history == null || !accepts(player, settings.revision())) return;
+        var before = design;
+        design = JointControl.settings(before, settings.number(), settings.target(), settings.speed(),
+                settings.group(), settings.rpm());
+        if (before != design) {
+            recordEdit(player, before, editor, "joint");
+            sync(player, "", 0);
         }
     }
 
@@ -641,11 +682,12 @@ public final class AssemblyMenu extends AbstractContainerMenu {
                     if (anchor != null && !hullGrid().contains(anchor)) {
                         design = ShipDesign.EMPTY;
                     }
-                    editor = design.nodes().isEmpty() ? AssemblyDraft.Editor.EMPTY : editor.withCurrentNoseObstructions(design);
+                    editor = design.nodes().isEmpty() ? AssemblyDraft.Editor.EMPTY : editor.withCurrentShellObstructions(design);
                     refreshTableOptions();
                 }
             }
-            case ADD_STAGE, REMOVE_STAGE, MOVE_ENGINE, MOVE_PARACHUTE, MOVE_SEPARATOR ->
+            case ADD_STAGE, REMOVE_STAGE, MOVE_ENGINE, MOVE_PARACHUTE, MOVE_SEPARATOR,
+                    RECOVERY_NONE, RECOVERY_HOME, RECOVERY_DOWNRANGE ->
                     design = editStages(design, payload.action(), index, stage);
             case SAVE, OVERWRITE -> {
                 saveBlueprint(player, index, payload.action() == Action.OVERWRITE);
@@ -669,7 +711,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
                     var change = payload.action() == Action.UNDO ? history.undo() : history.redo();
                     if (change != null) {
                         design = change.patch().apply(design);
-                        editor = change.editor().withCurrentNoseObstructions(design);
+                        editor = change.editor().withCurrentShellObstructions(design);
                         pendingPatch = change.patch();
                         refreshTableOptions();
                         saveDraft(player);
@@ -741,6 +783,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     }
 
     private void recordEdit(ServerPlayer player, ShipDesign before, AssemblyDraft.Editor beforeEditor, String operation) {
+        design = RecoveryPlan.fit(design);
         if (history != null) {
             pendingPatch = history.record(before, design, beforeEditor, editor, operation);
             if (pendingPatch != null) {
@@ -789,6 +832,16 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         boolean validStage = stage >= 0 && stage < design.stageCount();
         boolean validNode = validStage && index >= 0 && index < design.nodes().size();
         return switch (action) {
+            case RECOVERY_NONE, RECOVERY_HOME, RECOVERY_DOWNRANGE -> {
+                // A recovery edit carries the command node and the reserve in kilograms.
+                var plan = switch (action) {
+                    case RECOVERY_HOME -> new RecoveryPlan(RecoveryPlan.Target.HOME, stage);
+                    case RECOVERY_DOWNRANGE -> new RecoveryPlan(RecoveryPlan.Target.DOWNRANGE, stage);
+                    default -> RecoveryPlan.NONE;
+                };
+                yield RecoveryPlan.sections(design).stream().filter(section -> section.command() == index).findFirst()
+                        .map(section -> section.apply(design, plan)).orElse(design);
+            }
             case ADD_STAGE -> design.stageCount() < ShipDesign.MAX_STAGES
                     ? new ShipDesign(design.nodes(), design.links(), design.stageCount() + 1) : design;
             case REMOVE_STAGE -> design.stageCount() > 1 && design.lastStageEmpty()
@@ -808,7 +861,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         if (hullTarget == null) {
             return null;
         }
-        var current = HullAssembly.inspect(hullTarget, fairingSeams);
+        var current = stack == null ? HullAssembly.inspect(hullTarget, fairingSeams) : stack.inspect(player, fairingSeams);
         var snapshot = current.snapshot();
         if (!Objects.equals(hullSnapshot, snapshot)) {
             hullSnapshot = snapshot;
@@ -865,7 +918,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         } else {
             seams.put(id, nextSeam);
         }
-        var updated = HullAssembly.inspect(hullTarget, seams);
+        var updated = stack == null ? HullAssembly.inspect(hullTarget, seams) : stack.inspect(player, seams);
         var rebuilt = updated.snapshot();
         var next = rebuilt == null ? null : findFairing(rebuilt.design(), id);
         if (next == null) {
@@ -966,7 +1019,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
             return;
         }
         setHullDesign(staged);
-        var error = HullAssembly.assemble(player, hullTarget, snapshot, design);
+        var error = stack == null ? HullAssembly.assemble(player, hullTarget, snapshot, design) : stack.assemble(player, design);
         if (error == null) {
             player.closeContainer();
         } else {
@@ -1027,7 +1080,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
             for (var option : hullSnapshot.interstages()) {
                 var status = interstages.get(option.link());
                 if (option.fallbackBlock() != null && status != null && status.canToggle()) {
-                    fallbacks.put(option.link(), option.fallbackBlock().subtract(hullTarget.start()));
+                    fallbacks.put(option.link(), stack == null ? option.fallbackBlock().subtract(hullTarget.start()) : option.fallbackBlock());
                 }
             }
         }

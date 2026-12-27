@@ -1,0 +1,23 @@
+{
+  "body": "bsp_materials:rime",
+  "parking_altitude": 6000,
+  "stages": [
+    {
+      "engine": "large_engine",
+      "blocks": {
+        "fuel_tank": 45,
+        "separation_interface": 1
+      }
+    },
+    {
+      "engine": "vacuum_engine",
+      "blocks": {
+        "fuel_tank": 18,
+        "command_seat": 1,
+        "landing_leg": 2,
+        "heat_shield": 1,
+        "parachute": 2
+      }
+    }
+  ]
+}

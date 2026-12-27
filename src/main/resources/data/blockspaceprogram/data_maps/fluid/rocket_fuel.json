@@ -1,0 +1,8 @@
+{
+  "values": {
+    "blockspaceprogram:fuel": {
+      "fuel": "blockspaceprogram:fuel",
+      "kg_per_mb": 1
+    }
+  }
+}

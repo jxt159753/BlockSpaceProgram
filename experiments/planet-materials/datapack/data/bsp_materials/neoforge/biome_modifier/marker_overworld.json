@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#bsp_materials:bodies/overworld",
+  "features": "bsp_materials:marker_overworld",
+  "step": "underground_ores"
+}

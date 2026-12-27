@@ -1,0 +1,17 @@
+{
+  "name": "电推进发动机",
+  "icon": "blockspaceprogram:part",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 26,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在轨长时间点火用。顶面接 1×1 接口，底面排气。额定 1 kN，满推需 3 kW。$(br2)同段放$(l:atlas/fuel_tank)储箱$(/l)，船上带$(l:atlas/battery)电池$(/l)和发电设备。推力变小先看净功率，电池见底后只靠当下发电。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:ion_engine",
+      "text": "$(l:mission_ion)两台电推变轨$(/l)$(br)$(l:atlas/solar_panel)日照发电$(/l)$(br2)$(l:atlas/index#engines)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%94%B5%E6%8E%A8%E8%BF%9B%E5%8F%91%E5%8A%A8%E6%9C%BA)维基 · 电推进发动机$(/l)"
+    }
+  ]
+}

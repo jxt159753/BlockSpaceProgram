@@ -8,6 +8,7 @@ import static io.github.jxt159753.blockspaceprogram.client.OrbitalMapViewport.VI
 import static io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapOrbits.vector;
 
 import io.github.jxt159753.blockspaceprogram.assembly.ShipNames;
+import io.github.jxt159753.blockspaceprogram.assembly.LandingReport;
 import io.github.jxt159753.blockspaceprogram.client.ClientOrbitalState.ManeuverPlan;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapLabels.Placed;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapLabels.Priority;
@@ -31,6 +32,7 @@ import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Leg;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Node;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapForecast.Track;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalMapOrbits;
+import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSunlight;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSystem;
 import io.github.jxt159753.blockspaceprogram.orbit.PlanetFrame;
 import java.awt.geom.Rectangle2D;
@@ -197,7 +199,7 @@ final class OrbitalMapScene implements AutoCloseable {
         background.clear();
         bodyColors.clear();
         satellites.clear();
-        extent = next.body(OrbitalSystem.MOTHER_PLANET).radius() * 2;
+        extent = next.root().radius() * 2;
         var extents = new HashMap<ResourceLocation, Double>();
         for (var body : next.bodies()) {
             bodyColors.put(body.id(), BODY_COLORS[bodyColors.size() % BODY_COLORS.length]);
@@ -246,7 +248,7 @@ final class OrbitalMapScene implements AutoCloseable {
             resetZoom = true;
         }
         boolean bodyRelative = captureView || flybyView;
-        var root = system.body(OrbitalSystem.MOTHER_PLANET);
+        var root = system.root();
         double halfAngle = Math.atan(OrbitalMapViewport.TAN_HALF_FOV * Math.min(1, area.width() / (double) area.height()));
         double overview = 1.08 * extent / Math.sin(halfAngle);
         minDistance = focusShip == null ? 1.06 * (focusBody == null ? root.radius() : focusBody.radius()) : 40;
@@ -294,8 +296,9 @@ final class OrbitalMapScene implements AutoCloseable {
         var next = new Frame(view, area, bounds, sx, sy, coordinates, names);
         for (int i = 0; i < bodies.size(); i++) {
             var body = bodies.get(i);
-            next.globes.add(new Globe(body.id(), view.spheres().get(i),
-                    PlanetFrame.primeMeridian(system, body, focusTime)));
+            var sphere = view.spheres().get(i);
+            var light = OrbitalSunlight.at(system, OrbitalMapOrbits.minecraftVector(sphere.center()), focusTime);
+            next.globes.add(new Globe(body, sphere, PlanetFrame.primeMeridian(system, body, focusTime), light.direction()));
         }
         boolean fullSystem = !satellites.isEmpty();
         for (var satellite : satellites) {
@@ -455,6 +458,10 @@ final class OrbitalMapScene implements AutoCloseable {
             }
             return approachPosition(coordinates, data, approach, key.leg() != 0);
         }
+        if (key.track() == MarkerTrack.COAST && key.kind().equals(Kind.IMPACT.name())) {
+            var landing = key.target() ? data.targetLanding() : data.landing();
+            if (landing != null) return landing.position(coordinates);
+        }
         var track = markerTrack(data, key);
         if (track != null) {
             for (var marker : track.markers()) {
@@ -606,8 +613,12 @@ final class OrbitalMapScene implements AutoCloseable {
 
     static void addImpactMarkers(Frame frame, Data data, double now) {
         var current = data.current();
-        if (current != null) {
+        if (data.landing() != null) {
+            addLandingImpact(frame, data.landing(), data.selected(), false, now);
+        } else if (current != null) {
             addImpact(frame, current.coast(), data.selected(), false, null, 0, now);
+        }
+        if (current != null) {
             for (var node : current.nodes()) {
                 int number = data.burns().indexOf(node.burn()) + 1;
                 if (number > 0) {
@@ -616,11 +627,21 @@ final class OrbitalMapScene implements AutoCloseable {
             }
         }
         var destination = data.destination();
-        if (destination != null) {
-            var target = data.target().ship();
-            addImpact(frame, destination.coast(), target, true, null, 0, now);
-            addImpact(frame, destination.preview(), target, true, null, 1, now);
+        if (data.targetLanding() != null) {
+            addLandingImpact(frame, data.targetLanding(), data.target().ship(), true, now);
+        } else if (destination != null) {
+            addImpact(frame, destination.coast(), data.target().ship(), true, null, 0, now);
         }
+        if (destination != null) {
+            addImpact(frame, destination.preview(), data.target().ship(), true, null, 1, now);
+        }
+    }
+
+    private static void addLandingImpact(Frame frame, LandingImpact landing, UUID ship, boolean target, double now) {
+        var vessel = text(target ? "target" : "vessel", frame.names.get(ship).text());
+        var key = new MarkerKey(Kind.IMPACT.name(), 0, landing.body(), null, target, MarkerTrack.COAST);
+        var label = landing.time(now).copy().append("\n").append(text("impact_coast", vessel));
+        frame.mark(landing.position(frame.coordinates), key, label, null, target ? TARGET : 0xffff877e, Priority.IMPACT, null);
     }
 
     private static void addImpact(Frame frame, @Nullable Track<ResourceLocation> track, UUID ship,
@@ -721,7 +742,26 @@ final class OrbitalMapScene implements AutoCloseable {
                 @Nullable OrbitalMapForecast<ResourceLocation> destination, @Nullable Approach approach,
                 List<Burn> burns, @Nullable Burn selectedBurn, @Nullable ManeuverPlan plan, boolean armed,
                 Map<Burn, OrbitalMapNodeMarker> nodeMarkers, @Nullable OrbitalMapDrag<ResourceLocation> dragPath,
-                @Nullable MarkerKey selectedMarker, @Nullable DoublePredicate snapAllowed) {}
+                @Nullable MarkerKey selectedMarker, @Nullable DoublePredicate snapAllowed,
+                @Nullable LandingImpact landing, @Nullable LandingImpact targetLanding) {}
+
+    record LandingImpact(ResourceLocation body, OrbitVector absolute, double at, boolean estimated) {
+        static LandingImpact from(OrbitalSystem system, ResourceLocation body, double seaLevel, LandingReport report,
+                double now, long gameTime) {
+            double at = now + report.remaining(gameTime);
+            var relative = PlanetFrame.atDimension(system, system.body(body), seaLevel, report.impact(), at).relativePosition();
+            var absolute = system.bodyState(body, at).position().add(relative);
+            return new LandingImpact(body, vector(absolute), at, report.estimated());
+        }
+
+        OrbitVector position(Coordinates coordinates) {
+            return coordinates.trackFrame(body, coordinates.now()).positionAt(absolute, at);
+        }
+
+        Component time(double now) {
+            return text("surface_time", (estimated ? "≈" : "") + duration(at - now));
+        }
+    }
 
     enum MarkerTrack { DEPARTURE, COAST, AFTER_BURN, APPROACH }
     record MarkerKey(String kind, int leg, @Nullable ResourceLocation body, @Nullable Burn parent,

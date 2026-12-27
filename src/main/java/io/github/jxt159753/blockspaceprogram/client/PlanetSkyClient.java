@@ -11,6 +11,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
 import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties.Appearance;
 import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties.Color;
+import io.github.jxt159753.blockspaceprogram.orbit.CelestialBody;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSystem;
 import io.github.jxt159753.blockspaceprogram.orbit.PlanetFrame;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSunlight;
@@ -56,7 +57,7 @@ public final class PlanetSkyClient {
     private static final int STAR = 3;
     private static final int LOCAL_ATMOSPHERIC_GLOBE = 4;
     private static final int LOCAL_AIRLESS_GLOBE = 5;
-    private static final double SUN_RADIUS = Math.sin(Math.toRadians(1.5));
+    private static final int MAP_STAR = 6;
     private static final double CLOUD_REVOLUTION_SECONDS = 72_000;
     private static final Vec3 NADIR = new Vec3(0, -1, 0);
     private static Map<ResourceLocation, Appearance> appearances = Map.of();
@@ -214,7 +215,8 @@ public final class PlanetSkyClient {
 
     public static float solarTime(ClientLevel level, float partialTick) {
         Vec3 sun = localSun(level, partialTick);
-        return sun == null ? level.dimensionType().timeOfDay(level.dayTime()) : PlanetSkyProjection.solarAngle(sun);
+        long time = level.dayTime();
+        return level.dimensionType().timeOfDay(sun == null ? time : PlanetSkyProjection.vanillaDayTime(time, sun));
     }
 
     public static long shaderDayTime(ClientLevel level) {
@@ -237,13 +239,13 @@ public final class PlanetSkyClient {
         var dimension = level.dimension().location();
         var properties = PlanetFlightProperties.clientIn(dimension);
         var system = ClientOrbitalState.system();
-        var body = system.findBody(dimension);
+        var body = system.bodyInDimension(dimension);
         if (properties == null || body == null) {
             return null;
         }
-        var observer = PlanetSkyProjection.onSurface(system, body, properties, camera.getPosition(),
-                ClientOrbitalState.orbitSeconds(partialTick));
-        return observer.toLocal(OrbitalSunlight.SUN_DIRECTION);
+        double seconds = ClientOrbitalState.orbitSeconds(partialTick);
+        var observer = PlanetSkyProjection.onSurface(system, body, properties, camera.getPosition(), seconds);
+        return observer.toLocal(OrbitalSunlight.at(system, observer.position(), seconds).direction());
     }
 
     @Nullable
@@ -325,7 +327,7 @@ public final class PlanetSkyClient {
 
         Vec3 position = camera.getPosition();
         var system = ClientOrbitalState.system();
-        var home = planet == null ? null : system.findBody(dimension);
+        var home = planet == null ? null : system.bodyInDimension(dimension);
         double seconds = ClientOrbitalState.orbitSeconds(partialTick);
         PlanetSkyProjection.Observer observer = null;
         if (ClientOrbitalState.hasClock()) {
@@ -336,7 +338,8 @@ public final class PlanetSkyClient {
             }
             observer = LiveShipHandoff.correctSky(observer);
         }
-        float density = region == null ? (float) Math.sqrt(planet.relativeDensityAt(position.y)) : 0;
+        float density = region == null
+                ? AscentSky.atmosphericDensity(planet.relativeDensityAt(position.y), planet.seaLevelDensity()) : 0;
         if (density > 0 && (isFoggy || observer == null)) {
             return false;
         }
@@ -355,7 +358,7 @@ public final class PlanetSkyClient {
             double angle = level.getSunAngle(partialTick);
             sun = new Vec3(-Math.sin(angle), Math.cos(angle), 0);
         } else {
-            sun = observer.toLocal(OrbitalSunlight.SUN_DIRECTION);
+            sun = observer.toLocal(OrbitalSunlight.at(system, observer.position(), seconds).direction());
         }
         Vec3 pole = observer == null ? new Vec3(0, 0, -1) : observer.toLocal(PlanetSkyProjection.NORTH_POLE);
         float weatherWeight = weatherWeight(level, position.y);
@@ -370,6 +373,7 @@ public final class PlanetSkyClient {
         var appearance = appearance(dimension);
         var air = appearance.atmosphere();
         setColor("AmbientExtinction", air.extinction());
+        setColor("SkyTint", air.limbDayColor());
         shader.safeGetUniform("LunarHaloStrength").set(air.halo());
         // The DH compositor owns tinting while integrated, including the fade to zero when it stops drawing.
         float tint = afterShaderPack && distantTerrain == null && region == null && globeOpacity > 0
@@ -393,7 +397,10 @@ public final class PlanetSkyClient {
             // Disks cover stars, and the halo adds light outside the disk with zero opacity.
             RenderSystem.enableBlend();
             RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-            draw(STAR, sun, SUN_RADIUS, Vec3.ZERO, 0);
+            if (observer == null || system.sun() == null) {
+                shader.safeGetUniform("SolarColor").set(1.0F, 0.97F, 0.79F);
+                draw(STAR, sun, Math.sin(Math.toRadians(1.5)), Vec3.ZERO, 0);
+            }
             if (observer != null) {
                 // The projection keeps the apparent sky at sea level underground.
                 // The map blend uses the physical camera position even there.
@@ -404,7 +411,7 @@ public final class PlanetSkyClient {
                 shader.safeGetUniform("BodyOpacity").set(globeOpacity, nadirOpacity);
                 shader.safeGetUniform("Horizon").set(-1.0F);
                 drawBody(new Disc(hasAtmosphere ? LOCAL_ATMOSPHERIC_GLOBE : LOCAL_AIRLESS_GLOBE, NADIR,
-                        new Vec3(0, 1, 0), radius, distance, altitude, dimension, planet, 0), false);
+                        new Vec3(0, 1, 0), radius, distance, altitude, dimension, planet, 0, sun, null), false);
             }
             if (tint > 0) {
                 ShaderPackTint.composeVanilla(target, clipToWorld, horizon, tint);
@@ -438,7 +445,7 @@ public final class PlanetSkyClient {
         shader.safeGetUniform("Horizon").set(horizon);
         shader.safeGetUniform("BodyOpacity").set(1.0F, 1.0F);
         shader.safeGetUniform("NightSideBrightness").set(0.0F);
-        shader.safeGetUniform("LightDirection").set(sun.toVector3f());
+        shader.safeGetUniform("SkySunDirection").set(sun.toVector3f());
         shader.safeGetUniform("BodyPole").set(pole.toVector3f());
         double cloudAngle = (seconds % CLOUD_REVOLUTION_SECONDS) * (2 * Math.PI / CLOUD_REVOLUTION_SECONDS);
         shader.safeGetUniform("CloudRotation").set((float) Math.cos(cloudAngle), (float) Math.sin(cloudAngle));
@@ -458,53 +465,56 @@ public final class PlanetSkyClient {
         if (shader == null) {
             return false;
         }
-        setView(clipToWorld, width, height, OrbitalSunlight.SUN_DIRECTION, PlanetSkyProjection.NORTH_POLE,
+        setView(clipToWorld, width, height, Vec3.ZERO, PlanetSkyProjection.NORTH_POLE,
                 seconds, 0, 0, 0, 0, -1);
         shader.safeGetUniform("NightSideBrightness").set(nightSideBrightness);
         return true;
     }
 
-    static void drawMapBody(ResourceLocation dimension, Vec3 displacement, double radius, Vec3 primeMeridian) {
+    static void drawMapBody(CelestialBody body, Vec3 displacement, Vec3 primeMeridian, Vec3 light) {
+        double radius = body.radius();
         double distance = displacement.length();
         if (distance <= radius) {
             return;
         }
-        var properties = PlanetFlightProperties.clientIn(dimension);
-        boolean atmospheric = properties == null ? dimension.equals(OrbitalSystem.MOTHER_PLANET) : properties.hasAtmosphere();
-        int mode = atmospheric ? ATMOSPHERIC_BODY : ROCKY_BODY;
+        var dimension = body.dimension();
+        var properties = dimension == null ? null : PlanetFlightProperties.clientIn(dimension);
+        boolean atmospheric = properties != null && properties.hasAtmosphere();
+        int mode = body.star() != null ? MAP_STAR : atmospheric ? ATMOSPHERIC_BODY : ROCKY_BODY;
         drawBody(new Disc(mode, displacement.scale(1 / distance), primeMeridian, radius, distance, distance - radius,
-                dimension, properties, 0), false);
+                dimension, properties, 0, light, body.star()), false);
     }
 
     private static void renderBodies(OrbitalSystem system, PlanetSkyProjection.Observer observer, Vec3 eye, double seconds,
                                      @Nullable ResourceLocation localDimension, float globeOpacity, float nadirOpacity, float horizon) {
         var visible = new ArrayList<Disc>();
         for (var body : system.bodies()) {
-            boolean local = body.id().equals(localDimension);
+            boolean local = localDimension != null && localDimension.equals(body.dimension());
             if (local && globeOpacity == 0) {
                 continue;
             }
             Vec3 center = system.bodyState(body.id(), seconds).position();
             Vec3 displacement = center.subtract(observer.position());
             double distance = displacement.length();
-            var properties = PlanetFlightProperties.clientIn(body.id());
-            boolean atmospheric = properties == null ? body.id().equals(OrbitalSystem.MOTHER_PLANET) : properties.hasAtmosphere();
+            var properties = body.dimension() == null ? null : PlanetFlightProperties.clientIn(body.dimension());
+            boolean atmospheric = properties != null && properties.hasAtmosphere();
             boolean localAirless = local && !atmospheric;
             // An observer at or below sea level is projected onto the body's surface.
             if (distance > body.radius() || localAirless) {
-                int mode = atmospheric ? (local ? LOCAL_ATMOSPHERIC_GLOBE : ATMOSPHERIC_BODY)
+                int mode = body.star() != null ? STAR : atmospheric ? (local ? LOCAL_ATMOSPHERIC_GLOBE : ATMOSPHERIC_BODY)
                         : (localAirless ? LOCAL_AIRLESS_GLOBE : ROCKY_BODY);
                 Vec3 direction = observer.toLocal(displacement.scale(1 / distance));
                 Vec3 primeMeridian = observer.toLocal(PlanetFrame.primeMeridian(system, body, seconds));
                 double altitude = (eye == observer.position() ? distance : eye.distanceTo(center)) - body.radius();
                 double globeDistance = localAirless ? Math.max(distance, body.radius()) : distance;
-                visible.add(new Disc(mode, direction, primeMeridian, body.radius(), globeDistance, altitude, body.id(),
-                        properties, local || localDimension == null ? PlanetFrame.worldWidth(body) : 0));
+                var light = observer.toLocal(OrbitalSunlight.at(system, center, seconds).direction());
+                visible.add(new Disc(mode, direction, primeMeridian, body.radius(), globeDistance, altitude, body.dimension(),
+                        properties, local || localDimension == null ? PlanetFrame.worldWidth(body) : 0, light, body.star()));
             }
         }
         visible.sort(Comparator.comparingDouble(Disc::distance).reversed());
         for (var disc : visible) {
-            boolean local = disc.dimension().equals(localDimension);
+            boolean local = localDimension != null && localDimension.equals(disc.dimension());
             shader.safeGetUniform("BodyOpacity").set(local ? globeOpacity : 1.0F, local ? nadirOpacity : 1.0F);
             // Only the local surface can lie below the geometric horizon.
             shader.safeGetUniform("Horizon").set(local ? -1.0F : horizon);
@@ -513,23 +523,31 @@ public final class PlanetSkyClient {
     }
 
     private record Disc(int mode, Vec3 direction, Vec3 primeMeridian, double radius, double distance, double altitude,
-                        ResourceLocation dimension, @Nullable PlanetFlightProperties properties, double surfaceWidth) {}
+                        @Nullable ResourceLocation dimension, @Nullable PlanetFlightProperties properties, double surfaceWidth,
+                        Vec3 light, @Nullable CelestialBody.Star star) {}
 
     private static void drawBody(Disc disc, boolean useSurfaceMap) {
         shader.safeGetUniform("SurfaceCircumference").set(0.0F);
         shader.safeGetUniform("SurfaceTileFading").set(0);
         shader.setSampler("LoadedSurface", null);
         shader.setSampler("LoadedSurfaceFade", null);
-        var appearance = appearance(disc.dimension());
         double relativeRadius = disc.radius() / disc.distance();
+        if (disc.star() != null) {
+            var color = disc.star().color();
+            float scale = disc.star().brightness();
+            shader.safeGetUniform("SolarColor").set(color.red() * scale, color.green() * scale, color.blue() * scale);
+            draw(disc.mode(), disc.direction(), relativeRadius, disc.primeMeridian(), 0);
+            return;
+        }
+        shader.safeGetUniform("LightDirection").set(disc.light().toVector3f());
+        var appearance = appearance(disc.dimension());
         if (disc.mode() == LOCAL_AIRLESS_GLOBE) {
             // Compute the cutoff before rounding the radius ratio for the shader.
             shader.safeGetUniform("Horizon").set(AscentSky.horizonY(relativeRadius));
         }
-        if (disc.mode() == ROCKY_BODY || disc.mode() == LOCAL_AIRLESS_GLOBE) {
-            setColor("HighlandColor", appearance.moonSurface().highlandColor());
-            setColor("MareColor", appearance.moonSurface().mareColor());
-        } else {
+        setColor("HighlandColor", appearance.moonSurface().highlandColor());
+        setColor("MareColor", appearance.moonSurface().mareColor());
+        if (disc.mode() != ROCKY_BODY && disc.mode() != LOCAL_AIRLESS_GLOBE) {
             var properties = disc.properties();
             float height = 0;
             float scale = 0;
@@ -544,6 +562,8 @@ public final class PlanetSkyClient {
                     ? (float) (4.0 * viewDistance() / disc.distance()) : 0.0F);
             setColor("LimbDayColor", appearance.atmosphere().limbDayColor());
             setColor("LimbTwilightColor", appearance.atmosphere().limbTwilightColor());
+            setColor("ShellExtinction", appearance.atmosphere().extinction());
+            shader.safeGetUniform("DrySurface").set(appearance.moonSurface().equals(Appearance.DEFAULT.moonSurface()) ? 0 : 1);
             shader.safeGetUniform("CloudOpacity").set(appearance.cloudOpacity());
             shader.safeGetUniform("WaterGlintStrength").set(appearance.waterGlintStrength());
         }

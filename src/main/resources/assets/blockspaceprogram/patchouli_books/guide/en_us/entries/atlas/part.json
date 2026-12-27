@@ -1,0 +1,18 @@
+{
+  "name": "Part",
+  "icon": "blockspaceprogram:part",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 5,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "A part comes ready to fit. Craft an $(l:atlas/small_engine)engine$(/l) or make a $(l:atlas/procedural_tank)tank$(/l) at the table.$(br2)Aim at a free face. For two parts, match equal stack ports. Use $(k:key.use) on a green preview, then check that the assembly lists the part."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "blockspaceprogram:part",
+      "title": "Part",
+      "text": "Press $(k:key.blockspaceprogram.collision) to see $(l:atlas/ship_collision_cell)collision cells$(/l).$(br)$(l:keybindings#parts)Placement keys$(/l)$(br2)$(l:atlas/index#tools)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%9B%B6%E4%BB%B6)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

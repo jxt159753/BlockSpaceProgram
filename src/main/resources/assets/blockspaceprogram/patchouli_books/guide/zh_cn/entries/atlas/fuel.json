@@ -1,0 +1,18 @@
+{
+  "name": "燃料",
+  "icon": "blockspaceprogram:fuel_bucket",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 17,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(l:atlas/fuel_bucket)燃料桶$(/l)倒出的是液体，会沿地面流动。用空桶收取源头，沿途流动的燃料不会自己变成新源。$(br2)要给船加油，把燃料倒进紧贴发射台的$(l:atlas/storage_tank)地面燃料罐$(/l)。等船停稳，看仪表剩油增加。"
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "blockspaceprogram:fuel_bucket",
+      "title": "燃料",
+      "text": "默认 1 mB 对应 1 kg。$(br)$(l:supplies)加注检查$(/l)$(br2)$(l:atlas/index#fuel)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%87%83%E6%96%99%E6%A1%B6)维基 · 燃料桶$(/l)"
+    }
+  ]
+}

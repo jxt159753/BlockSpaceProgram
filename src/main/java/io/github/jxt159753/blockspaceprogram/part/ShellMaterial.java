@@ -20,7 +20,7 @@ import org.slf4j.Logger;
 
 /** Material definitions used when creating a new shell. */
 public record ShellMaterial(double surfaceDensity, double volumeDensity, double heatResistance,
-                            double dragCoefficient, double fuelDensity) {
+                            double dragCoefficient, double fuelDensity, double impactResistance) {
     private static final Logger LOGGER = LogUtils.getLogger();
     static final Codec<Double> NONNEGATIVE = Codec.DOUBLE.validate(value -> Double.isFinite(value) && value >= 0
             ? DataResult.success(value) : DataResult.error(() -> "Expected a finite non-negative value"));
@@ -29,16 +29,21 @@ public record ShellMaterial(double surfaceDensity, double volumeDensity, double 
     public enum Kind implements StringRepresentable {
         INTERSTAGE("interstage", 10, 0, 0),
         FAIRING("fairing", 10, 0, 0),
-        TANK("tank", 4, 2, 50),
-        NOSE_CONE("nose_cone", 5, 0, 0);
+        TANK("tank", new ShellMaterial(4, 2, 0, 1, 50, BlockPartProperties.DEFAULT_IMPACT_RESISTANCE)),
+        NOSE_CONE("nose_cone", 5, 0, 0),
+        HEAT_SHIELD("heat_shield", new ShellMaterial(15, 0, 1600, 1, 0, 10));
 
         static final Codec<Kind> CODEC = StringRepresentable.fromEnum(Kind::values);
         private final String id;
         private final ShellMaterial defaults;
 
         Kind(String id, double surfaceDensity, double volumeDensity, double fuelDensity) {
+            this(id, new ShellMaterial(surfaceDensity, volumeDensity, 0, 1, fuelDensity, Double.POSITIVE_INFINITY));
+        }
+
+        Kind(String id, ShellMaterial defaults) {
             this.id = id;
-            defaults = new ShellMaterial(surfaceDensity, volumeDensity, 0, 1, fuelDensity);
+            this.defaults = defaults;
         }
 
         ShellMaterial defaults() {
@@ -74,13 +79,15 @@ public record ShellMaterial(double surfaceDensity, double volumeDensity, double 
         });
     }
 
-    private static Codec<ShellMaterial> codec(ShellMaterial defaults) {
+    static Codec<ShellMaterial> codec(ShellMaterial defaults) {
         return RecordCodecBuilder.create(instance -> instance.group(
                 NONNEGATIVE.optionalFieldOf("surface_density", defaults.surfaceDensity()).forGetter(ShellMaterial::surfaceDensity),
                 NONNEGATIVE.optionalFieldOf("volume_density", defaults.volumeDensity()).forGetter(ShellMaterial::volumeDensity),
                 NONNEGATIVE.optionalFieldOf("heat_resistance", defaults.heatResistance()).forGetter(ShellMaterial::heatResistance),
                 NONNEGATIVE.optionalFieldOf("drag_coefficient", defaults.dragCoefficient()).forGetter(ShellMaterial::dragCoefficient),
-                NONNEGATIVE.optionalFieldOf("fuel_density", defaults.fuelDensity()).forGetter(ShellMaterial::fuelDensity)
+                NONNEGATIVE.optionalFieldOf("fuel_density", defaults.fuelDensity()).forGetter(ShellMaterial::fuelDensity),
+                NONNEGATIVE.optionalFieldOf("impact_resistance", defaults.impactResistance())
+                        .forGetter(ShellMaterial::impactResistance)
         ).apply(instance, ShellMaterial::new));
     }
 

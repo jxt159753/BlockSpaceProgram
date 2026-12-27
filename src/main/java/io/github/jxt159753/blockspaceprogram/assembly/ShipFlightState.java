@@ -6,8 +6,10 @@ import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout.Cell;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout;
 import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
-import io.github.jxt159753.blockspaceprogram.part.NoseConeBlock;
+import io.github.jxt159753.blockspaceprogram.part.HeatShieldBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartEngine;
+import io.github.jxt159753.blockspaceprogram.part.ShellMarkerBlock;
+import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
@@ -15,7 +17,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.function.IntPredicate;
 import net.minecraft.core.BlockPos;
@@ -26,23 +27,29 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniondc;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
-import org.joml.Vector3fc;
 
 /** Propellant, part damage, and the ship-local locations at which the flight systems act. */
 final class ShipFlightState {
     private static final double MASSLESS_FRAGMENT_DRY_MASS = 0.01;
+    private static final AABB FULL_BLOCK = new AABB(0, 0, 0, 1, 1, 1);
     private final ShipDesign design;
     private final List<Engine> engines = new ArrayList<>();
-    private final List<ShipRcs.Thruster> rcsThrusters;
+    private List<ShipRcs.Thruster> rcsThrusters;
+    @Nullable private JointDynamics dynamics;
+    private List<Engine> restEngines;
+    private List<ShipRcs.Thruster> restThrusters;
     private final BitSet firingEngines = new BitSet();
     private final double[] rcsOpenings;
     private final List<Tank> tanks = new ArrayList<>();
     private final ShipParachutes parachutes;
     private final FuelTransfer fuelTransfer;
+    private final BitSet recoveryNodes = new BitSet();
+    private final BitSet aboveReserve = new BitSet();
     private final double[] fuel;
     private final double[] committedFuel;
     private final double[] electric;
@@ -96,6 +103,11 @@ final class ShipFlightState {
 
     ShipFlightState(ShipDesign design, ShipPropellantData saved, BitSet savedDamage, int stage,
             ShipDockingState docking, BitSet retractedLegs, ShipEngineSettings engineSettings) {
+        this(design, saved, savedDamage, stage, docking, retractedLegs, engineSettings, null);
+    }
+
+    ShipFlightState(ShipDesign design, ShipPropellantData saved, BitSet savedDamage, int stage,
+            ShipDockingState docking, BitSet retractedLegs, ShipEngineSettings engineSettings, @Nullable AeroProjection prepared) {
         this.design = design;
         this.engineSettings = engineSettings;
         int count = design.nodes().size();
@@ -149,29 +161,41 @@ final class ShipFlightState {
                 var storage = new LinkedHashMap<BlockPos, Double>();
                 double remaining = fuel[index];
                 BlockPos origin = node.hullOrigin();
+                double unassigned = node.hull().unassignedFuelPerBlock(capacity);
                 node.hull().forEach((pos, material) -> {
                     BlockPos cell = origin.offset(pos);
-                    double fraction = capacity > 0 ? material.fuelCapacity() / capacity : 0;
+                    double fraction = capacity > 0 ? (material.fuelCapacity() + unassigned) / capacity : 0;
                     hullBlocks.put(cell, new SolidBlock(material.state(), material.mass() + remaining * fraction));
                     var shape = material.state().getCollisionShape(EmptyBlockGetter.INSTANCE, cell);
-                    impactCells.add(boxAt(cell, new AABB(0, 0, 0, 1, 1, 1)));
-                    if (NoseConeBlock.isMarker(material.state())) {
-                        var box = addCollisionBox(cell, new AABB(0, 0, 0, 1, 1, 1));
-                        hullImpactBoxes.add(new HullImpactBox(part, box, Double.POSITIVE_INFINITY));
+                    var unit = boxAt(cell, FULL_BLOCK);
+                    // Penetration through the one-metre shield must travel past its marker to hit the hull.
+                    if (!(material.state().getBlock() instanceof HeatShieldBlock)) {
+                        impactCells.add(unit);
+                    }
+                    if (ShellMarkerBlock.isMarker(material.state())) {
+                        collisionBoxes.add(unit);
+                        hullImpactBoxes.add(new HullImpactBox(part, unit, Double.POSITIVE_INFINITY));
                     } else if (!shape.isEmpty()) {
                         double resistance = BlockPartProperties.get(material.state()).impactResistance();
                         hullResistance[part] = Math.min(hullResistance[part], resistance);
-                        shape.forAllBoxes((minX, minY, minZ, maxX, maxY, maxZ) -> {
-                            var box = addCollisionBox(cell, new AABB(minX, minY, minZ, maxX, maxY, maxZ));
-                            hullImpactBoxes.add(new HullImpactBox(part, box, resistance));
-                        });
+                        // Most large hulls use full cubes. Reuse the immutable penetration box
+                        // instead of enumerating and allocating the same geometry a second time.
+                        if (shape == Shapes.block()) {
+                            collisionBoxes.add(unit);
+                            hullImpactBoxes.add(new HullImpactBox(part, unit, resistance));
+                        } else {
+                            shape.forAllBoxes((minX, minY, minZ, maxX, maxY, maxZ) -> {
+                                var box = addCollisionBox(cell, new AABB(minX, minY, minZ, maxX, maxY, maxZ));
+                                hullImpactBoxes.add(new HullImpactBox(part, box, resistance));
+                            });
+                        }
                     }
                     if (fraction > 0) {
                         storage.put(cell, fraction);
                     }
                 });
                 if (capacity > 0) {
-                    tanks.add(new Tank(index, group, Map.of(), storage, cavityMassFractions(node.hull(), origin, capacity)));
+                    tanks.add(new Tank(index, group, Map.of(), storage));
                 }
             } else {
                 var partCells = ShipCollisionLayout.rasterize(node.part(), node.pose().origin(), node.pose().rotation());
@@ -179,7 +203,7 @@ final class ShipFlightState {
                 ShipCollisionLayout.addPart(cells, partCells, node.dryMass() + fuel[index] + extraMass);
                 extraMass = 0;
                 if (capacity > 0) {
-                    tanks.add(new Tank(index, group, partCells, Map.of(), List.of()));
+                    tanks.add(new Tank(index, group, partCells, Map.of()));
                 }
                 impactParts[index] = new ImpactPart(node.bounds(), properties.impactResistance());
                 weakest = Math.min(weakest, properties.impactResistance());
@@ -190,30 +214,55 @@ final class ShipFlightState {
             for (int ordinal = 0; ordinal < nodeEngines.size(); ordinal++) {
                 var engine = nodeEngines.get(ordinal);
                 Vec3 direction = node.thrustDirection(engine);
-                Vec3 moment = node.point(engine.outlet().point()).cross(direction);
-                engines.add(new Engine(new ShipEngineSettings.Key(index, ordinal), group, engine,
-                        direction.toVector3f(), new Vector3d(moment.x, moment.y, moment.z)));
+                Vec3 outlet = node.point(engine.outlet().point());
+                var axis = new Vector3d(direction.x, direction.y, direction.z);
+                var point = new Vector3d(outlet.x, outlet.y, outlet.z);
+                engines.add(new Engine(new ShipEngineSettings.Key(index, ordinal), group, engine, axis, point,
+                        point.cross(axis, new Vector3d()), engine.performance().lateralThrust()));
             }
             if (ShipSeat.count(node) > 0) {
                 seatedNodes.set(index);
             }
         }
         committedFuel = fuel.clone();
-        fuelTransfer = new FuelTransfer(groups, separationStages(design, groups), capacities, fuel, damagedParts);
+        int[] separation = StagePerformance.separationStages(design, groups);
+        fuelTransfer = new FuelTransfer(groups, separation, capacities, fuel, damagedParts);
+        var plannedGroups = new BitSet();
+        for (int i = 0; i < count; i++) {
+            var node = design.nodes().get(i);
+            if (node.recovery().enabled() && separation[groups[i]] > stage && node.isCommandNode()
+                    && !plannedGroups.get(groups[i])) {
+                plannedGroups.set(groups[i]);
+                recoveryNodes.set(i);
+                aboveReserve.set(i, fuelTransfer.fuelForNode(i) > node.recovery().reserveKg());
+            }
+        }
         if (extraMass > 0) {
             var first = hullBlocks.firstEntry();
             hullBlocks.put(first.getKey(), new SolidBlock(first.getValue().state(), first.getValue().mass() + extraMass));
         }
         hull = hullBlocks;
-        var noseCell = new Cell(BlockPos.ZERO, new BlockPos(4, 4, 4), 0);
+        var shellCell = new Cell(BlockPos.ZERO, new BlockPos(4, 4, 4), 0);
         for (int index = 0; index < count; index++) {
             var node = design.nodes().get(index);
-            if (NoseConeAssembly.isNose(node)) {
+            if (MarkerShellAssembly.hasCells(node)) {
                 var impactCells = new ArrayList<GroundContact.Box>();
-                for (var pos : NoseConeAssembly.cells(node)) {
-                    if (!hullBlocks.containsKey(pos) && cells.putIfAbsent(pos, noseCell) == null) {
-                        impactCells.add(impactCellBox(pos, noseCell));
+                double resistance = ShellMaterial.get(node.shell().kind()).impactResistance();
+                hullResistance[index] = resistance;
+                for (var pos : MarkerShellAssembly.cells(node)) {
+                    var existing = hullBlocks.get(pos);
+                    if (existing == null) {
+                        if (cells.putIfAbsent(pos, shellCell) != null) {
+                            continue;
+                        }
+                    } else if (!Double.isFinite(resistance) || !ShellMarkerBlock.isMarker(existing.state())) {
+                        continue;
                     }
+                    var box = impactCellBox(pos, shellCell);
+                    if (Double.isFinite(resistance)) {
+                        hullImpactBoxes.add(new HullImpactBox(index, box, resistance));
+                    }
+                    impactCells.add(box);
                 }
                 setImpactRegion(index, impactCells);
             }
@@ -226,7 +275,8 @@ final class ShipFlightState {
         weakestPart = weakest;
         weakestHullSurface = Arrays.stream(hullResistance).min().orElse(Double.POSITIVE_INFINITY);
         updateWeakestHullImpact();
-        updateAerodynamics();
+        if (prepared == null) updateAerodynamics();
+        else aerodynamics = prepared;
         reentry = new ReentryHeating(design, aerodynamics, ShipServerConfig.DEFAULT_HEAT_RESISTANCE.get(), this::isDamaged);
     }
 
@@ -247,47 +297,16 @@ final class ShipFlightState {
         weights.forEach((pos, weight) -> shellMass.add(new AirMass(pos, weight * massPerArea, Vec3.ZERO)));
     }
 
+    private long projectionNanos;
+
+    long projectionNanos() {
+        return projectionNanos;
+    }
+
     private void updateAerodynamics() {
+        long start = System.nanoTime();
         aerodynamics = ShipAerodynamics.project(design, index -> shells.get(index) && isDamaged(index));
-    }
-
-    private static int[] separationStages(ShipDesign design, int[] groups) {
-        int[] stages = new int[groups.length];
-        Arrays.fill(stages, -1);
-        for (var branch : design.tree(Set.of())) {
-            int group = groups[branch.node()];
-            if (branch.parent() >= 0 && group != 0 && group != groups[branch.parent()]) {
-                int stage = design.links().get(branch.link()).separationStage();
-                if (stage >= 0 && (stages[group] < 0 || stage < stages[group])) {
-                    stages[group] = stage;
-                }
-            }
-        }
-        return stages;
-    }
-
-    private static List<AirMass> cavityMassFractions(HullRegion hull, BlockPos origin, double capacity) {
-        var samples = new ArrayList<AirMass>();
-        for (var cavity : hull.fuelCavities()) {
-            if (cavity.capacityPerCell() == 0) {
-                continue;
-            }
-            for (var column : cavity.columns()) {
-                int height = column.height();
-                double fraction = (cavity.capacityPerCell() * height) / capacity;
-                var middle = origin.offset(column.base()).above((height - 1) / 2);
-                // Preserve the uniform column's center and inertia with one or two block-centered entries.
-                double transverseInertia = (1.0 + (double) height * height) / 12.0;
-                if (height % 2 == 0) {
-                    var inertia = new Vec3(transverseInertia - 0.25, 1.0 / 6.0, transverseInertia - 0.25);
-                    samples.add(new AirMass(middle, fraction * 0.5, inertia));
-                    samples.add(new AirMass(middle.above(), fraction * 0.5, inertia));
-                } else {
-                    samples.add(new AirMass(middle, fraction, new Vec3(transverseInertia, 1.0 / 6.0, transverseInertia)));
-                }
-            }
-        }
-        return samples;
+        projectionNanos = System.nanoTime() - start;
     }
 
     static int initialStage(ShipDesign design) {
@@ -421,16 +440,7 @@ final class ShipFlightState {
     }
 
     List<AirMass> airMass() {
-        var airMass = new ArrayList<>(shellMass);
-        for (var tank : tanks) {
-            double remaining = fuel[tank.part];
-            if (remaining > 0) {
-                for (var air : tank.airMassFractions) {
-                    airMass.add(new AirMass(air.position(), remaining * air.mass(), air.inertiaPerUnitMass()));
-                }
-            }
-        }
-        return airMass;
+        return new ArrayList<>(shellMass);
     }
 
     Vec3 seat() {
@@ -467,11 +477,35 @@ final class ShipFlightState {
     }
 
     ShipFlightState withGraph(ShipDesign design, int stage, ShipDockingState docking) {
-        var updated = new ShipFlightState(design, savePropellant(), damagedParts, stage, docking, landingLegs.retracted(), engineSettings);
+        return withGraph(design, stage, docking, -1);
+    }
+
+    // Match by the mounted device, not by its ordinal: inserting a wing may shift all later wings.
+    static <T> int[] previousMounts(List<T> before, List<T> after) {
+        var indices = HashMap.<T, Integer>newHashMap(before.size());
+        for (int i = 0; i < before.size(); i++) indices.put(before.get(i), i);
+        return after.stream().mapToInt(mount -> indices.getOrDefault(mount, -1)).toArray();
+    }
+
+    ShipFlightState withGraph(ShipDesign design, int stage, ShipDockingState docking, int edited) {
+        var settings = engineSettings;
+        if (edited >= 0) {
+            settings = settings.editNode(edited, previousMounts(this.design.nodes().get(edited).engines(),
+                    design.nodes().get(edited).engines()));
+        }
+        var updated = new ShipFlightState(design, savePropellant(), damagedParts, stage, docking, landingLegs.retracted(), settings);
         updated.fuelTransfer.inherit(fuelTransfer.order());
         for (int index = 0; index < fuel.length; index++) {
-            updated.parachutes.copyNode(parachutes, index, index);
             updated.reentry.copyNode(reentry, index, index);
+            if (index == edited) {
+                var before = this.design.nodes().get(index);
+                var after = design.nodes().get(index);
+                updated.parachutes.editNode(parachutes, index, previousMounts(before.parachutes(), after.parachutes()));
+                updated.landingLegs.editNode(landingLegs, index, previousMounts(before.landingLegs(), after.landingLegs()));
+                updated.solarPanels.editNode(solarPanels, index, previousMounts(before.solarPanels(), after.solarPanels()));
+                continue;
+            }
+            updated.parachutes.copyNode(parachutes, index, index);
             updated.landingLegs.copyProgress(landingLegs, index, index);
             updated.solarPanels.copyNode(solarPanels, index, index);
         }
@@ -505,6 +539,11 @@ final class ShipFlightState {
     }
 
     ShipFlightState docked(ShipDesign design, ShipFlightState incoming, BitSet damage, ShipDockingState docking) {
+        return docked(design, incoming, damage, docking, null);
+    }
+
+    ShipFlightState docked(ShipDesign design, ShipFlightState incoming, BitSet damage, ShipDockingState docking,
+            @Nullable AeroProjection prepared) {
         var combined = savePropellant();
         var added = incoming.savePropellant();
         combined.fuel().addAll(added.fuel());
@@ -512,7 +551,7 @@ final class ShipFlightState {
         var retracted = ShipNodeBits.shifted(incoming.landingLegs.retracted(), fuel.length);
         retracted.or(landingLegs.retracted());
         var docked = new ShipFlightState(design, combined, damage, stage, docking, retracted,
-                engineSettings.append(incoming.engineSettings, fuel.length));
+                engineSettings.append(incoming.engineSettings, fuel.length), prepared);
         for (int index = 0; index < fuel.length; index++) {
             docked.parachutes.copyNode(parachutes, index, index);
             docked.reentry.copyNode(reentry, index, index);
@@ -526,6 +565,44 @@ final class ShipFlightState {
             docked.solarPanels.copyNode(incoming.solarPanels, index, fuel.length + index);
         }
         return docked;
+    }
+
+    void setDynamics(JointDynamics current) {
+        if (dynamics == current) return;
+        if (dynamics == null) {
+            restEngines = List.copyOf(engines);
+            restThrusters = rcsThrusters;
+        }
+        dynamics = current;
+        for (int i = 0; i < restEngines.size(); i++) {
+            var engine = restEngines.get(i);
+            var frame = current.frame(engine.key.node());
+            var point = frame.point(engine.point);
+            var direction = frame.rotation().transform(engine.direction, new Vector3d());
+            engines.set(i, new Engine(engine.key, engine.group, engine.spec, direction, point,
+                    point.cross(direction, new Vector3d()), engine.lateral));
+        }
+        rcsThrusters = restThrusters.stream().map(jet -> {
+            var frame = current.frame(jet.part());
+            var point = frame.point(jet.point());
+            var direction = frame.rotation().transform(jet.direction(), new Vector3d());
+            return new ShipRcs.Thruster(jet.index(), jet.part(), jet.group(), point, direction,
+                    point.cross(direction, new Vector3d()), jet.thrust(), jet.fuelFlow(), jet.electricPower());
+        }).toList();
+        lastRcsRequest = null;
+    }
+
+    private void distributeWheelImpulse(Vector3dc impulse) {
+        if (dynamics == null || impulse.lengthSquared() == 0) return;
+        double total = wheelTorque();
+        if (total <= 0) return;
+        double seatTorque = ShipServerConfig.COMMAND_POD_WHEEL_TORQUE.get();
+        for (int i = 0; i < partWheelTorque.length; i++) {
+            if (!isDamaged(i)) {
+                double torque = partWheelTorque[i] + (seatedNodes.get(i) ? seatTorque : 0);
+                if (torque > 0) dynamics.load(i).torque(impulse, torque / total);
+            }
+        }
     }
 
     double wheelTorque() {
@@ -557,6 +634,10 @@ final class ShipFlightState {
 
     ShipFlightControl.Power power() {
         return new ShipFlightControl.Power(remainingElectric(), Arrays.stream(electricCapacity).sum(), generation(), demand);
+    }
+
+    double chargeFromGround(double offered) {
+        return ElectricalPower.charge(electric, electricCapacity, offered);
     }
 
     void charge(double generation, double seconds) {
@@ -612,6 +693,17 @@ final class ShipFlightState {
         }
     }
 
+    void forwardDamage(ShipFlightState target, List<Integer> members) {
+        if (target == this) return;
+        for (int part = pendingDamage.nextSetBit(0); part >= 0; part = pendingDamage.nextSetBit(part + 1)) {
+            int node = members.get(part);
+            var impact = pendingImpacts[part];
+            if (impact == null) target.pendingDamage.set(node);
+            else target.recordImpact(node, impact.point(), impact.excess());
+        }
+        applyDamage();
+    }
+
     void recordPenetration(ShipImpact.Penetration penetration) {
         for (int part = penetrationTargets.nextSetBit(0); part >= 0; part = penetrationTargets.nextSetBit(part + 1)) {
             if (pendingDamage.get(part)) {
@@ -661,12 +753,39 @@ final class ShipFlightState {
 
     record DamagedNode(int index, double remainingFuel, @Nullable Vector3dc impactPoint) {}
 
+    ShipDesign layout() {
+        return design;
+    }
+
     AeroProjection aerodynamics() {
         return aerodynamics;
     }
 
     FuelTransfer fuelTransfer() {
         return fuelTransfer;
+    }
+
+    /** Map only a plan on a connection cut by this stage, not a later stage still attached to it. */
+    int recoveryCommand(int[] indices, int separationStage) {
+        for (int i = recoveryNodes.nextSetBit(0); i >= 0; i = recoveryNodes.nextSetBit(i + 1)) {
+            if (indices[i] >= 0 && fuelTransfer.separationStage(i) == separationStage && !isDamaged(i)) {
+                return indices[i];
+            }
+        }
+        return -1;
+    }
+
+    /** Emit only a downward crossing, never an alert while an empty launch pad is filling. */
+    int crossedRecoveryReserve() {
+        int crossed = -1;
+        for (int i = recoveryNodes.nextSetBit(0); i >= 0; i = recoveryNodes.nextSetBit(i + 1)) {
+            if (isDamaged(i)) continue;
+            int reserve = design.nodes().get(i).recovery().reserveKg();
+            boolean above = fuelTransfer.fuelForNode(i) > reserve;
+            if (!above && aboveReserve.get(i)) crossed = reserve;
+            aboveReserve.set(i, above);
+        }
+        return crossed;
     }
 
     void transferFuel(double limit) {
@@ -693,9 +812,17 @@ final class ShipFlightState {
         var propulsion = new VacuumPropulsion.Builder(fuel.length);
         for (int index = ignitedNodes.nextSetBit(0); index >= 0; index = ignitedNodes.nextSetBit(index + 1)) {
             StagePerformance.addControlledVacuumEngines(propulsion, fuelTransfer.group(index), design.nodes().get(index),
-                    index, true, isDamaged(index), engineSettings);
+                    index, true, isDamaged(index), engineSettings, dynamics == null ? null : dynamics.frame(index).rotation());
         }
         return propulsion.build(mass, groupFuel, remainingElectric()).estimate(Double.POSITIVE_INFINITY).deltaV();
+    }
+
+    double nodeFuel(int node) {
+        return fuel[node];
+    }
+
+    double nodeElectric(int node) {
+        return electric[node];
     }
 
     double remainingFuel() {
@@ -793,6 +920,7 @@ final class ShipFlightState {
         var entries = new ArrayList<ShipEngineControl.Engine>(engines.size());
         var thrust = new Vector3d();
         var moment = new Vector3d();
+        var gimbal = new Vector3d();
         boolean working = false;
         for (int i = 0; i < engines.size(); i++) {
             var engine = engines.get(i);
@@ -806,16 +934,21 @@ final class ShipFlightState {
                 double force = rated * setting.opening() * engineScale;
                 thrust.fma(force, engine.direction);
                 moment.fma(force, engine.moment);
+                if (engine.lateral > 0) {
+                    engine.gimbal(setting.opening() * engineScale).addTorqueLimits(center, gimbal);
+                }
             }
             entries.add(new ShipEngineControl.Engine(i + 1, node, engine.group + 1, design.nodes().get(node).engineStage(),
-                    status, setting, rated, new Vec3(engine.direction.x(), engine.direction.y(), engine.direction.z())));
+                    status, setting, rated, new Vec3(engine.direction.x(), engine.direction.y(), engine.direction.z()),
+                    engine.spec.performance().gimbalDegrees()));
         }
         var balance = ShipEngineControl.Balance.UNAVAILABLE;
         if (working) {
             double wheelPower = wheelPower();
             double wheelScale = wheelPower == 0 ? 1 : ElectricalPower.allocate(charge, generation, control, draw + wheelPower).deviceScale();
             var torque = moment.sub(center.cross(thrust, new Vector3d()));
-            balance = ShipEngineControl.balance(thrust, torque, pilotToShip, mass, gravity, wheelTorque() * wheelScale, jets);
+            balance = ShipEngineControl.balance(thrust, torque, pilotToShip, mass, gravity,
+                    wheelTorque() * wheelScale, jets.withSymmetric(gimbal));
         }
         return new ShipEngineControl.Reading(fuelTransfer.layout(), entries, balance);
     }
@@ -845,15 +978,30 @@ final class ShipFlightState {
                 remainingElectric(), generation(), control);
     }
 
-    private ShipRcs.Command rcsCommand(Steering steering, boolean powered) {
+    private List<RcsAllocator.Actuator> actuators(Steering steering, double throttle, double scale) {
+        if (steering.damp()) return List.of();
+        if (throttle <= 0) return steering.actuators();
+        List<RcsAllocator.Actuator> result = null;
+        for (var engine : engines) {
+            if (engine.lateral == 0) continue;
+            double output = throttle * opening(engine, supply.fuel(engine.group) > 0) * engine.powerScale(scale);
+            if (output <= 0) continue;
+            if (result == null) result = new ArrayList<>(steering.actuators());
+            result.add(engine.gimbal(output));
+        }
+        return result == null ? steering.actuators() : result;
+    }
+
+    private ShipRcs.Command rcsCommand(Steering steering, boolean powered, List<RcsAllocator.Actuator> actuators) {
         double wheelScale = powered || steering.usage().watts() == 0 ? 1 : 0;
         double wheelLimit = steering.wheel().wheelTorque() * wheelScale;
-        if (!steering.rcsEnabled()) {
-            var torque = steering.torque(AttitudeRateController.JetTorque.NONE, wheelScale);
-            return new ShipRcs.Command(List.of(), RcsAllocator.limit(torque, wheelLimit));
+        if (steering.rcsEnabled()) updateRcsSupply(group -> supply.fuel(group) > 0, powered);
+        var torque = steering.torque(rcsTorque, wheelScale, actuators);
+        if (!steering.rcsEnabled() || !actuators.isEmpty()) {
+            // Gimbal and aerodynamic authority change with the current thrust and airflow.
+            return ShipRcs.allocate(steering.rcsEnabled() ? fullRcsOpenings : List.of(), steering.center(),
+                    steering.translation(), torque, wheelLimit, 1, actuators);
         }
-        updateRcsSupply(group -> supply.fuel(group) > 0, powered);
-        var torque = steering.torque(rcsTorque, wheelScale);
         var request = new RcsRequest(steering.center(), steering.translation(), torque, wheelLimit);
         if (!request.equals(lastRcsRequest)) {
             lastRcsRequest = request;
@@ -863,10 +1011,14 @@ final class ShipFlightState {
         return lastRcsCommand;
     }
 
-    private ShipRcs.Command limitRcsCommand(Steering steering, ShipRcs.Command nominal, double wheelDraw, double scale) {
+    private ShipRcs.Command limitRcsCommand(Steering steering, ShipRcs.Command nominal, double wheelDraw, double scale,
+            List<RcsAllocator.Actuator> actuators) {
         double wheelScale = steering.usage().watts() > 0 ? scale : 1;
-        var target = steering.torque(steering.rcsEnabled() ? rcsTorque : AttitudeRateController.JetTorque.NONE, wheelScale);
+        var target = steering.torque(rcsTorque, wheelScale, actuators);
         var wheel = new Vector3d(target);
+        for (var side : nominal.deflections()) {
+            wheel.sub(side.point().sub(steering.center(), new Vector3d()).cross(side.force()));
+        }
         for (var firing : nominal.firings()) {
             var jet = firing.thruster();
             var arm = jet.point().sub(steering.center(), new Vector3d());
@@ -874,13 +1026,9 @@ final class ShipFlightState {
         }
         RcsAllocator.limit(wheel, steering.wheel().wheelTorque() * wheelScale);
         steering.usage().limitDraw(wheel, wheelDraw * scale);
-        if (!steering.rcsEnabled()) {
-            return new ShipRcs.Command(List.of(), wheel);
-        }
-
         // Electric nozzles can use their share of the original load. Fuel-only nozzles can cover the remaining wrench.
         var limits = new ArrayList<ShipRcs.Firing>();
-        for (var limit : fullRcsOpenings) {
+        for (var limit : steering.rcsEnabled() ? fullRcsOpenings : List.<ShipRcs.Firing>of()) {
             if (limit.thruster().electricPower() == 0) {
                 limits.add(limit);
             }
@@ -892,8 +1040,9 @@ final class ShipFlightState {
                 }
             }
         }
-        var residual = ShipRcs.allocate(limits, steering.center(), steering.translation(), target.sub(wheel), 0, scale);
-        return new ShipRcs.Command(residual.firings(), wheel);
+        var residual = ShipRcs.allocate(limits, steering.center(), steering.translation(), target.sub(wheel), 0, scale,
+                actuators);
+        return new ShipRcs.Command(residual.firings(), wheel, residual.deflections());
     }
 
     BitSet firingEngines() {
@@ -910,6 +1059,11 @@ final class ShipFlightState {
     }
 
     Burn burn(double throttle, double pressure, double seconds, double generation, double control, @Nullable Steering steering) {
+        return burn(throttle, pressure, seconds, generation, control, steering, SeatPower.NONE);
+    }
+
+    Burn burn(double throttle, double pressure, double seconds, double generation, double control,
+            @Nullable Steering steering, SeatPower seats) {
         clearPropulsionEffects();
         collectGroupFuel();
         double charge = remainingElectric();
@@ -921,6 +1075,8 @@ final class ShipFlightState {
         var moment = new Vector3d();
         var rcsImpulse = new Vector3d();
         var rcsMoment = new Vector3d();
+        var sideImpulse = new Vector3d();
+        var sideMoment = new Vector3d();
         var wheelImpulse = new Vector3d();
         boolean fuelDepleted = false;
         boolean electricDepleted = false;
@@ -931,24 +1087,28 @@ final class ShipFlightState {
             double activeThrottle = controlPowered ? throttle : 0;
             supply.clearEngines();
             addEngineRates(activeThrottle, pressure);
+            boolean powered = supply.electric() > 0 || generation > control;
+            var actuators = steering != null && controlPowered
+                    ? actuators(steering, activeThrottle, powered ? 1 : 0) : List.<RcsAllocator.Actuator>of();
             var command = steering != null && controlPowered
-                    ? rcsCommand(steering, supply.electric() > 0 || generation > control) : ShipRcs.Command.IDLE;
+                    ? rcsCommand(steering, powered, actuators) : ShipRcs.Command.IDLE;
             double wheelDraw = steering == null ? 0 : steering.usage().demand(command.wheelTorque());
             double jetDraw = command.firings().stream().mapToDouble(ShipRcs.Firing::electricDraw).sum();
-            var allocation = supply.allocate(generation, control, wheelDraw + jetDraw);
+            var allocation = supply.allocate(generation, control, wheelDraw + jetDraw + seats.watts());
             double scale = allocation.deviceScale();
-            if (steering != null && scale < 1 && wheelDraw + jetDraw > 0) {
-                command = limitRcsCommand(steering, command, wheelDraw, scale);
+            if (steering != null && controlPowered && scale < 1 && (wheelDraw + jetDraw > 0 || !actuators.isEmpty())) {
+                command = limitRcsCommand(steering, command, wheelDraw, scale, actuators(steering, activeThrottle, scale));
                 wheelDraw = steering.usage().demand(command.wheelTorque());
             }
             for (var firing : command.firings()) {
                 var jet = firing.thruster();
                 supply.addEngine(jet.group(), jet.fuelFlow() * firing.opening(), firing.electricDraw());
             }
-            double duration = supply.nextSegment(remaining, generation, allocation, wheelDraw);
+            double duration = supply.nextSegment(remaining, generation, allocation, wheelDraw + seats.watts() * scale);
             if (!(duration > 0)) {
                 break;
             }
+            seats.supply(duration * scale);
             applyEngineImpulses(activeThrottle, scale, duration, impulse, moment);
             for (var firing : command.firings()) {
                 var jet = firing.thruster();
@@ -956,7 +1116,14 @@ final class ShipFlightState {
                 double magnitude = jet.thrust() * opening * duration;
                 rcsImpulse.fma(magnitude, jet.direction());
                 rcsMoment.fma(magnitude, jet.moment());
+                if (dynamics != null) dynamics.load(jet.part()).add(jet.direction(), jet.moment(), magnitude);
                 rcsOpenings[jet.index()] += opening * (duration / seconds);
+            }
+            for (var side : command.deflections()) {
+                sideImpulse.fma(duration, side.force());
+                var torque = side.point().cross(side.force(), new Vector3d());
+                sideMoment.fma(duration, torque);
+                if (dynamics != null) dynamics.load(side.part()).add(side.force(), torque, duration);
             }
             wheelImpulse.fma(duration, command.wheelTorque());
             drawn += supply.demand() * duration;
@@ -978,7 +1145,8 @@ final class ShipFlightState {
         }
         demand = drawn / seconds;
         var depletion = fuelDepleted || electricDepleted ? new Depletion(fuelDepleted, electricDepleted) : Depletion.NONE;
-        return new Burn(impulse, moment, rcsImpulse, rcsMoment, wheelImpulse, depletion);
+        distributeWheelImpulse(wheelImpulse);
+        return new Burn(impulse, moment, rcsImpulse, rcsMoment, wheelImpulse, sideImpulse, sideMoment, depletion);
     }
 
     private void addEngineRates(double throttle, double pressure) {
@@ -1004,6 +1172,7 @@ final class ShipFlightState {
                 double magnitude = engine.spec.performance().thrust() * output * seconds;
                 impulse.fma(magnitude, engine.direction);
                 moment.fma(magnitude, engine.moment);
+                if (dynamics != null) dynamics.load(engine.key.node()).add(engine.direction, engine.moment, magnitude);
                 firingEngines.set(index);
             }
         }
@@ -1012,25 +1181,34 @@ final class ShipFlightState {
     private record RcsRequest(Vector3dc center, Vector3dc translation, Vector3dc torque, double wheelLimit) {}
 
     record Steering(boolean rcsEnabled, Vector3dc center, Vector3dc translation, AttitudeRateController.Authority wheel,
-            AttitudeRateController.WheelUsage usage, Function<AttitudeRateController.Authority, Vector3d> acceleration) {
-        Vector3d torque(AttitudeRateController.JetTorque jets, double wheelScale) {
+            AttitudeRateController.WheelUsage usage, Function<AttitudeRateController.Authority, Vector3d> acceleration,
+            boolean damp, List<RcsAllocator.Actuator> actuators) {
+        Steering(boolean rcsEnabled, Vector3dc center, Vector3dc translation, AttitudeRateController.Authority wheel,
+                AttitudeRateController.WheelUsage usage, Function<AttitudeRateController.Authority, Vector3d> acceleration) {
+            this(rcsEnabled, center, translation, wheel, usage, acceleration, false, List.of());
+        }
+
+        Vector3d torque(AttitudeRateController.JetTorque jets, double wheelScale, List<RcsAllocator.Actuator> active) {
+            if (!rcsEnabled) jets = AttitudeRateController.JetTorque.NONE;
+            var limits = active.isEmpty() ? List.<AttitudeRateController.SteeringTorque>of()
+                    : active.stream().map(actuator -> actuator.torque(center)).toList();
             var authority = new AttitudeRateController.Authority(wheel.inertia(), wheel.pilotToShipRotation(),
-                    wheel.wheelTorque(), jets, wheelScale);
+                    wheel.wheelTorque(), jets, wheelScale, limits);
             return authority.inertia().transform(acceleration.apply(authority));
         }
     }
 
     record Burn(Vector3d impulse, Vector3d moment, Vector3d rcsImpulse, Vector3d rcsMoment, Vector3d wheelImpulse,
-            Depletion depletion) {}
+            Vector3d sideImpulse, Vector3d sideMoment, Depletion depletion) {}
 
-    private void setFuel(int part, double remaining) {
+    void setFuel(int part, double remaining) {
         if (fuel[part] != remaining) {
             fuel[part] = remaining;
             fuelMassDirty = true;
         }
     }
 
-    void commitFuelMass(ShipCollisionBody body) {
+    void commitFuelMass(SableShipJoints joints) {
         if (!fuelMassDirty) {
             return;
         }
@@ -1038,23 +1216,29 @@ final class ShipFlightState {
         for (Tank tank : tanks) {
             double change = fuel[tank.part] - committedFuel[tank.part];
             if (change > 0) {
-                applyFuelMassChange(tank, body, change);
+                applyFuelMassChange(tank, joints.body(tank.part), change);
             }
         }
         for (Tank tank : tanks) {
             double change = fuel[tank.part] - committedFuel[tank.part];
             if (change < 0) {
-                applyFuelMassChange(tank, body, change);
+                applyFuelMassChange(tank, joints.body(tank.part), change);
             }
         }
-        body.subLevel().updateMergedMassData(0);
+        for (var section : joints.sections()) {
+            section.body().subLevel().updateMergedMassData(0);
+            for (int i = 0; i < section.members().size(); i++) {
+                // The local thermal model needs current propellant, while the ship owns all fuel transfers.
+                section.state().fuel[i] = fuel[section.members().get(i)];
+            }
+        }
+        joints.invalidateMass();
         fuelMassDirty = false;
     }
 
     private void applyFuelMassChange(Tank tank, ShipCollisionBody body, double change) {
         tank.cells.forEach((pos, cell) -> body.changeCellMass(pos, cells.get(pos), change * cell.mass()));
         tank.hullFuelFractions.forEach((pos, fraction) -> body.changeHullBlockMass(pos, change * fraction));
-        tank.airMassFractions.forEach(air -> body.changeAirMass(air, change));
         committedFuel[tank.part] = fuel[tank.part];
     }
 
@@ -1063,10 +1247,14 @@ final class ShipFlightState {
     private record ImpactHit(Vector3dc point, double excess) {}
     record HullImpactBox(int part, GroundContact.Box bounds, double resistance) {}
 
-    private record Tank(int part, int group, Map<BlockPos, Cell> cells, Map<BlockPos, Double> hullFuelFractions,
-                        List<AirMass> airMassFractions) {}
+    private record Tank(int part, int group, Map<BlockPos, Cell> cells, Map<BlockPos, Double> hullFuelFractions) {}
 
-    private record Engine(ShipEngineSettings.Key key, int group, PartEngine spec, Vector3fc direction, Vector3dc moment) {
+    private record Engine(ShipEngineSettings.Key key, int group, PartEngine spec, Vector3dc direction, Vector3dc point,
+            Vector3dc moment, double lateral) {
+        RcsAllocator.Actuator gimbal(double opening) {
+            return RcsAllocator.Actuator.gimbal(key.node(), point, direction, lateral * opening);
+        }
+
         double powerScale(double scale) {
             return spec.electricPower() == 0 ? 1 : scale;
         }

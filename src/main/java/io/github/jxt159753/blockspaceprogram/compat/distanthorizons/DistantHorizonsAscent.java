@@ -187,7 +187,7 @@ public final class DistantHorizonsAscent implements DistantTerrain {
         float horizonY = 1;
         if (BlockSpaceProgram.isIrisShaderPackInUse()) {
             var dimension = Minecraft.getInstance().level.dimension().location();
-            var body = ClientOrbitalState.system().findBody(dimension);
+            var body = ClientOrbitalState.system().bodyInDimension(dimension);
             double radius = body == null ? planet.radius() : body.radius();
             double altitude = event.getCamera().getPosition().y - planet.seaLevel();
             horizonY = DistantTerrainTransition.horizonY(radius, altitude);

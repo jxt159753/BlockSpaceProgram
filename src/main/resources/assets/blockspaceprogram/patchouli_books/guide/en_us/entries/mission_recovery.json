@@ -1,0 +1,96 @@
+{
+  "name": "Recover a booster",
+  "icon": "blockspaceprogram:grid_fin",
+  "category": "blockspaceprogram:missions",
+  "sortnum": 7,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "title": "Mission goal",
+      "text": "Fly the upper stage while the booster lands. Requires Sable. Practice $(l:staging)staging$(/l) first.$(br2)Use the table to build this 63-block rocket from the bottom up. $(l:mission_recovery#layout)Layers$(/l) · $(l:mission_recovery#target)Recovery$(/l) · $(l:mission_recovery#reuse)Reuse$(/l)"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Clear the pad",
+      "text": "Build an 11×11 launch pad. For your first flight, remove any landing markers within 1,000 m so the booster aims for the pad. Leave room for its legs."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "layout",
+      "title": "Layers 1 and 2",
+      "text": "Start with a 3×3 footprint for six layers. Sides mean edge centers. Put downward $(l:atlas/nozzle_segment)nozzles$(/l) in the four bottom corners only.$(br2)Layer 2 gets a $(l:atlas/combustion_chamber)chamber$(/l) above each nozzle. Center a $(l:atlas/probe_core)core$(/l) between them."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Legs and ballast",
+      "text": "Fit one side-mounted $(l:atlas/landing_leg)leg$(/l) at each edge center of layer 2. Face the feet out and keep the spaces below clear.$(br2)Fill layer 3 with nine iron blocks to keep weight near the engines."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Layer 4",
+      "text": "Place a $(l:atlas/battery)battery$(/l) in the middle and a $(l:atlas/fuel_tank)tank$(/l) at each corner.$(br2)Fit an outward $(l:atlas/rcs_quad)RCS block$(/l) at each edge center. The booster needs its own power and steering after separation."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Layers 5 and 6",
+      "text": "Fill both layers with nine tanks each. With layer 4 the booster has 22 tanks holding 1,100 kg.$(br2)Attach a $(l:atlas/grid_fin)grid fin$(/l) outside each edge center of layer 6. Leave space to unfold."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Layers 7 to 9",
+      "text": "Center a $(l:atlas/separation_interface)separator$(/l) on layer 7, marked face up. It stays on the booster for reuse.$(br2)Center a nozzle on layer 8 and a chamber on layer 9. Face both down."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Layers 10 to 16",
+      "text": "Center one tank on each layer from 10 to 15 for 300 kg of fuel. Put the $(l:atlas/command_seat)seat$(/l) on layer 16. Select it as the main control.$(br2)Turn off the automatic interstage for this drill. The upper stage has no chute."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Set up staging",
+      "text": "Select the upper seat as the command node. Ignite the booster in stage 1. Separate it and ignite the upper engine in stage 2. Look for the recovery row below stage 2."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Reserve fuel",
+      "text": "Click the recovery row and choose to return to the launch site. Enter 650 kg for the example. Check for about 546 m/s of recovery Δv. Confirm and save the blueprint.",
+      "anchor": "target"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Launch vertically",
+      "text": "Launch from the centre of the pad. The example carries 1,400 kg, including 1,100 kg in the booster. Stay upright and throttle up with $(k:key.blockspaceprogram.throttle_up). Watch the white mark on the full HUD."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Separate the booster",
+      "text": "At the white mark press $(k:key.jump) once. The mark is a reminder. The engines will keep burning until you stage. Check for stage 2 and the separation caption, then $(l:first_orbit)fly into orbit$(/l)."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wait for touchdown",
+      "text": "The booster brakes automatically and deploys its legs at 100 m. Boarding or taking remote control aborts recovery. Look for the landing caption and the distance from the target."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Fly again",
+      "text": "Refuel the stationary booster on the pad. Use a new upper-stage blueprint on the pad. Check the separation plane, ignition stages and reserve before confirming the stack.",
+      "anchor": "reuse"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Land downrange",
+      "text": "For a distant landing, place a $(l:atlas/landing_target)marker$(/l) on level ground near predicted touchdown. Land downrange looks for the nearest marker within 2,000 m by default. A pad alone will not start it."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "No landing report",
+      "text": "$(l:faq_systems#recovery)Check for an abort$(/l). Do not take over a recovering booster. Shutting down the server ends the program.$(br2)Missing recovery option? Check the lower core and cyan cut between stages."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wiki",
+      "text": "$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%81%AB%E7%AE%AD%E5%9B%9E%E6%94%B6)Booster recovery and the example build (Chinese)$(/l)"
+    }
+  ]
+}

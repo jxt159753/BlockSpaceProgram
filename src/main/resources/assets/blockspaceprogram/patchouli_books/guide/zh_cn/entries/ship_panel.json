@@ -1,0 +1,39 @@
+{
+  "name": "飞船面板与输油",
+  "icon": "blockspaceprogram:battery",
+  "category": "blockspaceprogram:interface",
+  "sortnum": 11,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "坐上船或遥控时按 $(k:key.blockspaceprogram.ship_panel)。$(br2)有油没推力，翻到$(l:ship_panel#engine)发动机$(/l)。$(br)想给另一段加油，看$(l:ship_panel#transfer)燃料$(/l)。$(br)要开舱盖，看$(l:mission_joints)机构$(/l)。$(br2)悬停一行看船上的轮廓，先确认选中哪一段。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "engine",
+      "title": "总开关与单台开关",
+      "text": "在「发动机」页看已点火的发动机。灯显示 1/3 表示三台完好的已点火发动机中只开了一台。$(br2)驾驶员可按单台、节点或整段调整。乘客只能查看。$(k:key.blockspaceprogram.toggle_engines) 另外控制全船主发动机。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "节流满却推不动",
+      "text": "查推力上限。上限 30% 时，即使全船节流 100%，这台也只出三成力。$(br2)若标着后续点火级，先核对$(l:staging)分级顺序$(/l)。不要为了开一台发动机，误把载人舱分离。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "分段供油",
+      "text": "发动机只能用同一分离段的燃料。右上燃料条显示工作段中最低的比例。左上角才是全船总量。$(br2)电量在分离前全船共享，分离后各段带走自己的电池和剩余电量。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "transfer",
+      "title": "选两段",
+      "text": "在「燃料」页把有余油的一段选为「来源」，确认轮廓为青色。$(br2)把需要油的一段选为「目标」，确认轮廓为橙色，且还有空位。两段要仍连在同一艘船上，$(l:mission_docking)对接$(/l)后也能送。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "观察输送",
+      "text": "点「输送」。默认每秒 100 kg。看来源减少、目标增加。够用就点「停止」。$(br2)来源空、目标满或两段分开会自动结束。分离前再核对每段的油量。$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%8F%91%E5%8A%A8%E6%9C%BA%E4%B8%8E%E7%87%83%E6%96%99)维基 · 发动机与燃料$(/l)"
+    }
+  ]
+}

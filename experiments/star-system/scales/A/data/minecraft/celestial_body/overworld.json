@@ -1,0 +1,25 @@
+{
+  "parent": "bsp_scale:star",
+  "radius": 60000,
+  "gravitational_parameter": 35280000000,
+  "rotation": {
+    "period_seconds": 1191.316332051888
+  },
+  "world_width": 377088,
+  "orbit": {
+    "semi_major_axis": {
+      "near": [
+        77000000,
+        77000000
+      ],
+      "medium": [
+        77000000,
+        77000000
+      ],
+      "far": [
+        77000000,
+        77000000
+      ]
+    }
+  }
+}

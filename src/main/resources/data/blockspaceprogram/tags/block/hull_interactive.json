@@ -1,5 +1,6 @@
 {
   "values": [
+    "blockspaceprogram:docking_interface",
     "#minecraft:doors",
     "#minecraft:trapdoors",
     "#minecraft:fence_gates",

@@ -1,0 +1,17 @@
+{
+  "name": "零件碰撞格",
+  "icon": "blockspaceprogram:part",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 48,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "造船时提示「碰撞格」？这是系统自动生成的隐形方块。背包里找不到，也不用合成。$(br2)例如$(l:atlas/large_engine)大型发动机$(/l)的喷口之间看似有空隙，整个 3×2×3 的范围都要留给它。塞进船体方块就会重叠。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "怎样排除重叠",
+      "text": "按 $(k:key.blockspaceprogram.collision) 显示线框。绿框是世界中放下的$(l:atlas/part)零件$(/l)占用的范围。橙框是 Sable 船体上的碰撞格。$(br2)移开占同一格的方块，或把来件向外挪。再开$(l:assembly_preview)组装预览$(/l)，确认重叠提示消失。$(br2)$(l:atlas/index#tools)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%9B%B6%E4%BB%B6#%E7%A2%B0%E6%92%9E%E6%A0%BC)维基 · 碰撞格$(/l)"
+    }
+  ]
+}

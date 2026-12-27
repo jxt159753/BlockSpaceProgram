@@ -47,7 +47,7 @@
 
 所有数值须为有限非负数。内置燃料 ID 为 `blockspaceprogram:fuel`。当前飞行计算将容量表中的各项合计为可用燃料。未配置的非空气方块使用表中的默认值，空气的属性为零。可以用优先级更高的数据包覆盖内置属性。同一方块匹配多条条目时，后加载的记录整体覆盖先加载的记录，省略的字段取默认值。 [NeoForge Data Maps](https://docs.neoforged.net/docs/1.21.1/resources/server/datamaps/)
 
-`part_properties`、`engine_performance`、`rcs_performance`、`parachute_performance` 和 `tank_wall` 会同步到客户端。修改数据包后在服务端执行 `/reload`，在线玩家按住 Shift 查看对应方块时即可看到新数值。
+`part_properties`、`engine_performance`、`rcs_performance` 和 `parachute_performance` 会同步到客户端。修改数据包后在服务端执行 `/reload`，在线玩家按住 Shift 查看对应方块时即可看到新数值。
 
 建立飞行状态时，系统按当前数据映射读取船体方块的阻力系数。模板零件的迎风面积按包围盒计算。生成、读档、分离和对接都会触发投影计算。修改数据包并执行 `/reload` 后，下次重建飞行状态时会应用船体方块的新值。设为 0 的方块仍有迎风面积并遮挡后方。 [遮挡与压心](flight.md#气动阻力)
 
@@ -57,12 +57,10 @@
 | --- | ---: |
 | 木板 | 450 K |
 | 指令舱座椅、降落伞 | 650 K |
-| 储箱观察窗 | 600 K |
-| 铁块、粗铁块、铁矿石、空炼药锅、连接接口、储箱壁、无人控制核心、电池 | 800 K |
+| 铁块、粗铁块、铁矿石、空炼药锅、连接接口、无人控制核心、电池 | 800 K |
 | 燃烧室 | 900 K |
 | 喷管段 | 1,000 K |
 | 核电池 | 1,200 K |
-| 隔热罩 | 1,600 K |
 
 组装船体时累加各方块的电量容量。没有燃烧室时，节点的 `electric_power` 取有推力方块的功率加权平均值，权重为各方块的推力。汇总功率与汇总推力一起平分给各个带标签的喷口。有燃烧室时，推力、比冲和耗电由 `engine_performance` 提供。内置燃烧室的额定推力为 40,000 N。拼装发动机的功率按台记录，功率大于零的发动机同时消耗燃料和电力。 [拼装发动机](engines.md)
 
@@ -70,12 +68,20 @@
 
 | 方块 | 耐冲击速度 |
 | --- | ---: |
-| 整块燃料储箱 `fuel_tank`、分离储箱 `separator_tank`、储箱壁 `tank_wall`、储箱观察窗 `tank_window` | 4 m/s |
+| 整块燃料储箱 `fuel_tank`、分离储箱 `separator_tank` | 4 m/s |
 | 燃烧室 `combustion_chamber`、喷管段 `nozzle_segment`、四向 RCS `rcs_quad`、降落伞 `parachute` | 6 m/s |
 | 指令舱座椅 `command_seat`、无人控制核心 `probe_core` | 7 m/s |
-| 着陆支架 `landing_leg`、隔热罩 `heat_shield` | 10 m/s |
+| 着陆支架 `landing_leg` | 10 m/s |
 | 五种内置成品发动机模板、核电池 `radioisotope_generator` | 8 m/s |
 | 原版方块及其他未配置的方块 | 6 m/s |
+
+## 外壳材料
+
+数据包在 `data/blockspaceprogram/shell_material/<种类>.json` 中定义外壳材料。`surface_density` 是面密度，单位 kg/m²。`heat_resistance` 是耐热温度，单位 K。`drag_coefficient` 是阻力系数。程序化储箱另用 `volume_density` 和 `fuel_density` 指定结构和燃料的体积密度，单位 kg/m³。
+
+可选的 `impact_resistance` 是碰撞格的耐冲击速度，单位 m/s，取非负有限值。缺省时，隔热罩为 10 m/s，程序化储箱为 6 m/s，鼻锥不会因直接撞击受损。级间段和包络整流罩没有碰撞格。程序化储箱生成时保存耐冲击速度。鼻锥和隔热罩建立飞行状态时读取当前值。
+
+隔热罩标记方块质量为 0。外壳本身从 `heat_shield.json` 取得材料参数，默认面密度 15 kg/m²，耐热温度 1,600 K，阻力系数 1.0。 [制作与装配隔热罩](vab.md#制作与装配隔热罩)
 
 ## 电池和发电
 
@@ -96,7 +102,7 @@
 
 | 字段 | 默认值 | 含义 |
 | --- | ---: | --- |
-| `power` | 300 | 单块全展开、正对阳光且处于日照中时的功率，单位 W |
+| `power` | 300 | 光强系数为 1 时，单块全展开且正照的额定功率，单位 W |
 | `length` | 3.0 | 翼面从铰链伸出的长度，单位 m |
 | `deploy_time` | 3.0 | 完整收起或展开所需时间，单位 s |
 | `max_dynamic_pressure` | 2,000 | 收放途中或展开时允许的最大动压，单位 Pa |
@@ -113,28 +119,11 @@
 
 ## 整块燃料储箱
 
-`blockspaceprogram:fuel_tank` 和 `blockspaceprogram:separator_tank` 在 `part_properties.json` 中的默认值为 `mass: 15`、`fuel_capacity: {"blockspaceprogram:fuel": 50}` 和 `heat_resistance: 800`，单位分别为 kg、kg 和 K。船体在组装时逐块累加燃料容量。发射时装满，飞行中只在各自的分离段内供给燃料。
+在工作台四角各放 1 枚[钛锭](celestial-bodies.md#天体材料与钛矿)，四条边中央各放 1 枚铜锭，正中留空，得到 4 块燃料储箱。
+
+`blockspaceprogram:fuel_tank` 和 `blockspaceprogram:separator_tank` 在 `part_properties.json` 中的默认值为 `mass: 15`、`fuel_capacity: {"blockspaceprogram:fuel": 50}` 和 `heat_resistance: 800`，单位分别为 kg、kg 和 K。船体在组装时逐块累加燃料容量。发射时默认装满，飞行中只在各自的分离段内供给燃料。 [发射台加注](fuel.md#发射台加注)
 
 方形、圆角和光滑三档外形均按方块计算容量、质量、碰撞、气动和耐热。用造船扳手可按单块、一层或整组查看容量、换形和涂装。整组操作与空手查看整组共用服务端 `[hull] maxBlocks` 上限，默认 8,192 块。跨区块时请先加载所选范围所在的区块。 [造船扳手](vab.md#造船扳手)
-
-## 空腔燃料舱
-
-在 `data/blockspaceprogram/data_maps/block/tank_wall.json` 中按方块 ID 或标签设置储箱壁的性能。方块须在 `#blockspaceprogram:tank_walls` 中。内置标签包含储箱壁和观察窗，整合包可在 `data/blockspaceprogram/tags/block/tank_walls.json` 加入其他方块。
-
-```json
-{
-  "values": {
-    "#blockspaceprogram:tank_walls": {
-      "fuel": "blockspaceprogram:fuel",
-      "capacity_per_cell": 50.0
-    }
-  }
-}
-```
-
-`fuel` 是燃料 ID。`capacity_per_cell` 是空腔每格可储存的燃料质量，单位为 kg。沿六个面与空腔相邻的方块都须为已配置的储箱壁，且使用同一种燃料。容量等于空气格数乘以壁块中最低的每格容量。同一节点内的多个空腔按燃料 ID 累加。燃料只在各自的分离段内供应。
-
-修改数据包并执行 `/reload` 后，新组装的船体使用更新后的数值。整合包仍可通过 `part_properties.fuel_capacity` 给方块直接配置容量。内置炼药锅只有 50 kg 干质量和 800 K 耐热值。
 
 ## RCS 性能
 
@@ -168,6 +157,19 @@
 | `opening_time` | 2 | 每段展开时长，单位 s。阻力面积在这段时间内线性增加 |
 
 组装船体时，挂点和六个参数随节点保存。挂点随飞船旋转。 [飞行中的开伞条件](flight.md#降落伞)
+
+## 栅格舵性能
+
+`data/blockspaceprogram/data_maps/block/grid_fin_performance.json` 以方块 ID 为键，同步到客户端。内置栅格舵 `blockspaceprogram:grid_fin` 的质量为 25 kg，耐热温度为 1,500 K，耐冲击速度为 8 m/s。这三项由 `part_properties` 设置。
+
+| 字段 | 默认值 | 用途 |
+| --- | ---: | --- |
+| `area` | 1.0 | 展开面积，单位 m²，须大于 0 |
+| `drag_coefficient` | 1.5 | 展开后的附加阻力系数，须非负 |
+| `control_coefficient` | 0.6 | 控制力系数，须非负 |
+| `deploy_seconds` | 1.5 | 展开或收起所需的秒数，须大于 0 |
+
+船体方块使用水平 `facing` 指定外法线。组装时，节点的 `grid_fins` 列表保存每块舵的铰点 `hinge`、外法线 `facing`、铰轴方向 `axis` 和性能 `performance`。铰点在本格贴船体的下棱中点，按组装时的船底方向确定。重载数据包后，新组装的船体使用新参数，已有节点沿用保存值。 [展开与受力](flight.md#栅格舵)
 
 ## 着陆支架性能
 

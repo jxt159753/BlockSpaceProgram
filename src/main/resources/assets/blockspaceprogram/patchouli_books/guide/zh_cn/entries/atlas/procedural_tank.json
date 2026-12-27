@@ -1,0 +1,18 @@
+{
+  "name": "程序化储箱",
+  "icon": "blockspaceprogram:part",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 14,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在$(l:atlas/assembly_table)装配台$(/l)背包区右侧点「程序化储箱」。选两端直径和长度。两端相同做圆柱，不同做变径段。$(br2)查看容量和用料。生存模式备齐$(l:atlas/fuel_tank)燃料储箱$(/l)，点「生成」。拿到零件后接到同尺寸的接口。"
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "blockspaceprogram:part",
+      "title": "程序化储箱",
+      "text": "两端 2.5 m、长 4 m 时用 20 块储箱，装 981.7 kg。$(br)$(l:atlas/part)零件怎么接$(/l)$(br2)$(l:atlas/index#fuel)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%A8%8B%E5%BA%8F%E5%8C%96%E5%82%A8%E7%AE%B1)维基 · 程序化储箱$(/l)"
+    }
+  ]
+}

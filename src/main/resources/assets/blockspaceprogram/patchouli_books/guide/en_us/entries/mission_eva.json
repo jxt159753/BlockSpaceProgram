@@ -1,0 +1,49 @@
+{
+  "name": "Spacewalks & repair",
+  "icon": "blockspaceprogram:jetpack",
+  "category": "blockspaceprogram:missions",
+  "sortnum": 9,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Practice leaving and returning in $(l:first_orbit)orbit$(/l). Bring a $(l:atlas/jetpack)jetpack$(/l) and an ordinary hull block.$(br2)Stay near the hatch on your first trip. For a sealed passage, $(l:mission_eva#door)build the door$(/l) before launch."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Charge first",
+      "text": "Wear the pack in the chest slot. Sit aboard a powered ship. Check the charge rising. Allow about 90 s.$(br2)Cut thrust and stop rotation. Press $(k:key.sneak) to leave the seat. You keep its velocity."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Out and back",
+      "text": "Double-tap $(k:key.jump) to fly. Inside in orbit it is free. Outside even hovering costs charge. Return on orange. If empty you keep drifting.$(br2)Back on deck, use the seat empty-handed. Check that the HUD returns."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "repair",
+      "title": "Add a block",
+      "text": "With Sable, owners, teammates and admins can edit in the local physics area in orbit or after landing and stopping.$(br2)Turn off engines. Wait for rotation below 0.05 rad/s, joints at rest and docking capture to end."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wait for the outline",
+      "text": "Use $(k:key.use) on an open face of one section. A gold outline means pending. Stay in reach for about 1 s. Only success spends the block.$(br2)Do not bridge sections or seal a port. Wait for confirmation before staging or docking."
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "door",
+      "title": "Make a hatch",
+      "text": "Before assembly, fill a 4×4 square with 16 $(l:atlas/docking_interface)docking blocks$(/l), gold facing out.$(br2)Choose Function on the wrench for the whole group. Aim centrally. Use $(k:key.use) once only the middle 2×2 is outlined. The rim still docks."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Check the passage",
+      "text": "Use $(k:key.use) empty-handed on the center. The door should move as one. If cells move alone, check facing and gaps.$(br2)You can $(l:mission_docking)dock$(/l) with doors shut. Once locked, open both and cross on aligned decks."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Edit rejected?",
+      "text": "$(l:faq_systems#edit)Check connections$(/l). After removal the remaining blocks must stay face-connected.$(br2)To move separators, joints, rails or ports, land, stop and $(l:faq_build#dismantle_denied)dismantle$(/l). Adjust the design at the table.$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%A9%BE%E9%A9%B6%E9%A3%9E%E8%88%B9#%E5%9C%A8%E8%BD%A8%E5%BB%BA%E9%80%A0)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

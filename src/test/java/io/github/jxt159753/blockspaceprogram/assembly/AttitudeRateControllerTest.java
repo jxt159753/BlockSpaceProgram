@@ -26,6 +26,21 @@ public class AttitudeRateControllerTest {
     }
 
     @Test
+    public void gimbalAuthoritySurvivesSmallErrorsOnTheUnsteerableAxis() {
+        var mount = RcsAllocator.Actuator.gimbal(0, new Vector3d(0, -8, 0), new Vector3d(0, 1, 0), 30_000);
+        var torque = mount.torque(new Vector3d());
+        var authority = new Authority(new Matrix3d().scaling(400_000), new Quaterniond(), 500, JetTorque.NONE, 1,
+                List.of(torque));
+        assertEquals(0.60125, authority.axis(0, 1), EPSILON);
+        assertEquals(0.60125, authority.along(new Vector3d(1, 1e-5, 0)), EPSILON);
+        assertEquals(0.00125, authority.axis(1, 1), EPSILON);
+        assertEquals(0.60125, authority.direct(new Vector3d(1, 0, 0)).x(), EPSILON);
+        var light = new Authority(new Matrix3d().scaling(100), new Quaterniond(), 0, JetTorque.NONE, 1, List.of(torque));
+        assertEquals(1.5, light.axis(2, -1), EPSILON);
+        assertEquals(0, light.axis(1, -1), EPSILON);
+    }
+
+    @Test
     public void pilotAndHeadingRatesUseTheBrakingDirection() {
         var authority = new Authority(new Matrix3d().scaling(10_000), new Quaterniond(), 1_000,
                 new JetTorque(new Vector3d(0), new Vector3d(1_000, 0, 0)));

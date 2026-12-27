@@ -35,7 +35,7 @@ public final class ShipEngineControl {
 
     /** Thrust is the engine rating in newtons. Direction is in ship axes. */
     public record Engine(int number, int node, int segment, int stage, Status status,
-                         ShipEngineSettings.Setting setting, double thrust, Vec3 direction) {}
+                         ShipEngineSettings.Setting setting, double thrust, Vec3 direction, double gimbalDegrees) {}
 
     public record Reading(long layout, List<Engine> engines, Balance balance) {
         public Reading {

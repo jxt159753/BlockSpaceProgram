@@ -1,5 +1,7 @@
 {
   "values": {
+    "blockspaceprogram:rime": { "color": "#A4CEE5" },
+    "blockspaceprogram:cinder": { "color": "#B65C32" },
     "#minecraft:is_overworld": { "color": "#606F40" },
     "#minecraft:is_river": { "color": "#606F40", "priority": 10 },
     "#minecraft:is_ocean": { "color": "#15446F", "water": true, "priority": 10 },

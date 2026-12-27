@@ -3,6 +3,7 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock.Scope;
+import io.github.jxt159753.blockspaceprogram.part.JointBlock;
 import io.github.jxt159753.blockspaceprogram.part.SeparatorTankBlock;
 import io.github.jxt159753.blockspaceprogram.part.SolarPanelBlock;
 import java.util.HashMap;
@@ -21,6 +22,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Property;
 import org.jetbrains.annotations.Nullable;
 
@@ -65,7 +67,9 @@ public final class ShipWrenchRotation {
             if (!original.is(ROTATABLE)) {
                 continue;
             }
-            var requested = orient(original, direction);
+            var requested = original.getBlock() instanceof JointBlock.Axial
+                    && original.getValue(BlockStateProperties.FACING) == direction
+                    ? JointBlock.Axial.turnAxis(original) : orient(original, direction);
             Failure reason;
             if (requested == null) {
                 reason = Failure.UNSUPPORTED_DIRECTION;
@@ -99,6 +103,9 @@ public final class ShipWrenchRotation {
 
     @Nullable
     static BlockState orient(BlockState state, Direction direction) {
+        if (state.getBlock() instanceof JointBlock) {
+            return JointBlock.withFacing(state, direction);
+        }
         if (state.getBlock() instanceof SolarPanelBlock) {
             return SolarPanelBlock.withFacing(state, direction);
         }

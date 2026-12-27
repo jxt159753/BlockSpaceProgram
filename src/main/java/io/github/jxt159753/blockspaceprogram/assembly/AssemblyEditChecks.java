@@ -60,7 +60,7 @@ final class AssemblyEditChecks {
     @Nullable
     static Rejection save(ShipDesign design, AssemblyDraft.Editor editor,
             Supplier<FacilityLimit> parts, Supplier<FacilityLimit> hullBlocks) {
-        var current = editor.withCurrentNoseObstructions(design);
+        var current = editor.withCurrentShellObstructions(design);
         if (current.layoutError() != null) {
             return new Rejection("", null, current.diagnostics());
         }

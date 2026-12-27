@@ -16,7 +16,7 @@ import org.joml.Quaterniond;
 import org.junit.Test;
 
 public class OrbitalShipTrackerTest {
-    private final OrbitalSavedData data = new OrbitalSavedData(StarSystem.LEGACY);
+    private final OrbitalSavedData data = new OrbitalSavedData(StarSystem.LEGACY, OrbitalSystem.legacy());
     private final UUID player = UUID.randomUUID();
     private final OrbitalShipTracker tracker = new OrbitalShipTracker();
     private final Map<UUID, OrbitingShip> sent = new HashMap<>();

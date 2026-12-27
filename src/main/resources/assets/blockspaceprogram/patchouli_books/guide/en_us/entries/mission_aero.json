@@ -18,7 +18,7 @@
       "type": "patchouli:crafting",
       "recipe": "blockspaceprogram:fairing_base",
       "anchor": "fairing_base",
-      "text": "The shell starts at the base and wraps around the payload above it."
+      "text": "Keep iron and titanium ingots handy for the base. The shell starts at the base and wraps around the payload above it."
     },
     {
       "type": "patchouli:text",
@@ -48,7 +48,7 @@
     {
       "type": "patchouli:text",
       "title": "Record the first flight",
-      "text": "Record wet mass and stage Δv before assembly. Follow $(l:first_orbit)First Orbit$(/l) to a closed orbit. Record Pe, Ap and remaining fuel from the staging panel."
+      "text": "In $(l:assembly_preview)Assembly Preview$(/l), record wet mass and stage Δv. Follow $(l:first_orbit)First Orbit$(/l) to a closed orbit. Record Pe, Ap and remaining fuel from the staging panel."
     },
     {
       "type": "patchouli:text",

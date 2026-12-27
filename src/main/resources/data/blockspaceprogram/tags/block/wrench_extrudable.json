@@ -2,7 +2,6 @@
   "values": [
     "blockspaceprogram:fuel_tank",
     "blockspaceprogram:separator_tank",
-    "blockspaceprogram:tank_wall",
-    "blockspaceprogram:tank_window"
+    "blockspaceprogram:storage_tank"
   ]
 }

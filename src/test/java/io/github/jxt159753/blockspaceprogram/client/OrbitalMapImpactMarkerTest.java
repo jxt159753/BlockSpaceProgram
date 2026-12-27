@@ -7,6 +7,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import io.github.jxt159753.blockspaceprogram.assembly.LandingReport;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipNames;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapLabels.Rect;
 import io.github.jxt159753.blockspaceprogram.client.OrbitalMapRenderer.PixelRect;
@@ -100,6 +101,25 @@ public class OrbitalMapImpactMarkerTest {
         }
     }
 
+    @Test
+    public void atmosphericImpactReplacesOnlyTheCoastMarkerEvenWithoutAFittedOrbit() {
+        var sample = new LandingReport(new Vec3(100, 63, 100), 42.5, true, null, 300);
+        var landing = OrbitalMapScene.LandingImpact.from(SYSTEM, OrbitalSystem.MOTHER_PLANET, 63, sample, 0, 310);
+        assertEquals(42, landing.at(), 0);
+        var view = view(landing.absolute(), 80_000);
+        var coast = forecast(VELOCITY, true, null);
+        for (boolean fitted : new boolean[]{true, false}) {
+            var data = new Data(SHIP, null, fitted ? coast : null, null, null, List.of(), null,
+                    null, false, Map.of(), null, null, null, landing, null);
+            var frame = frame(view, data);
+            var mark = impactAt(frame, view, landing.absolute());
+            assertEquals(text("surface_time", "≈00:42").copy().append("\n")
+                    .append(text("impact_coast", text("vessel", "61000001"))), mark.text());
+            var old = view.project(endpoint(coast.coast()));
+            assertNull(frame.markAt(old.x(), old.y()));
+        }
+    }
+
     private static OrbitalMapForecast<ResourceLocation> forecast(Vec3 velocity, boolean live, @Nullable Burn burn) {
         var body = SYSTEM.body(OrbitalSystem.MOTHER_PLANET);
         var state = new OrbitalState(new Vec3(body.radius() + 5_000, 0, 0), velocity);
@@ -119,7 +139,7 @@ public class OrbitalMapImpactMarkerTest {
     private static Data data(OrbitalMapForecast<ResourceLocation> own, @Nullable OrbitalMapForecast<ResourceLocation> target,
                              List<Burn> burns) {
         return new Data(SHIP, target == null ? null : new Contact(null, TARGET), own, target, null,
-                burns, null, null, false, Map.of(), null, null, null);
+                burns, null, null, false, Map.of(), null, null, null, null, null);
     }
 
     private static OrbitalMapViewport view(OrbitVector center, double distance) {

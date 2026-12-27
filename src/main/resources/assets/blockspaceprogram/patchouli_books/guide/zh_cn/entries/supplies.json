@@ -1,0 +1,49 @@
+{
+  "name": "给空船加油充电",
+  "icon": "blockspaceprogram:storage_tank",
+  "category": "blockspaceprogram:training",
+  "sortnum": 7,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "刚登船先看左上角的剩油，再看右上角的电量。默认新船已满。若都够，直接回$(l:first_rocket#preflight)起飞前检查$(/l)。$(br2)油为零就备$(l:atlas/storage_tank)地面燃料罐$(/l)和$(l:atlas/fuel_bucket)燃料桶$(/l)。电为零就备$(l:atlas/ground_power_port)地面供电口$(/l)和电源。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "先认清三种容器",
+      "text": "$(l:atlas/fuel_bucket)燃料桶$(/l)搬油，一桶 1,000 mB。$(br2)$(l:atlas/storage_tank)地面燃料罐$(/l)留在台旁，给停下的船加油。$(br2)$(l:atlas/fuel_tank)燃料储箱$(/l)跟船飞，每块装 50 kg。预览写的是装满时的容量。服务器可能要求从空船开始。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "fuel",
+      "title": "接上地面罐",
+      "text": "把罐块贴在$(l:atlas/launch_pad)发射台$(/l)的侧面或底面，让两张面直接接触。只碰到一个角时，台子抽不到油。$(br2)大罐一层层铺满正方形，底面最多 3×3。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "装入燃料",
+      "text": "手持燃料桶对罐按 $(k:key.use)。手里应剩空桶。$(br2)空手再按 $(k:key.use) 看存量。船已停好时会一边倒入一边抽走。拆罐前先取油，防止损失。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "观察加注",
+      "text": "让船体或支腿在台上停稳。切到详细仪表，看右上角加注速率。$(br2)默认一个连通台面合计每秒加 50 kg。首飞四箱装满看左上角 200 kg。起飞后就停止加注。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "还是零？",
+      "text": "空手查罐的液量。罐空就补油。有油就检查它是否贴住同一片台面，船是否真的落在上面。$(br2)全船有油，某台发动机却没油？检查$(l:ship_panel#transfer)分段供油$(/l)。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "power",
+      "title": "接通电源",
+      "text": "把供电口放在已着陆的船身旁，中心距船体外沿各方向不超过 1.5 格。接线盒朝上。$(br2)接入 FE 电源，或用 AE2 的 ME 线缆接有电的网络。侧面青灯亮起表示在充电。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "判断是否充好",
+      "text": "按 $(k:key.blockspaceprogram.cycle_hud_detail) 切到详细仪表。电量上升时继续等。一个座椅加一块电池合计 250 kJ，空电无负载时约 50 秒充满。$(br2)$(l:faq_systems#power)没有电$(/l) · $(l:first_rocket#preflight)继续首飞$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%8F%91%E5%B0%84%E5%8F%B0)维基 · 发射台$(/l)"
+    }
+  ]
+}

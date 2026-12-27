@@ -1,0 +1,17 @@
+{
+  "name": "Separator Tank",
+  "icon": "blockspaceprogram:separator_tank",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 13,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Replace one $(l:atlas/fuel_tank)tank$(/l) at the seam. It still holds 50 kg. Aim the stripes at the join. Hold $(k:key.sneak) while placing to reverse it.$(br2)Check for a cyan cut. The tank and its fuel stay on the side behind the marked face."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:separator_tank",
+      "text": "$(l:faq_build#bypassed_cut)Orange cut?$(/l)$(br)$(l:two_stage)Set up two stages$(/l)$(br2)$(l:atlas/index#fuel)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%88%86%E7%A6%BB%E5%82%A8%E7%AE%B1)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

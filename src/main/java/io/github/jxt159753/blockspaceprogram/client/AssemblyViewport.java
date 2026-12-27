@@ -61,6 +61,17 @@ final class AssemblyViewport {
                     .setCullState(RenderStateShard.NO_CULL)
                     .createCompositeState(false));
 
+    @Nullable private io.github.jxt159753.blockspaceprogram.assembly.JointPreview jointPreview;
+
+    void preview(io.github.jxt159753.blockspaceprogram.assembly.JointPreview preview) {
+        jointPreview = preview;
+    }
+
+    static void transform(PoseStack pose, io.github.jxt159753.blockspaceprogram.assembly.JointFrames.Frame frame) {
+        pose.translate(frame.origin().x(), frame.origin().y(), frame.origin().z());
+        pose.mulPose(new Quaternionf(frame.rotation()));
+    }
+
     private static View view = View.APPEARANCE;
 
     private final int x;
@@ -79,6 +90,7 @@ final class AssemblyViewport {
     private int selectedDiagnostic;
     private boolean locating;
     private int[] segmentColors = {};
+    private final BitSet recovered = new BitSet();
     private final Map<Integer, List<ShellFace>> shellFaces = new HashMap<>();
     @Nullable private ShipDesign solarLayout;
     private ShipSolarPanel.Preview solar;
@@ -103,11 +115,17 @@ final class AssemblyViewport {
         zoomFactor = Mth.clamp(zoomFactor * (float) Math.pow(1.2, amount), 0.45F, 6.0F);
     }
 
-    void showDesign(ShipDesign design) {
+    void showDesign(ShipDesign design, @Nullable Integer stackPlane) {
         var fairings = HullFairings.groups(design);
         hull = design.hasHull() ? new HullPreview(design, fairings, hull) : null;
         separations = AssemblySeparations.outlines(design, fairings);
         segmentColors = AssemblyColors.segmentColors(design);
+        recovered.clear();
+        if (stackPlane != null) {
+            for (int i = 0; i < design.nodes().size(); i++) {
+                if (design.nodes().get(i).bounds().minY < stackPlane) recovered.set(i);
+            }
+        }
         shellFaces.clear();
         for (int index = 0; index < design.nodes().size(); index++) {
             var node = design.nodes().get(index);
@@ -334,9 +352,13 @@ final class AssemblyViewport {
         Lighting.setupForEntityInInventory();
         var buffers = graphics.bufferSource();
         var tree = design.tree(Set.of());
-        if (view == View.SEGMENTS || focus != null) {
+        boolean articulated = hull != null && !hull.jointArrows().isEmpty();
+        boolean stacking = !recovered.isEmpty() && view == View.APPEARANCE;
+        if (view == View.SEGMENTS || focus != null || articulated || stacking) {
             IntUnaryOperator style = node -> {
-                int color = view == View.SEGMENTS ? segmentColor(node) & 0xFFFFFF : 0;
+                int color = stacking ? (recovered.get(node) ? AssemblyColors.RECOVERED : AssemblyColors.BLUEPRINT) & 0xFFFFFF
+                        : view == View.SEGMENTS ? segmentColor(node) & 0xFFFFFF
+                        : articulated && hull.moving(node) ? AssemblyColors.JOINT & 0xFFFFFF : 0;
                 return focus != null && !focus.nodes().get(node) ? color | DIMMED_STYLE : color;
             };
             renderModels(pose, buffers, design, tree, style, PartMeshRenderer.ViewportPass.CUTOUT);
@@ -345,6 +367,19 @@ final class AssemblyViewport {
             renderModels(pose, buffers, design, tree, node -> 0, PartMeshRenderer.ViewportPass.NORMAL);
         }
         var legend = new EnumMap<Marker, Integer>(Marker.class);
+        if (jointPreview != null) {
+            var outline = buffers.getBuffer(PREVIEW_LINES);
+            for (var cell : jointPreview.collisions()) renderBox(pose, outline, new AABB(cell).inflate(0.01), 0xFFFF3939);
+            buffers.endBatch();
+            Lighting.setupFor3DItems();
+            pose.popPose();
+            graphics.disableScissor();
+            return legend;
+        }
+        if (stacking) {
+            count(legend, Marker.RECOVERED, recovered.cardinality());
+            count(legend, Marker.BLUEPRINT, tree.size() - recovered.cardinality());
+        }
         if (view == View.SEGMENTS) {
             count(legend, Marker.SEGMENTS, tree.size());
         }
@@ -447,6 +482,10 @@ final class AssemblyViewport {
         buffers.endBatch();
         Lighting.setupFor3DItems();
         pose.popPose();
+        if (articulated) {
+            drawJointNumbers(graphics, frame);
+            count(legend, Marker.JOINT, hull.jointArrows().size());
+        }
         drawDiagnosticLabels(graphics, frame);
         graphics.disableScissor();
         return legend;
@@ -501,6 +540,21 @@ final class AssemblyViewport {
         }
     }
 
+    private void drawJointNumbers(GuiGraphics graphics, Frame frame) {
+        var font = Minecraft.getInstance().font;
+        var pose = graphics.pose();
+        pose.pushPose();
+        pose.translate(0, 0, OVERLAY_Z);
+        for (var arrow : hull.jointArrows()) {
+            Vec3 offset = arrow.tip().subtract(frame.center());
+            var tip = frame.view().transform(offset.toVector3f());
+            int left = Math.round(x + width / 2f + tip.x() * frame.zoom()) + 3;
+            int top = Math.round(y + height / 2f - tip.y() * frame.zoom()) - font.lineHeight;
+            graphics.drawString(font, "#" + arrow.number(), left, top, AssemblyColors.JOINT);
+        }
+        pose.popPose();
+    }
+
     private void drawDiagnosticLabels(GuiGraphics graphics, Frame frame) {
         for (int index = 0; index < diagnosticMarkers.size(); index++) {
             var markers = diagnosticMarkers.get(index);
@@ -523,12 +577,13 @@ final class AssemblyViewport {
     private void renderModels(PoseStack pose, MultiBufferSource.BufferSource buffers, ShipDesign design,
             List<ShipDesign.Branch> tree, IntUnaryOperator style, PartMeshRenderer.ViewportPass pass) {
         if (hull != null) {
-            hull.renderBlocks(pose, buffers, style, pass);
+            hull.renderBlocks(pose, buffers, style, pass, jointPreview);
         }
         for (var branch : tree) {
             var node = design.nodes().get(branch.node());
             if (node.part() != null || node.shell() != null) {
                 pose.pushPose();
+                if (jointPreview != null && jointPreview.moves(branch.node())) transform(pose, jointPreview.frame());
                 applyPose(node.pose(), pose);
                 PartMeshRenderer.renderViewportPart(node, pose, buffers, style.applyAsInt(branch.node()), pass);
                 pose.popPose();
@@ -688,6 +743,8 @@ final class AssemblyViewport {
     enum View { APPEARANCE, SEGMENTS }
 
     enum Marker {
+        RECOVERED("legend_recovered", AssemblyColors.RECOVERED),
+        BLUEPRINT("legend_blueprint", AssemblyColors.BLUEPRINT),
         SEPARATION("hull_separation_faces", AssemblyColors.SEPARATION),
         WING_OVERLAP("legend_wing_overlap", AssemblyColors.WARNING),
         ERROR("legend_errors", AssemblyColors.ERROR),
@@ -698,6 +755,7 @@ final class AssemblyViewport {
         FREE_PORT("legend_free_port", AssemblyColors.NEUTRAL),
         FAIRING_ARROW("legend_fairing_arrow", AssemblyColors.NEUTRAL),
         WING_RANGE("legend_wing_range", AssemblyColors.NEUTRAL),
+        JOINT("joint_segments", AssemblyColors.JOINT),
         SEGMENTS("legend_segments", 0);
 
         final String label;

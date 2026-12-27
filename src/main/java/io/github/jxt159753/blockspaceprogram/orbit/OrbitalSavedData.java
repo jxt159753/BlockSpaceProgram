@@ -24,6 +24,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
+import java.util.function.Supplier;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -43,8 +44,6 @@ public final class OrbitalSavedData extends SavedData {
     private static final Logger LOGGER = LogUtils.getLogger();
     public static final int TICKS_PER_SECOND = 20;
     static final String STORAGE_ID = "blockspaceprogram_orbits";
-    static final Factory<OrbitalSavedData> FACTORY = new Factory<>(
-            () -> new OrbitalSavedData(StarSystem.LEGACY), OrbitalSavedData::load);
     private static final Codec<List<OrbitingShip>> SHIPS_CODEC = OrbitingShip.CODEC.listOf();
 
     private final StarSystem starSystem;
@@ -66,19 +65,22 @@ public final class OrbitalSavedData extends SavedData {
     private long orbitTicks;
     @Nullable private OrbitalRegion orbitalRegions;
 
-    OrbitalSavedData(StarSystem starSystem) {
-        this.starSystem = starSystem;
-        this.system = OrbitalSystem.withMoonOrbit(starSystem.moonOrbit());
+    OrbitalSavedData(StarSystem starSystem, OrbitalSystem system) {
+        this.starSystem = starSystem.withOrbits(system);
+        this.system = system;
     }
 
     public static OrbitalSavedData get(MinecraftServer server) {
         var overworld = server.overworld();
-        return getOrCreate(overworld.getDataStorage(), server.getWorldPath(LevelResource.ROOT),
-                server.getWorldData().overworldData().isInitialized(), overworld.getSeed());
+        // The save caches the system across resource reloads. Only its factory reads definitions.
+        var factory = factory(() -> server.getWorldData().overworldData().isInitialized()
+                        ? StarSystem.LEGACY : StarSystem.forNewWorld(overworld.getSeed()),
+                () -> CelestialBodyDefinition.read(server.getResourceManager()));
+        return getOrCreate(overworld.getDataStorage(), server.getWorldPath(LevelResource.ROOT), factory);
     }
 
-    static OrbitalSavedData getOrCreate(DimensionDataStorage storage, Path worldDirectory, boolean initialized, long seed) {
-        var data = storage.get(FACTORY, STORAGE_ID);
+    static OrbitalSavedData getOrCreate(DimensionDataStorage storage, Path worldDirectory, Factory<OrbitalSavedData> factory) {
+        var data = storage.get(factory, STORAGE_ID);
         if (data != null) {
             return data;
         }
@@ -88,10 +90,29 @@ public final class OrbitalSavedData extends SavedData {
             throw new IllegalStateException("Could not load orbital saved data at " + file.toAbsolutePath().normalize()
                     + ". The original was left in place. Restore a readable copy before starting the world.");
         }
-        data = new OrbitalSavedData(initialized ? StarSystem.LEGACY : StarSystem.forNewWorld(seed));
-        data.setDirty();
+        data = factory.constructor().get();
         storage.set(STORAGE_ID, data);
         return data;
+    }
+
+    static Factory<OrbitalSavedData> factory(Supplier<StarSystem> newWorld,
+            Supplier<List<CelestialBodyDefinition>> definitions) {
+        return new Factory<>(() -> {
+            var data = create(newWorld.get(), definitions);
+            data.setDirty();
+            return data;
+        }, (tag, registries) -> load(tag, registries, definitions));
+    }
+
+    private static OrbitalSavedData create(StarSystem profile, Supplier<List<CelestialBodyDefinition>> definitions) {
+        OrbitalSystem system;
+        try {
+            system = profile.createSystem(definitions.get());
+        } catch (IllegalArgumentException error) {
+            LOGGER.error("Invalid celestial body data, using the bundled system: {}", error.getMessage());
+            system = profile.createSystem(CelestialBodyDefinition.builtIn());
+        }
+        return new OrbitalSavedData(profile, system);
     }
 
     public OrbitalSystem system() {
@@ -309,6 +330,7 @@ public final class OrbitalSavedData extends SavedData {
         double to = orbitSeconds();
         var crossings = new ArrayList<ShipOrbitEvent>();
         var failures = new ArrayList<ManeuverFailure>();
+        var impacts = new ArrayList<UUID>();
         for (UUID id : checkCharge) {
             var snapshot = OrbitalShipPropulsion.read(registries, ships.get(id).shipData());
             if (snapshot != null && snapshot.canCharge()) {
@@ -335,7 +357,7 @@ public final class OrbitalSavedData extends SavedData {
                 advanced = next == ship.orbit() ? ship : ship.withOrbit(next);
                 if (propagated.descent() != null) {
                     queueDescent(id, propagated.descent());
-                    if (node != null) {
+                    if (node != null && system.body(next.center()).star() == null) {
                         advanced = advanced.withManeuver(Optional.empty());
                     }
                 }
@@ -344,7 +366,12 @@ public final class OrbitalSavedData extends SavedData {
                 ships.put(id, advanced);
                 changes.add(id);
             }
-            if (pendingDescents.containsKey(id) || (advanced != ship && !needsAdvancing(advanced))) {
+            if (pendingDescents.containsKey(id)) {
+                candidates.remove();
+                if (system.body(advanced.orbit().center()).star() != null) {
+                    impacts.add(id);
+                }
+            } else if (advanced != ship && !needsAdvancing(advanced)) {
                 candidates.remove();
             }
         }
@@ -383,7 +410,7 @@ public final class OrbitalSavedData extends SavedData {
             }
         }
         setDirty();
-        return new AdvanceResult(crossings, failures);
+        return new AdvanceResult(crossings, failures, impacts);
     }
 
     private void detectCoastingDescents(Map<ResourceLocation, Double> radii, double now) {
@@ -471,29 +498,52 @@ public final class OrbitalSavedData extends SavedData {
     }
 
     private boolean needsAdvancing(OrbitingShip ship) {
-        return ship.maneuver().isPresent() || system.mayCross(ship.orbit());
+        var orbit = ship.orbit();
+        var body = system.body(orbit.center());
+        return ship.maneuver().isPresent() || system.mayCross(orbit)
+                || body.star() != null && orbit.elements().periapsis() < body.radius();
     }
 
-    private static OrbitalSavedData load(CompoundTag tag, HolderLookup.Provider registries) {
+    private static OrbitalSavedData load(CompoundTag tag, HolderLookup.Provider registries,
+            Supplier<List<CelestialBodyDefinition>> definitions) {
         // Vanilla also supplies an empty compound when the file has no readable data payload.
         if (tag.isEmpty()) {
             throw new IllegalArgumentException("Missing orbital saved data payload");
         }
-        OrbitalSavedData data;
+        StarSystem starSystem;
         try {
             var storedSystem = tag.get("star_system");
             if (storedSystem == null) {
                 throw new IllegalArgumentException("Missing star_system");
             }
-            var starSystem = StarSystem.CODEC.parse(NbtOps.INSTANCE, storedSystem)
+            starSystem = StarSystem.CODEC.parse(NbtOps.INSTANCE, storedSystem)
                     .getOrThrow(IllegalArgumentException::new);
-            data = new OrbitalSavedData(starSystem);
+            var oldMoon = tag.getCompound("star_system").get("moon_orbit");
+            if (oldMoon != null && !starSystem.orbits().containsKey(OrbitalSystem.MOON)) {
+                // A pre-#454 world may have retained the fixed M3 orbit instead of a seeded one.
+                var moon = OrbitElements.CODEC.parse(NbtOps.INSTANCE, oldMoon).resultOrPartial(
+                        error -> LOGGER.warn("Regenerating invalid legacy moon orbit: {}", error));
+                if (moon.isPresent()) {
+                    var orbits = new HashMap<>(starSystem.orbits());
+                    orbits.put(OrbitalSystem.MOON, moon.get());
+                    starSystem = new StarSystem(starSystem.spacing(), starSystem.shape(), starSystem.seed(), orbits);
+                }
+            }
         } catch (IllegalArgumentException exception) {
-            LOGGER.warn("Discarding saved orbital ships and clock and restoring the M3 moon orbit after an invalid star_system ({})",
+            LOGGER.warn("Discarding saved orbital ships and clock after an invalid star_system ({})",
                     exception.getMessage());
-            data = new OrbitalSavedData(StarSystem.LEGACY);
+            var reset = create(StarSystem.LEGACY, definitions);
+            reset.setDirty();
+            return reset;
+        }
+        var data = create(starSystem, definitions);
+        for (var id : starSystem.orbits().keySet()) {
+            if (data.system.findBody(id) == null) {
+                LOGGER.warn("Discarding saved orbit for missing celestial body {}", id);
+            }
+        }
+        if (!data.starSystem.orbits().equals(starSystem.orbits()) || tag.getCompound("star_system").contains("moon_orbit")) {
             data.setDirty();
-            return data;
         }
         data.orbitTicks = tag.getLong("orbit_ticks");
         if (!(tag.get("ships") instanceof ListTag entries)) {
@@ -505,6 +555,12 @@ public final class OrbitalSavedData extends SavedData {
                 var ship = OrbitingShip.CODEC.parse(NbtOps.INSTANCE, entry).getOrThrow();
                 data.system.body(ship.orbit().center());
                 var shipData = ship.shipData();
+                // The automatic descent timer restarts folded after a cold load, including on-rails ships.
+                if (shipData.contains(AssembledShipEntity.SAVED_GRID_FINS_TAG)) {
+                    shipData.remove(AssembledShipEntity.SAVED_GRID_FINS_TAG);
+                    ship = ship.withShipData(shipData);
+                    data.setDirty();
+                }
                 if (shipData.contains("Blueprint")) {
                     var layout = OrbitalShipPropulsion.readSavedLayout(registries, shipData);
                     if (layout == null) {
@@ -541,7 +597,7 @@ public final class OrbitalSavedData extends SavedData {
         PLANNED, NO_THRUST, INSUFFICIENT_ELECTRICITY
     }
 
-    record AdvanceResult(List<ShipOrbitEvent> crossings, List<ManeuverFailure> failures) {}
+    record AdvanceResult(List<ShipOrbitEvent> crossings, List<ManeuverFailure> failures, List<UUID> starImpacts) {}
 
     record ManeuverFailure(UUID ship, @Nullable UUID owner, ManeuverResult reason, double deltaV) {}
 }

@@ -31,6 +31,18 @@ public class HullSummaryTest {
     }
 
     @Test
+    public void savedCapacitySurvivesRemovalOfCavityGeometry() {
+        var blocks = List.of(new HullBlock(BlockPos.ZERO, Blocks.STONE.defaultBlockState()));
+        var summary = PartSummary.calculateHull(blocks).orElseThrow();
+        var saved = PartSummary.CODEC.encodeStart(JsonOps.INSTANCE, summary).getOrThrow().getAsJsonObject();
+        saved.getAsJsonObject("properties").add("fuel_capacity", JsonParser.parseString("{\"blockspaceprogram:fuel\":50}"));
+        saved.add("fuel_cavities", JsonParser.parseString("[{\"capacity_per_cell\":50}]"));
+
+        var decoded = PartSummary.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow();
+        assertEquals(50, decoded.properties().fuelCapacity().values().stream().mapToDouble(Double::doubleValue).sum(), 0);
+    }
+
+    @Test
     public void matchesSummariesCapturedBeforeExtraction() throws Exception {
         var actual = new JsonArray();
         for (var structure : structures()) {
@@ -41,7 +53,7 @@ public class HullSummaryTest {
             var blocks = structure.entrySet().stream().sorted(Map.Entry.comparingByKey())
                     .map(entry -> new HullBlock(entry.getKey().subtract(origin), entry.getValue())).toList();
             var summary = PartSummary.calculateHull(blocks, state -> state.is(Blocks.DISPENSER)
-                    ? new PartRcsThruster.Performance(350, 220, 30) : null, state -> null).orElseThrow();
+                    ? new PartRcsThruster.Performance(350, 220, 30) : null).orElseThrow();
             var encoded = PartSummary.CODEC.encodeStart(JsonOps.INSTANCE, summary).getOrThrow().getAsJsonObject();
             if (!encoded.has("engines")) {
                 encoded.add("engines", new JsonArray());

@@ -1,0 +1,17 @@
+{
+  "name": "Launch Pad",
+  "icon": "blockspaceprogram:launch_pad",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Place the pad on open ground. It keeps the ground out of your ship. Build above it and use a $(l:atlas/ship_assembler)wrench$(/l).$(br2)Have a $(l:atlas/ship_blueprint)blueprint$(/l)? Use it on the pad. In Survival, keep supplies in your inventory, offhand or an adjacent container."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:launch_pad",
+      "text": "$(l:first_rocket#build)Build a rocket$(/l) $(br)$(l:faq_build#blueprint_blocked)Blocked pad$(/l) · $(l:supplies)Refuel$(/l)$(br2)$(l:atlas/index#tools)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%8F%91%E5%B0%84%E5%8F%B0)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

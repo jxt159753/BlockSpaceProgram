@@ -8,13 +8,36 @@ import static org.junit.Assert.assertTrue;
 
 public class ShipServerConfigTest {
     @Test
-    public void refuelIsEnabledByDefaultAndCanBeDisabled() {
+    public void padSupplyIsOptionalAndSupersedesTheWrenchConfig() {
         var config = CommentedConfig.inMemory();
         ShipServerConfig.SPEC.correct(config);
-        assertEquals(true, config.get("wrench.allow_refuel"));
-
-        config.set("wrench.allow_refuel", false);
+        assertEquals("full", config.get("flight.launch_fuel"));
+        assertEquals(50.0, config.get("flight.fueling_rate"), 0);
+        config.set("flight.launch_fuel", "supply");
+        for (boolean legacy : new boolean[] {true, false}) {
+            config.set("wrench.allow_refuel", legacy);
+            ShipServerConfig.SPEC.correct(config);
+            assertEquals("supply", config.get("flight.launch_fuel"));
+            assertTrue(!config.contains("wrench.allow_refuel"));
+        }
         assertTrue(ShipServerConfig.SPEC.isCorrect(config));
+    }
+
+    @Test
+    public void chargingPolicyIsIndependentOfLaunchFuel() {
+        var config = CommentedConfig.inMemory();
+        ShipServerConfig.SPEC.correct(config);
+        assertEquals("full", config.get("flight.launch_power"));
+        assertEquals(5000.0, config.get("power.ground_charge_power"), 0);
+        assertEquals(1.0, config.get("power.joules_per_fe"), 0);
+        config.set("flight.launch_power", "supply");
+        assertTrue(ShipServerConfig.SPEC.isCorrect(config));
+        assertEquals("full", config.get("flight.launch_fuel"));
+        config.set("flight.launch_power", "invalid");
+        config.set("power.ground_charge_power", -1.0);
+        ShipServerConfig.SPEC.correct(config);
+        assertEquals("full", config.get("flight.launch_power"));
+        assertTrue(config.<Double>get("power.ground_charge_power") >= 0);
     }
 
     @Test

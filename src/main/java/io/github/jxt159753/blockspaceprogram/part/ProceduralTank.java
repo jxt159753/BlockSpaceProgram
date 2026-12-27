@@ -106,7 +106,7 @@ public record ProceduralTank(RevolvedProfile profile, DyeColor color) {
         var stats = stats(material);
         var properties = new BlockPartProperties(stats.dryMass(), Map.of(FUEL, stats.fuelCapacity()),
                 0, 0, 0, material.dragCoefficient(), material.heatResistance(), 0, 0,
-                BlockPartProperties.DEFAULT.impactResistance());
+                material.impactResistance());
         return Part.tank(this, properties);
     }
 

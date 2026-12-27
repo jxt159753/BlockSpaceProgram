@@ -28,7 +28,6 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction.Axis;
 import net.minecraft.core.Direction;
@@ -77,7 +76,7 @@ final class EnvelopeFairings {
                 if (report) {
                     var path = HullAssembly.shortestBypass(partition, position.above(), position);
                     error = new AssemblyDiagnostic(Severity.ERROR, message("same_section"), path.stream()
-                            .limit(NoseConeAssembly.MAX_HIGHLIGHTS).map(cell -> cell.subtract(origin)).toList(),
+                            .limit(MarkerShellAssembly.MAX_HIGHLIGHTS).map(cell -> cell.subtract(origin)).toList(),
                             List.of(new CutFace(id, Direction.UP)));
                 }
             } else if (joint == null) {
@@ -142,7 +141,9 @@ final class EnvelopeFairings {
 
     private static WorldFit fit(ShipDesign design, Joint joint, BlockPos base, int nodeCount, ShellMaterial material,
             NoseConeBlock.Style style, NoseConeStyles.Values values, boolean report, @Nullable WorldFit previous) {
-        var payload = design.tree(joint.payload(), Set.of(joint.link()));
+        var cuts = ShipJoints.activeLinks(design);
+        cuts.add(joint.link());
+        var payload = design.tree(joint.payload(), cuts);
         if (payload.stream().anyMatch(branch -> branch.node() == joint.support())) {
             return invalid(report ? bypass(design, payload, joint.support()) : null);
         }
@@ -229,7 +230,7 @@ final class EnvelopeFairings {
                 }
             }
         }
-        return cells.stream().sorted().limit(NoseConeAssembly.MAX_HIGHLIGHTS).toList();
+        return cells.stream().sorted().limit(MarkerShellAssembly.MAX_HIGHLIGHTS).toList();
     }
 
     private static AssemblyDiagnostic bypass(ShipDesign design, List<Branch> tree, int support) {

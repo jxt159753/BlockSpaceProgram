@@ -1,0 +1,23 @@
+{
+  "body": "bsp_materials:cinder",
+  "parking_altitude": 10000,
+  "stages": [
+    {
+      "engine": "large_engine",
+      "blocks": {
+        "fuel_tank": 54,
+        "separation_interface": 1
+      }
+    },
+    {
+      "engine": "vacuum_engine",
+      "blocks": {
+        "fuel_tank": 27,
+        "command_seat": 1,
+        "landing_leg": 2,
+        "heat_shield": 1,
+        "parachute": 2
+      }
+    }
+  ]
+}

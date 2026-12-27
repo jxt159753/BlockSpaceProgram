@@ -8,6 +8,28 @@ import static org.junit.Assert.*;
 
 public class FlightInstrumentReadoutsTest {
     @Test
+    public void horizontalBearingUsesNorthAsNegativeZ() {
+        assertEquals("north", bearing(0, -1));
+        assertEquals("northeast", bearing(1, -1));
+        assertEquals("east", bearing(1, 0));
+        assertEquals("southeast", bearing(1, 1));
+        assertEquals("south", bearing(0, 1));
+        assertEquals("southwest", bearing(-1, 1));
+        assertEquals("west", bearing(-1, 0));
+        assertEquals("northwest", bearing(-1, -1));
+    }
+
+    @Test
+    public void burnHeightUsesLocalGravityAndFailsClosedAtUnitThrustToWeight() {
+        assertEquals(20, ignitionHeight(-20, 2, 10), 1e-10);
+        assertEquals(80, ignitionHeight(-40, 2, 10), 1e-10);
+        assertEquals(125, ignitionHeight(-20, 2, 1.6), 1e-10);
+        assertTrue(Double.isInfinite(ignitionHeight(-1, 1, 9.8)));
+        assertTrue(Double.isInfinite(ignitionHeight(-1, 0.5, 9.8)));
+        assertTrue(Double.isNaN(ignitionHeight(-1, Double.NaN, 9.8)));
+    }
+
+    @Test
     public void formatsSpeedAndChangesUnitsAtTenKilometers() {
         assertEquals("999", speed(999.4));
         assertEquals("1,000", speed(999.5));

@@ -1,0 +1,27 @@
+{
+  "name": "Choosing an engine",
+  "icon": "blockspaceprogram:nozzle_segment",
+  "category": "blockspaceprogram:interface",
+  "sortnum": 10,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Where will you light it? How wide is the base?$(br2)For the first rocket, use one $(l:atlas/combustion_chamber)chamber$(/l) and one $(l:atlas/nozzle_segment)nozzle$(/l). Point down for 40 kN upward. A ready-made engine already has its own nozzle."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "At liftoff",
+      "text": "Check $(l:basics/thrust)thrust-to-weight$(/l) for the firing stage. At 1 you only balance weight. Get above 1 for liftoff.$(br2)Try a 45 kN $(l:atlas/sea_level_engine)sea level engine$(/l) for a narrow base or a 150 kN $(l:atlas/medium_engine)medium$(/l) for a heavy 2×2 fit. Check again."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "In space",
+      "text": "Higher $(l:basics/specific_impulse)specific impulse$(/l) saves fuel. With 3×6×3 blocks free, try the $(l:atlas/vacuum_engine)vacuum engine$(/l). A light return craft can take a $(l:atlas/small_engine)small engine$(/l).$(br2)Have time and power? Try an $(l:atlas/ion_engine)ion engine$(/l). It still needs fuel."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Check the fit",
+      "text": "Check the top port and exhaust clearance. On a $(l:atlas/large_engine)large engine$(/l), inspect all four outlets.$(br2)Check tanks in the same section. You lose any tanks you drop. Review the $(l:staging)ignition stage$(/l) and $(l:ship_panel)thrust limits$(/l).$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%88%90%E5%93%81%E5%8F%91%E5%8A%A8%E6%9C%BA)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

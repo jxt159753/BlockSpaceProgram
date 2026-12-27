@@ -7,6 +7,8 @@ import java.util.BitSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Quaterniondc;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
@@ -167,6 +169,21 @@ public record StagePerformance(double deltaV, double burnTime, Vector3dc thrust,
         return cut ? design.tree(detached) : attached;
     }
 
+    static int[] separationStages(ShipDesign design, int[] groups) {
+        int[] stages = new int[groups.length];
+        Arrays.fill(stages, -1);
+        for (var branch : design.tree(Set.of())) {
+            int group = groups[branch.node()];
+            if (branch.parent() >= 0 && group != 0 && group != groups[branch.parent()]) {
+                int stage = design.links().get(branch.link()).separationStage();
+                if (stage >= 0 && (stages[group] < 0 || stage < stages[group])) {
+                    stages[group] = stage;
+                }
+            }
+        }
+        return stages;
+    }
+
     static int[] tankGroups(ShipDesign design) {
         var separators = new HashSet<Integer>();
         for (int i = 0; i < design.links().size(); i++) {
@@ -193,6 +210,11 @@ public record StagePerformance(double deltaV, double burnTime, Vector3dc thrust,
 
     static void addControlledVacuumEngines(VacuumPropulsion.Builder engines, int group, ShipDesign.Node node,
             int index, boolean ignited, boolean damaged, ShipEngineSettings settings) {
+        addControlledVacuumEngines(engines, group, node, index, ignited, damaged, settings, null);
+    }
+
+    static void addControlledVacuumEngines(VacuumPropulsion.Builder engines, int group, ShipDesign.Node node,
+            int index, boolean ignited, boolean damaged, ShipEngineSettings settings, @Nullable Quaterniondc segment) {
         if (!ignited || damaged) {
             return;
         }
@@ -201,17 +223,18 @@ public record StagePerformance(double deltaV, double burnTime, Vector3dc thrust,
             var setting = settings.get(index, i);
             // The vacuum simulation tracks fuel and electricity depletion across the burn.
             if (setting.opening() > 0) {
-                addVacuumEngine(engines, group, node, specs.get(i), setting.opening());
+                addVacuumEngine(engines, group, node, specs.get(i), setting.opening(), segment);
             }
         }
     }
 
     private static void addVacuumEngine(VacuumPropulsion.Builder engines, int group, ShipDesign.Node node,
-            PartEngine engine, double opening) {
+            PartEngine engine, double opening, @Nullable Quaterniondc segment) {
         var direction = node.thrustDirection(engine);
         var rating = engine.performance();
         double force = rating.thrust() * opening;
         var thrust = new Vector3d(direction.x, direction.y, direction.z).mul(force);
+        if (segment != null) segment.transform(thrust);
         engines.addEngine(group, thrust, fuelFlow(force, rating.vacuumSpecificImpulse()), engine.electricPower() * opening);
     }
 

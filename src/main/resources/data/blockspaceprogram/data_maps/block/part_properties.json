@@ -32,16 +32,6 @@
       "heat_resistance": 800.0,
       "impact_resistance": 4.0
     },
-    "blockspaceprogram:tank_wall": {
-      "mass": 10.0,
-      "heat_resistance": 800.0,
-      "impact_resistance": 4.0
-    },
-    "blockspaceprogram:tank_window": {
-      "mass": 10.0,
-      "heat_resistance": 600.0,
-      "impact_resistance": 4.0
-    },
     "blockspaceprogram:command_seat": {
       "mass": 25.0,
       "electric_capacity": 50000.0,
@@ -76,6 +66,21 @@
     "blockspaceprogram:separation_interface": {
       "heat_resistance": 800.0
     },
+    "blockspaceprogram:bearing": {
+      "mass": 300.0
+    },
+    "blockspaceprogram:hinge": {
+      "mass": 200.0
+    },
+    "blockspaceprogram:telescopic_strut": {
+      "mass": 200.0
+    },
+    "blockspaceprogram:slide_rail": {
+      "mass": 100.0
+    },
+    "blockspaceprogram:rail_carriage": {
+      "mass": 150.0
+    },
     "blockspaceprogram:fairing_base": {
       "heat_resistance": 800.0
     },
@@ -96,6 +101,11 @@
       "heat_resistance": 650.0,
       "impact_resistance": 6.0
     },
+    "blockspaceprogram:grid_fin": {
+      "mass": 25.0,
+      "heat_resistance": 1500.0,
+      "impact_resistance": 8.0
+    },
     "blockspaceprogram:landing_leg": {
       "mass": 40.0,
       "impact_resistance": 10.0,
@@ -105,11 +115,6 @@
       "mass": 20.0,
       "heat_resistance": 800.0,
       "impact_resistance": 6.0
-    },
-    "blockspaceprogram:heat_shield": {
-      "mass": 350.0,
-      "heat_resistance": 1600.0,
-      "impact_resistance": 10.0
     }
   }
 }

@@ -1,6 +1,10 @@
 # 天体系统生成原型
 
+恒星和昼夜换算已并入本体。`-PstarSystem` 仅保留专用服启动任务。要复测尺度原型，请在 `f760223c2a52059eef67f816e1ba9ac05ca7895d` 上按原文运行 `./gradlew -PstarSystem test --tests '*StarScaleTest' --tests '*StarRocketTest' --tests '*StarProjectionTest'` 和 `./gradlew -PstarSystem runStarSystem`。 [原型参数与记录](scale.md)
+
 用主世界的 `LevelEvent.Load` 验证新档判定、旧档初始化和存档重开。生成器及相关测试已纳入本体。 [设计决定 #53](https://github.com/jxt159753/BlockSpaceProgram/issues/53)
+
+[恒星与行星际尺度验证 #455](scale.md) 包含两档参数、预测误差、时间加速、昼夜和复测方法。
 
 ## 原型实测
 

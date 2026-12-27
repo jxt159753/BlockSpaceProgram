@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#blockspaceprogram:bodies/overworld",
+  "features": "blockspaceprogram:titanium_ore",
+  "step": "underground_ores"
+}

@@ -23,7 +23,8 @@ public class BlockOrientationTest {
             assertEquals("blockspaceprogram:block/connector", asset("models/block/" + name).get("parent").getAsString());
             var variants = asset("blockstates/" + name).getAsJsonObject("variants");
             for (var direction : Direction.values()) {
-                var variant = variants.getAsJsonObject("facing=" + direction.getName());
+                String prefix = name.equals("docking_interface") ? "mode=port," : "";
+                var variant = variants.getAsJsonObject(prefix + "facing=" + direction.getName());
                 assertEquals(name, "blockspaceprogram:block/" + name, variant.get("model").getAsString());
                 assertFalse(name, GsonHelper.getAsBoolean(variant, "uvlock", false));
                 assertEquals(name, direction, rotated(variant, Direction.NORTH));

@@ -40,6 +40,16 @@ public final class ShipEngineSettings {
         return next.equals(overrides) ? this : new ShipEngineSettings(next);
     }
 
+    ShipEngineSettings editNode(int node, int[] previous) {
+        var next = new HashMap<>(overrides);
+        next.keySet().removeIf(key -> key.node() == node);
+        for (int i = 0; i < previous.length; i++) {
+            var setting = overrides.get(new Key(node, previous[i]));
+            if (setting != null) next.put(new Key(node, i), setting);
+        }
+        return next.isEmpty() ? EMPTY : new ShipEngineSettings(next);
+    }
+
     ShipEngineSettings remap(int[] indices) {
         var next = new HashMap<Key, Setting>();
         overrides.forEach((key, setting) -> {

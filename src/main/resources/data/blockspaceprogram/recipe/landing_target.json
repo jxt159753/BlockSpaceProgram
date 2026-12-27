@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    { "item": "minecraft:smooth_stone" },
+    { "item": "minecraft:iron_ingot" },
+    { "item": "minecraft:lime_dye" }
+  ],
+  "result": { "id": "blockspaceprogram:landing_target" }
+}

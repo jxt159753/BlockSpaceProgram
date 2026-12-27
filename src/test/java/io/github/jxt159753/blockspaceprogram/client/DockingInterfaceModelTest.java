@@ -2,6 +2,7 @@ package io.github.jxt159753.blockspaceprogram.client;
 
 import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import java.io.IOException;
+import io.github.jxt159753.blockspaceprogram.part.DockingInterfaceBlock;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -10,30 +11,37 @@ import java.util.Map;
 import java.util.Set;
 import javax.imageio.ImageIO;
 import net.minecraft.SharedConstants;
-import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.renderer.block.model.ItemOverrides;
-import net.minecraft.client.renderer.block.model.ItemTransforms;
-import net.minecraft.client.resources.model.SimpleBakedModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.MappedRegistry;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.Bootstrap;
-import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.fml.loading.LoadingModList;
-import net.neoforged.neoforge.client.model.data.ModelData;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertSame;
 
 public class DockingInterfaceModelTest {
+    private static DockingInterfaceBlock port;
+
     @BeforeClass
     public static void bootstrap() {
         SharedConstants.tryDetectVersion();
         LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
         Bootstrap.bootStrap();
+        var blocks = (MappedRegistry<Block>) BuiltInRegistries.BLOCK;
+        blocks.unfreeze();
+        try {
+            port = Registry.register(blocks, "bsp_test:seal_port", new DockingInterfaceBlock(BlockBehaviour.Properties.of()));
+        } finally {
+            blocks.freeze();
+        }
     }
 
     @Test
@@ -99,23 +107,10 @@ public class DockingInterfaceModelTest {
     @Test
     public void everyFaceUsesItsOwnTopRightBottomAndLeftNeighbors() {
         for (var facing : Direction.values()) {
-            var up = switch (facing) {
-                case UP -> Direction.SOUTH;
-                case DOWN -> Direction.NORTH;
-                default -> Direction.UP;
-            };
-            var right = facing.getAxis().isVertical() ? Direction.WEST : facing.getCounterClockWise();
+            var right = facing.getAxis() == Direction.Axis.X ? Direction.UP : Direction.EAST;
+            var up = facing.getAxis() == Direction.Axis.Z ? Direction.UP : Direction.SOUTH;
             var edges = List.of(up, right, up.getOpposite(), right.getOpposite());
-            var state = Blocks.OBSERVER.defaultBlockState().setValue(BlockStateProperties.FACING, facing);
-            var original = List.of(new BakedQuad(new int[0], -1, facing, null, true));
-            var cube = new SimpleBakedModel(List.of(), Map.of(facing, original, up, original),
-                    false, false, false, null, ItemTransforms.NO_TRANSFORMS, ItemOverrides.EMPTY);
-            var tiles = new ArrayList<List<BakedQuad>>();
-            for (int i = 0; i < 16; i++) {
-                tiles.add(List.of(new BakedQuad(new int[0], -1, facing, null, true)));
-            }
-            var model = new DockingInterfaceModel(cube, facing, tiles);
-            var random = RandomSource.create(0);
+            var state = port.defaultBlockState().setValue(BlockStateProperties.FACING, facing);
             var pos = new BlockPos(15, 15, 15);
             for (int mask = 0; mask < 16; mask++) {
                 var blocks = new ArrayList<HullBlock>();
@@ -125,14 +120,24 @@ public class DockingInterfaceModelTest {
                 blocks.add(new HullBlock(pos.relative(up).relative(right), state));
                 for (int i = 0; i < 4; i++) {
                     var other = i % 2 == 0 ? state.setValue(BlockStateProperties.FACING, facing.getOpposite())
-                            : Blocks.DISPENSER.defaultBlockState().setValue(BlockStateProperties.FACING, facing);
+                            : state.setValue(DockingInterfaceBlock.MODE, DockingInterfaceBlock.Mode.CLOSED);
                     blocks.add(new HullBlock(pos.relative(edges.get(i)), (mask & (1 << i)) != 0 ? state : other));
                 }
-                var data = model.getModelData(new PartBlockView(blocks, 0, 32), pos, state, ModelData.EMPTY);
-                assertSame(facing + " mask " + mask, mask == 0 ? original : tiles.get(mask),
-                        model.getQuads(state, facing, random, data, null));
-                assertSame(original, model.getQuads(state, up, random, data, null));
-                assertSame(original, model.getQuads(state, facing, random, ModelData.EMPTY, null));
+                var view = new PartBlockView(blocks, 0, 32);
+                int connections = DockingInterfaceModel.connections(view, pos, facing);
+                int actual = DockingInterfaceModel.sealTile(connections);
+                assertEquals(facing + " mask " + mask, mask, actual);
+                var profile = new DockingInterfaceModel.Profile(facing, connections, false, null);
+                var center = profile.point(0, 0).seal(actual);
+                assertEquals(actual % 4, (int) (4 * center.u()));
+                assertEquals(actual / 4, (int) (4 * (1 - center.v())));
+                for (var edge : edges) {
+                    var offset = edge.getNormal();
+                    double x = Vec3.atLowerCornerOf(right.getNormal()).dot(Vec3.atLowerCornerOf(offset)) * 0.5;
+                    double y = Vec3.atLowerCornerOf(up.getNormal()).dot(Vec3.atLowerCornerOf(offset)) * 0.5;
+                    var delta = profile.point(x, y).front().subtract(center.front());
+                    assertEquals(Vec3.atLowerCornerOf(offset).scale(0.5), delta);
+                }
             }
         }
     }

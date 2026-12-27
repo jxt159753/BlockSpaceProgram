@@ -1,0 +1,36 @@
+{
+  "type": "minecraft:add",
+  "argument1": {
+    "type": "minecraft:y_clamped_gradient",
+    "from_y": -64,
+    "to_y": 224,
+    "from_value": 127,
+    "to_value": -161
+  },
+  "argument2": {
+    "type": "minecraft:add",
+    "argument1": {
+      "type": "minecraft:mul",
+      "argument1": 76,
+      "argument2": {
+        "type": "minecraft:abs",
+        "argument": {
+          "type": "minecraft:noise",
+          "noise": "minecraft:surface",
+          "xz_scale": 0.55,
+          "y_scale": 0
+        }
+      }
+    },
+    "argument2": {
+      "type": "minecraft:mul",
+      "argument1": 14,
+      "argument2": {
+        "type": "minecraft:noise",
+        "noise": "minecraft:surface_secondary",
+        "xz_scale": 1.6,
+        "y_scale": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "Assembly Table",
+  "icon": "blockspaceprogram:assembly_table",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Use the table, select a block below and click the empty view. Add blocks to exposed faces.$(br2)Designing costs no blocks. Check the stages, select a blank $(l:atlas/ship_blueprint)blueprint$(/l) and save. In Survival the $(l:atlas/launch_pad)pad$(/l) takes materials at build time."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:assembly_table",
+      "text": "$(l:mission_blueprints)Save and launch$(/l)$(br)$(l:assembly_preview)Preview colors$(/l)$(br2)$(l:atlas/index#tools)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%A3%85%E9%85%8D%E5%8F%B0)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

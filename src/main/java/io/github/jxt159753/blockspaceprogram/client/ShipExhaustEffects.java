@@ -89,6 +89,10 @@ public final class ShipExhaustEffects {
         var settings = ship.engineSettings();
         for (int nodeIndex = 0; nodeIndex < design.nodes().size(); nodeIndex++) {
             var node = design.nodes().get(nodeIndex);
+            if (sable && ship.jointPlotId(1) != null) {
+                int part = nodeIndex;
+                world = point -> SableShipRendering.world(ship, part, 1, point.subtract(ship.position()));
+            }
             var engines = node.engines();
             for (int i = 0; i < engines.size(); i++) {
                 int index = engineIndex++;

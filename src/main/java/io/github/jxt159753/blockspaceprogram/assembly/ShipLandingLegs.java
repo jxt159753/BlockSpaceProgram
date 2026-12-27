@@ -72,6 +72,12 @@ final class ShipLandingLegs {
         return node[index];
     }
 
+    void editNode(ShipLandingLegs source, int node, int[] previous) {
+        for (int i = 0; i < previous.length; i++) {
+            if (previous[i] >= 0) progress[node][i] = source.progress[node][previous[i]];
+        }
+    }
+
     void copyProgress(ShipLandingLegs source, int from, int to) {
         if (progress[to] != null) {
             System.arraycopy(source.progress[from], 0, progress[to], 0, progress[to].length);

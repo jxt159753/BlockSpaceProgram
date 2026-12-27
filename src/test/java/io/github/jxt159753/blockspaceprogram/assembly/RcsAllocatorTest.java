@@ -14,6 +14,68 @@ public class RcsAllocatorTest {
     private static final double EPSILON = 0.25;
 
     @Test
+    public void signedActuatorsAndWheelMeetFeasibleRequestsAndClipDiagonals() {
+        var center = new Vector3d(2, 8, -4);
+        var outlet = new Vector3d(2, 0, -4);
+        double lateral = 360_000 * Math.sin(Math.toRadians(5));
+        var gimbal = RcsAllocator.Actuator.gimbal(4, outlet, new Vector3d(0, 1, 0), lateral);
+        var unit = new Vector3d(3, 0, -4).normalize();
+        for (var actuators : List.of(List.of(gimbal), List.<RcsAllocator.Actuator>of())) {
+            for (double wheel : new double[]{0, 500}) {
+                double available = wheel + (actuators.isEmpty() ? 0 : 8 * lateral);
+                for (double fraction : new double[]{0, 0.5, 1, 3}) {
+                    var target = unit.mul(fraction * available, new Vector3d());
+                    var result = RcsAllocator.allocate(List.of(), ZERO, target, wheel, actuators, center);
+                    assertTrue(result.wheelTorque().length() <= wheel + 1e-8);
+                    assertTrue(result.force().length() <= (actuators.isEmpty() ? 0 : lateral) + 1e-8);
+                    assertEquals(0, result.force().y(), 0);
+                    assertEquals(0, outlet.sub(center, new Vector3d()).cross(result.force())
+                            .add(result.wheelTorque()).distance(result.torque()), 1e-7);
+                    if (fraction <= 1) {
+                        assertEquals(0, target.distance(result.torque()), Math.max(1e-8, target.length() * 0.0099));
+                    } else {
+                        // Clipping a square solution to a disk can change the direction when saturated.
+                        assertEquals(wheel, result.wheelTorque().length(), 1e-6);
+                        assertEquals(actuators.isEmpty() ? 0 : lateral, result.force().length(), 1e-6);
+                        assertTrue(result.torque().length() <= available + 1e-6);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    public void gimbalTorqueUsesCurrentCenterAndDoesNotProvideTranslation() {
+        var axis = new Vector3d(0, 1, 0);
+        var outlet = new Vector3d(0, -8, 0);
+        var unit = new Vector3d(1, 0, 0);
+        var mount = RcsAllocator.Actuator.gimbal(0, outlet, axis, 100);
+        assertEquals(800, mount.torque(ZERO).along(unit), 1e-8);
+        assertEquals(400, mount.torque(new Vector3d(0, -4, 0)).along(unit), 1e-8);
+        assertEquals(0, mount.torque(ZERO).along(axis), 0);
+        assertEquals(800, mount.torque(ZERO).along(new Vector3d(1, 1e-6, 0).normalize()), 1e-6);
+        var move = RcsAllocator.allocate(List.of(), unit, ZERO, 0, List.of(mount), ZERO);
+        assertTrue(move.deflections().isEmpty());
+        assertEquals(0, move.force().length(), 0);
+        var off = RcsAllocator.Actuator.gimbal(0, outlet, axis, 0);
+        var noThrust = RcsAllocator.allocate(List.of(), ZERO, unit, 0, List.of(off), ZERO);
+        assertEquals(0, noThrust.force().length(), 0);
+        assertEquals(0, noThrust.torque().length(), 0);
+    }
+
+    @Test
+    public void lateralControlCanCoexistWithRcsTranslation() {
+        var centered = jet(0, 0, 0, 0, 350, 0);
+        var gimbal = RcsAllocator.Actuator.gimbal(0, new Vector3d(0, -8, 0), new Vector3d(0, 1, 0), 31_000);
+        var target = new Vector3d(100_000, 0, 0);
+        var result = RcsAllocator.allocate(List.of(centered), new Vector3d(0, 350, 0), target, 500, List.of(gimbal), ZERO);
+        assertEquals(350, result.force().y(), EPSILON);
+        assertEquals(0, result.torque().distance(target), target.length() * 0.0099);
+        assertTrue(result.deflections().getFirst().force().length() <= 31_000);
+        assertBounded(result);
+    }
+
+    @Test
     public void symmetricTranslationHasNoMoment() {
         var jets = new ArrayList<RcsAllocator.Jet>();
         for (int x : new int[]{-1, 1}) {

@@ -16,6 +16,21 @@ final class FlightInstrumentReadouts {
 
     private FlightInstrumentReadouts() {}
 
+    private static final String[] BEARINGS = {
+            "north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"
+    };
+
+    static String bearing(double east, double south) {
+        int octant = (int) Math.round(Math.atan2(east, -south) * 4 / Math.PI);
+        return BEARINGS[Math.floorMod(octant, BEARINGS.length)];
+    }
+
+    static double ignitionHeight(double verticalSpeed, double thrustToWeight, double gravity) {
+        if (Double.isNaN(thrustToWeight)) return Double.NaN;
+        double deceleration = thrustToWeight * gravity - gravity;
+        return deceleration > 0 ? verticalSpeed * verticalSpeed / (2 * deceleration) : Double.POSITIVE_INFINITY;
+    }
+
     static String speed(double metersPerSecond) {
         return rounded(metersPerSecond);
     }

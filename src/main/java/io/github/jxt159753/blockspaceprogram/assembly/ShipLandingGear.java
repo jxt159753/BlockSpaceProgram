@@ -6,6 +6,8 @@ import dev.ryanhcode.sable.mixinterface.clip_overwrite.ClipContextExtension;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntPredicate;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ClipContext;
@@ -31,7 +33,15 @@ final class ShipLandingGear {
     private boolean grounded;
 
     ShipLandingGear(ShipDesign design) {
-        legs = ShipLandingLeg.mounts(design).stream().map(Leg::new).toList();
+        this(design, node -> true);
+    }
+
+    ShipLandingGear(ShipDesign design, IntPredicate includes) {
+        legs = ShipLandingLeg.mounts(design).stream().filter(mount -> includes.test(mount.node())).map(Leg::new).toList();
+    }
+
+    boolean hasLegs() {
+        return !legs.isEmpty();
     }
 
     boolean grounded() {
@@ -39,6 +49,11 @@ final class ShipLandingGear {
     }
 
     boolean hasGroundContact(ShipCollisionBody body, ShipFlightState state, boolean allFullyExtended) {
+        return hasGroundContact(body, state, allFullyExtended, pos -> true);
+    }
+
+    boolean hasGroundContact(ShipCollisionBody body, ShipFlightState state, boolean allFullyExtended,
+            Predicate<BlockPos> surface) {
         var subLevel = body.subLevel();
         var pose = subLevel.logicalPose();
         var origin = Vec3.atLowerCornerOf(body.plotOrigin());
@@ -56,7 +71,7 @@ final class ShipLandingGear {
                 Vec3 anchor = pose.transformPosition(origin.add(mount.anchor()));
                 var direction = JOMLConversion.toMojang(pose.orientation().transform(deployment.direction(), new Vector3d()));
                 var hit = terrain(subLevel.getLevel(), mount, anchor, direction, deployment.length());
-                supported = hit != null && hit.getDirection().getStepY() > 0;
+                supported = hit != null && hit.getDirection().getStepY() > 0 && surface.test(hit.getBlockPos());
             }
             if (supported != allFullyExtended) {
                 return supported;

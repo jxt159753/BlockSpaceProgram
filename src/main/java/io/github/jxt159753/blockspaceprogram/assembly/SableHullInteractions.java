@@ -12,6 +12,7 @@ import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipWrenchSettings.Mode;
 import io.github.jxt159753.blockspaceprogram.part.ConnectedHullBlock;
+import io.github.jxt159753.blockspaceprogram.part.DockingInterfaceBlock;
 import io.github.jxt159753.blockspaceprogram.part.HiddenHullRecovery;
 import java.util.Map;
 import java.util.UUID;
@@ -30,6 +31,8 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.ExplosionEvent;
+import net.neoforged.neoforge.event.level.PistonEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.joml.Vector3d;
@@ -89,6 +92,17 @@ public final class SableHullInteractions {
 
     static void register() {
         HiddenHullRecovery.setSubLevelLookup(SableHullInteractions::inSubLevel);
+        HullPlotGuard.watch(SableShipFlight::hasHullAt);
+        NeoForge.EVENT_BUS.addListener((PistonEvent.Pre event) -> {
+            if (event.getLevel() instanceof ServerLevel level && SableShipFlight.hasHullAt(level, event.getPos())) {
+                event.setCanceled(true);
+            }
+        });
+        NeoForge.EVENT_BUS.addListener((ExplosionEvent.Detonate event) -> {
+            if (event.getLevel() instanceof ServerLevel level) {
+                event.getAffectedBlocks().removeIf(pos -> SableShipFlight.hasHullAt(level, pos));
+            }
+        });
         NeoForge.EVENT_BUS.addListener(SableHullInteractions::onBreak);
         NeoForge.EVENT_BUS.addListener(SableHullInteractions::onPlace);
         NeoForge.EVENT_BUS.addListener(SableHullInteractions::onUse);
@@ -108,8 +122,9 @@ public final class SableHullInteractions {
             }
             boolean emptyHands = player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty();
             boolean appearanceEdit = stack.getItem() instanceof DyeItem || mode != null && mode.editsHull();
-            boolean lockedHull = (mode == Mode.ROTATE
-                    || (emptyHands || appearanceEdit) && level.getBlockState(pos).getBlock() instanceof ConnectedHullBlock)
+            var state = level.getBlockState(pos);
+            boolean lockedHull = (mode == Mode.ROTATE || state.getBlock() instanceof ConnectedHullBlock
+                    && (appearanceEdit || emptyHands && !DockingInterfaceBlock.isHatch(state)))
                     && inSubLevel(level, pos);
             if (lockedHull && appearanceEdit) {
                 notifyPlayer(player);
@@ -167,12 +182,12 @@ public final class SableHullInteractions {
         if (event.getLevel() instanceof ServerLevel level && event.getPlayer() instanceof ServerPlayer player
                 && SableShipFlight.hasHullAt(level, event.getPos())) {
             event.setCanceled(true);
-            notifyPlayer(player);
+            if (!SableOrbitalEdits.mined(player, event.getPos())) notifyPlayer(player);
         }
     }
 
     private static void onPlace(BlockEvent.EntityPlaceEvent event) {
-        if (!(event.getLevel() instanceof ServerLevel level) || !(event.getEntity() instanceof ServerPlayer player)) {
+        if (!(event.getLevel() instanceof ServerLevel level)) {
             return;
         }
         boolean inHull = event instanceof BlockEvent.EntityMultiPlaceEvent multi
@@ -180,7 +195,7 @@ public final class SableHullInteractions {
                 : SableShipFlight.hasHullAt(level, event.getPos());
         if (inHull) {
             event.setCanceled(true);
-            notifyPlayer(player);
+            if (event.getEntity() instanceof ServerPlayer player) notifyPlayer(player);
         }
     }
 

@@ -97,7 +97,8 @@ final class ShipFlightInstruments {
         int total = targetHeight + maneuverHeight + (targetHeight > 0 && maneuverHeight > 0 ? GAP : 0);
         int top = FlightStagingLayout.Y;
         if (detail == FlightHudDetail.FULL && data.staging() != null) {
-            top += drawStaging(data.staging(), chatHeight, layout.stagingBottom(total), layout.speed().scale()) + GAP;
+            top += drawStaging(data.staging(), data.resources().totalFuel(), chatHeight,
+                    layout.stagingBottom(total), layout.speed().scale()) + GAP;
         }
         if (total == 0) {
             return;
@@ -146,17 +147,17 @@ final class ShipFlightInstruments {
         g.pose().popPose();
     }
 
-    private int drawStaging(FlightStagingReadouts data, int chatHeight, int limit, float scale) {
+    private int drawStaging(FlightStagingReadouts data, double totalFuel, int chatHeight, int limit, float scale) {
         int width = FlightStagingLayout.WIDTH;
         var stages = data.stages();
-        boolean hasFuel = Double.isFinite(data.totalFuel());
+        boolean hasFuel = Double.isFinite(data.totalDeltaV());
         boolean hasCurrentFuel = Double.isFinite(data.currentFuel());
         int header = FlightStagingLayout.HEADER_HEIGHT + (hasFuel ? FlightStagingLayout.READOUT_HEIGHT : 0);
         int[] rows = new int[stages.size()];
         for (int i = 0; i < rows.length; i++) {
             rows[i] = FlightStagingLayout.ACTION_HEIGHT
                     + (stages.get(i).hasReadouts() ? FlightStagingLayout.READOUT_HEIGHT : 0)
-                    + (i == 0 && hasCurrentFuel ? FlightStagingLayout.READOUT_HEIGHT : 0);
+                    + (i == 0 && hasCurrentFuel ? FlightStagingLayout.READOUT_HEIGHT * (1 + data.reserves().size()) : 0);
         }
         if (scale <= 0) {
             return 0;
@@ -177,7 +178,7 @@ final class ShipFlightInstruments {
         left(text("staging.title"), PAD, 4, 35, 0.875F, MAIN);
         if (hasFuel) {
             right(text("delta_v", rounded(data.totalDeltaV())), width - PAD, 4, 57, 1, DISPLAY);
-            right(text("staging.fuel", rounded(data.totalFuel())), width - PAD, 14, width - 2 * PAD, 0.75F, MUTED);
+            right(text("staging.fuel", rounded(totalFuel)), width - PAD, 14, width - 2 * PAD, 0.75F, MUTED);
         }
 
         int y = header;
@@ -203,6 +204,16 @@ final class ShipFlightInstruments {
             }
             if (i == 0 && hasCurrentFuel) {
                 left(text("staging.segment_fuel", rounded(data.currentFuel())), 12, readoutY, width - 17, 0.75F, MUTED);
+                for (var reserve : data.reserves()) {
+                    readoutY += FlightStagingLayout.READOUT_HEIGHT;
+                    left(text("staging.reserve", reserve.segment()), 12, readoutY, 30, 0.75F, MUTED);
+                    int x = 44, span = width - 5 - x;
+                    int mark = x + (int) Math.round((span - 1) * reserve.threshold());
+                    fill(x, readoutY + 1, x + span, readoutY + 6, TRACK);
+                    fill(x, readoutY + 1, x + (int) Math.round(span * reserve.fuel()), readoutY + 6,
+                            reserve.fuel() <= reserve.threshold() ? WARNING : AMBER);
+                    fill(mark, readoutY, mark + 1, readoutY + 7, MAIN);
+                }
             }
             y += rows[i];
         }
@@ -367,7 +378,12 @@ final class ShipFlightInstruments {
         var orbit = detail == FlightHudDetail.FULL ? data.navigation().orbit() : null;
         int controls = SYSTEMS_HEIGHT + (pilot != null && pilot.reference() != null ? ROW : 0);
         int trajectory = orbit == null ? 0 : 32 + (Double.isFinite(orbit.period()) ? 13 : 0);
-        var placement = layout.systems(controls + (trajectory == 0 ? 0 : GAP + trajectory));
+        var landing = data.landing();
+        int descent = landing == null ? 0 : 2 * PAD + ROW * landing.rows();
+        var pad = data.resources().pad();
+        int fueling = pad == null ? 0 : 2 * PAD + 2 * ROW;
+        int readings = Math.max(fueling, Math.max(trajectory, descent));
+        var placement = layout.systems(controls + (readings == 0 ? 0 : GAP + readings));
         if (placement.scale() == 0) {
             return;
         }
@@ -385,11 +401,46 @@ final class ShipFlightInstruments {
         if (pilot != null) {
             drawPilotMode(pilot, 71);
         }
+        if (readings > 0) g.pose().translate(0, controls + GAP, 0);
         if (orbit != null) {
-            g.pose().translate(0, controls + GAP, 0);
             drawOrbit(orbit, trajectory);
+        } else if (pad != null) {
+            panel(SYSTEMS_WIDTH, fueling);
+            var fuel = text("staging.pad", rounded(values.totalFuel()), rounded(pad.capacity()));
+            var rate = pad.rate() < 0 ? text("staging.moving")
+                    : pad.rate() > 0 ? text("staging.rate", String.format(Locale.ROOT, "%.2f", pad.rate()))
+                    : text(values.totalFuel() >= pad.capacity() - 0.001 ? "staging.full" : "staging.no_source");
+            left(fuel, PAD, PAD, SYSTEMS_WIDTH - 2 * PAD, 0.85F, MAIN);
+            left(rate, PAD, PAD + ROW, SYSTEMS_WIDTH - 2 * PAD, 0.85F, pad.rate() > 0 ? DISPLAY : MUTED);
+        } else if (landing != null) {
+            panel(SYSTEMS_WIDTH, descent);
+            drawLanding(landing);
         }
         g.pose().popPose();
+    }
+
+    private void drawLanding(FlightInstrumentSnapshot.Landing landing) {
+        int y = PAD;
+        var offset = landing.offset();
+        if (offset != null) {
+            double distance = offset.horizontalDistance();
+            var direction = distance < 0.5 ? Component.empty() : text("compass." + bearing(offset.x, offset.z));
+            landingLine("landing_target", text("landing_offset", rounded(distance), direction), y, false);
+            y += ROW;
+        }
+        if (Double.isFinite(landing.seconds())) {
+            String seconds = (landing.estimated() ? "≈" : "") + rounded(landing.seconds());
+            landingLine("impact", text("impact_seconds", seconds), y, false);
+            y += ROW;
+        }
+        var height = Double.isInfinite(landing.height()) ? text("insufficient_thrust") :
+                Double.isNaN(landing.height()) ? scalar("—") : text("ignition_height", rounded(landing.height()));
+        landingLine("landing_burn", height, y, landing.warning());
+    }
+
+    private void landingLine(String label, Component value, int y, boolean warning) {
+        left(text(label), PAD, y + 1, (SYSTEMS_WIDTH - 2 * PAD - 3) / 2, 0.74F, warning ? WARNING : MUTED);
+        right(value, RIGHT, y, (SYSTEMS_WIDTH - 2 * PAD - 3) / 2, 0.9F, warning ? WARNING : MAIN);
     }
 
     private void drawThrottle(double value, boolean enabled) {

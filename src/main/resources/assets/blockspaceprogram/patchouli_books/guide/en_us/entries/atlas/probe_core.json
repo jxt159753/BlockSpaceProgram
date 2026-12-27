@@ -1,0 +1,17 @@
+{
+  "name": "Probe Core",
+  "icon": "blockspaceprogram:probe_core",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 32,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Fit a core to each uncrewed section you plan to control. Add a $(l:atlas/battery)battery$(/l) for steering and remote flight.$(br2)With no free seat, use the hull empty-handed or select the ship on the map ($(k:key.blockspaceprogram.orbital_map)) for remote control. Press $(k:key.sneak) to exit."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:probe_core",
+      "text": "$(l:mission_satellite)Launch a satellite$(/l)$(br)$(l:mission_recovery)Recover a booster$(/l)$(br2)$(l:atlas/index#crew)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%97%A0%E4%BA%BA%E6%8E%A7%E5%88%B6%E6%A0%B8%E5%BF%83)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

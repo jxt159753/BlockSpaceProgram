@@ -57,7 +57,9 @@ Java 模组也可以订阅同一组事件。安装 Sable 后可以复测飞行�
 
 ## 飞行阶段事件
 
-`assembly.ShipMilestoneEvent` 在服务端主线程发布。`stage()` 返回 `liftoff`、`max_q`、`karman_line`、`left_atmosphere`、`orbit`、`soi_enter`、`reentry` 或 `landed`。`shipId()` 和 `ownerId()` 分别返回飞船和所有者的 UUID。无主飞船的 `ownerId()` 为 `null`。`bodyId()` 返回所在天体的 ID，`soi_enter` 返回新进入的天体。
+`assembly.ShipMilestoneEvent` 在服务端主线程发布。常规飞行时，`stage()` 返回 `liftoff`、`max_q`、`karman_line`、`left_atmosphere`、`orbit`、`soi_enter`、`reentry` 或 `landed`。`shipId()` 和 `ownerId()` 分别返回飞船和所有者的 UUID。无主飞船的 `ownerId()` 为 `null`。`bodyId()` 返回所在天体的 ID，`soi_enter` 返回新进入的天体。
+
+[无人一级回收](flight.md#无人一级回收)还会按分离后一级的 UUID 发布 `recovery_separate`、`recovery_return`、`recovery_coast`、`recovery_entry`、`recovery_land`、`recovery_settle`、`recovery_landed` 和 `recovery_aborted`。只发布实际进入的阶段，同一阶段可再次进入。常规着陆的 `landed` 与程序确认停稳的 `recovery_landed` 是两个事件，统计回收成功次数时只计后者。
 
 `orbit` 阶段要求轨道闭合且估算的近点海拔高于阈值。`ShipOrbitEvent` 的 `ENTERED_ORBIT` 仍表示轨道层交接完成。无人飞船达到阶段条件时也会发布事件，乘员关闭字幕也会正常发布。 [飞行阶段的触发条件](flight.md#飞行阶段字幕)
 
@@ -107,7 +109,7 @@ NativeEvents.onEvent(BspShipRemoteControlEvent, event => {
 
 ## 飞船删除事件
 
-扳手和轨道地图确认删除后，或管理员执行 `/bsp_ship remove` 时，服务端主线程在移除飞船前发出 `assembly.ShipRemoveEvent`。飞船掉出世界时，服务端先救出乘员，再发出此事件。`shipId()` 返回飞船 UUID。`operator()` 返回操作的 `ServerPlayer`，控制台和自动移除返回 `null`。`source()` 返回 `WRENCH`、`MAP`、`COMMAND` 或 `OUT_OF_WORLD`。
+扳手和轨道地图确认删除后，或管理员执行 `/bsp_ship remove` 时，服务端主线程在移除飞船前发出 `assembly.ShipRemoveEvent`。飞船掉出世界时，服务端先救出乘员，再发出此事件。`shipId()` 返回飞船 UUID。`operator()` 返回操作的 `ServerPlayer`，控制台和自动移除返回 `null`。`source()` 返回 `WRENCH`、`MAP`、`COMMAND`、`OUT_OF_WORLD` 或 `STAR`。`STAR` 表示按轨道数据传播的飞船进入恒星半径。
 
 调用 `setCanceled(true)` 可以保留飞船、轨道记录和排队的机动。坠毁时已经救出的乘员留在安全位置。有操作者时，操作者会看到删除已取消的提示。下例用玩家标签限制删除。
 

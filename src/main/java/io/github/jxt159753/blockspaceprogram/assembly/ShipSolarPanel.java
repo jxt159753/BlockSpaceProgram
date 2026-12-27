@@ -58,9 +58,9 @@ public record ShipSolarPanel(int node, int index, Vec3 root, Direction facing, D
             if (node.part() != null) {
                 var part = ShipCollisionLayout.rasterize(node.part(), node.pose().origin(), node.pose().rotation());
                 ShipCollisionLayout.addPart(cells, part, 0);
-            } else if (NoseConeAssembly.isNose(node)) {
+            } else if (MarkerShellAssembly.hasCells(node)) {
                 var cell = new Cell(BlockPos.ZERO, new BlockPos(4, 4, 4), 0);
-                NoseConeAssembly.cells(node).forEach(pos -> cells.put(pos, cell));
+                MarkerShellAssembly.cells(node).forEach(pos -> cells.put(pos, cell));
             }
         }
         return cells;

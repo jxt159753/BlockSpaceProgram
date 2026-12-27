@@ -9,6 +9,7 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.PartPose;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign;
+import io.github.jxt159753.blockspaceprogram.assembly.ShipJoints;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionLayout;
 import io.github.jxt159753.blockspaceprogram.client.ReentryFlameMesh.Ribbon;
 import io.github.jxt159753.blockspaceprogram.client.ReentryFlameMesh.ShockVertex;
@@ -47,7 +48,7 @@ final class ReentryFlameRenderer {
                     .setWriteMaskState(RenderStateShard.COLOR_WRITE)
                     .createCompositeState(false));
     private static final MultiBufferSource.BufferSource AFTER_SKY = MultiBufferSource.immediate(new ByteBufferBuilder(1536));
-    private static final Map<AssembledShipEntity, FlameState> SHAPES = new WeakHashMap<>();
+    private static final Map<AssembledShipEntity, SegmentShapes> SHAPES = new WeakHashMap<>();
 
     private static final float TICKS_PER_SECOND = 20;
     private static final double WIND_BLEND_TICKS = 0.25 * TICKS_PER_SECOND;
@@ -99,9 +100,38 @@ final class ReentryFlameRenderer {
             return;
         }
         double tick = ship.tickCount + (double) partialTick;
-        var state = SHAPES.computeIfAbsent(ship, ignored -> new FlameState());
-        state.update(design, ship.damagedParts(), wind.normalize(), tick);
+        var shapes = SHAPES.get(ship);
+        if (shapes == null || shapes.design() != design) {
+            shapes = new SegmentShapes(design, ShipJoints.segments(design).stream()
+                    .map(members -> new Shape(members, new FlameState())).toList());
+            SHAPES.put(ship, shapes);
+        }
+        var damage = ship.damagedParts();
+        for (var shape : shapes.shapes()) {
+            var local = new Vector3d(wind).normalize();
+            var masked = damage;
+            boolean articulated = shapes.shapes().size() > 1 && net.neoforged.fml.ModList.get().isLoaded("sable");
+            if (articulated) {
+                int node = shape.members().getFirst();
+                masked = new BitSet();
+                masked.set(0, design.nodes().size());
+                shape.members().forEach(masked::clear);
+                masked.or(damage);
+                SableShipRendering.rotation(ship, node, partialTick).transformInverse(local);
+                poses.pushPose();
+                SableShipRendering.transform(ship, node, partialTick, poses);
+            }
+            shape.state().update(design, masked, local, tick);
+            drawShape(ship, poses, buffers, tick, heat, shape.state());
+            if (articulated) poses.popPose();
+        }
+    }
 
+    private record Shape(List<Integer> members, FlameState state) {}
+    private record SegmentShapes(ShipDesign design, List<Shape> shapes) {}
+
+    private static void drawShape(AssembledShipEntity ship, PoseStack poses, MultiBufferSource buffers,
+            double tick, float heat, FlameState state) {
         double seconds = tick / TICKS_PER_SECOND;
         int seed = EnginePlumeRenderer.animationSeed(ship.getUUID());
         float jitter = EnginePlumeRenderer.jitter(seconds, seed);

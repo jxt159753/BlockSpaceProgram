@@ -2,6 +2,7 @@
   "values": {
     "blockspaceprogram:combustion_chamber": {
       "thrust": 40000,
+      "gimbal_degrees": 5,
       "tiers": [
         {
           "segments": 1,

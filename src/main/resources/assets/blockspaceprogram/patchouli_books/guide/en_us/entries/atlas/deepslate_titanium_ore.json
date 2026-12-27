@@ -1,0 +1,18 @@
+{
+  "name": "Deepslate Titanium Ore",
+  "icon": "blockspaceprogram:deepslate_titanium_ore",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 9,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Search deepslate near Y 0 on the home world. A single vein can cross into $(l:atlas/titanium_ore)stone$(/l).$(br2)Use a stone pick or better for $(l:atlas/raw_titanium)raw titanium$(/l). Fortune can give more. Silk Touch yields the block. Both ore types can be smelted."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "blockspaceprogram:deepslate_titanium_ore",
+      "title": "Deepslate Titanium Ore",
+      "text": "$(l:atlas/titanium_ore)Stone ore$(/l) · $(l:atlas/titanium_ingot)Smelting$(/l)$(br2)$(l:atlas/index#materials)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%B7%B1%E5%B1%82%E9%92%9B%E7%9F%BF%E7%9F%B3)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

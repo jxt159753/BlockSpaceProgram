@@ -1,0 +1,73 @@
+{
+  "variants": {
+    "axis=x,facing=north": {
+      "model": "blockspaceprogram:block/rail_carriage"
+    },
+    "axis=y,facing=north": {
+      "model": "blockspaceprogram:block/rail_carriage_vertical"
+    },
+    "axis=z,facing=north": {
+      "model": "blockspaceprogram:block/rail_carriage"
+    },
+    "axis=x,facing=east": {
+      "model": "blockspaceprogram:block/rail_carriage_vertical",
+      "y": 90
+    },
+    "axis=y,facing=east": {
+      "model": "blockspaceprogram:block/rail_carriage_vertical",
+      "y": 90
+    },
+    "axis=z,facing=east": {
+      "model": "blockspaceprogram:block/rail_carriage",
+      "y": 90
+    },
+    "axis=x,facing=south": {
+      "model": "blockspaceprogram:block/rail_carriage",
+      "y": 180
+    },
+    "axis=y,facing=south": {
+      "model": "blockspaceprogram:block/rail_carriage_vertical",
+      "y": 180
+    },
+    "axis=z,facing=south": {
+      "model": "blockspaceprogram:block/rail_carriage",
+      "y": 180
+    },
+    "axis=x,facing=west": {
+      "model": "blockspaceprogram:block/rail_carriage_vertical",
+      "y": 270
+    },
+    "axis=y,facing=west": {
+      "model": "blockspaceprogram:block/rail_carriage_vertical",
+      "y": 270
+    },
+    "axis=z,facing=west": {
+      "model": "blockspaceprogram:block/rail_carriage",
+      "y": 270
+    },
+    "axis=x,facing=up": {
+      "model": "blockspaceprogram:block/rail_carriage",
+      "x": 270
+    },
+    "axis=y,facing=up": {
+      "model": "blockspaceprogram:block/rail_carriage",
+      "x": 270
+    },
+    "axis=z,facing=up": {
+      "model": "blockspaceprogram:block/rail_carriage_vertical",
+      "x": 270
+    },
+    "axis=x,facing=down": {
+      "model": "blockspaceprogram:block/rail_carriage",
+      "x": 90
+    },
+    "axis=y,facing=down": {
+      "model": "blockspaceprogram:block/rail_carriage",
+      "x": 90
+    },
+    "axis=z,facing=down": {
+      "model": "blockspaceprogram:block/rail_carriage_vertical",
+      "x": 90
+    }
+  }
+}

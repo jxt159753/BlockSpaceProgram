@@ -10,8 +10,11 @@ public record HullBlock(BlockPos pos, BlockState state) {
     public HullBlock {
         pos = pos.immutable();
     }
+
     public static boolean canCapture(BlockGetter level, BlockPos pos, BlockState state) {
-        return !state.hasBlockEntity() && state.getFluidState().isEmpty() && state.getDestroySpeed(level, pos) >= 0
+        // The docking block stores its entire persistent state in the block state, including the hatch.
+        return (!state.hasBlockEntity() || state.getBlock() instanceof DockingInterfaceBlock)
+                && state.getFluidState().isEmpty() && state.getDestroySpeed(level, pos) >= 0
                 && state.getBlock().asItem() instanceof BlockItem item && item.getBlock() == state.getBlock();
     }
 }

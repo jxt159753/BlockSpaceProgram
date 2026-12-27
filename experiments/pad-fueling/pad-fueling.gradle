@@ -1,0 +1,12 @@
+sourceSets.main.java.srcDir('experiments/pad-fueling/java')
+sourceSets.test.java.srcDir('experiments/pad-fueling/test')
+
+neoForge.runs.register('padFueling') {
+    server()
+    gameDirectory = file('runs/padFueling')
+    programArgument '--nogui'
+}
+
+tasks.named('runPadFueling', JavaExec) {
+    standardInput = System.in
+}

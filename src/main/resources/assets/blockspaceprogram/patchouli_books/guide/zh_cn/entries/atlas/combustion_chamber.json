@@ -1,0 +1,17 @@
+{
+  "name": "燃烧室",
+  "icon": "blockspaceprogram:combustion_chamber",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 18,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "第一枚火箭用一个燃烧室。把它装在最下方$(l:atlas/fuel_tank)储箱$(/l)的底面，窄端向下，再接一块$(l:atlas/nozzle_segment)喷管段$(/l)。$(br2)向下排气，推力才向上。预览应有点火动作。单个燃烧室额定推力 40 kN。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:combustion_chamber",
+      "text": "$(l:first_rocket#build)安装顺序$(/l)$(br)$(l:faq_build#blocked_nozzle)喷口被挡$(/l)$(br2)$(l:atlas/index#engines)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E7%87%83%E7%83%A7%E5%AE%A4)维基 · 燃烧室$(/l)"
+    }
+  ]
+}

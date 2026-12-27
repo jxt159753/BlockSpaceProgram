@@ -7,7 +7,13 @@
     "blockspaceprogram:radioisotope_generator",
     "blockspaceprogram:assembly_table",
     "blockspaceprogram:launch_pad",
+    "blockspaceprogram:landing_target",
     "blockspaceprogram:separation_interface",
+    "blockspaceprogram:bearing",
+    "blockspaceprogram:hinge",
+    "blockspaceprogram:telescopic_strut",
+    "blockspaceprogram:slide_rail",
+    "blockspaceprogram:rail_carriage",
     "blockspaceprogram:docking_interface",
     "blockspaceprogram:combustion_chamber",
     "blockspaceprogram:nozzle_segment",
@@ -15,10 +21,14 @@
     "blockspaceprogram:fairing_base",
     "blockspaceprogram:heat_shield",
     "blockspaceprogram:rcs_quad",
+    "blockspaceprogram:grid_fin",
     "blockspaceprogram:landing_leg",
     "blockspaceprogram:fuel_tank",
     "blockspaceprogram:nose_cone",
     "blockspaceprogram:separator_tank",
-    "blockspaceprogram:tank_wall"
+    "blockspaceprogram:ground_power_port",
+    "blockspaceprogram:storage_tank",
+    "blockspaceprogram:titanium_ore",
+    "blockspaceprogram:deepslate_titanium_ore"
   ]
 }

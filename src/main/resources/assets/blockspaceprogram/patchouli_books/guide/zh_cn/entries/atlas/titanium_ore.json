@@ -1,0 +1,18 @@
+{
+  "name": "钛矿石",
+  "icon": "blockspaceprogram:titanium_ore",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 8,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在母星 Y 0 附近找浅灰石头上的蓝紫色斑点。矿脉起点在 Y −48 到 48 之间，越靠近 0 越常见。$(br2)用石镐或更好的镐挖，通常掉 1 个$(l:atlas/raw_titanium)粗钛$(/l)。想搬走矿石本身，用带精准采集的镐。"
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "blockspaceprogram:titanium_ore",
+      "title": "钛矿石",
+      "text": "整块矿石也能烧成$(l:atlas/titanium_ingot)钛锭$(/l)。$(br)$(l:atlas/deepslate_titanium_ore)深层矿的样子$(/l)$(br2)$(l:atlas/index#materials)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%92%9B%E7%9F%BF%E7%9F%B3)维基 · 钛矿石$(/l)"
+    }
+  ]
+}

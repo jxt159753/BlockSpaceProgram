@@ -1,0 +1,28 @@
+{
+  "sea_level": 63,
+  "radius": 45000,
+  "surface_gravity": 7.2,
+  "sea_level_density": 2.0,
+  "atmosphere_top": 6000,
+  "scale_height": 1400,
+  "orbit_handoff": {
+    "ascent_altitude": 8000,
+    "descent_altitude": 7000
+  },
+  "appearance": {
+    "cloud_opacity": 0.32,
+    "water_glint_strength": 0,
+    "atmosphere": {
+      "limb_day_color": [
+        0.99,
+        0.46,
+        0.1
+      ],
+      "limb_twilight_color": [
+        0.78,
+        0.11,
+        0.06
+      ]
+    }
+  }
+}

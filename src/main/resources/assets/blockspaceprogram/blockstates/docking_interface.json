@@ -1,27 +1,29 @@
 {
   "variants": {
-    "facing=north": {
+    "mode=port,facing=north": {
       "model": "blockspaceprogram:block/docking_interface"
     },
-    "facing=east": {
+    "mode=port,facing=east": {
       "model": "blockspaceprogram:block/docking_interface",
       "y": 90
     },
-    "facing=south": {
+    "mode=port,facing=south": {
       "model": "blockspaceprogram:block/docking_interface",
       "y": 180
     },
-    "facing=west": {
+    "mode=port,facing=west": {
       "model": "blockspaceprogram:block/docking_interface",
       "y": 270
     },
-    "facing=up": {
+    "mode=port,facing=up": {
       "model": "blockspaceprogram:block/docking_interface",
       "x": 270
     },
-    "facing=down": {
+    "mode=port,facing=down": {
       "model": "blockspaceprogram:block/docking_interface",
       "x": 90
-    }
+    },
+    "mode=closed": { "model": "blockspaceprogram:block/iris_hatch" },
+    "mode=open": { "model": "blockspaceprogram:block/iris_hatch" }
   }
 }

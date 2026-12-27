@@ -6,7 +6,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "对照组装预览或动作栏提示找对应的问题。"
+      "text": "对照组装预览或动作栏提示找对应的问题。$(br2)提示「$(l:atlas/ship_collision_cell)碰撞格$(/l)」重叠？先看零件的完整占位。"
     },
     {
       "type": "patchouli:text",
@@ -58,9 +58,9 @@
     },
     {
       "type": "patchouli:text",
-      "anchor": "unsealed_tank",
-      "title": "围好的储箱没油",
-      "text": "动作栏报告燃料舱的漏点。$(br2)舱内空气能通到外面。$(br2)用储箱壁或储箱观察窗封住标记处，再空手右击壁块核对容量。"
+      "anchor": "ground_tank",
+      "title": "地面燃料罐没上船",
+      "text": "地面燃料罐只在地面储存流体。$(br2)组装会在罐边停下。$(br2)在船上安装燃料储箱或分离储箱，或在装配台中加入程序化储箱。"
     },
     {
       "type": "patchouli:text",
@@ -84,7 +84,13 @@
       "type": "patchouli:text",
       "anchor": "dismantle_denied",
       "title": "不能拆回方块",
-      "text": "扳手提示先着陆或某处放不下。$(br2)船未停稳，或附近整格位置都有阻挡。$(br2)先落地停稳，清理标出的方块，再用「拆回」在 3 秒内对同一艘船操作两次。"
+      "text": "选「拆回」前让船落地停稳，关节全部回零。清理提示位置的障碍。$(br2)3 秒内对同一艘船用两次$(l:atlas/ship_assembler)扳手$(/l)。选「删除」不会返还物品。"
+    },
+    {
+      "type": "patchouli:text",
+      "anchor": "tank_shape",
+      "title": "罐子没有连成一体",
+      "text": "把$(l:atlas/storage_tank)地面燃料罐$(/l)摆成实心方柱。每层铺满相同的正方形，底面不超过 3×3。空手按 $(k:key.use) 核对总容量。$(br2)$(l:supplies)罐里有油，船还是空的$(/l)"
     },
     {
       "type": "patchouli:text",

@@ -28,6 +28,14 @@ final class ShipParachutes {
         return mounts;
     }
 
+    void editNode(ShipParachutes source, int node, int[] previous) {
+        for (int i = 0; i < previous.length; i++) {
+            if (previous[i] >= 0) {
+                mounts.get(offsets[node] + i).deployment = source.mounts.get(source.offsets[node] + previous[i]).deployment;
+            }
+        }
+    }
+
     void copyNode(ShipParachutes source, int from, int to) {
         int sourceIndex = source.offsets[from];
         for (int index = offsets[to]; index < offsets[to + 1]; index++) {

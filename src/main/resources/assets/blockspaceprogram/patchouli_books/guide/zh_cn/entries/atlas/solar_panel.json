@@ -1,0 +1,17 @@
+{
+  "name": "太阳能板",
+  "icon": "blockspaceprogram:solar_panel",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 29,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "装在外壁，金色铰链朝外。预览出现橙色轮廓时，移开挡翼的方块。$(br2)出大气后按 $(k:key.blockspaceprogram.toggle_solar_panels)。灯变绿才发电。母星附近正照约 300 W，阴影中靠$(l:atlas/battery)电池$(/l)。再入前收起，免得折断。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:solar_panel",
+      "text": "$(l:faq_systems#solar)绿灯却没电$(/l)$(br)$(l:mission_satellite)造卫星$(/l)$(br2)$(l:atlas/index#electric)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%A4%AA%E9%98%B3%E8%83%BD%E6%9D%BF)维基 · 太阳能板$(/l)"
+    }
+  ]
+}

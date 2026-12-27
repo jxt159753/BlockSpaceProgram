@@ -76,6 +76,7 @@ public class GuideBookTest {
             assertEquals(chapter.toString(), en.get("sortnum"), zh.get("sortnum"));
             assertEquals(chapter.toString(), pageTypes(en), pageTypes(zh));
             assertEquals(chapter.toString(), pageAnchors(en), pageAnchors(zh));
+            assertEquals(chapter.toString(), pageDestinations(en), pageDestinations(zh));
         }
         var book = read(DATA.resolve("patchouli_books/guide/book.json"));
         assertFalse(book.get("pamphlet").getAsBoolean());
@@ -152,12 +153,19 @@ public class GuideBookTest {
                     if (page.has("title")) {
                         assertTitleFits(page.get("title").getAsString(), source + " page " + (index + 1));
                     }
-                    if (!page.get("type").getAsString().equals("patchouli:text")) {
+                    if (!page.has("text")) {
                         continue;
                     }
-                    int textTop = index == 0 ? FIRST_PAGE_TEXT_TOP : UNTITLED_TEXT_TOP;
-                    if (index > 0 && page.has("title") && !page.get("title").getAsString().isEmpty()) {
-                        textTop = TITLED_TEXT_TOP;
+                    int textTop;
+                    switch (page.get("type").getAsString()) {
+                        case "patchouli:text" -> textTop = index == 0 ? FIRST_PAGE_TEXT_TOP
+                                : page.has("title") && !page.get("title").getAsString().isEmpty()
+                                        ? TITLED_TEXT_TOP : UNTITLED_TEXT_TOP;
+                        case "patchouli:crafting" -> textTop = 4 + (page.has("recipe2") ? 2 : 1) * 78;
+                        case "patchouli:spotlight" -> textTop = 40;
+                        default -> {
+                            continue;
+                        }
                     }
                     int available = (TEXT_BOTTOM - textTop) / LINE_HEIGHT;
                     int lines = estimateLines(page.get("text").getAsString(), locale, lineBreaks);
@@ -170,8 +178,8 @@ public class GuideBookTest {
 
     @Test
     public void recipesAndItemsResolveInBothLocales() throws IOException {
-        var language = read(ASSETS.resolve("lang/en_us.json"));
         for (var locale : LOCALES) {
+            var language = read(ASSETS.resolve("lang/" + locale + ".json"));
             var categories = GUIDE.resolve(locale).resolve("categories");
             for (var path : jsonFiles(categories)) {
                 assertItem(language, read(categories.resolve(path)).get("icon").getAsString(), path);
@@ -183,10 +191,11 @@ public class GuideBookTest {
                 for (var element : entry.getAsJsonArray("pages")) {
                     var page = element.getAsJsonObject();
                     switch (page.get("type").getAsString()) {
-                        case "patchouli:crafting" -> {
+                        case "patchouli:crafting", "patchouli:smelting", "patchouli:blasting" -> {
                             checkRecipe(page.get("recipe"), language, path);
                             checkRecipe(page.get("recipe2"), language, path);
                         }
+                        case "patchouli:spotlight" -> assertItem(language, page.get("item").getAsString(), path);
                         case "patchouli:multiblock" -> {
                             var mapping = page.getAsJsonObject("multiblock").getAsJsonObject("mapping");
                             for (var state : mapping.asMap().values()) {
@@ -194,6 +203,66 @@ public class GuideBookTest {
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+
+    @Test
+    public void atlasIndexesEveryBlockItemAndPartAndShowsTheMatchingRecipes() throws IOException {
+        var expected = new HashSet<Path>(jsonFiles(ASSETS.resolve("models/item")));
+        expected.addAll(jsonFiles(ASSETS.resolve("blockstates")));
+        expected.addAll(jsonFiles(DATA.resolve("part_template")));
+        // The generated tank and optional book have no blockstate, item model or part template of their own.
+        expected.addAll(List.of(Path.of("procedural_tank.json"), Path.of("guide_book.json")));
+        for (var locale : LOCALES) {
+            var atlas = GUIDE.resolve(locale).resolve("entries/atlas");
+            var index = read(atlas.resolve("index.json")).getAsJsonArray("pages");
+            var listed = new HashSet<String>();
+            for (var element : index) {
+                var links = BOOK_LINK.matcher(element.getAsJsonObject().get("text").getAsString());
+                while (links.find()) {
+                    var link = links.group(1);
+                    if (link.startsWith("atlas/") && !link.startsWith("atlas/index#")) {
+                        listed.add(link.substring("atlas/".length()));
+                    }
+                }
+            }
+            var recipes = new HashSet<String>();
+            for (var path : expected) {
+                var id = resourceId(path);
+                var file = atlas.resolve(path);
+                assertTrue("Missing atlas entry " + file, Files.isRegularFile(file));
+                assertTrue("Not indexed: " + file, listed.contains(id.substring(PREFIX.length())));
+                var entry = read(file);
+                assertEquals(file.toString(), PREFIX + "atlas", entry.get("category").getAsString());
+                if (Files.isRegularFile(ASSETS.resolve("models/item").resolve(path))) {
+                    assertEquals(file.toString(), id, entry.get("icon").getAsString());
+                }
+                for (var page : entry.getAsJsonArray("pages")) {
+                    var recipe = page.getAsJsonObject().get("recipe");
+                    if (recipe != null) {
+                        recipes.add(recipe.getAsString());
+                        if (page.getAsJsonObject().get("type").getAsString().equals("patchouli:crafting")) {
+                            assertEquals(file.toString(), id, recipe.getAsString());
+                        }
+                    }
+                }
+            }
+            for (var recipe : jsonFiles(DATA.resolve("recipe"))) {
+                assertTrue(locale + " atlas missing recipe " + recipe, recipes.contains(resourceId(recipe)));
+            }
+        }
+    }
+
+    @Test
+    public void controlsListEveryModKeyWithItsCurrentBinding() throws IOException {
+        for (var locale : LOCALES) {
+            var controls = Files.readString(GUIDE.resolve(locale).resolve("entries/keybindings.json"));
+            var language = read(ASSETS.resolve("lang/" + locale + ".json"));
+            for (var key : language.keySet()) {
+                if (key.startsWith("key." + NAMESPACE + ".")) {
+                    assertTrue(locale + " controls missing " + key, controls.contains("$(k:" + key + ")"));
                 }
             }
         }
@@ -376,7 +445,9 @@ public class GuideBookTest {
             case "key.sneak" -> chinese ? "左 Shift" : "Left Shift";
             case "key.jump" -> chinese ? "空格" : "Space";
             case "key.blockspaceprogram.toggle_engines" -> chinese ? "左 Alt" : "Left Alt";
-            case "key.blockspaceprogram.toggle_ship_camera" -> chinese ? "无" : "Not Bound";
+            case "key.blockspaceprogram.toggle_ship_camera", "key.blockspaceprogram.joint_group_1",
+                    "key.blockspaceprogram.joint_group_2", "key.blockspaceprogram.joint_group_3",
+                    "key.blockspaceprogram.joint_group_4" -> chinese ? "无" : "Not Bound";
             case "key.blockspaceprogram.translate_forward" -> "Page Up";
             case "key.blockspaceprogram.translate_back" -> "Page Down";
             case "key.blockspaceprogram.translate_right" -> chinese ? "右方向键" : "Right Arrow";
@@ -445,6 +516,17 @@ public class GuideBookTest {
             }
         }
         return anchors;
+    }
+
+    private static List<List<String>> pageDestinations(JsonObject entry) {
+        var destinations = new ArrayList<List<String>>();
+        for (var page : entry.getAsJsonArray("pages")) {
+            var text = page.getAsJsonObject().get("text");
+            var links = BOOK_LINK.matcher(text == null ? "" : text.getAsString());
+            destinations.add(links.results().map(match -> match.group(1))
+                    .filter(link -> !link.contains("://")).sorted().toList());
+        }
+        return destinations;
     }
 
     private static List<String> pageTypes(JsonObject entry) {
