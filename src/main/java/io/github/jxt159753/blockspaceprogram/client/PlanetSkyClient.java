@@ -48,6 +48,9 @@ import org.lwjgl.opengl.GL11;
 @EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID, value = Dist.CLIENT)
 public final class PlanetSkyClient {
     private static final int BACKGROUND = 0;
+    // Tilt the galactic equator relative to the orbital plane. Both layers share this frame.
+    private static final Matrix4f GALAXY_TO_INERTIAL = new Matrix4f()
+            .rotationZ((float) Math.toRadians(-36)).rotateX((float) Math.toRadians(43));
     private static final int ROCKY_BODY = 1;
     private static final int ATMOSPHERIC_BODY = 2;
     private static final int STAR = 3;
@@ -74,6 +77,7 @@ public final class PlanetSkyClient {
         var id = ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "planet_sky");
         event.registerShader(new ShaderInstance(event.getResourceProvider(), id, DefaultVertexFormat.POSITION),
                 loaded -> shader = loaded);
+        PlanetStarRenderer.registerShader(event);
     }
 
     public static void receiveAtmospheres(Map<ResourceLocation, PlanetFlightProperties> received) {
@@ -380,10 +384,11 @@ public final class PlanetSkyClient {
         }
         RenderSystem.depthMask(false);
         try {
+            var galaxyToLocal = observer == null ? GALAXY_TO_INERTIAL : observer.starsToLocal().mul(GALAXY_TO_INERTIAL);
+            shader.safeGetUniform("GalaxyToLocal").set(galaxyToLocal);
             draw(BACKGROUND, Vec3.ZERO, 0, Vec3.ZERO, 0);
             if (starBrightness > 0) {
-                var starView = observer == null ? view : new Matrix4f(view).mul(observer.starsToLocal());
-                PlanetStarRenderer.draw(starView, projection, starBrightness);
+                PlanetStarRenderer.draw(new Matrix4f(view).mul(galaxyToLocal), projection, starBrightness);
             }
             // Disks cover stars, and the halo adds light outside the disk with zero opacity.
             RenderSystem.enableBlend();

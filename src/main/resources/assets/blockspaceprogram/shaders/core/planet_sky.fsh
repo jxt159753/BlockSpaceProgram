@@ -1,6 +1,7 @@
 #version 150
 
 uniform mat4 ClipToWorld;
+uniform mat4 GalaxyToLocal;
 uniform int Mode;
 uniform vec3 BodyDirection;
 uniform float Radius;
@@ -337,14 +338,39 @@ vec3 atmosphericSurface(vec3 normal, vec3 ray, vec3 worldNormal, float light, fl
     return color + WATER_GLINT * (mix(fresnel, 1.0, farSurface) * glint * surface.a * (1.0 - clouds) * WaterGlintStrength);
 }
 
+// Sample on the unit sphere to keep the dust continuous across longitude zero and the poles.
+vec3 milkyWay(vec3 ray) {
+    vec3 p = ray * mat3(GalaxyToLocal);
+    float footprint = max(length(dFdx(p)), length(dFdy(p)));
+    float visibility = StarBrightness * StarBrightness * (1.0 - 0.62 * Density);
+    if (visibility < 0.005 || abs(p.z) > 0.55) return vec3(0.0);
+
+    float broad = surfaceNoise(p * 5.7) - 0.5;
+    float knots = surfaceNoise(p * 13.8) - 0.5;
+    vec3 dust = p + vec3(0.0, 0.05 * knots, 0.72 * p.z + 0.1 * broad);
+    float wisps = filteredSurfaceNoise(dust, 32.0, footprint)
+                + 0.68 * filteredSurfaceNoise(dust, 71.0, footprint)
+                + 0.47 * filteredSurfaceNoise(dust, 157.0, footprint)
+                + 0.32 * filteredSurfaceNoise(dust, 346.0, footprint);
+    float height = p.z + 0.085 * broad + 0.037 * knots;
+    float center = exp(-6.0 * (1.0 - p.x));
+    float disk = exp(-abs(height) * 10.0);
+    float bulge = center * exp(-31.0 * height * height);
+    float clouds = max(0.0, 1.0 + 0.95 * broad + 0.72 * knots + 0.54 * wisps);
+
+    // Dense foreground dust splits the central glow into irregular lanes.
+    float offset = height + 0.085 * knots + 0.041 * wisps;
+    float opacity = smoothstep(-0.42, 0.44, 0.67 * wisps - 0.48 * broad + 0.21 - 6.0 * abs(offset));
+    vec3 stars = vec3(0.092, 0.109, 0.149) * disk * (0.78 + 0.22 * p.x)
+               + vec3(0.155, 0.132, 0.104) * bulge;
+    return stars * clouds * (1.0 - 0.86 * opacity) * visibility * transmittance(ray);
+}
+
 void main() {
-    if (Mode == 0 && SkyDensity <= 0.0) {
-        fragColor = vec4(0.0, 0.0, 0.0, 1.0);
-        return;
-    }
     vec3 ray = normalize((ClipToWorld * vec4(screenPosition, 1.0, 1.0)).xyz);
     if (Mode == 0) {
-        fragColor = vec4(mix(atmosphere(ray), vec3(0.8, 0.8, 1.0), LightningFlash), 1.0);
+        vec3 sky = atmosphere(ray) + milkyWay(ray);
+        fragColor = vec4(mix(sky, vec3(0.8, 0.8, 1.0), LightningFlash), 1.0);
         return;
     }
 
