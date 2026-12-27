@@ -6,7 +6,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Fit the seat to the returning section. Clear space in front. Start assembly near the main cabin.$(br2)From outside, use an empty hand on the hull for the nearest free seat. On deck, use the seat itself. Press $(k:key.sneak) once stopped."
+      "text": "Fit the seat to the returning section. Clear space in front. Use the $(l:atlas/ship_assembler)wrench$(/l) near the main cabin.$(br2)From outside, use an empty hand on the hull for the nearest free seat. On deck, use the seat itself. Press $(k:key.sneak) once stopped."
     },
     {
       "type": "patchouli:crafting",

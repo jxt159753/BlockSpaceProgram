@@ -76,6 +76,7 @@ public class GuideBookTest {
             assertEquals(chapter.toString(), en.get("sortnum"), zh.get("sortnum"));
             assertEquals(chapter.toString(), pageTypes(en), pageTypes(zh));
             assertEquals(chapter.toString(), pageAnchors(en), pageAnchors(zh));
+            assertEquals(chapter.toString(), pageDestinations(en), pageDestinations(zh));
         }
         var book = read(DATA.resolve("patchouli_books/guide/book.json"));
         assertFalse(book.get("pamphlet").getAsBoolean());
@@ -514,6 +515,17 @@ public class GuideBookTest {
             }
         }
         return anchors;
+    }
+
+    private static List<List<String>> pageDestinations(JsonObject entry) {
+        var destinations = new ArrayList<List<String>>();
+        for (var page : entry.getAsJsonArray("pages")) {
+            var text = page.getAsJsonObject().get("text");
+            var links = BOOK_LINK.matcher(text == null ? "" : text.getAsString());
+            destinations.add(links.results().map(match -> match.group(1))
+                    .filter(link -> !link.contains("://")).sorted().toList());
+        }
+        return destinations;
     }
 
     private static List<String> pageTypes(JsonObject entry) {

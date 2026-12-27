@@ -6,7 +6,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "在母星 Y 0 附近看深板岩。跨过石头与深板岩交界时，同一条矿脉会变色。$(br2)石镐或更好的镐能挖出$(l:atlas/raw_titanium)粗钛$(/l)。时运可增加掉落，精准采集能取整块。两种岩层的矿石都能直接冶炼。"
+      "text": "在母星 Y 0 附近看深板岩。跨过$(l:atlas/titanium_ore)石头$(/l)与深板岩交界时，同一条矿脉会变色。$(br2)石镐或更好的镐能挖出$(l:atlas/raw_titanium)粗钛$(/l)。时运可增加掉落，精准采集能取整块。两种岩层的矿石都能直接冶炼。"
     },
     {
       "type": "patchouli:spotlight",

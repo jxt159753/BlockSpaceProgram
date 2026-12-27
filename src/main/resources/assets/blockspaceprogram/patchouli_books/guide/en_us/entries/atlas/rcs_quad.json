@@ -6,7 +6,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Use these small jets to move without turning. Mount pairs either side of the loaded center of mass. Clear the jets and add a $(l:atlas/fuel_tank)tank$(/l) in that section.$(br2)Press $(k:key.blockspaceprogram.toggle_rcs). If you spin, check all six thrust readings and move the jets."
+      "text": "Pair jets across the loaded center of mass. Clear each jet. Fit a $(l:atlas/fuel_tank)tank$(/l) in the same section.$(br2)Press $(k:key.blockspaceprogram.toggle_rcs). Try a $(l:keybindings#rcs)sideways move$(/l). If you spin, check all six thrust readings at the table and adjust the jets."
     },
     {
       "type": "patchouli:crafting",
