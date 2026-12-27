@@ -135,15 +135,20 @@ final class BoosterRecovery {
         double maxTilt = Math.min(Math.toRadians(tuning.landingTilt), Math.acos(Math.min(1, verticalFloor / s.acceleration)));
         double time = 2 * h / (Math.abs(s.vy) + end);
         double levelTime = Math.sqrt(2 * tuning.levelHeight / Math.max(0.01, braking));
-        double brakingTime = Math.max(0, time - levelTime - tuning.turnSeconds);
-        double gain = h < tuning.brakeHeight ? 0 : Math.min(tuning.positionGain, 2 / Math.max(1, brakingTime));
+        double steeringTime = Math.max(0, time - levelTime);
+        double brakingTime = Math.max(0, steeringTime - tuning.turnSeconds);
+        double halfTurn = 0.5 * Math.min(tuning.turnSeconds, steeringTime);
+        // A linear slowdown from the requested speed carries us another speed * halfTurn.
+        // Solve speed = gain * (offset - speed * halfTurn) before limiting it for braking.
+        double gain = h < tuning.brakeHeight ? 0 : Math.min(tuning.positionGain, 2 / Math.max(1, time));
+        gain /= 1 + gain * halfTurn;
         double lateral = Math.hypot(s.x, s.z);
         double speedLimit = (s.gravity + braking) * Math.tan(maxTilt) * brakingTime;
         if (lateral > 0) gain = Math.min(gain, speedLimit / lateral);
 
         // Assume lateral thrust falls linearly as the stage turns upright.
         // Brake against the estimated speed at the end of that turn.
-        double turnDeltaV = 0.5 * Math.min(tuning.turnSeconds, brakingTime) * throttle * s.acceleration;
+        double turnDeltaV = halfTurn * throttle * s.acceleration;
         double ax = (gain * s.x - s.vx - turnDeltaV * s.thrustAxis.x()) * tuning.horizontalGain;
         double az = (gain * s.z - s.vz - turnDeltaV * s.thrustAxis.z()) * tuning.horizontalGain;
         double tilt = Math.min(maxTilt, Math.atan2(Math.hypot(ax, az), Math.max(1, up)));

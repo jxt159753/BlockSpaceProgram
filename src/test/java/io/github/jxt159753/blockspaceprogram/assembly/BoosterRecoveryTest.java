@@ -2,6 +2,7 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.assembly.BoosterRecovery.Observation;
 import io.github.jxt159753.blockspaceprogram.assembly.BoosterRecovery.Tuning;
+import org.joml.Matrix3d;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
@@ -182,6 +183,45 @@ public class BoosterRecoveryTest {
         assertTrue(order.direction().y() > Math.cos(Math.toRadians(15)));
         assertEquals(10 + 1 / Tuning.DEFAULT.landingMargin(), 11 * order.direction().y(), 1e-9);
         assertEquals(1, order.throttle(), 0);
+    }
+
+    @Test
+    public void limitedTurnRateBrakesBothAnApproachAndADriftOverTheMarker() {
+        assertApproach(40, 8, 0.30);
+        assertApproach(0, 5, 0.15);
+    }
+
+    // Planar descent at 20 Hz with fixed thrust and angular acceleration limits.
+    // Exercise the real attitude loop without aerodynamic drag, fuel burn or ground contact.
+    private static void assertApproach(double offset, double speed, double maxAngularAcceleration) {
+        var recovery = new BoosterRecovery(Tuning.DEFAULT, 1_000);
+        var controls = new ShipFlightControls();
+        var limits = new AttitudeRateController.Limits(Math.toRadians(10), Math.toRadians(30));
+        var authority = new AttitudeRateController.Authority(new Matrix3d(), new Quaterniond(),
+                maxAngularAcceleration, AttitudeRateController.JetTorque.NONE);
+        var position = new Vector3d(-offset, 180, 0);
+        var velocity = new Vector3d(speed, -50, 0);
+        var orientation = new Quaterniond().rotationZ(Math.atan2(speed, 50));
+        var spin = new Vector3d();
+        double dt = 0.05;
+        for (int tick = 0; tick < 400 && position.y > 0; tick++) {
+            var axis = orientation.transformPositiveY(new Vector3d());
+            var order = recovery.step(new Observation(3 + tick * dt, position.y, -position.x, 0,
+                    velocity.x, velocity.y, 0, 0, 0, 0, axis, 9.8, 0, 22, 1_000, false, false, false));
+            assertEquals(LAND, order.phase());
+            controls.setAttitudeMode(ShipFlightControl.AttitudeMode.HOLD, order.orientation(orientation, axis));
+            var acceleration = controls.resolveAttitudeAcceleration(0, orientation, position, velocity, spin,
+                    dt, limits, authority);
+            velocity.fma(22 * order.throttle() * dt, axis).sub(0, 9.8 * dt, 0);
+            position.fma(dt, velocity);
+            spin.fma(dt, acceleration);
+            orientation.rotateZ(spin.z * dt);
+        }
+        assertTrue(position.y <= 0);
+        assertEquals(0, position.x, 1);
+        assertEquals(0, velocity.x, 0.5);
+        assertEquals(-1, velocity.y, 0.2);
+        assertTrue(orientation.transformPositiveY(new Vector3d()).y > Math.cos(Math.toRadians(1)));
     }
 
     @Test
