@@ -11,12 +11,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.SplittableRandom;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
 import org.slf4j.Logger;
 
 /** Immutable world-generation settings and the orbit elements keyed by body ID. */
 record StarSystem(Spacing spacing, Shape shape, long seed, Map<ResourceLocation, OrbitElements> orbits) {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final double TAU = 2 * Math.PI;
+    static final double MAX_ECCENTRICITY = 0.05;
     // FNV-1a of the UTF-8 identifier blockspaceprogram:star_system.
     private static final long WORLD_SEED_SALT = 0xcfde9169ddc0b182L;
     private static final long MOON_SEED_SALT = bodySeedSalt(OrbitalSystem.MOON);
@@ -38,10 +40,10 @@ record StarSystem(Spacing spacing, Shape shape, long seed, Map<ResourceLocation,
         return seed ^ WORLD_SEED_SALT;
     }
 
-    static StarSystem forNewWorld(long worldSeed) {
-        String override = ShipServerConfig.starSystemSeed();
-        return new StarSystem(Spacing.parse(ShipServerConfig.starSystemSpacing()), Shape.parse(ShipServerConfig.starSystemShape()),
-                override.isEmpty() ? seedFromWorld(worldSeed) : Long.parseLong(override), Map.of());
+    static StarSystem forNewWorld(long worldSeed, ResourceManager resources) {
+        var defaults = new StarSystemSettings(ShipServerConfig.starSystemSpacing(), ShipServerConfig.starSystemShape(),
+                ShipServerConfig.starSystemSeed());
+        return StarSystemSettings.read(resources).resolve(defaults, worldSeed);
     }
 
     /** The definitions are ordered with each parent before its children. */
@@ -80,7 +82,7 @@ record StarSystem(Spacing spacing, Shape shape, long seed, Map<ResourceLocation,
             double axis = range.min() == range.max() ? range.min() : random.nextDouble(range.min(), range.max());
             double phase = random.nextDouble(TAU);
             var elements = shape == Shape.NATURAL
-                    ? OrbitElements.fromSemiMajorAxis(axis, random.nextDouble(0.05), random.nextDouble(Math.toRadians(5)),
+                    ? OrbitElements.fromSemiMajorAxis(axis, random.nextDouble(MAX_ECCENTRICITY), random.nextDouble(Math.toRadians(5)),
                             random.nextDouble(TAU), random.nextDouble(TAU), phase, 0)
                     : OrbitElements.fromSemiMajorAxis(axis, 0, 0, 0, 0, phase, 0);
             try {

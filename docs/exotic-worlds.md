@@ -4,7 +4,9 @@
 
 ## 新建存档
 
-单人游戏在创建世界的「世界」页将世界类型选为「BlockSpaceProgram 母星」。专用服在首次启动前编辑 `server.properties`。已有其他存档的服务器也可以换一个新的 `level-name`。
+单人游戏在「世界」页选择「BlockSpaceProgram 母星」后，还要检查 Exotic Worlds 的「世界形状」。在 1.4.6 中，形状选「普通」会创建不环绕的世界。要分别指定各维度的形状，选「自定义」，按下表配置以 0 为中心、仅 X 轴环绕的圆柱面。星系设置只调整天体和轨道，不切换世界形状。
+
+专用服在首次启动前编辑 `server.properties`。已有其他存档的服务器也可以换一个新的 `level-name`。
 
 ```properties
 level-type=blockspaceprogram\:planet
@@ -18,10 +20,14 @@ level-type=blockspaceprogram\:planet
 | 卫星 `blockspaceprogram:moon` | `[−2356, 2356)` | 4,712 区块，75,392 格 |
 | 轨道空间 `blockspaceprogram:orbital_space` | 不环绕 | — |
 
+在启动日志中查找 `Exotic Worlds geometry for minecraft:overworld` 和 `Exotic Worlds geometry for blockspaceprogram:moon`。包含 `BlockSpaceProgram seam handling enabled` 表示该天体的接缝处理已启用。
+
 ## 飞行与轨道地图
 
 母星的接缝位于 `x = ±188544`。飞控终端与 `/bsp_ship position` 使用 `[−188544, 188544)` 内的坐标。轨道地图和网页预览使用对应的球面经度。母星和卫星的对接距离按最近的坐标副本计算。
 
-本模组在天体的 X 轴为以 `0` 为中心且周长匹配的圆柱时启用接缝处理。沿 Z 轴环绕不受支持。天体的形状不匹配时，启动日志会记录实际范围，飞船的坐标比较沿用默认规则。未安装 Exotic Worlds 时，母星在轨道计算中仍使用 377,088 格的周长。
+本模组在天体的 X 轴为以 `0` 为中心且周长匹配的圆柱时启用接缝处理。沿 Z 轴环绕不受支持。天体的形状不匹配时，启动日志会记录实际范围，飞船的坐标比较沿用默认规则。
+
+母星默认宽 377,088 格。安装 Exotic Worlds 后，在[星系设置](orbit.md#单人游戏的星系设置)中修改半径会保留原有宽度，环绕接缝位置不变。未安装时，修改半径会按新周长取整到最接近的 16 格。
 
 母星预设令轨道空间保持非环绕。用 Exotic Worlds 的自定义世界形状建档时，请为 `blockspaceprogram:orbital_space` 选择不环绕。其他数据包维度默认按其坐标比例继承母星的环绕形状。候选维度池原型使用比例为 1 的维度，会得到母星的 X 轴范围。候选维度没有对应的天体，轨道计算仍使用母星和卫星各自的周长。 [候选维度池原型](../experiments/candidate-dimensions/README.md)

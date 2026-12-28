@@ -69,6 +69,12 @@ public final class OrbitalSystem {
     }
 
     void addSatellite(CelestialBody satellite) {
+        double radius = checkSatellite(satellite);
+        addBody(satellite, radius);
+        children.computeIfAbsent(satellite.orbit().center(), id -> new ArrayList<>()).add(satellite);
+    }
+
+    double checkSatellite(CelestialBody satellite) {
         Orbit orbit = satellite.orbit();
         if (orbit == null || orbit.elements().eccentricity() >= 1 || bodies.containsKey(satellite.id())) {
             throw new IllegalArgumentException("Expected a unique satellite with a bound orbit: " + satellite.id());
@@ -80,8 +86,7 @@ public final class OrbitalSystem {
                 || orbit.elements().apoapsis() + radius >= sphereOfInfluence(parent.id())) {
             throw new IllegalArgumentException("Sphere of influence does not fit around " + satellite.id());
         }
-        addBody(satellite, radius);
-        children.computeIfAbsent(parent.id(), id -> new ArrayList<>()).add(satellite);
+        return radius;
     }
 
     private void addBody(CelestialBody body, double sphereRadius) {

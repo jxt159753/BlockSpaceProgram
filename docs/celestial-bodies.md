@@ -2,6 +2,8 @@
 
 文件 `data/<命名空间>/celestial_body/<路径>.json` 定义 ID 为 `<命名空间>:<路径>` 的天体。模组自带恒星 `blockspaceprogram:star`、母星 `minecraft:overworld`、霜棱 `blockspaceprogram:rime`、烁岩 `blockspaceprogram:cinder` 和卫星 `blockspaceprogram:moon`。数据包可以用同 ID 的文件覆盖它们。大气、地表外观和飞行交接高度在对应维度的 `ship_flight` 文件中定义。 [轨道数据](orbit.md) · [天体外观](sky.md)
 
+单人游戏建档时可以直接调整四颗有地表天体的半径、重力和轨道半长轴。界面从已选数据包取值，只覆盖改动过的文件。下表列出内置值。 [单人游戏的星系设置](orbit.md#单人游戏的星系设置)
+
 ## 霜棱和烁岩
 
 两颗行星均绕恒星公转。三个间距档位使用相同的半长轴。偏心率、倾角与相位按存档的轨道形状和种子生成。各自的维度、维度类型和生物群系使用天体 ID。零海拔为 Y=63。 [地表与大气](sky.md) · [行星 #664](https://github.com/jxt159753/BlockSpaceProgram/issues/664)

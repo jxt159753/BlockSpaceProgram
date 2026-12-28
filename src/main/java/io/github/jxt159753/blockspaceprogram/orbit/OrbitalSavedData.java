@@ -74,7 +74,7 @@ public final class OrbitalSavedData extends SavedData {
         var overworld = server.overworld();
         // The save caches the system across resource reloads. Only its factory reads definitions.
         var factory = factory(() -> server.getWorldData().overworldData().isInitialized()
-                        ? StarSystem.LEGACY : StarSystem.forNewWorld(overworld.getSeed()),
+                        ? StarSystem.LEGACY : StarSystem.forNewWorld(overworld.getSeed(), server.getResourceManager()),
                 () -> CelestialBodyDefinition.read(server.getResourceManager()));
         return getOrCreate(overworld.getDataStorage(), server.getWorldPath(LevelResource.ROOT), factory);
     }

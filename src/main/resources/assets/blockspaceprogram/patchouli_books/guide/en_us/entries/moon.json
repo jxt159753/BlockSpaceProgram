@@ -21,7 +21,7 @@
     {
       "type": "patchouli:text",
       "title": "Set up the example",
-      "text": "Create a flat Creative world. In star system settings use Near spacing, Regular shape and seed 251. The Moon’s orbital radius is about 239.74 km."
+      "text": "Set up a Superflat Creative world. In More → Star System, choose Near spacing and Regular shape. Set the star system seed to 251. Leave the Moon’s semi-major axis blank. Click Done and create the world. The Moon’s orbital radius is about 239.74 km."
     },
     {
       "type": "patchouli:text",
