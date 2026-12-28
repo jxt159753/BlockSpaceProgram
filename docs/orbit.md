@@ -46,6 +46,8 @@
 
 建档前在 `config/blockspaceprogram-server.toml` 设置 `[star_system]`。整合包可以把同名文件放入 `defaultconfigs/`，作为首次生成配置文件时的模板。单人存档和专用服共用这组默认值。
 
+从单人游戏迁移至专用服时，复制整个存档即可保留数据包顺序。如果只想在专用服的**新世界**复用一份星系设置，把生成的 ZIP 放入新存档的 `datapacks/`，在首次启动前将 `server.properties` 的 `initial-enabled-packs` 设为 `vanilla,mod_data,file/bsp-system-<UUID>.zip`，文件名用实际名称。已有其他数据包时保留它们，将星系包放在最后。排在 `mod_data` 之前会导致内置天体定义覆盖自定义半径、重力和半长轴。
+
 ```toml
 [star_system]
 orbit_spacing = "medium"

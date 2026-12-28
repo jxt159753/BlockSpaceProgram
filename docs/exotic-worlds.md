@@ -4,7 +4,9 @@
 
 ## 新建存档
 
-单人游戏在创建世界的「世界」页将世界类型选为「BlockSpaceProgram 母星」。专用服在首次启动前编辑 `server.properties`。已有其他存档的服务器也可以换一个新的 `level-name`。
+单人游戏在「世界」页选择「BlockSpaceProgram 母星」后，还要检查 Exotic Worlds 的「世界形状」。在 1.4.6 中，形状选「普通」会创建不环绕的世界。要分别指定各维度的形状，选「自定义」，按下表配置以 0 为中心、仅 X 轴环绕的圆柱面。星系设置只调整天体和轨道，不切换世界形状。
+
+专用服在首次启动前编辑 `server.properties`。已有其他存档的服务器也可以换一个新的 `level-name`。
 
 ```properties
 level-type=blockspaceprogram\:planet
@@ -17,6 +19,8 @@ level-type=blockspaceprogram\:planet
 | 末地 `minecraft:the_end` | `[−256, 256)` | 512 区块，8,192 格 |
 | 卫星 `blockspaceprogram:moon` | `[−2356, 2356)` | 4,712 区块，75,392 格 |
 | 轨道空间 `blockspaceprogram:orbital_space` | 不环绕 | — |
+
+在启动日志中查找 `Exotic Worlds geometry for minecraft:overworld` 和 `Exotic Worlds geometry for blockspaceprogram:moon`。包含 `BlockSpaceProgram seam handling enabled` 表示该天体的接缝处理已启用。
 
 ## 飞行与轨道地图
 
