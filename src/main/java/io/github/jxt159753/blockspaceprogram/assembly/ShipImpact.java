@@ -31,6 +31,16 @@ final class ShipImpact {
         return excess * seconds;
     }
 
+    /** Only severe terrain impacts spread beyond the normal penetration path. */
+    static double groundImpactRadius(double excess, double seconds, double limit) {
+        return Math.min(limit, 2 * Math.max(0, excess - 10) * seconds);
+    }
+
+    static boolean withinRadius(Box box, Vector3dc point, double radius) {
+        return radius > 0 && Intersectiond.testAabSphere(box.minX(), box.minY(), box.minZ(),
+                box.maxX(), box.maxY(), box.maxZ(), point.x(), point.y(), point.z(), radius * radius);
+    }
+
     /** A segment from the contact point into the ship, in ship coordinates. */
     static final class Penetration {
         private final Vector3dc point;

@@ -41,6 +41,7 @@ public final class ShipServerConfig {
     static final ModConfigSpec.DoubleValue THROTTLE_HOLD_RATE;
     static final ModConfigSpec.DoubleValue FUEL_TRANSFER_RATE;
     static final ModConfigSpec.DoubleValue IMPACT_PENETRATION_SECONDS;
+    static final ModConfigSpec.DoubleValue MAX_GROUND_IMPACT_RADIUS;
     static final ModConfigSpec.DoubleValue CARRY_MAX_ACCELERATION;
     static final ModConfigSpec.DoubleValue CARRY_MAX_SPEED;
     static final ModConfigSpec.DoubleValue CARRY_MAX_HEIGHT;
@@ -136,8 +137,11 @@ public final class ShipServerConfig {
         FUEL_TRANSFER_RATE = builder.comment("Manual fuel transfer rate in kilograms per game second.")
                 .defineInRange("fuel_transfer_rate", 100.0, 0.01, Double.MAX_VALUE);
         IMPACT_PENETRATION_SECONDS = builder.comment("Multiply excess normal impact speed by this many seconds to get penetration depth in metres.",
-                        "0 limits damage to the directly struck nodes.")
+                        "Also scales the spread of hard ground impacts. 0 limits damage to the directly struck nodes.")
                 .defineInRange("impact_penetration_seconds", 0.1, 0.0, 1.0);
+        MAX_GROUND_IMPACT_RADIUS = builder.comment("Maximum spread in metres when a ground impact exceeds resistance by more than 10 m/s.",
+                        "0 disables the extra ship damage and larger flash, keeping normal penetration.")
+                .defineInRange("max_ground_impact_radius", 12.0, 0.0, 64.0);
         ALLOW_RETURN_HOME = builder.comment("Allow players in orbital space or on another celestial body to return to their respawn point.")
                 .define("allow_return_home", true);
         ALLOW_REMOTE_CONTROL = builder.comment("Allow eligible players to take remote control of ships with a working probe core.")

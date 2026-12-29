@@ -15,9 +15,9 @@ final class ShipExplosionBatch {
         return (float) (radius * radius * radius);
     }
 
-    void add(Vector3dc center, float strength) {
+    void add(Vector3dc center, float strength, double groundRadius) {
         if (blasts.size() < MAX_BLASTS) {
-            blasts.add(new Blast(center, strength));
+            blasts.add(new Blast(center, strength, groundRadius));
             return;
         }
         int closest = 0;
@@ -30,12 +30,23 @@ final class ShipExplosionBatch {
             }
         }
         var blast = blasts.get(closest);
-        blasts.set(closest, new Blast(blast.center(), blast.strength() + strength));
+        blasts.set(closest, new Blast(blast.center(), blast.strength() + strength, Math.max(blast.groundRadius(), groundRadius)));
     }
 
     List<Blast> blasts() {
         return List.copyOf(blasts);
     }
 
-    record Blast(Vector3dc center, float strength) {}
+    record Blast(Vector3dc center, float strength, double groundRadius) {
+        float radius() {
+            return (float) Math.cbrt(strength);
+        }
+
+        // Only the client effect grows. Optional terrain and entity damage keep the original radius.
+        float effectStrength() {
+            if (groundRadius == 0) return strength;
+            double radius = radius() + groundRadius;
+            return (float) (radius * radius * radius);
+        }
+    }
 }

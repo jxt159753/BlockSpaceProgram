@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.function.IntPredicate;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.DoubleTag;
@@ -654,7 +655,7 @@ final class ShipFlightState {
         return damagedParts.get(part);
     }
 
-    double recordPartImpact(BlockPos origin, BlockPos cell, Vector3dc point, double speed) {
+    double recordPartImpact(BlockPos origin, BlockPos cell, Vector3dc point, double speed, boolean terrain) {
         if (speed <= weakestPart) {
             return 0;
         }
@@ -681,14 +682,36 @@ final class ShipFlightState {
                 excess = Math.max(excess, ShipImpact.excess(speed, part.resistance));
             }
         }
-        pendingDamage.or(hits);
+        if (terrain && !hits.isEmpty()) {
+            var localPoint = new Vector3d(contact.x, contact.y, contact.z);
+            for (int part = hits.nextSetBit(0); part >= 0; part = hits.nextSetBit(part + 1)) {
+                // Template parts still explode at their centers, but damage spreads from the contact.
+                recordGroundImpact(part, null, localPoint, ShipImpact.excess(speed, impactParts[part].resistance));
+            }
+        } else {
+            pendingDamage.or(hits);
+        }
         return excess;
     }
 
+    double recordGroundImpact(int part, @Nullable Vector3dc point, Vector3dc localPoint, double excess) {
+        double radius = ShipImpact.groundImpactRadius(excess, ShipServerConfig.IMPACT_PENETRATION_SECONDS.get(),
+                ShipServerConfig.MAX_GROUND_IMPACT_RADIUS.get());
+        recordImpact(part, point, excess, radius);
+        if (radius > 0) {
+            recordDamageWithin(box -> ShipImpact.withinRadius(box, localPoint, radius));
+        }
+        return radius;
+    }
+
     void recordImpact(int part, Vector3dc point, double excess) {
+        recordImpact(part, point, excess, 0);
+    }
+
+    private void recordImpact(int part, @Nullable Vector3dc point, double excess, double radius) {
         var previous = pendingImpacts[part];
         if (excess > 0 && !isDamaged(part) && (previous == null || excess > previous.excess())) {
-            pendingImpacts[part] = new ImpactHit(point, excess);
+            pendingImpacts[part] = new ImpactHit(point, excess, radius);
             pendingDamage.set(part);
         }
     }
@@ -699,18 +722,22 @@ final class ShipFlightState {
             int node = members.get(part);
             var impact = pendingImpacts[part];
             if (impact == null) target.pendingDamage.set(node);
-            else target.recordImpact(node, impact.point(), impact.excess());
+            else target.recordImpact(node, impact.point(), impact.excess(), impact.groundRadius());
         }
         applyDamage();
     }
 
     void recordPenetration(ShipImpact.Penetration penetration) {
+        recordDamageWithin(penetration::reaches);
+    }
+
+    private void recordDamageWithin(Predicate<GroundContact.Box> reaches) {
         for (int part = penetrationTargets.nextSetBit(0); part >= 0; part = penetrationTargets.nextSetBit(part + 1)) {
             if (pendingDamage.get(part)) {
                 continue;
             }
             var region = impactRegions[part];
-            if (penetration.reaches(region.bounds()) && region.cells().stream().anyMatch(penetration::reaches)) {
+            if (reaches.test(region.bounds()) && region.cells().stream().anyMatch(reaches)) {
                 pendingDamage.set(part);
             }
         }
@@ -741,7 +768,8 @@ final class ShipFlightState {
         var hits = new ArrayList<DamagedNode>(pendingDamage.cardinality());
         for (int part = pendingDamage.nextSetBit(0); part >= 0; part = pendingDamage.nextSetBit(part + 1)) {
             var impact = pendingImpacts[part];
-            hits.add(new DamagedNode(part, fuel[part], impact == null ? null : impact.point()));
+            hits.add(new DamagedNode(part, fuel[part], impact == null ? null : impact.point(),
+                    impact == null ? 0 : impact.groundRadius()));
             pendingImpacts[part] = null;
             electric[part] = 0;
             electricCapacity[part] = 0;
@@ -751,7 +779,7 @@ final class ShipFlightState {
         return hits;
     }
 
-    record DamagedNode(int index, double remainingFuel, @Nullable Vector3dc impactPoint) {}
+    record DamagedNode(int index, double remainingFuel, @Nullable Vector3dc impactPoint, double groundRadius) {}
 
     ShipDesign layout() {
         return design;
@@ -1244,7 +1272,7 @@ final class ShipFlightState {
 
     private record ImpactPart(AABB bounds, double resistance) {}
     private record ImpactRegion(GroundContact.Box bounds, List<GroundContact.Box> cells) {}
-    private record ImpactHit(Vector3dc point, double excess) {}
+    private record ImpactHit(@Nullable Vector3dc point, double excess, double groundRadius) {}
     record HullImpactBox(int part, GroundContact.Box bounds, double resistance) {}
 
     private record Tank(int part, int group, Map<BlockPos, Cell> cells, Map<BlockPos, Double> hullFuelFractions) {}
