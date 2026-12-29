@@ -86,6 +86,37 @@ public class EvaFlightTest {
     }
 
     @Test
+    public void fractionalChargingCarriesAcrossTicksEvenWhenTheChargerOnlySimulatesFirst() {
+        for (double joulesPerFe : new double[]{1, 3, 7.5, 12.5, 25, 400}) {
+            var input = new JetpackItem.Intake();
+            int received = 0;
+            for (int tick = 0; tick < 60; tick++) {
+                int limit = JetpackItem.chargeLimit(tick, 400, joulesPerFe);
+                int available = input.receive(tick, 100, 100, limit, true);
+                assertEquals(available, input.receive(tick, 100, 100, limit, true));
+                if (available > 0) {
+                    received += input.receive(tick, 1, 100, limit, false);
+                    received += input.receive(tick, 100, 100, limit, false);
+                    assertEquals(0, input.receive(tick, 100, 100, limit, true));
+                }
+                assertEquals((int) ((tick + 1) * 20 / joulesPerFe), received);
+            }
+            assertEquals(1_200, received * joulesPerFe, 0);
+        }
+    }
+
+    @Test
+    public void idleTimeCannotBeBankedForABurst() {
+        var input = new JetpackItem.Intake();
+        assertEquals(0, input.receive(0, 100, 100, JetpackItem.chargeLimit(0, 400, 80), true));
+        int limit = JetpackItem.chargeLimit(10_003, 400, 80);
+        assertEquals(1, input.receive(10_003, 100, 100, limit, false));
+        assertEquals(0, input.receive(10_003, 100, 100, limit, false));
+        assertEquals(0, input.receive(10_004, 100, 100, JetpackItem.chargeLimit(10_004, 0, 80), false));
+        assertEquals(Integer.MAX_VALUE, JetpackItem.chargeLimit(Integer.MIN_VALUE, 1e9, 1e-6));
+    }
+
+    @Test
     public void loweredCapacityAndBadComponentsAreBounded() {
         assertEquals(200, JetpackItem.clamp(500, 200), 0);
         assertEquals(0, JetpackItem.clamp(Double.NaN, 36000), 0);

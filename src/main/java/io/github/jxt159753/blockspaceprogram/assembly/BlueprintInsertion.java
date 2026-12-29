@@ -87,6 +87,9 @@ public final class BlueprintInsertion {
         if (!source.design().hasHull()) {
             return Placement.rejected(List.of(), message("insert_requires_hull"));
         }
+        if (source.design().unpairedHalf() != null) {
+            return Placement.rejected(List.of(), message("hull_unpaired_half"));
+        }
         int symmetry = request.symmetry();
         if (request.turns() < 0 || request.turns() > 3 || symmetry != 1 && symmetry != 2 && symmetry != 4) {
             return Placement.rejected(List.of(), message("hull_edit_symmetry_grid"));
@@ -177,7 +180,10 @@ public final class BlueprintInsertion {
         if (rotation == OctahedralGroup.IDENTITY) {
             return state;
         }
-        var result = rotation.rotate(Direction.UP) == Direction.UP ? state.rotate(PartPose.yaw(rotation)) : state;
+        if (rotation.rotate(Direction.UP) != Direction.UP) {
+            return ShipDisassembly.rotate(state, rotation);
+        }
+        var result = state.rotate(PartPose.yaw(rotation));
         for (var property : state.getProperties()) {
             var value = state.getValue(property);
             if (value instanceof Direction direction) {

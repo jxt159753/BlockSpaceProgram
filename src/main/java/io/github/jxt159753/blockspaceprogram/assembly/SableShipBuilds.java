@@ -230,9 +230,15 @@ final class SableShipBuilds {
                     (projectionNanos + construction.projectionNanos()) / 1e6);
         }
 
+        void refreshPropellant(ShipPropellantData current) {
+            state.refreshPropellant(current);
+        }
+
         SableShipFlight publish(Vector3dc origin, Quaterniondc rotation) {
             if (!ready() || finished || !valid.getAsBoolean()) throw new IllegalStateException("Stale ship construction");
             var joints = construction.finish(origin, rotation);
+            // A burn can change the mass after the individual plots have been prepared.
+            state.commitFuelMass(joints);
             var flight = new SableShipFlight(ship, joints, state, state.layout(), existing != null);
             if (existing == null) finish();
             LOGGER.debug("Constructed {} blocks={} {}", ship.getUUID(), state.layout().hullBlockCount(), timings());

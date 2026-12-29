@@ -1,5 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
+import com.google.gson.JsonParseException;
 import com.mojang.logging.LogUtils;
 import com.mojang.math.OctahedralGroup;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
@@ -13,6 +14,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -139,6 +141,7 @@ public final class AssembledShipEntity extends Entity {
     private CompoundTag savedJoints = new CompoundTag();
     @Nullable private int[] rigidSegments;
     private ShipPropellantData savedPropellant = ShipPropellantData.EMPTY;
+    @Nullable private ShipDesign.SourceNodes savedSourceNodes;
     private ShipDockingState docking = ShipDockingState.EMPTY;
     @Nullable private CompoundTag engineSettingsTag;
     private ShipEngineSettings engineSettings = ShipEngineSettings.EMPTY;
@@ -511,7 +514,7 @@ public final class AssembledShipEntity extends Entity {
             SableShipFlight.Motion motion, boolean reentry, BuildMode buildMode) {
         var flight = source.activeFlight();
         var queued = SableShipBuilds.find(level, source.getUUID());
-        if (queued != null) return resume(level, queued, flight, motion, reentry);
+        if (queued != null) return resume(level, queued, flight, motion, reentry, null);
         // Both levels share registries. Transfer the blueprint separately from the entity tag.
         var blueprint = source.entityData.get(BLUEPRINT).copy();
         CompoundTag tag;
@@ -553,6 +556,12 @@ public final class AssembledShipEntity extends Entity {
     @Nullable
     public static AssembledShipEntity restoreFromOrbit(ServerLevel level, UUID id, CompoundTag tag,
             SableShipFlight.Motion motion, boolean reentry, @Nullable Object source, BooleanSupplier valid) {
+        return restoreFromOrbit(level, id, () -> tag, motion, reentry, source, valid);
+    }
+
+    @Nullable
+    public static AssembledShipEntity restoreFromOrbit(ServerLevel level, UUID id, Supplier<CompoundTag> snapshot,
+            SableShipFlight.Motion motion, boolean reentry, @Nullable Object source, BooleanSupplier valid) {
         var queued = SableShipBuilds.find(level, id);
         if (queued != null) {
             if (!queued.ready()) return null;
@@ -560,8 +569,9 @@ public final class AssembledShipEntity extends Entity {
             var advanced = motion.advance(queued.seconds());
             var now = reentry ? advanced : new SableShipFlight.Motion(motion.center(), motion.velocity(),
                     advanced.orientation(), motion.angularVelocity());
-            return resume(level, queued, source, now, reentry);
+            return resume(level, queued, source, now, reentry, snapshot);
         }
+        var tag = snapshot.get();
         var entity = EntityType.loadEntityRecursive(tag, level, loaded -> loaded);
         return entity instanceof AssembledShipEntity ship
                 ? restoreFlight(level, id, tag, ship, motion, reentry, source, valid, () -> {}) : null;
@@ -569,12 +579,24 @@ public final class AssembledShipEntity extends Entity {
 
     @Nullable
     private static AssembledShipEntity resume(ServerLevel level, SableShipBuilds.Job queued, Object source,
-            SableShipFlight.Motion motion, boolean reentry) {
+            SableShipFlight.Motion motion, boolean reentry, @Nullable Supplier<CompoundTag> snapshot) {
         if (queued.source != source || queued.ship.level() != level || !queued.ready()) return null;
         try {
+            if (snapshot != null) queued.ship.refreshOrbit(queued, snapshot.get());
             return publishFlight(level, queued.ship, motion, reentry, queued);
         } finally {
             queued.cancel();
+        }
+    }
+
+    private void refreshOrbit(SableShipBuilds.Job queued, CompoundTag current) {
+        queued.refreshPropellant(ShipPropellantData.read(current, savedSourceNodes));
+        milestones = ShipMilestoneProgress.read(current);
+        try {
+            setCustomName(current.contains("CustomName")
+                    ? Component.Serializer.fromJson(current.getString("CustomName"), registryAccess()) : null);
+        } catch (JsonParseException error) {
+            LOGGER.warn("Ignoring invalid name on orbital ship {}", getUUID(), error);
         }
     }
 
@@ -651,6 +673,7 @@ public final class AssembledShipEntity extends Entity {
         entityData.set(JOINT_PLOTS, flight.jointPlotIds());
         savedJoints = new CompoundTag();
         savedPropellant = ShipPropellantData.EMPTY;
+        savedSourceNodes = null;
         if (!flight.isDebris()) {
             debrisSince = -1;
         } else if (debrisSince < 0) {
@@ -1827,6 +1850,8 @@ public final class AssembledShipEntity extends Entity {
             }
         }
         savedPropellant = ShipPropellantData.read(tag, source);
+        // The cleaned blueprint no longer carries the source mapping needed by an in-flight restore.
+        savedSourceNodes = source;
         if (layout != null && !tag.hasUUID("FlightBody")) syncStaticPropellant(layout);
         if (tag.hasUUID("FlightBody")) {
             bodyId = tag.getUUID("FlightBody");

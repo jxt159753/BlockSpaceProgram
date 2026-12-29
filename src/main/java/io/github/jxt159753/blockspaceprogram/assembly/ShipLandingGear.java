@@ -28,9 +28,9 @@ final class ShipLandingGear {
     private static final double FOOT_SLIP_DAMPING = 12;
 
     private final List<Leg> legs;
+    private final LandingSuspension.LegContact support = new LandingSuspension.LegContact();
     private double stationarySeconds;
     private boolean leveling;
-    private boolean grounded;
 
     ShipLandingGear(ShipDesign design) {
         this(design, node -> true);
@@ -45,7 +45,11 @@ final class ShipLandingGear {
     }
 
     boolean grounded() {
-        return grounded;
+        return support.grounded();
+    }
+
+    boolean consumeSupport() {
+        return support.consumeSupport();
     }
 
     boolean hasGroundContact(ShipCollisionBody body, ShipFlightState state, boolean allFullyExtended) {
@@ -83,7 +87,7 @@ final class ShipLandingGear {
     boolean addImpulse(ShipCollisionBody body, ShipFlightState state, Vector3dc center, Vector3dc linearVelocity,
             Vector3dc angularVelocity, Vector3dc gravity, boolean lifting, boolean protectFromImpact, double loadFallSpeed,
             double seconds, Vector3d impulse, Vector3d moment) {
-        grounded = false;
+        support.beginStep();
         double gravityStrength = gravity.length();
         if (legs.isEmpty()) {
             return false;
@@ -145,10 +149,10 @@ final class ShipLandingGear {
             double strength = LandingSuspension.normalImpulse(contact.compression * vertical, leg.target * vertical,
                     leg.travel * vertical,
                     leg.mount.maxTouchdownSpeed(), massPerLeg, 1 / inverseMass, gravityStrength, closingSpeed, seconds);
+            support.record(contact.supports, strength, lifting);
             if (strength == 0) {
                 continue;
             }
-            grounded |= contact.supports && !lifting;
             var force = localNormal.mul(strength);
             // The ray has no solid foot to provide friction against tangential motion.
             var slip = contact.normal.mul(closingSpeed, new Vector3d()).add(velocity);

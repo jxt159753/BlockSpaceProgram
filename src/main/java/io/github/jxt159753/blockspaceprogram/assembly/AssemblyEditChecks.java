@@ -60,6 +60,10 @@ final class AssemblyEditChecks {
     @Nullable
     static Rejection save(ShipDesign design, AssemblyDraft.Editor editor,
             Supplier<FacilityLimit> parts, Supplier<FacilityLimit> hullBlocks) {
+        var unpaired = design.unpairedHalf();
+        if (unpaired != null) {
+            return new Rejection("", null, List.of(AssemblyDiagnostic.unpairedHalf(unpaired)));
+        }
         var current = editor.withCurrentShellObstructions(design);
         if (current.layoutError() != null) {
             return new Rejection("", null, current.diagnostics());

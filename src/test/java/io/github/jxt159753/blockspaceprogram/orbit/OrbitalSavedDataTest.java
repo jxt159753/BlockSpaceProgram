@@ -556,7 +556,9 @@ public class OrbitalSavedDataTest {
         var nearMissId = UUID.randomUUID();
         data.put(new OrbitingShip(nearMissId, nearMiss, new Quaterniond(), Vec3.ZERO, new CompoundTag()));
 
+        var regionBuild = data.restoreSource(data.ship(id));
         assertTrue(data.advanceTicks(REGISTRIES, 1, radii).failures().isEmpty());
+        assertFalse(regionBuild.valid());
         var descent = data.pendingDescent(id);
         assertNotNull(descent);
         assertEquals(40.040, descent.seconds(), 0.001);

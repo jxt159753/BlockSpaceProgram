@@ -11,6 +11,8 @@
 
 未安装 FTB Teams 或玩家未组队时，使用玩家 UUID 对应的个人等级。因此加装 FTB Teams 后，未组队的玩家仍可使用原来的个人等级。Create 机械手等假玩家使用 `defaultTier`。
 
+服务器读取 `data/blockspaceprogram_facilities.dat` 时逐条检查归属记录，跳过无效的 UUID。若整份文件读失败，服务器保留原文件，本次运行中调整的等级无法写回。请停服备份出错的文件，再从可用备份恢复。
+
 ## 服务器配置
 
 在 `blockspaceprogram-server.toml` 的 `[facility]` 一节设置等级。列表第几项对应第几级，装配台的等级数由两个列表中较长的一个决定。值为 `0` 时，该项没有设施上限。单船 36 件零件的设计上限和 `[hull]` 的 `maxBlocks` 仍然适用。

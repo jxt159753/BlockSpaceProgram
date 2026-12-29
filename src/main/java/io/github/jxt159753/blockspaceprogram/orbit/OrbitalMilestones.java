@@ -18,7 +18,7 @@ final class OrbitalMilestones {
 
     static void inDimension(ServerLevel level, OrbitalSystem system, CelestialBody body, AssembledShipEntity ship,
             double seconds) {
-        var profile = PlanetFlightProperties.profile(body.id());
+        var profile = body.flightProfile();
         if (profile == null || !canReportOrbit(ship, body)) {
             return;
         }
@@ -35,7 +35,7 @@ final class OrbitalMilestones {
     static void inRegion(OrbitalSystem system, AssembledShipEntity ship, OrbitalState absolute, double seconds) {
         var body = system.centerAt(absolute.position(), seconds);
         if (canReportOrbit(ship, body)) {
-            double threshold = threshold(PlanetFlightProperties.profile(body.id()));
+            double threshold = threshold(body.flightProfile());
             var relative = absolute.subtract(system.bodyState(body.id(), seconds));
             checkLive(ship, body, relative, seconds, threshold);
         }
@@ -69,7 +69,7 @@ final class OrbitalMilestones {
             }
             var orbit = ship.orbit();
             var body = data.system().body(orbit.center());
-            double threshold = threshold(PlanetFlightProperties.profile(body.id()));
+            double threshold = threshold(body.flightProfile());
             var elements = orbit.elements();
             if (OrbitMilestone.detect(body.radius(), elements.periapsis(), elements.apoapsis(), threshold).isEmpty()) {
                 continue;

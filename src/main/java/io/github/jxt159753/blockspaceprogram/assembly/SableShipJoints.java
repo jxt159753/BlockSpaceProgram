@@ -389,6 +389,12 @@ final class SableShipJoints {
         return false;
     }
 
+    boolean consumeLegSupport() {
+        boolean supported = false;
+        for (var section : sections) supported |= section.gear().consumeSupport();
+        return supported;
+    }
+
     boolean hasGroundContact(ShipFlightState state, boolean fullyExtended) {
         boolean checked = false;
         for (var section : sections) {
@@ -519,14 +525,19 @@ final class SableShipJoints {
             var relative = delta.transform(pose.position().sub(offset, new Vector3d()));
             var center = vector(motion.center()).add(relative);
             var velocity = vector(motion.velocity()).add(spin.cross(relative, new Vector3d()));
-            var pipeline = body.pipeline();
-            pipeline.teleport(plot, center, JointFrames.transferredOrientation(delta, pose.orientation()));
-            pipeline.resetVelocity(plot);
-            pipeline.addLinearAndAngularVelocity(plot, velocity, spin);
-            pipeline.wakeUp(plot);
-            plot.updateLastPose();
-            plot.updateBoundingBox();
+            move(body, center, JointFrames.transferredOrientation(delta, pose.orientation()), velocity, spin);
         }
+    }
+
+    static void move(ShipCollisionBody body, Vector3dc center, Quaterniondc orientation, Vector3dc velocity, Vector3dc spin) {
+        var plot = body.subLevel();
+        var pipeline = body.pipeline();
+        pipeline.teleport(plot, center, orientation);
+        pipeline.resetVelocity(plot);
+        pipeline.addLinearAndAngularVelocity(plot, velocity, spin);
+        pipeline.wakeUp(plot);
+        plot.updateLastPose();
+        plot.updateBoundingBox();
     }
 
     private static Vector3d vector(Vec3 value) {

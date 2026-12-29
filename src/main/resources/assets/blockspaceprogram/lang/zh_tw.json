@@ -524,6 +524,7 @@
   "assembly.blockspaceprogram.hull_edit_symmetry_grid": "有對稱副本無法落在整格上。",
   "assembly.blockspaceprogram.hull_edit_symmetry_support": "有對稱副本缺少對應的船體方塊或支撐面。",
   "assembly.blockspaceprogram.hull_edit_occupied": "至少一個目標格已被佔用。",
+  "assembly.blockspaceprogram.hull_unpaired_half": "方塊的上下兩半須配對並位於同一船體節點。",
   "assembly.blockspaceprogram.hull_edit_appearance": "這個方塊不支援所選工具。",
   "assembly.blockspaceprogram.hull_edit_function": "請選取對接口或光圈艙門。",
   "assembly.blockspaceprogram.overwrite": "覆寫",

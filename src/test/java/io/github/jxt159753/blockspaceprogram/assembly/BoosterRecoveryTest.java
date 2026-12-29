@@ -12,12 +12,13 @@ import static org.junit.Assert.*;
 public class BoosterRecoveryTest {
     private final BoosterRecovery program = new BoosterRecovery(Tuning.DEFAULT, 1_000);
     private double time = 3, height = 2_000, vy = 120, vx, error, pressure, fuel = 1_000;
+    private double gravity = 10, acceleration = 40;
     private boolean contact, stopped, missingPrediction;
     private Vector3dc axis = new Vector3d(0, 1, 0);
 
     private Observation sample() {
         return new Observation(time, height, error + vx * 10, 0, vx, vy, 0, error, 0, 10,
-                axis, 10, pressure, 40, fuel, contact, stopped, missingPrediction);
+                axis, gravity, pressure, acceleration, fuel, contact, stopped, missingPrediction);
     }
 
     @Test
@@ -112,6 +113,35 @@ public class BoosterRecoveryTest {
         assertEquals(1, program.step(sample()).direction().y(), 0);
         height = 0;
         assertEquals(LAND, program.step(sample()).phase());
+    }
+
+    @Test
+    public void aLoadedLegCutsTheLandingBurnEvenWhenThrustExceedsWeight() {
+        height = 0;
+        vy = -1;
+        gravity = 9.81;
+        acceleration = 30;
+        var burn = program.step(sample());
+        assertEquals(LAND, burn.phase());
+        boolean lifting = burn.throttle() * acceleration > gravity;
+        assertTrue(lifting);
+
+        var leg = new LandingSuspension.LegContact();
+        leg.beginStep();
+        double impulse = LandingSuspension.normalImpulse(0, LandingSuspension.restCompression(1.5),
+                1.5, 8, 450, 450, gravity, -vy, .01);
+        leg.record(true, impulse, lifting);
+        assertFalse(leg.grounded());
+        // The foot leaves the ground before the controller's end-of-tick sample.
+        leg.beginStep();
+        vy = .1;
+        contact = leg.consumeSupport();
+        var cutoff = program.step(sample());
+        assertEquals(SETTLE, cutoff.phase());
+        assertEquals(0, cutoff.throttle(), 0);
+        contact = leg.consumeSupport();
+        assertFalse(contact);
+        assertEquals(0, program.step(sample()).throttle(), 0);
     }
 
     @Test

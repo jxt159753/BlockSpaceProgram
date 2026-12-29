@@ -4,7 +4,10 @@ import com.google.gson.JsonParseException;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.OrbitalShipPropulsion;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipNames;
+import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.HolderLookup;
@@ -19,7 +22,7 @@ import org.joml.Quaterniond;
  * On-rails ship and the state needed to hand it back to local physics.
  * Angular velocity is in inertial axes, in radians per second.
  */
-public record OrbitingShip(UUID id, Orbit orbit, Quaterniond orientation, Vec3 angularVelocity, CompoundTag shipData,
+public record OrbitingShip(UUID id, Orbit orbit, Quaterniond orientation, Vec3 angularVelocity, Snapshot snapshot,
                            Optional<ManeuverNode> maneuver, Optional<ManeuverBurn.Progress> maneuverProgress) {
     private static final Codec<Quaterniond> ORIENTATION_CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.DOUBLE.fieldOf("x").forGetter(Quaterniond::x),
@@ -46,13 +49,35 @@ public record OrbitingShip(UUID id, Orbit orbit, Quaterniond orientation, Vec3 a
         this(id, orbit, orientation, angularVelocity, shipData, maneuver, Optional.empty());
     }
 
+    public OrbitingShip(UUID id, Orbit orbit, Quaterniond orientation, Vec3 angularVelocity, CompoundTag shipData,
+            Optional<ManeuverNode> maneuver, Optional<ManeuverBurn.Progress> maneuverProgress) {
+        this(id, orbit, orientation, angularVelocity, Snapshot.capture(shipData, null), maneuver, maneuverProgress);
+    }
+
     public OrbitingShip {
         if (!orientation.isFinite() || !(orientation.lengthSquared() > 0)
                 || !Double.isFinite(angularVelocity.lengthSqr())) {
             throw new IllegalArgumentException("Invalid on-rails ship rotation");
         }
         orientation = new Quaterniond(orientation);
-        shipData = shipData.copy();
+        Objects.requireNonNull(snapshot);
+    }
+
+    // Keep the large, read-only entity payload shared across charge ticks. These are the only
+    // fields that can change on rails and are refreshed on the prepared entity at publication.
+    private record Snapshot(CompoundTag body, CompoundTag live) {
+        static Snapshot capture(CompoundTag tag, @Nullable Snapshot previous) {
+            var body = tag.copy();
+            var live = new CompoundTag();
+            for (String key : List.of("Fuel", "Electric", "CustomName", "FlightMilestones")) {
+                var value = body.get(key);
+                if (value != null) {
+                    live.put(key, value);
+                    body.remove(key);
+                }
+            }
+            return new Snapshot(previous != null && previous.body.equals(body) ? previous.body : body, live);
+        }
     }
 
     /** Ship-local to inertial rotation retained while on rails. */
@@ -61,20 +86,42 @@ public record OrbitingShip(UUID id, Orbit orbit, Quaterniond orientation, Vec3 a
         return new Quaterniond(orientation);
     }
 
-    @Override
     public CompoundTag shipData() {
-        return shipData.copy();
+        return snapshot.body.copy().merge(snapshot.live);
+    }
+
+    boolean sameStructure(OrbitingShip other) {
+        return snapshot.body == other.snapshot.body;
+    }
+
+    boolean samePortGeometry(OrbitingShip other) {
+        return sameStructure(other) && Objects.equals(snapshot.live.get("Fuel"), other.snapshot.live.get("Fuel"));
+    }
+
+    boolean samePropellant(OrbitingShip other) {
+        return samePortGeometry(other) && Objects.equals(snapshot.live.get("Electric"), other.snapshot.live.get("Electric"));
+    }
+
+    OrbitingShip charge(OrbitalShipPropulsion propulsion, double seconds, double solar) {
+        var live = new CompoundTag();
+        propulsion.charge(live, seconds, solar);
+        // Unchanged fields stay private and immutable, including the per-node fuel list.
+        for (String key : snapshot.live.getAllKeys()) {
+            if (!live.contains(key)) live.put(key, snapshot.live.get(key));
+        }
+        return new OrbitingShip(id, orbit, orientation, angularVelocity, new Snapshot(snapshot.body, live),
+                maneuver, maneuverProgress);
     }
 
     @Nullable
     public UUID ownerId() {
         String key = AssembledShipEntity.SAVED_OWNER_TAG;
-        return shipData.hasUUID(key) ? shipData.getUUID(key) : null;
+        return snapshot.body.hasUUID(key) ? snapshot.body.getUUID(key) : null;
     }
 
     @Nullable
     public String customNameJson() {
-        return shipData.contains("CustomName") ? shipData.getString("CustomName") : null;
+        return snapshot.live.contains("CustomName") ? snapshot.live.getString("CustomName") : null;
     }
 
     String customName(HolderLookup.Provider registries) {
@@ -90,24 +137,25 @@ public record OrbitingShip(UUID id, Orbit orbit, Quaterniond orientation, Vec3 a
     }
 
     boolean debrisExpired(long gameTime, long lifetimeTicks) {
-        long since = AssembledShipEntity.readDebrisSince(shipData);
+        long since = AssembledShipEntity.readDebrisSince(snapshot.body);
         return lifetimeTicks > 0 && since >= 0 && gameTime - since >= lifetimeTicks;
     }
 
     public OrbitingShip withOrbit(Orbit next) {
-        return new OrbitingShip(id, next, orientation, angularVelocity, shipData, maneuver, maneuverProgress);
+        return new OrbitingShip(id, next, orientation, angularVelocity, snapshot, maneuver, maneuverProgress);
     }
 
     OrbitingShip withShipData(CompoundTag next) {
-        return new OrbitingShip(id, orbit, orientation, angularVelocity, next, maneuver, maneuverProgress);
+        return new OrbitingShip(id, orbit, orientation, angularVelocity, Snapshot.capture(next, snapshot),
+                maneuver, maneuverProgress);
     }
 
     OrbitingShip withManeuver(Optional<ManeuverNode> next) {
-        return new OrbitingShip(id, orbit, orientation, angularVelocity, shipData, next);
+        return new OrbitingShip(id, orbit, orientation, angularVelocity, snapshot, next, Optional.empty());
     }
 
     OrbitingShip afterBurn(ManeuverBurn.Outcome outcome, CompoundTag data) {
-        return new OrbitingShip(id, outcome.orbit(), orientation, angularVelocity, data,
+        return new OrbitingShip(id, outcome.orbit(), orientation, angularVelocity, Snapshot.capture(data, snapshot),
                 outcome.finished() ? Optional.empty() : maneuver,
                 outcome.finished() ? Optional.empty() : Optional.of(outcome.progress()));
     }

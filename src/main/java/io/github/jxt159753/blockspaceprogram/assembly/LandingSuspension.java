@@ -10,6 +10,33 @@ final class LandingSuspension {
 
     private LandingSuspension() {}
 
+    /** Recovery samples once per tick. Retain a supporting impulse even if the leg rebounds before then. */
+    static final class LegContact {
+        private boolean grounded;
+        private boolean supported;
+
+        void beginStep() {
+            grounded = false;
+        }
+
+        void record(boolean upright, double impulse, boolean lifting) {
+            if (upright && impulse > 0) {
+                supported = true;
+                grounded |= !lifting;
+            }
+        }
+
+        boolean grounded() {
+            return grounded;
+        }
+
+        boolean consumeSupport() {
+            boolean result = supported;
+            supported = false;
+            return result;
+        }
+    }
+
     /**
      * A supported Rapier body can report a vertical velocity between gravity and the balancing spring impulse
      * even when its position does not change. Measure translation between successive physics steps while

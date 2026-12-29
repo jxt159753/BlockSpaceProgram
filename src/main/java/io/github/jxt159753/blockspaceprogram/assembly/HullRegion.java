@@ -1,5 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
+import static net.minecraft.world.level.block.state.properties.BlockStateProperties.DOUBLE_BLOCK_HALF;
+
 import com.mojang.math.OctahedralGroup;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
@@ -24,7 +26,9 @@ import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.block.PitcherCropBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -50,6 +54,7 @@ public final class HullRegion {
     private final double blockFuelCapacity;
     private final List<HullBlock> commandSeats;
     @Nullable private final HullBlock probeCore;
+    @Nullable private final BlockPos unpairedHalf;
     @Nullable private Header header;
 
     private HullRegion(Storage storage, Long2IntOpenHashMap cells, AABB bounds, double mass, double blockFuelCapacity,
@@ -61,6 +66,7 @@ public final class HullRegion {
         this.blockFuelCapacity = blockFuelCapacity;
         this.commandSeats = List.copyOf(commandSeats);
         this.probeCore = probeCore;
+        this.unpairedHalf = findUnpairedHalf();
     }
 
     static HullRegion capture(Map<BlockPos, BlockState> structure, BlockPos origin) {
@@ -224,6 +230,43 @@ public final class HullRegion {
 
     boolean contains(BlockPos position) {
         return cells.containsKey(position.asLong());
+    }
+
+    @Nullable
+    static DoubleBlockHalf doubleHalf(BlockState state) {
+        var half = state.getOptionalValue(DOUBLE_BLOCK_HALF).orElse(null);
+        // A pitcher crop only grows an upper half at age 3.
+        if (half == DoubleBlockHalf.LOWER && state.getBlock() instanceof PitcherCropBlock
+                && state.getValue(PitcherCropBlock.AGE) < 3) {
+            return null;
+        }
+        return half;
+    }
+
+    @Nullable
+    BlockPos unpairedHalf() {
+        return unpairedHalf;
+    }
+
+    @Nullable
+    private BlockPos findUnpairedHalf() {
+        // Regions can be damaged or separated independently. Both halves must stay in one region.
+        if (storage.palette().stream().noneMatch(material -> material.state().hasProperty(DOUBLE_BLOCK_HALF))) {
+            return null;
+        }
+        for (int i = 0; i < size(); i++) {
+            var state = storage.palette().get(storage.indices().getInt(i)).state();
+            var half = doubleHalf(state);
+            if (half == null) continue;
+            var pos = BlockPos.of(storage.positions().getLong(i));
+            var neighbor = pos.relative(half.getDirectionToOther());
+            var other = at(neighbor);
+            if (!BlockPos.of(neighbor.asLong()).equals(neighbor) || other == null
+                    || other.state() != state.setValue(DOUBLE_BLOCK_HALF, half.getOtherHalf())) {
+                return pos;
+            }
+        }
+        return null;
     }
 
     HullRegion rotate(OctahedralGroup axes) {

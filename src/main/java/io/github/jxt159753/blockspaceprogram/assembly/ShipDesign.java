@@ -631,7 +631,18 @@ public record ShipDesign(List<Node> nodes, List<Link> links, int stageCount, @Nu
     }
 
     public boolean isSaveableBlueprint() {
-        return hasBlueprintLayout() && MarkerShellAssembly.obstructionDiagnostics(this).isEmpty();
+        return hasBlueprintLayout() && unpairedHalf() == null && MarkerShellAssembly.obstructionDiagnostics(this).isEmpty();
+    }
+
+    // Keep legacy blueprints and drafts decodable so the player can repair them at the table.
+    @Nullable
+    BlockPos unpairedHalf() {
+        for (var node : nodes) {
+            if (node.hull() != null && node.hull().unpairedHalf() != null) {
+                return node.hullOrigin().offset(node.hull().unpairedHalf());
+            }
+        }
+        return null;
     }
 
     boolean hasBlueprintLayout() {

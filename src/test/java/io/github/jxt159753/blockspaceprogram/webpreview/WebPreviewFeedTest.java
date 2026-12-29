@@ -30,6 +30,22 @@ public class WebPreviewFeedTest {
     }
 
     @Test
+    public void heartbeatCorrectsUnchangedReadersWithoutResendingShips() throws InterruptedException {
+        var id = UUID.randomUUID();
+        var ship = new Ship("minecraft:overworld", null, null, new Position(1, 2, 3, 4), null);
+        var feed = new WebPreviewFeed(List.of(), Map.of(id, ship), new Clock(0, 1));
+        var old = feed.connect().frame();
+        for (int tick = 1; tick <= 600; tick++) feed.publish(new Clock(tick / 20.0, 1), null);
+        var corrected = feed.awaitUpdate(old, 1);
+        assertNotSame(old, corrected);
+        assertSame(old.ships(), corrected.ships());
+        assertSame(corrected, feed.awaitUpdate(old, 1));
+        assertEquals(new WebPreviewFeed.Delta(new Clock(30, 1), Map.of(), List.of()), corrected.since(old));
+        feed.publish(new Clock(31, 1), Map.of());
+        assertEquals(List.of(id), feed.awaitUpdate(corrected, 1).since(corrected).removed());
+    }
+
+    @Test
     public void deltaUsesTheReadersLastSnapshotAfterSkippedChanges() {
         var first = UUID.randomUUID();
         var second = UUID.randomUUID();

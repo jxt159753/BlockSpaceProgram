@@ -1,5 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
+import static net.minecraft.world.level.block.state.properties.BlockStateProperties.DOUBLE_BLOCK_HALF;
+
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.CutFace;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Endpoint;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Link;
@@ -44,6 +46,7 @@ import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -192,7 +195,13 @@ public final class AssemblyHullEditor {
             var state = blocks.get(target);
             return switch (request.operation()) {
                 case PLACE, REPLACE -> place(request, brush, limit);
-                case REMOVE -> state == null ? Plan.rejected("hull_edit_target") : new Plan(Map.of(target, AIR), null);
+                case REMOVE -> {
+                    if (state == null) {
+                        yield Plan.rejected("hull_edit_target");
+                    }
+                    var other = matchingHalf(target, state);
+                    yield new Plan(other == null ? Map.of(target, AIR) : Map.of(target, AIR, other, AIR), null);
+                }
                 case ROTATE -> {
                     if (state == null) {
                         yield Plan.rejected("hull_edit_target");
@@ -216,6 +225,17 @@ public final class AssemblyHullEditor {
                     yield new Plan(result.blocks(), error);
                 }
             };
+        }
+
+        @Nullable
+        private BlockPos matchingHalf(BlockPos pos, BlockState state) {
+            var half = HullRegion.doubleHalf(state);
+            if (half == null) return null;
+            var neighbor = pos.relative(half.getDirectionToOther());
+            var other = blocks.get(neighbor);
+            // A legacy half may be next to an unrelated block. Never replace that block implicitly.
+            return other != null && other.is(state.getBlock()) && HullRegion.doubleHalf(other) == half.getOtherHalf()
+                    ? neighbor : null;
         }
 
         private Plan place(Request request, ItemStack brush, int limit) {
@@ -263,7 +283,8 @@ public final class AssemblyHullEditor {
                 };
                 var copy = BlockPos.containing(position);
                 var oriented = directed == null ? null : ShipWrenchRotation.orient(state, spin.rotate(request.direction()));
-                var previous = candidates.putIfAbsent(copy, oriented == null ? state.rotate(spin) : oriented);
+                boolean fits = addCopy(candidates, copy, oriented == null ? state.rotate(spin) : oriented, replace,
+                        !empty && request.face() == Direction.DOWN);
                 if (error != null) {
                     continue;
                 }
@@ -273,16 +294,47 @@ public final class AssemblyHullEditor {
                         && (request.face() != Direction.DOWN
                         || !ShellMarkerBlock.canAttachTo(EmptyBlockGetter.INSTANCE, copy.above(), blocks.get(copy.above())))) {
                     error = Component.translatable("heat_shields.blockspaceprogram.no_support");
-                } else if (previous != null || (replace ? collision.contains(copy) : occupied(copy))) {
+                } else if (!fits) {
                     error = message("hull_edit_occupied");
                 } else if (!empty && !blocks.containsKey(replace ? copy : copy.relative(spin.rotate(request.face()).getOpposite()))) {
                     error = message("hull_edit_symmetry_support");
                 }
             }
-            if (error == null && !replace && blocks.size() + candidates.size() > limit) {
+            int total = blocks.size();
+            for (var edit : candidates.entrySet()) {
+                var pos = edit.getKey();
+                if (error == null && !BlockPos.of(pos.asLong()).equals(pos)) {
+                    error = message("insert_out_of_grid");
+                }
+                if (edit.getValue().isAir()) total--;
+                else if (!contains(pos)) total++;
+            }
+            if (error == null && total > blocks.size() && total > limit) {
                 error = message("hull_too_large", limit);
             }
             return new Plan(candidates, error);
+        }
+
+        // Keep blocked cells in the preview. The server applies all copies together or none of them.
+        private boolean addCopy(Map<BlockPos, BlockState> candidates, BlockPos pos, BlockState placed, boolean replace,
+                boolean down) {
+            var old = replace ? blocks.get(pos) : null;
+            var other = old == null ? null : matchingHalf(pos, old);
+            boolean fits = replace ? !collision.contains(pos) : !occupied(pos);
+            if (HullRegion.doubleHalf(placed) != null) {
+                var half = old == null ? null : HullRegion.doubleHalf(old);
+                if (half == null) {
+                    half = !replace && down ? DoubleBlockHalf.UPPER : DoubleBlockHalf.LOWER;
+                }
+                placed = placed.setValue(DOUBLE_BLOCK_HALF, half);
+                var neighbor = pos.relative(half.getDirectionToOther());
+                var paired = placed.setValue(DOUBLE_BLOCK_HALF, half.getOtherHalf());
+                fits &= neighbor.equals(other) || !occupied(neighbor);
+                fits &= candidates.putIfAbsent(neighbor, paired) == null;
+            } else if (other != null) {
+                candidates.put(other, AIR);
+            }
+            return candidates.putIfAbsent(pos, placed) == null && fits;
         }
 
         private Plan editSelection(Request request, @Nullable BlockState state, int limit) {
@@ -462,6 +514,13 @@ public final class AssemblyHullEditor {
         BlockPos anchor = settings.anchor();
         if (blocks.isEmpty() && !edits.isEmpty()) {
             anchor = BlockPos.ZERO;
+        }
+        if (anchor != null && edits.get(anchor) == AIR && grid.contains(anchor)) {
+            // Replacing the other half of an anchored door with a single block keeps that block as the anchor.
+            var other = grid.matchingHalf(anchor, grid.blocks.get(anchor));
+            if (other != null && !edits.getOrDefault(other, AIR).isAir()) {
+                anchor = other;
+            }
         }
         boolean removed = false;
         for (var edit : edits.entrySet()) {

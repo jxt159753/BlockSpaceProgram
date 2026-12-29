@@ -27,6 +27,7 @@ import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoorHingeSide;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.Property;
@@ -234,6 +235,10 @@ final class ShipDisassembly {
         if (axes.rotate(Direction.UP) == Direction.UP) {
             return state.rotate(PartPose.yaw(axes));
         }
+        // A door can have a symmetric outline in one cell, but its halves must stay vertical.
+        if (axes.rotate(Direction.UP).getAxis() != Direction.Axis.Y && HullRegion.doubleHalf(state) != null) {
+            return null;
+        }
         if (state.getBlock() instanceof NozzleSegmentBlock nozzle) {
             return nozzle.rotate(state, axes);
         }
@@ -263,8 +268,9 @@ final class ShipDisassembly {
             case Direction.Axis axis -> axes.rotate(Direction.fromAxisAndDirection(axis, Direction.AxisDirection.POSITIVE))
                     .getAxis().getName();
             case Half half when inverted -> (half == Half.TOP ? Half.BOTTOM : Half.TOP).getSerializedName();
-            case DoubleBlockHalf half when inverted -> (half == DoubleBlockHalf.UPPER
-                    ? DoubleBlockHalf.LOWER : DoubleBlockHalf.UPPER).getSerializedName();
+            case DoubleBlockHalf half when inverted -> half.getOtherHalf().getSerializedName();
+            case DoorHingeSide hinge when inverted -> (hinge == DoorHingeSide.LEFT
+                    ? DoorHingeSide.RIGHT : DoorHingeSide.LEFT).getSerializedName();
             case SlabType slab when inverted && slab != SlabType.DOUBLE -> (slab == SlabType.TOP
                     ? SlabType.BOTTOM : SlabType.TOP).getSerializedName();
             case StairsShape shape when inverted -> (switch (shape) {

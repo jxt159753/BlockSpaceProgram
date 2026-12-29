@@ -345,11 +345,12 @@ final class ShipOrbitHandoff {
     static AssembledShipEntity restoreFlight(OrbitalSavedData data, ServerLevel level, OrbitingShip ship, Motion motion,
             Quaterniondc rotation, boolean reentry, boolean incremental) {
         long gameTime = level.getServer().overworld().getGameTime();
-        if (ship.debrisExpired(gameTime, ShipServerConfig.debrisLifetimeTicks())) {
+        var source = data.restoreSource(ship);
+        if (source == null || ship.debrisExpired(gameTime, ShipServerConfig.debrisLifetimeTicks())) {
             return null;
         }
-        var restored = AssembledShipEntity.restoreFromOrbit(level, ship.id(), ship.shipData(), motion, reentry,
-                incremental ? ship : null, () -> data.ship(ship.id()) == ship);
+        var restored = AssembledShipEntity.restoreFromOrbit(level, ship.id(), source::snapshot, motion, reentry,
+                incremental ? source : null, source::valid);
         var controls = data.handoffControls(ship.id());
         if (restored != null && controls != null) {
             var flight = restored.activeFlight();
