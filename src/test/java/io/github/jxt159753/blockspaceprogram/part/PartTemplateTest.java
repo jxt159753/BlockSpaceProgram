@@ -115,17 +115,31 @@ public class PartTemplateTest {
     }
 
     @Test
-    public void builtinGimbalLimitsAreBakedPerNozzle() throws IOException, URISyntaxException {
-        var limits = Map.of("small_engine", 6, "sea_level_engine", 5, "medium_engine", 5,
+    public void builtinGimbalLimitsAreBakedPerNozzle() throws IOException {
+        var limits = Map.of("small_engine", 6, "landing_thruster", 10, "sea_level_engine", 5, "medium_engine", 5,
                 "vacuum_engine", 3, "large_engine", 4, "ion_engine", 0);
         for (var entry : limits.entrySet()) {
-            var path = PartTemplate.class.getResource("/data/blockspaceprogram/part_template/" + entry.getKey() + ".json");
-            var part = decode(Files.readString(Path.of(path.toURI()))).createPart().getOrThrow();
+            var part = PartFixtures.template(entry.getKey());
             assertEquals(entry.getKey().equals("large_engine") ? 4 : 1, part.engines().size());
             for (var engine : part.engines()) {
                 assertEquals(entry.getValue(), engine.performance().gimbalDegrees(), 0);
             }
         }
+    }
+
+    @Test
+    public void landingThrusterHasOneSideMountAndOneChemicalOutlet() throws IOException {
+        var part = PartFixtures.template("landing_thruster");
+        assertEquals(new BlockPos(1, 1, 1), part.size());
+        assertEquals(8, part.properties().mass(), 0);
+        assertEquals(List.of(new PartConnector(PartConnector.Kind.SURFACE, new Vec3(0.5, 0.5, 0),
+                Direction.NORTH, 1, 1)), part.connectors());
+        var engine = part.engines().getFirst();
+        assertEquals(new PartEngine.Outlet(new Vec3(0.5, 0, 0.5), Direction.DOWN), engine.outlet());
+        assertEquals(new EnginePerformance(3_000, 340, 240, 10), engine.performance());
+        assertEquals(Math.PI * 0.25 * 0.25, engine.exitArea(), 1e-12);
+        assertEquals(0, engine.electricPower(), 0);
+        assertEquals(ResourceLocation.parse("blockspaceprogram:part/landing_thruster"), part.displayModel().orElseThrow());
     }
 
     @Test

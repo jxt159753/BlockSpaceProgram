@@ -1,0 +1,17 @@
+{
+  "name": "侧挂式着陆推进器",
+  "icon": "blockspaceprogram:part",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 49,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "占 1×1×1 格，干重 8 kg，推力 3 kN。用主节流，消耗同段燃料。$(br2)在装配台选「表面」和 0°，贴到储箱侧壁。用 4 重对称装四台，喷口下方各留一格。四台同级点火，满推力向上 12 kN。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:landing_thruster",
+      "text": "$(l:choose_engine)比较推力$(/l) · $(l:atlas/part)安装$(/l)$(br2)$(l:atlas/index#engines)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%88%90%E5%93%81%E5%8F%91%E5%8A%A8%E6%9C%BA#%E4%BE%A7%E6%8C%82%E5%BC%8F%E7%9D%80%E9%99%86%E6%8E%A8%E8%BF%9B%E5%99%A8)维基 · 侧挂式着陆推进器$(/l)"
+    }
+  ]
+}

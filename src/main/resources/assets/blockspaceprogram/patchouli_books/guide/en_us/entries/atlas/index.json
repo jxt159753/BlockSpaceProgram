@@ -35,7 +35,7 @@
       "type": "patchouli:text",
       "anchor": "engines",
       "title": "Engines and RCS",
-      "text": "The first two work as a pair. The rest are ready to fit. $(l:choose_engine)Choose an engine$(/l).$(br2)$(l:atlas/combustion_chamber)Combustion Chamber$(/l)$(br)$(l:atlas/nozzle_segment)Nozzle Segment$(/l)$(br)$(l:atlas/rcs_quad)Quad RCS Block$(/l)$(br)$(l:atlas/small_engine)Small Engine$(/l)$(br)$(l:atlas/sea_level_engine)Sea Level Engine$(/l)$(br)$(l:atlas/medium_engine)Medium Engine$(/l)$(br)$(l:atlas/vacuum_engine)Vacuum Engine$(/l)$(br)$(l:atlas/large_engine)Large Engine$(/l)$(br)$(l:atlas/ion_engine)Ion Engine$(/l)"
+      "text": "The first two work as a pair. The rest are ready to fit. $(l:choose_engine)Choose an engine$(/l).$(br2)$(l:atlas/combustion_chamber)Combustion Chamber$(/l)$(br)$(l:atlas/nozzle_segment)Nozzle Segment$(/l)$(br)$(l:atlas/rcs_quad)Quad RCS Block$(/l)$(br)$(l:atlas/small_engine)Small Engine$(/l)$(br)$(l:atlas/landing_thruster)Landing Thruster$(/l)$(br)$(l:atlas/sea_level_engine)Sea Level Engine$(/l)$(br)$(l:atlas/medium_engine)Medium Engine$(/l)$(br)$(l:atlas/vacuum_engine)Vacuum Engine$(/l)$(br)$(l:atlas/large_engine)Large Engine$(/l)$(br)$(l:atlas/ion_engine)Ion Engine$(/l)"
     },
     {
       "type": "patchouli:text",
