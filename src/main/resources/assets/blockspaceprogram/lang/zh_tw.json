@@ -922,6 +922,7 @@
   "assembly.blockspaceprogram.hull_chamber_square_2": "2×2 噴管後方需要四個同類型的燃燒室。",
   "assembly.blockspaceprogram.hull_chamber_square_3": "3×3 噴管後方需要置中放一個燃燒室，或鋪滿九個同類型的燃燒室。",
   "part_template.blockspaceprogram.small_engine": "小型引擎",
+  "part_template.blockspaceprogram.landing_thruster": "側掛式登陸推進器",
   "part_template.blockspaceprogram.sea_level_engine": "海平面引擎",
   "part_template.blockspaceprogram.medium_engine": "中型引擎",
   "part_template.blockspaceprogram.vacuum_engine": "真空引擎",

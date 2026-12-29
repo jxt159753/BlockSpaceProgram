@@ -21,7 +21,7 @@
     {
       "type": "patchouli:text",
       "title": "Check the fit",
-      "text": "Check the top port and exhaust clearance. On a $(l:atlas/large_engine)large engine$(/l), inspect all four outlets.$(br2)Check tanks in the same section. You lose any tanks you drop. Review the $(l:staging)ignition stage$(/l) and $(l:ship_panel)thrust limits$(/l).$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%88%90%E5%93%81%E5%8F%91%E5%8A%A8%E6%9C%BA)Wiki (Simplified Chinese)$(/l)"
+      "text": "Match the top port or use $(l:atlas/landing_thruster)side thrusters$(/l) to keep the base free. Clear every outlet, all four on a $(l:atlas/large_engine)large engine$(/l).$(br2)Keep tanks in the same section. Check the $(l:staging)ignition stage$(/l) and $(l:ship_panel)thrust limits$(/l).$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%88%90%E5%93%81%E5%8F%91%E5%8A%A8%E6%9C%BA)Wiki (Simplified Chinese)$(/l)"
     }
   ]
 }

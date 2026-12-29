@@ -35,7 +35,7 @@
       "type": "patchouli:text",
       "anchor": "engines",
       "title": "发动机和小喷嘴",
-      "text": "拼装就选前两件。成品直接接上用。$(l:choose_engine)帮我选发动机$(/l)$(br2)$(l:atlas/combustion_chamber)燃烧室$(/l)$(br)$(l:atlas/nozzle_segment)喷管段$(/l)$(br)$(l:atlas/rcs_quad)四向 RCS 推力块$(/l)$(br)$(l:atlas/small_engine)小型发动机$(/l)$(br)$(l:atlas/sea_level_engine)海平面发动机$(/l)$(br)$(l:atlas/medium_engine)中型发动机$(/l)$(br)$(l:atlas/vacuum_engine)真空发动机$(/l)$(br)$(l:atlas/large_engine)大型发动机$(/l)$(br)$(l:atlas/ion_engine)电推进发动机$(/l)"
+      "text": "拼装就选前两件。成品直接接上用。$(l:choose_engine)帮我选发动机$(/l)$(br2)$(l:atlas/combustion_chamber)燃烧室$(/l)$(br)$(l:atlas/nozzle_segment)喷管段$(/l)$(br)$(l:atlas/rcs_quad)四向 RCS 推力块$(/l)$(br)$(l:atlas/small_engine)小型发动机$(/l)$(br)$(l:atlas/landing_thruster)侧挂式着陆推进器$(/l)$(br)$(l:atlas/sea_level_engine)海平面发动机$(/l)$(br)$(l:atlas/medium_engine)中型发动机$(/l)$(br)$(l:atlas/vacuum_engine)真空发动机$(/l)$(br)$(l:atlas/large_engine)大型发动机$(/l)$(br)$(l:atlas/ion_engine)电推进发动机$(/l)"
     },
     {
       "type": "patchouli:text",

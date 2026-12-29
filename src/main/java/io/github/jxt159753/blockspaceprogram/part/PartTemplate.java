@@ -42,7 +42,8 @@ public record PartTemplate(Component name, BlockPos size, List<PartConnector> co
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String DIRECTORY = "part_template";
     static final List<String> BUILT_IN_IDS = List.of(
-            "small_engine", "sea_level_engine", "medium_engine", "vacuum_engine", "large_engine", "ion_engine");
+            "small_engine", "landing_thruster", "sea_level_engine", "medium_engine", "vacuum_engine", "large_engine",
+            "ion_engine");
     private static volatile Map<ResourceLocation, Part> templates = Map.of();
 
     static final Codec<PartTemplate> CODEC = RecordCodecBuilder.create(instance -> instance.group(

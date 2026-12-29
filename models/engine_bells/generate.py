@@ -293,6 +293,35 @@ def pressure_fed(engine):
     return mesh
 
 
+def landing_thruster(engine):
+    mesh = Mesh(.5, .5)
+    # The north face sits flush against the hull. Twin braces carry the injector
+    # clear of the backplate, leaving the bell and the plume below it unobstructed.
+    mesh.box((.18, .21, 0), (.82, .83, .068), "frame")
+    mesh.box((.24, .27, .068), (.76, .77, .106), "quilt")
+    mesh.box((.30, .625, .106), (.70, .714, .51), "steel")
+    for sign in (-1, 1):
+        x = .5 + sign * .24
+        mesh.box((x - .035, .25, .08), (x + .035, .79, .133), "brass")
+        mesh.pipe(((x, .31, .108), (.5 + sign * .133, .642, .503)), .031, "alloy")
+        mesh.pipe(((x, .739, .111), (x, .779, .373), (.5 + sign * .173, .776, .49),
+                   (.5 + sign * .094, .71, .51)), .027, "copper")
+
+    shell = tuple((t, ridge, "copper" if material == "rim" else "graphite")
+                  for t, ridge, material in COMPACT_SHELL)
+    bore, throat, wall_ratio = engine.diameter / 2, .061, .031
+    add_bell(mesh, engine.length, bore, throat, engine.angle, shell=shell, compact=True, wall_ratio=wall_ratio)
+    # The bell already caps the throat. Join its outer ring without adding a second cap.
+    neck = throat + bore * wall_ratio
+    slope = (neck - .091) / (.609 - engine.length)
+    mesh.join(mesh.ring(.609, .091, slope, 0, 24), mesh.ring(engine.length, neck, slope, 1, 24), "copper")
+    mesh.cylinder(.65, .58, .129, 16, "manifold")
+    mesh.cylinder(.724, .646, .174, 16, "steel")
+    mesh.cylinder(.766, .723, .12, 16, "frost")
+    mesh.cylinder(.79, .762, .076, 12, "brass")
+    return mesh
+
+
 def gas_generator(engine):
     width, height, depth = engine.size
     diameter, length = engine.diameter, engine.length
@@ -581,6 +610,7 @@ def generate():
 
     engines = (
         (EngineModel("small_engine", (1, 1, 1), .8, .53, 45), pressure_fed),
+        (EngineModel("landing_thruster", (1, 1, 1), .5, .445, 36), landing_thruster),
         (EngineModel("sea_level_engine", (1, 2, 1), .85, 1.05, 30), gas_generator),
         (EngineModel("medium_engine", (2, 3, 2), 1.8, 2.05, 30), manifold_engine),
         (EngineModel("vacuum_engine", (3, 6, 3), 2.8, 4.55, 30), expander_engine),
@@ -589,7 +619,7 @@ def generate():
     for engine, build in engines:
         name = engine.name
         count, baked = build(engine).write(models / "engine_bells" / (name + ".obj"), engine.size)
-        assert count <= (800 if name == "small_engine" else 3000), (name, count)
+        assert count <= (800 if engine.size == (1, 1, 1) else 3000), (name, count)
         write_model(f"part/{name}", f"part/engine_bells/{name}")
         print(f"{name}: {count} positions, {baked} baked vertices, outlet {engine.diameter:.5f}, "
               f"length/diameter {engine.length / engine.diameter:.3f}")

@@ -1,0 +1,10 @@
+{
+  "type": "blockspaceprogram:part_template",
+  "category": "equipment",
+  "template": "blockspaceprogram:landing_thruster",
+  "ingredients": [
+    {"item": "minecraft:blast_furnace"},
+    {"item": "minecraft:copper_ingot"},
+    {"item": "minecraft:iron_nugget"}
+  ]
+}

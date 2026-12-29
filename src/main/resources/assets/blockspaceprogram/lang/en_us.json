@@ -922,6 +922,7 @@
   "assembly.blockspaceprogram.hull_chamber_square_2": "Use four matching chambers behind the 2×2 nozzle.",
   "assembly.blockspaceprogram.hull_chamber_square_3": "Use one centered chamber or nine matching chambers behind the 3×3 nozzle.",
   "part_template.blockspaceprogram.small_engine": "Small Engine",
+  "part_template.blockspaceprogram.landing_thruster": "Radial Landing Thruster",
   "part_template.blockspaceprogram.sea_level_engine": "Sea Level Engine",
   "part_template.blockspaceprogram.medium_engine": "Medium Engine",
   "part_template.blockspaceprogram.vacuum_engine": "Vacuum Engine",

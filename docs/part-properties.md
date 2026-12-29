@@ -72,7 +72,7 @@
 | 燃烧室 `combustion_chamber`、喷管段 `nozzle_segment`、四向 RCS `rcs_quad`、降落伞 `parachute` | 6 m/s |
 | 指令舱座椅 `command_seat`、无人控制核心 `probe_core` | 7 m/s |
 | 着陆支架 `landing_leg` | 10 m/s |
-| 五种内置成品发动机模板、核电池 `radioisotope_generator` | 8 m/s |
+| 六款内置化学成品发动机、核电池 `radioisotope_generator` | 8 m/s |
 | 原版方块及其他未配置的方块 | 6 m/s |
 
 ## 外壳材料
