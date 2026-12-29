@@ -6,7 +6,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Build a lid on a powered ship with a seat. Bring a $(l:atlas/assembly_table)table$(/l), $(l:atlas/hinge)hinge$(/l), lid block and $(l:atlas/ship_blueprint)blueprint$(/l). Motion requires Sable.$(br2)Learn to open and reset it, then try an $(l:mission_joints#arm)arm$(/l) or $(l:mission_joints#slide)sliding door$(/l)."
+      "text": "Build a lid on a powered ship with a seat. Bring a $(l:atlas/assembly_table)table$(/l), $(l:atlas/hinge)hinge$(/l), lid block and $(l:atlas/ship_blueprint)blueprint$(/l).$(br2)Learn to open and reset it, then try an $(l:mission_joints#arm)arm$(/l) or $(l:mission_joints#slide)sliding door$(/l)."
     },
     {
       "type": "patchouli:text",

@@ -26,13 +26,15 @@ BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753
 
 使用 Minecraft Java 版 1.21.1 和 NeoForge 21.1.267 或更新的 21.1.x 版本。在 Modrinth 项目页下载 JAR，放入客户端与专用服的 `mods/` 目录。 [Modrinth 项目页](https://modrinth.com/mod/blockspaceprogram)
 
-飞行需要两侧安装 Sable 2.0.6。未安装 Sable 时，发射台生成静态飞船。Patchouli 提供中英文[游戏内新手手册](wiki/安装.md#游戏内新手手册)。从首页可直接打开「第一枚火箭」「方块与物品图鉴」和「卡在哪一步？」。可选的 Applied Energistics 2（AE2）能给喷气背包充电，也能通过 ME 线缆给[地面供电口](docs/flight.md#地面充电)供电。CC:Tweaked 提供飞控终端脚本接口，FTB Teams 提供队伍设施等级，Iris 提供客户端光影兼容。客户端可加装 Distant Horizons 3.3.3，升空时远景逐渐融入星球球面。 [安装与依赖](docs/modrinth.md) · [Sable 2.0.6](https://modrinth.com/mod/sable/version/fg9dTRz9) · [Distant Horizons 联动](docs/sky.md#distant-horizons) · [优化模组兼容性实测](docs/evidence/issue-478/README.md)
+本分支构建的 JAR 已内置 Sable 2.0.6，客户端和专用服都无需另装。升级到内置版时，请移走 `mods/` 中单独安装的 Sable，避免版本冲突。0.5.0 首发版及更早版本请按对应的[发布说明](https://github.com/jxt159753/BlockSpaceProgram/releases)安装依赖。
+
+Patchouli 提供中英文[游戏内新手手册](wiki/安装.md#游戏内新手手册)。从首页可直接打开「第一枚火箭」「方块与物品图鉴」和「卡在哪一步？」。可选的 Applied Energistics 2（AE2）能给喷气背包充电，也能通过 ME 线缆给[地面供电口](docs/flight.md#地面充电)供电。CC:Tweaked 提供飞控终端脚本接口，FTB Teams 提供队伍设施等级，Iris 提供客户端光影兼容。客户端可加装 Distant Horizons 3.3.3，升空时远景逐渐融入星球球面。 [安装与依赖](docs/modrinth.md) · [Sable 2.0.6](https://modrinth.com/mod/sable/version/fg9dTRz9) · [Distant Horizons 联动](docs/sky.md#distant-horizons) · [优化模组兼容性实测](docs/evidence/issue-478/README.md)
 
 使用游戏内命令和维护发布时可查阅相应文档。 [命令与权限](docs/commands.md) · [发布清单](docs/release.md) · [0.5.0 机构、一级复用与空间站联飞记录](docs/evidence/issue-668/README.md)
 
 ## 构建
 
-安装 64 位 JDK 21，然后在项目根目录执行以下命令。首次构建会下载 Gradle、NeoForge、Minecraft、Sable、AE2 API、CC:Tweaked、FTB Teams、Exotic Worlds 和 Distant Horizons API 的编译依赖。
+安装 64 位 JDK 21，然后在项目根目录执行以下命令。首次构建会下载 Gradle、NeoForge、Minecraft、Sable、AE2 API、CC:Tweaked、FTB Teams、Exotic Worlds 和 Distant Horizons API 等依赖。Gradle 自动加载 Sable，无需复制到 `runs/`。
 
 ```sh
 ./gradlew build
@@ -88,4 +90,6 @@ Mod ID 为 `blockspaceprogram`，Java 包名为 `io.github.jxt159753.blockspacep
 
 0.2.0 及更早的版本，以及改用新许可证之前的提交，仍可按 MIT 许可证使用。已经按 MIT 取得的权利不受影响。 [0.2.0 的许可证](https://github.com/jxt159753/BlockSpaceProgram/blob/v0.2.0/LICENSE)
 
-NeoForge MDK 的模板文件保留其 MIT 许可证声明。模板合成、蓝图编辑和静态放置需要 Minecraft 和 NeoForge。驾驶飞船需要在服务端和客户端安装可选依赖 Sable 2.0.6。整合包内其他模组的许可证在整合包仓库记录。复制其他模组的代码前，需确认其许可证允许以 PolyForm Perimeter 1.0.1 再授权。 [MDK 许可证](TEMPLATE_LICENSE.txt) · [Sable 2.0.6](https://modrinth.com/mod/sable/version/fg9dTRz9)
+本模组通过 NeoForge Jar-in-Jar 原样分发 RyanHCode 的 Sable 2.0.6。再分发须保留许可条款或链接及原有的 `Required Notice`，用途不得与 Sable 或许可方及其关联方使用 Sable 提供的产品竞争。Sable 自带的库保留各自的许可证。 [随包声明和源码下载](licenses/Sable-NOTICES.txt) · [PolyForm Shield 1.0.0](https://polyformproject.org/licenses/shield/1.0.0)
+
+NeoForge MDK 的模板文件保留其 MIT 许可证声明。整合包内其他模组的许可证在整合包仓库记录。复制其他模组的代码前，需确认其许可证允许以 PolyForm Perimeter 1.0.1 再授权。 [MDK 许可证](TEMPLATE_LICENSE.txt) · [Sable 2.0.6](https://modrinth.com/mod/sable/version/fg9dTRz9)

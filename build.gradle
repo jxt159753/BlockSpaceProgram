@@ -1,3 +1,5 @@
+import java.security.MessageDigest
+
 plugins {
     id 'java-library'
     id 'net.neoforged.moddev' version '2.0.148'
@@ -17,14 +19,16 @@ repositories {
     maven {
         url = 'https://api.modrinth.com/maven'
         content {
-            includeModule 'maven.modrinth', 'T9PomCSv'
             includeModule 'maven.modrinth', 'CdjG7l5z'
             includeModule 'maven.modrinth', 'Xs0XTOVv'
         }
     }
     maven {
         url = 'https://maven.ryanhcode.dev/releases'
-        content { includeGroup 'dev.ryanhcode.sable-companion' }
+        content {
+            includeModule 'dev.ryanhcode.sable', 'sable-neoforge-1.21.1'
+            includeGroup 'dev.ryanhcode.sable-companion'
+        }
     }
     maven {
         url = 'https://maven.squiddev.cc'
@@ -52,7 +56,11 @@ def extractExoticWorlds = tasks.register('extractExoticWorlds', Copy) {
 }
 
 dependencies {
-    compileOnly 'maven.modrinth:T9PomCSv:fg9dTRz9' // Sable NeoForge 2.0.6
+    // Sable embeds its own libraries. Its POM also lists optional mods such as Create.
+    jarJar(implementation("dev.ryanhcode.sable:sable-neoforge-1.21.1:${sable_version}") {
+        version { strictly "[${sable_version}]" }
+        transitive = false
+    })
     compileOnly 'dev.ryanhcode.sable-companion:sable-companion-common-1.21.1:1.6.0'
     compileOnly 'org.appliedenergistics:appliedenergistics2:19.2.20:api'
     compileOnly "cc.tweaked:cc-tweaked-1.21.1-forge-api:${cc_tweaked_version}"
@@ -115,6 +123,7 @@ var generateModMetadata = tasks.register('generateModMetadata', ProcessResources
     var properties = [
             minecraft_version_range: minecraft_version_range,
             neo_version            : neo_version,
+            sable_version          : sable_version,
             cc_tweaked_version     : cc_tweaked_version,
             loader_version_range   : loader_version_range,
             mod_id                 : mod_id,
@@ -143,6 +152,47 @@ tasks.withType(JavaCompile).configureEach {
 
 tasks.named('jar', Jar) {
     from 'LICENSE', 'TEMPLATE_LICENSE.txt'
+    from('licenses') { into 'META-INF/licenses' }
+    def sable = configurations.jarJar.filter { it.name.startsWith('sable-neoforge-') }
+    from({ zipTree(sable.singleFile) }) {
+        include 'LICENSE.md'
+        rename { 'Sable-LICENSE.md' }
+        into 'META-INF/licenses'
+    }
+}
+
+def checkBundledSable = tasks.register('checkBundledSable') {
+    group = 'verification'
+    description = 'Checks the Sable release and notices inside the distributable mod JAR.'
+    def archive = tasks.named('jar', Jar).flatMap { it.archiveFile }
+    def expectedVersion = sable_version
+    inputs.file(archive)
+    inputs.property('sableVersion', expectedVersion)
+    doLast {
+        new java.util.zip.ZipFile(archive.get().asFile).withCloseable { zip ->
+            def metadata = zip.getInputStream(zip.getEntry('META-INF/jarjar/metadata.json'))
+            def jars = new groovy.json.JsonSlurper().parse(metadata).jars
+            def sable = jars.find { it.identifier.group == 'dev.ryanhcode.sable' }
+            if (sable?.version?.artifactVersion != expectedVersion || sable.version.range != "[${expectedVersion}]") {
+                throw new GradleException("Expected bundled Sable [${expectedVersion}]")
+            }
+            // Modrinth fg9dTRz9. Recheck the license and nested libraries when upgrading.
+            def bytes = zip.getInputStream(zip.getEntry(sable.path)).bytes
+            def hash = MessageDigest.getInstance('SHA-512').digest(bytes).encodeHex().toString()
+            if (hash != '76d293ce751a01cb9c095a3659b0a41e03e005480bc9d76dfdc73ec7c2eabf7923740c7b077921d42616673c496cd5143569f2085ddcebe174fd91d81e2a04b8') {
+                throw new GradleException('Bundled Sable differs from the official NeoForge release')
+            }
+            for (name in ['Sable-LICENSE.md', 'Sable-NOTICES.txt', 'GPL-3.0.txt']) {
+                if (!zip.getEntry("META-INF/licenses/$name")?.size) {
+                    throw new GradleException("Missing bundled license or notice: $name")
+                }
+            }
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn checkBundledSable
 }
 
 apply from: 'gradle/check-lang.gradle'

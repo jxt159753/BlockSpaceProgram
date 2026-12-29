@@ -40,8 +40,8 @@ side = "BOTH"
 
 [[dependencies.${mod_id}]]
 modId = "sable"
-type = "optional"
-versionRange = "[2.0.6]"
+type = "required"
+versionRange = "[${sable_version}]"
 ordering = "AFTER"
 side = "BOTH"
 

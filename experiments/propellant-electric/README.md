@@ -38,7 +38,7 @@ Minecraft 1.21.1、NeoForge 21.1.267、Sable 2.0.6、Java 21。测试飞船在�
 
 ## 复测
 
-从仓库根目录运行算例，再用 `runPropellantElectric` 启动实验专用服。将 Sable 2.0.6 NeoForge JAR 放到 `runs/propellantElectric/mods/`，在同一目录准备 `eula.txt`。 [Sable 2.0.6](https://modrinth.com/mod/sable/version/fg9dTRz9)
+从仓库根目录运行算例，再用 `runPropellantElectric` 启动实验专用服。Gradle 自动加载 Sable。在 `runs/propellantElectric/` 下准备 `eula.txt`。 [Sable 2.0.6](https://modrinth.com/mod/sable/version/fg9dTRz9)
 
 ```sh
 ./gradlew test --tests '*VacuumPropulsionTest'
@@ -47,8 +47,6 @@ Minecraft 1.21.1、NeoForge 21.1.267、Sable 2.0.6、Java 21。测试飞船在�
 ```
 
 Windows PowerShell 用 `.\gradlew.bat` 替换 `./gradlew`。专用服加载完毕后，在控制台输入 `bsp_propellant_experiment`。查看 `runs/propellantElectric/logs/latest.log` 中的 `PROPELLANT SABLE` 和 `PROPELLANT ORBIT` 记录。常速试验约 2 分钟，全部断言通过时打印 `PROPELLANT PASS`。
-
-移除 Sable 后，Minecraft 1.21.1、NeoForge 21.1.267 的专用服正常启动。执行同一命令，控制台提示实验需要 Sable。
 
 ## 正式接入范围
 

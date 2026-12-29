@@ -17,8 +17,8 @@
     {
       "type": "patchouli:text",
       "anchor": "static_ship",
-      "title": "The ship stays static",
-      "text": "Assembly succeeds but the ship never flies.$(br2)Assembled ships are static when Sable is missing.$(br2)Install Sable 2.0.6 on both the client and server."
+      "title": "Still on the pad",
+      "text": "Use the hull empty-handed to board.$(br2)Check fuel. If engines are off, press $(k:key.blockspaceprogram.toggle_engines).$(br2)Hold $(k:key.blockspaceprogram.throttle_up) to throttle up."
     },
     {
       "type": "patchouli:text",

@@ -11,7 +11,7 @@
     {
       "type": "patchouli:text",
       "title": "先确认能飞",
-      "text": "客户端和服务端都要装 Sable 2.0.6 才能飞。缺少时，$(l:atlas/launch_pad)发射台$(/l)按蓝图生成的飞船会静止。$(br2)按键不一样？$(l:keybindings)按键总览$(/l)显示当前绑定。在选项的控制菜单改键。"
+      "text": "已内置 Sable 2.0.6。客户端和服务端使用同一版方块太空计划。$(br2)按键不一样？$(l:keybindings)按键总览$(/l)显示当前绑定。在选项的控制菜单改键。"
     },
     {
       "type": "patchouli:text",
@@ -41,7 +41,7 @@
     {
       "type": "patchouli:text",
       "title": "出错了？",
-      "text": "$(l:faq_build#static_ship)飞船停在原地$(/l)$(br)缺少 Sable 时只能组装静态飞船。两端都要加装。"
+      "text": "$(l:faq_build#static_ship)飞船停在原地$(/l)$(br)登船后检查燃料和发动机，再加大节流。"
     },
     {
       "type": "patchouli:text",

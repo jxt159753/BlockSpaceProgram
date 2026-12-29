@@ -173,7 +173,7 @@ jobs:
                   game_versions: ["1.21.1"],
                   loaders: ["neoforge"],
                   dependencies: [
-                    {project_id: "T9PomCSv", version_id: "fg9dTRz9", dependency_type: "optional"},
+                    {project_id: "T9PomCSv", version_id: "fg9dTRz9", dependency_type: "embedded"},
                     {project_id: "gu7yAYhd", dependency_type: "optional"},
                     {project_id: "CdjG7l5z", version_id: "J0AlHSdN", dependency_type: "optional"},
                     {project_id: "nU0bVIaL", dependency_type: "optional"}
@@ -238,7 +238,7 @@ jobs:
               changelogType: "markdown",
               gameVersions: [11779, 10150, 9638, 9639],
               relations: {projects: [
-                {slug: "sable", type: "optionalDependency"},
+                {slug: "sable", type: "embeddedLibrary"},
                 {slug: "cc-tweaked", type: "optionalDependency"},
                 {slug: "ftb-teams-forge", type: "optionalDependency"},
                 {slug: "exotic-worlds", type: "optionalDependency"},

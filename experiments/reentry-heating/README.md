@@ -69,7 +69,7 @@
 
 ## 复测
 
-实测环境使用 Java 21、Minecraft 1.21.1、NeoForge 21.1.267 和 Sable 2.0.6 专用服。`-PreentryHeatingRun=<名称>` 指定 `runs/reentryHeating/<名称>/server` 和 `client` 目录。各组用独立目录和本机端口。服务端的 `mods/` 放入 Sable 2.0.6，并在接受 Minecraft EULA 后配置超平坦世界。
+实测环境使用 Java 21、Minecraft 1.21.1、NeoForge 21.1.267 和 Sable 2.0.6 专用服。`-PreentryHeatingRun=<名称>` 指定 `runs/reentryHeating/<名称>/server` 和 `client` 目录。各组用独立目录和本机端口。Gradle 会自动加载 Sable 2.0.6。接受 Minecraft EULA 后配置超平坦世界。
 
 ```properties
 level-name=world
@@ -102,10 +102,9 @@ server-port=25737
 ```powershell
 .\gradlew.bat -PreentryHeating -PreentryHeatingRun=bench-baseline -PreentryHeatingTrial=benchmark -PreentryHeatingBaseline runReentryHeatingServer
 .\gradlew.bat -PreentryHeating -PreentryHeatingRun=bench-heating -PreentryHeatingTrial=benchmark runReentryHeatingServer
-.\gradlew.bat -PreentryHeating -PreentryHeatingRun=no-sable -PreentryHeatingTrial=no-sable runReentryHeatingServer
 ```
 
-`no-sable` 组的 `mods/` 留空。截图用 `visual` 组，专用服将返回舱保持在 Y=175 m，并向温度计算输入约 815 m/s 的来流。测试客户端安装同版本 Sable、Iris 和 Sodium。通过 `config/iris.properties` 切换 `enableShaders`，两组用同一 BSL 光影包。以下是使用本地离线测试服的启动方式。为此将 `online-mode` 和 `enforce-secure-profile` 设为 `false`。
+截图用 `visual` 组，专用服将返回舱保持在 Y=175 m，并向温度计算输入约 815 m/s 的来流。测试客户端加装 Iris 和 Sodium。通过 `config/iris.properties` 切换 `enableShaders`，两组用同一 BSL 光影包。以下是使用本地离线测试服的启动方式。为此将 `online-mode` 和 `enforce-secure-profile` 设为 `false`。
 
 ```powershell
 .\gradlew.bat -PreentryHeating -PreentryHeatingRun=iris-off -PreentryHeatingTrial=visual runReentryHeatingServer

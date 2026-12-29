@@ -7,7 +7,7 @@
 BlockSpaceProgram 是 [BlockSpaceProgram 整合包](https://github.com/jxt159753/BlockSpaceProgram-Modpack)的自制模组，整合包受《坎巴拉太空计划》启发。工业、物理、任务和地形优先交给整合包里的现有模组，本模组只补齐它们覆盖不到的部分：方块造船、飞船装配与飞行、轨道层、再入和天空渲染。 [路线图 #24](https://github.com/jxt159753/BlockSpaceProgram/issues/24)
 
 - 目标环境为 Minecraft 1.21.1、NeoForge 21.1.267、Java 21，构建用 ModDevGradle。
-- Sable 2.0.6 是可选依赖，负责近地刚体物理。不装 Sable 时模组仍须正常加载，发射台生成静态飞船。
+- Sable 2.0.6 负责近地刚体物理。客户端和专用服都通过 NeoForge Jar-in-Jar 加载随本模组分发的原版 Sable。
 - 科技树、合同和任务在整合包仓库用 KubeJS 和任务模组编写。任务模组由 jxt159753/BlockSpaceProgram-Modpack#8 决定。本模组只提供事件和数据接口。
 - 做新功能前先确认现有模组能否覆盖。能覆盖的交给整合包，不在本模组里重写。
 - 许可证为 PolyForm Perimeter 1.0.1。0.2.0 及更早的版本按 MIT 发布。
@@ -78,7 +78,7 @@ node --test src/test/js/kepler.test.mjs
 | 纯计算 | 在 `src/test` 对应包中补 JUnit 4 测试，运行 Gradle 构建 |
 | 网页轨道预览 | 运行上面的 Node.js 轨道传播测试 |
 | 游戏内行为、网络或存档 | 在专用服实测，涉及网络时核对客户端与服务端，涉及存档时完整重启服务器后再核对 |
-| Sable 联动 | 分别测试装有和未装 Sable 的专用服，确认能加载且缺少依赖时按设计退化 |
+| Sable 联动 | 在专用服的 `mods/` 中只放本模组的发行 JAR，确认内置的 Sable 及其依赖正常加载，复测受影响的飞行功能 |
 | 客户端画面 | 进游戏检查相关场景和受影响的渲染组合。只通过编译时标注「待复测」 |
 
 记录实际测试版本。目标环境为 Minecraft 1.21.1、NeoForge 21.1.267，涉及 Sable 时用 2.0.6，涉及 Create 机构时加装 Create 6.0.10。
@@ -154,16 +154,16 @@ Closes #<编号>
 
 ### 与整合包的边界
 
-- 本仓库的开发和验收不依赖整合包。只装本模组就能运行，Sable 和 Create 按需加装。验收写在这样的环境里，不写整合包实例。
+- 本仓库的开发和验收不依赖整合包。只装本模组就能运行，测试 Create 机构时再加装 Create。验收写在这样的环境里，不写整合包实例。
 - issue 的依赖只能从整合包指向本仓库。整合包 issue 可以依赖本仓库的 issue，本仓库的 issue 不依赖整合包 issue。整合包需要新接口时，在本仓库另开 issue。
 - 本模组代码引用的内容由本模组自带，例如卫星维度 `blockspaceprogram:moon`、天体参数和零件属性。整合包用同 ID 的数据包或配置覆盖默认值，例如替换卫星地形（jxt159753/BlockSpaceProgram-Modpack#2）。
 - 在整合包实例上的复测写在整合包仓库的 issue 里。
 
-### 可选依赖
+### 内置与可选依赖
 
-- Sable 类型只在专门的类中引用，例如 `SableShipFlight`、`SableShipJoints`、`ShipCollisionBody` 和 `SableShipRendering`。其他代码先用 `ModList.get().isLoaded("sable")` 判断，再调用这些类。用 `git grep -nF dev.ryanhcode.sable -- src/main/java` 核对引用点。
+- Sable 类型只在专门的类中引用，例如 `SableShipFlight`、`SableShipJoints`、`ShipCollisionBody` 和 `SableShipRendering`。Sable 是双端必需依赖。升级时核对再分发许可和通知，保留原始 JAR。用 `git grep -nF dev.ryanhcode.sable -- src/main/java` 核对引用点。
 - 注入 Sable 内部类的 mixin 用 `@Pseudo` 按类名指定目标，不引用 Sable 的类。目前只有 `HandoffPlotVisibilityMixin`，在替身期间隐藏真实船体的子层级（#326）。新增这类 mixin 前，先在 issue 中说明为什么不能用 Sable 的公开接口。
-- 其他模组的联动放在 `compat/<模组 ID>` 包中，入口同样用 `isLoaded` 守住，不拆成单独的 JAR。已接入 CC:Tweaked（#42、#44）、Iris（#51、#52）、FTB Teams（#21、#69）、Exotic Worlds（#165）、Distant Horizons（#298、#319）和 AE2（#529）。 [供电接口](docs/architecture/propulsion.md#地面供电与喷气背包充电)
+- 其他模组的联动放在 `compat/<模组 ID>` 包中，入口用 `isLoaded` 守住，不拆成单独的 JAR。已接入 CC:Tweaked（#42、#44）、Iris（#51、#52）、FTB Teams（#21、#69）、Exotic Worlds（#165）、Distant Horizons（#298、#319）和 AE2（#529）。 [供电接口](docs/architecture/propulsion.md#地面供电与喷气背包充电)
 - 包结构表中的包不能引用 `compat`。联动的实现由主类在 `isLoaded` 判断后接入。例如 `facility` 定义解析等级归属的接口，装了 FTB Teams 时，主类把它换成 `compat/ftbteams` 中的实现。
 - 母星东西环绕由 Exotic Worlds 实现，本模组不重写地形环绕、实体越缝和原版网络包的改写。`compat/exotic_worlds` 只负责本模组自己的周长、坐标比较和网络包（#165）。
 - Distant Horizons 的联动只在客户端生效（#298、#319）。`compileOnly` 引用 DH API 7.2.0（LGPL-3.0-only），API 版本不符时不启用。`client` 包定义远景接口，`compat/distanthorizons` 实现它。DH 的设置只用 API 的临时覆盖值和逐帧事件调整，不写进 DH 的配置文件，也不覆盖会写回配置文件的 `renderingEnabled()`。某一项已被其他模组覆盖时，本模组不动它。

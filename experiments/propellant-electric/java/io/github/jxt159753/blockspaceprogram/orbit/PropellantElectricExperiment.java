@@ -12,7 +12,6 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
@@ -45,8 +44,8 @@ public final class PropellantElectricExperiment {
             return 0;
         }
         var space = source.getServer().getLevel(BlockSpaceProgram.ORBITAL_SPACE);
-        if (!ModList.get().isLoaded("sable") || space == null) {
-            LOGGER.warn("PROPELLANT experiment requires Sable and the orbital dimension");
+        if (space == null) {
+            LOGGER.warn("PROPELLANT experiment requires the orbital dimension");
             return 0;
         }
         active = new PropellantElectricExperiment(space);
@@ -98,7 +97,7 @@ public final class PropellantElectricExperiment {
         private static final PropellantBurn BURN = new PropellantBurn(Engine.OFF, new Engine(20, 2_000), 300_000, true);
 
         // Use a private clock for the trial so the dedicated server can exercise warp steps without changing its world.
-        private final OrbitalSavedData data = new OrbitalSavedData(StarSystem.LEGACY);
+        private final OrbitalSavedData data = new OrbitalSavedData(StarSystem.LEGACY, OrbitalSystem.legacy());
         private final int rate;
         private Orbit orbit = new Orbit(OrbitalSystem.MOTHER_PLANET,
                 OrbitElements.fromSemiMajorAxis(120_000, 0, 0, 0, 0, 0, 0));

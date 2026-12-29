@@ -11,7 +11,7 @@
 
 ## 启动与复测
 
-环境为 Minecraft 1.21.1、NeoForge 21.1.267、Java 21 和 Sable 2.0.6。分别把 Sable 放到 `runs/fuelTransfer/server/mods/` 和各客户端运行目录的 `mods/`。用全新的超平坦世界运行复测。
+环境为 Minecraft 1.21.1、NeoForge 21.1.267、Java 21 和 Sable 2.0.6。Gradle 自动加载 Sable。用全新的超平坦世界运行复测。
 
 ```powershell
 .\gradlew.bat --offline build

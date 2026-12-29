@@ -90,7 +90,7 @@ JFR 每 5 ms 采样。探针记录完整的 `MinecraftServer.tickServer` 耗时�
 ./gradlew -PhighAltitudeChunks build
 ```
 
-在 Minecraft 1.21.1、NeoForge 21.1.267 专用服及客户端安装 `build/libs/blockspaceprogram-0.3.0-high-altitude-chunks.jar` 和 Sable 2.0.6。专用服用视距 12、模拟距离 5。每轮用种子 67 建立新存档。专用服的 `config/blockspaceprogram-high-altitude-chunks.toml` 中默认启用原型。对照组在启动前把下面的值设为 `false`。
+在 Minecraft 1.21.1、NeoForge 21.1.267 专用服及客户端安装 `build/libs/` 下本次生成的 `*-high-altitude-chunks.jar`。当前构建已内置 Sable 2.0.6。专用服用视距 12、模拟距离 5。每轮用种子 67 建立新存档。专用服的 `config/blockspaceprogram-high-altitude-chunks.toml` 中默认启用原型。对照组在启动前把下面的值设为 `false`。
 
 ```toml
 [flight]
@@ -99,7 +99,7 @@ defer_high_altitude_chunks = true
 
 从 #407 的固定提交取出两座发射台结构，作为数据包装进各测试存档。大船需要装配台设施等级 2。升空按 #407 的顺序操作。高空对照在登上大船后把飞船移到 `(10, 5933, 0)`，赋予初速度 `(125, 85, 4)` m/s。 [样船与发射流程](https://github.com/jxt159753/BlockSpaceProgram/blob/15efc31e159195861a9c4175d00a43a0136631fe/experiments/ascent-hitches/README.md) · [冷航线采集方法](https://github.com/jxt159753/BlockSpaceProgram/blob/640262a695c53ba15cbfe136ea261a0ad3b6ad7a/experiments/ship-batch-build/evidence/cold-handoff/README.md)
 
-在带 X 显示的 Linux 上，可以用探针重放专用服实验。先在干净工作树恢复探针和样船。 [采集补丁](evidence/probe.patch)
+以下探针固定使用 0.3.0 的文件名和独立的 Sable JAR。仅在包含采集补丁的原实验提交 `2ee51908` 上用带 X 显示的 Linux 重放旧实验。先在干净工作树恢复探针和样船。 [采集补丁](evidence/probe.patch)
 
 ```sh
 git apply experiments/high-altitude-chunks/evidence/probe.patch

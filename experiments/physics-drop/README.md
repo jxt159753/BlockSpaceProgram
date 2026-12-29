@@ -47,7 +47,7 @@ Windows 11，Intel Core Ultra 9 275HX，Microsoft OpenJDK 21.0.11，Minecraft 1.
 
 ## 复测落体实验
 
-1. 将两个官方 JAR 放入 `runs/physicsDrop/mods/`，保留原文件名。实验源码仅通过 `-PphysicsDrop` 加载。[Sable 2.0.6](https://modrinth.com/mod/sable/version/fg9dTRz9) · [spark 1.10.124](https://modrinth.com/mod/spark/version/v5qtqRQi)
+1. Gradle 自动加载 Sable。将 spark 的官方 JAR 放入 `runs/physicsDrop/mods/`，保留原文件名。实验源码仅通过 `-PphysicsDrop` 加载。[Sable 2.0.6](https://modrinth.com/mod/sable/version/fg9dTRz9) · [spark 1.10.124](https://modrinth.com/mod/spark/version/v5qtqRQi)
 2. 首次启动前，在 `runs/physicsDrop/server.properties` 填入以下配置。执行 `./gradlew -PphysicsDrop runPhysicsDrop --console=plain`，Windows 使用 `.\gradlew.bat`。
 
 ```properties

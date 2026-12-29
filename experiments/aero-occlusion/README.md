@@ -89,7 +89,7 @@
 .\gradlew.bat -PaeroOcclusion test --tests '*AeroProjectionTest'
 ```
 
-为 `candidate` 和 `baseline` 分别创建 `runs/aeroOcclusion/<名称>/server/`。把 Sable 2.0.6 放入各自的 `server/mods/` 和 `client/mods/`。本机专用服接受 Minecraft EULA 后，使用以下 `server.properties` 设置。对照组换一个本机端口。
+为 `candidate` 和 `baseline` 分别创建 `runs/aeroOcclusion/<名称>/server/`。Gradle 会自动加载 Sable 2.0.6。本机专用服接受 Minecraft EULA 后，使用以下 `server.properties` 设置。对照组换一个本机端口。
 
 ```properties
 level-name=world
@@ -119,9 +119,3 @@ server-port=25835
 对照组使用 `-PaeroOcclusionRun=baseline -PaeroOcclusionBaseline`，客户端连接对照服端口。服务端就绪 80 刻后开始布置、飞行、分级和性能测试。客户端连接可用于观察。结果写入每个服务端的 `logs/latest.log`，以 `AERO` 开头。试验结束后服务端关闭。
 
 `AERO IMPACT` 记录近地速度突变前后的空速，`AERO TOUCH` 确认收到了 Sable 的方块接触回调。`AERO INCOMPLETE contact verification` 表示至少一个返回舱缺少接触证据。 [实现验收 #144](https://github.com/jxt159753/BlockSpaceProgram/issues/144)
-
-无 Sable 复测使用同样的超平坦设置，在 `runs/aeroOcclusion/no-sable/server/mods/` 留空。执行以下命令检查静态飞船。
-
-```powershell
-.\gradlew.bat -PaeroOcclusion -PaeroOcclusionRun=no-sable -PaeroOcclusionVerify -PaeroOcclusionNoSable runAeroOcclusionServer
-```

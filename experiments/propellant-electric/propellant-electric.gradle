@@ -24,4 +24,4 @@ dependencies {
     testImplementation sourceSets.propellantElectric.output
 }
 
-configurations.propellantElectricCompileOnly.extendsFrom(configurations.compileOnly)
+configurations.propellantElectricCompileOnly.extendsFrom(configurations.compileOnly, configurations.implementation)

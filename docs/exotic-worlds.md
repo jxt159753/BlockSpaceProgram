@@ -1,6 +1,6 @@
 # 母星东西环绕
 
-在 Minecraft 1.21.1、NeoForge 21.1.267 上安装 Exotic Worlds `1.4.6+mc1.21.1`。专用服及所有客户端使用同一版本。驾驶飞船需要 Sable 2.0.6。已有存档不能转换成环绕世界。 [Exotic Worlds 1.4.6 下载](https://modrinth.com/mod/exotic-worlds/version/J0AlHSdN) · [飞船驾驶](flight.md)
+在 Minecraft 1.21.1、NeoForge 21.1.267 上安装 Exotic Worlds `1.4.6+mc1.21.1`。专用服及所有客户端使用同一版本。已有存档不能转换成环绕世界。 [Exotic Worlds 1.4.6 下载](https://modrinth.com/mod/exotic-worlds/version/J0AlHSdN) · [飞船驾驶](flight.md)
 
 ## 新建存档
 

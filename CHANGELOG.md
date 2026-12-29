@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### English
+
+- BlockSpaceProgram now includes Sable 2.0.6. Install the same JAR on both sides. Remove standalone Sable JARs when upgrading. [Third-party notices and sources](https://github.com/jxt159753/BlockSpaceProgram/blob/main/licenses/Sable-NOTICES.txt)
+
+### 简体中文
+
+- 已内置 Sable 2.0.6。客户端和专用服安装同一版 BlockSpaceProgram 即可飞行。升级时请移走独立的 Sable JAR。 [随包声明和源码下载](https://github.com/jxt159753/BlockSpaceProgram/blob/main/licenses/Sable-NOTICES.txt)
+
 ## 0.5.0
 
 ### English

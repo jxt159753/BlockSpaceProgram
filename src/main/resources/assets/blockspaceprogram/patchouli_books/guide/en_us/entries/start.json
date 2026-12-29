@@ -11,7 +11,7 @@
     {
       "type": "patchouli:text",
       "title": "Check before flying",
-      "text": "Install Sable 2.0.6 on client and server for flight. Without it, a $(l:atlas/launch_pad)pad$(/l) builds static ships from blueprints.$(br2)Different keys? $(l:keybindings)Controls$(/l) shows your bindings. Change them in the Controls menu."
+      "text": "Sable 2.0.6 is included. Use the same BlockSpaceProgram version on both sides.$(br2)Different keys? $(l:keybindings)Controls$(/l) shows your bindings. Change them in the Controls menu."
     },
     {
       "type": "patchouli:text",
@@ -41,7 +41,7 @@
     {
       "type": "patchouli:text",
       "title": "Stuck?",
-      "text": "$(l:faq_build#static_ship)The ship stays static$(/l)$(br)Without Sable the assembled ship is static. Install Sable on both ends."
+      "text": "$(l:faq_build#static_ship)Still on the pad$(/l)$(br)Board, check fuel and engines, then raise the throttle."
     },
     {
       "type": "patchouli:text",

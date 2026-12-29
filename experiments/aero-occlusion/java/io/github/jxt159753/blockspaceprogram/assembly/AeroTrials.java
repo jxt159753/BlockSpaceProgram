@@ -15,7 +15,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -29,7 +28,6 @@ public final class AeroTrials {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final boolean VERIFY = Boolean.getBoolean("bsp.aeroOcclusion.verify");
     private static final boolean BASELINE = Boolean.getBoolean("bsp.aeroOcclusion.baseline");
-    private static final boolean EXPECT_SABLE = Boolean.getBoolean("bsp.aeroOcclusion.expectSable");
     private static final double SEA_LEVEL = 63;
     private static final int[] TRACE_HEIGHTS = {4_000, 3_000, 2_000, 1_000, 500, 100};
     private static final int MAX_FLIGHT_TICKS = 3_600;
@@ -61,17 +59,9 @@ public final class AeroTrials {
                 if (++readyTicks < 80) {
                     return;
                 }
-                boolean sable = ModList.get().isLoaded("sable");
-                require(sable == EXPECT_SABLE, "Unexpected Sable installation");
                 var level = server.overworld();
                 require(level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, 0, 0) == SEA_LEVEL,
                         "Fixture world needs flat ground at Y=63");
-                if (!sable) {
-                    var ship = spawn(level, AeroTrialDesigns.rocket(), new Vec3(0, 66, 0));
-                    require(ship.flightControl() == null, "Expected a static ship without Sable");
-                    finish(level, "AERO PASS static flight without Sable");
-                    return;
-                }
                 LOGGER.info("AERO START baseline={} clientCount={} torqueMultiplier={}", BASELINE, server.getPlayerCount(),
                         ShipServerConfig.AERO_TORQUE_MULTIPLIER.get());
                 server.tickRateManager().requestGameToSprint(MAX_FLIGHT_TICKS + 1_200);

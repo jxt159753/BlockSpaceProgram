@@ -19,7 +19,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.joml.Quaterniond;
@@ -69,9 +68,8 @@ public final class ReentryTrials {
             if (ticks == 0) {
                 require(level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, 0, 0) == SEA_LEVEL,
                         "Fixture world needs flat ground at Y=63");
-                require(ModList.get().isLoaded("sable") != MODE.equals("no-sable"), "Unexpected Sable installation");
                 LOGGER.info("REENTRY START trial={} heat={}", MODE, ReentryHeating.ENABLED);
-                if (!MODE.equals("visual") && !MODE.equals("no-sable")) {
+                if (!MODE.equals("visual")) {
                     server.tickRateManager().requestGameToSprint(MAX_TICKS);
                 }
             }
@@ -79,7 +77,6 @@ public final class ReentryTrials {
                 case "trajectories" -> trajectories(level);
                 case "benchmark" -> benchmark(level, elapsed);
                 case "visual" -> visual(level);
-                case "no-sable" -> staticShip(level);
                 default -> throw new IllegalArgumentException("Unknown reentry trial: " + MODE);
             };
             ticks++;
@@ -176,14 +173,6 @@ public final class ReentryTrials {
 
     static Vec3 visualAirVelocity(AssembledShipEntity ship) {
         return ship == visualShip ? VISUAL_AIR_VELOCITY : null;
-    }
-
-    private static boolean staticShip(ServerLevel level) {
-        var ship = spawn(level, capsule(true, false), new Vec3(0, 100, 0));
-        require(!ship.isFlyingShip() && ship.flightControl() == null, "Expected a static capsule without Sable");
-        ship.discard();
-        LOGGER.info("REENTRY STATIC PASS without Sable");
-        return true;
     }
 
     private static ShipDesign capsule(boolean shield, boolean wood) {

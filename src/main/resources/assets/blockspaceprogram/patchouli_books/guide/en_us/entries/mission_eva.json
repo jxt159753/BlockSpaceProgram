@@ -22,7 +22,7 @@
       "type": "patchouli:text",
       "anchor": "repair",
       "title": "Add a block",
-      "text": "With Sable, owners, teammates and admins can edit in the local physics area in orbit or after landing and stopping.$(br2)Turn off engines. Wait for rotation below 0.05 rad/s, joints at rest and docking capture to end."
+      "text": "Owners, teammates and admins can edit in the local physics area in orbit or after landing and stopping.$(br2)Turn off engines. Wait for rotation below 0.05 rad/s, joints at rest and docking capture to end."
     },
     {
       "type": "patchouli:text",

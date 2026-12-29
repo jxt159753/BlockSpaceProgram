@@ -4,7 +4,7 @@
 
 ## 复测步骤
 
-1. 使用 Java 21。运行 `./gradlew -PascentHitches prepareAscentHitchesClientRun`。在 `runs/ascentHitches/vanilla/mods/` 放入 NeoForge 版 Sable 2.0.6。
+1. 使用 Java 21。运行 `./gradlew -PascentHitches prepareAscentHitchesClientRun`。Gradle 自动加载 Sable 2.0.6。
 2. 运行 `./gradlew -PascentHitches runAscentHitchesClient`，新建开启指令的默认地形单人世界，视距设为 12，模拟距离设为 5。用 `-PascentHeap=6G` 指定堆上限，默认也是 6 GiB。记下世界种子、分辨率、帧率上限、Java 版本、CPU、GPU 和内存。
 3. 在发射台造好样船并登船。点火前运行 `/bsp_ascent_capture start before-vanilla-small-1`，关闭聊天后起飞。通过大气层和上升交接线，进入轨道空间后关机滑行 60 秒。运行 `/bsp_ascent_capture stop`，等待日志出现 `Ascent trace saved to`。每次飞行用不同的记录名。
 4. 退出游戏，保存本次 `ascent.jfr`。复测光影时加 `-PascentProfile=iris`，在相应的运行目录安装 Sodium 0.8.13 和 Iris 1.8.14-beta.1，启用 Complementary Reimagined r5.5.1，视距设为 32。修改前后保持相同的场景、设置和采集参数。
