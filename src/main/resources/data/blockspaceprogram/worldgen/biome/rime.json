@@ -9,7 +9,7 @@
     "water_fog_color": 329011
   },
   "carvers": {},
-  "features": [],
+  "features": [[], [], [], [], ["blockspaceprogram:rime_drifts"]],
   "spawners": {},
   "spawn_costs": {}
 }

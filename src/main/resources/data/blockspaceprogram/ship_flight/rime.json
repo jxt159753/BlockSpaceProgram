@@ -10,6 +10,8 @@
     "descent_altitude": 3300
   },
   "appearance": {
+    "surface_map": { "blend_start": 1200, "blend_end": 8500 },
+    "surface_detail_strength": 0.28,
     "cloud_opacity": 0.04,
     "water_glint_strength": 0,
     "moon_surface": {

@@ -1,0 +1,6 @@
+{
+  "type": "minecraft:noise",
+  "noise": "minecraft:surface",
+  "xz_scale": 0.54,
+  "y_scale": 0
+}

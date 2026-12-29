@@ -6,7 +6,7 @@
 
 ## 霜棱和烁岩
 
-两颗行星均绕恒星公转。三个间距档位使用相同的半长轴。偏心率、倾角与相位按存档的轨道形状和种子生成。各自的维度、维度类型和生物群系使用天体 ID。零海拔为 Y=63。 [地表与大气](sky.md) · [行星 #664](https://github.com/jxt159753/BlockSpaceProgram/issues/664)
+两颗行星均绕恒星公转。三个间距档位使用相同的半长轴。偏心率、倾角与相位按存档的轨道形状和种子生成。各自的维度、维度类型和基础生物群系沿用天体 ID。零海拔为 Y=63。 [地表与大气](sky.md) · [行星 #664](https://github.com/jxt159753/BlockSpaceProgram/issues/664)
 
 | 参数 | 霜棱 Rime | 烁岩 Cinder |
 | --- | ---: | ---: |
@@ -21,7 +21,21 @@
 | 惯性自转周期 | 1,800 s | 2,100 s |
 | 东西宽度 | 201,056 格 | 282,736 格 |
 
-霜棱有雪盖、蓝冰山和深色低地。烁岩有红黄分层的台地与熔岩湖。本体不在这两颗行星上生成矿石。整合包可分别按生物群系标签 `#blockspaceprogram:bodies/rime` 和 `#blockspaceprogram:bodies/cinder` 放置矿物。
+### 地形与生物群系
+
+每颗行星有五种生物群系。维度的 `multi_noise` 生物群系源和地形高度共用两个采样值。`continentalness` 决定大片区域的地貌，`erosion` 决定冰川或裂谷从哪里穿过。谷地能横穿不同高度的山地和台地。下表省略了 `blockspaceprogram:` 前缀。
+
+| 霜棱 | 地表 | 烁岩 | 地表 |
+| --- | --- | --- | --- |
+| 霜棱雪原 `rime` | 积雪覆盖缓坡，散布雪堆 | 烁岩台地 `cinder` | 台阶状岩壁露出红黄岩层，台面散落碎石 |
+| 冰川谷地 `rime_glacier` | 蓝冰谷底有狭长的冰裂缝 | 熔岩裂谷 `cinder_rift` | 熔岩沿谷底流过玄武岩壁 |
+| 暗色冰碛地 `rime_moraine` | 暗色裸岩与凝灰岩块交错 | 玄武岩荒原 `cinder_basalt` | 玄武岩柱之间可见熔岩和岩浆块 |
+| 冰塔林 `rime_seracs` | 冰刺成群分布在雪坡上 | 熔岩盆地 `cinder_basin` | 成片的熔岩湖，岸边有玄武岩柱 |
+| 霜刃山脉 `rime_peaks` | 冰雪覆盖峰顶，陡壁露出深色岩石 | 火山口高地 `cinder_caldera` | 山脊围绕下陷的火山口，局部露出熔岩 |
+
+[霜刃山脉](evidence/planet-terrain/rime-peaks.webp) · [冰塔林](evidence/planet-terrain/rime-seracs.webp) · [烁岩台地](evidence/planet-terrain/cinder-mesa.webp) · [熔岩裂谷与玄武岩岸](evidence/planet-terrain/cinder-rift.webp)
+
+本体不在这两颗行星上生成矿石。整合包可用 `#blockspaceprogram:bodies/rime` 和 `#blockspaceprogram:bodies/cinder` 覆盖各自的全部生物群系。旧存档已生成的区块保留原貌，新旧区块相接处可能出现高度差。
 
 ### 参考飞船
 
