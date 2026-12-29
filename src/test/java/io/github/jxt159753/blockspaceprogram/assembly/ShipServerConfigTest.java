@@ -53,6 +53,20 @@ public class ShipServerConfigTest {
     }
 
     @Test
+    public void recoveryAndFinTuningApplyToExistingServerConfigs() {
+        var config = CommentedConfig.inMemory();
+        ShipServerConfig.SPEC.correct(config);
+        assertEquals(4_000.0, config.get("aerodynamics.grid_fin_reference_mass"), 0);
+        assertEquals(4.0, config.get("aerodynamics.grid_fin_max_control_multiplier"), 0);
+        assertEquals(2.5, config.get("recovery.coast_lookahead_seconds"), 0);
+        assertEquals(1.0, config.get("recovery.turn_seconds"), 0);
+        config.set("aerodynamics.grid_fin_max_control_multiplier", 1.0);
+        config.set("recovery.coast_lookahead_seconds", 0.0);
+        config.set("recovery.turn_seconds", 0.0);
+        assertTrue(ShipServerConfig.SPEC.isCorrect(config));
+    }
+
+    @Test
     public void fillsMissingStarSystemSettings() {
         var config = CommentedConfig.inMemory();
         var starSystem = config.createSubConfig();

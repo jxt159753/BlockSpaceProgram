@@ -4,6 +4,7 @@ import com.mojang.serialization.JsonOps;
 import io.github.jxt159753.blockspaceprogram.part.GridFinBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartSummary;
 import java.util.BitSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.SharedConstants;
@@ -144,6 +145,34 @@ public class ShipGridFinsTest {
     }
 
     @Test
+    public void heavyStageGetsMorePitchTorqueThroughTheAllocatorWithoutChangingDrag() {
+        var blocks = new HashMap<BlockPos, BlockState>();
+        for (var facing : Direction.Plane.HORIZONTAL) {
+            blocks.put(BlockPos.ZERO.relative(facing, 3), fin.setValue(BlockStateProperties.HORIZONTAL_FACING, facing));
+        }
+        var hull = HullRegion.capture(blocks, BlockPos.ZERO);
+        var design = new ShipDesign(List.of(ShipDesign.Node.hull(hull, BlockPos.ZERO)), List.of(), 1);
+        var fins = new ShipGridFins(design, true);
+        var center = new Vector3d(0.5, -8.075, 0.5);
+        // Four open fins, 8 m above the mass center. One opposing pair can pitch the stage.
+        for (double scale : new double[]{1, GridFinAerodynamics.controlMultiplier(12_000, 4_000, 4)}) {
+            var loads = fins.step(true, false, 0.05, 1, new Quaterniond(), new Vector3d(0, -80, 0),
+                    new Vector3d(), center, new BitSet(), null, scale);
+            assertEquals(4, loads.actuators().size());
+            assertEquals(19_200, loads.drag().y(), 1e-8);
+            assertEquals(0, loads.moment().length(), 1e-8);
+            var torques = loads.actuators().stream().map(fin -> fin.torque(center)).toList();
+            var authority = new AttitudeRateController.Authority(new Matrix3d().scaling(300_000),
+                    new Quaterniond(), 0, AttitudeRateController.JetTorque.NONE, 1, torques);
+            assertEquals(0.1024 * scale, authority.axis(0, 1), 1e-9);
+            var allocated = RcsAllocator.allocate(List.of(), new Vector3d(), new Vector3d(200_000, 0, 0),
+                    0, loads.actuators(), center);
+            assertEquals(30_720 * scale, allocated.torque().x(), 0.1);
+            assertEquals(0, allocated.torque().y(), 0.1);
+        }
+    }
+
+    @Test
     public void changingTargetsMidStrokeDoesNotDesynchronizeClientAndPhysics() {
         var design = design(Direction.SOUTH);
         var flight = new ShipGridFins(design, false);
@@ -165,7 +194,7 @@ public class ShipGridFinsTest {
         var body = new JointDynamics.Body(frame, 50, new Vector3d(), new Matrix3d());
         var dynamics = new JointDynamics(List.of(body), new int[]{0});
         var result = fins.step(true, false, 0.05, 1, new Quaterniond(), new Vector3d(0, -10, 0),
-                new Vector3d(), new Vector3d(), new BitSet(), dynamics);
+                new Vector3d(), new Vector3d(), new BitSet(), dynamics, 1);
         var expected = frame.point(fins.mounts().getFirst().center(1));
         assertEquals(0, expected.distance(result.actuators().getFirst().point()), 1e-9);
         assertEquals(75 * 0.05, dynamics.load(0).linear(body).y(), 1e-9);

@@ -87,12 +87,12 @@ public final class ShipGridFins {
 
     Forces step(boolean atmosphere, boolean landed, double seconds, double density, Quaterniondc orientation,
             Vector3dc linearVelocity, Vector3dc angularVelocity, Vector3dc center, BitSet damage) {
-        return step(atmosphere, landed, seconds, density, orientation, linearVelocity, angularVelocity, center, damage, null);
+        return step(atmosphere, landed, seconds, density, orientation, linearVelocity, angularVelocity, center, damage, null, 1);
     }
 
     Forces step(boolean atmosphere, boolean landed, double seconds, double density, Quaterniondc orientation,
             Vector3dc linearVelocity, Vector3dc angularVelocity, Vector3dc center, BitSet damage,
-            @Nullable JointDynamics dynamics) {
+            @Nullable JointDynamics dynamics, double controlMultiplier) {
         if (mounts.isEmpty()) return Forces.NONE;
         deployment.step(atmosphere, linearVelocity.y(), landed, seconds);
         advance(deployed(), seconds);
@@ -116,7 +116,7 @@ public final class ShipGridFins {
             var arm = point.sub(center, new Vector3d());
             var profile = fin.performance();
             var loads = GridFinAerodynamics.loads(outward, arm, velocity, spin, density, profile.area(),
-                    profile.dragCoefficient(), profile.controlCoefficient(), progress);
+                    profile.dragCoefficient(), profile.controlCoefficient() * controlMultiplier, progress);
             // Articulated ships route passive drag to its segment as well as steering forces.
             if (dynamics != null) {
                 dynamics.load(fin.node()).add(loads.drag(), point.cross(loads.drag(), new Vector3d()), seconds);
