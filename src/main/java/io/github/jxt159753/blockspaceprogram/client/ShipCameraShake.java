@@ -5,6 +5,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.WorldWrapping;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.DoubleBinaryOperator;
 import net.minecraft.Util;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -25,12 +26,12 @@ import org.joml.Quaternionf;
 
 @EventBusSubscriber(modid = BlockSpaceProgram.MOD_ID, value = Dist.CLIENT)
 public final class ShipCameraShake {
-    private static final SimplexNoise NOISE = new SimplexNoise(RandomSource.create(617L));
+    private static final DoubleBinaryOperator NOISE = new SimplexNoise(RandomSource.create(617L))::getValue;
     private static final long START = Util.getMillis();
     private static final List<Blast> BLASTS = new ArrayList<>();
     private static ClientLevel level;
-    private static double target;
-    private static double continuousIntensity;
+    private static CameraShakeIntensity target = CameraShakeIntensity.NONE;
+    private static CameraShakeIntensity continuousIntensity = CameraShakeIntensity.NONE;
     private static long lastFrame = -1;
     private static float appliedRoll;
 
@@ -53,7 +54,7 @@ public final class ShipCameraShake {
         } else if (ModList.get().isLoaded("sable")) {
             target = nearbyEngines(game.level, SableShipCamera.worldEyePosition(game.player));
         } else {
-            target = 0;
+            target = CameraShakeIntensity.NONE;
         }
     }
 
@@ -82,7 +83,7 @@ public final class ShipCameraShake {
         return mass > 0 ? thrust.length() * throttle / mass : 0;
     }
 
-    private static double nearbyEngines(ClientLevel level, Vec3 eye) {
+    private static CameraShakeIntensity nearbyEngines(ClientLevel level, Vec3 eye) {
         var wrapping = WorldWrapping.in(level);
         double weightedThrust = 0;
         for (var entity : level.entitiesForRendering()) {
@@ -148,11 +149,7 @@ public final class ShipCameraShake {
 
         long now = Util.getMillis();
         if (lastFrame >= 0) {
-            double blend = 1 - Math.exp((lastFrame - now) / 80.0);
-            continuousIntensity += (target - continuousIntensity) * blend;
-            if (target == 0 && continuousIntensity < 0.001) {
-                continuousIntensity = 0;
-            }
+            continuousIntensity = continuousIntensity.approach(target, now - lastFrame);
         }
         lastFrame = now;
         BLASTS.removeIf(blast -> now - blast.started() >= CameraShakeIntensity.BLAST_DURATION_MILLIS);
@@ -161,11 +158,10 @@ public final class ShipCameraShake {
             double envelope = CameraShakeIntensity.blastEnvelope(now - blast.started());
             impulse = Math.max(impulse, blast.intensity() * envelope);
         }
-        double intensity = (continuousIntensity + impulse) * weight * ShipClientConfig.SHAKE_STRENGTH.getAsDouble();
-        if (intensity > 0) {
+        double degrees = continuousIntensity.roll(now - START, impulse, NOISE);
+        if (degrees != 0 && weight > 0) {
             // Roll about the viewing axis so the center ray and third-person camera position stay fixed.
-            double time = (now - START) / 95.0;
-            float roll = (float) (intensity * NOISE.getValue(time, 0));
+            float roll = (float) (degrees * weight * ShipClientConfig.SHAKE_STRENGTH.getAsDouble());
             event.setRoll(event.getRoll() + roll);
             appliedRoll = game.options.getCameraType().isMirrored() ? -roll : roll;
         }
@@ -190,8 +186,8 @@ public final class ShipCameraShake {
     }
 
     private static void reset() {
-        target = 0;
-        continuousIntensity = 0;
+        target = CameraShakeIntensity.NONE;
+        continuousIntensity = CameraShakeIntensity.NONE;
         lastFrame = -1;
         BLASTS.clear();
     }
