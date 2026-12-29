@@ -27,7 +27,7 @@
     {
       "type": "patchouli:text",
       "title": "Wait for the outline",
-      "text": "Use $(k:key.use) on an open face of one section. A gold outline means pending. Stay in reach for about 1 s. Only success spends the block.$(br2)Do not bridge sections or seal a port. Wait for confirmation before staging or docking."
+      "text": "Use $(k:key.use) on an open hull face. You can build on the new block right away. Only a successful placement spends the block.$(br2)Keep sections separate and ports clear. A gold outline means a queued edit. Stay close until it clears."
     },
     {
       "type": "patchouli:text",

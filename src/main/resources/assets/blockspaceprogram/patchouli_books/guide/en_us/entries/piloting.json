@@ -66,7 +66,7 @@
     {
       "type": "patchouli:text",
       "title": "Orbital building",
-      "text": "Owners, teammates and operators can edit a ship in local orbital physics or after landing.$(br2)Stop thrust, joint motion and soft capture. Slow rotation below 0.05 rad/s. Use a block on the hull or mine one. Gold outlines mark pending placements. Stay close until confirmed."
+      "text": "Owners, teammates and operators can edit a ship in local orbital physics or after landing.$(br2)Stop thrust, joint motion and soft capture. Slow rotation below 0.05 rad/s. Place and mine as usual. If a gold outline appears, stay close until it clears."
     },
     {
       "type": "patchouli:text",

@@ -9,11 +9,13 @@ import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Endpoint;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Link;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDesign.Node;
 import io.github.jxt159753.blockspaceprogram.part.DockingInterfaceBlock;
+import io.github.jxt159753.blockspaceprogram.part.HullBlock;
 import io.github.jxt159753.blockspaceprogram.part.JointBlock;
 import io.github.jxt159753.blockspaceprogram.part.JointPerformance;
 import io.github.jxt159753.blockspaceprogram.part.ModularEngines;
 import io.github.jxt159753.blockspaceprogram.part.NoseConeStyles;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
+import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
 import io.github.jxt159753.blockspaceprogram.part.PartType;
 import io.github.jxt159753.blockspaceprogram.part.ShellMarkerBlock;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
@@ -49,8 +51,12 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.DoublePlantBlock;
+import net.minecraft.world.level.block.GameMasterBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.dimension.DimensionType;
@@ -71,6 +77,23 @@ public final class HullAssembly {
 
     public static boolean isInteractive(BlockState state) {
         return state.is(HULL_INTERACTIVE) && !DockingInterfaceBlock.isPort(state);
+    }
+
+    public static boolean canEditBlock(BlockGetter level, BlockPos pos, BlockState state) {
+        return editMaterial(level, pos, state) == OrbitalEditRules.Failure.NONE;
+    }
+
+    static OrbitalEditRules.Failure editMaterial(BlockGetter level, BlockPos pos, BlockState state) {
+        var block = state.getBlock();
+        boolean changesSegments = cutNormal(state) != null || block instanceof JointBlock
+                || block instanceof SlideRailBlock || block instanceof DockingInterfaceBlock
+                || block instanceof PartConnectorBlock marker && marker.kind().dockable()
+                || ShellMarkerBlock.isMarker(state) || EnvelopeFairings.isBase(state);
+        boolean singleCell = !(block instanceof BedBlock || block instanceof DoorBlock || block instanceof DoublePlantBlock);
+        // A stateless renderer may be allowed on a captured hull. Live edits never add or remove block entities.
+        boolean capturable = !state.hasBlockEntity() && !(block instanceof GameMasterBlock)
+                && !isBoundary(state) && HullBlock.canCapture(level, pos, state);
+        return OrbitalEditRules.material(changesSegments, singleCell, capturable);
     }
 
     static Inspection inspect(Target target) {
