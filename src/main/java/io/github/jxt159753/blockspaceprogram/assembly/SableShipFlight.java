@@ -349,7 +349,7 @@ public final class SableShipFlight implements ShipFlightControl {
         for (var hit : hits) {
             var node = nodes.get(hit.index());
             var center = hit.impactPoint() == null ? vector(worldPoint(hit.index(), node.bounds().getCenter())) : hit.impactPoint();
-            batch.add(center, ShipExplosionBatch.strength(node.dryMass(), hit.remainingFuel()));
+            batch.add(center, ShipExplosionBatch.strength(node.dryMass(), hit.remainingFuel()), hit.groundRadius());
         }
     }
 
@@ -368,10 +368,10 @@ public final class SableShipFlight implements ShipFlightControl {
             for (var blast : entry.getValue().blasts()) {
                 var position = wrapping.fold(vec(blast.center()));
                 float density = (float) relativeDensity(level, planet, blast.center());
-                var explosion = new AssemblyNetworking.ShipExplosion(position, blast.strength(), density);
+                var explosion = new AssemblyNetworking.ShipExplosion(position, blast.effectStrength(), density);
                 AssemblyNetworking.sendShipExplosion(level, explosion, SableShipFlight::worldPosition,
                         player -> player.getRootVehicle() == source || flight != null && flight.carries(player));
-                ShipExplosions.explode(level, position, explosion.radius(), protectedBlock);
+                ShipExplosions.explode(level, position, blast.radius(), protectedBlock);
             }
         }
         flights.explosions.clear();
@@ -389,7 +389,8 @@ public final class SableShipFlight implements ShipFlightControl {
                 var physical = flight.physicalState(section);
                 if (!flight.wrenchProtected()) {
                     var localCell = cell.subtract(section.body().plotOrigin());
-                    double excess = physical.recordPartImpact(section.body().plotOrigin(), cell, point, speed);
+                    boolean terrain = otherCell != null && Sable.HELPER.getContaining(level, otherCell) == null;
+                    double excess = physical.recordPartImpact(section.body().plotOrigin(), cell, point, speed, terrain);
                     double depth = ShipImpact.penetrationDepth(excess, ShipServerConfig.IMPACT_PENETRATION_SECONDS.get());
                     if (depth > 0 && otherCell != null) {
                         var bounds = physical.impactCellBox(localCell);
@@ -1916,17 +1917,16 @@ public final class SableShipFlight implements ShipFlightControl {
             return;
         }
         var pose = motion.currentPose();
-        double excess;
         if (hit.hull() != null) {
-            excess = ShipImpact.excess(speed, hit.hull().resistance());
-            state.recordImpact(hit.hull().part(), point, excess);
+            recordHullImpact(section, pose, hit.hull(), point, normal, speed, true,
+                    ShipServerConfig.IMPACT_PENETRATION_SECONDS.get());
         } else {
             var origin = body.plotOrigin();
             var localPoint = pose.transformPositionInverse(point, new Vector3d());
-            excess = state.recordPartImpact(origin, origin.offset(hit.partCell()), localPoint, speed);
+            double excess = state.recordPartImpact(origin, origin.offset(hit.partCell()), localPoint, speed, true);
+            recordPenetration(state, pose, localPoint.sub(origin.getX(), origin.getY(), origin.getZ()), normal,
+                    ShipImpact.penetrationDepth(excess, ShipServerConfig.IMPACT_PENETRATION_SECONDS.get()));
         }
-        recordPenetration(section, pose, point, normal,
-                ShipImpact.penetrationDepth(excess, ShipServerConfig.IMPACT_PENETRATION_SECONDS.get()));
     }
 
     private void probeHullImpacts(SableShipJoints.Section section) {
@@ -2010,9 +2010,7 @@ public final class SableShipFlight implements ShipFlightControl {
                     if (other != null) {
                         speed -= other.closingSpeed(point, normal, previousPoint);
                     }
-                    double excess = ShipImpact.excess(speed, cell.resistance());
-                    state.recordImpact(cell.part(), point, excess);
-                    recordPenetration(section, pose, point, normal, ShipImpact.penetrationDepth(excess, penetrationSeconds));
+                    recordHullImpact(section, pose, cell, point, normal, speed, other == null, penetrationSeconds);
                 }
             }
         }
@@ -2028,11 +2026,31 @@ public final class SableShipFlight implements ShipFlightControl {
         return new ShipImpact.Probe(origin, rotation);
     }
 
-    private void recordPenetration(SableShipJoints.Section section, Pose3dc pose, Vector3dc point, Vector3dc normal, double depth) {
+    private void recordHullImpact(SableShipJoints.Section section, Pose3dc pose, ShipFlightState.HullImpactBox cell,
+            Vector3dc point, Vector3dc normal, double speed, boolean terrain, double penetrationSeconds) {
+        double excess = ShipImpact.excess(speed, cell.resistance());
+        if (excess <= 0) return;
+        var state = physicalState(section);
+        var localPoint = localContact(section, pose, point);
+        double depth = ShipImpact.penetrationDepth(excess, penetrationSeconds);
+        if (terrain) {
+            // A sphere that covers the entire segment already visited all penetration targets.
+            if (state.recordGroundImpact(cell.part(), point, localPoint, excess) >= depth) return;
+        } else {
+            state.recordImpact(cell.part(), point, excess);
+        }
+        recordPenetration(state, pose, localPoint, normal, depth);
+    }
+
+    private static Vector3d localContact(SableShipJoints.Section section, Pose3dc pose, Vector3dc point) {
+        var origin = section.body().plotOrigin();
+        return pose.transformPositionInverse(point, new Vector3d()).sub(origin.getX(), origin.getY(), origin.getZ());
+    }
+
+    private static void recordPenetration(ShipFlightState state, Pose3dc pose, Vector3dc localPoint, Vector3dc normal, double depth) {
         if (depth > 0) {
-            var localPoint = pose.transformPositionInverse(point, new Vector3d()).sub(vector(Vec3.atLowerCornerOf(section.body().plotOrigin())));
             var localNormal = pose.orientation().transformInverse(normal, new Vector3d());
-            physicalState(section).recordPenetration(new ShipImpact.Penetration(localPoint, localNormal, depth));
+            state.recordPenetration(new ShipImpact.Penetration(localPoint, localNormal, depth));
         }
     }
 
@@ -2069,7 +2087,7 @@ public final class SableShipFlight implements ShipFlightControl {
             if (closest != null) {
                 var normal = frame == null ? closest.normal()
                         : frame.orientation().transform(closest.normal(), new Vector3d());
-                recordPenetration(section, pose, point, normal, impact.depth());
+                recordPenetration(physicalState(section), pose, localContact(section, pose, point), normal, impact.depth());
             }
         }
         partImpacts.clear();
@@ -4202,7 +4220,7 @@ public final class SableShipFlight implements ShipFlightControl {
         // Allow the small downward velocity Sable can acquire before the restored ship is attached.
         double loadFallSpeed = restoring && angularVelocity.lengthSquared() < DISASSEMBLY_SPIN * DISASSEMBLY_SPIN
                 ? 2 * flights.baseGravity.length() * GAME_TICK_SECONDS : 0;
-        powered |= landingGear.addImpulse(body, state, center, linearVelocity, angularVelocity,
+        powered |= landingGear.addImpulse(joints.sections().getFirst(), state, center, linearVelocity, angularVelocity,
                 gravityVector, lifting, wrenchProtected(), loadFallSpeed, seconds, impulse, moment);
         if (windward != null) {
             double torqueTime = seconds * ShipServerConfig.AERO_TORQUE_MULTIPLIER.get();
@@ -4276,7 +4294,7 @@ public final class SableShipFlight implements ShipFlightControl {
             boolean powered = impulse.lengthSquared() > 0 || moment.lengthSquared() > 0;
             double fall = restoring && spin.lengthSquared() < DISASSEMBLY_SPIN * DISASSEMBLY_SPIN
                     ? 2 * flights.baseGravity.length() * GAME_TICK_SECONDS : 0;
-            powered |= section.gear().addImpulse(part, state, center, velocity, spin,
+            powered |= section.gear().addImpulse(section, state, center, velocity, spin,
                     gravity, lifting, wrenchProtected(), fall, seconds, impulse, moment);
             if (windward != null) {
                 physical.aerodynamics().addDragMoment(windward, drag, center,
@@ -4319,7 +4337,8 @@ public final class SableShipFlight implements ShipFlightControl {
         var impulse = orientation.transformInverse(acceleration.sub(flights.baseGravity)).mul(mass.getMass() * seconds);
         var angularAcceleration = ShipCarryMotion.angularAcceleration(orientation, carry.orientation, spin, seconds);
         var moment = mass.getInertiaTensor().transform(orientation.transformInverse(angularAcceleration)).mul(seconds);
-        landingGear.addImpulse(body, state, center, velocity, spin, gravity, !lowering, true, 0, seconds, impulse, moment);
+        landingGear.addImpulse(joints.sections().getFirst(), state, center, velocity, spin, gravity, !lowering, true, 0,
+                seconds, impulse, moment);
         body.pipeline().applyLinearAndAngularImpulse(subLevel, impulse, moment, true);
         restoring = false;
     }

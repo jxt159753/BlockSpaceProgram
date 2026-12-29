@@ -26,9 +26,9 @@ public class ShipExplosionBatchTest {
         var batch = new ShipExplosionBatch();
         var centers = List.of(new Vector3d(0, 0, 0), new Vector3d(0, 12, 0),
                 new Vector3d(12, 0, 0), new Vector3d(0, 0, 12));
-        centers.forEach(center -> batch.add(center, 30));
+        centers.forEach(center -> batch.add(center, 30, 0));
         for (int hit = 0; hit < 16; hit++) {
-            batch.add(new Vector3d(centers.get(hit % 4)).add(1, -1, 1), hit + 1);
+            batch.add(new Vector3d(centers.get(hit % 4)).add(1, -1, 1), hit + 1, 0);
         }
 
         var blasts = batch.blasts();
@@ -36,6 +36,20 @@ public class ShipExplosionBatchTest {
         for (int index = 0; index < 4; index++) {
             assertEquals(centers.get(index), blasts.get(index).center());
             assertEquals(58 + index * 4, blasts.get(index).strength(), 0);
+            assertEquals(blasts.get(index).strength(), blasts.get(index).effectStrength(), 0);
         }
+    }
+
+    @Test
+    public void mergedGroundImpactsUseTheLargestSpreadOnlyForTheClientEffect() {
+        var batch = new ShipExplosionBatch();
+        for (int i = 0; i < 4; i++) batch.add(new Vector3d(i * 10, 0, 0), 27, 0);
+        batch.add(new Vector3d(1, 0, 0), 18, 5.2);
+        batch.add(new Vector3d(0, 1, 0), 19, 3);
+        var blasts = batch.blasts();
+        assertEquals(4, blasts.size());
+        assertEquals(4, blasts.getFirst().radius(), 0);
+        assertEquals(9.2, Math.cbrt(blasts.getFirst().effectStrength()), 1e-6);
+        assertEquals(27, blasts.get(1).effectStrength(), 0);
     }
 }
