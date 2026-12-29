@@ -84,7 +84,7 @@ final class ShipLandingGear {
         return allFullyExtended;
     }
 
-    boolean addImpulse(ShipCollisionBody body, ShipFlightState state, Vector3dc center, Vector3dc linearVelocity,
+    boolean addImpulse(SableShipJoints.Section section, ShipFlightState state, Vector3dc center, Vector3dc linearVelocity,
             Vector3dc angularVelocity, Vector3dc gravity, boolean lifting, boolean protectFromImpact, double loadFallSpeed,
             double seconds, Vector3d impulse, Vector3d moment) {
         support.beginStep();
@@ -92,7 +92,7 @@ final class ShipLandingGear {
         if (legs.isEmpty()) {
             return false;
         }
-        var subLevel = body.subLevel();
+        var subLevel = section.body().subLevel();
         var pose = subLevel.logicalPose();
         var level = subLevel.getLevel();
         var wrapping = WorldWrapping.in(level);
@@ -115,7 +115,7 @@ final class ShipLandingGear {
             }
             working++;
             Contact contact = contact(leg, deployment, pose, level, wrapping, center, linearVelocity, angularVelocity,
-                    up, state, protectFromImpact);
+                    up, state, section, protectFromImpact);
             if (contact != null) {
                 contacts.add(contact);
             }
@@ -178,7 +178,7 @@ final class ShipLandingGear {
     @Nullable
     private static Contact contact(Leg leg, LandingLegDeployment.Pose deployment, Pose3dc pose, ServerLevel level,
             WorldWrapping.XAxis wrapping, Vector3dc center, Vector3dc linear, Vector3dc angular, Vector3dc up,
-            ShipFlightState state, boolean protectFromImpact) {
+            ShipFlightState state, SableShipJoints.Section section, boolean protectFromImpact) {
         var mount = leg.mount;
         var orientation = pose.orientation();
         var anchor = JOMLConversion.toMojang(orientation.transform(JOMLConversion.toJOML(mount.anchor()).sub(center))
@@ -196,7 +196,12 @@ final class ShipLandingGear {
         var velocity = angular.cross(arm, new Vector3d()).add(linear);
         double excess = wasTouching ? 0 : LandingSuspension.touchdownExcess(velocity, normal, mount.maxTouchdownSpeed());
         if (excess > 0 && !protectFromImpact) {
-            state.recordImpact(mount.node(), JOMLConversion.toJOML(hit.getLocation()), excess);
+            var localPoint = orientation.transformInverse(arm, new Vector3d()).add(center);
+            // Deployment uses whole-ship indices. The foot and the impact boxes share the moving section's frame.
+            var members = section.members();
+            var physical = members.isEmpty() ? state : section.state();
+            int part = members.isEmpty() ? mount.node() : members.indexOf(mount.node());
+            physical.recordGroundImpact(part, JOMLConversion.toJOML(hit.getLocation()), localPoint, excess);
             return null;
         }
         double distance = wrapping.delta(anchor, hit.getLocation()).dot(along);

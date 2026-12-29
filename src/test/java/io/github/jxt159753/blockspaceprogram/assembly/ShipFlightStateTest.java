@@ -39,6 +39,7 @@ import static io.github.jxt159753.blockspaceprogram.assembly.ShipFlightInput.YAW
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -72,6 +73,46 @@ public class ShipFlightStateTest {
         prepared.refreshPropellant(ShipPropellantData.read(latest, source));
         assertEquals(ShipPropellantData.encode(new double[]{72, 64, 0}), prepared.savePropellant().fuel());
         assertEquals(ShipPropellantData.encode(new double[]{15, 32, 0}), prepared.savePropellant().electric());
+    }
+
+    @Test
+    public void groundImpactSpreadsAcrossNodesOnceWithoutChainingOrRepeating() {
+        var design = new ShipDesign(List.of(node(0, -1, List.of(), List.of()), node(1, -1, List.of(), List.of()),
+                node(2, -1, List.of(), List.of())), List.of(link(1, false), link(2, false)), 1);
+        var state = new ShipFlightState(design, ShipPropellantData.EMPTY, new BitSet(), 0);
+        var local = new Vector3d(0.5, 0, 0.5);
+        var world = new Vector3d(10.5, 80, 100.5);
+        state.recordGroundImpact(0, world, local, 16);
+        state.recordGroundImpact(0, new Vector3d(10, 80, 100), local, 8);
+        state.recordPenetration(new ShipImpact.Penetration(local, new Vector3d(0, 1, 0), 1.6));
+        var hits = state.applyDamage();
+        assertEquals(2, hits.size());
+        assertEquals(world, hits.getFirst().impactPoint());
+        assertEquals(1.2, hits.getFirst().groundRadius(), 1e-9);
+        assertEquals(new ShipFlightState.DamagedNode(1, 100, null, 0), hits.getLast());
+        assertEquals(bits(0, 1), state.damagedParts());
+        assertEquals(100, state.remainingFuel(), 0);
+        assertEquals(100, state.remainingElectric(), 0);
+        state.recordGroundImpact(0, world, local, 16);
+        assertTrue(state.applyDamage().isEmpty());
+    }
+
+    @Test
+    public void templateImpactsOnlySpreadOnTerrainAndKeepThePartCenter() {
+        var design = new ShipDesign(List.of(node(0, -1, List.of(), List.of()), node(1, -1, List.of(), List.of())),
+                List.of(link(1, false)), 1);
+        var origin = new BlockPos(80, 40, -20);
+        var point = new Vector3d(80.5, 40, -19.5);
+        var state = new ShipFlightState(design, ShipPropellantData.EMPTY, new BitSet(), 0);
+        assertEquals(16, state.recordPartImpact(origin, origin, point, 24, true), 0);
+        var hits = state.applyDamage();
+        assertEquals(2, hits.size());
+        assertNull(hits.getFirst().impactPoint());
+        assertEquals(1.2, hits.getFirst().groundRadius(), 1e-9);
+
+        var other = new ShipFlightState(design, ShipPropellantData.EMPTY, new BitSet(), 0);
+        other.recordPartImpact(origin, origin, point, 24, false);
+        assertEquals(List.of(new ShipFlightState.DamagedNode(0, 100, null, 0)), other.applyDamage());
     }
 
     @Test

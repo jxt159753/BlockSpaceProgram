@@ -295,11 +295,12 @@ public final class PlanetSkyClient {
         boolean composed = distantTerrain != null && distantTerrain.composeSky(event);
         if (!BlockSpaceProgram.isIrisShaderPackInUse()) return;
         if (!composed) renderPostSky(event, true);
-        // The post-composition sky covers pixels with no world depth. Draw additive flight effects over it.
+        // The post-composition sky covers pixels with no world depth. Draw flight effects over it.
         var modelView = RenderSystem.getModelViewStack();
         modelView.pushMatrix().mul(event.getModelViewMatrix());
         RenderSystem.applyModelViewMatrix();
         try {
+            ExhaustParticle.drawAfterSky(event.getCamera(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
             EnginePlumeRenderer.drawAfterSky();
             ReentryFlameRenderer.drawAfterSky();
         } finally {

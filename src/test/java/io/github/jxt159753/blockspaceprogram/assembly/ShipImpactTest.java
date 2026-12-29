@@ -40,6 +40,25 @@ public class ShipImpactTest {
     }
 
     @Test
+    public void groundSpreadStartsAboveTenMetresPerSecondOfExcessAndIsBounded() {
+        assertEquals(0, ShipImpact.groundImpactRadius(ShipImpact.excess(3, 4), 0.1, 12), 0);
+        assertEquals(0, ShipImpact.groundImpactRadius(ShipImpact.excess(14, 4), 0.1, 12), 0);
+        assertEquals(1.2, ShipImpact.groundImpactRadius(ShipImpact.excess(20, 4), 0.1, 12), 1e-9);
+        assertEquals(5.2, ShipImpact.groundImpactRadius(ShipImpact.excess(40, 4), 0.1, 12), 1e-9);
+        assertEquals(12, ShipImpact.groundImpactRadius(396, 0.1, 12), 0);
+        assertEquals(0, ShipImpact.groundImpactRadius(36, 0, 12), 0);
+        assertEquals(0, ShipImpact.groundImpactRadius(36, 0.1, 0), 0);
+    }
+
+    @Test
+    public void spreadUsesDistanceToTheCellNotItsCenterOrAnEnclosingCube() {
+        var point = new Vector3d(0.5, 0, 0.5);
+        assertFalse(ShipImpact.withinRadius(CELL, point, 0));
+        assertTrue(ShipImpact.withinRadius(new Box(2, 0, 0, 3, 1, 1), point, 1.5));
+        assertFalse(ShipImpact.withinRadius(new Box(2, 0, 2, 3, 1, 3), point, 1.5));
+    }
+
+    @Test
     public void excessSpeedDeterminesWhichBlocksBehindTheContactAreReached() {
         var point = new Vector3d(0.5, 0, 0.5);
         var lower = new Box(0, 0, 0, 1, 3, 1);
