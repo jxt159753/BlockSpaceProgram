@@ -973,6 +973,8 @@
   "map.blockspaceprogram.ship_section": "太空船",
   "map.blockspaceprogram.target_section": "目標",
   "map.blockspaceprogram.node_section": "節點",
+  "map.blockspaceprogram.legend": "軌道標記",
+  "map.blockspaceprogram.legend_impact": "預計撞擊",
   "map.blockspaceprogram.help_button": "?",
   "map.blockspaceprogram.ship_button": "太空船 ›",
   "map.blockspaceprogram.target_button": "選擇目標 ▾",

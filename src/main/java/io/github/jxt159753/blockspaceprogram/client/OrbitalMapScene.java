@@ -36,6 +36,7 @@ import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSunlight;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSystem;
 import io.github.jxt159753.blockspaceprogram.orbit.PlanetFrame;
 import java.awt.geom.Rectangle2D;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -49,6 +50,7 @@ import java.util.function.ToIntFunction;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
@@ -63,13 +65,14 @@ final class OrbitalMapScene implements AutoCloseable {
     static final int EXPIRED = 0xff8c99a8;
     private static final double PICK_RADIUS_SQUARED = OrbitalMapViewport.PICK_RADIUS * OrbitalMapViewport.PICK_RADIUS + 1e-8;
     private static final int MARKER_RADIUS = 2;
+    private static final int MIN_WIDTH_FOR_APSIS_ALTITUDES = 220;
     private static final int SNAP_RING_RADIUS = 7;
     private static final int HIGHLIGHT = 0xfffff4cd;
     private static final int NODE_RADIUS = 4;
     private static final int NODE_RING = 2;
     private static final float NODE_HOVER_SCALE = 1.3f;
     private static final int SECONDARY = 0x777892ae;
-    private static final int SATELLITE = 0xff48627a;
+    private static final int SATELLITE = 0xff587896;
     private static final int[] BODY_COLORS = {SHIP, 0xff6cebc7, 0xffb8a4ff, 0xfff4a17a};
     private static final int[] AXIS_COLORS = {0xff68e593, 0xffbf9cff, 0xff69dff7};
 
@@ -97,6 +100,11 @@ final class OrbitalMapScene implements AutoCloseable {
     @Nullable private OrbitalSystem system;
     @Nullable private Contact focus;
     @Nullable private Frame frame;
+
+    @Nullable
+    Contact focus() {
+        return focus;
+    }
 
     void focus(@Nullable Contact contact) {
         focus = contact;
@@ -260,6 +268,14 @@ final class OrbitalMapScene implements AutoCloseable {
                 desiredDistance = Math.max(desiredDistance, 1.12 * capture.conic().apoapsis() / Math.sin(halfAngle));
             } else if (flyby != null) {
                 desiredDistance = Math.max(desiredDistance, 1.12 * flyby.distance() / Math.sin(halfAngle));
+            } else if (focusBody != null && data.selected() != null) {
+                // Frame the whole local orbit on focus, leaving subsequent wheel zoom alone.
+                var selected = ships.get(data.selected());
+                var orbit = selected == null ? null : selected.orbit();
+                if (orbit != null && orbit.center().equals(focusBody.id())
+                        && orbit.elements().apoapsis() < system.sphereOfInfluence(orbit.center())) {
+                    desiredDistance = Math.max(desiredDistance, 1.12 * orbit.elements().apoapsis() / Math.sin(halfAngle));
+                }
             }
             distance = desiredDistance;
             resetZoom = false;
@@ -282,11 +298,12 @@ final class OrbitalMapScene implements AutoCloseable {
         }
         var center = pan == null ? focusPosition.add(centerOffset) : focusPosition;
         var bodies = List.copyOf(system.bodies());
-        var spheres = bodies.stream().map(body -> new Sphere(
-                vector(system.bodyState(body.id(), focusTime).position()),
-                body.radius())).toList();
+        var spheres = bodies.stream().map(body -> {
+            int radius = body.orbit() == null ? 9 : body.orbit().center().equals(root.id()) ? 6 : 4;
+            return new Sphere(vector(system.bodyState(body.id(), focusTime).position()), body.radius(), radius * Math.max(sx, sy));
+        }).toList();
         var view = OrbitalMapViewport.lookingAt(area.width(), area.height(), center, distance, yaw, pitch, spheres,
-                4 * Math.max(sx, sy), pan, maxDistance);
+                pan, maxDistance);
         if (pan != null) {
             centerOffset = view.center().subtract(focusPosition);
             if (panReleased) {
@@ -308,8 +325,9 @@ final class OrbitalMapScene implements AutoCloseable {
             }
             var offset = vector(system.bodyState(satellite.parent(), focusTime).position());
             boolean targeted = data.target() != null && satellite.body().equals(data.target().body());
+            boolean focused = focusBody != null && satellite.body().equals(focusBody.id());
             next.path(satellite.points(), (position, seconds) -> position.add(offset),
-                    targeted ? 0xff966680 : SATELLITE, 1, null);
+                    targeted ? 0xff966680 : focused ? 0x66587896 : SATELLITE, 1, null);
             fullSystem &= satellite.points().stream().allMatch(sample -> {
                 var point = view.project(sample.position().add(offset));
                 return point != null && view.contains(point);
@@ -384,7 +402,7 @@ final class OrbitalMapScene implements AutoCloseable {
         var hoveredManeuver = next.maneuverAt(mouseX, mouseY);
         var hoveredShip = hoveredManeuver == null ? next.shipAt(mouseX, mouseY) : null;
         var hoveredBody = hoveredManeuver == null && hoveredShip == null ? next.bodyAt(mouseX, mouseY) : null;
-        next.layoutLabels(font::width, font.lineHeight, hoveredBody);
+        next.layoutLabels(font::width, font.lineHeight, hoveredBody, data.target() == null ? null : data.target().body());
         if (hoveredManeuver == null && hoveredShip == null) {
             hoveredShip = next.shipAt(mouseX, mouseY);
         }
@@ -596,7 +614,9 @@ final class OrbitalMapScene implements AutoCloseable {
         var drag = data.dragPath();
         boolean moving = drag != null && Objects.equals(drag.parent(), parent);
         var snap = moving ? SnapMode.DRAG : parent == null || data.plan() != null ? SnapMode.PLACE : null;
-        boolean heights = parent != null && parent.equals(data.selectedBurn());
+        // On small maps the full values are still available in the tooltip and node panel.
+        boolean heights = parent != null && parent.equals(data.selectedBurn())
+                && frame.bounds.right() - frame.bounds.left() >= MIN_WIDTH_FOR_APSIS_ALTITUDES;
         addMarkers(frame, moving ? drag.track() : track, parent, false,
                 parent == null ? MarkerTrack.DEPARTURE : MarkerTrack.AFTER_BURN, now, heights, snap);
     }
@@ -674,13 +694,28 @@ final class OrbitalMapScene implements AutoCloseable {
             case EXIT -> text("soi_exit", bodyName(marker.body()), time);
             case IMPACT -> text("surface_time", time).copy().append("\n").append(impactSource);
         };
-        int ink = key.target() ? TARGET : switch (marker.kind()) {
+        int ink = key.target() ? TARGET : markerColor(marker.kind());
+        var shortLabel = markerLabel(marker.kind());
+        if (heights && (marker.kind() == Kind.PERIAPSIS || marker.kind() == Kind.APOAPSIS)) {
+            shortLabel = shortLabel.copy().append(" " + distance(marker.altitude()));
+        }
+        var location = mode == null ? null : OrbitalMapNodeMarker.of(marker.kind());
+        var snap = location == null ? null : new Snap(location, marker.seconds(), mode);
+        frame.mark(frame.coordinates.markerPosition(track, marker), key, label, shortLabel, ink, priority, snap);
+    }
+
+    static int markerColor(Kind kind) {
+        return switch (kind) {
             case PERIAPSIS, DESCENDING -> SHIP;
             case IMPACT -> 0xffff877e;
             case ENTRY, EXIT -> 0xff6cebc7;
             default -> NODE;
         };
-        String shortKey = switch (marker.kind()) {
+    }
+
+    @Nullable
+    static Component markerLabel(Kind kind) {
+        String shortKey = switch (kind) {
             case PERIAPSIS -> "marker_short.pe";
             case APOAPSIS -> "marker_short.ap";
             case ASCENDING -> "marker_short.an";
@@ -688,13 +723,7 @@ final class OrbitalMapScene implements AutoCloseable {
             case ENTRY, EXIT -> "marker_short.soi";
             case IMPACT -> null;
         };
-        var shortLabel = shortKey == null ? null : text(shortKey);
-        if (heights && (marker.kind() == Kind.PERIAPSIS || marker.kind() == Kind.APOAPSIS)) {
-            shortLabel = shortLabel.copy().append(" " + distance(marker.altitude()));
-        }
-        var location = mode == null ? null : OrbitalMapNodeMarker.of(marker.kind());
-        var snap = location == null ? null : new Snap(location, marker.seconds(), mode);
-        frame.mark(frame.coordinates.markerPosition(track, marker), key, label, shortLabel, ink, priority, snap);
+        return shortKey == null ? null : text(shortKey);
     }
 
     @Nullable
@@ -807,7 +836,11 @@ final class OrbitalMapScene implements AutoCloseable {
         }
     }
     private record HandleIcon(Point point, ManeuverHit hit, int color) {}
-    private record ShipIcon(Point point, UUID id, int color, int radius, Component label) {}
+    private record ShipIcon(Point point, UUID id, int color, @Nullable OrbitalMapIcon icon, Component label) {
+        int radius() {
+            return icon == null ? 1 : 4;
+        }
+    }
     private record EncounterLabel(Rect anchor, Component text, int color) {}
     record Coordinates(OrbitalSystem system, double now, @Nullable OrbitalMapTrackFrame focus) {
         OrbitVector positionAt(OrbitVector position, double seconds) {
@@ -848,7 +881,10 @@ final class OrbitalMapScene implements AutoCloseable {
         private final List<HandleIcon> handles = new ArrayList<>();
         private final Map<Rect, Mark> markerLabels = new HashMap<>();
         private final Map<Rect, UUID> shipLabels = new HashMap<>();
+        private final Map<Request, Rect> bodyAnchors = new IdentityHashMap<>();
         private final ShipNames.Labels names;
+        @Nullable private Rect targetDisc;
+        @Nullable private Rect scaleBounds;
         private List<Placed> labels = List.of();
 
         Frame(OrbitalMapViewport view, PixelRect area, Rect bounds, double sx, double sy, Coordinates coordinates,
@@ -961,7 +997,8 @@ final class OrbitalMapScene implements AutoCloseable {
             if (point != null && view.contains(point)) {
                 int color = selected ? SHIP : target ? TARGET : 0xcc8eabc6;
                 var label = Component.literal(ShipNameText.fit(names.get(id), font, Math.min(144, (bounds.right() - bounds.left()) / 2)));
-                ships.add(new ShipIcon(point, id, view.hidden(point) ? color & 0x99ffffff : color, selected || target ? 2 : 1, label));
+                var icon = selected ? OrbitalMapIcon.SHIP : target ? OrbitalMapIcon.TARGET : null;
+                ships.add(new ShipIcon(point, id, view.hidden(point) ? color & 0x99ffffff : color, icon, label));
             }
         }
 
@@ -1036,11 +1073,12 @@ final class OrbitalMapScene implements AutoCloseable {
                 }
             }
             UUID result = null;
-            double nearest = OrbitalMapViewport.PICK_RADIUS * OrbitalMapViewport.PICK_RADIUS;
+            double nearest = Double.POSITIVE_INFINITY;
             double depth = Double.POSITIVE_INFINITY;
             for (var ship : ships) {
                 double error = ship.point().distanceSquared(pixelX(x), pixelY(y));
-                if (error < nearest || error == nearest && ship.point().z() < depth) {
+                if ((error <= PICK_RADIUS_SQUARED || iconBounds(ship.point(), ship.radius()).contains(x, y))
+                        && (error < nearest || error == nearest && ship.point().z() < depth)) {
                     result = ship.id();
                     nearest = error;
                     depth = ship.point().z();
@@ -1136,7 +1174,8 @@ final class OrbitalMapScene implements AutoCloseable {
             return time;
         }
 
-        void layoutLabels(ToIntFunction<Component> textWidth, int lineHeight, @Nullable ResourceLocation hoveredBody) {
+        void layoutLabels(ToIntFunction<Component> textWidth, int lineHeight, @Nullable ResourceLocation hoveredBody,
+                          @Nullable ResourceLocation targetBody) {
             var blockers = new ArrayList<Rect>();
             var discs = new ArrayList<Rect>();
             var requests = new ArrayList<Request>();
@@ -1150,9 +1189,16 @@ final class OrbitalMapScene implements AutoCloseable {
                 var rect = new Rect(guiX((1 + clip.left()) * view.width() / 2),
                         guiY((1 - clip.top()) * view.height() / 2), guiX((1 + clip.right()) * view.width() / 2),
                         guiY((1 - clip.bottom()) * view.height() / 2));
+                boolean targeted = globe.id().equals(targetBody);
+                if (targeted && bounds.contains(rect.inflate(3))) {
+                    targetDisc = rect.inflate(3);
+                    rect = targetDisc;
+                }
                 discs.add(rect);
-                requests.add(request(textWidth, lineHeight, bodyName(globe.id()), Priority.BODY,
-                        globe.id().equals(hoveredBody) ? SHIP : 0xffe6f0ff, rect));
+                int color = targeted ? TARGET : globe.id().equals(hoveredBody) ? SHIP : 0xffe6f0ff;
+                var request = request(textWidth, lineHeight, bodyName(globe.id()), Priority.BODY, color, rect);
+                requests.add(request);
+                bodyAnchors.put(request, rect);
             }
             for (var encounter : encounters) {
                 requests.add(request(textWidth, lineHeight, encounter.text(), Priority.BODY, encounter.color(), encounter.anchor()));
@@ -1187,6 +1233,13 @@ final class OrbitalMapScene implements AutoCloseable {
             }
             labels = OrbitalMapLabels.place(bounds, requests, blockers,
                     rect -> discs.stream().anyMatch(rect::overlaps) || crossesOrbit(rect));
+            // Leave the corner free for ship, maneuver and orbit markers when they pass through it.
+            int scaleWidth = Math.min(88, (bounds.right() - bounds.left()) / 3);
+            var corner = Rect.at(bounds.left() + 6, bounds.bottom() - 27, scaleWidth, 21);
+            if (scaleWidth >= 52 && bounds.contains(corner) && blockers.stream().noneMatch(corner::overlaps)
+                    && labels.stream().noneMatch(label -> corner.overlaps(label.bounds().inflate(2)))) {
+                scaleBounds = corner;
+            }
             for (var label : labels) {
                 var mark = shortMarks.get(label.request());
                 if (mark != null) {
@@ -1236,14 +1289,38 @@ final class OrbitalMapScene implements AutoCloseable {
 
         void overlay(GuiGraphics gui, Font font, @Nullable ManeuverHit hoveredManeuver, @Nullable Mark snapped) {
             gui.enableScissor(bounds.left(), bounds.top(), bounds.right(), bounds.bottom());
+            if (scaleBounds != null) drawScale(gui, font, scaleBounds);
+            for (var label : labels) {
+                var disc = bodyAnchors.get(label.request());
+                if (disc == null || disc.inflate(9).overlaps(label.bounds())) continue;
+                var box = label.bounds();
+                int x = Math.clamp((disc.left() + disc.right()) / 2, box.left(), box.right());
+                int y = Math.clamp((disc.top() + disc.bottom()) / 2, box.top(), box.bottom());
+                FlightAttitudeMarkers.line(gui.bufferSource().getBuffer(RenderType.gui()), gui.pose().last().pose(),
+                        Math.clamp(x, disc.left(), disc.right()), Math.clamp(y, disc.top(), disc.bottom()),
+                        x, y, label.color() & 0x88ffffff);
+            }
+            if (targetDisc != null) {
+                for (int x : new int[]{targetDisc.left(), targetDisc.right()}) {
+                    for (int y : new int[]{targetDisc.top(), targetDisc.bottom()}) {
+                        gui.hLine(x, x + (x == targetDisc.left() ? 3 : -3), y, TARGET);
+                        gui.vLine(x, y, y + (y == targetDisc.top() ? 4 : -4), TARGET);
+                    }
+                }
+            }
             for (var mark : marks) {
-                drawMarker(gui, mark, guiX(mark.point().x()), guiY(mark.point().y()),
+                drawMarker(gui, mark.key().kind(), mark.color(), guiX(mark.point().x()), guiY(mark.point().y()),
                         mark == snapped ? MARKER_RADIUS + 1 : MARKER_RADIUS);
             }
             for (var ship : ships) {
                 var anchor = iconBounds(ship.point(), ship.radius());
-                gui.fill(anchor.left(), anchor.top(), anchor.right(), anchor.bottom(), 0xff0b1523);
-                gui.fill(anchor.left() + 1, anchor.top() + 1, anchor.right() - 1, anchor.bottom() - 1, ship.color());
+                if (ship.icon() != null) {
+                    ship.icon().draw(gui, anchor.left(), anchor.top() + 1, 0xff050b14);
+                    ship.icon().draw(gui, anchor.left(), anchor.top(), ship.color());
+                } else {
+                    gui.fill(anchor.left(), anchor.top(), anchor.right(), anchor.bottom(), 0xff0b1523);
+                    gui.fill(anchor.left() + 1, anchor.top() + 1, anchor.right() - 1, anchor.bottom() - 1, ship.color());
+                }
             }
             for (var handle : handles) {
                 diamond(gui, guiX(handle.point().x()), guiY(handle.point().y()), 2, handle.color());
@@ -1262,9 +1339,30 @@ final class OrbitalMapScene implements AutoCloseable {
                 drawSnapRing(gui, guiX(snapped.point().x()), guiY(snapped.point().y()));
             }
             for (var label : labels) {
-                gui.drawString(font, label.text(), label.bounds().left(), label.bounds().top(), label.color());
+                var box = label.bounds();
+                gui.fill(box.left() - 2, box.top() - 1, box.right() + 2, box.bottom() + 1, 0xb006111f);
+                gui.drawString(font, label.text(), box.left(), box.top(), label.color(), false);
             }
             gui.disableScissor();
+        }
+
+        private void drawScale(GuiGraphics gui, Font font, Rect box) {
+            var scale = view.scaleBar(box.right() - box.left() - 8, sx);
+            double meters = scale.meters();
+            String label = meters >= 1000 ? Math.round(meters / 1000) + " km"
+                    : BigDecimal.valueOf(meters).stripTrailingZeros().toPlainString() + " m";
+            int left = box.left() + 4;
+            int right = left + scale.width();
+            int y = box.bottom() - 4;
+            int ink = 0xffb6d7e8;
+            int edge = left + Math.max(font.width(label), scale.width()) + 4;
+            if (edge > box.right()) return;
+            gui.fill(box.left(), box.top(), edge, box.bottom(), 0xa006111f);
+            gui.drawString(font, label, left, box.top() + 3, ink, false);
+            gui.hLine(left, right, y, ink);
+            gui.vLine(left, y - 5, y, ink);
+            gui.vLine((left + right) / 2, y - 3, y, ink);
+            gui.vLine(right, y - 5, y, ink);
         }
 
         private void drawManeuver(GuiGraphics gui, Font font, NodeIcon node, boolean hovered) {
@@ -1300,11 +1398,10 @@ final class OrbitalMapScene implements AutoCloseable {
             }
         }
 
-        private static void drawMarker(GuiGraphics gui, Mark mark, int x, int y, int r) {
-            int color = mark.color();
-            switch (mark.key().kind()) {
+        static void drawMarker(GuiGraphics gui, String kind, int color, int x, int y, int r) {
+            switch (kind) {
                 case "ASCENDING", "DESCENDING" -> {
-                    int sign = mark.key().kind().equals("ASCENDING") ? 1 : -1;
+                    int sign = kind.equals("ASCENDING") ? 1 : -1;
                     for (int row = 0; row <= r; row++) {
                         gui.hLine(x - row, x + row, y + (row - r / 2) * sign, color);
                     }

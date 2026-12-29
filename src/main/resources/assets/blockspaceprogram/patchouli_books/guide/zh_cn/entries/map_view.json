@@ -6,7 +6,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "按 $(k:key.blockspaceprogram.orbital_map) 打开地图。驾驶时默认选中本船。青色轨迹显示按当前状态预报的航线。"
+      "text": "按 $(k:key.blockspaceprogram.orbital_map) 打开地图。驾驶时默认选中本船，找青色箭头就能看到它。没有选中飞船和目标时，地图显示整个恒星系。$(br2)上方切换视角，下方快进到轨道事件。"
     },
     {
       "type": "patchouli:image",

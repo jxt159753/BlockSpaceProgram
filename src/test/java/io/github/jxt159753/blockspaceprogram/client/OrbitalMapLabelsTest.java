@@ -34,6 +34,16 @@ public class OrbitalMapLabelsTest {
     }
 
     @Test
+    public void aMarkerPrefersOpenSpaceButStaysNearItsAnchorWhenCrowded() {
+        var positions = OrbitalMapLabels.around(Rect.at(55, 45, 5, 5), 12, 9);
+        var label = new Request(Component.literal("Pe"), Priority.APSIS, -1, positions);
+        var open = OrbitalMapLabels.place(VIEW, List.of(label), List.of(), positions.getFirst()::overlaps);
+        assertEquals(positions.get(1), open.getFirst().bounds());
+        var crowded = OrbitalMapLabels.place(VIEW, List.of(label), List.of(), rect -> true);
+        assertEquals(positions.getFirst(), crowded.getFirst().bounds());
+    }
+
+    @Test
     public void aSelectedNodeCanUseADiagonalWhenItsHandlesFillTheFourSides() {
         var anchor = Rect.at(45, 45, 7, 7);
         var positions = OrbitalMapLabels.around(anchor, 15, 9);

@@ -14,15 +14,23 @@ final class OrbitalMapLabels {
     static List<Placed> place(Rect viewport, List<Request> requests, List<Rect> blockers, Predicate<Rect> crossesOrbit) {
         var placed = new ArrayList<Placed>();
         for (var request : requests.stream().sorted(Comparator.comparing(Request::priority)).toList()) {
-            for (var candidate : request.positions()) {
+            Rect best = null;
+            for (int i = 0; i < request.positions().size(); i++) {
+                // Try the eight sides and corners before covering an orbit with a marker label.
+                // A close label on the line is preferable to a detached or missing marker.
+                if (i >= 8 && best != null) break;
+                var candidate = request.positions().get(i);
                 Rect padded = candidate.inflate(2);
                 if (viewport.contains(padded) && blockers.stream().noneMatch(padded::overlaps)
-                        && placed.stream().noneMatch(label -> padded.overlaps(label.bounds().inflate(2)))
-                        && (request.priority() != Priority.BODY || !crossesOrbit.test(padded))) {
-                    placed.add(new Placed(request, candidate));
-                    break;
+                        && placed.stream().noneMatch(label -> padded.overlaps(label.bounds().inflate(2)))) {
+                    if (!crossesOrbit.test(padded)) {
+                        best = candidate;
+                        break;
+                    }
+                    if (best == null && request.priority() != Priority.BODY) best = candidate;
                 }
             }
+            if (best != null) placed.add(new Placed(request, best));
         }
         return List.copyOf(placed);
     }

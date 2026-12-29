@@ -37,6 +37,7 @@ uniform float SurfaceCircumference;
 uniform vec4 OverlayCenter;
 uniform float SurfaceMapWeight;
 uniform float NightSideBrightness;
+uniform float MapRim;
 // Cells per radian at the equator, followed by the minimum squared cosine of latitude.
 uniform vec2 SurfaceMapSampling;
 uniform float SurfaceMapEdgeWarp;
@@ -509,6 +510,14 @@ vec3 milkyWay(vec3 ray) {
 
 void main() {
     vec3 ray = normalize((ClipToWorld * vec4(screenPosition, 1.0, 1.0)).xyz);
+    if (Mode == 7) {
+        // Keep orbital paths legible even when looking into the galactic bulge.
+        float vignette = 1.0 - smoothstep(0.0, 1.9, dot(screenPosition, screenPosition));
+        float haze = 0.65 * surfaceNoise(ray * 4.0) + 0.35 * surfaceNoise(ray * 12.0);
+        vec3 sky = mix(vec3(0.010, 0.022, 0.052), vec3(0.038, 0.103, 0.181), vignette * (0.33 + 0.67 * haze));
+        fragColor = vec4(sky + 0.38 * milkyWay(ray), 1.0);
+        return;
+    }
     if (Mode == 0) {
         vec3 sky = atmosphere(ray) + milkyWay(ray);
         fragColor = vec4(mix(sky, vec3(0.8, 0.8, 1.0), LightningFlash), 1.0);
@@ -531,7 +540,7 @@ void main() {
     // Evaluate ray derivatives before the non-uniform disk and horizon tests.
     float rayStep = Mode == 3 ? 0.0 : max(length(dFdx(ray)), length(dFdy(ray)));
     bool lunarHalo = Mode == 1 && Density > 0.0 && StarBrightness > 0.0;
-    bool solarHalo = Mode == 3 && Density < 1.0;
+    bool solarHalo = (Mode == 3 || Mode == 6) && Density < 1.0;
     float haloRadius = solarHalo ? SolarHaloRadius : HaloRadius;
     bool inHalo = alongRay > 0.0 && (lunarHalo || solarHalo)
                && distanceSquared < radiusSquared * haloRadius * haloRadius;
@@ -553,6 +562,7 @@ void main() {
             halo = transmission * (LunarHaloStrength * Density * StarBrightness * litFraction * falloff);
         } else if (coverage < 1.0) {
             float fromEdge = max(0.0, radial - 1.0);
+            if (Mode == 6) fromEdge *= 1.0 + 16.0 * Radius;
             float falloff = dot(SOLAR_HALO_STRENGTH, exp(-fromEdge * vec2(1.4, 0.42)));
             falloff *= 1.0 - smoothstep(6.0, SolarHaloRadius, radial);
             float vacuum = 1.0 - Density;
@@ -601,6 +611,8 @@ void main() {
             } else {
                 color = atmosphericSurface(fixedNormal, ray, normal, light, footprint, distance);
             }
+            // Keep the night limb readable as a distant body approaches icon size.
+            color += MapRim * vec3(0.38, 0.60, 0.80) * (1.0 - smoothstep(0.0, 0.66, viewCosine));
         }
     }
 

@@ -973,6 +973,8 @@
   "map.blockspaceprogram.ship_section": "Ship",
   "map.blockspaceprogram.target_section": "Target",
   "map.blockspaceprogram.node_section": "Nodes",
+  "map.blockspaceprogram.legend": "Orbit markers",
+  "map.blockspaceprogram.legend_impact": "Surface impact",
   "map.blockspaceprogram.help_button": "?",
   "map.blockspaceprogram.ship_button": "Ship ›",
   "map.blockspaceprogram.target_button": "Select target ▾",

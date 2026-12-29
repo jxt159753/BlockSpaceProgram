@@ -26,13 +26,14 @@ final class PlanetStarRenderer {
                 loaded -> shader = loaded);
     }
 
-    static void draw(Matrix4f view, Matrix4f projection, float brightness) {
+    static void draw(Matrix4f view, Matrix4f projection, int width, int height, float brightness) {
         if (stars == null) {
             stars = build();
         }
         RenderSystem.enableBlend();
         RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE);
         shader.safeGetUniform("StarBrightness").set(brightness);
+        shader.safeGetUniform("StarViewport").set((float) width, (float) height);
         stars.bind();
         try {
             stars.drawWithShader(view, projection, shader);
