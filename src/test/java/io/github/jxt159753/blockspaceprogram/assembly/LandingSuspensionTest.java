@@ -5,12 +5,34 @@ import org.joml.Vector3d;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public class LandingSuspensionTest {
     private static final double TRAVEL = 1.5;
     private static final double LIMIT = 8;
     private static final double SEA_LEVEL_GRAVITY = 9.8;
+
+    @Test
+    public void onlySupportingImpulsesCountAndLiftoffClearsGroundedBeforeTheSpringUnloads() {
+        var leg = new LandingSuspension.LegContact();
+        leg.beginStep();
+        leg.record(false, 100, false);
+        leg.record(true, 0, false);
+        assertFalse(leg.grounded());
+        assertFalse(leg.consumeSupport());
+
+        leg.record(true, 100, false);
+        assertTrue(leg.grounded());
+        assertTrue(leg.consumeSupport());
+        leg.beginStep();
+        leg.record(true, 20, true);
+        assertFalse(leg.grounded());
+        assertTrue(leg.consumeSupport());
+        leg.beginStep();
+        assertFalse(leg.grounded());
+        assertFalse(leg.consumeSupport());
+    }
 
     @Test
     public void supportedSpeedRejectsSlipReboundAndLostContactButAllowsRestingSprings() {

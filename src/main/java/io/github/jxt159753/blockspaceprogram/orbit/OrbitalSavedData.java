@@ -55,6 +55,8 @@ public final class OrbitalSavedData extends SavedData {
     // Drafts and physics setpoints are session state. Only armed burns belong in the save.
     private final Map<UUID, ManeuverNode> maneuverDrafts = new HashMap<>();
     private final Map<UUID, ShipFlightControls> handoffControls = new HashMap<>();
+    // A build survives orbital propagation and charging, but never a replacement with the same UUID.
+    private final Map<UUID, RestoreSource> restoreSources = new HashMap<>();
     private final Map<UUID, CachedPorts> dockingPorts = new HashMap<>();
     private final Set<UUID> activeShips = new HashSet<>();
     private final Set<UUID> checkCharge = new HashSet<>();
@@ -162,6 +164,11 @@ public final class OrbitalSavedData extends SavedData {
     }
 
     public void put(OrbitingShip ship) {
+        restoreSources.remove(ship.id());
+        update(ship);
+    }
+
+    private void update(OrbitingShip ship) {
         pendingDescents.remove(ship.id());
         index(ship);
         maneuverDrafts.remove(ship.id());
@@ -175,7 +182,16 @@ public final class OrbitalSavedData extends SavedData {
     }
 
     void updateShipData(OrbitingShip ship, CompoundTag shipData) {
-        ships.put(ship.id(), ship.withShipData(shipData));
+        if (ships.get(ship.id()) != ship) return;
+        var updated = ship.withShipData(shipData);
+        if (!ship.sameStructure(updated)) {
+            restoreSources.remove(ship.id());
+        }
+        if (!ship.samePropellant(updated)) {
+            charging.remove(ship.id());
+            if (!pendingDescents.containsKey(ship.id())) checkCharge.add(ship.id());
+        }
+        ships.put(ship.id(), updated);
         setDirty();
     }
 
@@ -196,9 +212,32 @@ public final class OrbitalSavedData extends SavedData {
     }
 
     @Nullable
+    RestoreSource restoreSource(OrbitingShip ship) {
+        if (ships.get(ship.id()) != ship) return null;
+        return restoreSources.computeIfAbsent(ship.id(), RestoreSource::new);
+    }
+
+    final class RestoreSource {
+        private final UUID id;
+
+        private RestoreSource(UUID id) {
+            this.id = id;
+        }
+
+        boolean valid() {
+            return restoreSources.get(id) == this;
+        }
+
+        CompoundTag snapshot() {
+            if (!valid()) throw new IllegalStateException("Stale orbital restore for " + id);
+            return ships.get(id).shipData();
+        }
+    }
+
+    @Nullable
     PortLayout dockingPorts(HolderLookup.Provider registries, OrbitingShip ship) {
         var cached = dockingPorts.get(ship.id());
-        if (cached == null || cached.ship() != ship) {
+        if (cached == null || !cached.ship().samePortGeometry(ship)) {
             PortLayout layout = null;
             try {
                 layout = SableShipFlight.savedPortLayout(registries, ship.shipData());
@@ -224,6 +263,7 @@ public final class OrbitalSavedData extends SavedData {
             powerDemand.remove(id);
             maneuverDrafts.remove(id);
             handoffControls.remove(id);
+            restoreSources.remove(id);
             dockingPorts.remove(id);
             changes.add(id);
             setDirty();
@@ -258,7 +298,7 @@ public final class OrbitalSavedData extends SavedData {
             if (ship.maneuver().isEmpty()) {
                 return maneuverDrafts.remove(id) == null ? ManeuverResult.NO_NODE : ManeuverResult.CANCELED;
             }
-            put(ship.withManeuver(Optional.empty()));
+            update(ship.withManeuver(Optional.empty()));
             return ManeuverResult.CANCELED;
         }
         return submitManeuver(ship, command.get(), registries, true);
@@ -312,7 +352,7 @@ public final class OrbitalSavedData extends SavedData {
             return ManeuverResult.INVALID_NODE;
         }
         if (queue) {
-            put(ship.withManeuver(Optional.of(node)));
+            update(ship.withManeuver(Optional.of(node)));
             return ManeuverResult.QUEUED;
         }
         maneuverDrafts.put(ship.id(), node);
@@ -398,9 +438,7 @@ public final class OrbitalSavedData extends SavedData {
             if (solar == 0 && snapshot.propulsion().generation() == 0) {
                 continue;
             }
-            var updated = ship.shipData();
-            snapshot.charge(updated, elapsed, solar);
-            ships.put(ship.id(), ship.withShipData(updated));
+            ships.put(ship.id(), ship.charge(snapshot, elapsed, solar));
             boolean full = !snapshot.canCharge();
             if (full || publishCharge) {
                 changes.add(ship.id());
@@ -427,6 +465,8 @@ public final class OrbitalSavedData extends SavedData {
     }
 
     private void queueDescent(UUID id, OrbitalDescent descent) {
+        // A pending region entry cannot be published in the surface dimension.
+        restoreSources.remove(id);
         pendingDescents.put(id, descent);
         maneuverDrafts.remove(id);
         powerDemand.remove(id);

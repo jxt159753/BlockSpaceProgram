@@ -170,6 +170,10 @@ public final class HullAssembly {
         var raw = markerShells.design();
         var fairings = HullFairings.groups(raw);
         var diagnostics = new ArrayList<>(envelopes.diagnostics());
+        var unpaired = raw.unpairedHalf();
+        if (unpaired != null) {
+            diagnostics.add(AssemblyDiagnostic.unpairedHalf(unpaired));
+        }
         diagnostics.addAll(markerShells.diagnostics());
         diagnostics.addAll(dockingDiagnostics);
         diagnostics.addAll(bypassDiagnostics(structure, origin, partition));

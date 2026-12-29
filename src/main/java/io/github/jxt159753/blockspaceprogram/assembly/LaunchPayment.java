@@ -45,7 +45,12 @@ final class LaunchPayment {
         this.shortage = shortage;
     }
 
-    static LaunchPayment plan(ServerLevel level, BlockPos pad, ServerPlayer player, ShipDesign design) {
+    @Nullable
+    static Map<Material, Integer> requiredMaterials(ShipDesign design) {
+        // Only a matching lower half can pay for an upper half.
+        if (design.unpairedHalf() != null) {
+            return null;
+        }
         Map<Material, Integer> remaining = new LinkedHashMap<>();
         for (ShipDesign.Node node : design.nodes()) {
             if (node.part() != null) {
@@ -59,7 +64,14 @@ final class LaunchPayment {
                 });
             }
         }
+        return remaining;
+    }
 
+    static LaunchPayment plan(ServerLevel level, BlockPos pad, ServerPlayer player, ShipDesign design) {
+        var remaining = requiredMaterials(design);
+        if (remaining == null) {
+            return new LaunchPayment(List.of(), Component.translatable("assembly.blockspaceprogram.hull_unpaired_half"));
+        }
         var debits = new ArrayList<Debit>();
         var inventory = new Source(new InvWrapper(player.getInventory()), () -> true);
         planSlots(inventory, 0, Inventory.INVENTORY_SIZE, remaining, debits);
@@ -179,7 +191,7 @@ final class LaunchPayment {
         return true;
     }
 
-    private record Material(Item item, @Nullable Part part) {}
+    record Material(Item item, @Nullable Part part) {}
 
     private record Source(IItemHandler handler, BooleanSupplier available) {}
 

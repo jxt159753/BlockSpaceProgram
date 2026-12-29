@@ -1,5 +1,6 @@
 package io.github.jxt159753.blockspaceprogram.webpreview;
 
+import com.mojang.logging.LogUtils;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalSavedData;
@@ -15,12 +16,13 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
 
 /** Visibility belongs to the ship identity and the owner who chose to publish it. */
-final class WebPreviewVisibility extends SavedData {
+final class WebPreviewVisibility extends BlockSpaceProgram.GuardedSavedData {
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static final String STORAGE_ID = "blockspaceprogram_web_preview";
     private static final String MESSAGE = "web_preview.blockspaceprogram.visibility.";
     private static final Factory<WebPreviewVisibility> FACTORY =
@@ -36,11 +38,23 @@ final class WebPreviewVisibility extends SavedData {
         return owner != null && owner.equals(published.get(ship));
     }
 
-    private static WebPreviewVisibility load(CompoundTag tag, HolderLookup.Provider registries) {
+    static WebPreviewVisibility load(CompoundTag tag, HolderLookup.Provider registries) {
         var visibility = new WebPreviewVisibility();
         for (String key : tag.getAllKeys()) {
-            visibility.published.put(UUID.fromString(key), tag.getUUID(key));
+            UUID ship;
+            try {
+                ship = UUID.fromString(key);
+            } catch (IllegalArgumentException invalid) {
+                LOGGER.warn("Ignoring invalid web preview ship {}", key);
+                continue;
+            }
+            if (!ship.toString().equalsIgnoreCase(key) || !tag.hasUUID(key)) {
+                LOGGER.warn("Ignoring invalid web preview entry for {}", key);
+                continue;
+            }
+            visibility.published.put(ship, tag.getUUID(key));
         }
+        if (tag.isEmpty() || !visibility.published.isEmpty()) visibility.loaded();
         return visibility;
     }
 

@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniond;
@@ -341,8 +342,35 @@ public final class ShipDocking {
         return new Endpoint(index, endpoint.marker(), rotation.rotate(endpoint.normal()), PartPose.rotate(rotation, endpoint.anchor()));
     }
 
+    /** Per-flight negative result for construction geometry only. Other ships still need live poses and velocities. */
+    static final class Closure {
+        @Nullable private ShipDesign checkedDesign;
+        private List<Port> checkedPorts = List.of();
+        private int checkedJointLimit;
+
+        ShipDesign close(ShipDesign design, List<Port> ports, int jointLimit, RegistryAccess registries) {
+            // AssembledShipEntity.dockingPorts() replaces its immutable list on layout, damage or release changes.
+            if (design == checkedDesign && ports == checkedPorts && jointLimit == checkedJointLimit) {
+                return design;
+            }
+            var closed = closeAlignedPorts(design, ports);
+            if (closed != design && ShipJoints.check(closed, jointLimit) == null
+                    && closed.flightLayoutBytes(registries) <= ShipDesign.MAX_FLIGHT_LAYOUT_BYTES) {
+                return closed;
+            }
+            checkedDesign = design;
+            checkedPorts = ports;
+            checkedJointLimit = jointLimit;
+            return design;
+        }
+    }
+
     static ShipDesign closeAlignedPorts(ShipDesign design, BitSet damage, Set<PortKey> released) {
-        var ports = openPorts(design, damage, released);
+        return closeAlignedPorts(design, openPorts(design, damage, released));
+    }
+
+    private static ShipDesign closeAlignedPorts(ShipDesign design, List<Port> ports) {
+        if (ports.size() < 2) return design;
         var links = new ArrayList<>(design.links());
         int maxLinks = design.maxFlightLinks();
         var used = new HashSet<PortKey>();

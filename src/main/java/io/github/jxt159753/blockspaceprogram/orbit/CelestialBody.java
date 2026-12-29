@@ -4,6 +4,7 @@ import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
 import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties.Color;
 import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
@@ -23,7 +24,8 @@ public record CelestialBody(ResourceLocation id, @Nullable ResourceLocation dime
             ResourceLocation.CODEC.optionalFieldOf("dimension").forGetter(body -> Optional.ofNullable(body.dimension())),
             POSITIVE.fieldOf("radius").forGetter(CelestialBody::radius),
             POSITIVE.fieldOf("gravitational_parameter").forGetter(CelestialBody::gravitationalParameter),
-            Rotation.CODEC.fieldOf("rotation").forGetter(CelestialBody::rotation),
+            // Rotation can initialize first and uses POSITIVE from this class.
+            Codec.lazyInitialized(() -> Rotation.CODEC).fieldOf("rotation").forGetter(CelestialBody::rotation),
             WORLD_WIDTH.fieldOf("world_width").forGetter(CelestialBody::worldWidth),
             Orbit.CODEC.optionalFieldOf("orbit").forGetter(body -> Optional.ofNullable(body.orbit())),
             Star.CODEC.optionalFieldOf("star").forGetter(body -> Optional.ofNullable(body.star()))
@@ -41,6 +43,11 @@ public record CelestialBody(ResourceLocation id, @Nullable ResourceLocation dime
         if (worldWidth <= 0 || (orbit == null && rotation.tidallyLocked())) {
             throw new IllegalArgumentException("Expected a positive world width and a parent for tidal locking: " + id);
         }
+    }
+
+    @Nullable
+    PlanetFlightProperties.Profile flightProfile() {
+        return dimension == null ? null : PlanetFlightProperties.profile(dimension);
     }
 
     public record Star(Color color, float brightness) {

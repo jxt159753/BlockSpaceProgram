@@ -84,10 +84,14 @@ import io.github.jxt159753.blockspaceprogram.part.SolarPanelBlock;
 import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import io.github.jxt159753.blockspaceprogram.sky.SkyNetworking;
 import io.github.jxt159753.blockspaceprogram.sky.SurfaceColor;
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.particles.SimpleParticleType;
@@ -123,6 +127,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.PushReaction;
+import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
@@ -562,6 +567,28 @@ public final class BlockSpaceProgram {
 
     public static FacilityLevels facilities() {
         return facilities;
+    }
+
+    /** DimensionDataStorage creates a fresh object for both a missing file and a failed read. */
+    public abstract static class GuardedSavedData extends SavedData {
+        private boolean canReplaceFile;
+
+        protected final void loaded() {
+            canReplaceFile = true;
+        }
+
+        @Override
+        public final void save(File file, HolderLookup.Provider registries) {
+            if (!isDirty()) return;
+            // Check the actual dimension's file, and only on the first write of a fresh object.
+            if (!canReplaceFile && !Files.notExists(file.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+                LogUtils.getLogger().error("Preserving unreadable saved data at {}. Changes will not be persisted.", file);
+                setDirty(false);
+                return;
+            }
+            super.save(file, registries);
+            canReplaceFile = true;
+        }
     }
 
     public static int maxHullBlocks() {

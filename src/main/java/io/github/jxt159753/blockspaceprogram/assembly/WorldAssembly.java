@@ -23,6 +23,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -31,13 +32,12 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 /** One graph per connected structure, including when some of its entities are unloaded. */
-public final class WorldAssembly extends SavedData {
+public final class WorldAssembly extends BlockSpaceProgram.GuardedSavedData {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Factory<WorldAssembly> FACTORY = new Factory<>(WorldAssembly::new, WorldAssembly::load);
     private static final Codec<List<Group>> GROUPS = Group.CODEC.listOf();
@@ -49,19 +49,32 @@ public final class WorldAssembly extends SavedData {
         return level.getDataStorage().computeIfAbsent(FACTORY, "blockspaceprogram_world_assembly");
     }
 
-    private static WorldAssembly load(CompoundTag tag, HolderLookup.Provider registries) {
+    static WorldAssembly load(CompoundTag tag, HolderLookup.Provider registries) {
         var data = new WorldAssembly();
-        for (Group group : GROUPS.parse(NbtOps.INSTANCE, tag.getList("groups", Tag.TAG_COMPOUND)).getOrThrow()) {
-            for (Member member : group.members()) {
-                if (data.byMember.putIfAbsent(member.id(), group) != null) {
-                    throw new IllegalStateException("Placed part belongs to multiple groups: " + member.id());
-                }
+        var groups = tag.getList("groups", Tag.TAG_COMPOUND);
+        for (var entry : groups) {
+            var decoded = Group.CODEC.parse(NbtOps.INSTANCE, entry);
+            if (decoded.isError()) {
+                LOGGER.warn("Ignoring invalid placed part group: {}", decoded.error().orElseThrow().message());
+                continue;
             }
+            var group = decoded.getOrThrow();
+            // A conflicting group must not claim even its non-conflicting members.
+            if (group.members().stream().anyMatch(member -> data.byMember.containsKey(member.id()))) {
+                LOGGER.warn("Ignoring overlapping placed part group {}", group.members().getFirst().id());
+                continue;
+            }
+            for (Member member : group.members()) data.byMember.put(member.id(), group);
         }
         if (tag.contains("hull_joints", Tag.TAG_LIST)) {
             JOINTS.parse(NbtOps.INSTANCE, tag.getList("hull_joints", Tag.TAG_COMPOUND))
                     .resultOrPartial(error -> LOGGER.warn("Invalid dismantled joints: {}", error))
                     .ifPresent(data::indexJoints);
+        }
+        boolean empty = tag.get("groups") instanceof ListTag list && list.isEmpty()
+                && (!tag.contains("hull_joints") || tag.get("hull_joints") instanceof ListTag joints && joints.isEmpty());
+        if (empty || !data.byMember.isEmpty() || !data.byJointBlock.isEmpty()) {
+            data.loaded();
         }
         return data;
     }

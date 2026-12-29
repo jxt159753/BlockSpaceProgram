@@ -865,6 +865,16 @@ final class ShipFlightState {
         return new ShipPropellantData(ShipPropellantData.encode(fuel), ShipPropellantData.encode(electric));
     }
 
+    /** Replace the amounts captured at the start of an orbital build, before binding the body. */
+    void refreshPropellant(ShipPropellantData current) {
+        for (int i = 0; i < fuel.length; i++) {
+            setFuel(i, ShipPropellantData.initialAmount(current.fuel(), fuel.length, i,
+                    StagePerformance.fuelCapacity(design.nodes().get(i)), isDamaged(i)));
+            electric[i] = ShipPropellantData.initialAmount(current.electric(), electric.length, i,
+                    electricCapacity[i], isDamaged(i));
+        }
+    }
+
     private void collectGroupFuel() {
         Arrays.fill(groupFuel, 0);
         for (Tank tank : tanks) {

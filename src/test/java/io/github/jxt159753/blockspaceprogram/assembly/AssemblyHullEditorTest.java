@@ -61,6 +61,11 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoorHingeSide;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.level.block.state.properties.StairsShape;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.loading.LoadingModList;
@@ -142,6 +147,161 @@ public class AssemblyHullEditorTest {
         assertEquals(draft, AssemblyDraft.SERIALIZER.read(holder, saved, RegistryAccess.EMPTY));
         assertEquals(ShipDesign.EMPTY, build(replacedAgain.design(), replacedAgain.settings(),
                 Map.of(BlockPos.ZERO, Blocks.AIR.defaultBlockState())).design());
+    }
+
+    @Test
+    public void editsBothDoorHalvesTogetherEvenWhenBothTouchOtherHullBlocks() {
+        var lower = BlockPos.ZERO.above();
+        var upper = lower.above();
+        var stone = Blocks.SMOOTH_STONE.defaultBlockState();
+        var core = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(BlockPos.ZERO, Blocks.IRON_BLOCK.defaultBlockState(),
+                BlockPos.ZERO.east(), stone, lower.east(), stone, upper.east(), stone));
+        var plan = new Grid(core.design()).plan(request(Operation.PLACE, BlockPos.ZERO, Direction.UP, 1),
+                new ItemStack(Items.OAK_DOOR), 6);
+        assertNull(plan.error());
+        var door = Blocks.OAK_DOOR.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST);
+        assertEquals(Map.of(lower, door, upper, door.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER)),
+                plan.blocks());
+        var full = build(core.design(), core.settings(), plan.blocks());
+        assertTrue(full.design().isValid());
+        var cost = LaunchPayment.requiredMaterials(full.design());
+        assertEquals(Integer.valueOf(1), cost.get(new LaunchPayment.Material(Items.OAK_DOOR, null)));
+        var grid = new Grid(full.design());
+        for (var target : List.of(lower, upper)) {
+            var replacement = grid.plan(request(Operation.REPLACE, target, Direction.UP, 1), new ItemStack(Items.IRON_DOOR), 6);
+            assertNull(replacement.error());
+            assertEquals(2, replacement.blocks().size());
+            assertTrue(replacement.blocks().values().stream().allMatch(state -> state.is(Blocks.IRON_DOOR)));
+            assertTrue(build(full.design(), full.settings(), replacement.blocks()).design().isValid());
+            var single = grid.plan(request(Operation.REPLACE, target, Direction.UP, 1), new ItemStack(Items.SMOOTH_STONE), 6);
+            assertNull(single.error());
+            var edited = build(full.design(), full.settings(), single.blocks());
+            assertEquals(stone, new Grid(edited.design()).blocks().get(target));
+            assertEquals(5, edited.design().hullBlockCount());
+            assertTrue(edited.design().isValid());
+
+            var removal = grid.plan(request(Operation.REMOVE, target, Direction.UP, 1), ItemStack.EMPTY, 6);
+            assertNull(removal.error());
+            var removed = build(full.design(), full.settings(), removal.blocks());
+            assertEquals(core.design(), removed.design());
+            var history = new AssemblyHistory();
+            history.record(full.design(), removed.design(), new AssemblyDraft.Editor(full.settings(), List.of()),
+                    new AssemblyDraft.Editor(removed.settings(), List.of()), "hull_remove");
+            assertEquals(full.design(), roundTrip(history.undo().patch(), removed.design()));
+            assertNull(history.undo());
+            assertEquals(removed.design(), roundTrip(history.redo().patch(), full.design()));
+        }
+    }
+
+    @Test
+    public void checksBothCellsOfEveryDoorCopyAgainstHullPartsAndLimits() {
+        var blocks = deck(3);
+        var center = new BlockPos(1, 0, 1);
+        var request = request(Operation.PLACE, center.east(), Direction.UP, 4);
+        var brush = new ItemStack(Items.OAK_DOOR);
+        var core = build(ShipDesign.EMPTY, Settings.EMPTY, blocks);
+        var grid = new Grid(core.design());
+        assertEquals("hull_too_large", failure(grid.plan(request, brush, 16).error()));
+        var plan = grid.plan(request, brush, 17);
+        assertNull(plan.error());
+        assertEquals(8, plan.blocks().size());
+        var full = build(core.design(), core.settings(), plan.blocks()).design();
+        assertTrue(full.isValid());
+        var cost = LaunchPayment.requiredMaterials(full);
+        assertEquals(Integer.valueOf(4), cost.get(new LaunchPayment.Material(Items.OAK_DOOR, null)));
+        for (var side : Direction.Plane.HORIZONTAL) {
+            var pos = center.relative(side).above();
+            assertEquals(side, plan.blocks().get(pos).getValue(BlockStateProperties.HORIZONTAL_FACING));
+            assertEquals(side, plan.blocks().get(pos.above()).getValue(BlockStateProperties.HORIZONTAL_FACING));
+        }
+        var replace = request(Operation.REPLACE, center.east(), Direction.UP, 1);
+        assertEquals("hull_too_large", failure(grid.plan(replace, brush, 9).error()));
+        assertNull(grid.plan(replace, brush, 10).error());
+        assertEquals("hull_edit_occupied", failure(new Grid(full).plan(replace, brush, 20).error()));
+
+        blocks.put(center.above(), Blocks.STONE.defaultBlockState());
+        blocks.put(center.above(2), Blocks.STONE.defaultBlockState());
+        var mast = build(ShipDesign.EMPTY, Settings.EMPTY, blocks);
+        var withPart = withEngine(mast.design(), 0, center.above(2), Direction.WEST, 1, 0);
+        assertEquals("hull_edit_occupied", failure(new Grid(withPart).plan(request, brush, 20).error()));
+        blocks.put(center.above(2).west(), Blocks.STONE.defaultBlockState());
+        var blocked = build(ShipDesign.EMPTY, Settings.EMPTY, blocks);
+        assertEquals("hull_edit_occupied", failure(new Grid(blocked.design()).plan(request, brush, 20).error()));
+    }
+
+    @Test
+    public void replacingTheUpperHalfOfTheFirstDoorKeepsTheReplacementAsAnchor() {
+        var plan = new Grid(ShipDesign.EMPTY).plan(request(Operation.PLACE, BlockPos.ZERO, Direction.UP, 1),
+                new ItemStack(Items.OAK_DOOR), 2);
+        assertNull(plan.error());
+        var door = build(ShipDesign.EMPTY, Settings.EMPTY, plan.blocks());
+        var upper = BlockPos.ZERO.above();
+        var replacement = new Grid(door.design()).plan(request(Operation.REPLACE, upper, Direction.UP, 1),
+                new ItemStack(Items.IRON_BLOCK), 2);
+        assertNull(replacement.error());
+        var result = build(door.design(), door.settings(), replacement.blocks());
+        assertEquals(upper, result.settings().anchor());
+        assertEquals(Map.of(upper, Blocks.IRON_BLOCK.defaultBlockState()), new Grid(result.design()).blocks());
+        var hanging = new Grid(result.design()).plan(request(Operation.PLACE, upper, Direction.DOWN, 1),
+                new ItemStack(Items.BIRCH_DOOR), 3);
+        assertNull(hanging.error());
+        assertEquals(DoubleBlockHalf.UPPER, hanging.blocks().get(BlockPos.ZERO)
+                .getValue(BlockStateProperties.DOUBLE_BLOCK_HALF));
+        assertEquals(DoubleBlockHalf.LOWER, hanging.blocks().get(BlockPos.ZERO.below())
+                .getValue(BlockStateProperties.DOUBLE_BLOCK_HALF));
+        assertTrue(build(result.design(), result.settings(), hanging.blocks()).design().isValid());
+    }
+
+    @Test
+    public void aCutCannotSeparateTheFreeUpperHalfFromItsLowerHalf() {
+        var lower = Blocks.OAK_DOOR.defaultBlockState();
+        var upper = lower.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER);
+        var draft = AssemblyHullEditor.apply(new Grid(ShipDesign.EMPTY), Settings.EMPTY, Map.of(BlockPos.ZERO, separator,
+                BlockPos.ZERO.above(), Blocks.IRON_BLOCK.defaultBlockState(), BlockPos.ZERO.east(), lower,
+                BlockPos.ZERO.east().above(), upper), 10);
+        assertEquals(2, draft.design().hullNodeCount());
+        assertEquals("hull_unpaired_half", failure(draft.error()));
+        assertFalse(draft.design().isSaveableBlueprint());
+        assertNull(LaunchPayment.requiredMaterials(draft.design()));
+        var repaired = build(draft.design(), draft.settings(), Map.of(BlockPos.ZERO, Blocks.SMOOTH_STONE.defaultBlockState()));
+        assertTrue(repaired.design().isValid());
+    }
+
+    @Test
+    public void loadsLegacyHalvesForRepairButRejectsSavingInsertingAndLaunchingThem() {
+        var lower = Blocks.OAK_DOOR.defaultBlockState();
+        var upper = lower.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER);
+        var core = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(BlockPos.ZERO, Blocks.IRON_BLOCK.defaultBlockState()));
+        var target = BlockPos.ZERO.above();
+        Supplier<FacilityLimit> limit = () -> new FacilityLimit(1, 10);
+        for (var bad : List.of(Map.of(target, lower), Map.of(target, upper),
+                Map.of(target, Blocks.TALL_GRASS.defaultBlockState()
+                        .setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER)),
+                Map.of(target, lower, target.above(), upper.setValue(BlockStateProperties.OPEN, true)),
+                Map.of(target, lower, target.above(), Blocks.BIRCH_DOOR.defaultBlockState()
+                        .setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER)))) {
+            var draft = AssemblyHullEditor.apply(new Grid(core.design()), core.settings(), bad, 10);
+            assertEquals("hull_unpaired_half", failure(draft.error()));
+            var tag = ShipDesign.CODEC.encodeStart(NbtOps.INSTANCE, draft.design()).getOrThrow();
+            var old = ShipDesign.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow();
+            assertNull(AssemblyEditChecks.load(old, RegistryAccess.EMPTY));
+            assertFalse(old.isSaveableBlueprint());
+            assertFalse(old.isValid());
+            assertNull(LaunchPayment.requiredMaterials(old));
+            var rejection = AssemblyEditChecks.save(old, AssemblyDraft.Editor.EMPTY, limit, limit);
+            assertEquals(List.of(target), rejection.diagnostics().getFirst().cells());
+            var request = new BlueprintInsertion.Request(BlockPos.ZERO, Direction.UP, Direction.DOWN, 0, 1);
+            var preview = BlueprintInsertion.preview(new Grid(core.design()), new BlueprintInsertion.Source(old),
+                    request, true, 10, RegistryAccess.EMPTY);
+            assertEquals("hull_unpaired_half", failure(preview.error()));
+            assertNull(insert(core.design(), core.settings(), old, request, 10).design());
+            var grid = new Grid(old);
+            var remove = grid.plan(request(Operation.REMOVE, target, Direction.UP, 1), ItemStack.EMPTY, 10);
+            assertFalse(remove.blocks().containsKey(BlockPos.ZERO));
+            var repaired = build(old, Settings.fromBlueprint(grid), remove.blocks());
+            assertEquals(core.design(), repaired.design());
+            assertNull(AssemblyEditChecks.save(repaired.design(), AssemblyDraft.Editor.EMPTY, limit, limit));
+        }
     }
 
     @Test
@@ -977,6 +1137,69 @@ public class AssemblyHullEditorTest {
         var cuts = result.design().links().stream().filter(ShipDesign.Link::separable).toList();
         assertEquals(2, cuts.size());
         assertEquals(cuts.getFirst().separationStage(), cuts.getLast().separationStage());
+    }
+
+    @Test
+    public void slabInsertionAndPreviewAgreeForUprightInvertedAndSidewaysCopies() {
+        var deck = build(ShipDesign.EMPTY, Settings.EMPTY, deck(3));
+        var grid = new Grid(deck.design());
+        var target = new BlockPos(2, 0, 1);
+        var slab = Blocks.SMOOTH_STONE_SLAB.defaultBlockState();
+        var source = new BlueprintInsertion.Source(build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(BlockPos.ZERO, slab)).design());
+        for (int symmetry : List.of(1, 2, 4)) {
+            for (var face : List.of(Direction.DOWN, Direction.UP, Direction.EAST)) {
+                var request = new BlueprintInsertion.Request(target, face, Direction.UP, 0, symmetry);
+                var preview = BlueprintInsertion.preview(grid, source, request, true, 20, RegistryAccess.EMPTY);
+                var result = BlueprintInsertion.insert(grid, deck.settings(), source, request, 20, RegistryAccess.EMPTY);
+                assertEquals(symmetry, preview.copies().size());
+                assertEquals(preview.error(), result.error());
+                if (face == Direction.EAST) {
+                    assertEquals("insert_direction", failure(result.error()));
+                    assertNull(result.design());
+                } else {
+                    assertNull(result.error());
+                    assertTrue(result.design().isSaveableBlueprint());
+                    var placed = new Grid(result.design()).blocks();
+                    for (var copy : preview.copies()) {
+                        var state = placed.get(BlueprintInsertion.cell(copy, BlockPos.ZERO));
+                        assertEquals(face == Direction.DOWN ? SlabType.BOTTOM : SlabType.TOP,
+                                state.getValue(BlockStateProperties.SLAB_TYPE));
+                    }
+                }
+            }
+        }
+        var both = slab.setValue(BlockStateProperties.SLAB_TYPE, SlabType.DOUBLE);
+        var full = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(BlockPos.ZERO, both)).design();
+        var side = new BlueprintInsertion.Request(target, Direction.EAST, Direction.UP, 0, 1);
+        var result = insert(deck.design(), deck.settings(), full, side, 20);
+        assertNull(result.error());
+        assertEquals(both, new Grid(result.design()).blocks().get(target.east()));
+    }
+
+    @Test
+    public void invertingStairsAndOpenDoorsReversesTheirHandedness() {
+        var core = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(BlockPos.ZERO, Blocks.IRON_BLOCK.defaultBlockState()));
+        var stair = Blocks.STONE_STAIRS.defaultBlockState().setValue(BlockStateProperties.STAIRS_SHAPE, StairsShape.OUTER_LEFT);
+        var stairs = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(BlockPos.ZERO, stair));
+        var flip = new BlueprintInsertion.Request(BlockPos.ZERO, Direction.UP, Direction.UP, 0, 1);
+        var inverted = insert(core.design(), core.settings(), stairs.design(), flip, 10);
+        assertNull(inverted.error());
+        var top = new Grid(inverted.design()).blocks().get(BlockPos.ZERO.above());
+        assertEquals(Half.TOP, top.getValue(BlockStateProperties.HALF));
+        assertEquals(StairsShape.OUTER_RIGHT, top.getValue(BlockStateProperties.STAIRS_SHAPE));
+
+        var door = Blocks.OAK_DOOR.defaultBlockState().setValue(BlockStateProperties.OPEN, true);
+        var doors = build(ShipDesign.EMPTY, Settings.EMPTY, Map.of(BlockPos.ZERO, door, BlockPos.ZERO.above(),
+                door.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER)));
+        var result = insert(core.design(), core.settings(), doors.design(), flip, 10);
+        assertNull(result.error());
+        assertTrue(result.design().isValid());
+        var placed = new Grid(result.design()).blocks();
+        assertEquals(DoubleBlockHalf.LOWER, placed.get(BlockPos.ZERO.above()).getValue(BlockStateProperties.DOUBLE_BLOCK_HALF));
+        assertEquals(DoorHingeSide.RIGHT, placed.get(BlockPos.ZERO.above()).getValue(BlockStateProperties.DOOR_HINGE));
+        assertEquals(DoubleBlockHalf.UPPER, placed.get(BlockPos.ZERO.above(2)).getValue(BlockStateProperties.DOUBLE_BLOCK_HALF));
+        var side = new BlueprintInsertion.Request(BlockPos.ZERO, Direction.EAST, Direction.UP, 0, 1);
+        assertEquals("insert_direction", failure(insert(core.design(), core.settings(), doors.design(), side, 10).error()));
     }
 
     @Test

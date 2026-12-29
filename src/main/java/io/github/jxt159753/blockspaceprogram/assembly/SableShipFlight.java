@@ -19,6 +19,7 @@ import dev.ryanhcode.sable.neoforge.event.ForgeSableSubLevelContainerReadyEvent;
 import dev.ryanhcode.sable.physics.config.dimension_physics.DimensionPhysicsData;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
+import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
 import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.CaptureLimits;
@@ -150,7 +151,7 @@ public final class SableShipFlight implements ShipFlightControl {
     private long groundChargeTick;
     private double groundWatts;
     private ShipFlightState state;
-    @Nullable private ShipDesign overBudgetClosure;
+    private final ShipDocking.Closure dockingClosure = new ShipDocking.Closure();
     private final ShipFlightControls controls;
     private ShipLandingGear landingGear;
     private ShipGridFins gridFins;
@@ -507,14 +508,10 @@ public final class SableShipFlight implements ShipFlightControl {
     static boolean obstructs(Level level, AABB bounds, @Nullable AssembledShipEntity replaced) {
         var ignored = replaced == null ? null : replaced.activeFlight();
         var wrapping = WorldWrapping.in(level);
-        for (var subLevel : Sable.HELPER.getAllIntersecting(level, new BoundingBox3d(bounds))) {
-            if (ignored != null && subLevel == ignored.body.subLevel()) continue;
-            if (!subLevel.isRemoved() && wrapping.nearestCopy(bounds.getCenter(), subLevel.boundingBox().toMojang())
-                    .intersects(bounds)) {
-                return true;
-            }
-        }
-        return false;
+        var plots = Sable.HELPER.getAllIntersecting(level, new BoundingBox3d(bounds));
+        return PadContacts.obstructs(plots, ignored, ignored == null ? Map.of() : ignored.flights.plots,
+                plot -> !plot.isRemoved() && wrapping.nearestCopy(bounds.getCenter(), plot.boundingBox().toMojang())
+                        .intersects(bounds));
     }
 
     static List<AssembledShipEntity> groundPowerTargets(ServerLevel level) {
@@ -563,22 +560,26 @@ public final class SableShipFlight implements ShipFlightControl {
         });
     }
 
-    private boolean visitSupports(WorldWrapping.XAxis wrapping, java.util.function.Predicate<BlockPos> visit) {
-        if (landingGear.hasGroundContact(body, state, false, pos -> visit.test(wrapping.fold(pos)))) return true;
-        var pose = body.subLevel().logicalPose();
-        var origin = pose.transformPosition(vector(plotPosition()));
-        return GroundContact.supported(state.collisionBoxes(), origin, pose.orientation(), GroundContact.REACH, feet -> {
-            var boxes = new ArrayList<GroundContact.Box>();
-            for (var cell : BlockPos.betweenClosed(BlockPos.containing(feet.minX(), feet.minY(), feet.minZ()),
-                    BlockPos.containing(feet.maxX(), feet.maxY(), feet.maxZ()))) {
-                var pos = wrapping.fold(cell);
-                if (ship.level().hasChunkAt(pos) && ship.level().getBlockState(pos).is(BlockSpaceProgram.LAUNCH_PAD.get())) {
-                    boxes.add(contactBox(new AABB(cell)));
-                }
+    private boolean visitSupports(WorldWrapping.XAxis wrapping, Predicate<BlockPos> visit) {
+        Predicate<BlockPos> surface = pos -> visit.test(wrapping.fold(pos));
+        return PadContacts.visit(joints.sections(),
+                section -> section.gear().hasGroundContact(section.body(), state, false, surface),
+                section -> new PadContacts.Hull(physicalState(section).collisionBoxes(), section.worldOrigin(),
+                        section.body().subLevel().logicalPose().orientation()),
+                feet -> padBoxes(feet, wrapping),
+                box -> surface.test(BlockPos.containing(box.minX(), box.minY(), box.minZ())));
+    }
+
+    private List<GroundContact.Box> padBoxes(GroundContact.Box feet, WorldWrapping.XAxis wrapping) {
+        var boxes = new ArrayList<GroundContact.Box>();
+        for (var cell : BlockPos.betweenClosed(BlockPos.containing(feet.minX(), feet.minY(), feet.minZ()),
+                BlockPos.containing(feet.maxX(), feet.maxY(), feet.maxZ()))) {
+            var pos = wrapping.fold(cell);
+            if (ship.level().hasChunkAt(pos) && ship.level().getBlockState(pos).is(BlockSpaceProgram.LAUNCH_PAD.get())) {
+                boxes.add(contactBox(new AABB(cell)));
             }
-            return boxes;
-        // Ignore sub-millimetre solver jitter both along the deck and between adjacent feet.
-        }, 0.001, box -> visit.test(wrapping.fold(BlockPos.containing(box.minX(), box.minY(), box.minZ()))));
+        }
+        return boxes;
     }
 
     BlockPos stackOrigin() {
@@ -811,6 +812,21 @@ public final class SableShipFlight implements ShipFlightControl {
         for (var section : joints.sections()) section.body().subLevel().markRemoved();
     }
 
+    /** A save can precede the next physics step, even during normal play. */
+    public static void finishDiscardedPlots(ServerLevel level) {
+        var container = SubLevelContainer.getContainer(level);
+        if (container == null) return;
+        // Removing a plot mutates the live list and can call Entity.remove on its occupants.
+        // Only finish our own marked plots, outside the entity removal callback.
+        for (var plot : List.copyOf(container.getAllSubLevels())) {
+            if (!plot.isRemoved()) continue;
+            var tag = plot.getUserDataTag();
+            if (tag != null && tag.hasUUID(OWNER) && container.getSubLevel(plot.getUniqueId()) == plot) {
+                container.removeSubLevel(plot, SubLevelRemovalReason.REMOVED);
+            }
+        }
+    }
+
     static List<AssembledShipEntity> ownedShips(ServerLevel level, UUID owner) {
         var flights = LEVELS.get(level);
         return flights == null ? List.of() : flights.active.values().stream()
@@ -1040,12 +1056,19 @@ public final class SableShipFlight implements ShipFlightControl {
         }
         for (var ship : ships) {
             var flight = ship.activeFlight();
-            var before = flight.motion();
-            flight.setMotion(new Motion(before.center().add(displacement), before.velocity().add(velocityChange),
-                    before.orientation(), before.angularVelocity()));
+            // A change of frame preserves each segment's own joint velocity and spin.
+            for (var section : flight.joints.sections()) {
+                var part = section.body();
+                var held = flight.flights.held.get(part.subLevel());
+                var next = held == null ? motion(part).shifted(displacement, velocityChange)
+                        : held.trajectory.shift(displacement, velocityChange);
+                SableShipJoints.move(part, vector(next.center()), next.orientation(),
+                        vector(next.velocity()), vector(next.angularVelocity()));
+            }
+            flight.previousHandoffY = flight.body.subLevel().logicalPose().position().y();
             ship.getPassengers().forEach(ship::positionRider);
         }
-        // setMotion resets the server's previous pose. Move tracked entities here once.
+        // Moving the plots resets the server's previous poses. Move tracked entities here once.
         // Sable clients already follow the plot and send positions in its local coordinates.
         // A relative teleport would apply the frame displacement twice on the client.
         for (var entity : tracked) {
@@ -1737,7 +1760,7 @@ public final class SableShipFlight implements ShipFlightControl {
 
     private boolean stationary(Motion motion) {
         var velocity = motion.velocity();
-        return stationary(supportSpeed.current(landingGear.grounded(), velocity.x, velocity.y, velocity.z),
+        return stationary(supportSpeed.current(joints.grounded(), velocity.x, velocity.y, velocity.z),
                 motion.angularVelocity().lengthSqr());
     }
 
@@ -2845,7 +2868,8 @@ public final class SableShipFlight implements ShipFlightControl {
             recovery.updatePrediction(landed ? null : predictLanding(motion, mass), motion.center(), motion.velocity());
         }
         var phase = recovery.tick(this, state, motion.center(), motion.velocity(), motion.orientation(),
-                state.availableThrust(probePower()), mass, joints.grounded(), landed && stationary(motion));
+                state.availableThrust(probePower()), mass, joints.consumeLegSupport(),
+                landed && joints.grounded() && stationary(motion));
         if (phase == BoosterRecovery.Phase.ABORTED || phase == BoosterRecovery.Phase.LANDED) finishRecovery(phase);
         syncStatus(false);
     }
@@ -3413,22 +3437,17 @@ public final class SableShipFlight implements ShipFlightControl {
     @Nullable
     private DockingShip dockingCandidate() {
         ShipDesign design = ship.design();
-        var released = ship.dockingState().released();
-        ShipDesign closed = ShipDocking.closeAlignedPorts(design, state.damagedParts(), released);
-        if (closed != design && !closed.equals(overBudgetClosure)) {
-            if (ShipJoints.check(closed, ShipJoints.configuredLimit()) == null
-                    && closed.flightLayoutBytes(ship.registryAccess()) <= ShipDesign.MAX_FLIGHT_LAYOUT_BYTES) {
-                var link = closed.links().get(design.links().size());
-                int node = link.first().node();
-                Vec3 contact = worldPoint(node, design.nodes().get(node).point(link.first().anchor()));
-                updateGraph(closed, state.stage(), ship.dockingState());
-                playShipSound(body.subLevel().getLevel(), BlockSpaceProgram.SHIP_DOCK, contact, 0.9F, this::carries);
-                design = closed;
-            } else {
-                overBudgetClosure = closed;
-            }
-        }
         var ports = ship.dockingPorts();
+        ShipDesign closed = dockingClosure.close(design, ports, ShipJoints.configuredLimit(), ship.registryAccess());
+        if (closed != design) {
+            var link = closed.links().get(design.links().size());
+            int node = link.first().node();
+            Vec3 contact = worldPoint(node, design.nodes().get(node).point(link.first().anchor()));
+            updateGraph(closed, state.stage(), ship.dockingState());
+            playShipSound(body.subLevel().getLevel(), BlockSpaceProgram.SHIP_DOCK, contact, 0.9F, this::carries);
+            design = closed;
+            ports = ship.dockingPorts();
+        }
         if (ports.isEmpty()) {
             return null;
         }
@@ -4088,7 +4107,7 @@ public final class SableShipFlight implements ShipFlightControl {
         double gravity = gravityVector.length();
         double mass = dynamics == null ? subLevel.getMassTracker().getMass() : dynamics.mass();
         var angularVelocity = pipeline.getAngularVelocity(subLevel, new Vector3d());
-        double speedSquared = supportSpeed.sample(landingGear.grounded(), pose.position(), linearVelocity, seconds);
+        double speedSquared = supportSpeed.sample(joints.grounded(), pose.position(), linearVelocity, seconds);
         settledSeconds = stationary(speedSquared, angularVelocity.lengthSquared())
                 ? Math.min(1, settledSeconds + seconds) : 0;
         if (wrenchCarry != null) {
@@ -4566,6 +4585,10 @@ public final class SableShipFlight implements ShipFlightControl {
     }
 
     public record Motion(Vec3 center, Vec3 velocity, Quaterniond orientation, Vec3 angularVelocity) {
+        Motion shifted(Vec3 displacement, Vec3 velocityChange) {
+            return new Motion(center.add(displacement), velocity.add(velocityChange), orientation, angularVelocity);
+        }
+
         Motion advance(double seconds) {
             var spin = angularVelocity;
             var rotation = new Quaterniond(orientation).integrate(seconds, spin.x, spin.y, spin.z).normalize();
@@ -4573,30 +4596,49 @@ public final class SableShipFlight implements ShipFlightControl {
         }
     }
 
+    static final class HeldMotion {
+        private Motion initial;
+        private double elapsed;
+
+        HeldMotion(Motion initial) {
+            this.initial = initial;
+        }
+
+        Motion advance(double seconds) {
+            elapsed += seconds;
+            return initial.advance(elapsed);
+        }
+
+        Motion shift(Vec3 displacement, Vec3 velocityChange) {
+            // Only time after this instant should use the new frame's velocity.
+            initial = initial.advance(elapsed).shifted(displacement, velocityChange);
+            elapsed = 0;
+            return initial;
+        }
+    }
+
     /** Keep the authoritative source and its riders visible until the replacement can be committed.
      * During the solver step each held body is isolated at its own empty plot address. */
     private static final class HeldPlot {
         private final ShipCollisionBody body;
-        private final Motion initial;
-        private double elapsed;
+        private final HeldMotion trajectory;
 
         HeldPlot(ShipCollisionBody body) {
             this.body = body;
-            initial = motion(body);
+            trajectory = new HeldMotion(motion(body));
         }
 
         void isolate() {
             var plot = body.subLevel();
             if (plot.isRemoved()) return;
             body.pipeline().resetVelocity(plot);
-            body.pipeline().teleport(plot, body.isolationPosition(), initial.orientation());
+            body.pipeline().teleport(plot, body.isolationPosition(), trajectory.initial.orientation());
         }
 
         void advance(double seconds) {
             var plot = body.subLevel();
             if (plot.isRemoved()) return;
-            elapsed += seconds;
-            var next = initial.advance(elapsed);
+            var next = trajectory.advance(seconds);
             var pipeline = body.pipeline();
             pipeline.teleport(plot, vector(next.center()), next.orientation());
             pipeline.resetVelocity(plot);

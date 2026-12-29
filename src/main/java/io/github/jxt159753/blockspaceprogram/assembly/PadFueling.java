@@ -1,6 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -28,10 +29,9 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
 /** One server-thread ledger per level. Pipe pushes and the end-of-tick pull share the same allocations. */
 final class PadFueling {
     private static final Map<ServerLevel, PadFueling> LEVELS = new IdentityHashMap<>();
-    private static final Comparator<BlockPos> ORDER = Comparator.<BlockPos>comparingInt(BlockPos::getX)
-            .thenComparingInt(BlockPos::getY).thenComparingInt(BlockPos::getZ);
     private final Set<AssembledShipEntity> ships = new HashSet<>();
-    private final Map<BlockPos, Network> pads = new HashMap<>();
+    private final Map<BlockPos, Network> pads = new Object2ObjectOpenHashMap<>();
+    private final PadTopology.Cache topology = new PadTopology.Cache();
     private final List<Network> active = new ArrayList<>();
     // Rounding credit stays with one pad cell, even when a network splits or merges.
     private final Map<BlockPos, Map<ResourceLocation, Double>> credits = new HashMap<>();
@@ -55,13 +55,13 @@ final class PadFueling {
         if (ledger != null) ledger.ships.remove(ship);
     }
 
-    private Network network(ServerLevel level, BlockPos pos) {
+    private Network network(ServerLevel level, BlockPos pos, WorldWrapping.XAxis wrapping) {
         var network = pads.get(pos);
         if (network != null) return network;
-        var cells = PadStacking.connectedPads(level, pos);
-        var first = cells.stream().min(ORDER).orElseThrow();
-        network = new Network(first, cells);
-        for (var cell : cells) pads.put(cell, network);
+        var layout = topology.resolve(pos, wrapping, cell -> isPad(level, cell),
+                () -> PadStacking.connectedPads(level, pos));
+        network = new Network(layout);
+        for (var cell : layout.cells) pads.put(cell, network);
         active.add(network);
         return network;
     }
@@ -71,6 +71,7 @@ final class PadFueling {
         tick = level.getGameTime();
         pads.clear();
         active.clear();
+        topology.nextTick();
         var wrapping = WorldWrapping.in(level);
         boolean sable = ModList.get().isLoaded("sable");
         for (var ship : ships) {
@@ -96,9 +97,9 @@ final class PadFueling {
             }
             Map<Network, Integer> counts = new HashMap<>();
             for (var pos : contacts) {
-                if (isPad(level, pos)) counts.merge(network(level, pos), 1, Integer::sum);
+                if (isPad(level, pos)) counts.merge(network(level, pos, wrapping), 1, Integer::sum);
             }
-            var best = PadFlow.select(counts, Comparator.comparing(n -> n.first, ORDER));
+            var best = PadFlow.select(counts, Comparator.comparing(n -> n.first, PadTopology.ORDER));
             if (best == null) ship.setPadStatus(false, 0);
             else if (flight != null && !flight.isLandedAndStationary()) ship.setPadStatus(true, -1);
             else best.ships.add(new Receiver(ship, flight));
@@ -178,14 +179,14 @@ final class PadFueling {
 
     private final class Network {
         final BlockPos first;
-        final Set<BlockPos> cells;
+        final PadTopology layout;
         final List<Receiver> ships = new ArrayList<>();
         double budget = ShipServerConfig.FUELING_RATE.get() * 0.05;
         boolean transferring;
 
-        Network(BlockPos first, Set<BlockPos> cells) {
-            this.first = first;
-            this.cells = cells;
+        Network(PadTopology layout) {
+            this.first = layout.first;
+            this.layout = layout;
         }
 
         double missing(ResourceLocation id) {
@@ -229,31 +230,32 @@ final class PadFueling {
 
         void pull(ServerLevel level) {
             if (ships.isEmpty() || budget <= 0) return;
-            for (var pos : cells) {
-                if (pos.equals(first)) continue;
-                var old = credits.remove(pos);
-                if (old != null) old.forEach((id, kg) -> credits.computeIfAbsent(first,
-                        ignored -> new LinkedHashMap<>()).merge(id, kg, Double::sum));
+            if (!credits.isEmpty()) {
+                for (var pos : layout.cells) {
+                    if (pos.equals(first)) continue;
+                    var old = credits.remove(pos);
+                    if (old != null) old.forEach((id, kg) -> credits.computeIfAbsent(first,
+                            ignored -> new LinkedHashMap<>()).merge(id, kg, Double::sum));
+                }
             }
             var balance = credits.get(first);
             if (balance != null) new LinkedHashMap<>(balance).forEach(this::deliver);
             if (budget <= 0 || ships.stream().noneMatch(r -> needsFuel(r.ship))) return;
-            var wrapping = WorldWrapping.in(level);
-            for (var cell : cells) {
-                for (var face : Direction.values()) {
-                    var pos = wrapping.fold(cell.relative(face));
-                    if (cells.contains(pos) || !level.hasChunkAt(pos)) continue;
-                    var source = level.getCapability(Capabilities.FluidHandler.BLOCK, pos, face.getOpposite());
-                    if (source == null || source instanceof LaunchPadBlock.Inlet) continue;
-                    for (int tank = 0; tank < source.getTanks(); tank++) {
-                        var available = source.getFluidInTank(tank);
-                        if (available.isEmpty() || RocketFuel.lookup(available.getFluid()) == null) continue;
-                        var offered = source.drain(available.copy(), FluidAction.SIMULATE);
-                        fill(offered, FluidAction.EXECUTE, source);
-                        if (budget <= 0) return;
-                    }
-                }
+            layout.visitBoundary((pos, side) -> pullFrom(level, pos, side));
+        }
+
+        private boolean pullFrom(ServerLevel level, BlockPos pos, Direction side) {
+            if (!level.hasChunkAt(pos)) return false;
+            var source = level.getCapability(Capabilities.FluidHandler.BLOCK, pos, side);
+            if (source == null || source instanceof LaunchPadBlock.Inlet) return false;
+            for (int tank = 0; tank < source.getTanks(); tank++) {
+                var available = source.getFluidInTank(tank);
+                if (available.isEmpty() || RocketFuel.lookup(available.getFluid()) == null) continue;
+                var offered = source.drain(available.copy(), FluidAction.SIMULATE);
+                fill(offered, FluidAction.EXECUTE, source);
+                if (budget <= 0) return true;
             }
+            return false;
         }
     }
 

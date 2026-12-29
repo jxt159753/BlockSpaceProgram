@@ -524,6 +524,7 @@
   "assembly.blockspaceprogram.hull_edit_symmetry_grid": "A symmetrical copy does not line up with the block grid.",
   "assembly.blockspaceprogram.hull_edit_symmetry_support": "A symmetrical copy has no matching hull face or block.",
   "assembly.blockspaceprogram.hull_edit_occupied": "At least one target cell is occupied.",
+  "assembly.blockspaceprogram.hull_unpaired_half": "Upper and lower halves must match and belong to the same hull node.",
   "assembly.blockspaceprogram.hull_edit_appearance": "The selected tool does not apply to this block.",
   "assembly.blockspaceprogram.hull_edit_function": "Select a docking interface or iris hatch.",
   "assembly.blockspaceprogram.overwrite": "Overwrite",

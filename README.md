@@ -58,6 +58,7 @@ Windows PowerShell 使用 `.\gradlew.bat build`。JAR 位于 `build/libs/`，可
 | --- | --- |
 | `./gradlew runClient` | 启动客户端，在主菜单的「模组」列表查看 BlockSpaceProgram |
 | `./gradlew runServer` | 在 `runs/server/` 启动无 GUI 的开发服务器，本机可用 `localhost:25565` 连接 |
+| `./gradlew -PsableSaveTest runSableSaveTest` | 在 `runs/sableSaveTest/` 启动带 Sable 2.0.6 的独立测试服，检查删除多段飞船后同刻存盘和关服，确认其他飞船不受影响 |
 | `./gradlew runData` | 运行数据生成器，生成的资源写入 `src/generated/resources/` |
 
 并联点火、侧挂分离和推力矢量的专用服实测见原型记录。 [并联分级原型](experiments/parallel-staging/README.md)

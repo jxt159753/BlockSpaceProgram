@@ -4,7 +4,6 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
 import io.github.jxt159753.blockspaceprogram.assembly.LandingReport;
 import io.github.jxt159753.blockspaceprogram.assembly.OrbitalShipPropulsion;
-import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.AttitudeMode;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipFlightControl.ThrottleMode;
@@ -143,7 +142,7 @@ public final class OrbitalFlightControl {
         if (controls != null) {
             controls.checkConnection(orientation);
         }
-        var profile = PlanetFlightProperties.profile(body.id());
+        var profile = body.flightProfile();
         return new ShipFlightControl.Telemetry(shipId, BlockSpaceProgram.ORBITAL_SPACE.location(), state.position(),
                 state.velocity(), radius - body.radius(), ShipFlightControl.Attitude.fromOrientation(orientation),
                 ship.angularVelocity(), propulsion == null ? 0 : propulsion.wetMass(),

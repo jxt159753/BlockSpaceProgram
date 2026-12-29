@@ -15,6 +15,7 @@ import java.util.concurrent.Semaphore;
 /** Only serves bundled resources and immutable preview values. */
 final class WebPreviewHttpServer implements AutoCloseable {
     private static final Gson GSON = new Gson();
+    private static final long HEARTBEAT_MILLIS = 5_000;
     private static final String ROOT = "/assets/blockspaceprogram/web_preview/";
     private static final String LANG = "/assets/blockspaceprogram/lang/";
     private static final String JS = "text/javascript; charset=utf-8";
@@ -87,14 +88,9 @@ final class WebPreviewHttpServer implements AutoCloseable {
             var previous = initial.frame();
             send(output, "snapshot", new WebPreviewFeed.Full(initial.clock(), initial.bodies(), previous.ships()));
             while (!Thread.currentThread().isInterrupted()) {
-                var next = feed.awaitUpdate(previous);
-                if (next == previous) {
-                    output.write(": keep-alive\n\n".getBytes(StandardCharsets.UTF_8));
-                    output.flush();
-                } else {
-                    send(output, "delta", next.since(previous));
-                    previous = next;
-                }
+                var next = feed.awaitUpdate(previous, HEARTBEAT_MILLIS);
+                send(output, "delta", next.since(previous));
+                previous = next;
             }
         } catch (InterruptedException exit) {
             Thread.currentThread().interrupt();

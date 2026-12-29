@@ -32,9 +32,14 @@ final class WebPreviewFeed {
         return new Start(clock, bodies, latest);
     }
 
-    synchronized Frame awaitUpdate(Frame previous) throws InterruptedException {
+    synchronized Frame awaitUpdate(Frame previous, long heartbeatMillis) throws InterruptedException {
         if (latest == previous) {
-            wait(15_000);
+            wait(heartbeatMillis);
+            if (latest == previous) {
+                // All waiting readers share the same time correction, even while ships coast.
+                latest = new Frame(clock, previous.ships());
+                notifyAll();
+            }
         }
         return latest;
     }
@@ -57,6 +62,7 @@ final class WebPreviewFeed {
 
     record Frame(Clock clock, Map<UUID, Ship> ships) {
         Delta since(Frame previous) {
+            if (ships == previous.ships()) return new Delta(clock, Map.of(), List.of());
             var updated = new HashMap<UUID, Ship>();
             var removed = new ArrayList<UUID>();
             ships.forEach((id, ship) -> {

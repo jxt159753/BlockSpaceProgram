@@ -15,6 +15,7 @@ import io.github.jxt159753.blockspaceprogram.part.DockingInterfaceBlock;
 import io.github.jxt159753.blockspaceprogram.part.DockingInterfaceBlock.Mode;
 import io.github.jxt159753.blockspaceprogram.part.FuelTankBlock.Shape;
 import io.github.jxt159753.blockspaceprogram.part.IrisHatch;
+import io.github.jxt159753.blockspaceprogram.part.JointBlock;
 import io.github.jxt159753.blockspaceprogram.part.Part;
 import io.github.jxt159753.blockspaceprogram.part.PartConnector;
 import io.github.jxt159753.blockspaceprogram.part.PartFixtures;
@@ -22,6 +23,7 @@ import io.github.jxt159753.blockspaceprogram.part.PartType;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.EncoderException;
 import java.nio.file.Path;
+import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.LinkedHashMap;
@@ -67,6 +69,7 @@ import static org.junit.Assert.*;
 public class ShipDockingTest {
     private static final String SAVED_DOCKING = "blockspaceprogram:docking";
     private static BlockState dockingMarker;
+    private static BlockState bearing;
 
     @BeforeClass
     public static void bootstrap() throws ReflectiveOperationException {
@@ -79,6 +82,8 @@ public class ShipDockingTest {
             try {
                 dockingMarker = Registry.register(blocks, "bsp_test:docking_ring",
                         new DockingInterfaceBlock(BlockBehaviour.Properties.of())).defaultBlockState();
+                bearing = Registry.register(blocks, "bsp_test:docking_bearing",
+                        new JointBlock(BlockBehaviour.Properties.of())).defaultBlockState();
             } finally {
                 blocks.freeze();
             }
@@ -156,6 +161,78 @@ public class ShipDockingTest {
         assertTrue(merged.isValidLayout());
         var larger = ShipDocking.openPorts(ringShip(Direction.EAST, 4), new BitSet(), Set.of()).getFirst();
         assertNull(ShipDocking.capture(second, larger, new Quaterniond(), Vec3.ZERO, Vec3.ZERO, limits, true));
+    }
+
+    @Test
+    public void sameShipClosureSkipsUnchangedPortsAndRetriesAfterDamageOrReleaseChanges() {
+        var design = stationWithJoint();
+        var closure = new ShipDocking.Closure();
+        var open = List.copyOf(ShipDocking.openPorts(design, new BitSet(), Set.of()));
+        var key = open.stream().filter(port -> port.normal() == Direction.WEST).findFirst().orElseThrow().key();
+        var released = ShipDocking.openPorts(design, new BitSet(), Set.of(key));
+        var observed = new AbstractList<Port>() {
+            int reads;
+
+            @Override public int size() { return released.size(); }
+            @Override public Port get(int index) {
+                reads++;
+                return released.get(index);
+            }
+        };
+        assertSame(design, closure.close(design, observed, 1, RegistryAccess.EMPTY));
+        int reads = observed.reads;
+        assertTrue(reads > 0);
+        assertSame(design, closure.close(design, observed, 1, RegistryAccess.EMPTY));
+        assertEquals(reads, observed.reads);
+
+        var edited = JointControl.settings(design, 1, 90, 20, 1, 0);
+        assertNotSame(design, edited);
+        assertSame(edited, closure.close(edited, observed, 1, RegistryAccess.EMPTY));
+        assertTrue(observed.reads > reads);
+
+        var closed = closure.close(edited, open, 1, RegistryAccess.EMPTY);
+        assertEquals(edited.links().size() + 1, closed.links().size());
+        assertEquals(ShipDocking.closeAlignedPorts(edited, new BitSet(), Set.of()), closed);
+        var reopened = closed.withoutLinks(Set.of(closed.links().size() - 1));
+        var damaged = List.copyOf(ShipDocking.openPorts(reopened, bits(key.node()), Set.of()));
+        assertSame(reopened, closure.close(reopened, damaged, 1, RegistryAccess.EMPTY));
+        assertEquals(closed, closure.close(reopened, open, 1, RegistryAccess.EMPTY));
+    }
+
+    @Test
+    public void sameShipClosureRetriesRejectedLinksWhenTheJointLimitIncreases() {
+        var design = stationWithJoint();
+        var ports = List.copyOf(ShipDocking.openPorts(design, new BitSet(), Set.of()));
+        var closure = new ShipDocking.Closure();
+        assertSame(design, closure.close(design, ports, 0, RegistryAccess.EMPTY));
+        assertSame(design, closure.close(design, ports, 0, RegistryAccess.EMPTY));
+        var closed = closure.close(design, ports, 1, RegistryAccess.EMPTY);
+        assertTrue(closed.isValidLayout());
+        assertEquals(design.links().size() + 1, closed.links().size());
+        assertEquals(1, ShipJoints.connections(closed).size());
+    }
+
+    // Two modules joined at one ring, with a second aligned pair and an independent moving segment.
+    private static ShipDesign stationWithJoint() {
+        var east = dockingMarker.setValue(BlockStateProperties.FACING, Direction.EAST);
+        var west = dockingMarker.setValue(BlockStateProperties.FACING, Direction.WEST);
+        var stone = Blocks.STONE.defaultBlockState();
+        var first = HullAssembly.build(Map.of(BlockPos.ZERO, east, BlockPos.ZERO.south(), stone,
+                        BlockPos.ZERO.south(2), east, BlockPos.ZERO.south(3), bearing,
+                        BlockPos.ZERO.south(3).above(), stone, BlockPos.ZERO.north(),
+                        dockingMarker.setValue(BlockStateProperties.FACING, Direction.UP)),
+                BlockPos.ZERO, Vec3.atCenterOf(BlockPos.ZERO), HullAssembly.AttachedParts.EMPTY,
+                Map.of(), 384, ShipDesign.MAX_HULL_NODES, false, false, (marker, shell, cells, blocked) -> {}).design();
+        var other = HullRegion.capture(Map.of(BlockPos.ZERO, west, BlockPos.ZERO.south(), stone,
+                BlockPos.ZERO.south(2), west), BlockPos.ZERO);
+        var second = new ShipDesign(List.of(ShipDesign.Node.hull(other, BlockPos.ZERO)), List.of(), 1);
+        var a = ShipDocking.openPorts(first, new BitSet(), Set.of()).stream()
+                .filter(port -> port.normal() == Direction.EAST && port.center().z == 0.5).findFirst().orElseThrow();
+        var b = ShipDocking.openPorts(second, new BitSet(), Set.of()).stream()
+                .filter(port -> port.center().z == 0.5).findFirst().orElseThrow();
+        var design = ShipDocking.merge(first, second, new PartPose(new BlockPos(4, 0, 0), OctahedralGroup.IDENTITY), a, b);
+        assertTrue(design.isValidLayout());
+        return design;
     }
 
     @Test

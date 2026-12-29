@@ -1,0 +1,22 @@
+// Run with ./gradlew -PsableSaveTest runSableSaveTest. Keep the fixture out of the mod JAR.
+def fixture = sourceSets.create('sableSaveTest')
+fixture.compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+neoForge.mods[mod_id].sourceSet(fixture)
+
+def testDirectory = file('runs/sableSaveTest')
+neoForge.runs.register('sableSaveTest') {
+    type = 'gameTestServer'
+    gameDirectory = testDirectory
+    systemProperty 'neoforge.enabledGameTestNamespaces', 'minecraft'
+}
+
+tasks.named('runSableSaveTest') {
+    dependsOn fixture.classesTaskName
+    // GameTestServer can exit with status 0 after a failed shutdown save.
+    doLast {
+        def log = new File(testDirectory, 'logs/latest.log').getText('UTF-8')
+        if (!log.contains('All dimensions are saved') || log.contains('Exception stopping the server')) {
+            throw new GradleException('GameTestServer did not finish saving, see runs/sableSaveTest/logs/latest.log')
+        }
+    }
+}

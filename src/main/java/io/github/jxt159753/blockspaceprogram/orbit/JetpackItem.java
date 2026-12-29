@@ -102,6 +102,18 @@ public class JetpackItem extends EvaEquipmentItem {
         }
     }
 
+    // Count whole FE boundaries crossed this tick. Computing the remainder in joules
+    // keeps exact ratios such as 20 J / 7.5 J per FE accurate at the end of a cycle.
+    static int chargeLimit(int tick, double watts, double joulesPerFe) {
+        double joules = watts / 20;
+        int whole = (int) (joules / joulesPerFe);
+        double remainder = joules - whole * joulesPerFe;
+        if (remainder <= 0 || whole == Integer.MAX_VALUE) return whole;
+        long t = Integer.toUnsignedLong(tick);
+        return Math.floor((t + 1) * remainder / joulesPerFe) > Math.floor(t * remainder / joulesPerFe)
+                ? whole + 1 : whole;
+    }
+
     static final class Intake {
         private int tick = Integer.MIN_VALUE;
         private int used;
@@ -122,9 +134,9 @@ public class JetpackItem extends EvaEquipmentItem {
             if (stack.isEmpty()) return 0;
             var server = ServerLifecycleHooks.getCurrentServer();
             int tick = server != null ? server.getTickCount() : 0;
-            double watts = chargePower();
+            int limit = chargeLimit(tick, chargePower(), ShipServerConfig.joulesPerFe());
             double stored = charge(stack);
-            int accepted = intake.receive(tick, maxReceive, fe(capacity() - stored), fe(watts / 20), simulate);
+            int accepted = intake.receive(tick, maxReceive, fe(capacity() - stored), limit, simulate);
             if (accepted > 0 && !simulate) setCharge(stack, stored + accepted * ShipServerConfig.joulesPerFe());
             return accepted;
         }

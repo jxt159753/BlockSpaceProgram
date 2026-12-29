@@ -59,6 +59,23 @@ public class ShipFlightStateTest {
     }
 
     @Test
+    public void orbitalBuildPublishesCurrentAmountsInRetainedNodeOrder() {
+        var design = new ShipDesign(List.of(node(0, -1, List.of(), List.of()), node(1, -1, List.of(), List.of()),
+                node(2, -1, List.of(), List.of())), List.of(link(1, true), link(2, false)), 2);
+        var initial = new ShipPropellantData(ShipPropellantData.encode(new double[]{100, 100, 0}),
+                ShipPropellantData.encode(new double[]{0, 20, 0}));
+        var prepared = new ShipFlightState(design, initial, bits(2), 0);
+        // Source node 1 was discarded when decoding an invalid shell. Node 3 is damaged.
+        var latest = new CompoundTag();
+        new ShipPropellantData(ShipPropellantData.encode(new double[]{72, 0, 64, 50}),
+                ShipPropellantData.encode(new double[]{15, 0, 32, 50})).write(latest);
+        var source = new ShipDesign.SourceNodes(4, List.of(0, 2, 3));
+        prepared.refreshPropellant(ShipPropellantData.read(latest, source));
+        assertEquals(ShipPropellantData.encode(new double[]{72, 64, 0}), prepared.savePropellant().fuel());
+        assertEquals(ShipPropellantData.encode(new double[]{15, 32, 0}), prepared.savePropellant().electric());
+    }
+
+    @Test
     public void groundImpactSpreadsAcrossNodesOnceWithoutChainingOrRepeating() {
         var design = new ShipDesign(List.of(node(0, -1, List.of(), List.of()), node(1, -1, List.of(), List.of()),
                 node(2, -1, List.of(), List.of())), List.of(link(1, false), link(2, false)), 1);

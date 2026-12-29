@@ -53,6 +53,11 @@ public record AssemblyDiagnostic(Severity severity, Component message, List<Bloc
         return new AssemblyDiagnostic(Severity.ERROR, message, List.of(), List.of());
     }
 
+    static AssemblyDiagnostic unpairedHalf(BlockPos pos) {
+        return new AssemblyDiagnostic(Severity.ERROR, Component.translatable("assembly.blockspaceprogram.hull_unpaired_half"),
+                List.of(pos), List.of());
+    }
+
     public boolean isError() {
         return severity == Severity.ERROR;
     }
