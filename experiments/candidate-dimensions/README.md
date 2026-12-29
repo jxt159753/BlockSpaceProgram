@@ -36,7 +36,7 @@ Minecraft 1.21.1、NeoForge 21.1.267、Java 21.0.11。ModDevGradle 专用开发�
 
 ## 复测
 
-需要 JDK 21 和 Python 3。命令从仓库根目录运行，Windows PowerShell 将 `./gradlew` 替换为 `.\gradlew.bat`。各测试使用 `runs/candidateDimensions/<名称>/` 下的新存档，服务器绑定 `127.0.0.1:25667`。同一时间只运行一个测试实例。需要 Sable 的各组在准备命令末尾加上 `--sable <Sable 2.0.6 的 NeoForge JAR 路径>`，并使用新的名称。若首次启动提示 EULA，按服务器提示处理后重启。 [Sable 2.0.6](https://modrinth.com/mod/sable/version/fg9dTRz9)
+需要 JDK 21 和 Python 3。命令从仓库根目录运行，Windows PowerShell 将 `./gradlew` 替换为 `.\gradlew.bat`。各测试使用 `runs/candidateDimensions/<名称>/` 下的新存档，服务器绑定 `127.0.0.1:25667`。同一时间只运行一个测试实例。Gradle 自动加载 Sable 2.0.6。若首次启动提示 EULA，按服务器提示处理后重启。 [Sable 2.0.6](https://modrinth.com/mod/sable/version/fg9dTRz9)
 
 ### 闲置维度
 

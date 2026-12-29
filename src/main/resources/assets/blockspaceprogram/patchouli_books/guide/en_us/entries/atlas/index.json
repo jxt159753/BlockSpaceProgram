@@ -65,7 +65,7 @@
       "type": "patchouli:text",
       "anchor": "joints",
       "title": "Moving parts",
-      "text": "Try a $(l:mission_joints)hinged lid$(/l). Actual movement needs Sable and power.$(br2)$(l:atlas/bearing)Bearing$(/l)$(br)$(l:atlas/hinge)Hinge$(/l)$(br)$(l:atlas/telescopic_strut)Telescopic Strut$(/l)$(br)$(l:atlas/slide_rail)Slide Rail$(/l)$(br)$(l:atlas/rail_carriage)Rail Carriage$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%96%B9%E5%9D%97%E4%B8%8E%E7%89%A9%E5%93%81)Wiki (Simplified Chinese)$(/l)"
+      "text": "Try a $(l:mission_joints)hinged lid$(/l). Actual movement needs power.$(br2)$(l:atlas/bearing)Bearing$(/l)$(br)$(l:atlas/hinge)Hinge$(/l)$(br)$(l:atlas/telescopic_strut)Telescopic Strut$(/l)$(br)$(l:atlas/slide_rail)Slide Rail$(/l)$(br)$(l:atlas/rail_carriage)Rail Carriage$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%96%B9%E5%9D%97%E4%B8%8E%E7%89%A9%E5%93%81)Wiki (Simplified Chinese)$(/l)"
     }
   ]
 }

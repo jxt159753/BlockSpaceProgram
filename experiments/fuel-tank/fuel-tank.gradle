@@ -11,7 +11,7 @@ sourceSets {
     }
 }
 
-configurations.fuelTankCompileOnly.extendsFrom(configurations.compileOnly)
+configurations.fuelTankCompileOnly.extendsFrom(configurations.compileOnly, configurations.implementation)
 neoForge.addModdingDependenciesTo(sourceSets.fuelTank)
 neoForge.mods.register('bsp_fuel_tank') {
     sourceSet(sourceSets.fuelTank)
@@ -22,7 +22,7 @@ if (providers.gradleProperty('fuelTankProbe').isPresent()) {
         java.srcDirs = ["${experiment}/probe"]
         compileClasspath += sourceSets.main.output + sourceSets.fuelTank.output
     }
-    configurations.fuelTankProbeCompileOnly.extendsFrom(configurations.compileOnly)
+    configurations.fuelTankProbeCompileOnly.extendsFrom(configurations.compileOnly, configurations.implementation)
     neoForge.addModdingDependenciesTo(sourceSets.fuelTankProbe)
     neoForge.mods.named(mod_id) {
         sourceSet(sourceSets.fuelTankProbe)

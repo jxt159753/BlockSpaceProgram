@@ -18,7 +18,7 @@
       "type": "patchouli:text",
       "anchor": "static_ship",
       "title": "飞船停在原地",
-      "text": "组装成功，但飞船始终停在原地。$(br2)缺少 Sable 时生成的是静态飞船。$(br2)在客户端和服务端都装上 Sable 2.0.6。"
+      "text": "空手右击船身登船。$(br2)检查燃料。看到「发动机关闭」时按 $(k:key.blockspaceprogram.toggle_engines) 打开。$(br2)按住 $(k:key.blockspaceprogram.throttle_up) 加大节流。"
     },
     {
       "type": "patchouli:text",

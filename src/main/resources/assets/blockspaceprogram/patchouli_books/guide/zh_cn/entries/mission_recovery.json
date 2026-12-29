@@ -7,7 +7,7 @@
     {
       "type": "patchouli:text",
       "title": "任务目标",
-      "text": "驾驶上面级入轨，让一级自己着陆。需要 Sable。先练习$(l:staging)分级$(/l)。$(br2)下面在装配台从底往上拼一枚 63 格火箭。$(l:mission_recovery#layout)逐层搭建$(/l) · $(l:mission_recovery#target)回收设置$(/l) · $(l:mission_recovery#reuse)再次发射$(/l)"
+      "text": "驾驶上面级入轨，让一级自己着陆。先练习$(l:staging)分级$(/l)。$(br2)下面在装配台从底往上拼一枚 63 格火箭。$(l:mission_recovery#layout)逐层搭建$(/l) · $(l:mission_recovery#target)回收设置$(/l) · $(l:mission_recovery#reuse)再次发射$(/l)"
     },
     {
       "type": "patchouli:text",

@@ -1,5 +1,4 @@
 def gameDir = file('runs/physicsDrop')
-def sable = new File(gameDir, 'mods/sable-neoforge-1.21.1-2.0.6.jar')
 def spark = new File(gameDir, 'mods/spark-1.10.124-neoforge.jar')
 
 sourceSets {
@@ -21,7 +20,8 @@ tasks.named('runPhysicsDrop', JavaExec) {
     standardInput = System.in
 }
 
+configurations.physicsDropCompileOnly.extendsFrom(configurations.compileOnly, configurations.implementation)
+
 dependencies {
-    physicsDropCompileOnly files(sable, spark)
-    physicsDropCompileOnly files(zipTree(sable).matching { include 'META-INF/jarjar/sable-companion-*.jar' })
+    physicsDropCompileOnly files(spark)
 }

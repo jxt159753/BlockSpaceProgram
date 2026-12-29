@@ -76,7 +76,6 @@ neoForge.runs.register('aeroOcclusionServer') {
     programArgument '--nogui'
     systemProperty 'bsp.aeroOcclusion.baseline', baseline.toString()
     systemProperty 'bsp.aeroOcclusion.verify', verify.toString()
-    systemProperty 'bsp.aeroOcclusion.expectSable', (!providers.gradleProperty('aeroOcclusionNoSable').isPresent()).toString()
 }
 
 neoForge.runs.register('aeroOcclusionClient') {

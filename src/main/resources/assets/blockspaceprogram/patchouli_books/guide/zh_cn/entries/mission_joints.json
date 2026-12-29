@@ -6,7 +6,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "在有座椅和电的船上试一块翻盖。备$(l:atlas/assembly_table)装配台$(/l)、$(l:atlas/hinge)铰链$(/l)、盖板方块和$(l:atlas/ship_blueprint)蓝图$(/l)。实船运动需 Sable。$(br2)先练开合和回零，再试$(l:mission_joints#arm)伸缩臂$(/l)或$(l:mission_joints#slide)滑门$(/l)。"
+      "text": "在有座椅和电的船上试一块翻盖。备$(l:atlas/assembly_table)装配台$(/l)、$(l:atlas/hinge)铰链$(/l)、盖板方块和$(l:atlas/ship_blueprint)蓝图$(/l)。实船运动需要电。$(br2)先练开合和回零，再试$(l:mission_joints#arm)伸缩臂$(/l)或$(l:mission_joints#slide)滑门$(/l)。"
     },
     {
       "type": "patchouli:text",

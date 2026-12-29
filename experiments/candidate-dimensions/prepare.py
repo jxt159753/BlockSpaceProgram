@@ -4,7 +4,6 @@ import argparse
 import json
 from pathlib import Path
 import re
-import shutil
 from zipfile import ZipFile
 
 
@@ -36,14 +35,11 @@ def main():
     parser.add_argument("name", help="Name of a new run directory")
     parser.add_argument("count", type=int, choices=(0, 8, 16))
     parser.add_argument("--terrain", action="store_true", help="Use stone in candidate 01 and custom noise in candidate 08")
-    parser.add_argument("--sable", type=Path, metavar="JAR", help="Path to the optional Sable 2.0.6 NeoForge jar")
     args = parser.parse_args()
     if not re.fullmatch(r"[a-zA-Z0-9_-]+", args.name):
         parser.error("The run name must use letters, numbers, hyphens or underscores")
     if args.terrain and args.count != 8:
         parser.error("The terrain fixture uses eight candidates")
-    if args.sable and not args.sable.is_file():
-        parser.error(f"Sable jar not found: {args.sable}")
 
     noise = None
     if args.terrain:
@@ -56,10 +52,6 @@ def main():
 
     run = ROOT / "runs" / "candidateDimensions" / args.name
     run.mkdir(parents=True)
-    if args.sable:
-        mods = run / "mods"
-        mods.mkdir()
-        shutil.copy2(args.sable, mods / args.sable.name)
 
     flat_overworld = json.dumps(flat_settings("minecraft:bedrock", "minecraft:plains"), separators=(",", ":"))
     (run / "server.properties").write_text(

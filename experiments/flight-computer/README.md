@@ -8,7 +8,7 @@
 
 实测基线 `d74ae1ca`，Minecraft 1.21.1、NeoForge 21.1.267、Sable 2.0.6、CC:Tweaked 1.120.2，Windows 11、Microsoft OpenJDK 21.0.11、Core Ultra 9 275HX。专用服堆上限 3 GiB，JVM 可见 6 个处理器。超平坦种子 `8675309`，平原自下而上为 1 层基岩、63 层石头和 1 层草方块。视距 5，模拟距离 4，20 TPS。主试验使用两套独立本地专用服和客户端。客户端探针禁止抓鼠标并检查终端画面。
 
-1. 用 Java 21 和 `./gradlew -PflightComputer build prepareFlightComputerServerRun` 构建。Windows 换成 `gradlew.bat`。把 Sable 和 CC:Tweaked 的上述版本放到 `runs/flightComputer/server/mods/`。
+1. 用 Java 21 和 `./gradlew -PflightComputer build prepareFlightComputerServerRun` 构建。Windows 换成 `gradlew.bat`。Gradle 自动加载 Sable。把上述版本的 CC:Tweaked 放到 `runs/flightComputer/server/mods/`。
 2. 在 `runs/flightComputer/server/` 使用全新测试存档。设置 `server-ip=127.0.0.1`、`level-type=minecraft:flat` 和 `level-seed=8675309`。按 Minecraft 的提示处理 EULA。运行 `./gradlew -PflightComputer runFlightComputerServer`。直接使用实验 JAR 启动专用服时，加 JVM 参数 `-Dbsp588.track=true` 记录开销。
 3. 用同版本客户端连接，装本次构建的 BSP、Sable 和 CC:Tweaked。只让一名玩家在线，双手留空。在专用服控制台执行下面的指令。游戏内输入时加 `/`，需要权限等级 2。
 4. 每次等待日志中的 `BSP588 done`。上升、分级和对接分别检查 `value=complete`、`value=spent` 和 `BSP588 docked`。脚本会把玩家切成创造模式、传送到测试发射台、触发电脑右击并在试飞时自动入座。自动试飞后脚本清理试验船。中途可用 `bsp588 stop`，勿在正式存档使用。

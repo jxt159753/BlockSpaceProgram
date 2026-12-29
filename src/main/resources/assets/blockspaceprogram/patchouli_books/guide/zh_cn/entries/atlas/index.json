@@ -65,7 +65,7 @@
       "type": "patchouli:text",
       "anchor": "joints",
       "title": "运动机构",
-      "text": "先学$(l:mission_joints)翻盖舱$(/l)。可在装配台预览，实船动作需要 Sable 和电。$(br2)$(l:atlas/bearing)轴承$(/l)$(br)$(l:atlas/hinge)铰链$(/l)$(br)$(l:atlas/telescopic_strut)伸缩杆$(/l)$(br)$(l:atlas/slide_rail)滑轨$(/l)$(br)$(l:atlas/rail_carriage)滑车$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%96%B9%E5%9D%97%E4%B8%8E%E7%89%A9%E5%93%81)维基 · 方块与物品$(/l)"
+      "text": "先学$(l:mission_joints)翻盖舱$(/l)。可在装配台预览，实船动作需要电。$(br2)$(l:atlas/bearing)轴承$(/l)$(br)$(l:atlas/hinge)铰链$(/l)$(br)$(l:atlas/telescopic_strut)伸缩杆$(/l)$(br)$(l:atlas/slide_rail)滑轨$(/l)$(br)$(l:atlas/rail_carriage)滑车$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%96%B9%E5%9D%97%E4%B8%8E%E7%89%A9%E5%93%81)维基 · 方块与物品$(/l)"
     }
   ]
 }

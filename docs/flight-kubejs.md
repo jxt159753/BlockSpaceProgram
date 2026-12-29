@@ -53,7 +53,7 @@ NativeEvents.onEvent(BspShipOrbitEvent, event => {
 })
 ```
 
-Java 模组也可以订阅同一组事件。安装 Sable 后可以复测飞行交接、着陆和分级。 [飞船驾驶](flight.md) · [轨道数据](orbit.md)
+Java 模组也可以订阅同一组事件。可以复测飞行交接、着陆和分级。 [飞船驾驶](flight.md) · [轨道数据](orbit.md)
 
 ## 飞行阶段事件
 

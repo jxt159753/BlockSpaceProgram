@@ -7,7 +7,7 @@
     {
       "type": "patchouli:text",
       "title": "Mission goal",
-      "text": "Fly the upper stage while the booster lands. Requires Sable. Practice $(l:staging)staging$(/l) first.$(br2)Use the table to build this 63-block rocket from the bottom up. $(l:mission_recovery#layout)Layers$(/l) · $(l:mission_recovery#target)Recovery$(/l) · $(l:mission_recovery#reuse)Reuse$(/l)"
+      "text": "Fly the upper stage while the booster lands. Practice $(l:staging)staging$(/l) first.$(br2)Use the table to build this 63-block rocket from the bottom up. $(l:mission_recovery#layout)Layers$(/l) · $(l:mission_recovery#target)Recovery$(/l) · $(l:mission_recovery#reuse)Reuse$(/l)"
     },
     {
       "type": "patchouli:text",

@@ -4,7 +4,7 @@ Launch a rocket you built block by block. At separation, keep flying the upper s
 
 **Minecraft Java 1.21.1 · NeoForge 21.1.267+ (21.1.x) · Java 21**
 
-Install **Sable 2.0.6** on the client and server for flight. Add **Patchouli** for the in-game guide in English and Simplified Chinese. [Release notes](https://github.com/jxt159753/BlockSpaceProgram/releases) · [简体中文 Wiki](https://github.com/jxt159753/BlockSpaceProgram/wiki)
+**Sable 2.0.6 is included.** Install BlockSpaceProgram on both sides. Add **Patchouli** for the in-game guide in English and Simplified Chinese. [Release notes](https://github.com/jxt159753/BlockSpaceProgram/releases) · [简体中文 Wiki](https://github.com/jxt159753/BlockSpaceProgram/wiki)
 
 ![A crew member outside two docked station modules above the home planet](https://raw.githubusercontent.com/jxt159753/BlockSpaceProgram/main/docs/evidence/issue-668/station/images/lifting.webp)
 
@@ -32,7 +32,7 @@ Plan a transfer to **Rime**, a world of blue ice and thin air, or **Cinder**, wh
 
 ## Installation
 
-- Install BlockSpaceProgram on both the client and server. No modpack is required. Without [Sable 2.0.6](https://modrinth.com/mod/sable/version/fg9dTRz9), you can build, edit blueprints and assemble static ships.
+- Install BlockSpaceProgram on both the client and server. No modpack is required. This mod includes [Sable 2.0.6](https://modrinth.com/mod/sable/version/fg9dTRz9) under [PolyForm Shield 1.0.0](https://polyformproject.org/licenses/shield/1.0.0). Remove standalone Sable JARs when upgrading. [Third-party notices and sources](https://github.com/jxt159753/BlockSpaceProgram/blob/main/licenses/Sable-NOTICES.txt)
 - Install [Patchouli](https://modrinth.com/mod/patchouli/version/BIogJv2D) on both sides to receive the guide. It includes a first rocket, an illustrated block and item index, and troubleshooting. Craft another copy with a book and a copper ingot.
 - Optional integrations include **Create** for fuel pipes, **Applied Energistics 2** for charging, **CC:Tweaked** for Lua flight control and **FTB Teams** for shared facility levels.
 - **Back up your world before upgrading.** If you used Tank Walls and Tank Windows in 0.4.4 or earlier, rebuild those tanks with Ground Fuel Tank blocks. Time warp is limited to private singleplayer worlds. Moonrise, C2ME and ScalableLux are unsupported. [Compatibility notes](https://github.com/jxt159753/BlockSpaceProgram/tree/main/docs/evidence/issue-478)
@@ -64,7 +64,7 @@ Plan a transfer to **Rime**, a world of blue ice and thin air, or **Cinder**, wh
 
 ## 安装
 
-- 使用 Minecraft Java 版 1.21.1、Java 21 和 NeoForge 21.1.267 或更新的 21.1.x。客户端和服务端都要装本模组，无需整合包。飞行需要两端安装 [Sable 2.0.6](https://modrinth.com/mod/sable/version/fg9dTRz9)。不装也能编辑蓝图、组装静态飞船。
+- 使用 Minecraft Java 版 1.21.1、Java 21 和 NeoForge 21.1.267 或更新的 21.1.x。客户端和服务端都要装本模组，无需整合包。已内置 [Sable 2.0.6](https://modrinth.com/mod/sable/version/fg9dTRz9)。升级时请移走单独安装的 Sable。 [随包声明和源码下载](https://github.com/jxt159753/BlockSpaceProgram/blob/main/licenses/Sable-NOTICES.txt)
 - 两端加装 [Patchouli](https://modrinth.com/mod/patchouli/version/BIogJv2D) 后，进存档可领中英文手册。从首页选创造或生存路线，查方块与物品图鉴，或按现象排错。丢失后用一本书和一枚铜锭补领。
 - 可用 Create 管道供油，用 AE2 给喷气背包和地面供电口充电，通过 CC:Tweaked 飞控终端用 Lua 控制飞船，或用 FTB Teams 共享设施等级。 [联动模组](https://github.com/jxt159753/BlockSpaceProgram/wiki/联动模组)
 - **升级前请备份存档。** 0.4.4 及更早版本的罐壁和观察窗不会自动转换，请用地面燃料罐方块重建旧罐。 [更新说明](https://github.com/jxt159753/BlockSpaceProgram/releases)

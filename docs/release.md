@@ -13,6 +13,8 @@
 
 ## 每个版本
 
+升级 Sable 时核对许可及[随包声明和源码链接](../licenses/Sable-NOTICES.txt)，同步更新 `gradle.properties` 的 `sable_version`、`build.gradle` 的官方 SHA-512 和发布工作流里的 Modrinth 版本 ID。构建时 `checkBundledSable` 校验成品 JAR。
+
 1. 更新 `gradle.properties` 的 `mod_version` 和 `release_type`。发布类型可以是 `alpha`、`beta` 或 `release`。首发为 `0.1.0` alpha。
 2. 在 `CHANGELOG.md` 添加标题形如 `## 0.1.0` 的小节。先写英文，再写简体中文。工作流提取该标题下直到下一个二级标题之前的内容。
 3. 合并发布改动并确认该提交通过构建。维护者在最新 `main` 的发布提交上打标签并推送。首发示例见下方。
@@ -34,6 +36,6 @@ git push origin refs/tags/v0.1.0
 - 三个平台各有一个对应版本。首版需要将 Modrinth 项目送审，页面通过审核后再核对公开下载。
 - 更新说明都来自同一个 `CHANGELOG.md` 小节，发布类型与 `release_type` 对应。
 - 从各平台下载 JAR，确认 SHA-256 一致。在 Windows 上用 `Get-FileHash -Algorithm SHA256 <文件路径>`，在 Linux 上用 `sha256sum <文件路径>`。
-- Modrinth 版本显示 Minecraft 1.21.1 和 NeoForge。可选依赖为 Sable 2.0.6、CC:Tweaked、Exotic Worlds 1.4.6+mc1.21.1 和 Patchouli。
-- CurseForge 文件的可选依赖中列有 Patchouli（`patchouli`）。 [Patchouli 项目](https://www.curseforge.com/minecraft/mc-mods/patchouli)
-- 用 Modrinth 下载的 JAR 启动 Minecraft 1.21.1、NeoForge 21.1.267 专用服和客户端。模组列表显示图标。只装本模组时，装配台和发射台可用，发射台生成静态飞船。两侧加装 Sable 2.0.6 后，从发射台起飞，到母星海拔 6 km 后进入轨道层。
+- Modrinth 版本显示 Minecraft 1.21.1 和 NeoForge。Sable 2.0.6 标为内置（`embedded`）。可选依赖为 CC:Tweaked、Exotic Worlds 1.4.6+mc1.21.1 和 Patchouli。
+- CurseForge 文件将 Sable 标为内置（`embeddedLibrary`），可选依赖中列有 Patchouli（`patchouli`）。 [Patchouli 项目](https://www.curseforge.com/minecraft/mc-mods/patchouli)
+- 用 Modrinth 下载的 JAR 启动 Minecraft 1.21.1、NeoForge 21.1.267 专用服和客户端。两端只装本模组。确认模组列表显示图标和 Sable 2.0.6。用装配台保存蓝图，从发射台起飞，到母星海拔 6 km 后进入轨道层。

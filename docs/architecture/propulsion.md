@@ -78,7 +78,7 @@
 - 服务端配置 `[flight] launch_fuel` 取 `full`（默认）或 `supply`。`supply` 时，发射和就地组装新造的节点没有燃料。在发射台上堆叠时，回收的下段保留剩余燃料和电量（#583）。装配台的 Δv、推重比和满油质量上限仍按满油计算。
 - 面相连的发射台是一个台面网络，划分与 #583 的同组台面相同。每个网络每刻共用 `[flight] fueling_rate`（kg/s，默认 50）乘以 0.05 s 的额度，额度不累积。额度在有缺额的飞船之间均分，船内按节点的缺额比例分配。一艘船接触几个网络时，只算接触格最多的那个。
 - 发射台提供 `Capabilities.FluidHandler.BLOCK`，只收 `rocket_fuel` 映射中的流体，自身不存流体。额度没用完时，网络经 NeoForge 的流体能力从相邻容器抽取。不足 1 mB 的余量按网络记在运行时。
-- 装 Sable 时，加注条件是船体压在台面上，并且 `isLandedAndStationary()` 为真。不装 Sable 时，静态飞船的船体格正下方要有台面，静态飞船按节点保存剩余燃料。加注与燃料消耗走同一条路径更新质量。
+- 加注条件是船体压在台面上，并且 `isLandedAndStationary()` 为真。加注与燃料消耗走同一条路径更新质量。
 - 拆回方块时丢弃剩余燃料。造船扳手的「加满」仅限创造模式。
 
 ## 地面供电与喷气背包充电
@@ -86,7 +86,7 @@
 喷气背包、座位充电、地面供电口与 AE2 联动已实现（#527、#528、#529）。背包飞行条件见[舱外活动](flight.md#舱外活动)。
 
 - 发射和就地组装按服务端配置 `[flight] launch_power` 处理电池（#528）。默认 `full` 装满，`supply` 时电池、指令座椅和 `probe_core` 都没有电。装配台的燃烧时间仍按满电计算。创造模式的「加满」也会装满电池（#661）。
-- 地面充电只经地面供电口 `ground_power_port`（#528）。它是带缓冲的世界方块，在 `#blockspaceprogram:hull_boundary` 中，不并入飞船。供电口登记在服务端，每 20 刻给已着陆的实体飞船充电，条件是供电口中心落在船体包围盒外扩 1.5 m 内。每个供电口的功率上限为 `[power] ground_charge_power`，电量按各电池剩余空间的比例充入。按轨道数据传播的飞船和静态飞船不充电。
+- 地面充电只经地面供电口 `ground_power_port`（#528）。它是带缓冲的世界方块，在 `#blockspaceprogram:hull_boundary` 中，不并入飞船。供电口登记在服务端，每 20 刻给已着陆的实体飞船充电，条件是供电口中心落在船体包围盒外扩 1.5 m 内。每个供电口的功率上限为 `[power] ground_charge_power`，电量按各电池剩余空间的比例充入。按轨道数据传播的飞船不充电。
 - 外部电力按 FE 换算，1 FE = `[power] joules_per_fe` J。供电口和喷气背包提供 NeoForge 的 `Capabilities.EnergyStorage`，只进不出（#527、#528）。AE2 的联动放在 `compat/ae2`（#529）。喷气背包在装 AE2 时换成实现 `IAEItemPowerStorage` 的子类，注册 ID 不变。供电口经 `AECapabilities.IN_WORLD_GRID_NODE_HOST` 接入 ME 网络，节点不占频道。AE 先经 AE2 的 `PowerUnit` 换成 FE。`assembly` 为供电口定义外部供能的挂接接口，`compat/ae2` 实现。
 - 乘员坐在实体飞船的座位上时，喷气背包从飞船电池充电（#527）。它是结算中排在 `control_power` 之后的普通耗电，同样降额。`assembly` 定义座位乘员的额外耗电接口，`orbit` 注册实现。
 - AE2 只以 `compileOnly` 引用 API 19.2.20（MIT，Maven Central 上的 `org.appliedenergistics:appliedenergistics2:19.2.20:api`），只在 `compat/ae2` 中使用（#529）。

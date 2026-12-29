@@ -71,7 +71,7 @@ Sable 刚体试件从铁块上方 2 格落下，与铁块角在 X、Z 各搭 0.0
 
 2. 将试件放在 `(0, 80, 0)` 起始格，沿正 X、正 Z、正 Y 扩展。截面边长分别取 1、2、3、5 格，高度分别取 1、3、6 格。镜头相对各试件的几何中心均为 `(+6.2, +4.8, +8.2)`，偏航 142.907°，俯角 25.029°。视野 70°，分辨率 1600×900，`/time set 5500`，固定时间和天气。对 3×3×3 圆角样件额外拍橙色和黑色。光影对照在客户端加 Iris、Sodium 和 Complementary Reimagined。
 3. 在烘焙台上放 2×2×2 个已染色的储箱，手持铜锭右击烘焙台。两种模型各做一份。手持烘焙零件潜行右击空气，依次看 1、0.5、0.25 三档。计数可在 `PartMeshRenderer.bake` 查看固体网格字节数与顶点步长，裁面试件在角块上方加平滑石头。
-4. 给两端加 Sable 2.0.6。两端同时加 `-PfuelTankRun=rounded -PfuelTankRoundedCollision` 可复测圆角碰撞。做边角接触对照时，在 `(26, 79, 26)` 放铁块，从 `(26.93, 82, 26.93)` 释放一个圆角储箱刚体，观察前 28 tick 的朝向。复测阻力时，从碰撞形状采样每格的 4×4 水平子格，交给 `AeroProjection.Grid` 生成六向投影。
+4. Gradle 自动加载 Sable 2.0.6。两端同时加 `-PfuelTankRun=rounded -PfuelTankRoundedCollision` 可复测圆角碰撞。做边角接触对照时，在 `(26, 79, 26)` 放铁块，从 `(26.93, 82, 26.93)` 释放一个圆角储箱刚体，观察前 28 tick 的朝向。复测阻力时，从碰撞形状采样每格的 4×4 水平子格，交给 `AeroProjection.Grid` 生成六向投影。
 5. 在 Sable 专用服加 `-PfuelTankProbe`。用数据包把燃烧室推力设为 40,000 N。玩家来到空旷处，在聊天栏依次运行 `/bsp_tank_split raw`、`/bsp_tank_split capped`，等每次服务端输出分离结果。日志记录点火前后的各级燃料、质心和切口盖板数。装配预览按上面的 27 块单级布局搭建后，用组装器查看。
 6. 在单个已加载区块内用 `/fill 32 82 32 47 113 47 bsp_fuel_tank:fuel_tank` 生成 8,192 块。空手右击应显示 409,600 kg。换形与染色可以在服务端的 `FuelTankBlock.interact` 入口记录耗时。
 7. 在客户端主菜单测 `Minecraft.reloadResourcePacks()` 完成的耗时，之后执行 GC 并读取堆的已用量。对照启动加 `-PfuelTankBaseline`。

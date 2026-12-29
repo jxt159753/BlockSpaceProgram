@@ -1,6 +1,6 @@
 # CC:Tweaked 飞控外设
 
-在 Minecraft 1.21.1、NeoForge 21.1.267 的客户端和服务端安装 Sable 2.0.6 与 CC:Tweaked 1.120.2。用铁锭、红石粉和玻璃板无序合成飞控终端。 [CC:Tweaked 1.120.2 NeoForge](https://modrinth.com/version/1ewzHZYg)
+在 Minecraft 1.21.1、NeoForge 21.1.267 的客户端和服务端安装 CC:Tweaked 1.120.2。用铁锭、红石粉和玻璃板无序合成飞控终端。 [CC:Tweaked 1.120.2 NeoForge](https://modrinth.com/version/1ewzHZYg)
 
 1. 从发射台生成飞船，或用指令舱组装世界中的飞船。执行操作的玩家成为飞船所有者。
 2. 在地面放置终端并右击，从同一维度已加载的自有飞船中按名称选一艘。无名船显示 UUID 前 8 位，同名船会在名称旁显示短 ID。悬停可查看完整名称、UUID 和位置。绑定按 UUID 保存，改名后继续指向原船。旧存档里没有所有者记录的船可通过保存蓝图并重新发射来绑定一艘新船。

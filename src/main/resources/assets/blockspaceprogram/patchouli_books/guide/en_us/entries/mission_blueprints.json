@@ -116,7 +116,7 @@
     {
       "type": "patchouli:text",
       "title": "Reuse a booster",
-      "text": "With Sable, land upright and leave the seat. Use an upper-stage blueprint on the pad.$(br2)Point the separator at the upper stage. Check the blue booster, pink payload and staging order. Only the payload costs materials. The booster keeps its fuel."
+      "text": "Land upright and leave the seat. Use an upper-stage blueprint on the pad.$(br2)Point the separator at the upper stage. Check the blue booster, pink payload and staging order. Only the payload costs materials. The booster keeps its fuel."
     },
     {
       "type": "patchouli:text",
