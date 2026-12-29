@@ -99,7 +99,7 @@ defer_high_altitude_chunks = true
 
 从 #407 的固定提交取出两座发射台结构，作为数据包装进各测试存档。大船需要装配台设施等级 2。升空按 #407 的顺序操作。高空对照在登上大船后把飞船移到 `(10, 5933, 0)`，赋予初速度 `(125, 85, 4)` m/s。 [样船与发射流程](https://github.com/jxt159753/BlockSpaceProgram/blob/15efc31e159195861a9c4175d00a43a0136631fe/experiments/ascent-hitches/README.md) · [冷航线采集方法](https://github.com/jxt159753/BlockSpaceProgram/blob/640262a695c53ba15cbfe136ea261a0ad3b6ad7a/experiments/ship-batch-build/evidence/cold-handoff/README.md)
 
-以下探针固定使用 0.3.0 的文件名和独立的 Sable JAR。仅在原实验提交 `3883e2f` 上用带 X 显示的 Linux 重放旧实验。先在干净工作树恢复探针和样船。 [采集补丁](evidence/probe.patch)
+以下探针固定使用 0.3.0 的文件名和独立的 Sable JAR。仅在包含采集补丁的原实验提交 `2ee51908` 上用带 X 显示的 Linux 重放旧实验。先在干净工作树恢复探针和样船。 [采集补丁](evidence/probe.patch)
 
 ```sh
 git apply experiments/high-altitude-chunks/evidence/probe.patch
