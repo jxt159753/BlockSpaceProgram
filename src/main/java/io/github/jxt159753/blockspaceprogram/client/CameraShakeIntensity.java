@@ -1,22 +1,47 @@
 package io.github.jxt159753.blockspaceprogram.client;
 
-/** Converts flight and explosion signals to maximum camera roll in degrees. */
-final class CameraShakeIntensity {
+import java.util.function.DoubleBinaryOperator;
+
+/** Independent amplitudes of engine vibration and aerodynamic buffeting, in degrees of roll. */
+record CameraShakeIntensity(double engine, double airflow) {
+    static final CameraShakeIntensity NONE = new CameraShakeIntensity(0, 0);
     static final long BLAST_DURATION_MILLIS = 420;
     private static final double ENGINE_RANGE = 64;
 
-    private CameraShakeIntensity() {}
-
-    static double crew(double acceleration, double dynamicPressure) {
-        return response(acceleration, 15, 0.7) + response(dynamicPressure, 8_000, 1.1);
+    static CameraShakeIntensity crew(double acceleration, double dynamicPressure) {
+        return new CameraShakeIntensity(response(acceleration, 15, 0.24), response(dynamicPressure, 8_000, 0.45));
     }
 
     static double weightedThrust(double thrust, double distance) {
         return thrust * falloff(distance, ENGINE_RANGE);
     }
 
-    static double observer(double weightedThrust) {
-        return response(weightedThrust, 40_000, 0.7);
+    static CameraShakeIntensity observer(double weightedThrust) {
+        return weightedThrust > 0 ? new CameraShakeIntensity(response(weightedThrust, 40_000, 0.7), 0) : NONE;
+    }
+
+    CameraShakeIntensity approach(CameraShakeIntensity target, long elapsedMillis) {
+        if (elapsedMillis <= 0 || equals(target)) {
+            return this;
+        }
+        // Pressure normally arrives every four ticks. Let it settle more slowly than ignition and cutoff.
+        return new CameraShakeIntensity(smooth(engine, target.engine, elapsedMillis, 80),
+                smooth(airflow, target.airflow, elapsedMillis, 200));
+    }
+
+    private static double smooth(double current, double target, long elapsedMillis, double timeConstantMillis) {
+        double next = target + (current - target) * Math.exp(-elapsedMillis / timeConstantMillis);
+        return target == 0 && next < 0.001 ? 0 : next;
+    }
+
+    double roll(long elapsedMillis, double impulse, DoubleBinaryOperator noise) {
+        // Separate noise slices keep slow buffeting from amplifying every engine vibration.
+        double vibration = engine + impulse;
+        double degrees = vibration > 0 ? vibration * noise.applyAsDouble(elapsedMillis / 95.0, 0) : 0;
+        if (airflow > 0) {
+            degrees += airflow * noise.applyAsDouble(elapsedMillis / 260.0, 17);
+        }
+        return degrees;
     }
 
     static double explosion(double radius, double distance) {
