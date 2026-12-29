@@ -1,0 +1,6 @@
+{
+  "parent": "blockspaceprogram:block/heavy_landing_leg_side",
+  "display": {
+    "gui": {"rotation": [18, 143, 0], "scale": [0.71, 0.71, 0.71]}
+  }
+}

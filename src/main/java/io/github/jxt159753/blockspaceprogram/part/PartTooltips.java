@@ -34,10 +34,13 @@ public final class PartTooltips {
         }
         for (int line = 1; line <= usageLines; line++) {
             String key = path + ".usage." + line;
-            tooltip.add(path.equals("solar_panel") && line == 2
-                    ? Component.translatable(PREFIX + key, Component.keybind("key.blockspaceprogram.toggle_solar_panels"))
-                            .withStyle(ChatFormatting.GRAY)
-                    : text(key));
+            String binding = switch (key) {
+                case "solar_panel.usage.2" -> "key.blockspaceprogram.toggle_solar_panels";
+                case "landing_leg.usage.3", "heavy_landing_leg.usage.3" -> "key.blockspaceprogram.toggle_landing_legs";
+                default -> null;
+            };
+            tooltip.add(binding == null ? text(key)
+                    : Component.translatable(PREFIX + key, Component.keybind(binding)).withStyle(ChatFormatting.GRAY));
         }
         return true;
     }
@@ -105,6 +108,8 @@ public final class PartTooltips {
         if (leg != null) {
             tooltip.add(stat("landing_leg_travel", number(leg.travel(), "m")));
             tooltip.add(stat("landing_leg_touchdown_speed", number(leg.maxTouchdownSpeed(), "m/s")));
+            tooltip.add(stat("landing_leg_side", number(leg.reach(), "m"), number(leg.splay(), "°")));
+            tooltip.add(stat("landing_leg_time", number(leg.deployTime(), "s")));
         }
         var solar = PartSolarPanel.lookup(state);
         if (solar != null) {

@@ -2,7 +2,10 @@ package io.github.jxt159753.blockspaceprogram.assembly;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 
@@ -13,6 +16,18 @@ public record ShipLandingLeg(int node, int index, Vec3 anchor, Vector3dc down, V
 
     public boolean sideMounted() {
         return outward.lengthSquared() != 0;
+    }
+
+    /** Resolve the original mount for rendering without adding a variant to the saved leg profile. */
+    public @Nullable BlockState mountState(ShipDesign design) {
+        var owner = design.nodes().get(node);
+        if (owner.hull() == null) {
+            return null;
+        }
+        var leg = owner.landingLegs().get(index);
+        var center = sideMounted() ? leg.anchor().relative(leg.down(), 0.5).relative(leg.facing(), -0.5) : leg.anchor();
+        var material = owner.hull().at(BlockPos.containing(center));
+        return material == null ? null : material.state();
     }
 
     public LandingLegDeployment.Pose deployment(double progress) {

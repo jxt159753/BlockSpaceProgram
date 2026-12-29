@@ -6,6 +6,13 @@
       "reach": 3.0,
       "splay": 25,
       "deploy_time": 1.5
+    },
+    "blockspaceprogram:heavy_landing_leg": {
+      "travel": 3.0,
+      "max_touchdown_speed": 12,
+      "reach": 5.0,
+      "splay": 30,
+      "deploy_time": 2.0
     }
   }
 }

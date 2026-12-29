@@ -53,7 +53,7 @@
       "type": "patchouli:text",
       "anchor": "landing",
       "title": "Landing and recovery",
-      "text": "A chute needs air. On the moon brake with the engine and land on legs.$(br2)$(l:atlas/parachute)Parachute$(/l)$(br)$(l:atlas/heat_shield)Heat Shield$(/l)$(br)$(l:atlas/landing_leg)Landing Leg$(/l)$(br)$(l:atlas/landing_target)Landing Target$(/l)$(br)$(l:atlas/grid_fin)Grid Fin$(/l)"
+      "text": "A chute needs air. On the moon brake with the engine and land on legs.$(br2)$(l:atlas/parachute)Parachute$(/l)$(br)$(l:atlas/heat_shield)Heat Shield$(/l)$(br)$(l:atlas/landing_leg)Landing Leg$(/l)$(br)$(l:atlas/heavy_landing_leg)Heavy Landing Leg$(/l)$(br)$(l:atlas/landing_target)Landing Target$(/l)$(br)$(l:atlas/grid_fin)Grid Fin$(/l)"
     },
     {
       "type": "patchouli:text",
