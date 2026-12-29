@@ -19,6 +19,7 @@ import dev.ryanhcode.sable.neoforge.event.ForgeSableSubLevelContainerReadyEvent;
 import dev.ryanhcode.sable.physics.config.dimension_physics.DimensionPhysicsData;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
+import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
 import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipDocking.CaptureLimits;
@@ -150,7 +151,7 @@ public final class SableShipFlight implements ShipFlightControl {
     private long groundChargeTick;
     private double groundWatts;
     private ShipFlightState state;
-    @Nullable private ShipDesign overBudgetClosure;
+    private final ShipDocking.Closure dockingClosure = new ShipDocking.Closure();
     private final ShipFlightControls controls;
     private ShipLandingGear landingGear;
     private ShipGridFins gridFins;
@@ -808,6 +809,21 @@ public final class SableShipFlight implements ShipFlightControl {
         }
         joints.ticket(HANDOFF_TICKET, false);
         for (var section : joints.sections()) section.body().subLevel().markRemoved();
+    }
+
+    /** A save can precede the next physics step, even during normal play. */
+    public static void finishDiscardedPlots(ServerLevel level) {
+        var container = SubLevelContainer.getContainer(level);
+        if (container == null) return;
+        // Removing a plot mutates the live list and can call Entity.remove on its occupants.
+        // Only finish our own marked plots, outside the entity removal callback.
+        for (var plot : List.copyOf(container.getAllSubLevels())) {
+            if (!plot.isRemoved()) continue;
+            var tag = plot.getUserDataTag();
+            if (tag != null && tag.hasUUID(OWNER) && container.getSubLevel(plot.getUniqueId()) == plot) {
+                container.removeSubLevel(plot, SubLevelRemovalReason.REMOVED);
+            }
+        }
     }
 
     static List<AssembledShipEntity> ownedShips(ServerLevel level, UUID owner) {
@@ -3403,22 +3419,17 @@ public final class SableShipFlight implements ShipFlightControl {
     @Nullable
     private DockingShip dockingCandidate() {
         ShipDesign design = ship.design();
-        var released = ship.dockingState().released();
-        ShipDesign closed = ShipDocking.closeAlignedPorts(design, state.damagedParts(), released);
-        if (closed != design && !closed.equals(overBudgetClosure)) {
-            if (ShipJoints.check(closed, ShipJoints.configuredLimit()) == null
-                    && closed.flightLayoutBytes(ship.registryAccess()) <= ShipDesign.MAX_FLIGHT_LAYOUT_BYTES) {
-                var link = closed.links().get(design.links().size());
-                int node = link.first().node();
-                Vec3 contact = worldPoint(node, design.nodes().get(node).point(link.first().anchor()));
-                updateGraph(closed, state.stage(), ship.dockingState());
-                playShipSound(body.subLevel().getLevel(), BlockSpaceProgram.SHIP_DOCK, contact, 0.9F, this::carries);
-                design = closed;
-            } else {
-                overBudgetClosure = closed;
-            }
-        }
         var ports = ship.dockingPorts();
+        ShipDesign closed = dockingClosure.close(design, ports, ShipJoints.configuredLimit(), ship.registryAccess());
+        if (closed != design) {
+            var link = closed.links().get(design.links().size());
+            int node = link.first().node();
+            Vec3 contact = worldPoint(node, design.nodes().get(node).point(link.first().anchor()));
+            updateGraph(closed, state.stage(), ship.dockingState());
+            playShipSound(body.subLevel().getLevel(), BlockSpaceProgram.SHIP_DOCK, contact, 0.9F, this::carries);
+            design = closed;
+            ports = ship.dockingPorts();
+        }
         if (ports.isEmpty()) {
             return null;
         }

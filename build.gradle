@@ -197,6 +197,10 @@ tasks.named('check') {
 
 apply from: 'gradle/check-lang.gradle'
 
+if (providers.gradleProperty('sableSaveTest').isPresent()) {
+    apply from: 'gradle/sable-save-test.gradle'
+}
+
 if (providers.gradleProperty('starSystem').isPresent()) {
     apply from: 'experiments/star-system/star-system.gradle'
 }
