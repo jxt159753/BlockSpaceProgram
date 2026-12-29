@@ -11,6 +11,7 @@ uniform mat4 ProjMat;
 
 out vec2 texCoord;
 out vec4 vertexColor;
+out vec2 puffCoord;
 
 void main() {
     vec4 clip = ProjMat * ModelViewMat * vec4(Position, 1.0);
@@ -19,6 +20,9 @@ void main() {
         clip.z = min(clip.z, clip.w * 0.999999);
     }
     gl_Position = clip;
+    // Local coordinates on a SingleQuadParticle, independent of the particle atlas layout.
+    const vec2 corners[4] = vec2[4](vec2(1, -1), vec2(1, 1), vec2(-1, 1), vec2(-1, -1));
+    puffCoord = corners[gl_VertexID & 3];
     texCoord = UV0;
     vertexColor = Color * texelFetch(Sampler2, UV2 / 16, 0);
 }
