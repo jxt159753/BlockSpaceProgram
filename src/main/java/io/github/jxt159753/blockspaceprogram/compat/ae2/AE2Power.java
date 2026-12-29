@@ -20,8 +20,10 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
@@ -32,8 +34,8 @@ import org.jetbrains.annotations.Nullable;
 public final class AE2Power {
     private AE2Power() {}
 
-    public static JetpackItem jetpack(Item.Properties properties) {
-        return new Jetpack(properties);
+    public static JetpackItem jetpack(Holder<ArmorMaterial> material, Item.Properties properties) {
+        return new Jetpack(material, properties);
     }
 
     public static void register(IEventBus modBus) {
@@ -52,8 +54,8 @@ public final class AE2Power {
     }
 
     private static final class Jetpack extends JetpackItem implements IAEItemPowerStorage {
-        Jetpack(Properties properties) {
-            super(properties);
+        Jetpack(Holder<ArmorMaterial> material, Properties properties) {
+            super(material, properties);
         }
 
         @Override

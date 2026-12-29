@@ -5,10 +5,12 @@ import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipSoundMix;
 import io.github.jxt159753.blockspaceprogram.orbit.EvaFlight;
 import io.github.jxt159753.blockspaceprogram.orbit.JetpackItem;
+import io.github.jxt159753.blockspaceprogram.orbit.SuitOxygen;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
@@ -26,10 +28,12 @@ import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -63,21 +67,44 @@ public final class JetpackClient {
 
     @SubscribeEvent
     public static void hud(RegisterGuiLayersEvent event) {
-        event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "jetpack"),
+        event.registerAbove(VanillaGuiLayers.AIR_LEVEL, ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "jetpack"),
                 (graphics, ticks) -> {
                     var game = Minecraft.getInstance();
                     var player = game.player;
-                    if (player == null || game.options.hideGui || !game.gameMode.canHurtPlayer()
-                            || player.getData(BlockSpaceProgram.EVA_STATUS) == EvaFlight.OFF) return;
+                    if (player == null || game.options.hideGui || !game.gameMode.canHurtPlayer()) return;
                     var pack = player.getItemBySlot(EquipmentSlot.CHEST);
                     if (!(pack.getItem() instanceof JetpackItem item)) return;
-                    int x = graphics.guiWidth() / 2 - 40;
-                    int y = graphics.guiHeight() - 65 - 10 * Math.max(0, Mth.ceil(player.getMaxHealth() / 20) - 1);
+                    boolean power = player.getData(BlockSpaceProgram.EVA_STATUS) != EvaFlight.OFF;
+                    boolean oxygen = pack.is(BlockSpaceProgram.SPACESUIT_CHESTPLATE.get())
+                            && game.gameMode.getPlayerMode() == GameType.SURVIVAL && !RemoteControlClient.active();
+                    if (!power && !oxygen) return;
+                    int center = graphics.guiWidth() / 2;
+                    // Reserve one row above the health bars so suit warnings and item names stay readable.
+                    int bars = Math.max(game.gui.leftHeight, game.gui.rightHeight);
+                    int y = graphics.guiHeight() - bars + 1;
+                    game.gui.leftHeight = game.gui.rightHeight = bars + (oxygen ? 13 : 10);
+                    if (oxygen) drawOxygen(graphics, game, center - 91, y - 4, SuitOxygen.read(pack));
+                    if (!power) return;
+                    int x = oxygen ? center + 10 : center - 40;
                     double fraction = JetpackItem.charge(pack) / JetpackItem.capacity();
                     graphics.fill(x - 1, y - 1, x + 81, y + 5, 0xDB0F1722);
                     graphics.fill(x, y, x + 80, y + 4, 0xEE35404A);
                     graphics.fill(x, y, x + (int) Math.ceil(80 * fraction), y + 4, 0xFF000000 | item.getBarColor(pack));
                 });
+    }
+
+    private static void drawOxygen(GuiGraphics graphics, Minecraft game, int x, int y, SuitOxygen oxygen) {
+        var label = Component.translatable("eva.blockspaceprogram.oxygen_label");
+        String time = FlightInstrumentReadouts.burnDuration(oxygen.seconds());
+        int color = oxygen.seconds() == 0 ? 0xFFFF655B : oxygen.low() ? 0xFFFFC15E : 0xFF79E6C0;
+        int start = x + game.font.width(label) + 5;
+        int end = x + 76 - game.font.width(time);
+        int filled = (int) Math.ceil((end - start) * (double) oxygen.seconds() / oxygen.capacity());
+        graphics.fill(x - 1, y, x + 82, y + 12, 0xDB0F1722);
+        graphics.drawString(game.font, label, x + 2, y + 2, color);
+        graphics.fill(start, y + 4, end, y + 8, 0xFF35404A);
+        graphics.fill(start, y + 4, start + filled, y + 8, color);
+        graphics.drawString(game.font, time, end + 3, y + 2, color);
     }
 
     private static boolean active(AbstractClientPlayer player) {

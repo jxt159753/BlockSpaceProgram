@@ -1,0 +1,22 @@
+{
+  "name": "宇航服上衣",
+  "icon": "blockspaceprogram:spacesuit_chestplate",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 51,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "用$(l:atlas/jetpack)喷气背包$(/l)合成上衣，穿进胸甲栏。新上衣满氧，电量为零。坐进有电的船或用 FE 设备充电。$(br2)双按 $(k:key.jump) 飞行。电量只影响飞行，普通背包无法供氧。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "检查氧气",
+      "text": "每件上衣单独保存氧量。满氧默认可用 10 分钟。离座后在真空中持续耗氧，耗尽后默认每秒掉 1 颗心。$(br2)穿着上衣坐进飞船座位或回到空气中，空瓶约 60 秒补满。补氧不耗电。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:spacesuit_chestplate",
+      "text": "$(l:mission_eva)第一次出舱$(/l)$(br)$(l:atlas/index#crew)查看全套宇航服$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AE%87%E8%88%AA%E6%9C%8D%E4%B8%8A%E8%A1%A3)维基 · 宇航服上衣$(/l)"
+    }
+  ]
+}

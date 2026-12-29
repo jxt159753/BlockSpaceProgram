@@ -6,7 +6,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Wear it in the chest slot. Sit aboard a powered ship for about 90 s to fill it, or use FE.$(br2)In orbit or on the moon, double-tap $(k:key.jump) to start or stop. Hovering outside costs power. Return on orange, below 20%. Gravity at home is too strong."
+      "text": "In Survival, craft the pack into a $(l:atlas/spacesuit_chestplate)spacesuit jacket$(/l). A pack alone cannot seal the suit.$(br2)Wear it in the chest slot. Charge in a powered seat for 90 s or use FE. Double-tap $(k:key.jump) to fly. Return on orange, below 20%."
     },
     {
       "type": "patchouli:crafting",

@@ -1490,6 +1490,14 @@ public final class AssembledShipEntity extends Entity {
         return player.getVehicle() instanceof AssembledShipEntity ship && ship.isProbePilot(player);
     }
 
+    public static boolean isInPhysicalSeat(Player player) {
+        if (!(player.getVehicle() instanceof AssembledShipEntity ship) || !ship.seats.contains(player.getStringUUID())) {
+            return false;
+        }
+        var seat = ship.assignedSeat(player);
+        return !seat.isVirtual() && ship.canPilotFrom(seat);
+    }
+
     public boolean hasPhysicalPilot() {
         return getPassengers().stream().anyMatch(passenger -> passenger instanceof Player && !isProbePilot(passenger));
     }

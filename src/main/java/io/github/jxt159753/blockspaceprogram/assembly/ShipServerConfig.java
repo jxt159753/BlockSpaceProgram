@@ -7,6 +7,10 @@ import org.jetbrains.annotations.Nullable;
 public final class ShipServerConfig {
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.BooleanValue REQUIRE_JETPACK;
+    public static final ModConfigSpec.DoubleValue VACUUM_DAMAGE;
+    public static final int DEFAULT_OXYGEN_SECONDS = 600;
+    public static final ModConfigSpec.IntValue OXYGEN_CAPACITY_SECONDS;
+    public static final ModConfigSpec.IntValue OXYGEN_REFILL_PER_SECOND;
     public static final ModConfigSpec.DoubleValue JETPACK_CAPACITY;
     public static final ModConfigSpec.DoubleValue JETPACK_FLIGHT_POWER;
     public static final ModConfigSpec.DoubleValue JETPACK_CHARGE_POWER;
@@ -140,6 +144,12 @@ public final class ShipServerConfig {
                 .define("allow_remote_control", true);
         builder.pop();
         builder.push("eva");
+        VACUUM_DAMAGE = builder.comment("Damage per second in Survival when the suit is incomplete or out of oxygen in vacuum. Set to 0 to disable damage.")
+                .defineInRange("vacuum_damage", 2.0, 0.0, 1000.0);
+        OXYGEN_CAPACITY_SECONDS = builder.comment("Seconds of oxygen in a full spacesuit jacket.")
+                .defineInRange("oxygen_capacity_seconds", DEFAULT_OXYGEN_SECONDS, 1, 86400);
+        OXYGEN_REFILL_PER_SECOND = builder.comment("Seconds of oxygen replenished each second while wearing the jacket in air or in a ship seat.")
+                .defineInRange("oxygen_refill_per_second", 10, 1, 86400);
         REQUIRE_JETPACK = builder.comment("Require a powered jetpack outside a ship in orbital space.")
                 .define("require_jetpack", true);
         JETPACK_CAPACITY = builder.comment("Jetpack energy capacity in joules.")

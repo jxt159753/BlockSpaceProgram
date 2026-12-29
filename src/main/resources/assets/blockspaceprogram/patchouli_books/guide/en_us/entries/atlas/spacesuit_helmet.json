@@ -1,0 +1,17 @@
+{
+  "name": "Spacesuit Helmet",
+  "icon": "blockspaceprogram:spacesuit_helmet",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 50,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Equip the helmet before takeoff. In Survival, a missing piece costs one heart per second in a vacuum, even in a seat.$(br2)Keep all four pieces on in orbit and on the moon. Check the warning above your hotbar to find the missing piece."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:spacesuit_helmet",
+      "text": "$(l:mission_eva)First spacewalk$(/l)$(br)$(l:atlas/index#crew)All suit pieces$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AE%87%E8%88%AA%E6%9C%8D%E5%A4%B4%E7%9B%94)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

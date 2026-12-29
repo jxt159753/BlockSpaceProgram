@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": ["IWI", "IGI", " L "],
+  "key": {
+    "I": { "item": "minecraft:iron_ingot" },
+    "W": { "tag": "minecraft:wool" },
+    "G": { "item": "minecraft:glass" },
+    "L": { "item": "minecraft:leather" }
+  },
+  "result": { "id": "blockspaceprogram:spacesuit_helmet" }
+}

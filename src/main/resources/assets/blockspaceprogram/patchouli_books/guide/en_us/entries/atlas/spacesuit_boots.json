@@ -1,0 +1,17 @@
+{
+  "name": "Spacesuit Boots",
+  "icon": "blockspaceprogram:spacesuit_boots",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 53,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Wear the boots in the feet slot before you leave home. In Survival, keep all four pieces on after landing on the moon. There is no air at the surface.$(br2)Check the charge in your $(l:atlas/spacesuit_chestplate)jacket$(/l) before flying back."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:spacesuit_boots",
+      "text": "$(l:mission_eva)First spacewalk$(/l)$(br)$(l:atlas/index#crew)All suit pieces$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AE%87%E8%88%AA%E6%9C%8D%E9%9D%B4%E5%AD%90)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

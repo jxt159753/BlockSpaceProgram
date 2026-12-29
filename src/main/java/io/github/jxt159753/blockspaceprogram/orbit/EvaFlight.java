@@ -1,13 +1,20 @@
 package io.github.jxt159753.blockspaceprogram.orbit;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
+import io.github.jxt159753.blockspaceprogram.assembly.AssembledShipEntity;
+import io.github.jxt159753.blockspaceprogram.assembly.PlanetFlightProperties;
 import io.github.jxt159753.blockspaceprogram.assembly.SeatPower;
 import io.github.jxt159753.blockspaceprogram.assembly.ShipServerConfig;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.level.GameType;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import org.jetbrains.annotations.Nullable;
 
 public final class EvaFlight {
     private static final String GRANTED = "BlockSpaceProgramEvaFlight";
@@ -21,6 +28,13 @@ public final class EvaFlight {
     }
 
     enum Access { NONE, FREE, POWERED }
+    enum Atmosphere {
+        VACUUM, AIR, UNAFFECTED;
+
+        boolean suppliesOxygen(boolean seated, boolean eyesInAir) {
+            return this != UNAFFECTED && (seated || this == AIR && eyesInAir);
+        }
+    }
 
     static Access access(boolean orbital, boolean requiresPack, boolean inside, double gravity, double maximum) {
         if (orbital && (!requiresPack || inside)) return Access.FREE;
@@ -39,7 +53,13 @@ public final class EvaFlight {
             status(player, OFF);
             return;
         }
-        if (player.tickCount % 10 == 0) configure(player, OrbitalRegion.inSpace(player));
+        if (!player.isAlive()) return;
+        if (player.tickCount % 10 == 0) {
+            boolean orbital = OrbitalRegion.inSpace(player);
+            if (player.tickCount % 20 == 0) updateLifeSupport(player, orbital);
+            if (!player.isAlive()) return;
+            configure(player, orbital);
+        }
         if (player.getData(BlockSpaceProgram.EVA_STATUS) == OFF) return;
         var pack = player.getItemBySlot(EquipmentSlot.CHEST);
         double charge = JetpackItem.charge(pack);
@@ -51,6 +71,58 @@ public final class EvaFlight {
         }
         if (charge == 0) setFlight(player, false);
         status(player, flying && charge > 0 ? ACTIVE : READY);
+    }
+
+    private static void updateLifeSupport(ServerPlayer player, boolean orbital) {
+        var profile = PlanetFlightProperties.profile(player.level().dimension().location());
+        var atmosphere = atmosphere(player.gameMode.getGameModeForPlayer(), orbital,
+                profile == null ? null : profile.flight(), player.getEyeY());
+        var jacket = player.getItemBySlot(EquipmentSlot.CHEST);
+        boolean supplied = atmosphere.suppliesOxygen(AssembledShipEntity.isInPhysicalSeat(player),
+                player.getEyeInFluidType().isAir());
+        if (supplied && jacket.is(BlockSpaceProgram.SPACESUIT_CHESTPLATE.get()) && jacket.has(BlockSpaceProgram.SPACESUIT_OXYGEN)) {
+            SuitOxygen.read(jacket).refill(ShipServerConfig.OXYGEN_REFILL_PER_SECOND.get()).save(jacket);
+        }
+        if (atmosphere != Atmosphere.VACUUM) return;
+
+        // Seat oxygen replaces tank consumption, but the crew still needs a sealed suit.
+        for (var part : BlockSpaceProgram.SPACESUIT) {
+            var item = part.get();
+            if (player.getItemBySlot(item.getEquipmentSlot()).is(item)) continue;
+            vacuumDamage(player, Component.translatable("eva.blockspaceprogram.missing_suit_piece", item.getDescription()));
+            return;
+        }
+
+        if (supplied) return;
+        var oxygen = SuitOxygen.read(jacket);
+        if (oxygen.seconds() == 0) {
+            vacuumDamage(player, Component.translatable("eva.blockspaceprogram.oxygen_empty"));
+            return;
+        }
+        // The last second of oxygen protects this interval, even without jetpack power.
+        var remaining = oxygen.consumeSecond();
+        remaining.save(jacket);
+        if (remaining.seconds() == 0) {
+            player.displayClientMessage(Component.translatable("eva.blockspaceprogram.oxygen_empty")
+                    .withStyle(ChatFormatting.RED), true);
+        } else if ((!oxygen.low() && remaining.low()) || remaining.seconds() == 10) {
+            player.displayClientMessage(Component.translatable("eva.blockspaceprogram.oxygen_low", remaining.seconds())
+                    .withStyle(ChatFormatting.GOLD), true);
+        }
+    }
+
+    private static void vacuumDamage(ServerPlayer player, MutableComponent warning) {
+        float damage = ShipServerConfig.VACUUM_DAMAGE.get().floatValue();
+        if (damage <= 0) return;
+        player.displayClientMessage(warning.withStyle(ChatFormatting.RED), true);
+        player.hurt(player.damageSources().source(BlockSpaceProgram.VACUUM), damage);
+    }
+
+    static Atmosphere atmosphere(GameType mode, boolean orbital, @Nullable PlanetFlightProperties planet, double eyeY) {
+        if (mode != GameType.SURVIVAL) return Atmosphere.UNAFFECTED;
+        if (orbital) return Atmosphere.VACUUM;
+        if (planet == null) return Atmosphere.UNAFFECTED;
+        return planet.relativeDensityAt(eyeY) == 0 ? Atmosphere.VACUUM : Atmosphere.AIR;
     }
 
     static void configure(ServerPlayer player, boolean orbital) {

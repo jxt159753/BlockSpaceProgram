@@ -47,7 +47,7 @@
       "type": "patchouli:text",
       "anchor": "crew",
       "title": "乘员与遥控",
-      "text": "载人选座椅，无人选核心。离开船体前检查背包电量。$(br2)$(l:atlas/command_seat)指令舱座椅$(/l)$(br)$(l:atlas/probe_core)无人控制核心$(/l)$(br)$(l:atlas/jetpack)喷气背包$(/l)"
+      "text": "进真空前穿齐四件，检查上衣的氧气和电量。$(br2)$(l:atlas/spacesuit_helmet)宇航服头盔$(/l)$(br)$(l:atlas/spacesuit_chestplate)宇航服上衣$(/l)$(br)$(l:atlas/spacesuit_leggings)宇航服护腿$(/l)$(br)$(l:atlas/spacesuit_boots)宇航服靴子$(/l)$(br2)$(l:atlas/command_seat)指令舱座椅$(/l)$(br)$(l:atlas/probe_core)无人控制核心$(/l)$(br)$(l:atlas/jetpack)喷气背包$(/l)"
     },
     {
       "type": "patchouli:text",

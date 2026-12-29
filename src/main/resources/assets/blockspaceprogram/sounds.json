@@ -11,6 +11,10 @@
     "subtitle": "subtitles.blockspaceprogram.jetpack_loop",
     "sounds": ["blockspaceprogram:ship/jetpack"]
   },
+  "item.eva.equip": {
+    "subtitle": "subtitles.blockspaceprogram.eva_equip",
+    "sounds": [{"name": "blockspaceprogram:ship/joint/stop", "pitch": 1.45, "volume": 0.45}]
+  },
   "block.iris_hatch.open": {
     "subtitle": "subtitles.blockspaceprogram.iris_open",
     "sounds": ["blockspaceprogram:ship/iris_hatch/open"]

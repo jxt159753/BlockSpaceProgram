@@ -42,6 +42,7 @@ import io.github.jxt159753.blockspaceprogram.facility.FacilityCommands;
 import io.github.jxt159753.blockspaceprogram.facility.FacilityLevels;
 import io.github.jxt159753.blockspaceprogram.facility.FacilityOwnerResolver;
 import io.github.jxt159753.blockspaceprogram.orbit.BenchmarkNetworking;
+import io.github.jxt159753.blockspaceprogram.orbit.EvaEquipmentItem;
 import io.github.jxt159753.blockspaceprogram.orbit.JetpackItem;
 import io.github.jxt159753.blockspaceprogram.orbit.OrbitalNetworking;
 import io.github.jxt159753.blockspaceprogram.part.BatteryBlock;
@@ -84,7 +85,9 @@ import io.github.jxt159753.blockspaceprogram.part.ShellMaterial;
 import io.github.jxt159753.blockspaceprogram.sky.SkyNetworking;
 import io.github.jxt159753.blockspaceprogram.sky.SurfaceColor;
 import java.util.List;
+import java.util.Map;
 import java.util.function.BooleanSupplier;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.particles.SimpleParticleType;
@@ -96,15 +99,19 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
@@ -147,6 +154,8 @@ public final class BlockSpaceProgram {
             ResourceLocation.fromNamespaceAndPath(MOD_ID, "hull_boundary"));
     public static final ResourceKey<Level> ORBITAL_SPACE = ResourceKey.create(Registries.DIMENSION,
             ResourceLocation.fromNamespaceAndPath(MOD_ID, "orbital_space"));
+    public static final ResourceKey<DamageType> VACUUM = ResourceKey.create(Registries.DAMAGE_TYPE,
+            ResourceLocation.fromNamespaceAndPath(MOD_ID, "vacuum"));
     public static final DataMapType<Biome, SurfaceColor> SURFACE_COLOR = AdvancedDataMapType
             .builder(ResourceLocation.fromNamespaceAndPath(MOD_ID, "surface_color"), Registries.BIOME, SurfaceColor.CODEC)
             .merger((registry, first, firstValue, second, secondValue) ->
@@ -156,6 +165,7 @@ public final class BlockSpaceProgram {
 
     private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MOD_ID);
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MOD_ID);
+    private static final DeferredRegister<ArmorMaterial> ARMOR_MATERIALS = DeferredRegister.create(Registries.ARMOR_MATERIAL, MOD_ID);
     private static final DeferredRegister<CreativeModeTab> CREATIVE_TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MOD_ID);
     private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, MOD_ID);
@@ -324,9 +334,25 @@ public final class BlockSpaceProgram {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Double>> JETPACK_CHARGE =
             COMPONENTS.registerComponentType("jetpack_charge", builder -> builder.persistent(com.mojang.serialization.Codec.DOUBLE)
                     .networkSynchronized(ByteBufCodecs.DOUBLE));
-    public static final DeferredItem<JetpackItem> JETPACK =
-            ITEMS.registerItem("jetpack", properties -> ModList.get().isLoaded("ae2")
-                    ? AE2Power.jetpack(properties) : new JetpackItem(properties), new Item.Properties().stacksTo(1));
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> SPACESUIT_OXYGEN =
+            COMPONENTS.registerComponentType("spacesuit_oxygen", builder -> builder.persistent(com.mojang.serialization.Codec.INT)
+                    .networkSynchronized(ByteBufCodecs.VAR_INT));
+    private static final Holder<SoundEvent> EVA_EQUIP =
+            SOUNDS.register("item.eva.equip", SoundEvent::createVariableRangeEvent);
+    // The standalone pack already has a model on the player's back and needs no armor layer.
+    private static final Holder<ArmorMaterial> PACK_MATERIAL = ARMOR_MATERIALS.register("jetpack", () -> evaMaterial(List.of()));
+    private static final Holder<ArmorMaterial> SUIT_MATERIAL = ARMOR_MATERIALS.register("spacesuit",
+            id -> evaMaterial(List.of(new ArmorMaterial.Layer(id))));
+    public static final DeferredItem<JetpackItem> JETPACK = registerJetpack("jetpack", PACK_MATERIAL);
+    public static final DeferredItem<EvaEquipmentItem> SPACESUIT_HELMET =
+            ITEMS.registerItem("spacesuit_helmet", properties -> new EvaEquipmentItem(SUIT_MATERIAL, ArmorItem.Type.HELMET, properties));
+    public static final DeferredItem<JetpackItem> SPACESUIT_CHESTPLATE = registerJetpack("spacesuit_chestplate", SUIT_MATERIAL);
+    public static final DeferredItem<EvaEquipmentItem> SPACESUIT_LEGGINGS =
+            ITEMS.registerItem("spacesuit_leggings", properties -> new EvaEquipmentItem(SUIT_MATERIAL, ArmorItem.Type.LEGGINGS, properties));
+    public static final DeferredItem<EvaEquipmentItem> SPACESUIT_BOOTS =
+            ITEMS.registerItem("spacesuit_boots", properties -> new EvaEquipmentItem(SUIT_MATERIAL, ArmorItem.Type.BOOTS, properties));
+    public static final List<DeferredItem<? extends EvaEquipmentItem>> SPACESUIT =
+            List.of(SPACESUIT_HELMET, SPACESUIT_CHESTPLATE, SPACESUIT_LEGGINGS, SPACESUIT_BOOTS);
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Byte>> EVA_STATUS =
             ATTACHMENTS.register("eva_status", () -> AttachmentType.builder(() -> (byte) 0).sync(ByteBufCodecs.BYTE).build());
     public static final DeferredHolder<SoundEvent, SoundEvent> JETPACK_LOOP =
@@ -414,6 +440,7 @@ public final class BlockSpaceProgram {
                     output.accept(PROBE_CORE);
                     output.accept(BATTERY);
                     output.accept(JETPACK);
+                    SPACESUIT.forEach(output::accept);
                     output.accept(SOLAR_PANEL);
                     output.accept(RADIOISOTOPE_GENERATOR);
                     output.accept(SEPARATION_INTERFACE);
@@ -466,6 +493,7 @@ public final class BlockSpaceProgram {
         NeoForge.EVENT_BUS.addListener(AssemblyNetworking::syncTankMaterial);
         NeoForge.EVENT_BUS.addListener(AssemblyNetworking::syncDockingLimits);
         BLOCKS.register(modBus);
+        ARMOR_MATERIALS.register(modBus);
         ITEMS.register(modBus);
         CREATIVE_TABS.register(modBus);
         ENTITIES.register(modBus);
@@ -485,7 +513,8 @@ public final class BlockSpaceProgram {
             event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, LAUNCH_PAD_ENTITY.get(), (pad, side) -> pad);
             event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, STORAGE_TANK_ENTITY.get(), (tank, side) -> tank.fluidHandler());
             event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, GROUND_POWER_PORT_ENTITY.get(), (port, side) -> port);
-            event.registerItem(Capabilities.EnergyStorage.ITEM, (stack, context) -> JetpackItem.energy(stack), JETPACK.get());
+            event.registerItem(Capabilities.EnergyStorage.ITEM, (stack, context) -> JetpackItem.energy(stack),
+                    JETPACK.get(), SPACESUIT_CHESTPLATE.get());
             event.registerItem(Capabilities.FluidHandler.ITEM, (stack, context) -> new FluidBucketWrapper(stack), FUEL_BUCKET.get());
         });
         modBus.addListener(BlockPartProperties::register);
@@ -565,6 +594,15 @@ public final class BlockSpaceProgram {
                 BlockBehaviour.Properties.of().strength(2.0F));
         registerPartBlockItem(block, 2);
         return block;
+    }
+
+    private static ArmorMaterial evaMaterial(List<ArmorMaterial.Layer> layers) {
+        return new ArmorMaterial(Map.of(), 0, EVA_EQUIP, () -> Ingredient.EMPTY, layers, 0, 0);
+    }
+
+    private static DeferredItem<JetpackItem> registerJetpack(String name, Holder<ArmorMaterial> material) {
+        return ITEMS.registerItem(name, properties -> ModList.get().isLoaded("ae2")
+                ? AE2Power.jetpack(material, properties) : new JetpackItem(material, properties));
     }
 
     private static DeferredItem<Item> registerMaterial(String name) {
