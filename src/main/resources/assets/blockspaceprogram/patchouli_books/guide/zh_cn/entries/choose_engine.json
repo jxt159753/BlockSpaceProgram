@@ -21,7 +21,7 @@
     {
       "type": "patchouli:text",
       "title": "接好后看三处",
-      "text": "看顶面接口是否匹配，底下排气是否通畅。用$(l:atlas/large_engine)大型发动机$(/l)时四个喷口都要看。$(br2)再看本段储箱，分离后不能靠扔掉的油箱。最后核对$(l:staging)点火级$(/l)，必要时$(l:ship_panel)调推力上限$(/l)。$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%88%90%E5%93%81%E5%8F%91%E5%8A%A8%E6%9C%BA)维基 · 成品发动机$(/l)"
+      "text": "检查顶面接口是否匹配。想给底舱留空间，可侧挂$(l:atlas/landing_thruster)着陆推进器$(/l)。喷口下方要留空，$(l:atlas/large_engine)大型发动机$(/l)的四个喷口都要看。$(br2)再看本段储箱，分离后不能靠扔掉的油箱。最后核对$(l:staging)点火级$(/l)，必要时$(l:ship_panel)调推力上限$(/l)。$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E6%88%90%E5%93%81%E5%8F%91%E5%8A%A8%E6%9C%BA)维基 · 成品发动机$(/l)"
     }
   ]
 }

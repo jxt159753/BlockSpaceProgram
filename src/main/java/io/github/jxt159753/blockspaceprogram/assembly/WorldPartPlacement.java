@@ -40,19 +40,30 @@ public final class WorldPartPlacement {
     public record Preview(List<Placement> placements, @Nullable String error) {}
 
     public static Preview onBlock(Player player, ItemStack stack, Part part, BlockPos clicked, Direction face) {
+        var placement = blockPlacement(part, clicked, face);
+        AABB bounds = placement.bounds();
+        BlockPos adjacent = clicked.relative(face);
+        if (!player.mayUseItemAt(adjacent, face, stack) || !mayBuildIn(player, bounds)) {
+            return new Preview(List.of(placement), "world_permission");
+        }
+        return new Preview(List.of(placement), obstruction(player.level(), bounds, Set.of()));
+    }
+
+    static Placement blockPlacement(Part part, BlockPos clicked, Direction face) {
+        var rotation = ShipPlacement.sideEngineRotation(part, face, 0);
+        if (rotation != null) {
+            var contact = Vec3.atCenterOf(clicked).relative(face, 0.5);
+            var origin = contact.subtract(PartPose.rotate(rotation, part.connectors().getFirst().center()));
+            var pose = new PartPose(PartPose.snap(origin), rotation);
+            return new Placement(pose.position(), rotation, pose.bounds(part), null);
+        }
         AABB local = part.localBounds();
         Vec3 centered = new Vec3(
                 clicked.getX() + (1 - local.getXsize()) / 2 + face.getStepX() * (1 + local.getXsize()) / 2,
                 clicked.getY() + (face == Direction.UP ? 1 : face == Direction.DOWN ? -local.getYsize() : 0),
                 clicked.getZ() + (1 - local.getZsize()) / 2 + face.getStepZ() * (1 + local.getZsize()) / 2);
         Vec3 origin = PartPose.fromQuarters(PartPose.snap(centered));
-        AABB bounds = local.move(origin);
-        var placement = new Placement(origin, OctahedralGroup.IDENTITY, bounds, null);
-        BlockPos adjacent = clicked.relative(face);
-        if (!player.mayUseItemAt(adjacent, face, stack) || !mayBuildIn(player, bounds)) {
-            return new Preview(List.of(placement), "world_permission");
-        }
-        return new Preview(List.of(placement), obstruction(player.level(), bounds, Set.of()));
+        return new Placement(origin, OctahedralGroup.IDENTITY, local.move(origin), null);
     }
 
     static InteractionResult placeOnBlock(UseOnContext context, Player player, Part part) {

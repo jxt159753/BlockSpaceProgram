@@ -1,0 +1,36 @@
+{
+  "name": {
+    "translate": "part_template.blockspaceprogram.landing_thruster",
+    "fallback": "Radial Landing Thruster"
+  },
+  "size": [1, 1, 1],
+  "connectors": [
+    {
+      "kind": "surface",
+      "center": [0.5, 0.5, 0],
+      "normal": "north",
+      "width": 1,
+      "height": 1
+    }
+  ],
+  "engines": [
+    {
+      "outlet": {
+        "position": [0.5, 0, 0.5],
+        "face": "down"
+      },
+      "performance": {
+        "thrust": 3000,
+        "gimbal_degrees": 10,
+        "vacuum_specific_impulse": 340,
+        "sea_level_specific_impulse": 240
+      },
+      "exit_area": 0.19634954084936207
+    }
+  ],
+  "properties": {
+    "mass": 8,
+    "impact_resistance": 8
+  },
+  "display_model": "blockspaceprogram:part/landing_thruster"
+}

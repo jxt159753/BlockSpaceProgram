@@ -105,7 +105,7 @@ public final class ShipPlacement {
         }
         Direction outward = target.pose().rotation().rotate(localNormal);
         Direction tangent = target.pose().rotation().rotate(PartConnector.tangent(localNormal));
-        OctahedralGroup rotation = attachmentRotation(source, outward, tangent, request.turns());
+        OctahedralGroup rotation = attachmentRotation(part, source, outward, tangent, request.turns());
         Vec3 origin = meetingPoint.subtract(PartPose.rotate(rotation, source.center()));
         var pose = new PartPose(PartPose.snap(origin), rotation);
         Node first = Node.placed(part, pose);
@@ -161,7 +161,7 @@ public final class ShipPlacement {
         }
         Vec3 center = Vec3.atCenterOf(block);
         Vec3 axis = target.bounds().getCenter();
-        var rotation = attachmentRotation(source, outward, PartConnector.tangent(outward), request.turns());
+        var rotation = attachmentRotation(part, source, outward, PartConnector.tangent(outward), request.turns());
         Vec3 origin = center.relative(outward, 0.5).subtract(PartPose.rotate(rotation, source.center()));
         Vec3 snappedOrigin = PartPose.fromQuarters(PartPose.snap(origin));
         var candidates = new ArrayList<Node>(request.symmetry());
@@ -240,9 +240,29 @@ public final class ShipPlacement {
         return new Result(design, reason, 0, candidates);
     }
 
-    private static OctahedralGroup attachmentRotation(Face source, Direction outward, Direction tangent, int turns) {
+    private static OctahedralGroup attachmentRotation(Part part, Face source, Direction outward, Direction tangent,
+            int turns) {
+        var upright = sideEngineRotation(part, outward, turns);
+        if (upright != null) {
+            return upright;
+        }
         return PartPose.align(source.normal(), PartConnector.tangent(source.normal()),
                 outward.getOpposite(), turn(tangent, outward, turns));
+    }
+
+    // A single side plate fixes the mounting face. Keep the nozzle down even when the
+    // target face's usual tangent is horizontal, then apply the player's roll.
+    @Nullable
+    static OctahedralGroup sideEngineRotation(Part part, Direction outward, int turns) {
+        if (!outward.getAxis().isHorizontal() || part.connectors().size() != 1 || part.engines().isEmpty()) {
+            return null;
+        }
+        var mount = part.connectors().getFirst();
+        if (mount.kind() != PartConnector.Kind.SURFACE || !mount.normal().getAxis().isHorizontal()
+                || part.engines().stream().anyMatch(engine -> engine.outlet().exhaust() != Direction.DOWN)) {
+            return null;
+        }
+        return PartPose.align(mount.normal(), Direction.UP, outward.getOpposite(), turn(Direction.UP, outward, turns));
     }
 
     private static OctahedralGroup symmetryRotation(int copy, int symmetry) {
