@@ -1,17 +1,22 @@
 {
   "name": "出舱、通行与修船",
-  "icon": "blockspaceprogram:jetpack",
+  "icon": "blockspaceprogram:spacesuit_chestplate",
   "category": "blockspaceprogram:missions",
   "sortnum": 9,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "在已入轨的船上练习离座和返舱。先读$(l:first_orbit)第一次入轨$(/l)。备$(l:atlas/jetpack)喷气背包$(/l)和一个能装上船的普通方块。$(br2)第一次只在舱口附近试。想做密闭通道，起飞前先$(l:mission_eva#door)装门$(/l)。"
+      "text": "在$(l:first_orbit)入轨$(/l)后练习出舱和返舱。生存模式起飞前先$(l:atlas/index#crew)穿齐宇航服$(/l)，备一块普通船体方块。$(br2)第一次只在舱口附近试。想做密闭通道，起飞前先$(l:mission_eva#door)装门$(/l)。"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "检查氧气",
+      "text": "坐进驾驶位或乘客位，查看$(l:atlas/spacesuit_chestplate)上衣$(/l)的供氧时间是否增加。空瓶默认 60 秒补满。$(br2)离座后，在真空中会继续耗氧。氧气条变橙时只剩两成或更少，及时回座补氧。"
     },
     {
       "type": "patchouli:text",
       "title": "先充好电",
-      "text": "把背包装到胸甲栏，坐进有电的船。物品电量应上升，约 90 秒充满。$(br2)收油，让船停转。按 $(k:key.sneak) 离座，你会保留座位当时的速度。"
+      "text": "上衣内置喷气背包。穿着上衣坐进有电的船，检查电量是否上升。约 90 秒充满。$(br2)收油，让船停转。按 $(k:key.sneak) 离座，你会保留座位当时的速度。"
     },
     {
       "type": "patchouli:text",

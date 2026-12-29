@@ -71,6 +71,11 @@
     },
     {
       "type": "patchouli:text",
+      "title": "穿齐宇航服",
+      "text": "生存模式下先$(l:atlas/index#crew)穿齐宇航服$(/l)，查看生命条上方的供氧时间。满氧默认可用 10 分钟。$(br2)海拔 4,000 m 起就是真空。入座会自动补氧，缺件仍会掉血。"
+    },
+    {
+      "type": "patchouli:text",
       "title": "登船",
       "text": "空手对船体按 $(k:key.use)。看分级面板的总油量 800 kg。"
     },

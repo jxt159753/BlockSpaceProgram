@@ -71,6 +71,11 @@
     },
     {
       "type": "patchouli:text",
+      "title": "Suit up",
+      "text": "In Survival, wear the $(l:atlas/index#crew)full suit$(/l). Check oxygen above your hearts. A full tank lasts 10 min by default.$(br2)Vacuum starts at 4,000 m. Seats refill oxygen. Missing gear still costs health."
+    },
+    {
+      "type": "patchouli:text",
       "title": "Board",
       "text": "Use $(k:key.use) on the hull with an empty hand. Look for 800 kg in the staging panel."
     },

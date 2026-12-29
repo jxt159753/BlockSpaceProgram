@@ -47,7 +47,7 @@
       "type": "patchouli:text",
       "anchor": "crew",
       "title": "Crew and probes",
-      "text": "Fit a seat for crew or a core for remote flight. Check jetpack charge before leaving.$(br2)$(l:atlas/command_seat)Command Seat$(/l)$(br)$(l:atlas/probe_core)Probe Core$(/l)$(br)$(l:atlas/jetpack)Jetpack$(/l)"
+      "text": "Suit up. Check oxygen and charge before entering vacuum.$(br2)$(l:atlas/spacesuit_helmet)Spacesuit Helmet$(/l)$(br)$(l:atlas/spacesuit_chestplate)Spacesuit Jacket$(/l)$(br)$(l:atlas/spacesuit_leggings)Spacesuit Leggings$(/l)$(br)$(l:atlas/spacesuit_boots)Spacesuit Boots$(/l)$(br2)$(l:atlas/command_seat)Command Seat$(/l)$(br)$(l:atlas/probe_core)Probe Core$(/l)$(br)$(l:atlas/jetpack)Jetpack$(/l)"
     },
     {
       "type": "patchouli:text",

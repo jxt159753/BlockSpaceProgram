@@ -1,0 +1,17 @@
+{
+  "name": "宇航服头盔",
+  "icon": "blockspaceprogram:spacesuit_helmet",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 50,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "起飞前把头盔戴好。生存模式下，在真空中缺少任一件宇航服，默认每秒掉一颗心。坐在船里也一样。$(br2)在轨道和月面都要穿齐四件。掉血时看动作栏提示，补上缺少的装备。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:spacesuit_helmet",
+      "text": "$(l:mission_eva)第一次出舱$(/l)$(br)$(l:atlas/index#crew)查看全套宇航服$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AE%87%E8%88%AA%E6%9C%8D%E5%A4%B4%E7%9B%94)维基 · 宇航服头盔$(/l)"
+    }
+  ]
+}

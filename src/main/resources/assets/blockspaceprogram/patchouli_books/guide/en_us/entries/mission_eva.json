@@ -1,17 +1,22 @@
 {
   "name": "Spacewalks & repair",
-  "icon": "blockspaceprogram:jetpack",
+  "icon": "blockspaceprogram:spacesuit_chestplate",
   "category": "blockspaceprogram:missions",
   "sortnum": 9,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Practice leaving and returning in $(l:first_orbit)orbit$(/l). Bring a $(l:atlas/jetpack)jetpack$(/l) and an ordinary hull block.$(br2)Stay near the hatch on your first trip. For a sealed passage, $(l:mission_eva#door)build the door$(/l) before launch."
+      "text": "Practice leaving and returning in $(l:first_orbit)orbit$(/l). In Survival, equip the $(l:atlas/index#crew)full suit$(/l) before launch. Bring a hull block.$(br2)Stay near the hatch. For a sealed passage, $(l:mission_eva#door)install a door$(/l) before launch."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Check oxygen",
+      "text": "Sit in a pilot or passenger seat. Watch the oxygen timer on your $(l:atlas/spacesuit_chestplate)jacket$(/l) rise. A refill takes up to 60 s by default.$(br2)Leaving your seat in vacuum uses oxygen. Return on orange, at 20% or less."
     },
     {
       "type": "patchouli:text",
       "title": "Charge first",
-      "text": "Wear the pack in the chest slot. Sit aboard a powered ship. Check the charge rising. Allow about 90 s.$(br2)Cut thrust and stop rotation. Press $(k:key.sneak) to leave the seat. You keep its velocity."
+      "text": "The jacket has a jetpack. Sit aboard a powered ship. Check the charge rising. Allow about 90 s.$(br2)Cut thrust and stop rotation. Press $(k:key.sneak) to leave the seat. You keep its velocity."
     },
     {
       "type": "patchouli:text",

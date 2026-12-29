@@ -1,0 +1,17 @@
+{
+  "name": "宇航服靴子",
+  "icon": "blockspaceprogram:spacesuit_boots",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 53,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "出发前把靴子穿在靴子栏。月球没有大气。生存模式登月后仍要穿齐四件，落地也别脱掉靴子。$(br2)想飞回船边，先查看$(l:atlas/spacesuit_chestplate)宇航服上衣$(/l)的电量。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:spacesuit_boots",
+      "text": "$(l:mission_eva)第一次出舱$(/l)$(br)$(l:atlas/index#crew)查看全套宇航服$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AE%87%E8%88%AA%E6%9C%8D%E9%9D%B4%E5%AD%90)维基 · 宇航服靴子$(/l)"
+    }
+  ]
+}

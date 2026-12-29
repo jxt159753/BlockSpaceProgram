@@ -1,0 +1,22 @@
+{
+  "name": "Spacesuit Jacket",
+  "icon": "blockspaceprogram:spacesuit_chestplate",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 51,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Craft a $(l:atlas/jetpack)jetpack$(/l) into a jacket. It starts full of oxygen with no charge. Charge in a powered seat or FE charger.$(br2)Double-tap $(k:key.jump) to fly. Oxygen works without power. A plain pack supplies no air."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Check oxygen",
+      "text": "Each jacket holds 10 min of oxygen by default. Outside your seat in vacuum, an empty tank costs one heart per second.$(br2)Wear it in a ship seat or in air to refill in about 60 s. No power needed."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:spacesuit_chestplate",
+      "text": "$(l:mission_eva)First spacewalk$(/l)$(br)$(l:atlas/index#crew)All suit pieces$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AE%87%E8%88%AA%E6%9C%8D%E4%B8%8A%E8%A1%A3)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

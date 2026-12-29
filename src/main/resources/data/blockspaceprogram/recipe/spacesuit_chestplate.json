@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": ["W W", "IJI", "WLW"],
+  "key": {
+    "I": { "item": "minecraft:iron_ingot" },
+    "W": { "tag": "minecraft:wool" },
+    "L": { "item": "minecraft:leather" },
+    "J": { "item": "blockspaceprogram:jetpack" }
+  },
+  "result": { "id": "blockspaceprogram:spacesuit_chestplate" }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "宇航服护腿",
+  "icon": "blockspaceprogram:spacesuit_leggings",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 52,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "把护腿穿进护腿栏，再检查头盔、上衣和靴子。$(br2)生存模式下，普通护腿无法密封。即使已经把宇航服护腿放进背包，也要穿到对应位置才能防护真空。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:spacesuit_leggings",
+      "text": "$(l:mission_eva)第一次出舱$(/l)$(br)$(l:atlas/index#crew)查看全套宇航服$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E5%AE%87%E8%88%AA%E6%9C%8D%E6%8A%A4%E8%85%BF)维基 · 宇航服护腿$(/l)"
+    }
+  ]
+}
