@@ -123,7 +123,7 @@ final class SableLandingLegRenderer {
             var legs = SHIPS.get(ship);
             if (legs == null || legs.design != design) {
                 legs = new Legs(design, ShipLandingLeg.mounts(design).stream()
-                        .map(mount -> new Leg(mount, retracted.get(mount.node()))).toList());
+                        .map(mount -> new Leg(design, mount, retracted.get(mount.node()))).toList());
                 SHIPS.put(ship, legs);
             }
             if (legs.mounts.isEmpty()) {
@@ -164,10 +164,15 @@ final class SableLandingLegRenderer {
         private final ShipLandingLeg mount;
         private final double foldedLength;
         private final double extension;
+        private final double tubeScale;
+        private final boolean heavy;
         private double progress;
 
-        Leg(ShipLandingLeg mount, boolean retracted) {
+        Leg(ShipDesign design, ShipLandingLeg mount, boolean retracted) {
             this.mount = mount;
+            var state = mount.mountState(design);
+            heavy = state != null && state.is(BlockSpaceProgram.HEAVY_LANDING_LEG.get());
+            tubeScale = heavy ? 1.4 : 1;
             foldedLength = mount.deployment(0).length();
             extension = mount.deployment(1).length() - foldedLength;
             progress = retracted ? 0 : 1;
@@ -194,24 +199,28 @@ final class SableLandingLegRenderer {
                     length = Math.clamp(pad.subtract(anchor).dot(direction), 0, length);
                 }
             }
-            double thickness = Math.min(0.1, length);
+            double thickness = Math.min(0.1 * tubeScale, length);
             double rodLength = Math.max(0, length - thickness * 0.65 * deployment.swing());
             double extended = Math.max(0, deployment.length() - foldedLength);
             double outer = Math.min(rodLength, 0.58 * foldedLength + Math.min(extended, 0.24 * extension));
             double middle = Math.min(rodLength - outer, 0.25 * foldedLength
                     + Math.clamp(extended - 0.24 * extension, 0, 0.16 * extension));
             int light = LevelRenderer.getLightColor(level, BlockPos.containing(anchor));
-            var start = anchor.subtract(camera).subtract(outward.scale(0.125 * (1 - deployment.swing())));
+            var start = anchor.subtract(camera).subtract(outward.scale(0.125 * tubeScale * (1 - deployment.swing())));
             var joint = start.add(direction.scale(outer));
             var tip = joint.add(direction.scale(middle));
-            tube(vertices, matrices, start, direction, outer, 0.125, 0, light);
-            tube(vertices, matrices, joint, direction, middle, 0.1, 1, light);
-            tube(vertices, matrices, tip, direction, rodLength - outer - middle, 0.08, 2, light);
-            tube(vertices, matrices, pad.subtract(camera), padNormal, thickness, 0.3, 3, light);
+            tube(vertices, matrices, start, direction, outer, 0.125 * tubeScale, 0, light);
+            if (heavy && outer > 0.12) {
+                // Reinforced collar at the mouth of the outer sleeve.
+                tube(vertices, matrices, joint.subtract(direction.scale(0.11)), direction, 0.12, 0.2, 5, light);
+            }
+            tube(vertices, matrices, joint, direction, middle, 0.1 * tubeScale, 1, light);
+            tube(vertices, matrices, tip, direction, rodLength - outer - middle, 0.08 * tubeScale, 2, light);
+            tube(vertices, matrices, pad.subtract(camera), padNormal, thickness, heavy ? 0.35 : 0.3, 3, light);
             if (mount.sideMounted()) {
                 var braceBase = anchor.subtract(camera).add(down.scale(0.7)).subtract(outward.scale(0.51));
                 var brace = start.add(direction.scale(0.4 * outer)).subtract(braceBase);
-                tube(vertices, matrices, braceBase, brace.normalize(), brace.length(), 0.036, 4, light);
+                tube(vertices, matrices, braceBase, brace.normalize(), brace.length(), 0.036 * tubeScale, 4, light);
             }
         }
     }

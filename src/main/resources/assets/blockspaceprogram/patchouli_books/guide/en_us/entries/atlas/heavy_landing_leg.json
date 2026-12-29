@@ -1,0 +1,17 @@
+{
+  "name": "Heavy Landing Leg",
+  "icon": "blockspaceprogram:heavy_landing_leg",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 36,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Use heavy legs to clear long nozzles. Click a side for a wider stance or the bottom for a straight leg.$(br2)Press $(k:key.blockspaceprogram.toggle_landing_legs) to deploy. Allow 2 s. If you mix leg types, check that the shorter feet can touch down too."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:heavy_landing_leg",
+      "text": "$(l:atlas/landing_leg)Landing Leg$(/l)$(br)$(l:mission_landing_legs)Land on a slope$(/l)$(br2)$(l:atlas/index#landing)Field index$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%87%8D%E5%9E%8B%E7%9D%80%E9%99%86%E8%85%BF)Wiki (Simplified Chinese)$(/l)"
+    }
+  ]
+}

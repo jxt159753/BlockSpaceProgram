@@ -39,23 +39,33 @@ public class LandingSuspensionTest {
 
     @Test
     public void arrestsAnEightMeterPerSecondTouchdownWithinTheStroke() {
+        assertCushionedTouchdown(TRAVEL, LIMIT, 450);
+    }
+
+    @Test
+    public void heavyLegsCushionATwelveMeterPerSecondTouchdownInBothOrientations() {
+        var side = LandingLegDeployment.at(1, new Vector3d(0, -1, 0), new Vector3d(1, 0, 0), 5, 30, 3);
+        assertCushionedTouchdown(side.verticalStroke(), 12, 2500);
+        assertCushionedTouchdown(3, 12, 2500);
+    }
+
+    private static void assertCushionedTouchdown(double travel, double limit, double mass) {
         double compression = 0;
-        double speed = LIMIT;
+        double speed = limit;
         double deepest = 0;
         double highestRebound = 0;
         double dt = 0.05 / 2;
-        double mass = 450;
-        double rest = LandingSuspension.restCompression(TRAVEL);
+        double rest = LandingSuspension.restCompression(travel);
         for (int step = 0; step < 180; step++) {
             speed += SEA_LEVEL_GRAVITY * dt - LandingSuspension.normalImpulse(
-                    compression, rest, TRAVEL, LIMIT, mass, mass, SEA_LEVEL_GRAVITY, speed, dt) / mass;
+                    compression, rest, travel, limit, mass, mass, SEA_LEVEL_GRAVITY, speed, dt) / mass;
             compression += speed * dt;
             deepest = Math.max(deepest, compression);
             if (speed < 0) {
                 highestRebound = Math.max(highestRebound, deepest - compression);
             }
         }
-        assertTrue(deepest < TRAVEL);
+        assertTrue(deepest < travel);
         assertTrue(highestRebound <= 0.3);
         assertEquals(rest, compression, 1.0e-3);
     }

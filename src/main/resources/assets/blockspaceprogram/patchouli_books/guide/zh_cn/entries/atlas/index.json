@@ -53,7 +53,7 @@
       "type": "patchouli:text",
       "anchor": "landing",
       "title": "降落与回收",
-      "text": "有空气才能开伞。月面用发动机减速、支腿缓冲。$(br2)$(l:atlas/parachute)降落伞$(/l)$(br)$(l:atlas/heat_shield)隔热罩$(/l)$(br)$(l:atlas/landing_leg)着陆支架$(/l)$(br)$(l:atlas/landing_target)着陆标$(/l)$(br)$(l:atlas/grid_fin)栅格舵$(/l)"
+      "text": "有空气才能开伞。月面用发动机减速、支腿缓冲。$(br2)$(l:atlas/parachute)降落伞$(/l)$(br)$(l:atlas/heat_shield)隔热罩$(/l)$(br)$(l:atlas/landing_leg)着陆支架$(/l)$(br)$(l:atlas/heavy_landing_leg)重型着陆腿$(/l)$(br)$(l:atlas/landing_target)着陆标$(/l)$(br)$(l:atlas/grid_fin)栅格舵$(/l)"
     },
     {
       "type": "patchouli:text",

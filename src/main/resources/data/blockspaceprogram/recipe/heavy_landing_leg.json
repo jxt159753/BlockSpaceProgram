@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": ["III", "PLP", " I "],
+  "key": {
+    "I": { "item": "minecraft:iron_ingot" },
+    "P": { "item": "minecraft:piston" },
+    "L": { "item": "blockspaceprogram:landing_leg" }
+  },
+  "result": { "id": "blockspaceprogram:heavy_landing_leg" }
+}

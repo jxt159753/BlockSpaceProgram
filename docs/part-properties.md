@@ -57,9 +57,9 @@
 | --- | ---: |
 | 木板 | 450 K |
 | 指令舱座椅、降落伞 | 650 K |
-| 铁块、粗铁块、铁矿石、空炼药锅、连接接口、无人控制核心、电池 | 800 K |
+| 铁块、粗铁块、铁矿石、空炼药锅、连接接口、无人控制核心、电池、着陆支架 | 800 K |
 | 燃烧室 | 900 K |
-| 喷管段 | 1,000 K |
+| 喷管段、重型着陆腿 | 1,000 K |
 | 核电池 | 1,200 K |
 
 组装船体时累加各方块的电量容量。没有燃烧室时，节点的 `electric_power` 取有推力方块的功率加权平均值，权重为各方块的推力。汇总功率与汇总推力一起平分给各个带标签的喷口。有燃烧室时，推力、比冲和耗电由 `engine_performance` 提供。内置燃烧室的额定推力为 40,000 N。拼装发动机的功率按台记录，功率大于零的发动机同时消耗燃料和电力。 [拼装发动机](engines.md)
@@ -72,6 +72,7 @@
 | 燃烧室 `combustion_chamber`、喷管段 `nozzle_segment`、四向 RCS `rcs_quad`、降落伞 `parachute` | 6 m/s |
 | 指令舱座椅 `command_seat`、无人控制核心 `probe_core` | 7 m/s |
 | 着陆支架 `landing_leg` | 10 m/s |
+| 重型着陆腿 `heavy_landing_leg` | 15 m/s |
 | 五种内置成品发动机模板、核电池 `radioisotope_generator` | 8 m/s |
 | 原版方块及其他未配置的方块 | 6 m/s |
 
@@ -173,17 +174,19 @@
 
 ## 着陆支架性能
 
-`data/blockspaceprogram/data_maps/block/landing_leg_performance.json` 以支架方块为键。用 `#blockspaceprogram:landing_legs` 标签标记支架方块。内置标签只有 `blockspaceprogram:landing_leg`。
+`data/blockspaceprogram/data_maps/block/landing_leg_performance.json` 以支架方块为键。标签 `#blockspaceprogram:landing_legs` 默认包含着陆支架 `blockspaceprogram:landing_leg` 和重型着陆腿 `blockspaceprogram:heavy_landing_leg`。省略字段时使用普通着陆支架的默认值。
 
-| 字段 | 默认值 | 含义 |
-| --- | ---: | --- |
-| `travel` | 1.5 | 最大行程，单位 m |
-| `max_touchdown_speed` | 8 | 允许的最大接地速度，单位 m/s。按脚点沿接触法线的速度分量计算 |
-| `reach` | 3.0 | 侧装完全伸出且未压缩时，铰点到脚垫底面的距离，单位 m。随零件缩放 |
-| `splay` | 25 | 侧装完全展开时支柱与船体下方轴的夹角，单位 ° |
-| `deploy_time` | 1.5 | 完整收起或展开所需时间，单位 s |
+| 字段 | 着陆支架 | 重型着陆腿 | 含义 |
+| --- | ---: | ---: | --- |
+| `travel` | 1.5 | 3.0 | 最大行程，单位 m |
+| `max_touchdown_speed` | 8 | 12 | 允许的最大接地速度，单位 m/s。按脚点沿接触法线的速度分量计算 |
+| `reach` | 3.0 | 5.0 | 侧装完全伸出且未压缩时，铰点到脚垫底面的距离，单位 m |
+| `splay` | 25 | 30 | 侧装完全展开时支柱与船体下方轴的夹角，单位 ° |
+| `deploy_time` | 1.5 | 2.0 | 完整收起或展开所需时间，单位 s |
 
-`splay` 可取大于等于 0°、小于 90° 的值。其他值须大于 0。底装使用 `travel` 作为伸出长度。支架的干质量为 40 kg，安装座的耐冲击速度为 10 m/s，耐热温度为 800 K，由 `part_properties` 配置。
+`splay` 可取大于等于 0°、小于 90° 的值。其他值须大于 0。底装使用 `travel` 作为伸出长度，忽略 `reach` 和 `splay`。
+
+`part_properties` 配置安装座的干质量、耐冲击速度和耐热温度。着陆支架分别为 40 kg、10 m/s 和 800 K。重型着陆腿分别为 80 kg、15 m/s 和 1,000 K。安装座直接撞地按耐冲击速度判定。
 
 组装船体时，安装位置、方向和性能存入节点的 `landing_legs` 列表。成品模板也可填写该列表。每项的 `foot` 是侧装铰点或底装伸出口，`down` 是零件坐标中的下方轴，通常为 `down`。底装的 `direction` 与 `down` 相同。侧装的 `direction` 指向船外，与 `down` 垂直。`performance` 填写上表中的参数。
 

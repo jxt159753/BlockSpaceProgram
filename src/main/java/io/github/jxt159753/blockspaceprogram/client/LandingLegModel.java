@@ -2,6 +2,7 @@ package io.github.jxt159753.blockspaceprogram.client;
 
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.resources.model.BakedModel;
@@ -34,8 +35,8 @@ public final class LandingLegModel extends BakedModelWrapper<BakedModel> {
 
     @SubscribeEvent
     public static void wrapSideMounts(ModelEvent.ModifyBakingResult event) {
-        var id = BlockSpaceProgram.LANDING_LEG.getId();
-        event.getModels().replaceAll((key, model) -> key.id().equals(id)
+        var ids = Set.of(BlockSpaceProgram.LANDING_LEG.getId(), BlockSpaceProgram.HEAVY_LANDING_LEG.getId());
+        event.getModels().replaceAll((key, model) -> ids.contains(key.id())
                 && !key.variant().equals("facing=down") && key.variant().startsWith("facing=")
                 ? new LandingLegModel(model) : model);
     }

@@ -1,0 +1,17 @@
+{
+  "name": "重型着陆腿",
+  "icon": "blockspaceprogram:heavy_landing_leg",
+  "category": "blockspaceprogram:atlas",
+  "sortnum": 36,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "喷管伸得太低时，换用重型腿。点船体侧面安装，脚垫向外展开。点底面安装，支腿垂直伸出。$(br2)按 $(k:key.blockspaceprogram.toggle_landing_legs) 展开，留出 2 秒。混装时短腿可能悬空。检查所有脚垫能否接地。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "blockspaceprogram:heavy_landing_leg",
+      "text": "$(l:atlas/landing_leg)着陆支架$(/l)$(br)$(l:mission_landing_legs)坡地着陆$(/l)$(br2)$(l:atlas/index#landing)图鉴目录$(/l)$(br)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E9%87%8D%E5%9E%8B%E7%9D%80%E9%99%86%E8%85%BF)维基 · 重型着陆腿$(/l)"
+    }
+  ]
+}

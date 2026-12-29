@@ -1,0 +1,22 @@
+{
+  "variants": {
+    "facing=down": {
+      "model": "blockspaceprogram:block/heavy_landing_leg"
+    },
+    "facing=north": {
+      "model": "blockspaceprogram:block/heavy_landing_leg_side"
+    },
+    "facing=east": {
+      "model": "blockspaceprogram:block/heavy_landing_leg_side",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "blockspaceprogram:block/heavy_landing_leg_side",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "blockspaceprogram:block/heavy_landing_leg_side",
+      "y": 270
+    }
+  }
+}

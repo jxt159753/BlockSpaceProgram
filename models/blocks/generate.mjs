@@ -3,6 +3,7 @@ import './interfaces.mjs';
 import './facilities.mjs';
 import './equipment.mjs';
 import './hardware.mjs';
+import './heavy-landing-leg.mjs';
 import { syncSource } from './pixel.mjs';
 
 for (const model of [

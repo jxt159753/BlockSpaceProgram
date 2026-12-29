@@ -267,6 +267,9 @@ public final class BlockSpaceProgram {
     public static final DeferredBlock<LandingLegBlock> LANDING_LEG = BLOCKS.registerBlock(
             "landing_leg", LandingLegBlock::new,
             BlockBehaviour.Properties.of().strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion());
+    public static final DeferredBlock<LandingLegBlock> HEAVY_LANDING_LEG = BLOCKS.registerBlock(
+            "heavy_landing_leg", LandingLegBlock::new,
+            BlockBehaviour.Properties.of().strength(3.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion());
     public static final DeferredBlock<RcsQuadBlock> RCS_QUAD = BLOCKS.registerBlock(
             "rcs_quad", RcsQuadBlock::new,
             BlockBehaviour.Properties.of().strength(3.0F, 6.0F).requiresCorrectToolForDrops().noOcclusion());
@@ -396,6 +399,7 @@ public final class BlockSpaceProgram {
         registerPartBlockItem(PARACHUTE, 2);
         registerPartBlockItem(GRID_FIN, 2);
         registerPartBlockItem(LANDING_LEG, 3);
+        registerPartBlockItem(HEAVY_LANDING_LEG, 3);
         registerPartBlockItem(RCS_QUAD, 2);
         registerPartBlockItem(FAIRING_BASE, 3);
         registerPartBlockItem(HEAT_SHIELD, 2);
@@ -428,6 +432,7 @@ public final class BlockSpaceProgram {
                     output.accept(PARACHUTE);
                     output.accept(GRID_FIN);
                     output.accept(LANDING_LEG);
+                    output.accept(HEAVY_LANDING_LEG);
                     output.accept(RCS_QUAD);
                     output.accept(FAIRING_BASE);
                     output.accept(HEAT_SHIELD);

@@ -16,6 +16,7 @@
     "blockspaceprogram:nozzle_segment",
     "blockspaceprogram:grid_fin",
     "blockspaceprogram:landing_leg",
+    "blockspaceprogram:heavy_landing_leg",
     "blockspaceprogram:rcs_quad",
     "blockspaceprogram:separator_tank"
   ]

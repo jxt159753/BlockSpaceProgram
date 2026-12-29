@@ -1,3 +1,6 @@
 {
-  "values": ["blockspaceprogram:landing_leg"]
+  "values": [
+    "blockspaceprogram:landing_leg",
+    "blockspaceprogram:heavy_landing_leg"
+  ]
 }
