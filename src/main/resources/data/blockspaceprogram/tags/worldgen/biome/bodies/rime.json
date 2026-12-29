@@ -1,5 +1,9 @@
 {
   "values": [
-    "blockspaceprogram:rime"
+    "blockspaceprogram:rime_glacier",
+    "blockspaceprogram:rime_moraine",
+    "blockspaceprogram:rime",
+    "blockspaceprogram:rime_seracs",
+    "blockspaceprogram:rime_peaks"
   ]
 }

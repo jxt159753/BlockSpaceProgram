@@ -4,8 +4,69 @@
     "type": "minecraft:noise",
     "settings": "blockspaceprogram:rime",
     "biome_source": {
-      "type": "minecraft:fixed",
-      "biome": "blockspaceprogram:rime"
+      "type": "minecraft:multi_noise",
+      "biomes": [
+        {
+          "biome": "blockspaceprogram:rime_glacier",
+          "parameters": {
+            "temperature": 0,
+            "humidity": 0,
+            "continentalness": [-2, 2],
+            "erosion": [0, 0.097],
+            "weirdness": 0,
+            "depth": 0,
+            "offset": 0
+          }
+        },
+        {
+          "biome": "blockspaceprogram:rime_moraine",
+          "parameters": {
+            "temperature": 0,
+            "humidity": 0,
+            "continentalness": [-2, -0.25],
+            "erosion": [0.097, 2],
+            "weirdness": 0,
+            "depth": 0,
+            "offset": 0
+          }
+        },
+        {
+          "biome": "blockspaceprogram:rime",
+          "parameters": {
+            "temperature": 0,
+            "humidity": 0,
+            "continentalness": [-0.25, 0.07],
+            "erosion": [0.097, 2],
+            "weirdness": 0,
+            "depth": 0,
+            "offset": 0
+          }
+        },
+        {
+          "biome": "blockspaceprogram:rime_seracs",
+          "parameters": {
+            "temperature": 0,
+            "humidity": 0,
+            "continentalness": [0.07, 0.29],
+            "erosion": [0.097, 2],
+            "weirdness": 0,
+            "depth": 0,
+            "offset": 0
+          }
+        },
+        {
+          "biome": "blockspaceprogram:rime_peaks",
+          "parameters": {
+            "temperature": 0,
+            "humidity": 0,
+            "continentalness": [0.29, 2],
+            "erosion": [0.097, 2],
+            "weirdness": 0,
+            "depth": 0,
+            "offset": 0
+          }
+        }
+      ]
     }
   }
 }

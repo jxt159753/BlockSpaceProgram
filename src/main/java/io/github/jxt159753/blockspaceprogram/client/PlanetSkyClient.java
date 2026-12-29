@@ -58,6 +58,11 @@ public final class PlanetSkyClient {
     private static final int LOCAL_ATMOSPHERIC_GLOBE = 4;
     private static final int LOCAL_AIRLESS_GLOBE = 5;
     private static final int MAP_STAR = 6;
+    // DrySurface in planet_sky.fsh. Data packs retain the wet and rocky palette defaults.
+    private static final int OCEAN_SURFACE = 0;
+    private static final int ROCK_SURFACE = 1;
+    private static final int RIME_SURFACE = 2;
+    private static final int CINDER_SURFACE = 3;
     private static final double CLOUD_REVOLUTION_SECONDS = 72_000;
     private static final Vec3 NADIR = new Vec3(0, -1, 0);
     private static Map<ResourceLocation, Appearance> appearances = Map.of();
@@ -563,7 +568,7 @@ public final class PlanetSkyClient {
             setColor("LimbDayColor", appearance.atmosphere().limbDayColor());
             setColor("LimbTwilightColor", appearance.atmosphere().limbTwilightColor());
             setColor("ShellExtinction", appearance.atmosphere().extinction());
-            shader.safeGetUniform("DrySurface").set(appearance.moonSurface().equals(Appearance.DEFAULT.moonSurface()) ? 0 : 1);
+            shader.safeGetUniform("DrySurface").set(drySurface(disc.dimension(), appearance));
             shader.safeGetUniform("CloudOpacity").set(appearance.cloudOpacity());
             shader.safeGetUniform("WaterGlintStrength").set(appearance.waterGlintStrength());
         }
@@ -589,6 +594,16 @@ public final class PlanetSkyClient {
         }
         draw(disc.mode(), disc.direction(), relativeRadius, disc.primeMeridian(),
                 PlanetSkyProjection.surfaceSeed(disc.dimension().toString()));
+    }
+
+    private static int drySurface(@Nullable ResourceLocation dimension, Appearance appearance) {
+        if (appearance.moonSurface().equals(Appearance.DEFAULT.moonSurface())) {
+            return OCEAN_SURFACE;
+        }
+        if (OrbitalSystem.RIME.equals(dimension)) {
+            return RIME_SURFACE;
+        }
+        return OrbitalSystem.CINDER.equals(dimension) ? CINDER_SURFACE : ROCK_SURFACE;
     }
 
     private static void setColor(String name, Color color) {

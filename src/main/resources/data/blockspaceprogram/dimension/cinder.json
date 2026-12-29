@@ -4,8 +4,69 @@
     "type": "minecraft:noise",
     "settings": "blockspaceprogram:cinder",
     "biome_source": {
-      "type": "minecraft:fixed",
-      "biome": "blockspaceprogram:cinder"
+      "type": "minecraft:multi_noise",
+      "biomes": [
+        {
+          "biome": "blockspaceprogram:cinder_rift",
+          "parameters": {
+            "temperature": 0,
+            "humidity": 0,
+            "continentalness": [-2, 2],
+            "erosion": [0, 0.074],
+            "weirdness": 0,
+            "depth": 0,
+            "offset": 0
+          }
+        },
+        {
+          "biome": "blockspaceprogram:cinder_basin",
+          "parameters": {
+            "temperature": 0,
+            "humidity": 0,
+            "continentalness": [-2, -0.34],
+            "erosion": [0.074, 2],
+            "weirdness": 0,
+            "depth": 0,
+            "offset": 0
+          }
+        },
+        {
+          "biome": "blockspaceprogram:cinder_basalt",
+          "parameters": {
+            "temperature": 0,
+            "humidity": 0,
+            "continentalness": [-0.34, -0.095],
+            "erosion": [0.074, 2],
+            "weirdness": 0,
+            "depth": 0,
+            "offset": 0
+          }
+        },
+        {
+          "biome": "blockspaceprogram:cinder",
+          "parameters": {
+            "temperature": 0,
+            "humidity": 0,
+            "continentalness": [-0.095, 0.235],
+            "erosion": [0.074, 2],
+            "weirdness": 0,
+            "depth": 0,
+            "offset": 0
+          }
+        },
+        {
+          "biome": "blockspaceprogram:cinder_caldera",
+          "parameters": {
+            "temperature": 0,
+            "humidity": 0,
+            "continentalness": [0.235, 2],
+            "erosion": [0.074, 2],
+            "weirdness": 0,
+            "depth": 0,
+            "offset": 0
+          }
+        }
+      ]
     }
   }
 }

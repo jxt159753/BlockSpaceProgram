@@ -1,7 +1,15 @@
 {
   "values": {
-    "blockspaceprogram:rime": { "color": "#A4CEE5" },
-    "blockspaceprogram:cinder": { "color": "#B65C32" },
+    "blockspaceprogram:rime_glacier": { "color": "#739BD2" },
+    "blockspaceprogram:rime_moraine": { "color": "#485168" },
+    "blockspaceprogram:rime": { "color": "#C2D6E4" },
+    "blockspaceprogram:rime_seracs": { "color": "#9CBDE5" },
+    "blockspaceprogram:rime_peaks": { "color": "#E2EEF6" },
+    "blockspaceprogram:cinder_rift": { "color": "#BF5123" },
+    "blockspaceprogram:cinder_basin": { "color": "#C65A1D" },
+    "blockspaceprogram:cinder_basalt": { "color": "#574440" },
+    "blockspaceprogram:cinder": { "color": "#B96136" },
+    "blockspaceprogram:cinder_caldera": { "color": "#843C2A" },
     "#minecraft:is_overworld": { "color": "#606F40" },
     "#minecraft:is_river": { "color": "#606F40", "priority": 10 },
     "#minecraft:is_ocean": { "color": "#15446F", "water": true, "priority": 10 },

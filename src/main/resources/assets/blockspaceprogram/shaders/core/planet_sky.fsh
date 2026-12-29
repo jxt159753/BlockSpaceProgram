@@ -121,6 +121,12 @@ Air traceAtmosphere(vec3 ray, float alongRay, float shellDiscriminant, float sur
 }
 
 const float TWO_PI = 6.28318530718;
+const int RIME = 2;
+const int CINDER = 3;
+
+bool hasRegionalTerrain() {
+    return (Mode == 2 || Mode == 4) && (DrySurface == RIME || DrySurface == CINDER);
+}
 
 vec2 surfaceUV(vec3 normal) {
     // The third body-fixed component points west, and grid rows run north to south.
@@ -138,6 +144,17 @@ vec4 loadedSurface(vec4 base, vec3 normal, vec2 uv, float footprint) {
     float size = float(textureSize(LoadedSurface, 0).x);
     vec2 delta = (uv - 0.5) * vec2(1.0, 0.5) * SurfaceCircumference - OverlayCenter.xy;
     delta.x -= SurfaceCircumference * round(delta.x / SurfaceCircumference);
+    float coverage = 1.0;
+    if (hasRegionalTerrain()) {
+        // Avoid an island of crisp blocks on the much coarser biome map.
+        // TerrainClip spans four view distances, in the same units as Radius.
+        if (TerrainClip <= 0.0) return base;
+        float view = 0.25 * TerrainClip;
+        float reach = min(0.5 * size, view * SurfaceCircumference / (TWO_PI * Radius));
+        coverage = (1.0 - smoothstep(0.5 * reach, reach, length(delta)))
+                 * (1.0 - smoothstep(view, 5.0 * view, 1.0 - Radius));
+        if (coverage <= 0.0) return base;
+    }
     vec2 bounds = 0.5 * size - abs(delta);
     vec2 p = OverlayCenter.zw + delta;
     float edge = min(bounds.x, bounds.y);
@@ -155,7 +172,7 @@ vec4 loadedSurface(vec4 base, vec3 normal, vec2 uv, float footprint) {
     vec4 top = textureLod(LoadedSurface, p / size, log2(max(1.0, blocks)));
     top.a = clamp((255.0 * top.a - 128.0) / 127.0, 0.0, 1.0);
     float fade = SurfaceTileFading == 0 ? 1.0 : texelFetch(LoadedSurfaceFade, ivec2(mod(p, size) / 16.0), 0).r;
-    return mix(base, top, smoothstep(0.0, 6.0, edge) * fade * SurfaceOverlayOpacity);
+    return mix(base, top, smoothstep(0.0, 6.0, edge) * fade * SurfaceOverlayOpacity * coverage);
 }
 
 // Basin centers and chord radii. Overlapping basins form the larger maria.
@@ -224,7 +241,10 @@ vec4 mappedSurface(vec3 normal, vec2 uv, float footprint) {
     vec2 noise = vec2(surfaceNoise(point), surfaceNoise(point + vec3(19.4, 31.6, 47.2)));
     vec2 warped = grid - 0.5 + SurfaceMapEdgeWarp * (2.0 * noise - 1.0);
     // Use hardware bilinear filtering for both color and the water mask in a narrow band.
-    vec2 blend = smoothstep(vec2(0.38), vec2(0.62), fract(warped));
+    // The icy and volcanic terrains have no water mask to preserve. Interpolate
+    // over the full cell to avoid outlining isolated, sub-grid valleys and rifts.
+    vec2 blend = hasRegionalTerrain() ? smoothstep(0.0, 1.0, fract(warped))
+                                      : smoothstep(vec2(0.38), vec2(0.62), fract(warped));
     vec4 close = textureLod(SurfaceMap, (floor(warped) + 0.5 + blend) / size, 0.0);
     if (lod <= -0.5) return close;
     return mix(close, textureLod(SurfaceMap, uv, lod), smoothstep(-0.5, 1.0, lod));
@@ -309,10 +329,75 @@ float cloudOpacity(vec3 point, float footprint) {
     return CloudOpacity * smoothstep(CLOUD_THRESHOLDS.x, CLOUD_THRESHOLDS.y, pattern);
 }
 
-vec4 proceduralSurface(vec3 normal, float footprint) {
+// Displace the sample positions on the sphere, so the coastline and smaller
+// scars bend together without an axis-aligned grid or a longitude seam.
+vec3 warpedCrust(vec3 p, float footprint) {
+    vec3 bend = vec3(filteredSurfaceNoise(p, 3.2, footprint),
+                     filteredSurfaceNoise(p.zxy + 1.9, 5.7, footprint),
+                     filteredSurfaceNoise(p.yzx - 0.8, 8.3, footprint));
+    float fractures = filteredSurfaceNoise(p, 23.0, footprint) + 0.45 * filteredSurfaceNoise(p, 57.0, footprint);
+    return p + 0.13 * bend + 0.045 * fractures * vec3(1.0, -0.72, 0.46);
+}
+
+// Snow bridges leave a blue fringe around the exposed lowlands. Fractures
+// split into narrower branches where they cross a second fold.
+vec3 glacialSurface(vec3 p, float footprint) {
+    vec3 q = warpedCrust(p, footprint);
+    float shear = filteredSurfaceNoise(q, 12.0, footprint);
+    float chips = filteredSurfaceNoise(q, 37.0, footprint);
+    float fold = q.y + 0.26 * sin(4.0 * q.x + 2.0 * q.z) + 0.085 * shear + 0.029 * chips;
+    float ridge = abs(sin(8.0 * fold + 2.0 * q.z));
+    float branch = abs(sin(12.0 * (q.x + 0.5 * fold) + 0.8 * chips)) + max(0.0, -shear);
+    float cap = smoothstep(0.49, 0.88, abs(q.y) + 0.18 * shear);
+    float shelf = filteredSurfaceNoise(q, 3.3, footprint) + 0.36 * shear + 0.20 * chips + 0.52 * cap;
+    float w = max(0.01, 2.0 * footprint);
+    float ice = smoothstep(-0.20 - w, -0.09 + w, shelf);
+    float snow = smoothstep(0.015 - w, 0.21 + w, shelf + 0.16 * (0.55 - ridge));
+    vec3 blue = mix(MareColor, HighlandColor, vec3(0.35, 0.68, 0.82));
+    vec3 ground = mix(MareColor, mix(blue, HighlandColor, snow), ice);
+    float lead = 1.0 - smoothstep(0.012, 0.08 + 6.0 * w, min(ridge, branch));
+    lead *= (1.0 - smoothstep(0.003, 0.04, footprint)) * (1.0 - snow);
+    return mix(ground, MareColor, lead) * (1.04 - 0.10 * ridge + 0.14 * chips);
+}
+
+// The nearest volcanic centre defines the local shield, broken rim and vent.
+// Chord distance keeps the calderas continuous over the longitude seam.
+vec3 volcanicSurface(vec3 p, float footprint, out float lava) {
+    vec3 q = warpedCrust(p, footprint);
+    float plate = filteredSurfaceNoise(q, 3.0, footprint);
+    float fault = filteredSurfaceNoise(q, 8.0, footprint);
+    float ash = filteredSurfaceNoise(q, 32.0, footprint);
+    float w = max(0.004, footprint);
+    float radius = min(length(p - normalize(vec3(0.94, 0.24, -0.25))) / 0.22,
+                       length(p - normalize(vec3(0.63, -0.48, 0.61))) / 0.14);
+    radius = min(radius, length(p - normalize(vec3(-0.83, -0.20, 0.52))) / 0.27);
+    radius = min(radius, length(p - normalize(vec3(-0.52, 0.54, -0.67))) / 0.17);
+    radius += 0.26 * fault + 0.13 * ash;
+    float rim = smoothstep(0.29, 0.52, radius) * (1.0 - smoothstep(0.52, 1.35, radius));
+    float vent = 1.0 - smoothstep(0.21, 0.30, radius);
+    float heights = plate + 0.44 * fault + 0.16 * ash + 0.52 * rim;
+    float mesa = 0.46 * smoothstep(-0.12 - w, -0.06 + w, heights)
+               + 0.54 * smoothstep(0.12 - w, 0.19 + w, heights);
+    vec3 ground = mix(MareColor, HighlandColor, 0.14 + 0.70 * mesa + 0.20 * ash);
+    float fissure = q.y + 0.36 * sin(3.5 * q.z - q.x) + 0.28 * plate + 0.13 * fault + 0.05 * ash;
+    float rift = min(abs(fissure), abs(fissure + 0.45 * fault + 0.25 * plate) + 0.006);
+    float basalt = 1.0 - smoothstep(0.021, 0.093, rift);
+    ground = mix(ground, MareColor * 0.55, max(basalt, vent));
+    float flow = 1.0 - smoothstep(0.002, 0.018 + w + 0.024 * ash, rift);
+    flow *= smoothstep(-0.23, 0.20, 0.16 - plate + 0.35 * ash);
+    lava = max(vent, flow) * (1.0 - smoothstep(0.01, 0.08, footprint));
+    return mix(ground, HighlandColor, lava);
+}
+
+vec4 proceduralSurface(vec3 normal, float footprint, out float lava) {
+    lava = 0.0;
+    if (DrySurface == RIME) {
+        return vec4(glacialSurface(normal, footprint), 0.0);
+    }
+    if (DrySurface == CINDER) {
+        return vec4(volcanicSurface(normal, footprint, lava), 0.0);
+    }
     if (DrySurface != 0) {
-        // The single-biome planets have no sampled map. Vary their terrain in
-        // body-fixed space so the same ridges appear in orbit and on the map.
         float elevation = filteredSurfaceNoise(normal, 5.0, footprint)
                         + 0.55 * filteredSurfaceNoise(normal, 13.0, footprint)
                         + 0.25 * filteredSurfaceNoise(normal, 43.0, footprint);
@@ -334,11 +419,49 @@ vec4 proceduralSurface(vec3 normal, float footprint) {
     return vec4(ground, waterFraction);
 }
 
+// Smaller relief within the broad biome cells. Stretch the ice along the
+// folds and light the banks separately from the cut between them.
+vec3 mappedRock(vec3 color, vec3 p, float footprint) {
+    float fade = 1.0 - smoothstep(0.0005, 0.003, footprint);
+    if (fade <= 0.0) return color;
+    float bend = filteredSurfaceNoise(p, 38.0, footprint);
+    float grit = filteredSurfaceNoise(p, 640.0, footprint);
+    vec3 q = p + vec3(0.7, -0.5, 1.0) * (0.015 * bend + 0.0007 * grit);
+    float width = max(0.006, 68.0 * footprint);
+    if (DrySurface == RIME) {
+        vec3 axis = normalize(vec3(0.6, 1.0, -0.3));
+        q += 2.2 * dot(q, axis) * axis;
+        float shear = filteredSurfaceNoise(q, 174.0, footprint);
+        float fold = filteredSurfaceNoise(q, 44.0, footprint) + 0.20 * shear;
+        float split = min(abs(fold), abs(fold - 0.17 * shear - 0.04) + 0.009);
+        float cut = (1.0 - smoothstep(0.0, 0.028 + width, split)) * smoothstep(-0.24, 0.19, bend + 0.38 * shear);
+        float bank = smoothstep(0.0, 0.18 + width, fold);
+        vec3 ice = mix(color, MareColor, 0.62 * cut) * (0.94 + 0.13 * bank + 0.25 * fold);
+        return mix(color, ice, fade);
+    }
+    float shelf = filteredSurfaceNoise(q, 72.0, footprint);
+    float height = shelf + 0.24 * filteredSurfaceNoise(q, 208.0, footprint);
+    float cliff = smoothstep(0.06, 0.12 + width, height);
+    // A long fault crosses several plateaus. Shorter arms split off around the mesas.
+    float fault = sin(dot(p, vec3(49.0, -34.0, 24.0)) + 4.0 * filteredSurfaceNoise(p, 11.0, footprint));
+    float crack = fault + 0.91 * bend + 0.55 * height + 0.042 * grit;
+    float rift = min(abs(crack), abs(crack - 0.9 * shelf) + 0.013);
+    float basalt = 1.0 - smoothstep(0.045, 0.23 + width, rift);
+    float flow = (1.0 - smoothstep(0.0, 0.04 + width, rift)) * smoothstep(-0.27, 0.13, bend - height);
+    vec3 ground = color * (0.98 + 0.19 * cliff - 0.45 * basalt + 0.18 * height);
+    return mix(color, mix(ground, HighlandColor, flow), fade);
+}
+
 vec3 atmosphericSurface(vec3 normal, vec3 ray, vec3 worldNormal, float light, float footprint, float distance) {
-    vec4 surface = SurfaceMapWeight < 1.0 ? proceduralSurface(normal, footprint) : vec4(0.0);
+    float lava = 0.0;
+    vec4 surface = SurfaceMapWeight < 1.0 ? proceduralSurface(normal, footprint, lava) : vec4(0.0);
     vec2 uv = surfaceUV(normal);
     if (SurfaceMapWeight > 0.0) {
-        surface = mix(surface, mappedSurface(normal, uv, footprint), SurfaceMapWeight);
+        vec4 mapped = mappedSurface(normal, uv, footprint);
+        if (hasRegionalTerrain()) {
+            mapped.rgb = mappedRock(mapped.rgb, normal, footprint);
+        }
+        surface = mix(surface, mapped, SurfaceMapWeight);
     }
     surface = loadedSurface(surface, normal, uv, footprint);
     vec3 ground = surface.rgb * (1.0 + SurfaceDetailStrength * surfaceDetail(normal, footprint));
@@ -349,6 +472,7 @@ vec3 atmosphericSurface(vec3 normal, vec3 ray, vec3 worldNormal, float light, fl
     float clouds = cloudOpacity(normal, footprint) * mix(0.04, 1.0, farSurface);
     float daylight = pow(light, 0.65);
     vec3 color = mix(ground * max(0.035 + 0.965 * daylight, NightSideBrightness), CLOUD_COLOR * daylight, clouds);
+    color += lava * (1.0 - SurfaceMapWeight) * (1.0 - clouds) * (1.0 - 0.65 * daylight) * vec3(0.90, 0.24, 0.035);
     float reflection = max(0.0, dot(reflect(-LightDirection, worldNormal), -ray));
     float glint = pow(reflection, 84.0) * smoothstep(0.0, 0.08, light);
     float fresnel = 0.02 + 0.98 * pow(1.0 - clamp(dot(-ray, worldNormal), 0.0, 1.0), 5.0);

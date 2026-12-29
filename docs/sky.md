@@ -131,9 +131,11 @@
 
 颜色使用 `[r, g, b]` 数组，每个通道的范围为 0 至 1。执行 `/reload` 后，客户端立即应用外观参数。改变采样高度或为尚无颜色图的天体启用采样后，执行 `/bsp_surface_map regenerate` 或重启服务器生成颜色图。母星默认配色保持不变。
 
-霜棱和烁岩各只有一个生物群系。两者都用 `moon_surface` 调整远处球面的明暗地形。对有大气的天体，当这两个颜色至少有一个与默认值不同时，程序化球面使用岩石地形，替代默认的海陆图案。高地与低地的分布随天体自转。降到近地时，可看到已加载的真实地形。
+霜棱和烁岩各有五种生物群系，近地颜色图按生物群系分别着色。在这两颗行星上，已加载区块的顶面颜色在视距边缘逐渐淡出。升高到水平视距的 1 至 5 倍时，这层颜色也逐渐淡出。霜棱从海拔 1,200 至 8,500 m、烁岩从 1,600 至 12,000 m 由颜色图平滑过渡到远景。
 
-零海拔密度低于母星的天体，天空浓度乘以 `√(sea_level_density / 1.225)`。霜棱的倍率约为 0.35，地面能看到更多星光。烁岩使用橙黄色大气。 [行星参数](celestial-bodies.md#霜棱和烁岩) · [霜棱地面](evidence/issue-664/rime_ground.webp) · [烁岩地面](evidence/issue-664/cinder_ground.webp)
+有大气的天体在 `moon_surface` 中至少改动一种默认颜色后，远景使用岩石地形。霜棱的极冠、冰架和裂纹，以及烁岩的火山口与发光裂谷，都随天体自转。远景图案用于辨认行星，具体落点要在近地看清地形后再选。 [霜棱远景](evidence/planet-terrain/rime-globe.webp) · [烁岩远景](evidence/planet-terrain/cinder-globe.webp) · [地形与生物群系](celestial-bodies.md#地形与生物群系)
+
+零海拔密度低于母星的天体，天空浓度乘以 `√(sea_level_density / 1.225)`。霜棱的倍率约为 0.35，地面能看到更多星光。烁岩使用橙黄色大气。 [行星参数](celestial-bodies.md#霜棱和烁岩) · [霜棱地面](evidence/planet-terrain/rime-peaks.webp) · [烁岩地面](evidence/planet-terrain/cinder-mesa.webp)
 
 ### 校准卫星地表亮度
 

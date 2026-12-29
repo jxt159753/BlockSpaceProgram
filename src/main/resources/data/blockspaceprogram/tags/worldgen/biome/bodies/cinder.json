@@ -1,5 +1,9 @@
 {
   "values": [
-    "blockspaceprogram:cinder"
+    "blockspaceprogram:cinder_rift",
+    "blockspaceprogram:cinder_basin",
+    "blockspaceprogram:cinder_basalt",
+    "blockspaceprogram:cinder",
+    "blockspaceprogram:cinder_caldera"
   ]
 }

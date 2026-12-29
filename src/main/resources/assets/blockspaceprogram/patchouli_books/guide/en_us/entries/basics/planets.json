@@ -11,12 +11,12 @@
     {
       "type": "patchouli:text",
       "title": "Rime",
-      "text": "Watch for blue ice peaks under the snow. Air is thin. Gravity is 3.5 m/s². Brake sideways motion early.$(br2)From a 10 km home orbit, allow 333 m/s to leave and 196 m/s to capture at 6 km, about 528 m/s total."
+      "text": "Air is thin. Gravity is 3.5 m/s². Cancel drift early. Aim for open snowfields clear of ice spires and crevasses.$(br2)From a 10 km home orbit, allow 333 m/s to leave and 196 m/s to capture at 6 km, about 528 m/s total."
     },
     {
       "type": "patchouli:text",
       "title": "Cinder",
-      "text": "Dense air slows you down. Gravity is 7.2 m/s². Land above the lava lakes.$(br2)From a 10 km home orbit, allow 325 m/s to leave and 262 m/s to capture at 10 km, about 587 m/s total. Budget extra for landing and return.$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E5%89%8D%E5%BE%80%E9%9C%9C%E6%A3%B1%E5%92%8C%E7%83%81%E5%B2%A9)Spaceflight Wiki$(/l)"
+      "text": "Dense air slows you down. Gravity is 7.2 m/s². Pick a flat mesa above the lava rifts.$(br2)From a 10 km home orbit, allow 325 m/s to leave and 262 m/s to capture at 10 km, about 587 m/s total. Budget extra for landing and return.$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%88%AA%E5%A4%A9%E5%9F%BA%E7%A1%80#%E5%89%8D%E5%BE%80%E9%9C%9C%E6%A3%B1%E5%92%8C%E7%83%81%E5%B2%A9)Spaceflight Wiki$(/l)"
     }
   ]
 }

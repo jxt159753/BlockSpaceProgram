@@ -9,7 +9,7 @@
     "water_fog_color": 329011
   },
   "carvers": {},
-  "features": [],
+  "features": [[], [], [], [], ["blockspaceprogram:cinder_talus"]],
   "spawners": {},
   "spawn_costs": {}
 }
