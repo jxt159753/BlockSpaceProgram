@@ -7,13 +7,6 @@ import io.github.jxt159753.blockspaceprogram.assembly.OrbitalEditNetworking.Inte
 import io.github.jxt159753.blockspaceprogram.assembly.OrbitalEditNetworking.Pending;
 import io.github.jxt159753.blockspaceprogram.assembly.OrbitalEditRules.Failure;
 import io.github.jxt159753.blockspaceprogram.collision.ShipCollisionBody;
-import io.github.jxt159753.blockspaceprogram.part.BlockPartProperties;
-import io.github.jxt159753.blockspaceprogram.part.DockingInterfaceBlock;
-import io.github.jxt159753.blockspaceprogram.part.HullBlock;
-import io.github.jxt159753.blockspaceprogram.part.JointBlock;
-import io.github.jxt159753.blockspaceprogram.part.PartConnectorBlock;
-import io.github.jxt159753.blockspaceprogram.part.ShellMarkerBlock;
-import io.github.jxt159753.blockspaceprogram.part.SlideRailBlock;
 import java.util.BitSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -26,7 +19,10 @@ import java.util.Set;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.BlockItem;
@@ -34,11 +30,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.DoorBlock;
-import net.minecraft.world.level.block.DoublePlantBlock;
-import net.minecraft.world.level.block.GameMasterBlock;
+import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -61,7 +55,8 @@ final class SableOrbitalEdits {
     private SableOrbitalEdits() {}
 
     static void register() {
-        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> tick(event.getServer().getTickCount()));
+        // Flush before the connection acknowledges vanilla mining predictions for this tick.
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Pre event) -> tick(event.getServer().getTickCount()));
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> {
             if (event.getEntity() instanceof ServerPlayer player) {
                 MINING.remove(player);
@@ -88,8 +83,18 @@ final class SableOrbitalEdits {
     private record Key(AssembledShipEntity ship, int node) {}
 
     private record Slot(ServerPlayer player, int index) {
+        static Slot held(ServerPlayer player, InteractionHand hand) {
+            return new Slot(player, hand == InteractionHand.MAIN_HAND ? player.getInventory().selected : Inventory.SLOT_OFFHAND);
+        }
+
         ItemStack stack() {
             return player.getInventory().getItem(index);
+        }
+
+        void resync() {
+            // A rejected edit never changes the server inventory, so normal change detection cannot undo the prediction.
+            player.connection.send(new ClientboundContainerSetSlotPacket(
+                    ClientboundContainerSetSlotPacket.PLAYER_INVENTORY, 0, index, stack()));
         }
     }
 
@@ -113,16 +118,30 @@ final class SableOrbitalEdits {
             slot.player.getInventory().setChanged();
         }
 
-        void harvest(ShipCollisionBody body, boolean drops) {
+        void harvest(BlockPos world, boolean drops) {
             if (creative || !removes()) return;
             var player = slot.player;
             var level = player.serverLevel();
             var tool = slot.stack();
             var copy = tool.copy();
-            var world = BlockPos.containing(body.subLevel().logicalPose().transformPosition(Vec3.atCenterOf(absolute)));
             tool.mineBlock(level, before, absolute, player);
             if (drops) before.getBlock().playerDestroy(level, player, world, before, null, copy);
             if (tool.isEmpty() && !copy.isEmpty()) EventHooks.onPlayerDestroyItem(player, copy, InteractionHand.MAIN_HAND);
+        }
+
+        void confirm(Vec3 center) {
+            var player = slot.player;
+            var level = player.serverLevel();
+            // A cancelled vanilla break sends the old state. Replace it before the prediction ack,
+            // without waiting for the plot's regular chunk update. Hidden hull blocks use the plot state.
+            player.connection.send(new ClientboundBlockUpdatePacket(absolute, level.getBlockState(absolute)));
+            if (removes()) {
+                level.levelEvent(player, LevelEvent.PARTICLES_DESTROY_BLOCK, BlockPos.containing(center), Block.getId(before));
+            } else {
+                var sound = after.getSoundType(level, absolute, player);
+                level.playSound(player, center.x, center.y, center.z, sound.getPlaceSound(), SoundSource.BLOCKS,
+                        (sound.getVolume() + 1) / 2, sound.getPitch() * 0.8F);
+            }
         }
     }
 
@@ -135,8 +154,8 @@ final class SableOrbitalEdits {
         final int opened;
         final Map<BlockPos, Change> queue = new LinkedHashMap<>();
         int size;
-        double capacity;
-        double electric;
+        boolean delayed;
+        Component capacityMessage;
 
         Batch(Key key, SableShipFlight flight, ShipCollisionBody body, int tick) {
             this.key = key;
@@ -146,35 +165,39 @@ final class SableOrbitalEdits {
             this.version = key.ship.editVersion(key.node);
             this.opened = tick;
             this.size = original.hull().size();
-            this.capacity = StagePerformance.fuelCapacity(original);
-            this.electric = StagePerformance.electricCapacity(original);
         }
 
         void add(BlockPos local, Change change) {
             queue.put(local, change);
             pending++;
             if (!change.creative && !change.removes()) RESERVED.merge(change.slot, 1, Integer::sum);
-            int sign = change.removes() ? -1 : 1;
-            size += sign;
-            var state = change.removes() ? change.before : change.after;
-            var properties = BlockPartProperties.get(state);
-            capacity += sign * properties.fuelCapacity().values().stream().mapToDouble(Double::doubleValue).sum();
-            electric += sign * properties.electricCapacity();
-            var player = change.slot.player;
-            if (!change.removes()) OrbitalEditNetworking.pending(player, new Pending(key.ship.getUUID(), change.absolute, true));
-            double before = StagePerformance.fuelCapacity(original);
-            double oldElectric = StagePerformance.electricCapacity(original);
-            Component message;
-            if (Math.abs(capacity - before) > 1.0e-6) {
-                double loss = Math.max(0, flight.editState().nodeFuel(key.node) - capacity);
-                message = Component.translatable(PREFIX + "capacity", queue.size(), decimal(before), decimal(capacity), decimal(loss));
-            } else if (Math.abs(electric - oldElectric) > 1.0e-6) {
-                double loss = Math.max(0, flight.editState().nodeElectric(key.node) - electric);
-                message = Component.translatable(PREFIX + "electric", queue.size(), decimal(oldElectric), decimal(electric), decimal(loss));
-            } else {
-                message = Component.translatable(PREFIX + "pending", queue.size());
+            size += change.removes() ? -1 : 1;
+        }
+
+        void showPending() {
+            if (delayed) return;
+            delayed = true;
+            for (var change : queue.values()) {
+                if (!change.removes()) OrbitalEditNetworking.pending(change.slot.player,
+                        new Pending(key.ship.getUUID(), change.absolute, true));
             }
-            player.displayClientMessage(message, true);
+            queue.values().stream().map(change -> change.slot.player).distinct().forEach(player ->
+                    player.displayClientMessage(Component.translatable(PREFIX + "pending", queue.size()), true));
+        }
+
+        void prepareCapacityMessage(ShipFlightState updated) {
+            var changed = updated.layout().nodes().get(key.node);
+            double before = StagePerformance.fuelCapacity(original);
+            double capacity = StagePerformance.fuelCapacity(changed);
+            double oldElectric = StagePerformance.electricCapacity(original);
+            double electric = StagePerformance.electricCapacity(changed);
+            if (Math.abs(capacity - before) > 1.0e-6) {
+                double loss = flight.editState().nodeFuel(key.node) - updated.nodeFuel(key.node);
+                capacityMessage = Component.translatable(PREFIX + "capacity", queue.size(), decimal(before), decimal(capacity), decimal(loss));
+            } else if (Math.abs(electric - oldElectric) > 1.0e-6) {
+                double loss = flight.editState().nodeElectric(key.node) - updated.nodeElectric(key.node);
+                capacityMessage = Component.translatable(PREFIX + "electric", queue.size(), decimal(oldElectric), decimal(electric), decimal(loss));
+            }
         }
     }
 
@@ -199,12 +222,20 @@ final class SableOrbitalEdits {
     }
 
     private static void submit(ServerPlayer player, Intent intent) {
+        Failure failure;
         try {
-            var failure = enqueue(player, intent);
-            if (failure != Failure.NONE) notify(player, failure);
+            failure = enqueue(player, intent);
         } catch (RuntimeException error) {
             LogUtils.getLogger().warn("Invalid orbital edit for {}", intent.ship(), error);
-            notify(player, Failure.BLOCK);
+            failure = Failure.BLOCK;
+        }
+        if (failure != Failure.NONE) {
+            // Rejected placements never enter a batch, so finish() cannot clear the local preview.
+            if (!intent.remove()) {
+                Slot.held(player, intent.hand()).resync();
+                OrbitalEditNetworking.pending(player, new Pending(intent.ship(), intent.hit().relative(intent.face()), false));
+            }
+            notify(player, failure);
         }
     }
 
@@ -217,19 +248,6 @@ final class SableOrbitalEdits {
         return player.level() == ship.level() && player.isAlive() && !player.isSpectator() && !(player instanceof FakePlayer)
                 && OrbitalEditRules.permitted(owner != null && (player.getUUID().equals(owner)
                         || BlockSpaceProgram.facilities().sharesOwner(player, owner)), player.hasPermissions(2), player.mayBuild());
-    }
-
-    private static Failure block(BlockState state, ServerPlayer player, BlockPos pos) {
-        var block = state.getBlock();
-        boolean changesSegments = HullAssembly.cutNormal(state) != null || block instanceof JointBlock
-                || block instanceof SlideRailBlock || block instanceof DockingInterfaceBlock
-                || block instanceof PartConnectorBlock marker && marker.kind().dockable()
-                || ShellMarkerBlock.isMarker(state) || EnvelopeFairings.isBase(state);
-        boolean singleCell = !(block instanceof BedBlock || block instanceof DoorBlock || block instanceof DoublePlantBlock);
-        // A stateless renderer may be allowed on a captured hull. Live edits never add or remove block entities.
-        boolean capturable = !state.hasBlockEntity() && !(block instanceof GameMasterBlock)
-                && !HullAssembly.isBoundary(state) && HullBlock.canCapture(player.serverLevel(), pos, state);
-        return OrbitalEditRules.material(changesSegments, singleCell, capturable);
     }
 
     private static Failure enqueue(ServerPlayer player, Intent intent) {
@@ -268,7 +286,7 @@ final class SableOrbitalEdits {
         var before = level.getBlockState(absolute);
         BlockState after;
         if (intent.remove()) {
-            failure = block(before, player, absolute);
+            failure = HullAssembly.editMaterial(level, absolute, before);
             after = Blocks.AIR.defaultBlockState();
         } else {
             if (!before.isAir()) return Failure.BLOCK;
@@ -278,7 +296,7 @@ final class SableOrbitalEdits {
             after = item.getBlock().getStateForPlacement(context);
             if (after == null || after.getBlock().asItem() != held.getItem() || !after.canSurvive(level, absolute)
                     || !level.isUnobstructed(after, absolute, CollisionContext.of(player))) return Failure.BLOCK;
-            failure = block(after, player, absolute);
+            failure = HullAssembly.editMaterial(level, absolute, after);
         }
         if (failure != Failure.NONE) return failure;
 
@@ -287,9 +305,8 @@ final class SableOrbitalEdits {
         var batch = WAITING.get(key);
         if (batch == null) batch = new Batch(key, flight, body, tick);
         if (pending >= OrbitalEditRules.MAX_PENDING || batch.queue.size() >= OrbitalEditRules.MAX_CHANGES
-                || tick - batch.opened >= OrbitalEditRules.BATCH_TICKS || batch.queue.containsKey(local)) return Failure.BUSY;
-        var inventory = player.getInventory();
-        var slot = new Slot(player, intent.hand() == InteractionHand.MAIN_HAND ? inventory.selected : Inventory.SLOT_OFFHAND);
+                || tick != batch.opened || batch.queue.containsKey(local)) return Failure.BUSY;
+        var slot = Slot.held(player, intent.hand());
         var change = new Change(slot, held.copy(), player.isCreative(), intent.hit(), absolute, before, after);
         if (!change.removes() && !OrbitalEditRules.canReserve(held.getCount(), RESERVED.getOrDefault(slot, 0),
                 change.creative)) return Failure.BUSY;
@@ -327,7 +344,6 @@ final class SableOrbitalEdits {
                 finish(batch, Failure.TIMEOUT);
                 continue;
             }
-            if (age + 1 < OrbitalEditRules.BATCH_TICKS) break;
             boolean large = batch.original.hull().size() >= 8192;
             if (!OrbitalEditRules.canProcess(System.nanoTime() - started, ShipServerConfig.ORBITAL_EDIT_BUDGET.get(),
                     processed, large)) break;
@@ -342,6 +358,7 @@ final class SableOrbitalEdits {
             processed++;
             if (large) break;
         }
+        WAITING.values().forEach(Batch::showPending);
     }
 
     private static Failure commit(Batch batch) {
@@ -365,7 +382,7 @@ final class SableOrbitalEdits {
             if (!permitted(ship, player)) return Failure.OWNER;
             if (!change.valid() || !flight.canReachHull(player, change.hit) || flight.editBody(change.hit) != batch.body
                     || player.level().getBlockState(change.absolute) != change.before) return Failure.CHANGED;
-            failure = block(change.removes() ? change.before : change.after, player, change.absolute);
+            failure = HullAssembly.editMaterial(player.level(), change.absolute, change.removes() ? change.before : change.after);
             if (failure != Failure.NONE) return failure;
             if (!change.removes()) {
                 failure = placement(batch, design, entry.getKey());
@@ -398,16 +415,23 @@ final class SableOrbitalEdits {
         var updated = state.withGraph(layout, state.stage(), ship.dockingState(), node);
         long projected = System.nanoTime();
         var delta = OrbitalEditNetworking.prepare(ship, updated, node, changes);
+        batch.prepareCapacityMessage(updated);
         flight.applyHullEdit(updated, node, batch.version + 1);
         batch.queue.values().forEach(Change::pay);
+        OrbitalEditNetworking.broadcast(ship, delta);
         for (var change : batch.queue.values()) {
+            var center = batch.body.subLevel().logicalPose().transformPosition(Vec3.atCenterOf(change.absolute));
             try {
-                change.harvest(batch.body, drops.contains(change.absolute));
+                change.harvest(BlockPos.containing(center), drops.contains(change.absolute));
             } catch (RuntimeException error) {
-                LogUtils.getLogger().warn("Could not run ship block loot hook for {}", change.before, error);
+                LogUtils.getLogger().warn("Could not harvest ship block at {}", change.absolute, error);
+            }
+            try {
+                change.confirm(center);
+            } catch (RuntimeException error) {
+                LogUtils.getLogger().warn("Could not confirm ship block edit at {}", change.absolute, error);
             }
         }
-        OrbitalEditNetworking.broadcast(ship, delta);
         LogUtils.getLogger().debug("Orbital edit node {}: flight state and projections {} us, total commit {} us", node,
                 (projected - prepare) / 1000, (System.nanoTime() - start) / 1000);
         return Failure.NONE;
@@ -422,12 +446,16 @@ final class SableOrbitalEdits {
             }
             var player = change.slot.player;
             if (player.hasDisconnected()) continue;
-            if (!change.removes()) OrbitalEditNetworking.pending(player, new Pending(batch.key.ship.getUUID(), change.absolute, false));
+            if (!change.removes()) {
+                if (reason != Failure.NONE) change.slot.resync();
+                OrbitalEditNetworking.pending(player, new Pending(batch.key.ship.getUUID(), change.absolute, false));
+            }
         }
         batch.queue.values().stream().map(change -> change.slot.player).distinct().filter(player -> !player.hasDisconnected())
                 .forEach(player -> {
                     if (reason != Failure.NONE) notify(player, reason);
-                    else player.displayClientMessage(Component.translatable(PREFIX + "applied", batch.queue.size()), true);
+                    else if (batch.capacityMessage != null) player.displayClientMessage(batch.capacityMessage, true);
+                    else if (batch.delayed) player.displayClientMessage(Component.translatable(PREFIX + "applied", batch.queue.size()), true);
                 });
     }
 }

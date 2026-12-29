@@ -7,7 +7,6 @@ import java.util.function.ToIntFunction;
 
 /** All positions are on the design grid, never rounded world positions. */
 final class OrbitalEditRules {
-    static final int BATCH_TICKS = 20;
     static final int TIMEOUT_TICKS = 100;
     static final int MAX_CHANGES = 256;
     static final int MAX_PENDING = 1024;

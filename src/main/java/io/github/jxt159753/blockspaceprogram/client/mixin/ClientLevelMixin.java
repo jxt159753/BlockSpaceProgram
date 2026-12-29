@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import io.github.jxt159753.blockspaceprogram.BlockSpaceProgram;
 import io.github.jxt159753.blockspaceprogram.client.LoadedSurface;
+import io.github.jxt159753.blockspaceprogram.client.OrbitalEditClient;
 import io.github.jxt159753.blockspaceprogram.client.PlanetSkyClient;
 import io.github.jxt159753.blockspaceprogram.client.ShipWrenchClient;
 import io.github.jxt159753.blockspaceprogram.client.WorldHullShells;
@@ -29,6 +30,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(ClientLevel.class)
 abstract class ClientLevelMixin implements LevelTimeAccess {
     @Shadow @Final private LevelRenderer levelRenderer;
+
+    // A matching server state need not dirty the block, but it still confirms the prediction.
+    @Inject(method = "setServerVerifiedBlockState", at = @At("HEAD"))
+    private void bsp$verifyPlacement(BlockPos pos, BlockState state, int flags, CallbackInfo ci) {
+        OrbitalEditClient.verified(pos);
+    }
 
     @Inject(method = "setBlocksDirty", at = @At("TAIL"))
     private void bsp$onBlockChanged(BlockPos pos, BlockState oldState, BlockState newState, CallbackInfo ci) {
