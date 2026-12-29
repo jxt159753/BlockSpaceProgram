@@ -42,7 +42,7 @@ final class OrbitalMapRenderer implements AutoCloseable {
         event.registerShader(new ShaderInstance(event.getResourceProvider(), id("orbit_map_depth"),
                 DefaultVertexFormat.POSITION), shader -> depthShader = shader);
         event.registerShader(new ShaderInstance(event.getResourceProvider(), id("orbit_map_stroke"),
-                DefaultVertexFormat.POSITION_COLOR), shader -> lineShader = shader);
+                DefaultVertexFormat.POSITION_TEX_COLOR), shader -> lineShader = shader);
     }
 
     private static ResourceLocation id(String name) {
@@ -83,11 +83,11 @@ final class OrbitalMapRenderer implements AutoCloseable {
             RenderSystem.disableDepthTest();
             RenderSystem.enableBlend();
             RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-            if (PlanetSkyClient.beginMapBodies(view.clipToWorld(), view.width(), view.height(), seconds, nightSideBrightness)) {
+            if (PlanetSkyClient.beginMapBodies(view, seconds, nightSideBrightness)) {
                 // The sky shader has premultiplied alpha and no depth output.
                 for (var globe : globes.stream().sorted(Comparator.comparingDouble(
                         (Globe body) -> body.sphere().center().subtract(view.eye()).lengthSquared()).reversed()).toList()) {
-                    PlanetSkyClient.drawMapBody(globe.body(),
+                    PlanetSkyClient.drawMapBody(globe.body(), globe.sphere().radius(),
                             OrbitalMapOrbits.minecraftVector(globe.sphere().center().subtract(view.eye())),
                             globe.prime(), globe.light());
                 }
@@ -148,7 +148,7 @@ final class OrbitalMapRenderer implements AutoCloseable {
     }
 
     private void drawLines(OrbitalMapViewport view, List<Stroke> lines) {
-        var vertices = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        var vertices = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         for (var line : lines) {
             var a = line.segment().a();
             var b = line.segment().b();
@@ -158,12 +158,14 @@ final class OrbitalMapRenderer implements AutoCloseable {
             if (length == 0) {
                 continue;
             }
-            double ox = -dy * line.width() / (2 * length);
-            double oy = dx * line.width() / (2 * length);
-            vertex(vertices, view, a, -ox, -oy, line.color());
-            vertex(vertices, view, a, ox, oy, line.color());
-            vertex(vertices, view, b, ox, oy, line.color());
-            vertex(vertices, view, b, -ox, -oy, line.color());
+            // Reserve space outside the core for antialiasing and a soft edge on primary paths.
+            float extent = line.width() * 0.5f + (line.width() >= 2 ? 3 : 1);
+            double ox = -dy * extent / length;
+            double oy = dx * extent / length;
+            vertex(vertices, view, a, -ox, -oy, -extent, line);
+            vertex(vertices, view, a, ox, oy, extent, line);
+            vertex(vertices, view, b, ox, oy, extent, line);
+            vertex(vertices, view, b, -ox, -oy, -extent, line);
         }
         try (var mesh = vertices.build()) {
             if (mesh == null) {
@@ -187,11 +189,11 @@ final class OrbitalMapRenderer implements AutoCloseable {
     }
 
     private static void vertex(BufferBuilder vertices, OrbitalMapViewport view, OrbitalMapViewport.Point point,
-                               double x, double y, int color) {
+                               double x, double y, float offset, Stroke line) {
         float clipX = (float) (2 * (point.x() + x) / view.width() - 1);
         float clipY = (float) (1 - 2 * (point.y() + y) / view.height());
         float clipZ = (float) (2 * (view.depthOffset() - view.depthScale() / point.z()) - 1);
-        vertices.addVertex(clipX, clipY, clipZ).setColor(color);
+        vertices.addVertex(clipX, clipY, clipZ).setUv(offset, line.width() * 0.5f).setColor(line.color());
     }
 
     @Override

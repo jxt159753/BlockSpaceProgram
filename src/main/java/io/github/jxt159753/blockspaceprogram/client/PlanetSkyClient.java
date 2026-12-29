@@ -58,6 +58,7 @@ public final class PlanetSkyClient {
     private static final int LOCAL_ATMOSPHERIC_GLOBE = 4;
     private static final int LOCAL_AIRLESS_GLOBE = 5;
     private static final int MAP_STAR = 6;
+    private static final int MAP_BACKGROUND = 7;
     // DrySurface in planet_sky.fsh. Data packs retain the wet and rocky palette defaults.
     private static final int OCEAN_SURFACE = 0;
     private static final int ROCK_SURFACE = 1;
@@ -397,7 +398,7 @@ public final class PlanetSkyClient {
             shader.safeGetUniform("GalaxyToLocal").set(galaxyToLocal);
             draw(BACKGROUND, Vec3.ZERO, 0, Vec3.ZERO, 0);
             if (starBrightness > 0) {
-                PlanetStarRenderer.draw(new Matrix4f(view).mul(galaxyToLocal), projection, starBrightness);
+                PlanetStarRenderer.draw(new Matrix4f(view).mul(galaxyToLocal), projection, target.width, target.height, starBrightness);
             }
             // Disks cover stars, and the halo adds light outside the disk with zero opacity.
             RenderSystem.enableBlend();
@@ -450,6 +451,7 @@ public final class PlanetSkyClient {
         shader.safeGetUniform("Horizon").set(horizon);
         shader.safeGetUniform("BodyOpacity").set(1.0F, 1.0F);
         shader.safeGetUniform("NightSideBrightness").set(0.0F);
+        shader.safeGetUniform("MapRim").set(0.0F);
         shader.safeGetUniform("SkySunDirection").set(sun.toVector3f());
         shader.safeGetUniform("BodyPole").set(pole.toVector3f());
         double cloudAngle = (seconds % CLOUD_REVOLUTION_SECONDS) * (2 * Math.PI / CLOUD_REVOLUTION_SECONDS);
@@ -466,19 +468,26 @@ public final class PlanetSkyClient {
     }
 
     /** Set up a vacuum view in inertial axes. The caller owns the framebuffer and depth state. */
-    static boolean beginMapBodies(Matrix4f clipToWorld, int width, int height, double seconds, float nightSideBrightness) {
+    static boolean beginMapBodies(OrbitalMapViewport view, double seconds, float nightSideBrightness) {
         if (shader == null) {
             return false;
         }
-        setView(clipToWorld, width, height, Vec3.ZERO, PlanetSkyProjection.NORTH_POLE,
+        setView(view.clipToWorld(), view.width(), view.height(), Vec3.ZERO, PlanetSkyProjection.NORTH_POLE,
                 seconds, 0, 0, 0, 0, -1);
+        shader.safeGetUniform("GalaxyToLocal").set(GALAXY_TO_INERTIAL);
+        draw(MAP_BACKGROUND, Vec3.ZERO, 0, Vec3.ZERO, 0);
+        PlanetStarRenderer.draw(view.starView().mul(GALAXY_TO_INERTIAL), view.starProjection(),
+                view.width(), view.height(), 0.50f);
+        RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
         shader.safeGetUniform("NightSideBrightness").set(nightSideBrightness);
         return true;
     }
 
-    static void drawMapBody(CelestialBody body, Vec3 displacement, Vec3 primeMeridian, Vec3 light) {
+    static void drawMapBody(CelestialBody body, double displayRadius, Vec3 displacement, Vec3 primeMeridian, Vec3 light) {
+        // Match the minimum disc used by depth and picking without changing atmospheric proportions.
         double radius = body.radius();
-        double distance = displacement.length();
+        double scale = radius / displayRadius;
+        double distance = displacement.length() * scale;
         if (distance <= radius) {
             return;
         }
@@ -486,7 +495,8 @@ public final class PlanetSkyClient {
         var properties = dimension == null ? null : PlanetFlightProperties.clientIn(dimension);
         boolean atmospheric = properties != null && properties.hasAtmosphere();
         int mode = body.star() != null ? MAP_STAR : atmospheric ? ATMOSPHERIC_BODY : ROCKY_BODY;
-        drawBody(new Disc(mode, displacement.scale(1 / distance), primeMeridian, radius, distance, distance - radius,
+        shader.safeGetUniform("MapRim").set((float) (1 - scale));
+        drawBody(new Disc(mode, displacement.normalize(), primeMeridian, radius, distance, distance - radius,
                 dimension, properties, 0, light, body.star()), false);
     }
 

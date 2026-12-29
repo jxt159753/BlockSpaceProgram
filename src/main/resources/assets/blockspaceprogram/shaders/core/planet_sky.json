@@ -33,6 +33,7 @@
     { "name": "Horizon", "type": "float", "count": 1, "values": [-1] },
     { "name": "SurfaceMapWeight", "type": "float", "count": 1, "values": [0] },
     { "name": "NightSideBrightness", "type": "float", "count": 1, "values": [0] },
+    { "name": "MapRim", "type": "float", "count": 1, "values": [0] },
     { "name": "SurfaceCircumference", "type": "float", "count": 1, "values": [0] },
     { "name": "SurfaceOverlayOpacity", "type": "float", "count": 1, "values": [1] },
     { "name": "SurfaceTileFading", "type": "int", "count": 1, "values": [0] },

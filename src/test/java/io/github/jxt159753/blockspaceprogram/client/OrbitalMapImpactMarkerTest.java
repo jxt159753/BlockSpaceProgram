@@ -49,7 +49,7 @@ public class OrbitalMapImpactMarkerTest {
             var frame = frame(view, data(forecast, null, List.of()));
             frame.layoutLabels(label -> {
                 throw new AssertionError("Impact icons do not request a short label");
-            }, 9, null);
+            }, 9, null, null);
 
             var mark = impactAt(frame, view, end);
             assertNull(frame.markAt(400, 312));
@@ -143,7 +143,7 @@ public class OrbitalMapImpactMarkerTest {
     }
 
     private static OrbitalMapViewport view(OrbitVector center, double distance) {
-        return OrbitalMapViewport.lookingAt(800, 600, center, distance, 0, 0, List.of(), 0);
+        return OrbitalMapViewport.lookingAt(800, 600, center, distance, 0, 0, List.of());
     }
 
     private static Frame frame(OrbitalMapViewport view, Data data) {

@@ -81,23 +81,26 @@ import org.lwjgl.glfw.GLFW;
 final class OrbitalMapScreen extends Screen {
     private static final int WHITE = 0xffe6f0ff;
     private static final int MUTED = 0xff9fb4cc;
+    private static final int BORDER = 0xff2b455e;
+    private static final int PANEL = 0xff0e1c2b;
+    private static final int HOVER = 0xff203e56;
     private static final int PLAN = NODE;
     private static final int RED = 0xffff877e;
     private static final int FIELD_HEIGHT = 13;
-    private static final int PANEL_WARP_TOP = 28;
-    private static final int PANEL_TOP = 51;
-    private static final int PANEL_BODY_TOP = 73;
     private static final int PANEL_PADDING = 7;
     private static final int PANEL_GAP = 5;
     private static final int MENU_Z = 500;
     private static final Direction.Axis[] AXES = Direction.Axis.values();
     private static final String[] AXIS_NAMES = { "prograde", "normal", "radial" };
     private static final int MAP_LEFT = 8;
-    private static final int BUTTON_Y = 31;
+    private static final int BUTTON_Y = 29;
     private static final int BUTTON_HEIGHT = 17;
-    private static final int JUMP_Y = BUTTON_Y + BUTTON_HEIGHT + 3;
-    private static final int ENCOUNTER_Y = JUMP_Y + BUTTON_HEIGHT + 3;
-    private static final int MAP_TOP = ENCOUNTER_Y + BUTTON_HEIGHT + 3;
+    private static final int MAP_TOP = BUTTON_Y + BUTTON_HEIGHT + PANEL_GAP;
+    private static final int PANEL_TOP = MAP_TOP;
+    private static final int PANEL_BODY_TOP = PANEL_TOP + BUTTON_HEIGHT + PANEL_GAP;
+    private static final List<String> JUMPS = List.of("warp_node", "warp_apoapsis", "warp_periapsis", "warp_soi", "warp_closest");
+    private static final List<Kind> LEGEND = List.of(Kind.APOAPSIS, Kind.PERIAPSIS, Kind.ASCENDING, Kind.DESCENDING,
+            Kind.ENTRY, Kind.IMPACT);
     private static final long DOUBLE_CLICK_MS = 350;
     private static final double PAN_DRAG_THRESHOLD = 3;
     private static final int MAX_NODES = 8;
@@ -209,23 +212,28 @@ final class OrbitalMapScreen extends Screen {
         panelWidth = Math.clamp(width / 3, 139, 210);
         panelLeft = width - panelWidth - 8;
         panelScrolling = false;
-        mapBounds = new Rect(MAP_LEFT, MAP_TOP, panelLeft - 6, height - 8);
+        int mapRight = panelLeft - 7;
+        int jumpWidth = JUMPS.stream().mapToInt(key -> font.width(text(key))).max().orElseThrow() + 8;
+        boolean singleRow = mapRight - MAP_LEFT >= JUMPS.size() * (jumpWidth + 3) - 3;
+        int lastRow = height - 8 - BUTTON_HEIGHT;
+        int jumpY = singleRow ? lastRow : lastRow - BUTTON_HEIGHT - 3;
+        mapBounds = new Rect(MAP_LEFT, MAP_TOP, mapRight, jumpY - PANEL_GAP);
         shipButton = addRenderableWidget(Button.builder(text("ship_button"), button -> cycleShip())
-                .bounds(panelLeft + panelWidth - 88, PANEL_TOP + 2, 62, BUTTON_HEIGHT).build());
+                .bounds(panelLeft + panelWidth - 88, PANEL_TOP + 2, 62, BUTTON_HEIGHT).build(MapButton::new));
         addRenderableWidget(Button.builder(text("help_button"), button -> {})
                 .bounds(panelLeft + panelWidth - 22, PANEL_TOP + 2, 16, BUTTON_HEIGHT)
                 .tooltip(Tooltip.create(Component.empty().append(text("map_controls")).append("\n")
                         .append(text("view_controls")).append("\n").append(text("node_controls"))))
-                .build());
-        int targetWidth = Math.max(66, font.width(text("target_button")) + 8);
+                .build(MapButton::new));
+        int targetWidth = Math.max(66, font.width(text("target_button")) + 6);
         targetButton = addWidget(Button.builder(text("target_button"), button -> openTargetMenu())
-                .bounds(panelLeft + panelWidth - targetWidth - PANEL_PADDING, 0, targetWidth, BUTTON_HEIGHT).build());
+                .bounds(panelLeft + panelWidth - targetWidth - PANEL_PADDING, 0, targetWidth, BUTTON_HEIGHT).build(MapButton::new));
         int clearWidth = Math.max(44, font.width(text("clear_button")) + 8);
         int clearLeft = panelWidth - clearWidth - PANEL_PADDING;
         previousNode = addNodeButton("previous_node_button", "previous_node", clearLeft - 38, -1);
         nextNode = addNodeButton("next_node_button", "next_node", clearLeft - 19, 1);
         clearButton = addWidget(Button.builder(text("clear_button"), button -> changeNode(selectedBurn, null))
-                .bounds(panelLeft + clearLeft, 0, clearWidth, BUTTON_HEIGHT).build());
+                .bounds(panelLeft + clearLeft, 0, clearWidth, BUTTON_HEIGHT).build(MapButton::new));
         for (int index = 0; index < nodeRows.length; index++) {
             nodeRows[index] = addWidget(new NodeRow(index));
             int row = index;
@@ -251,24 +259,26 @@ final class OrbitalMapScreen extends Screen {
         executeButton = addPanelButton("execute_button", 0, () -> send(Optional.ofNullable(draft)));
         cancelButton = addPanelButton("cancel_button", 0, () -> send(Optional.empty()));
         removeShipButton = addWidget(Button.builder(text("remove_ship"), button -> requestShipRemoval())
-                .bounds(panelLeft + PANEL_PADDING, 0, panelWidth - 2 * PANEL_PADDING, BUTTON_HEIGHT).build());
+                .bounds(panelLeft + PANEL_PADDING, 0, panelWidth - 2 * PANEL_PADDING, BUTTON_HEIGHT).build(MapButton::new));
         renameShipButton = addWidget(Button.builder(Component.translatable("ship_name.blockspaceprogram.rename"),
                 button -> openShipRename())
-                .bounds(panelLeft + PANEL_PADDING, 0, panelWidth - 2 * PANEL_PADDING, BUTTON_HEIGHT).build());
+                .bounds(panelLeft + PANEL_PADDING, 0, panelWidth - 2 * PANEL_PADDING, BUTTON_HEIGHT).build(MapButton::new));
         remoteControlButton = addWidget(Button.builder(Component.translatable("remote.blockspaceprogram.start"),
                 button -> beginRemoteControl())
-                .bounds(panelLeft + PANEL_PADDING, 0, panelWidth - 2 * PANEL_PADDING, BUTTON_HEIGHT).build());
-        addMapButton("overview", 0, 3, BUTTON_Y, () -> scene.focus(null));
-        focusShipButton = addMapButton("focus_ship", 1, 3, BUTTON_Y, () -> scene.focus(new Contact(null, selectedShip)));
-        addMapButton("focus_body", 2, 3, BUTTON_Y, this::focusBody);
-        jumpNodeButton = addMapButton("warp_node", 0, 3, JUMP_Y, () -> jumpTo(nodeJumpSeconds()));
-        jumpApoapsisButton = addMapButton("warp_apoapsis", 1, 3, JUMP_Y,
+                .bounds(panelLeft + PANEL_PADDING, 0, panelWidth - 2 * PANEL_PADDING, BUTTON_HEIGHT).build(MapButton::new));
+        addMapButton("overview", OrbitalMapIcon.SYSTEM, 0, 3, BUTTON_Y, () -> scene.focus(null));
+        focusShipButton = addMapButton("focus_ship", OrbitalMapIcon.SHIP, 1, 3, BUTTON_Y,
+                () -> scene.focus(new Contact(null, selectedShip)));
+        addMapButton("focus_body", OrbitalMapIcon.PLANET, 2, 3, BUTTON_Y, this::focusBody);
+        int columns = singleRow ? 5 : 3;
+        jumpNodeButton = addMapButton(JUMPS.get(0), null, 0, columns, jumpY, () -> jumpTo(nodeJumpSeconds()));
+        jumpApoapsisButton = addMapButton(JUMPS.get(1), null, 1, columns, jumpY,
                 () -> jumpTo(apsisJumpSeconds(Kind.APOAPSIS, ClientOrbitalState.orbitSeconds(0))));
-        jumpPeriapsisButton = addMapButton("warp_periapsis", 2, 3, JUMP_Y,
+        jumpPeriapsisButton = addMapButton(JUMPS.get(2), null, 2, columns, jumpY,
                 () -> jumpTo(apsisJumpSeconds(Kind.PERIAPSIS, ClientOrbitalState.orbitSeconds(0))));
-        jumpSoiButton = addMapButton("warp_soi", 0, 2, ENCOUNTER_Y,
+        jumpSoiButton = addMapButton(JUMPS.get(3), null, singleRow ? 3 : 0, singleRow ? 5 : 2, lastRow,
                 () -> jumpTo(soiJumpSeconds(ClientOrbitalState.orbitSeconds(0))));
-        jumpClosestButton = addMapButton("warp_closest", 1, 2, ENCOUNTER_Y,
+        jumpClosestButton = addMapButton(JUMPS.get(4), null, singleRow ? 4 : 1, singleRow ? 5 : 2, lastRow,
                 () -> jumpTo(OrbitalMapJump.beforeClosest(coastApproach)));
         int stopWidth = font.width(text("warp_stop")) + 10;
         int stopLeft = panelLeft + panelWidth - PANEL_PADDING - stopWidth;
@@ -277,7 +287,7 @@ final class OrbitalMapScreen extends Screen {
         stopButton = addWarpButton(text("warp_stop"), stopLeft, stopWidth, "stop");
         refresh(true);
         layoutPanel(ClientOrbitalState.orbitSeconds(0), null, OrbitalMapNodeMarker.placements(forecast, referenceNormal));
-        if (first) {
+        if (first && (selectedShip != null || target != null)) {
             focusBody();
         }
     }
@@ -285,13 +295,13 @@ final class OrbitalMapScreen extends Screen {
     private Button addNodeButton(String label, String tooltip, int offset, int step) {
         return addWidget(Button.builder(text(label), button -> cycleNode(step))
                 .tooltip(Tooltip.create(text(tooltip)))
-                .bounds(panelLeft + offset, 0, 16, BUTTON_HEIGHT).build());
+                .bounds(panelLeft + offset, 0, 16, BUTTON_HEIGHT).build(MapButton::new));
     }
 
     private Button addPanelButton(String label, int column, Runnable action) {
         int buttonWidth = (panelWidth - 2 * PANEL_PADDING - 3) / 2;
         return addWidget(Button.builder(text(label), button -> action.run())
-                .bounds(panelLeft + PANEL_PADDING + column * (buttonWidth + 3), 0, buttonWidth, BUTTON_HEIGHT).build());
+                .bounds(panelLeft + PANEL_PADDING + column * (buttonWidth + 3), 0, buttonWidth, BUTTON_HEIGHT).build(MapButton::new));
     }
 
     private EditBox addDecimalField(String label, String unit) {
@@ -300,6 +310,7 @@ final class OrbitalMapScreen extends Screen {
         var field = new EditBox(font, left, 0, right - left, FIELD_HEIGHT, text(label));
         field.setMaxLength(24);
         field.setFilter(value -> DECIMAL.matcher(value).matches());
+        field.setTextShadow(false);
         field.setTextColorUneditable(MUTED);
         return addWidget(field);
     }
@@ -309,7 +320,7 @@ final class OrbitalMapScreen extends Screen {
         int buttonWidth = font.width(label) + 10;
         return addWidget(Button.builder(label, button -> toggle.run())
                 .tooltip(Tooltip.create(text("automatic_tip")))
-                .bounds(panelLeft + panelWidth - PANEL_PADDING - buttonWidth, 0, buttonWidth, BUTTON_HEIGHT).build());
+                .bounds(panelLeft + panelWidth - PANEL_PADDING - buttonWidth, 0, buttonWidth, BUTTON_HEIGHT).build(MapButton::new));
     }
 
     private void updateAutomaticButton(Button button, @Nullable Burn burn, double now) {
@@ -341,15 +352,17 @@ final class OrbitalMapScreen extends Screen {
         }
     }
 
-    private Button addMapButton(String label, int column, int columns, int y, Runnable action) {
-        int buttonWidth = (mapBounds.right() - mapBounds.left() - 3 * (columns - 1)) / columns;
+    private Button addMapButton(String label, @Nullable OrbitalMapIcon icon, int column, int columns, int y, Runnable action) {
+        int span = mapBounds.right() - mapBounds.left() + 3;
+        int left = column * span / columns;
+        int right = (column + 1) * span / columns - 3;
         return addRenderableWidget(Button.builder(text(label), button -> action.run())
-                .bounds(MAP_LEFT + column * (buttonWidth + 3), y, buttonWidth, BUTTON_HEIGHT).build());
+                .bounds(MAP_LEFT + left, y, right - left, BUTTON_HEIGHT).build(builder -> new MapButton(builder, icon)));
     }
 
     private Button addWarpButton(Component label, int left, int width, String command) {
         return addRenderableWidget(Button.builder(label, button -> sendWarpCommand(command))
-                .bounds(left, PANEL_WARP_TOP + 3, width, BUTTON_HEIGHT).build());
+                .bounds(left, BUTTON_Y, width, BUTTON_HEIGHT).build(MapButton::new));
     }
 
     @Override
@@ -735,18 +748,8 @@ final class OrbitalMapScreen extends Screen {
         double now = ClientOrbitalState.orbitSeconds(partialTick);
         int backgroundX = menu == null ? mouseX : -1;
         int backgroundY = menu == null ? mouseY : -1;
-        graphics.fill(0, 0, width, height, 0xff0a111d);
-        graphics.fill(0, 0, width, 23, 0xff1b2b42);
-        graphics.drawString(font, title, 8, 8, WHITE);
-        var clock = text("clock", duration(now));
-        int clockLeft = width - 8 - font.width(clock);
-        graphics.drawString(font, clock, clockLeft, 8, MUTED);
-        int rateLeft = 8 + font.width(title);
-        var rate = OrbitalTimeWarpHud.label();
-        if (font.width(rate) > clockLeft - rateLeft - 12) {
-            rate = OrbitalTimeWarpHud.compactLabel();
-        }
-        graphics.drawCenteredString(font, rate, (rateLeft + clockLeft) / 2, 8, WHITE);
+        graphics.fillGradient(0, 0, width, height, 0xff0c1827, 0xff060c15);
+        drawHeader(graphics, now);
         var nodeMarkers = OrbitalMapNodeMarker.placements(forecast, referenceNormal);
         landing = landingImpact(selectedShip, now);
         var data = new OrbitalMapScene.Data(selectedShip, target, forecast, targetForecast, approach, burns, selectedBurn,
@@ -756,12 +759,14 @@ final class OrbitalMapScreen extends Screen {
         var viewLabel = scene.render(graphics, font, mapBounds, main.viewWidth / (double) width,
                 main.viewHeight / (double) height, backgroundX, backgroundY, ClientOrbitalState.system(), ships, shipNames, data, now);
         graphics.renderOutline(mapBounds.left() - 1, mapBounds.top() - 1, mapBounds.right() - mapBounds.left() + 2,
-                Math.max(1, mapBounds.bottom() - mapBounds.top() + 2), 0xff32455d);
-        graphics.fill(panelLeft, PANEL_WARP_TOP, panelLeft + panelWidth, panelBottom(), 0xff142033);
-        graphics.renderOutline(panelLeft, PANEL_WARP_TOP, panelWidth, panelBottom() - PANEL_WARP_TOP, 0xff32455d);
+                Math.max(1, mapBounds.bottom() - mapBounds.top() + 2), BORDER);
+        graphics.fill(panelLeft, PANEL_TOP, panelLeft + panelWidth, panelBottom(), PANEL);
+        graphics.renderOutline(panelLeft, PANEL_TOP, panelWidth, panelBottom() - PANEL_TOP, BORDER);
         int rateCenter = (slowerButton.getX() + slowerButton.getWidth() + fasterButton.getX()) / 2;
-        graphics.drawCenteredString(font, OrbitalTimeWarpHud.rate() + "×", rateCenter, PANEL_WARP_TOP + 8, WHITE);
-        graphics.drawString(font, heading("ship_section"), panelLeft + PANEL_PADDING, PANEL_TOP + 6, WHITE);
+        graphics.drawCenteredString(font, OrbitalTimeWarpHud.rate() + "×", rateCenter, BUTTON_Y + 5,
+                OrbitalTimeWarpHud.rate() > 1 ? PLAN : WHITE);
+        drawSection(graphics, PANEL_TOP + 2, OrbitalMapIcon.SHIP, SHIP);
+        graphics.drawString(font, heading("ship_section"), panelLeft + PANEL_PADDING + 13, PANEL_TOP + 7, SHIP, false);
         layoutPanel(now, viewLabel, nodeMarkers).render(graphics, backgroundX, backgroundY, partialTick);
         super.render(graphics, backgroundX, backgroundY, partialTick);
         FlightCaptionClient.render(graphics);
@@ -776,19 +781,53 @@ final class OrbitalMapScreen extends Screen {
         }
     }
 
+    private void drawHeader(GuiGraphics graphics, double now) {
+        graphics.fillGradient(0, 0, width, 22, 0xff192e43, 0xff102134);
+        graphics.fill(0, 22, width, 23, BORDER);
+        OrbitalMapIcon.PLANET.draw(graphics, MAP_LEFT, 7, SHIP);
+        var name = title.copy().withStyle(ChatFormatting.BOLD);
+        graphics.drawString(font, name, MAP_LEFT + 14, 8, WHITE, false);
+        int left = MAP_LEFT + 14 + font.width(name) + 5;
+        var time = duration(now);
+        var clock = text("clock", time);
+        int clockLeft = width - 8 - font.width(clock);
+        var rate = OrbitalTimeWarpHud.label();
+        if (font.width(rate) + 14 > clockLeft - 18 - left) {
+            rate = OrbitalTimeWarpHud.compactLabel();
+        }
+        if (font.width(rate) > clockLeft - 18 - left) {
+            clock = Component.literal(time);
+            clockLeft = width - 8 - font.width(clock);
+        }
+        OrbitalMapIcon.CLOCK.draw(graphics, clockLeft - 13, 7, MUTED);
+        graphics.drawString(font, clock, clockLeft, 8, WHITE, false);
+        int space = clockLeft - 18 - left - font.width(rate);
+        int x = left + (space >= 14 ? space + 14 : space) / 2;
+        int color = OrbitalTimeWarpHud.rate() > 1 ? PLAN : SHIP;
+        if (space >= 14) OrbitalMapIcon.WARP.draw(graphics, x - 14, 7, color);
+        graphics.drawString(font, rate, x, 8, color, false);
+    }
+
+    private void drawSection(GuiGraphics graphics, int top, @Nullable OrbitalMapIcon icon, int color) {
+        int right = panelLeft + panelWidth;
+        graphics.fill(panelLeft + 1, top - 1, right - 1, top + BUTTON_HEIGHT + 1, 0xff162b3f);
+        graphics.fill(panelLeft + 1, top, panelLeft + 3, top + BUTTON_HEIGHT, color);
+        if (icon != null) icon.draw(graphics, panelLeft + PANEL_PADDING, top + 4, color);
+    }
+
     private PanelLayout layoutPanel(double now, @Nullable Component viewLabel, Map<Burn, OrbitalMapNodeMarker> nodeMarkers) {
         var layout = new PanelLayout();
         var system = ClientOrbitalState.system();
         var selected = selectedView();
         drawShip(layout, system, selected, now);
         if (renameShipButton.visible) {
-            layout.controls(BUTTON_HEIGHT, renameShipButton);
+            layout.controls(BUTTON_HEIGHT + 2, renameShipButton);
         }
         if (renameFeedback != null) {
             layout.line(renameFeedback, MUTED);
         }
         if (remoteControlButton.visible) {
-            layout.controls(BUTTON_HEIGHT, remoteControlButton);
+            layout.controls(BUTTON_HEIGHT + 2, remoteControlButton);
         }
         if (removeShipButton.visible) {
             layout.controls(BUTTON_HEIGHT, removeShipButton);
@@ -800,11 +839,11 @@ final class OrbitalMapScreen extends Screen {
             layout.line(viewLabel, MUTED);
         }
 
-        layout.section("target_section", targetButton);
+        layout.section("target_section", OrbitalMapIcon.TARGET, TARGET, targetButton);
         drawTarget(layout, system, now);
         layout.controls(BUTTON_HEIGHT, matchPlaneButton, hohmannButton);
 
-        layout.section("node_section", previousNode, nextNode, clearButton);
+        layout.section("node_section", OrbitalMapIcon.NODE, PLAN, previousNode, nextNode, clearButton);
         for (int index = 0; index < nodeRows.length; index++) {
             var row = nodeRows[index];
             var burn = index < burns.size() ? burns.get(index) : null;
@@ -904,6 +943,7 @@ final class OrbitalMapScreen extends Screen {
 
     private void drawNodeEditor(PanelLayout layout, double now, @Nullable OrbitalMapShip selected) {
         if (selected == null || selected.isLive() && livePlan == null) {
+            layout.line(text("planning_no_ship_orbit"), MUTED);
             return;
         }
         boolean live = selected.isLive();
@@ -1014,6 +1054,11 @@ final class OrbitalMapScreen extends Screen {
 
     private static Component heading(String key) {
         return text(key).copy().withStyle(ChatFormatting.BOLD);
+    }
+
+    private static Component legendName(Kind kind) {
+        var marker = OrbitalMapNodeMarker.of(kind);
+        return marker == null ? text(kind == Kind.IMPACT ? "legend_impact" : "warp_soi") : marker.label();
     }
 
     private int panelBottom() {
@@ -1776,11 +1821,13 @@ final class OrbitalMapScreen extends Screen {
 
 
     private record PanelText(FormattedCharSequence text, int x, int y, int color) {}
+    private record PanelSection(int y, @Nullable OrbitalMapIcon icon, int color) {}
     private record PanelControl(AbstractWidget widget, int y) {}
     private record PanelTooltip(Rect bounds, Component text) {}
 
     private final class PanelLayout {
         private final List<PanelText> lines = new ArrayList<>();
+        private final List<PanelSection> sections = new ArrayList<>();
         private final List<PanelControl> controls = new ArrayList<>();
         private final List<PanelTooltip> tooltips = new ArrayList<>();
         private int y = PANEL_BODY_TOP;
@@ -1822,10 +1869,16 @@ final class OrbitalMapScreen extends Screen {
             y += Math.max(firstHeight, secondHeight);
         }
 
-        void section(String title, AbstractWidget... widgets) {
-            y += PANEL_GAP;
-            int headingHeight = wrap(heading(title), left(), y + 4, widgets[0].getX() - left() - 4, WHITE);
-            controls(Math.max(BUTTON_HEIGHT + 3, headingHeight + 5), widgets);
+        void section(String title, OrbitalMapIcon icon, int color, AbstractWidget... widgets) {
+            y += PANEL_GAP + 1;
+            int right = widgets[0].visible ? widgets[0].getX() - 3 : left() + contentWidth();
+            var label = heading(title);
+            if (font.width(label) > right - left()) label = text(title);
+            boolean showIcon = font.width(label) + 13 <= right - left();
+            sections.add(new PanelSection(y, showIcon ? icon : null, color));
+            int x = left() + (showIcon ? 13 : 0);
+            int headingHeight = wrap(label, x, y + 5, right - x, color);
+            controls(Math.max(BUTTON_HEIGHT, headingHeight + 5) + 4, widgets);
         }
 
         void controls(int height, AbstractWidget... widgets) {
@@ -1875,17 +1928,44 @@ final class OrbitalMapScreen extends Screen {
             return (int) Math.round((mouseY - PANEL_BODY_TOP - thumbHeight() / 2.0) * maxScroll() / travel);
         }
 
+        // Use spare panel space only. The legend never pushes a control below the fold.
+        private void drawLegend(GuiGraphics graphics) {
+            int rowHeight = font.lineHeight + 5;
+            int top = panelBottom() - 8 - LEGEND.size() * rowHeight - 19;
+            if (top < y + PANEL_GAP || selectedBurn != null) return;
+            int left = left();
+            graphics.hLine(left, left + contentWidth() - 1, top, BORDER);
+            graphics.drawString(font, heading("legend"), left, top + 5, MUTED, false);
+            int row = top + 19;
+            for (var kind : LEGEND) {
+                int color = OrbitalMapScene.markerColor(kind);
+                OrbitalMapScene.Frame.drawMarker(graphics, kind.name(), color, left + 4, row + 4, 2);
+                var abbreviation = OrbitalMapScene.markerLabel(kind);
+                if (abbreviation != null) graphics.drawString(font, abbreviation, left + 13, row, color, false);
+                graphics.drawString(font, legendName(kind), left + 40, row, WHITE, false);
+                row += rowHeight;
+            }
+        }
+
         void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
             graphics.enableScissor(panelLeft + 1, PANEL_BODY_TOP, panelLeft + panelWidth - 1, panelBottom());
+            for (var section : sections) {
+                drawSection(graphics, section.y() - panelScroll, section.icon(), section.color());
+            }
             for (var line : lines) {
-                graphics.drawString(font, line.text(), line.x(), line.y() - panelScroll, line.color());
+                graphics.drawString(font, line.text(), line.x(), line.y() - panelScroll, line.color(), false);
             }
             for (var control : controls) {
                 var widget = control.widget();
                 if (widget.getY() >= PANEL_BODY_TOP) {
                     widget.render(graphics, mouseX, mouseY, partialTick);
+                    if (widget instanceof EditBox) {
+                        graphics.renderOutline(widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight(),
+                                widget.isFocused() ? SHIP : BORDER);
+                    }
                 }
             }
+            drawLegend(graphics);
             graphics.disableScissor();
 
             if (mouseY >= PANEL_BODY_TOP && mouseY < panelBottom()) {
@@ -1903,9 +1983,68 @@ final class OrbitalMapScreen extends Screen {
                 int thumbHeight = thumbHeight();
                 int travel = panelBottom() - PANEL_BODY_TOP - thumbHeight;
                 int thumbTop = PANEL_BODY_TOP + (int) (travel * (panelScroll / (double) maxScroll));
-                graphics.fill(right - 5, PANEL_BODY_TOP, right - 1, panelBottom(), 0xff1b2b42);
-                graphics.fill(right - 5, thumbTop, right - 1, thumbTop + thumbHeight, 0xff627c98);
+                graphics.fill(right - 5, PANEL_BODY_TOP, right - 1, panelBottom(), 0xff0a1421);
+                graphics.fill(right - 4, thumbTop, right - 2, thumbTop + thumbHeight,
+                        panelScrolling || onScrollbar(mouseX, mouseY) ? SHIP : 0xff52758f);
             }
+        }
+    }
+
+    private final class MapButton extends Button {
+        @Nullable private final OrbitalMapIcon icon;
+
+        MapButton(Builder builder) {
+            this(builder, null);
+        }
+
+        MapButton(Builder builder, @Nullable OrbitalMapIcon icon) {
+            super(builder);
+            this.icon = icon;
+        }
+
+        private boolean currentView() {
+            var focus = scene.focus();
+            if (focus == null) return icon == OrbitalMapIcon.SYSTEM;
+            return icon == (focus.body() == null ? OrbitalMapIcon.SHIP : OrbitalMapIcon.PLANET);
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            boolean hover = active && isHoveredOrFocused();
+            boolean selected = active && currentView();
+            boolean danger = this == removeShipButton || this == clearButton || this == cancelButton;
+            int accent = danger ? RED : this == targetButton ? TARGET : this == executeButton ? PLAN : SHIP;
+            int border = !active ? 0xff1e3144 : hover || selected ? accent : 0xff36536b;
+            int top = !active ? 0xff112031 : hover ? 0xff2a5068 : selected ? 0xff1b4255 : 0xff20394f;
+            int bottom = !active ? 0xff0d1928 : hover ? HOVER : selected ? 0xff113447 : 0xff13263a;
+            graphics.fill(getX(), getY(), getRight(), getBottom(), border);
+            graphics.fillGradient(getX() + 1, getY() + 1, getRight() - 1, getBottom() - 1, top, bottom);
+            if (selected) graphics.fill(getX(), getBottom() - 2, getRight(), getBottom(), accent);
+            int color = !active ? 0xff788fa6 : hover ? 0xffffffff : selected || danger ? accent : WHITE;
+            int textWidth = font.width(getMessage());
+            if (textWidth > getWidth() - 6) {
+                // At large GUI scales, fit the full caption using a whole number of pixels per font texel.
+                double pixels = minecraft.getWindow().getGuiScale();
+                float scale = (float) (Math.floor(pixels * (getWidth() - 4) / textWidth) / pixels);
+                if (scale < 0.66f) {
+                    renderScrollingString(graphics, font, 3, color);
+                    return;
+                }
+                graphics.pose().pushPose();
+                graphics.pose().translate(getX() + (getWidth() - textWidth * scale) / 2,
+                        getY() + (getHeight() - font.lineHeight * scale) / 2 + 1, 0);
+                graphics.pose().scale(scale, scale, 1);
+                graphics.drawString(font, getMessage(), 0, 0, color, false);
+                graphics.pose().popPose();
+                return;
+            }
+            boolean showIcon = icon != null && getWidth() >= textWidth + 20;
+            int x = getX() + (getWidth() - textWidth - (showIcon ? 14 : 0)) / 2;
+            if (showIcon) {
+                icon.draw(graphics, x, getY() + 4, active ? accent : color);
+                x += 14;
+            }
+            graphics.drawString(font, getMessage(), x, getY() + 5, color, false);
         }
     }
 
@@ -1934,14 +2073,14 @@ final class OrbitalMapScreen extends Screen {
         @Override
         protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
             if (burns.get(index).equals(selectedBurn)) {
-                graphics.fill(getX(), getY(), getRight(), getBottom(), 0xff32455d);
+                graphics.fill(getX(), getY(), getRight(), getBottom(), 0xff3c3229);
                 graphics.fill(getX(), getY(), getX() + 2, getBottom(), color);
             } else if (isHoveredOrFocused()) {
-                graphics.fill(getX(), getY(), getRight(), getBottom(), 0xff263951);
+                graphics.fill(getX(), getY(), getRight(), getBottom(), HOVER);
             }
             int y = getY() + 2;
             for (var line : lines) {
-                graphics.drawString(font, line, getX() + 5, y, color);
+                graphics.drawString(font, line, getX() + 5, y, color, false);
                 y += font.lineHeight + 2;
             }
         }
@@ -1975,8 +2114,13 @@ final class OrbitalMapScreen extends Screen {
 
         @Override
         protected void renderListBackground(GuiGraphics graphics) {
-            graphics.fill(getX(), getY(), getRight(), getBottom(), 0xff1b2b42);
-            graphics.renderOutline(getX(), getY(), getWidth(), getHeight(), 0xff4a617b);
+            graphics.fill(getX(), getY(), getRight(), getBottom(), PANEL);
+            graphics.renderOutline(getX(), getY(), getWidth(), getHeight(), BORDER);
+        }
+
+        @Override
+        protected void renderSelection(GuiGraphics graphics, int top, int width, int height, int outerColor, int innerColor) {
+            super.renderSelection(graphics, top, width, height, TARGET, 0xff392b40);
         }
 
         @Override
@@ -2033,7 +2177,7 @@ final class OrbitalMapScreen extends Screen {
             public void render(GuiGraphics graphics, int index, int top, int left, int width, int height,
                                int mouseX, int mouseY, boolean hovered, float partialTick) {
                 if (hovered) {
-                    graphics.fill(left, top, left + width, top + height, 0xff3b4f69);
+                    graphics.fill(left, top, left + width, top + height, HOVER);
                     if (contact != null && contact.ship() != null) {
                         setTooltipForNextRenderPass(ShipNameText.tooltip(contact.ship(), contact.label(shipNames)));
                     }

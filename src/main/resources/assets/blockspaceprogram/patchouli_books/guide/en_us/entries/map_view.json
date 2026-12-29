@@ -6,7 +6,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Use $(k:key.blockspaceprogram.orbital_map) to open the map. It starts with your ship selected when you are flying. Cyan shows the current prediction for the ship."
+      "text": "Use $(k:key.blockspaceprogram.orbital_map) to open the map. While flying, look for the cyan arrow marking your ship. With no ship or target selected, the map opens in Overview.$(br2)Switch views above the map and jump to orbit events below it."
     },
     {
       "type": "patchouli:image",

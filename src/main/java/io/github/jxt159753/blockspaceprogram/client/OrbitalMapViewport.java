@@ -15,16 +15,11 @@ record OrbitalMapViewport(int width, int height, OrbitVector center, OrbitVector
 
     static OrbitalMapViewport lookingAt(int width, int height, OrbitVector focus, double distance, double yaw, double pitch,
                                         List<Sphere> spheres) {
-        return lookingAt(width, height, focus, distance, yaw, pitch, spheres, 0);
-    }
-
-    static OrbitalMapViewport lookingAt(int width, int height, OrbitVector focus, double distance, double yaw, double pitch,
-                                        List<Sphere> spheres, double minPixelRadius) {
-        return lookingAt(width, height, focus, distance, yaw, pitch, spheres, minPixelRadius, null, 0);
+        return lookingAt(width, height, focus, distance, yaw, pitch, spheres, null, 0);
     }
 
     static OrbitalMapViewport lookingAt(int width, int height, OrbitVector center, double distance, double yaw, double pitch,
-                                        List<Sphere> spheres, double minPixelRadius, @Nullable Pan pan, double maxOffset) {
+                                        List<Sphere> spheres, @Nullable Pan pan, double maxOffset) {
         double horizontal = Math.cos(pitch);
         OrbitVector forward = new OrbitVector(-horizontal * Math.cos(yaw), -horizontal * Math.sin(yaw), -Math.sin(pitch));
         OrbitVector right = forward.cross(OrbitVector.NORTH).normalize();
@@ -44,15 +39,16 @@ record OrbitalMapViewport(int width, int height, OrbitVector center, OrbitVector
         OrbitVector eye = center.subtract(forward.scale(distance));
         double clearance = distance;
         double far = distance + 1;
-        double minimumAngle = minPixelRadius / Math.hypot(height * 0.5 / TAN_HALF_FOV, minPixelRadius);
         var displayed = new ArrayList<Sphere>(spheres.size());
         for (var sphere : spheres) {
+            double pixels = sphere.minPixelRadius();
+            double minimumAngle = pixels / Math.hypot(height * 0.5 / TAN_HALF_FOV, pixels);
             double fromBody = eye.subtract(sphere.center()).length();
             double depth = sphere.center().subtract(eye).dot(forward);
             double radius = Math.max(sphere.radius(), depth * minimumAngle);
             displayed.add(new Sphere(sphere.center(), radius));
             clearance = Math.min(clearance, fromBody - radius);
-            far = Math.max(far, fromBody + sphere.radius());
+            far = Math.max(far, fromBody + radius);
         }
         double near = Math.max(1, Math.min(clearance * 0.8, distance * 0.04));
         return new OrbitalMapViewport(width, height, center, eye, right, up, forward, near, far * 4, displayed);
@@ -94,8 +90,27 @@ record OrbitalMapViewport(int width, int height, OrbitVector center, OrbitVector
         return height * 0.5 / TAN_HALF_FOV;
     }
 
+    /** A 1/2/5 scale measured on the same plane as panning, after camera clearance corrections. */
+    Scale scaleBar(int maxWidth, double pixelsPerGuiUnit) {
+        double metersPerUnit = toCamera(center).z() * pixelsPerGuiUnit / focal();
+        double limit = metersPerUnit * maxWidth;
+        double decade = Math.pow(10, Math.floor(Math.log10(limit)));
+        double meters = decade * (limit >= 5 * decade ? 5 : limit >= 2 * decade ? 2 : 1);
+        return new Scale(meters, (int) Math.round(meters / metersPerUnit));
+    }
+
     double halfWidth() {
         return TAN_HALF_FOV * width / height;
+    }
+
+    // The star catalogue is at infinity. Only the camera's orientation enters its view matrix.
+    Matrix4f starView() {
+        return new Matrix4f().lookAlong((float) forward.x(), (float) forward.y(), (float) forward.z(),
+                (float) up.x(), (float) up.y(), (float) up.z());
+    }
+
+    Matrix4f starProjection() {
+        return new Matrix4f().setPerspective((float) (2 * Math.atan(TAN_HALF_FOV)), (float) width / height, 0.1f, 200);
     }
 
     Matrix4f clipToWorld() {
@@ -236,7 +251,13 @@ record OrbitalMapViewport(int width, int height, OrbitVector center, OrbitVector
         }
     }
 
-    record Sphere(OrbitVector center, double radius) {}
+    record Sphere(OrbitVector center, double radius, double minPixelRadius) {
+        Sphere(OrbitVector center, double radius) {
+            this(center, radius, 0);
+        }
+    }
+
+    record Scale(double meters, int width) {}
 
     record Pan(OrbitVector anchor, double x, double y) {}
 

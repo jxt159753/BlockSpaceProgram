@@ -18,7 +18,7 @@ vec2 discPosition(vec2 corner) {
     float radius = Radius;
     if (Mode == 1 && Density > 0.0 && StarBrightness > 0.0) {
         radius *= HaloRadius;
-    } else if (Mode == 3 && Density < 1.0) {
+    } else if ((Mode == 3 || Mode == 6) && Density < 1.0) {
         radius *= SolarHaloRadius;
     } else if (Mode == 2 || Mode == 4) {
         radius = BodyAtmosphere.x;
@@ -44,6 +44,6 @@ vec2 discPosition(vec2 corner) {
 }
 
 void main() {
-    screenPosition = Mode == 0 ? Position.xy : discPosition(Position.xy);
+    screenPosition = Mode == 0 || Mode == 7 ? Position.xy : discPosition(Position.xy);
     gl_Position = vec4(screenPosition, Position.z, 1.0);
 }
