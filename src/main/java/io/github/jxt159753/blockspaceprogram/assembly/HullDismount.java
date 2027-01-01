@@ -60,6 +60,25 @@ final class HullDismount {
         return false;
     }
 
+    @Nullable static BlockPos findCabinSpot(BoundingBox bounds, BlockPos seat, Predicate<BlockPos> occupied,
+            Predicate<BlockPos> clear) {
+        // Stay next to the seat. Connected air alone can lead through a vent into another compartment.
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            var feet = seat.relative(side);
+            if (occupied.test(feet.below()) && fitsInside(bounds, feet, occupied, clear)) {
+                return feet;
+            }
+        }
+        return fitsInside(bounds, seat.above(), occupied, clear) ? seat.above() : null;
+    }
+
+    private static boolean fitsInside(BoundingBox bounds, BlockPos feet, Predicate<BlockPos> occupied,
+            Predicate<BlockPos> clear) {
+        var head = feet.above();
+        return bounds.isInside(feet) && bounds.isInside(head)
+                && !occupied.test(feet) && !occupied.test(head) && clear.test(feet);
+    }
+
     @Nullable static BlockPos findExit(BoundingBox bounds, BlockPos seat, Predicate<BlockPos> clear) {
         int minY = bounds.minY() - EXIT_RANGE;
         int maxY = bounds.maxY() + EXIT_RANGE;

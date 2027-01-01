@@ -49,6 +49,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.ToLongFunction;
 import java.util.function.UnaryOperator;
@@ -76,6 +77,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.DismountHelper;
 import net.minecraft.world.level.ClipContext;
@@ -84,6 +86,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -1132,19 +1135,17 @@ public final class SableShipFlight implements ShipFlightControl {
         if (isInSpace()) {
             seatVelocity = velocityAt(validSeat ? seatPosition(player, seat) : worldPosition(player));
         }
-        Vec3 exterior = null;
+        boolean relocate = false;
         if (seatBlock != null) {
             var bounds = HullDismount.blockBounds(design.bounds());
-            if (!HullDismount.reachesExterior(bounds, seatBlock.above(),
-                    pos -> state.hull().containsKey(pos) || state.cells().containsKey(pos))) {
-                var exit = HullDismount.findExit(bounds, seatBlock,
-                        pos -> SableHullInteractions.canStand(player, worldPoint(Vec3.atBottomCenterOf(pos))));
-                if (exit == null) {
+            Predicate<BlockPos> occupied = pos -> state.hull().containsKey(pos) || state.cells().containsKey(pos);
+            if (!HullDismount.reachesExterior(bounds, seatBlock.above(), occupied)) {
+                position = findDismountPosition(player, seat.node(), seatBlock, bounds, occupied);
+                if (position == null) {
                     player.displayClientMessage(Component.translatable("flight.blockspaceprogram.no_safe_exit"), true);
                     return true;
                 }
-                exterior = worldPoint(Vec3.atBottomCenterOf(exit));
-                position = exterior;
+                relocate = true;
             }
         }
         // Vanilla asks for the position after removePassenger clears the seat assignment.
@@ -1157,16 +1158,32 @@ public final class SableShipFlight implements ShipFlightControl {
         if (player.getVehicle() == ship) {
             return true;
         }
-        if (exterior != null) {
+        if (relocate) {
             // Sable restores the seat position when the client receives the passenger update.
             player.connection.send(new ClientboundSetPassengersPacket(ship));
             Vec3 velocity = seatVelocity == null ? player.getKnownMovement().scale(20) : seatVelocity;
-            movePlayer(player, player.serverLevel(), exterior, velocity, player.getYRot(), player.getXRot());
+            movePlayer(player, player.serverLevel(), position, velocity, player.getYRot(), player.getXRot());
             player.resetFallDistance();
         } else if (seatVelocity != null) {
             setPlayerVelocity(player, seatVelocity.scale(1.0 / 20));
         }
         return true;
+    }
+
+    @Nullable private Vec3 findDismountPosition(ServerPlayer player, int node, BlockPos seat,
+            BoundingBox bounds, Predicate<BlockPos> occupied) {
+        // Center the upright player in the two-cell opening. Even a resting hull can be slightly tilted.
+        double halfHeight = player.getDimensions(Pose.STANDING).height() * 0.5;
+        Function<BlockPos, Vec3> cabinPosition = feet ->
+                worldPoint(node, Vec3.atBottomCenterOf(feet.above())).subtract(0, halfHeight, 0);
+        var cabin = HullDismount.findCabinSpot(bounds, seat, occupied,
+                pos -> SableHullInteractions.canStand(player, cabinPosition.apply(pos)));
+        if (cabin != null) {
+            return cabinPosition.apply(cabin);
+        }
+        var exit = HullDismount.findExit(bounds, seat,
+                pos -> SableHullInteractions.canStand(player, worldPoint(Vec3.atBottomCenterOf(pos))));
+        return exit == null ? null : worldPoint(Vec3.atBottomCenterOf(exit));
     }
 
     @Nullable Vec3 dismountPosition(LivingEntity passenger) {
