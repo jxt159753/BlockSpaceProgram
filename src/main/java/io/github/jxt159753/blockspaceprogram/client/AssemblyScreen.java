@@ -8,6 +8,7 @@ import io.github.jxt159753.blockspaceprogram.assembly.AssemblyMenu;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking.Action;
 import io.github.jxt159753.blockspaceprogram.assembly.AssemblyNetworking;
 import io.github.jxt159753.blockspaceprogram.assembly.BlueprintInsertion;
+import io.github.jxt159753.blockspaceprogram.assembly.BlueprintNetworking;
 import io.github.jxt159753.blockspaceprogram.assembly.HullFairings;
 import io.github.jxt159753.blockspaceprogram.assembly.Interstage;
 import io.github.jxt159753.blockspaceprogram.assembly.PartPose;
@@ -87,6 +88,10 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     private int previewRevision = -1;
     private ItemStack previewBrush = ItemStack.EMPTY;
     private boolean inserting;
+    private int sharedId;
+    private int sharedRevision;
+    @Nullable private ShipDesign sharedDesign;
+    @Nullable private Button exportButton;
     private Direction insertionFace = Direction.UP;
     @Nullable private Component messageBeforeInsertion;
     @Nullable private BlueprintInsertion.Source insertionSource;
@@ -231,6 +236,7 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                 () -> symmetry = symmetry == 4 ? 1 : symmetry * 2);
         int blueprintX = Math.max(LEFT + INVENTORY_COLUMNS * SLOT + 8, stageLeft);
         int blueprintWidth = width - LEFT - blueprintX;
+        boolean sharing = connection != null && NetworkRegistry.hasChannel(connection, BlueprintNetworking.Request.TYPE.id());
         boolean canGenerateTank = connection != null
                 && NetworkRegistry.hasChannel(connection, AssemblyNetworking.GenerateTank.TYPE.id());
         boolean canInsert = connection != null
@@ -241,7 +247,8 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                     edit(menu.confirmingOverwrite(selectedSlot) ? Action.OVERWRITE : Action.SAVE, selectedSlot, -1);
                 });
         int loadWidth = canInsert ? (blueprintWidth - 2) / 2 : blueprintWidth;
-        int loadY = inventoryTop + (canGenerateTank ? 18 : 24);
+        int row = sharing ? 14 : canGenerateTank ? 18 : 24;
+        int loadY = inventoryTop + row;
         load = button(blueprintX, loadY, loadWidth, "load", "load_tip", () -> {
             stopInsertion();
             edit(Action.LOAD, selectedSlot, -1);
@@ -250,14 +257,23 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
             insert = button(blueprintX + loadWidth + 2, loadY, blueprintWidth - loadWidth - 2, "insert", "insert_tip",
                     this::startInsertion);
         }
+        // Keep the blueprint controls within the three inventory rows at the smallest GUI scale.
+        int buttonHeight = sharing ? 13 : canGenerateTank ? 16 : 20;
+        save.setHeight(buttonHeight);
+        load.setHeight(buttonHeight);
+        if (insert != null) insert.setHeight(buttonHeight);
         if (canGenerateTank) {
-            save.setHeight(16);
-            load.setHeight(16);
-            if (insert != null) {
-                insert.setHeight(16);
-            }
-            button(blueprintX, inventoryTop + 36, blueprintWidth, "procedural_tank", "procedural_tank_tip",
-                    () -> minecraft.setScreen(new ProceduralTankScreen(this))).setHeight(16);
+            int tankY = inventoryTop + (sharing ? 3 : 2) * row;
+            button(blueprintX, tankY, blueprintWidth, "procedural_tank", "procedural_tank_tip",
+                    () -> minecraft.setScreen(new ProceduralTankScreen(this))).setHeight(buttonHeight);
+        }
+        if (sharing) {
+            int half = (blueprintWidth - 2) / 2;
+            button(blueprintX, inventoryTop + 2 * row, half, "share_import", "share_import_tip",
+                    () -> openLibrary(false)).setHeight(buttonHeight);
+            exportButton = button(blueprintX + half + 2, inventoryTop + 2 * row, blueprintWidth - half - 2,
+                    "share_export", "share_export_tip", () -> openLibrary(true));
+            exportButton.setHeight(buttonHeight);
         }
 
         int undoWidth = font.width(text("undo")) + 12;
@@ -935,9 +951,24 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         save.active = blueprint && (!saved || overwrite) && !menu.design().nodes().isEmpty() && !menu.hullUpdatePending()
                 && !menu.hasAssemblyErrors();
         load.active = saved && !menu.hullUpdatePending();
+        if (exportButton != null) {
+            exportButton.active = !menu.design().nodes().isEmpty() && !menu.hullUpdatePending() && !menu.hasAssemblyErrors();
+        }
         if (insert != null) {
             insert.active = load.active;
         }
+    }
+
+    private void openLibrary(boolean exporting) {
+        stopInsertion();
+        minecraft.setScreen(new BlueprintScreen(this, exporting));
+    }
+
+    void insertShared(int id, ShipDesign design) {
+        sharedId = id;
+        sharedRevision = menu.revision();
+        sharedDesign = design;
+        startInsertion();
     }
 
     private void startInsertion() {
@@ -952,6 +983,10 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
     }
 
     private void stopInsertion() {
+        if (sharedDesign != null) {
+            BlueprintNetworking.send(menu, sharedId, BlueprintNetworking.Action.CANCEL, null);
+            sharedDesign = null;
+        }
         inserting = false;
         insertionSource = null;
         checkedInsertion = null;
@@ -963,7 +998,11 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
         if (!inserting) {
             return null;
         }
-        var blueprint = selectedStack().get(BlockSpaceProgram.SHIP_DESIGN);
+        if (sharedDesign != null && sharedRevision != menu.revision()) {
+            stopInsertion();
+            return null;
+        }
+        var blueprint = sharedDesign != null ? sharedDesign : selectedStack().get(BlockSpaceProgram.SHIP_DESIGN);
         if (blueprint == null || menu.design().nodes().isEmpty()) {
             stopInsertion();
             return null;
@@ -1233,7 +1272,13 @@ final class AssemblyScreen extends Screen implements MenuAccess<AssemblyMenu> {
                 if (blueprint != null) {
                     var aim = insertionAim(design, hit, frame, x, y);
                     if (!menu.hullUpdatePending() && checkInsertion(blueprint, aim).preview().error() == null) {
-                        menu.requestBlueprintInsertion(selectedSlot, aim.request());
+                        if (sharedDesign == null) {
+                            menu.requestBlueprintInsertion(selectedSlot, aim.request());
+                        } else {
+                            BlueprintNetworking.send(menu, sharedId, BlueprintNetworking.Action.INSERT, aim.request());
+                            sharedDesign = null;
+                            stopInsertion();
+                        }
                     }
                 } else if (hasShiftDown()) {
                     if (hit != null) {

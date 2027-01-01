@@ -80,6 +80,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     @Nullable private AssemblyDesignPatch pendingPatch;
     private int lastSentRevision = -1;
     private boolean draftDirty;
+    private final BlueprintTransfer transfer = new BlueprintTransfer();
     private long nextDraftWrite;
     @Nullable private OverwritePrompt overwrite;
     private int clientOverwriteSlot = -1;
@@ -228,6 +229,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     @Override
     public void removed(Player player) {
         super.removed(player);
+        cancelShare();
         if (history != null && player instanceof ServerPlayer serverPlayer) {
             flushDraft(serverPlayer);
             history.clear();
@@ -327,6 +329,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     @Override
     public void broadcastChanges() {
         super.broadcastChanges();
+        transfer.expire(revision);
         if (draftDirty && System.nanoTime() - nextDraftWrite >= 0 && inventory.player instanceof ServerPlayer player) {
             flushDraft(player);
         }
@@ -388,7 +391,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
     }
 
     public boolean hasAssemblyErrors() {
-        return AssemblyDiagnostic.firstError(diagnostics) != null;
+        return history != null ? editor.layoutError() != null : AssemblyDiagnostic.firstError(diagnostics) != null;
     }
 
     @Nullable
@@ -577,6 +580,33 @@ public final class AssemblyMenu extends AbstractContainerMenu {
         applyHullResult(player, result, action);
     }
 
+    void cancelShare() {
+        transfer.clear();
+    }
+
+    void share(ServerPlayer player, BlueprintNetworking.Request request) {
+        if (history != null) transfer.handle(this, player, request);
+    }
+
+    void applyShared(ServerPlayer player, ShipDesign blueprint, @Nullable BlueprintInsertion.Request placement) {
+        if (placement != null && !design.nodes().isEmpty()) {
+            insertDesign(player, blueprint, placement);
+            return;
+        }
+        var before = design;
+        var previousEditor = editor;
+        loadDesign(blueprint);
+        recordEdit(player, before, previousEditor, "load");
+        sync(player, "loaded", 0);
+    }
+
+    private void loadDesign(ShipDesign blueprint) {
+        design = blueprint;
+        editor = AssemblyDraft.Editor.fromBlueprint(hullGrid());
+        hullGrid().faceConnected();
+        refreshTableOptions();
+    }
+
     void insertBlueprint(ServerPlayer player, int slot, BlueprintInsertion.Request request) {
         if (history == null) {
             return;
@@ -590,6 +620,10 @@ public final class AssemblyMenu extends AbstractContainerMenu {
             sync(player, "load_requires_blueprint", 0);
             return;
         }
+        insertDesign(player, blueprint, request);
+    }
+
+    private void insertDesign(ServerPlayer player, ShipDesign blueprint, BlueprintInsertion.Request request) {
         var result = BlueprintInsertion.insert(hullGrid(), editor.settings(), new BlueprintInsertion.Source(blueprint),
                 request, ShipServerConfig.MAX_HULL_BLOCKS.get(), player.registryAccess());
         if (result.design() == null) {
@@ -700,10 +734,7 @@ public final class AssemblyMenu extends AbstractContainerMenu {
                     reject(player, rejection);
                     return;
                 }
-                design = blueprint;
-                editor = AssemblyDraft.Editor.fromBlueprint(hullGrid());
-                hullGrid().faceConnected();
-                refreshTableOptions();
+                loadDesign(blueprint);
                 feedback = "loaded";
             }
             case UNDO, REDO -> {

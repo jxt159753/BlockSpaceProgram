@@ -20,7 +20,7 @@ public record ProceduralTank(RevolvedProfile profile, DyeColor color) {
     public static final int MAX_LENGTH = 64;
     private static final ResourceLocation FUEL = ResourceLocation.fromNamespaceAndPath(BlockSpaceProgram.MOD_ID, "fuel");
 
-    static final Codec<ProceduralTank> CODEC = RecordCodecBuilder.<ProceduralTank>create(instance -> instance.group(
+    public static final Codec<ProceduralTank> CODEC = RecordCodecBuilder.<ProceduralTank>create(instance -> instance.group(
             RevolvedShell.PROFILE_CODEC.fieldOf("profile").forGetter(ProceduralTank::profile),
             DyeColor.CODEC.optionalFieldOf("color", DyeColor.WHITE).forGetter(ProceduralTank::color)
     ).apply(instance, ProceduralTank::new)).validate(tank -> {

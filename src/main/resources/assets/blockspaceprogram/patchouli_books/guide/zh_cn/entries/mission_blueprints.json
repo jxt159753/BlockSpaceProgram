@@ -135,6 +135,11 @@
     },
     {
       "type": "patchouli:text",
+      "title": "离线分享设计",
+      "text": "点击「导出」并输入名称。保存 .bspcraft 文件或复制分享码。$(br2)在另一个存档点击「导入」。选择文件或粘贴分享码。看到预览后点「载入」。选空白蓝图保存，再到发射台备料建造。"
+    },
+    {
+      "type": "patchouli:text",
       "title": "Wiki",
       "text": "$(l:supplies)台面加油与充电$(/l) · $(l:faq_systems#print)部件蓝图$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%A3%85%E9%85%8D%E5%8F%B0%E4%B8%8E%E8%93%9D%E5%9B%BE#%E5%9C%A8%E8%A3%85%E9%85%8D%E5%8F%B0%E9%80%A0%E4%B8%A4%E7%BA%A7%E7%81%AB%E7%AE%AD)在装配台造两级火箭$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%A3%85%E9%85%8D%E5%8F%B0%E4%B8%8E%E8%93%9D%E5%9B%BE#%E4%BF%9D%E5%AD%98%E5%B9%B6%E5%9C%A8%E5%8F%91%E5%B0%84%E5%8F%B0%E5%BB%BA%E9%80%A0)保存并在发射台建造$(/l)$(br2)$(l:https://github.com/jxt159753/BlockSpaceProgram/wiki/%E8%A3%85%E9%85%8D%E5%8F%B0%E4%B8%8E%E8%93%9D%E5%9B%BE#%E4%BF%9D%E5%AD%98%E7%99%BB%E6%9C%88%E7%81%AB%E7%AE%AD%E5%B9%B6%E9%87%8D%E5%A4%8D%E5%8F%91%E5%B0%84)保存登月火箭并重复发射$(/l)"
     }
