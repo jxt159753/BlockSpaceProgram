@@ -1,14 +1,26 @@
 # Changelog
 
-## Unreleased
+## 0.5.1
 
 ### English
 
-- BlockSpaceProgram now includes Sable 2.0.6. Install the same JAR on both sides. Remove standalone Sable JARs when upgrading. [Third-party notices and sources](https://github.com/jxt159753/BlockSpaceProgram/blob/main/licenses/Sable-NOTICES.txt)
+**Back up your world and remove standalone Sable JARs from both sides before upgrading.** BlockSpaceProgram now includes Sable 2.0.6. Install the same BlockSpaceProgram JAR on the client and server. [Third-party notices and sources](https://github.com/jxt159753/BlockSpaceProgram/blob/v0.5.1/licenses/Sable-NOTICES.txt)
+
+- **Suit up before leaving your seat in Survival.** In vacuum you need all four spacesuit pieces and oxygen. The jacket includes a jetpack and holds 10 minutes of oxygen by default. Sit in a pilot or passenger seat to refill it. [Spacewalks](https://github.com/jxt159753/BlockSpaceProgram/pull/714)
+- **Share a ship across worlds.** Export a `.bspcraft` file or copy a share code at the Assembly Table. Preview an imported design and keep it in your local library. [Blueprints](https://github.com/jxt159753/BlockSpaceProgram/pull/721)
+- **Configure a new star system.** Adjust planetary radii, surface gravity and orbits when creating a singleplayer world. Explore new terrain and biomes on Rime and Cinder. The orbital map now makes it easier to frame planets and read markers.
+- Fit Radial Landing Thrusters and retractable Heavy Landing Legs to large ships. High-speed impacts damage a wider area. Launches now have water vapour, lighter camera shake and a smoke trail fix for shaders.
+- Fixed a crash when leaving a world, ship saves and orbital handoffs, and cases where leaving a seat placed you outside a cabin with room to stand. Placing and breaking hull blocks no longer incurs a fixed delay. [All changes since 0.5.0](https://github.com/jxt159753/BlockSpaceProgram/compare/v0.5.0...v0.5.1)
 
 ### 简体中文
 
-- 已内置 Sable 2.0.6。客户端和专用服安装同一版 BlockSpaceProgram 即可飞行。升级时请移走独立的 Sable JAR。 [随包声明和源码下载](https://github.com/jxt159753/BlockSpaceProgram/blob/main/licenses/Sable-NOTICES.txt)
+**升级前请备份存档，并移走客户端和服务端单独安装的 Sable JAR。** 本版已内置 Sable 2.0.6。两端安装同一版 BlockSpaceProgram 即可飞行。 [随包声明和源码下载](https://github.com/jxt159753/BlockSpaceProgram/blob/v0.5.1/licenses/Sable-NOTICES.txt)
+
+- **生存模式下，在真空中离座前请穿齐四件宇航服，检查剩余氧气。** 上衣内置喷气背包，默认满氧可用 10 分钟。坐进驾驶位或乘客位即可补氧。 [舱外活动](https://github.com/jxt159753/BlockSpaceProgram/wiki/驾驶飞船#舱外活动)
+- **跨存档分享飞船。** 在装配台导出 `.bspcraft` 文件或复制分享码。导入时可以预览设计，再另存到本地蓝图库。 [离线分享蓝图](https://github.com/jxt159753/BlockSpaceProgram/wiki/装配台与蓝图#离线分享蓝图)
+- **自定义新星系。** 创建单人世界时可以调整星球半径、地表重力和轨道。霜棱和烁岩新增地形与生物群系。轨道地图改进了天体取景和标记布局。 [星系设置](https://github.com/jxt159753/BlockSpaceProgram/wiki/安装#新建世界时调整星系)
+- 大型飞船可选侧挂式着陆推进器和可收放的重型着陆腿。高速坠地时船体损伤范围扩大。点火时新增水汽，飞行镜头震动减轻，并修复了光影下烟迹消失的问题。
+- 修复退出世界时崩溃、飞船存盘和轨道交接异常，以及舱内有站立空间时离座仍被传送到船外的问题。在船体上放置和挖掘方块时取消了固定延迟。 [相对 0.5.0 的全部改动](https://github.com/jxt159753/BlockSpaceProgram/compare/v0.5.0...v0.5.1)
 
 ## 0.5.0
 
