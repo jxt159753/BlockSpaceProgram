@@ -1,5 +1,7 @@
 package io.github.jxt159753.blockspaceprogram.assembly;
 
+import java.util.Set;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -48,6 +50,40 @@ public class HullDismountTest {
                 pos -> pos.getX() == 0 || pos.getY() != 0 || pos.getZ() != 0));
         assertFalse(HullDismount.reachesExterior(new BoundingBox(0, -1, -1, 513, 1, 1), start,
                 pos -> pos.getX() == 0 || pos.getY() != 0 || pos.getZ() != 0));
+    }
+
+    @Test
+    public void prefersTheCabinFloorOverTheSeatEvenWhenSealed() {
+        var bounds = new BoundingBox(-2, -1, -2, 2, 3, 2);
+        var interior = new BoundingBox(-1, 0, -1, 1, 2, 1);
+        var seat = BlockPos.ZERO;
+        Predicate<BlockPos> occupied = pos -> seat.equals(pos) || !interior.isInside(pos);
+        assertFalse(HullDismount.reachesExterior(bounds, seat.above(), occupied));
+        assertEquals(seat.east(), HullDismount.findCabinSpot(bounds, seat, occupied,
+                pos -> pos.equals(seat.east()) || pos.equals(seat.above())));
+    }
+
+    @Test
+    public void skipsLowCeilingsHolesAndBlockedStandingBoxes() {
+        var bounds = new BoundingBox(-2, -1, -2, 2, 2, 2);
+        var seat = BlockPos.ZERO;
+        var floor = seat.below();
+        var blocks = Set.of(seat, seat.above(2), floor.north(), seat.north().above(),
+                floor.south(), floor.east());
+        assertEquals(seat.east(), HullDismount.findCabinSpot(bounds, seat, blocks::contains,
+                pos -> !pos.equals(seat.south())));
+        assertNull(HullDismount.findCabinSpot(bounds, seat, blocks::contains,
+                pos -> pos.equals(seat.north()) || pos.equals(seat.west())));
+    }
+
+    @Test
+    public void needsTwoFreeCellsAboveTheSeatIfAllSidesAreBlocked() {
+        var seat = BlockPos.ZERO;
+        var bounds = new BoundingBox(-1, -1, -1, 1, 3, 1);
+        assertEquals(seat.above(), HullDismount.findCabinSpot(bounds, seat,
+                pos -> !pos.equals(seat.above()) && !pos.equals(seat.above(2)), pos -> true));
+        assertNull(HullDismount.findCabinSpot(HULL, seat, pos -> !pos.equals(seat.above()), pos -> true));
+        assertNull(HullDismount.findCabinSpot(HULL, seat, pos -> true, pos -> true));
     }
 
     @Test

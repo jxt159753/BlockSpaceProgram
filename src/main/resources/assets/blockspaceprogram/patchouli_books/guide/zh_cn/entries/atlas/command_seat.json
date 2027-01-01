@@ -6,7 +6,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "座椅装在返航段，前面留出空间。用$(l:atlas/ship_assembler)扳手$(/l)在主舱附近组装。$(br2)船外空手对船身按 $(k:key.use) 入座，在甲板上直接点座椅。入座自动补氧。停稳按 $(k:key.sneak) 离座。"
+      "text": "座椅装在返航段。座椅旁的地板上留两格净高，离座后就能站在舱内。用$(l:atlas/ship_assembler)扳手$(/l)在主舱附近组装。$(br2)船外空手对船身按 $(k:key.use) 入座，在甲板上直接点座椅。入座自动补氧。停稳按 $(k:key.sneak) 离座。"
     },
     {
       "type": "patchouli:crafting",

@@ -6,7 +6,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Leave space in front of the seat. Use the $(l:atlas/ship_assembler)wrench$(/l) near the main cabin.$(br2)Use the hull from outside or the seat on deck with an empty hand. Sitting refills oxygen. Press $(k:key.sneak) when stopped to get up."
+      "text": "Leave two blocks of headroom over the floor beside the seat to get up inside the cabin. Use the $(l:atlas/ship_assembler)wrench$(/l) near the main cabin.$(br2)Use the hull from outside or the seat on deck with an empty hand. Sitting refills oxygen. Press $(k:key.sneak) when stopped to get up."
     },
     {
       "type": "patchouli:crafting",
