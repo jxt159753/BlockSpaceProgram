@@ -70,6 +70,7 @@ public final class AssemblyNetworking {
     private AssemblyNetworking() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
+        BlueprintNetworking.register(event);
         var registrar = event.registrar("2");
         registrar.optional().versioned("3").playToServer(RendezvousInput.TYPE, RendezvousInput.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player
@@ -256,6 +257,7 @@ public final class AssemblyNetworking {
     public static void syncTankMaterial(OnDatapackSyncEvent event) {
         event.getRelevantPlayers().forEach(player -> {
             if (player.containerMenu instanceof AssemblyMenu menu && !menu.isWorldAssembly()) {
+                menu.cancelShare();
                 sendTankMaterial(player, menu.containerId);
             }
         });

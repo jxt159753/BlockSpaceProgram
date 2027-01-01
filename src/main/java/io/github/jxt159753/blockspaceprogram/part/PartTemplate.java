@@ -74,6 +74,11 @@ public record PartTemplate(Component name, BlockPos size, List<PartConnector> co
         });
     }
 
+    /** Immutable snapshot, replaced at each data pack reload. */
+    public static Map<ResourceLocation, Part> current() {
+        return templates;
+    }
+
     public static Optional<Part> find(ResourceLocation id) {
         return Optional.ofNullable(templates.get(id));
     }
